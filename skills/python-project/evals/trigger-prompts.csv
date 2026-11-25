@@ -21,3 +21,5 @@ python-project-producer,true,"As the assigned Python producer, render these exac
 python-project-bootstrap,true,Complete Python readiness for this applied candidate set using its owned project environment.
 python-project-new-monorepo,false,Create a new Python API and React monorepo with containers.
 python-project-existing-wheel,true,Build and verify the wheel for this existing Python package.
+python-independent-maintenance,true,Fix packaging so this existing root Python distribution excludes unrelated sibling component data.
+python-mixed-creation-coordinator,false,Create a root Python application plus an independent nested frontend component from an approved design.

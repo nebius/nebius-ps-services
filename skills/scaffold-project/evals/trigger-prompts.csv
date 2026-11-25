@@ -16,3 +16,5 @@ scaffold-component-add,true,Add a new Python API component in apps/api and prese
 scaffold-python-maintenance,false,Update a dependency in this existing uv Python project.
 scaffold-existing-build,false,Build a wheel from this existing Python package.
 scaffold-python-tests,false,Improve the fixtures and coverage for this existing Python library.
+scaffold-root-mixed,true,Create a root Python package alongside independent frontend and installer components using the approved layout.
+scaffold-existing-runtime,false,Implement authorization behavior in the existing API package.

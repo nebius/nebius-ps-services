@@ -89,8 +89,8 @@ separately without changing immutable manifest contents.
 
 An operation inside a materialization-unit path must name that unit. Every
 required unit must contain at least one operation owned by its specialist.
-Cross-cutting root files use `null`, except all root operations bind the sole
-Python root unit when its path is `.`; a container-owned Dockerfile inside a
+Cross-cutting root files use `null` when there is no root Python unit. With a
+root Python unit at `.`, operations outside nested subtrees bind that root; a container-owned Dockerfile inside a
 component names that component's unit while retaining `container` as
 its file owner. Materialization owners are limited to Python, React/Vite,
 Terraform, Helm, and shell contracts with matching language/framework values.
@@ -108,7 +108,8 @@ nested integration files fail closed.
 Exact nonstandard filenames documented by a specialist are accepted only at
 their contracted scope: root `.pre-commit-config.yaml` for Python automation,
 or owner-bound component files such as Python/Terraform `Makefile`,
-Terraform-local `.gitignore`, and `terraform.tfvars.example`.
+Terraform-local `.gitignore`, `terraform.tfvars.example`, and Python
+`MANIFEST.in` directly at its owning component root.
 
 Allowed actions are `create`, `semantic_merge`, and `unchanged`. In schema v2,
 `semantic_merge` is limited to `.gitignore`, `README.md`, and `Makefile`; its
@@ -224,7 +225,9 @@ backups, prompts, and secrets.
 
 ## Python Root and Readiness
 
-The sole Python materialization unit may use `.`; file paths cannot. Root
+One Python materialization unit may use `.` with disjoint nested units; file
+paths cannot. Nested subtrees have exclusive ownership and must stay outside
+the root producer's source, test, helper and generated-output trees. Root
 README/Makefile/LICENSE stay coordinator-owned. Candidate Python content is
 reproduced and validated regardless of architecture origin. Root and nested
 Python metadata must bind their README operation before apply. Bootstrap is

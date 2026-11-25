@@ -3757,6 +3757,13 @@ produce safe repeatable scaffolds, and finish a usable Python environment.
 - AC-005: Root integration ownership, selected-profile entrypoints, referenced
   metadata files and generated artifacts are explicit and tested. Runtime
   discovery evidence is separate from source and executable fixture evidence.
+- AC-006: One root Python component may coexist with mutually disjoint nested
+  components. Nested components exclusively own their subtrees and cannot enter
+  the root producer's source, test, helper or generated-output trees. Duplicate
+  and overlapping unit identities fail before writes.
+- AC-007: Python source and wheel distributions contain only the selected
+  package, its build metadata and declared supporting files. Independently
+  installed sibling components retain separate locks and environments.
 
 #### Negative Criteria
 

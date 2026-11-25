@@ -24,7 +24,7 @@ All fields are required; unknown fields and unsupported profiles fail:
 | schema_version | Integer 1 |
 | candidate_set_id, component_id, materialization_unit_id | Safe lowercase identifiers |
 | profile | python-package |
-| component_root | Normalized relative directory; `.` for a sole root Python unit |
+| component_root | Normalized relative directory; `.` for the root Python unit |
 | project_name, package_name | Safe distribution name and non-keyword import identifier |
 | description | Single-line text, encoded for TOML |
 | project_kind | application or library |
@@ -41,8 +41,11 @@ require application kind. Normalization fills selected CLI/API dependency
 defaults before hashing; explicit bounded dependencies override those defaults.
 Unselected profile dependencies are absent unless explicitly requested.
 
-Base artifacts include pyproject, package init, test policy, package test and
-installed-wheel helper. CLI adds entrypoints and help/version tests. API adds
+Base artifacts include pyproject, a positive `MANIFEST.in`, package init, test
+policy, package test and installed-artifact helper. Source distributions exclude
+sibling components even when VCS discovery can see them; wheels contain only
+the exact selected package and distribution metadata. Both archive inventories
+are checked before installed-wheel checks. CLI adds entrypoints and help/version tests. API adds
 FastAPI health/readiness and in-process ASGI tests. systemd adds a matching
 importable service module and packaged unit resource. Nested units also own a
 README and Makefile. Root integration requirements go to their content owners.
@@ -91,7 +94,9 @@ Bootstrap locks the target against cooperating apply/setup processes, verifies
 fully applied source and directory identity, rejects symlinked environment/lock
 targets, and constrains uv to the component's .venv. It clears uv project and
 working-directory overrides and rejects ancestor uv workspaces before commands
-can alter a parent lock. Workspace integration is outside the core producer.
+can alter a parent lock. Independent nested components retain their own locks and environments; physical
+containment does not make them workspace members. Workspace integration is
+outside the core producer.
 Known generated version, build, cache and egg-info outputs reject symlinks,
 special files and hardlinked files before commands run. The lock coordinates
 cooperating scaffold processes; it does not sandbox unrelated concurrent writers.

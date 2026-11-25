@@ -266,7 +266,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/packaging-configuration-and-deployment.md",
       "active": "contracts/behavior/packaging-configuration-and-deployment.md",
       "source_sha256": "09679c227a655bc6d7cde39c42af9bfcbdda0ae8329c6fd39589a4d74e8c10b4",
-      "active_sha256": "79feaf443bd49b62a8424cec15cf7fbde3465c97cb3a681cec8b192169e1b8bf"
+      "active_sha256": "db74842b43be475e5386673ce80ed80d62c83a20c8da57ddbf7c29caa61d84a7"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/capability-registration-and-configuration.md",

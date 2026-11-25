@@ -20,6 +20,11 @@ approved design or app-stack decision
   -> audit-only alignment
 ```
 
+One root Python package can coexist with independently owned nested frontend or
+Python components. Nested roots cannot overlap each other or the root producer's
+source, test, helper or build-output trees. Python source/wheel membership and
+per-component environment isolation are checked separately from static apply.
+
 The skill supports greenfield projects and additive brownfield
 standardization. It does not select technologies, implement product features,
 or participate in Agentic SDLC.

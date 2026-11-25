@@ -4,6 +4,13 @@ All notable changes to the reusable Agent Skills are tracked here.
 
 ## [Unreleased]
 
+- Support a root Python scaffold with exclusively owned, disjoint nested
+  components; reject duplicate and overlapping materialization roots. Constrain
+  Python source/wheel artifacts and verify separate locks and environments with
+  real combined-project builds.
+- Correct empty frontend environment rendering, keep TypeScript build metadata
+  in ignored component storage, and align starter formatting with Prettier.
+
 - Add explicit native Codex/Claude source scenarios to test-software-in-container:
   external models, credential-isolating streaming relay, enforced request/output
   budgets, frozen independent verification and neutral v2 evidence. Add provider-

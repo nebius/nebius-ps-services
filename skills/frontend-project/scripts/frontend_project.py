@@ -681,9 +681,7 @@ def _render_template(template_path: Path, values: dict[str, str]) -> bytes:
 
 def _render_public_environment(variables: list[dict[str, Any]]) -> bytes:
     if not variables:
-        return (
-            "export const publicEnvironment = Object.freeze({}) as const;\n"
-        ).encode()
+        return b"export const publicEnvironment = Object.freeze({});\n"
     key_union = " | ".join(json.dumps(item["name"]) for item in variables)
     fields = "\n".join(
         (f"  readonly {item['name']}{'' if item['required'] else '?'}: string;")

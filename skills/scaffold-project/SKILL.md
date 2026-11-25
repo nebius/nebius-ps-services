@@ -134,6 +134,9 @@ back to this entrypoint. See [routing](references/creation-routing.md).
   separate.
 - Allow multiple capabilities, such as API and worker, to share one source
   materialization unit while retaining separate runtime units.
+- Allow one root Python unit with mutually disjoint nested units. Nested
+  subtrees have exclusive ownership and cannot enter the root producer's
+  source, tests, helpers or generated-output trees.
 - Treat databases, caches, queues, and managed services as external services;
   do not create source folders for them.
 - Materialize only `required` capabilities. A `conditional` item must first

@@ -44,7 +44,7 @@ package-dir = {"" = "src"}
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["{{package_name}}*"]
+include = ["{{package_name}}", "{{package_name}}.*"]
 
 [tool.setuptools.package-data]
 # For the systemd profile only:

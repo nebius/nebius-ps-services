@@ -164,6 +164,27 @@ class FrontendProjectTest(unittest.TestCase):
 
         self.assertIn("vite/client", tsconfig["compilerOptions"]["types"])
 
+    @unittest.skipUnless(
+        os.environ.get("FRONTEND_TSC"), "requires selected TypeScript compiler"
+    )
+    def test_empty_public_environment_compiles(self) -> None:
+        _, output = self._render(self._request(variables=[]), "empty-environment")
+        result = subprocess.run(
+            [
+                os.environ["FRONTEND_TSC"],
+                "--noEmit",
+                "--strict",
+                "--target",
+                "ES2022",
+                str(output / "files/src/env.ts"),
+            ],
+            cwd=self.root,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_markdown_display_name_is_html_safe(self) -> None:
         _, output = self._render(self._request(), "markdown-safe")
         readme = (output / "files/README.md").read_text(encoding="utf-8")
@@ -279,7 +300,9 @@ class FrontendProjectTest(unittest.TestCase):
         with self.assertRaisesRegex(MODULE.FrontendProjectError, "secret-like"):
             self._render(invalid_case, "secret-like")
 
-        invalid_case = self._request(variables=[{"name": "VITE_API_KEY", "required": True}])
+        invalid_case = self._request(
+            variables=[{"name": "VITE_API_KEY", "required": True}]
+        )
         with self.assertRaisesRegex(MODULE.FrontendProjectError, "secret-like"):
             self._render(invalid_case, "api-key")
 

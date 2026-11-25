@@ -8959,7 +8959,7 @@ safeguards while separating private review from parent-owned checkout effects.
 
 <!-- /FEATURE: FEAT-042 -->
 
-<!-- FEATURE: FEAT-043 reqs=REQ-044 status=ready delivery=implemented priority=P1 version=3 -->
+<!-- FEATURE: FEAT-043 reqs=REQ-044 status=ready delivery=implemented priority=P1 version=4 -->
 ### FEAT-043: Implicit scaffold coordination and Python producer readiness
 
 #### Requirements Covered
@@ -8977,8 +8977,13 @@ dependency setup.
 
 Use scaffold-project as creation coordinator and Python as bounded producer
 and readiness owner. Task intent authorizes apply; expected-digest remains an
-integrity binding. Allow a sole Python root unit using a directory-only dot
-sentinel, preserving strict file paths and per-file integration owners. Add
+integrity binding. Allow one Python root unit using a directory-only dot
+sentinel alongside mutually disjoint nested units. Nested units exclusively
+own their subtrees; the root owns remaining paths with strict per-file
+integration ownership. Reject duplicate roots, non-Python roots, overlapping
+nested paths and nested units inside root source, tests, helpers or generated
+output trees. Constrain Python distributions with a producer-owned positive
+source manifest and independently inspect built sdist/wheel membership. Add
 closed versioned offline Python render/validate plus post-apply bootstrap.
 Support package/library, CLI, API and systemd profiles. Bootstrap serializes
 against cooperating target mutations, constrains the project environment, resolves a real
@@ -9043,6 +9048,17 @@ runtime or platform limitations are explicit.
 
 #### Implementation Evidence
 
+Implemented one root Python unit with exclusive nested component ownership,
+protected producer/output trees and exact directory-case binding. Duplicate,
+case-alias and ancestor collisions fail before writes. Positive source manifests,
+exact package discovery and source/wheel inventory checks exclude sibling
+components and undeclared local data. Independent components retain their own
+locks and environments. Documentation and trigger/evaluation definitions cover
+the combined topology.
+
+Earlier implementation evidence below covers the original sole-root and
+nested-only behavior.
+
 Implemented closed Python render/validate/bootstrap scripts, mandatory Python
 content and semantic bindings for all origins, sole-root-unit support and shared
 apply/setup locking. Brownfield ignore merges accept only existing allowlisted
@@ -9054,7 +9070,27 @@ replay. Existing personal skill installations were not changed.
 
 #### Verification Evidence
 
-106 focused tests passed on Python 3.12: producer 13, bootstrap 7, executor 51,
+Root-plus-nested extension: 52 Python tests and 65 scaffold tests passed on
+Python 3.12. The real bootstrap lane built root and nested distributions,
+checked distinct locks/environments, excluded sibling and synthetic untracked
+local-data files, and repeated setup without rewriting authored files. Ruff,
+changed-scope Markdown, diff checks and Codex/Claude skill structure checks
+passed. Pinned npx discovery, installation parity, repeat and isolation checks
+passed. A scoped Codex installation preserved shared runtime helpers; source
+parity and the installed real combined bootstrap test passed. Independent
+read-only review rechecked both ownership and archive fixes with no remaining
+blocking findings. Native implicit routing and live application behavior are
+not established by these checks.
+
+Combined frontend qualification exposed and corrected an invalid const assertion
+for an empty public environment, formatter drift and compiler metadata outside
+ignored storage. The frontend producer suite passed 13 tests with its optional
+real TypeScript compiler check enabled. A separately rendered candidate passed
+lint, formatting, typecheck, Vitest and production build with its exact selected
+package versions. These results qualify the corrected candidate; already-applied
+scaffolds retain their original records until an authorized correction is made.
+
+Historical baseline: 106 focused tests passed on Python 3.12: producer 13, bootstrap 7, executor 51,
 frontend integration 7, specialist templates 7, existing Python contracts 9 and
 rendered template behavior 12. The real bootstrap lane exercised a root library,
 root CLI and nested CLI/API/systemd component, including repeat setup, lock

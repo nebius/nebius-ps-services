@@ -71,8 +71,9 @@ Nonsecret does not automatically mean public. Customer mappings and deployment t
 The selected public application root is `agents/agent-execution-platform/` in the
 public `nebius-ps-services` repository. Its local checkout is recorded in
 [repository bindings](information-boundaries.md#repository-bindings). That root is
-currently empty; the tree below is the future implementation layout, not existing
-scaffolding. Preserve logical boundaries without requiring one wheel, image or
+contains the initial root Python, frontend and independent deployment scaffolds.
+The complete tree below remains the target implementation layout; initial tooling
+does not establish service behavior or W-01 acceptance. Preserve logical boundaries without requiring one wheel, image or
 service per directory. Existing child names, including `src/ai_support/`, remain
 unchanged.
 

@@ -68,5 +68,19 @@ top-level directory.
 ## Python-Only Root
 
 Use one Python materialization unit at `.` for ordinary root pyproject/src
-layout. It must be the sole unit. Do not create an artificial apps directory
-for a Python-only project. Multiple units remain disjoint nested directories.
+layout. It may coexist with independent `frontend/`, `deployment/` or other
+disjoint nested units. Do not move an approved package into an artificial apps
+directory merely to fit the coordinator. Nested units exclusively own their
+subtrees and cannot enter `src/`, `tests/`, `scripts/`, `.venv/`, `build/`,
+`dist/`, `.ruff_cache/`, `.pytest_cache/` or `htmlcov/`.
+
+Physical containment does not imply shared dependencies or runtime authority.
+Keep separate locks/environments for independently installed Python components;
+this support does not create a uv workspace. The Python producer constrains and
+checks both source and wheel distribution membership.
+
+The [Python packaging guide](https://packaging.python.org/en/latest/discussions/src-layout-vs-flat-layout/)
+explains import isolation through src layout. [uv's workspace guidance](https://docs.astral.sh/uv/concepts/projects/workspaces/)
+recommends independent projects when separate environments are required.
+[Vite](https://vite.dev/guide/) gives the frontend its own project root. These
+are supported packaging choices, not evidence that one layout is universally best.

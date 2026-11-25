@@ -174,6 +174,7 @@ def expected_paths(request: dict) -> set[str]:
     package = request["package_name"]
     files = {
         "pyproject.toml",
+        "MANIFEST.in",
         f"src/{package}/__init__.py",
         "tests/conftest.py",
         "tests/unit/test_package.py",
@@ -417,6 +418,7 @@ def render_files(request: dict) -> dict[str, bytes]:
     tomllib.loads(pyproject)
     files = {
         "pyproject.toml": pyproject,
+        "MANIFEST.in": template("MANIFEST.in.template", values),
         f"src/{package}/__init__.py": '"""' + name + ' package."""\n',
         "tests/conftest.py": template("tests-conftest.py.template", values),
         "tests/unit/test_package.py": f"from importlib import metadata\n\n\ndef test_distribution():\n    assert metadata.version({name!r})\n",
@@ -516,6 +518,7 @@ def test_health():
             },
         )
         files[f"src/{package}/{resource}"] = unit
+        files["MANIFEST.in"] += f"include src/{package}/{resource}\n"
         files["tests/unit/test_service.py"] = (
             f"import importlib\n\n\ndef test_service_module():\n    assert callable(importlib.import_module({module!r}).main)\n"
         )

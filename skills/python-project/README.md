@@ -100,3 +100,11 @@ profiles remain guidance and are not silently accepted by the producer.
 Readiness includes lint, tests and installed-wheel verification; it never
 activates services. New metadata omits unspecified author/license declarations
 instead of referencing nonexistent files.
+
+## Independent components
+
+A root Python package may share a repository with independent nested components.
+Each owns its lock and environment. The producer emits a positive `MANIFEST.in`
+and verifies source/wheel inventories so sibling source is not packaged implicitly.
+The scaffold coordinator rejects nested roots inside Python-owned source, tests,
+helpers and generated-output directories.

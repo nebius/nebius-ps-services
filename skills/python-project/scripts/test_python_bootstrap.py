@@ -4,17 +4,71 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from test_python_project import ROOT, P, S, fixture, load
+from test_python_project import ROOT, P, S, combined_fixture, fixture, load
 
 B = load("python_bootstrap_test", ROOT / "python-project/scripts/python_bootstrap.py")
 
 
 class BootstrapTests(unittest.TestCase):
+    @unittest.skipUnless(
+        os.environ.get("RUN_PYTHON_BOOTSTRAP_TESTS") == "1",
+        "real uv environment lane not selected",
+    )
+    def test_mixed_project_locks_environments_and_distributions_are_isolated(self):
+        with tempfile.TemporaryDirectory(prefix="python-mixed-ready-") as directory:
+            target, bundle, draft = combined_fixture(directory)
+            result = S.finalize_bundle(target, bundle)
+            S.apply_bundle(target, bundle, result["bundle_digest"])
+            # A real VCS file finder sees these synthetic foreign components.
+            for relative in (
+                "frontend/sibling.txt",
+                "src/example_project_other/__init__.py",
+            ):
+                path = target / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("# must not enter the application distribution\n")
+            subprocess.run(
+                ["git", "init", "--quiet"], cwd=target, check=True, capture_output=True
+            )
+            subprocess.run(
+                ["git", "add", "-A"], cwd=target, check=True, capture_output=True
+            )
+            for relative in (
+                "src/example_project/.env",
+                "tests/local-credentials.json",
+            ):
+                path = target / relative
+                path.write_text("synthetic local data must not be packaged\n")
+            self.assertEqual(
+                B.bootstrap(target, bundle, "python-main")["status"], "ready"
+            )
+            lock = target / "uv.lock"
+            before = lock.read_bytes(), lock.stat().st_mtime_ns
+            self.assertEqual(
+                B.bootstrap(target, bundle, "python-installer")["status"], "ready"
+            )
+            self.assertEqual(before, (lock.read_bytes(), lock.stat().st_mtime_ns))
+            self.assertTrue((target / ".venv").is_dir())
+            self.assertTrue((target / "deployment/.venv").is_dir())
+            nested_lock = target / "deployment/uv.lock"
+            nested_before = nested_lock.read_bytes(), nested_lock.stat().st_mtime_ns
+            self.assertEqual(
+                B.bootstrap(target, bundle, "python-main")["status"], "ready"
+            )
+            self.assertEqual(
+                nested_before,
+                (nested_lock.read_bytes(), nested_lock.stat().st_mtime_ns),
+            )
+            self.assertTrue(
+                S.apply_bundle(target, bundle, result["bundle_digest"])["ok"]
+            )
+
     def applied(self, directory, request=None):
         target, bundle, draft = fixture(directory, request or P.default_request())
         result = S.finalize_bundle(target, bundle)

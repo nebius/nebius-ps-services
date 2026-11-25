@@ -5,6 +5,11 @@ application implementation. All packages remain not-started. Preserve the
 existing dependency graph and W-08 separate 8A candidate / 8B production exits.
 The operator supplies Kubernetes and qualified external infrastructure in Phase0.
 
+The initial project scaffold establishes the root Python distribution, independent
+deployment package and frontend shell. It does not complete W-01 or change any
+delivery-package acceptance status. Runtime implementation and qualification
+remain governed by the ordered packages below.
+
 ## Ordered delivery packages
 
 | Package | Outcome | Dependencies | Acceptance obligations |
