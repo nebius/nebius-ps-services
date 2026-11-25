@@ -1,5 +1,12 @@
 # Start SDLC
 
+For user-authorized long-running work, use
+[fresh coordinator sessions](../worktree/references/session-renewal.md) after
+completed delivery slices. The handoff preserves the same run and its evidence,
+fences the predecessor before a single native launch, and verifies the exact
+successor. The iteration observation checkpoint and native compaction do not
+start fresh sessions. Hooks continue to enforce and observe rather than launch.
+
 Start with `$sdlc-start <objective>` or `$sdlc-start` for the current unambiguous
 plan. The same session continues its explicit binding; a new session uses
 `$sdlc-start continue [project-folder]`. Use `$sdlc-start status [project-folder]`

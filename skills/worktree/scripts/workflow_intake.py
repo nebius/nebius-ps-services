@@ -130,6 +130,15 @@ def main(argv=None):
     command = sub.add_parser('fence', allow_abbrev=False)
     command.add_argument('--run-dir', type=Path, required=True)
     command.add_argument('--reason', choices=('steering', 'cancelled'), required=True)
+    for action in ('handoff-prepare', 'handoff-arm', 'handoff-bind', 'handoff-status'):
+        command = sub.add_parser(action, allow_abbrev=False)
+        command.add_argument('--run-dir', type=Path, required=True)
+        if action == 'handoff-prepare':
+            command.add_argument('--candidate', type=Path, required=True)
+        elif action == 'handoff-arm':
+            command.add_argument('--adapter', required=True)
+        elif action == 'handoff-bind':
+            command.add_argument('--target-session', required=True)
     command = sub.add_parser('admit-program', allow_abbrev=False)
     command.add_argument('--run-dir', type=Path, required=True)
     command.add_argument('--candidate', type=Path, required=True)
@@ -158,10 +167,22 @@ def main(argv=None):
     try:
         home = agent_home()
         session = native_session_id()
-        if hasattr(args, 'run_dir'):
+        if hasattr(args, 'run_dir') and not args.action.startswith('handoff-'):
             authorize_coordinator(args.run_dir, session, owner=args.owner)
             authorized_run = args.run_dir
-        if args.action == 'status':
+        if args.action.startswith('handoff-'):
+            if args.owner != 'agentic-sdlc':
+                raise WorkflowError('OWNER_CONFLICT', 'coordinator renewal is owned by Agentic SDLC')
+            import workflow_handoff
+            if args.action == 'handoff-prepare':
+                value = workflow_handoff.prepare(args.run_dir, session, read(args.candidate))
+            elif args.action == 'handoff-arm':
+                value = workflow_handoff.arm(args.run_dir, session, args.adapter)
+            elif args.action == 'handoff-bind':
+                value = workflow_handoff.bind(args.run_dir, session, args.target_session)
+            else:
+                value = workflow_handoff.status(args.run_dir)
+        elif args.action == 'status':
             from workflow_automatic import status
             value = status(args.project_root.absolute(), home)
         elif args.action == 'aggregate-correct':
@@ -237,7 +258,7 @@ def main(argv=None):
     # A second CLI observation repeats a full snapshot even when no event is added.
     observed_by_owner = {'aggregate-prepare', 'aggregate-validate', 'aggregate-finish', 'aggregate-correct'}
     if (args.owner in {'agentic-sdlc', 'implement'} and hasattr(args, 'run_dir')
-            and args.action not in {'status', 'observe'} | observed_by_owner):
+            and args.action not in {'status', 'observe', 'handoff-status'} | observed_by_owner):
         try:
             from workflow_statistics import safe_record
             safe_record(args.run_dir, args.action)

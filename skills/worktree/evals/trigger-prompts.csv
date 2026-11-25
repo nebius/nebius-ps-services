@@ -31,3 +31,4 @@ automatic-scoped-admission,false,$implement Start the clean project while a sibl
 worktree-uat-route,false,Run UAT against my existing staging target after the application is ready.
 worktree-private-recovery-observation,false,Observe an existing SDLC worker's counted validation repair and exclusive runtime lease without creating or integrating a worktree.
 healthy-long-execution,true,$worktree add Prepare the exact isolated checkout for a long-running task.
+coordinator-renewal-route,false,Continue the accepted SDLC run through its bound fresh coordinator session without creating another worktree.

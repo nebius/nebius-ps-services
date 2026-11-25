@@ -125,6 +125,14 @@ helper and show each new summary ID once. Public status only reads statistics.
 
 ## Process
 
+When the user authorizes fresh-session continuation, follow
+`../worktree/references/session-renewal.md`. Assess renewal at completed delivery
+slice boundaries or a clean pre-execution checkpoint under context pressure.
+Freeze the handoff, release the predecessor before one native fresh-session
+launch, and admit only its observed successor through explicit continuation.
+Preserve the same run, authority, evidence and budgets. Resume/fork and the
+200-iteration observation window are not context renewal; hooks never launch it.
+
 Before planning, preparation and new dispatch, require current coordinator-issued
 steering readiness. `STEERING_PENDING` returns `sdlc-auto-steering` as pending work;
 `CONTEXT_PENDING` returns `sdlc-gather-context`. Neither spends a repair dispatch.

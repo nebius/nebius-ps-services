@@ -1,5 +1,11 @@
 # Skills
 
+Explicitly authorized long-running SDLC runs can renew their coordinator at clean
+delivery boundaries through [fresh-session handoffs](worktree/references/session-renewal.md).
+The same run retains its objective, evidence, budgets and outer lease. The owner
+releases the predecessor before one native launch and admits only the observed
+successor; compaction, resume and history-copying forks are distinct mechanisms.
+
 Implement and SDLC share [workflow invariants](worktree/references/workflow-invariants.md)
 and load detailed contracts when their operation requires them. Statistics reuse
 source reads within one checked observation; execution authority and evidence

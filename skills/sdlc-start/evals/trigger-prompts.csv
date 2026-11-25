@@ -24,3 +24,5 @@ delivery-pending,true,$sdlc-start continue ./project-a — the original checkout
 promotion-recovery,true,$sdlc-start continue ./project-a — promotion finished before the session stopped; verify and finish cleanup.
 sdlc-start-late-human-uat,true,Use $sdlc-start to implement the application. I will prepare a live environment and test it myself after delivery.
 healthy-long-execution,true,$sdlc-start continue ./project Continue the healthy campaign after its progress observation checkpoint.
+fresh-coordinator-continue,true,$sdlc-start continue ./project from the exact bound fresh-session handoff without resetting checkpoints or budgets.
+fresh-chat-only,false,Start a new chat to discuss context management without starting or continuing an SDLC run.

@@ -48,6 +48,11 @@ one exact run. `active-run.json` selects a project run but never grants ownershi
 may restore a recorded binding; it cannot select a sole active run or dispatch work.
 A different native session takes ownership only through explicit continuation after
 writer quiescence. Native session identity is never a caller-authored token.
+For user-authorized fresh coordinator sessions, follow
+[session renewal](session-renewal.md): freeze the checkpoint, release the old
+coordinator, record one native launch, bind its observed successor and admit only
+that session. Retired predecessors cannot reclaim the run. This private protocol
+preserves the objective, outer lease, execution history and repair budgets.
 
 ## Immutable execution basis
 

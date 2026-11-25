@@ -31,6 +31,11 @@ sdlc-runs/
       steering/auto-steering.json
       checkpoints/checkpoint-0001.json
       checkpoints/latest.json
+      session-handoffs/handoff-<sha256>/
+        request.json
+        launch.json
+        target.json
+        completion.json
       context/FEAT-001.context.md
       plans/FEAT-001.plan.v1.md
       plans/FEAT-001.plan.v1.md.lock
@@ -73,6 +78,12 @@ run, project, native coordinator hash and `workflow/session-binding-v1` record.
 Only the coordinator can create or replace that binding. Session observation is
 read-only and never starts work. A new session uses explicit `continue` after
 writer quiescence. Obsolete schemas fail without conversion or deletion.
+An authorized [fresh-session handoff](../../worktree/references/session-renewal.md)
+temporarily sets the `session-handoff` fence and releases the coordinator hash.
+Immutable request, launch, observed-target and completion receipts bind the exact
+successor to unchanged checkpoint/control/source facts. A completion receipt alone
+does not prove ownership publication; the run, active lock and native binding must
+agree. Renewal preserves the existing phase state and budget history.
 
 Execution coordinators use `workflow/execution-coordinator-v3`, state version 1.
 Waves use ready, active and admitted task IDs with one frozen base and a full-wave

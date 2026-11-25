@@ -379,6 +379,17 @@ def continue_run(project: Path, home: Path, owner: str, session: str, *, takeove
         run, objective = validate_run(run_dir, owner=owner)
         if not matches(run, project):
             raise WorkflowError("OWNERSHIP_INVALID", "project selection disagrees with active run")
+        if run.get("fence") == "session-handoff":
+            if takeover is not None or input_dependencies is not None:
+                raise WorkflowError("HANDOFF_BLOCKED", "renewal cannot replace takeover or revise input dependencies")
+            from workflow_handoff import claim
+            return claim(run_dir, run, objective, home, session)
+        if any(row.get("handoff_sha256") and row.get("session_sha256") == session_hash(session)
+               for row in run.get("coordinator_history", [])):
+            raise WorkflowError("HANDOFF_RETIRED", "this coordinator transferred the run; use its bound successor")
+        if (run.get("session_handoff") and run["coordinator_session_sha256"] != session_hash(session)
+                and takeover is None):
+            raise WorkflowError("HANDOFF_SUCCESSOR_BOUND", "use the bound successor, a new handoff or proven native takeover")
         if run["coordinator_session_sha256"] != session_hash(session):
             from workflow_validation import require_quiescent
             require_quiescent(run_dir)

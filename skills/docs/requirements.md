@@ -3887,6 +3887,19 @@ Users need explicit workflows to consume conversation intent and deliver verifie
   comparison, committed-snapshot execution, scoped startup and clean-source final
   delivery, with an offline accessible flowchart and continuation examples.
 
+- AC-021: For explicitly user-authorized long-running SDLC work, renew the
+  coordinator through a fresh native session at complete clean checkpoints
+  between executions. Preserve the same accepted run, source, objective,
+  authority ceiling, outer lease, evidence and all budgets. Release the old
+  coordinator before one native launch, bind the observed distinct successor,
+  revalidate frozen facts before its explicit continuation, and deny stale or
+  unbound owners. Ambiguous launch does not authorize another spawn. Retain and
+  recover interrupted immutable handoff publication. Pause, cancellation,
+  active writers, runtime leases, repairs and human gates remain binding.
+  Compaction, resume and history-copying forks do not count as fresh sessions;
+  report deterministic, installed and native proof separately. Hooks never
+  launch coordinators and context renewal does not promise service availability.
+
 #### Negative Criteria
 
 - NC-001: No aliases, compatibility wrappers, state conversion, nested coordinators or second Git lifecycle.

@@ -4,6 +4,13 @@ All notable changes to the reusable Agent Skills are tracked here.
 
 ## [Unreleased]
 
+- Add explicitly authorized SDLC coordinator renewal at clean checkpoints between
+  executions. Preserve run, source, objective, lease and evidence identities;
+  release the predecessor before one native fresh-session launch, bind the
+  observed successor and reject duplicate or stale continuation. Retain ambiguous
+  launch evidence and atomically publish immutable handoff receipts. Document
+  host-specific new/resume/fork/compaction behavior and native proof boundaries.
+
 - Support a root Python scaffold with exclusively owned, disjoint nested
   components; reject duplicate and overlapping materialization roots. Constrain
   Python source/wheel artifacts and verify separate locks and environments with

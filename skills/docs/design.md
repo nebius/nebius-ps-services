@@ -9255,7 +9255,7 @@ evaluations, installed-hook activation, Claude runtime, locked-screen
 continuity and hosted publication remain unverified.
 
 <!-- /FEATURE: FEAT-044 -->
-<!-- FEATURE: FEAT-045 reqs=REQ-046 status=ready delivery=implemented priority=P0 version=9 -->
+<!-- FEATURE: FEAT-045 reqs=REQ-046 status=ready delivery=implemented priority=P0 version=10 -->
 ### FEAT-045: Shared objective and run execution boundary
 
 #### Requirements Covered
@@ -9267,6 +9267,40 @@ continuity and hosted publication remain unverified.
 The replaced implementation used persistent lanes; SDLC already retained one feature integration checkout. Worktree owns promotion/lease/recovery primitives and spec publication already validates the integration boundary.
 
 #### Design Details
+
+Version 10 adds opt-in coordinator session renewal through the shared
+[handoff owner](../worktree/references/session-renewal.md). Prefer a fresh
+coordinator after a completed bounded delivery slice. Earlier context pressure
+may use a clean pre-execution checkpoint; active execution and repair stay with
+their current owner. The private request freezes objective, checkpoint, control
+records, Git identity, native host, authorization provenance and concise
+continuation context. The successor reloads authoritative records and relevant
+contracts; summaries never replace product truth or widen permissions.
+
+Release the predecessor under the project transition lock before native creation.
+Persist one launch intent, record only the native-observed successor and redeem
+it through explicit continuation. A launch replay remains uncertain and never
+spawns another task. Atomically publish immutable receipts without replacing
+existing bytes; interrupted publication retains recoverable evidence. Admission
+rejects changed facts, wrong hosts, dirty code, active writers/leases, unfinished
+executions and blocked checkpoints. The outer lease and all delivery and failure
+records stay intact. A retired predecessor cannot regain ownership; an unbound
+third session needs the existing proven takeover route. Hooks remain observers.
+
+The baseline alternative is native compaction plus manual explicit continuation.
+It is simpler but does not provide automatic clean-context turnover or an exact
+single-successor handoff. Resume and fork preserve conversation history and are
+not selected as refresh mechanisms. The chosen small owner protocol reuses
+native task creation, existing project locks and continuation; it adds no daemon,
+model override, new objective, automatic budget renewal or compatibility path.
+Revisit mid-execution renewal only with a proven need and ownership-safe support
+for every active executor; the initial boundary intentionally excludes it.
+
+Official OpenAI and Anthropic guidance and current native CLI capability evidence
+are linked in the handoff contract. Deterministic real-Git tests cover release,
+identity, replay, checkpoint/source drift, quiescence and interrupted receipts.
+Installed-byte checks and observed fresh native continuation remain separate
+qualification layers; no weeks-long availability guarantee is claimed.
 
 Version 9 preserves the outer/integration separation and changes only automatic
 feature-branch admission. Extract the committed-input validator into the shared
