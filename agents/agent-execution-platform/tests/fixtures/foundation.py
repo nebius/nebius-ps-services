@@ -687,6 +687,7 @@ def serve_protocol(config_path):
     """Only the fixture CLI builds the below-crypto issuer transport."""
     import httpx
     import uvicorn
+
     from ai_support.api import create_app
 
     config = json.loads(Path(config_path).read_text())
