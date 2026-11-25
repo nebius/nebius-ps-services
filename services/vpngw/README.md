@@ -17,6 +17,7 @@ Nebius Security Groups attached to the gateway VMs. See [SSH access](#ssh-access
 - [Architecture](#architecture)
 - [Configuration](#configuration)
   - [Enforced Routing](#enforced-routing)
+    - [Configure enforced routing in an existing YAML](#configure-enforced-routing-in-an-existing-yaml)
 - [Commands](#commands)
 - [Routing Modes](#routing-modes)
 - [BGP Configuration](#bgp-configuration)
@@ -3426,27 +3427,119 @@ connections:
 Use `enforced_routing` on a connection to send selected workload traffic through
 that connection. Internet forwarding through a customer firewall is commonly
 called **forced tunneling** or **full tunneling**. Multiple private or public
-destination CIDRs are supported as well:
+destination CIDRs are supported as well.
+
+#### Configure enforced routing in an existing YAML
+
+The following procedure routes Internet traffic from selected workload subnets
+through an existing VPN connection to an on-premises firewall. The subnet CIDRs,
+connection name and file name below are examples; use your own existing values.
+
+**1. Prepare the peer and management access.**
+
+For a BGP connection, configure the on-premises firewall to advertise the exact
+default route, `0.0.0.0/0`, to VPNGW. A BGP session can be established without
+this advertisement, but enforced Internet routing requires the route to be
+learned and accepted. Scope the advertisement to the intended VPN peers; where
+supported, make it conditional on the firewall's upstream Internet reachability.
+The firewall must provide Internet forwarding, NAT where needed, and return
+routes to the selected workload subnets through the VPN. With HA, those return
+routes must follow the active peer.
+
+Run the CLI from a management host with SSH access to the gateway's public IP
+over the Internet, without relying on the VPN tunnel or the workload routing
+being changed. For HA, ensure access to both gateway public IPs. Keep the existing
+SSH keys and Security Group access rules. Enforcement preserves the gateway's
+physical Internet path and does not select gateway-originated SSH replies;
+`apply` can still interrupt VPN traffic during activation.
+
+**2. Add the block to the existing connection.**
+
+In your YAML, find the intended item under `connections`. Add `enforced_routing`
+at the same indentation as `routing_mode`, `bgp` and `tunnels`, not inside any of
+them. Keep the existing connection name, peer settings and tunnels. This is a
+merge example, not a complete replacement configuration:
 
 ```yaml
 connections:
-  - name: customer-firewall
-    # Existing routing, peer and tunnel configuration goes here.
+  - name: on-prem-firewall  # Keep your existing connection name.
+    # Keep the existing routing_mode, bgp, tunnels and other settings here.
     enforced_routing:
       source_subnets:
         - "10.100.0.0/24"
         - "10.101.0.0/24"
       destinations:
         - "0.0.0.0/0"
-        - "192.0.2.0/24"
 ```
 
 Each source applies to every listed destination. Sources must identify whole,
 explicit Nebius workload subnets covered by `gateway.local_prefixes`. They cannot
 select the gateway subnet or a subnet that inherits the network's address pools.
+Use each actual workload subnet CIDR, not a partial range or an aggregate spanning
+multiple subnets. Selecting a source does not select every subnet in
+`gateway.local_prefixes`. To enforce only specific destinations, replace the
+default with the required IPv4 CIDRs; multiple destinations are supported.
+
+**3. For BGP, permit the default in the effective inbound allowlist.**
+
+Keep all currently required prefixes and add `"0.0.0.0/0"` to the allowlist used
+by this connection. A nonempty connection-level `remote_prefixes` list takes
+precedence over `bgp.remote_prefixes`; update that list if present. Otherwise,
+update the existing `bgp.remote_prefixes` list. For example, this fragment belongs
+inside the same connection when its allowlist is under `bgp`:
+
+```yaml
+bgp:
+  # Keep the existing enabled, remote_asn and other BGP settings.
+  remote_prefixes:
+    - "192.0.2.0/24"  # Example only: retain your existing permitted prefixes.
+    - "0.0.0.0/0"     # Permit the exact default-route advertisement.
+```
+
+This entry permits the exact BGP default route; it does not permit every
+more-specific advertised prefix. If neither list is nonempty, there is no
+`remote_prefixes` inbound filter to extend. Adding an allowlist then restricts
+imports, so include every route you still need. `enforced_routing` neither
+widens an allowlist nor creates a missing BGP advertisement.
+
+For an existing **static** connection, keep `routing_mode: static` and
+`bgp.enabled: false`. The enforced destination list supplies the static route
+intent; no BGP default advertisement or duplicate `remote_prefixes` entry is
+required. The remote firewall still needs Internet forwarding, NAT where needed,
+and return routes. Do not add manual gateway routes to supplement a BGP policy.
+
+**4. Validate, preview, apply and verify.**
+
+Use the existing YAML file throughout:
+
+```bash
+nebius-vpngw validate-config gateway.config.yaml
+nebius-vpngw apply -c gateway.config.yaml --dry-run
+```
+
+Review the selected workload subnets, default-egress replacement and route-table
+changes in the preview, then run normal `apply`:
+
+```bash
+nebius-vpngw apply -c gateway.config.yaml
+nebius-vpngw status -c gateway.config.yaml
+```
+
+If the plan requires approval, follow the CLI's prompt or use its printed digest
+with `--approve` for HA or `--approve-disruption` for a single gateway. Do not
+use `--repair` for routine configuration changes. No separate manual cloud or
+guest route installation is required.
+
+Confirm the tunnel and routing health, then test Internet access from a selected
+workload subnet and verify that its public egress IP belongs to the on-premises
+firewall or its upstream NAT. A healthy SSH connection alone does not establish
+that workload forwarding works. If the required route or tunnel is unavailable,
+selected traffic drops rather than using Nebius Internet egress.
+
+#### Routing behavior and recovery
+
 The block is optional; `create-config` asks for it per connection with default
-**No** and omits it when declined. Selecting a source on one connection does not
-select every subnet in `local_prefixes`.
+**No** and omits it when declined.
 
 Run normal `apply` after enabling, changing or removing the block. It prepares
 guest rules and drop protection, copies and verifies subnet route tables, then

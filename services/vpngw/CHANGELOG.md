@@ -11,6 +11,9 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
+- Document configuring enforced routing in an existing YAML, including BGP
+  default-route filters, independent SSH management access, and the normal
+  validate, preview, apply and verification workflow with generic examples.
 - Keep historical-package qualification within the verifier's archive limits by
   storing detailed case diagnostics separately from the complete matrix report.
   Retain all cases, repeats and diagnostics.
