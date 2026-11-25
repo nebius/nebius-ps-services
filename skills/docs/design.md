@@ -11787,7 +11787,7 @@ migration, preserved existing plans and retired only the old managed package.
 
 <!-- /FEATURE: FEAT-053 -->
 
-<!-- FEATURE: FEAT-054 reqs=REQ-055 status=ready delivery=implemented priority=P0 version=5 -->
+<!-- FEATURE: FEAT-054 reqs=REQ-055 status=ready delivery=implemented priority=P0 version=6 -->
 ### FEAT-054: Complete document-package intake and phased delivery
 
 #### Requirements Covered
@@ -11801,6 +11801,16 @@ Existing Worktree objective/execution helpers, canonical spec parser, SDLC adapt
 #### Design Details
 
 Extend the shared objective intake with digest-bound document bundles and completion policy. The canonical spec owner validates a source-ID coverage crosswalk; source assets remain portable project documentation. Add a private program ledger with explicit phase dependencies, immutable slice membership, task feature/requirement mappings, scoped completion and phase-exit evidence. Elaborate upcoming slices rather than an entire detailed backlog. Source changes fence dispatch and require accepted impact/replanning. Existing spec schemas, stable IDs and paired publication remain authoritative.
+
+Catalog identifiers retain their original source values. A global identifier
+field uses a string selector; locally scoped identifiers use an explicit field
+name with disjoint JSON Pointer scopes and unique namespaces. Coverage keys are
+`namespace:original-id`. Every recursive occurrence must belong to exactly one
+scope, and duplicate identifiers within a scope or qualified collisions fail.
+Pointers must resolve to containers; no partial selection, source rewriting or
+normative-to-informative reclassification substitutes for complete coverage.
+The reviewed selector and namespaces participate in the manifest digest and
+accepted revision; the source owner still cannot certify semantic completeness.
 
 Source-bundle-v2 adds a reviewed planning record: supplied or derived mode,
 source-path references, rationale and normalized phases with dependencies and

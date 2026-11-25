@@ -84,6 +84,111 @@ class SourceTests(unittest.TestCase):
         with self.assertRaises(ProjectSpecError):
             self.validate()
 
+    def scoped_catalog(self, body=None):
+        body = body or {"profiles": [{"id": "runner"}], "workloads": [{"id": "runner"}]}
+        raw = json.dumps(body).encode()
+        (self.project / "docs/contracts/acceptance.json").write_bytes(raw)
+        self.manifest["sources"][0].update(
+            sha256=hashlib.sha256(raw).hexdigest(),
+            ids=["Profile:runner", "Workload:runner"],
+            id_field={"name": "id", "scopes": [
+                {"pointer": "/profiles", "namespace": "Profile"},
+                {"pointer": "/workloads", "namespace": "Workload"},
+            ]},
+        )
+        self.manifest["coverage"] = [
+            {**self.coverage[0], "source_id": identity}
+            for identity in self.manifest["sources"][0]["ids"]
+        ]
+
+    def test_local_identifiers_keep_distinct_complete_obligations(self):
+        self.scoped_catalog()
+        result = self.validate()
+        self.assertEqual(result["obligation_count"], 2)
+        self.assertEqual(set(result["obligation_basis"]), {"Profile:runner", "Workload:runner"})
+        value = self.program()
+        value["phases"] = [{"id": "Core", "depends_on": [],
+                            "exit_criteria": ["Profile:runner", "Workload:runner"]}]
+        value["slices"][0].update(phase="Core", criteria=["Profile:runner", "Workload:runner"],
+                                   regression_criteria=[], implementation_coverage={
+                                       "Profile:runner": ["profiles"], "Workload:runner": ["workloads"]})
+        self.assertEqual(validate_definition(value, result["coverage"], self.planning(value)), value)
+
+    def test_scopes_cannot_omit_overlap_or_collapse_identifiers(self):
+        for mutation in ("omitted", "overlap", "duplicate_namespace", "missing_id", "missing_coverage"):
+            with self.subTest(mutation=mutation):
+                self.scoped_catalog()
+                source = self.manifest["sources"][0]
+                scopes = source["id_field"]["scopes"]
+                if mutation == "omitted":
+                    scopes.pop()
+                elif mutation == "overlap":
+                    scopes.append({"pointer": "", "namespace": "All"})
+                elif mutation == "duplicate_namespace":
+                    scopes[1]["namespace"] = "Profile"
+                elif mutation == "missing_id":
+                    source["ids"].pop()
+                else:
+                    self.manifest["coverage"].pop()
+                with self.assertRaises(ProjectSpecError):
+                    self.validate()
+
+    def test_scoped_duplicate_or_nonstring_local_identifier_is_rejected(self):
+        for extra in ({"id": "runner"}, {"id": {"type": "string"}}, {"id": "invalid value"}):
+            with self.subTest(extra=extra):
+                self.scoped_catalog({"profiles": [{"id": "runner"}, extra],
+                                     "workloads": [{"id": "runner"}]})
+                with self.assertRaises(ProjectSpecError):
+                    self.validate()
+
+    def test_scoped_pointer_resolution_is_exact(self):
+        self.scoped_catalog({"a/b": {"~1": [{"id": "runner"}]}, "": [{"id": "runner"}]})
+        scopes = self.manifest["sources"][0]["id_field"]["scopes"]
+        scopes[0]["pointer"] = "/a~1b/~01/0"
+        scopes[1]["pointer"] = "/"
+        self.assertEqual(self.validate()["obligation_count"], 2)
+
+    def test_invalid_scoped_selectors_fail_closed(self):
+        for pointer in (None, 3, "profiles", "#/profiles", "/profiles/~2", "/profiles/00",
+                        "/profiles/-", "/profiles/4", "/profiles/0/id", "/missing"):
+            with self.subTest(pointer=pointer):
+                self.scoped_catalog()
+                self.manifest["sources"][0]["id_field"]["scopes"][0]["pointer"] = pointer
+                with self.assertRaises(ProjectSpecError):
+                    self.validate()
+
+    def test_unscoped_duplicate_definitions_remain_invalid(self):
+        self.scoped_catalog()
+        self.manifest["sources"][0].update(id_field="id", ids=["runner"])
+        self.manifest["coverage"] = [{**self.coverage[0], "source_id": "runner"}]
+        with self.assertRaises(ProjectSpecError):
+            self.validate()
+
+    def test_malformed_or_unused_scope_declarations_are_rejected(self):
+        for selector in ({}, {"name": "id", "scopes": []}, {"name": [], "scopes": [{}]},
+                         {"name": "id", "scopes": [{"pointer": "/profiles", "namespace": {}}]},
+                         {"name": "id", "scopes": [{"pointer": "/profiles", "namespace": "bad space"}]}):
+            with self.subTest(selector=selector):
+                self.scoped_catalog()
+                self.manifest["sources"][0]["id_field"] = selector
+                with self.assertRaises(ProjectSpecError):
+                    self.validate()
+        self.scoped_catalog({"profiles": [{"id": "runner"}], "workloads": [{"id": "runner"}],
+                             "unused": []})
+        self.manifest["sources"][0]["id_field"]["scopes"].append(
+            {"pointer": "/unused", "namespace": "Empty"})
+        with self.assertRaises(ProjectSpecError):
+            self.validate()
+
+    def test_qualified_ids_still_reject_cross_source_definitions(self):
+        self.scoped_catalog()
+        original = self.project / "docs/contracts/acceptance.json"
+        (self.project / "docs/contracts/duplicate.json").write_bytes(original.read_bytes())
+        self.manifest["sources"].append({**copy.deepcopy(self.manifest["sources"][0]),
+                                        "path": "docs/contracts/duplicate.json"})
+        with self.assertRaisesRegex(ProjectSpecError, "multiple normative definitions"):
+            self.validate()
+
     def test_source_drift_conflicts_and_missing_references_fail(self):
         for mutate in (
             lambda: self.manifest["conflicts"].append("contradiction"),

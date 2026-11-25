@@ -4355,7 +4355,7 @@ Workflow users need complete document-package intake and phased delivery for saf
 
 #### Acceptance Criteria
 
-- AC-001: Inventory portable normative sources with relative paths, content digests, authority and stable source IDs. Reject missing references, duplicate IDs, unresolved conflicts and source drift before dispatch. Preserve accepted architecture and original IDs while mapping all obligations to canonical requirements/features; do not flatten source catalogs into bounded prompt lists.
+- AC-001: Inventory portable normative sources with relative paths, content digests, authority and stable source IDs. Reject missing references, duplicate IDs within their declared scope, unresolved conflicts and source drift before dispatch. Preserve accepted architecture and original IDs while mapping all obligations to canonical requirements/features; do not flatten source catalogs into bounded prompt lists.
 - AC-002: Represent phase/package dependencies and exit criteria separately from private delivery slices and task plans. Track scoped checks, full acceptance and release gates independently; partial slices cannot certify whole features or phases.
 - AC-003: Use one semantic spec publisher. Publish concise canonical specs and referenced portable contract assets; workers report gaps. Keep private paths, secrets, raw prompts and runtime state out of reusable artifacts.
 - AC-004: Identify authoritative supplied phases before decomposition. Preserve

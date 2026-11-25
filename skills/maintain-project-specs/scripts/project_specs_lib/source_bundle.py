@@ -104,17 +104,72 @@ def read_source(root: Path, relative: str, limit=MAX_FILE) -> bytes:
         os.close(descriptor)
 
 
-def _catalog_ids(value, field):
+def _catalog_occurrences(value, field):
     result = []
-    stack = [value]
+    stack = [((), value)]
     while stack:
-        item = stack.pop()
+        path, item = stack.pop()
         if isinstance(item, dict):
             if field in item:
-                result.append(item[field])
-            stack.extend(item.values())
+                result.append((path + (field,), item[field]))
+            stack.extend((path + (key,), child) for key, child in item.items())
         elif isinstance(item, list):
-            stack.extend(item)
+            stack.extend((path + (str(index),), child) for index, child in enumerate(item))
+    return result
+
+
+def _scope_tokens(value, pointer):
+    """Resolve the JSON string representation of an RFC 6901 pointer."""
+    if (not isinstance(pointer, str) or len(pointer) > 2048
+            or pointer and not pointer.startswith("/") or re.search(r"~(?![01])", pointer)):
+        fail("catalog scope requires a valid bounded JSON pointer")
+    tokens = tuple(token.replace("~1", "/").replace("~0", "~")
+                   for token in pointer.split("/")[1:]) if pointer else ()
+    for token in tokens:
+        if isinstance(value, dict) and token in value:
+            value = value[token]
+        elif (isinstance(value, list) and re.fullmatch(r"0|[1-9][0-9]*", token)
+              and len(token) <= len(str(len(value))) and int(token) < len(value)):
+            value = value[int(token)]
+        else:
+            fail("catalog scope pointer does not resolve")
+    if not isinstance(value, (dict, list)):
+        fail("catalog scope must identify an object or array")
+    return tokens
+
+
+def _catalog_ids(value, field):
+    if isinstance(field, str) and field:
+        return [identifier for _path, identifier in _catalog_occurrences(value, field)]
+    if (not isinstance(field, dict) or set(field) != {"name", "scopes"}
+            or not isinstance(field["name"], str) or not field["name"]
+            or not isinstance(field["scopes"], list) or not field["scopes"]):
+        fail("catalog identifier field is invalid")
+    scopes, namespaces = [], set()
+    for scope in field["scopes"]:
+        if (not isinstance(scope, dict) or set(scope) != {"pointer", "namespace"}
+                or not isinstance(scope["namespace"], str)
+                or IDENTIFIER.fullmatch(scope["namespace"]) is None
+                or scope["namespace"] in namespaces):
+            fail("catalog scopes require unique valid namespaces")
+        tokens = _scope_tokens(value, scope["pointer"])
+        if any(tokens[:len(prior)] == prior or prior[:len(tokens)] == tokens
+               for prior, _namespace in scopes):
+            fail("catalog scope pointers overlap")
+        namespaces.add(scope["namespace"])
+        scopes.append((tokens, scope["namespace"]))
+    result = []
+    used = set()
+    for path, identifier in _catalog_occurrences(value, field["name"]):
+        matches = [namespace for tokens, namespace in scopes if path[:len(tokens)] == tokens]
+        if len(matches) != 1:
+            fail("catalog scopes must cover every identifier occurrence exactly once")
+        if not isinstance(identifier, str) or IDENTIFIER.fullmatch(identifier) is None:
+            fail("scoped catalog identifiers must be valid original identifiers")
+        used.add(matches[0])
+        result.append(matches[0] + ":" + identifier)
+    if used != namespaces:
+        fail("catalog scopes must contain identifier occurrences")
     return result
 
 
@@ -158,8 +213,6 @@ def validate_bundle(project: Path, manifest_path: str, expected_sha256: str, *, 
                 and source["id_field"] is None):
             fail("normative JSON catalogs require exact identifier extraction")
         if source["id_field"] is not None:
-            if not isinstance(source["id_field"], str) or not source["id_field"]:
-                fail("catalog identifier field is invalid")
             extracted = _catalog_ids(json.loads(body), source["id_field"])
             if any(not isinstance(i, str) for i in extracted) or len(extracted) != len(set(extracted)) or set(extracted) != set(ids):
                 fail("catalog inventory omits or duplicates source identifiers")

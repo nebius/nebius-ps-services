@@ -88,6 +88,12 @@ exact phase agreement before admission and on revalidation. See
 [phase planning](../worktree/references/phase-planning.md) for supplied versus
 derived milestones, early null planning and semantic review limits.
 
+Catalogs with local IDs declare disjoint JSON Pointer scopes and namespaces in
+`id_field`. Exact recursive extraction still covers every identifier occurrence;
+coverage uses qualified identities while source IDs stay unchanged. Missing,
+overlapping or duplicate definitions fail before admission. See the
+[source inventory contract](../worktree/references/document-delivery.md).
+
 The skill understands canonical managed regions in:
 
 - `docs/requirements.md`

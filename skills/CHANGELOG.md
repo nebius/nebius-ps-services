@@ -4,6 +4,10 @@ All notable changes to the reusable Agent Skills are tracked here.
 
 ## [Unreleased]
 
+- Admit locally scoped JSON catalog IDs through explicit disjoint pointer scopes
+  and namespaces. Preserve original IDs and normative authority; reject omitted,
+  overlapping or duplicate definitions and keep exact source/program coverage.
+
 - Load the session-handoff source reader explicitly in standalone owner commands;
   verify prepare, arm, binding and continuation in independent CLI processes.
 

@@ -64,6 +64,33 @@ all need a reason, and required obligations need valid REQ/FEAT mappings.
 Every normative identifier needs one disposition. JSON catalogs require exact
 recursive ID-field extraction. Prose identifiers and reference lists are a
 root-reviewed inventory, not a claim of automatic semantic completeness.
+
+Use a string `id_field` for globally unique original identifiers. When a catalog
+defines local identifiers, declare their scopes explicitly without editing the
+source or marking it informative:
+
+```json
+"id_field": {
+  "name": "id",
+  "scopes": [
+    {"pointer": "/profiles", "namespace": "Profile"},
+    {"pointer": "/workloads", "namespace": "Workload"}
+  ]
+}
+```
+
+The inventory and coverage use `Profile:runner` and `Workload:runner`; `runner`
+remains unchanged in each original record. Pointers use the JSON string form of
+[RFC 6901](https://www.rfc-editor.org/rfc/rfc6901), including the empty pointer
+for the whole document. Each pointer must resolve to an object or array.
+Scopes must be disjoint, have unique namespaces, contain identifiers and cover
+every occurrence of the named field. Missing scopes, duplicate local identifiers
+within one scope, invalid identifiers and qualified identity collisions fail.
+Namespace/selector changes alter the manifest digest and require accepted
+revision and impact review. Choose the actual semantic identifier field, such
+as `operationId` for API operations; a schema property named `id` is not
+automatically an identifier definition. Scope interpretation remains reviewed.
+
 Explicitly inspect links, schema references, normative contradictions and
 duplicate definitions; unresolved conflicts or missing references block intake.
 Per-file limit is 8 MiB; the package limit is 64 MiB. The objective stays small.
