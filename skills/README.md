@@ -11,6 +11,8 @@ and load detailed contracts when their operation requires them. Statistics reuse
 source reads within one checked observation; execution authority and evidence
 remain freshly checked at effect boundaries. This source update does not activate
 installed catalogs or convert active frozen runs.
+Git content checks stream the complete diff with bounded line storage, preserving
+secret screening and failing closed on malformed or oversized individual lines.
 
 Document-driven SDLC preserves supplied implementation phases or derives
 missing milestones through [phase planning](worktree/references/phase-planning.md).

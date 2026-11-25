@@ -60,3 +60,48 @@ def contains_sensitive(value: str) -> bool:
                         continue
             return True
     return False
+
+
+class SensitiveTextStream:
+    """Screen every UTF-8 line without retaining an aggregate Git diff.
+
+    The per-line bound retains the former capture's fail-closed limit. No raw
+    output is persisted; malformed or oversized lines cannot produce a pass.
+    """
+
+    LINE_LIMIT = 4 * 1024 * 1024
+
+    def __init__(self):
+        self.pending = bytearray()
+        self.sensitive = False
+        self.invalid = False
+
+    def _line(self):
+        try:
+            self.sensitive |= contains_sensitive(self.pending.decode("utf-8"))
+        except UnicodeDecodeError:
+            self.invalid = True
+        self.pending.clear()
+
+    def feed(self, chunk: bytes):
+        # The process owner keeps draining and hashing even after rejection.
+        if self.sensitive or self.invalid:
+            return
+        pieces = chunk.split(b"\n")
+        for index, piece in enumerate(pieces):
+            if len(self.pending) + len(piece) > self.LINE_LIMIT:
+                self.invalid = True
+                self.pending.clear()
+                return
+            self.pending.extend(piece)
+            if index < len(pieces) - 1:
+                self._line()
+                if self.sensitive or self.invalid:
+                    return
+
+    def finish(self) -> bool:
+        if not self.sensitive and not self.invalid:
+            self._line()
+        if self.invalid:
+            raise ValueError("content screening requires bounded valid UTF-8 lines")
+        return self.sensitive

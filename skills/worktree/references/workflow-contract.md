@@ -54,6 +54,11 @@ standalone root-commit receipt rules remain unchanged. Preserve ambiguous or
 failed evidence and reconcile before retry. After the scoped installer runs,
 observe a fresh installed invocation before relying on the repair.
 
+Git content checks stream every line through the shared sensitive-text matcher.
+The aggregate diff is not retained or truncated. Invalid UTF-8 and lines over
+4 MiB fail closed; successful exit, complete streams and proven local process
+quiescence remain prerequisites for accepting the result.
+
 ## Accepted objectives and bindings
 
 Canonical public entry is `$implement [request]` or `$sdlc-start [objective]`.

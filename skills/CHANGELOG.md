@@ -4,6 +4,10 @@ All notable changes to the reusable Agent Skills are tracked here.
 
 ## [Unreleased]
 
+- Stream complete workflow Git content checks with bounded line storage instead
+  of rejecting large aggregate diffs at the capture limit. Preserve secret
+  matching, invalid-text rejection, output completeness and process quiescence.
+
 - Admit digest-bound public documentation reports as identifier-free informative
   context in source snapshots. Preserve the normative contract boundary and
   reject report obligations, changed bytes and paths outside the allowed docs.

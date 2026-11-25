@@ -420,7 +420,7 @@ def _journal_has_intent(path: Path, event: str, base: str, message: str) -> bool
     )
 
 
-def _git_process(argv, cwd, *, data=None):
+def _git_process(argv, cwd, *, data=None, on_stdout=None):
     """One byte-exact owner for Git, including hooks and message plumbing."""
     from workflow_process import Capture, ProcessCleanupError, run_owned
     from workflow_timing import observed
@@ -433,8 +433,9 @@ def _git_process(argv, cwd, *, data=None):
         try:
             result = run_owned(argv, cwd=cwd, env=git_environment(cwd), stdin=data,
                                policy={"observation_interval_seconds": 30, "deadline": None},
-                               stdout_capture=Capture(4 * 1024 * 1024),
+                               stdout_capture=Capture() if on_stdout else Capture(4 * 1024 * 1024),
                                stderr_capture=Capture(4 * 1024 * 1024),
+                               on_stdout=on_stdout,
                                on_observation=checkpoint)
         except BaseException as error:
             observation = getattr(error, "observation", None)
@@ -452,11 +453,27 @@ def _git_process(argv, cwd, *, data=None):
             error.observation = result
             raise error
         if (result["stop_reason"] != "exited"
-                or any(not result[name]["complete"] or result[name]["data"] is None
-                       for name in ("stdout", "stderr"))):
+                or any(not result[name]["complete"] for name in ("stdout", "stderr"))
+                or result["stderr"]["data"] is None
+                or (on_stdout is None and result["stdout"]["data"] is None)):
             raise ExecutionError("GIT_OPERATION_FAILED", "Git result is incomplete; preserve this attempt")
         return subprocess.CompletedProcess(argv, result["exit_code"],
-                                           result["stdout"]["data"], result["stderr"]["data"])
+                                           b"" if on_stdout else result["stdout"]["data"],
+                                           result["stderr"]["data"])
+
+
+def _git_contains_sensitive(cwd: Path, args: list[str]) -> bool:
+    """Require complete successful Git output before accepting its screening."""
+    from workflow_security import SensitiveTextStream
+
+    screen = SensitiveTextStream()
+    try:
+        result = _git_process(["git", *args], cwd, on_stdout=screen.feed)
+        if result.returncode != 0:
+            raise ExecutionError("GIT_OPERATION_FAILED", "Git content screening failed")
+        return screen.finish()
+    except (OSError, subprocess.SubprocessError, ValueError) as error:
+        raise ExecutionError("GIT_OPERATION_FAILED", "Git content screening is incomplete") from error
 
 
 def _run(
@@ -3547,12 +3564,10 @@ def _verify_staged_integration(integration: Path, project_scope: str, run_dir: P
         )
     )
     _verify_integration_paths(integration, staged, project_scope, run_dir)
-    staged_diff = git(
+    if _git_contains_sensitive(
         integration,
         ["diff", "--cached", "--no-ext-diff", "--unified=0"],
-        "inspect staged integration content",
-    )
-    if _contains_sensitive(staged_diff):
+    ):
         raise ExecutionError("SECURITY_BLOCKER", "integration staged sensitive content")
 
 
@@ -3577,12 +3592,10 @@ def _verify_integration_commit(
         )
     )
     _verify_integration_paths(integration, paths, project_scope, run_dir)
-    committed_diff = git(
+    if _git_contains_sensitive(
         integration,
         ["diff", "--no-ext-diff", "--unified=0", f"{base_head}..{current_head}"],
-        "inspect integration commit content",
-    )
-    if _contains_sensitive(committed_diff):
+    ):
         raise ExecutionError(
             "SECURITY_BLOCKER", "integration commit contains sensitive content"
         )
@@ -4082,12 +4095,10 @@ def _finish_task_locked(
                         "SECURITY_BLOCKER",
                         "worker staged a sensitive credential path",
                     )
-                staged_diff = git(
+                if _git_contains_sensitive(
                     worktree_path,
                     ["diff", "--cached", "--no-ext-diff", "--unified=0"],
-                    "inspect staged worker content",
-                )
-                if _contains_sensitive(staged_diff):
+                ):
                     raise ExecutionError(
                         "SECURITY_BLOCKER", "worker staged sensitive content"
                     )
@@ -4184,12 +4195,10 @@ def _finish_task_locked(
         raise ExecutionError(
             "SECURITY_BLOCKER", "worker commit contains a sensitive path"
         )
-    committed_diff = git(
+    if _git_contains_sensitive(
         worktree_path,
         ["show", "--format=", "--no-ext-diff", "--unified=0", task_head],
-        "inspect worker commit content",
-    )
-    if _contains_sensitive(committed_diff):
+    ):
         raise ExecutionError(
             "SECURITY_BLOCKER", "worker commit contains sensitive content"
         )

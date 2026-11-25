@@ -449,6 +449,10 @@ Execution Git commands, including commit hooks and byte-exact seal-message
 plumbing, use the shared bounded process owner without a duration deadline.
 Ordinary hook descendants must be quiescent before returning or initiating Git
 recovery. Tool counters include these observed execution commands.
+Content screening streams complete Git diffs through the same sensitive-text
+matcher without retaining the aggregate diff. Each UTF-8 line remains bounded
+to 4 MiB; malformed or oversized lines fail closed. Successful exit, complete
+streams and proven process quiescence are still required before accepting a scan.
 
 Document programs may explicitly accept `local-promoted` completion inside an
 automatic managed project. The delivery owner records each admitted slice's
