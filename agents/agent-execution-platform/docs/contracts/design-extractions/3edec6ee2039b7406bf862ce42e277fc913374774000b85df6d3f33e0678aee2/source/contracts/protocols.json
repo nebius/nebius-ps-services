@@ -1,0 +1,1931 @@
+{
+  "schema_version": 1,
+  "concurrency_rule": "Locks and atomic commits are local to one domain database. API idempotency precedes that domain lock order. Cross-domain work uses immutable references, local outboxes, idempotent inboxes and reconciliation; never acquire locks or assume one transaction across domains.",
+  "protocols": [
+    {
+      "id": "CASE",
+      "owner": "api",
+      "authority": "case generation and command stream",
+      "states": [
+        "open",
+        "sealed"
+      ],
+      "transitions": [
+        "open -> sealed: after all committed commands have durable outcomes and final projection committed",
+        "sealed(g) -> open(g+1): explicit authorized reopen after safe-predecessor CAS; g remains sealed and immutable"
+      ],
+      "ordered_rules": [
+        "Authenticate and authorize first; resolve API-IDEMPOTENCY under its unique admission lock before new-state preconditions. A matching committed retry returns the original authorized receipt even after successor seal. Ordinary new commands require open admission; reopen instead checks the current sealed predecessor under deployment/recovery, stable case and predecessor binding locks.",
+        "Allocate committed sequence under the registered workflow_binding_id stream lock after the case fence; insert command, bound receipt and outbox together. Parent and child streams have independent gap-free cursors; acknowledge only after commit.",
+        "Cancel locks same case fence and effect admission scope; increment cancellation generation and insert cancel command atomically.",
+        "Final seal locks generation, compares applied cursor to accepted tail; if newer commands exist, do not seal. Late commands get closed_generation; explicit reopen creates new generation.",
+        "Explicit CaseSteer admission atomically commits the replacement objective command and fences old-revision task/effect authority. Ordinary message text never changes objectives or authority. Temporal reconciles admitted old effects before advancing exactly one objective revision and launching replacement work; duplicate keys do not fence twice.",
+        "Steering admission and pending/blocked/applied/canceled transitions commit Case.steering, projection_version and steering_changed together. Retain latest command reference for reload; canceled-before-apply cannot advance objective, and stale fetches cannot overwrite newer projections.",
+        "Reopen CaseControl generation/objective name the predecessor; allow only sealed resolved/unresolved/canceled/blocked with completed cleanup, no recovery-required health, uncontrolled writer or unresolved target-changing effect. Reject rejected/active/stale predecessors. Preserve case/Jira identity and objective/revision; reason is not steering.",
+        "Atomically CAS g to g+1 and commit new binding/start identity, reopen command sequence 1, received receipt/projection, case_reopened event and start outbox. Command/receipt name successor; immutable payload names predecessor. Unique predecessor-successor binding prevents different-key races. Old streams never reopen; startup retries reuse the exact new start intent.",
+        "Freshly authorized reopener owns new human authority. Do not copy grants, approvals, task epochs, executable context or current steering/cancellation projections; preserve immutable predecessor history and monotonic security fences. Late old results cannot advance successor.",
+        "Preserve case aggregate ledger, settled usage and held reservations; no refill/refund through reopen. Fresh finite generation deadline is clipped by case/tenant hard deadline. Unknown available authority or exhaustion denies admission.",
+        "Under stable case fence, suppress unsubmitted obsolete Jira state updates with durable denied outcomes; reconcile submitted/unknown updates before successor admission. Historical notifications retain independent generation-bound delivery, without overwriting current business/delivery projections. Case-wide conversation/event/projection sequences stay monotonic."
+      ],
+      "acceptance_ids": [
+        "T-01",
+        "X-13",
+        "X-16",
+        "X-26",
+        "X-32",
+        "X-39"
+      ]
+    },
+    {
+      "id": "OUTBOX",
+      "owner": "relay",
+      "authority": "committed outbox and workflow registry",
+      "states": [
+        "pending",
+        "claimed",
+        "delivered",
+        "reconciliation_required"
+      ],
+      "transitions": [
+        "pending -> claimed -> delivered",
+        "claimed -> pending: expired claim, same identity",
+        "claimed -> reconciliation_required: uncertain old workflow binding"
+      ],
+      "ordered_rules": [
+        "Outbox in source transaction; claim using bounded row lease.",
+        "Stable workflow ID includes tenant/case/generation; registered identity and receipt distinguish absent from closed/unknown; visibility alone is insufficient.",
+        "Start/signal acknowledgment means transport delivery, not command application. Workflow drains ordered PostgreSQL commands after wakeup and watchdog."
+      ],
+      "acceptance_ids": [
+        "T-03"
+      ]
+    },
+    {
+      "id": "WORKFLOW",
+      "owner": "workers",
+      "authority": "Temporal history plus immutable domain transition receipts",
+      "states": [
+        "running",
+        "waiting",
+        "closing",
+        "closed",
+        "recovery_required"
+      ],
+      "transitions": [
+        "running <-> waiting",
+        "running -> closing -> closed",
+        "any active -> recovery_required on technical failure"
+      ],
+      "ordered_rules": [
+        "Workflow code is deterministic; database/network/model I/O runs in Activities.",
+        "Semantic transition ID survives retries and Continue-As-New; identical bytes return receipt, different bytes conflict.",
+        "Same-build Continue-As-New transfers bounded command/event cursors, pending work, deadlines, budget/effect links and generation seal.",
+        "Baseline version upgrade drains finite case generations and starts new generations on new pinned build; experimental cross-version rollover is disabled.",
+        "Before specialist admission, one tool-free model Activity maps trusted RoutingInput and untrusted case data to RoutingResult using signed support-triage instructions. Reserve the case model budget/deadline, reuse request identity on retry, validate the workload-specific RoutingResult and commit matching RoutingReceipt; no TaskLaunch or specialist tool grant is required for classification.",
+        "RoutingResult needs_input/blocked cannot admit a specialist. Missing required context has null context and explicit missing facts; optional domain hints do not confer authority. Only a workload-valid proposed result under the unchanged opaque recovery fence can commit RoutingReceipt. Knowledge has no diagnostic context; code repair requires a proven frozen basis.",
+        "Human identity and federation obey HUMAN-ACCESS / IDENTITY-FEDERATION: current tenant/user permission and <=3600s freshness at human-authorized boundaries; restore denials before activation. Service-owned cleanup/reconciliation retains independent authority. Tenant federation is database-owned, never global Git OIDC."
+      ],
+      "acceptance_ids": [
+        "T-14",
+        "X-31"
+      ]
+    },
+    {
+      "id": "TASK",
+      "owner": "controller",
+      "authority": "application task/epoch allocation and result receipt",
+      "states": [
+        "admitted",
+        "allocated",
+        "starting",
+        "running",
+        "waiting_children",
+        "result_received",
+        "verifying",
+        "completed",
+        "blocked",
+        "interrupted",
+        "unresolved",
+        "cleanup_pending",
+        "quiescent"
+      ],
+      "transitions": [
+        "admitted -> allocated -> starting -> running",
+        "running <-> waiting_children",
+        "running -> result_received -> verifying -> completed|unresolved",
+        "active -> blocked|interrupted -> cleanup_pending -> quiescent"
+      ],
+      "ordered_rules": [
+        "Temporal allocates stable task/epoch and budget; controller grants one coordinator instance/incarnation lease and optionally a separate C-33 workspace, reconciling exact existing identities on retries.",
+        "One server-owned active model-step slot per task/epoch; preparation and dispatch CAS share task locks. Unknown dispatch blocks replacement; complete response and required tool settlement advance progression.",
+        "Child uniqueness: parent_task_id+objective_revision+delegation_request_id and immutable input digest. Depth1, concurrent3, total6 across the root.",
+        "Result ingress validates task/epoch/recovery/objective/schema then atomically stores immutable result + ordered command + outbox. Parent consumes accepted child receipt, not raw text.",
+        "Reported completion requires independent verification. Cancellation revokes gateway grants first, interrupts runtime, reconciles remote handles and confirms Pod/process quiescence.",
+        "Diagnostic admission validates RoutingProposal against DiagnosticContext and current grants; resolve domain through the sole role catalog and atomically persist immutable routing receipt with context revision, catalog/policy identity and selected role.",
+        "Compile signed role mission/boundaries and mandatory skills with trusted instruction template; record rendered role_instruction_digest. Label untrusted task/evidence separately. Diagnostic launches require context and routing receipt, and DiagnosticTaskResult validation.",
+        "Root-only delegation applies to all troubleshooting roles; depth-one leaves return DiagnosticReferral. Root admits any next sibling with inherited budget/deadline, deduplicated domain/question/context/evidence, no fresh-root reset and no child agent-control grant.",
+        "Diagnostic semantic validation resolves evidence/targets/versions and exact admitted context, validates window ordering and measurement comparability/missingness, disallows unsupported cause claims, and rejects role/result schema mismatches. Schema shape alone never approves cause, action or closure.",
+        "Experiments are untrusted proposals; the existing EFFECT protocol validates registered parameters, impact, grants, target state, ceilings and abort/cleanup criteria before dispatch. Reconcile unknown outcomes; separate supported cause, mitigation and independently verified resolution.",
+        "The trusted controller/workflow constructs Checkpoint; model and runner observations cannot replace authority fields. Checkpoint continuation_state is active or waiting_children, never terminal success. Pending delegations bind request and committed command IDs before child allocation; checkpoint ingress resolves their current admission outcome and validates parent/objective/epoch. Already applied/rejected/expired commands trigger serialized continuation instead of a lost wakeup. Recovery reconciles pending receipts to child IDs without resubmission.",
+        "Nonincident RoutingReceipt binds knowledge-researcher or code-fixer and its full proposal digest; TaskLaunch retains the routing decision without diagnostic_context and uses TaskResult. Verify proof basis and all scope/budget fences for code repair.",
+        "Knowledge-only tasks do not require Tavily. Optional absence produces missing coverage; explicit required capability absence blocks. Cancellation fences public-web dispatch/current publication, but does not prove vendor Research stopped or release unknown reservations.",
+        "Human identity and federation obey HUMAN-ACCESS / IDENTITY-FEDERATION: current tenant/user permission and <=3600s freshness at human-authorized boundaries; restore denials before activation. Service-owned cleanup/reconciliation retains independent authority. Tenant federation is database-owned, never global Git OIDC.",
+        "TASK-ACCESS applies: control-only admission has no target access; ordinary effects require current task/agent-bound lease; production/unknown changes require exact current approval; revocation fences new dispatch while separately authorized cleanup survives.",
+        "Controller issues separate short-lived task-control mTLS, model-data and admitted MCP capabilities bound to current task/coordinator-lease/epoch; audiences and route grants cannot be exchanged. Renewal requires current lease/epoch; task code receives no issuer key or vendor credential.",
+        "LocalExecutionCommand is a controller-internal typed interface consumed by its trusted platform supervisor, never a runner settlement API. Register immutable containment identity before dispatch; CAS registered -> starting once, then running/stopping -> settled or unknown. Persist receipts as LocalExecutionLifecycle. Lost start acknowledgment becomes unknown and reconciles the same handle, never starts again.",
+        "Only controller-verified platform evidence for the exact execution/task/Pod/containment generation establishes settled/quiescent; runner output, exit code or process-group claims do not. Stop/reconcile remain authorized after task revocation solely for owned containment. Unknown state holds model-step/capacity reservations; stale evidence cannot release them.",
+        "Local admission atomically stores grant + registered lifecycle + LocalExecutionCommand(start) outbox event. Controller consumes at least once with start CAS; runner uses get_local_tool_execution for current lifecycle/observation status. Final-parent callback or authorized cleanup submits bounded captured output through record_local_tool_observation; conflicting output quarantines, never replaces the immutable receipt.",
+        "Authentic correlated local denial atomically records bounded denied continuation and proven-no-start disposition before 403, without grant/outbox. This exception settles that call without a platform execution receipt; revoked task authority still blocks continuation, and forged correlation creates no record.",
+        "C-21 is a controller-created trusted runtime Pod; controller leases one owner per task epoch. C-33 workspace has a separate Pod/containment identity and no coordinator credentials.",
+        "SDK RunState is transient same-epoch coordination only. On coordinator loss fence/reconcile and reconstruct fresh from application checkpoint; never restore SDK approvals or a live process.",
+        "SDK parent local-execution admission registers a bounded operation scope. Controller starts the scope once; individual signed helper phases start only through origin-bound sandbox operations. Final observation atomically closes phase submission and enqueues a seal command; only closed-gate plus all registered phases/descendants independently quiescent can settle parent. New transport keys cannot repeat a semantic phase_instance_id. Every exec phase holds an exclusive workspace writer fence until quiescence and revision reconciliation.",
+        "Coordinator lease_revision is the stable ownership/fencing generation. Expiry-only renewal preserves it; replacement/fencing invalidates the old generation. Every dispatch checks current expiry and revocation; credential renewal does not create task authority.",
+        "SDK function facades disable synthetic error/timeout results through public configuration. Callback return requires controller outcome verification and persisted bounded observation plus parent seal. Unknown execution, cancellation or failed custody stops the SDK run for controller reconciliation, without retry or released reservations."
+      ],
+      "acceptance_ids": [
+        "T-07",
+        "DG-01",
+        "DG-02",
+        "DG-03",
+        "DG-04",
+        "DG-05",
+        "DG-06",
+        "DG-07",
+        "DG-08",
+        "DG-09",
+        "DG-10",
+        "DG-11",
+        "DG-12",
+        "DG-13",
+        "DG-14",
+        "DG-15",
+        "DG-16",
+        "DG-17",
+        "DG-18",
+        "X-25",
+        "X-35",
+        "X-37",
+        "PW-01",
+        "PW-05"
+      ]
+    },
+    {
+      "id": "EFFECT",
+      "owner": "effects",
+      "authority": "approval/grant, action, budget and remote receipt",
+      "states": [
+        "proposed",
+        "approved",
+        "submitted",
+        "unknown",
+        "succeeded",
+        "failed",
+        "denied",
+        "canceled",
+        "reconciliation_required"
+      ],
+      "transitions": [
+        "proposed -> approved|denied|canceled",
+        "approved -> submitted|denied|canceled",
+        "submitted -> succeeded|failed|unknown",
+        "unknown -> succeeded|failed|reconciliation_required",
+        "reconciliation_required -> succeeded|failed: definitive authoritative evidence only; preserve identity and never redispatch"
+      ],
+      "ordered_rules": [
+        "Use immutable semantic effect ID and request/proposal digest; no ID derived solely from Activity attempt or runtime session.",
+        "Global lock order: deployment/case fence, task authority, action row, approval/grant row, budget reservation; lock multiple same-class rows by stable ID.",
+        "After locks, read fresh clock_timestamp(), current permissions, policy, proposal/target/review bindings, expiry and cancellation/recovery fences. Consume grant and mark submitted atomically with reservation.",
+        "Network send occurs after commit. Cancel-before-admission denies; cancel-after-admission reports in-flight and reconciles. Approval is single-use and exact-payload bound.",
+        "Unknown remote success keeps ID and reservation; query authoritative receipt/correlation. No blind repeat, fresh grant or automatic refund. Remote non-idempotence may require operator reconciliation.",
+        "Normalize DiagnosticExperiment through the existing ActionTemplate registry into ActionProposal with diagnostic_experiment digest/context binding. Include that binding in proposal_digest; atomically link experiment/action/receipt. Validate and enforce all controls/ceilings/abort/cleanup/verification conditions through the template; reject unrepresentable controls, changed experiment bytes or stale context.",
+        "Persist deterministic immutable ActionPreview; proposal_digest covers preview_digest and exact execution fields. Validate preview/manifest/experiment/review equality before approval and dispatch. Public ActionOutcome never treats external success alone as independent verification.",
+        "Task proposals use Binding; deterministic Jira, notification and configuration publication use ServiceEffectIntent constructed only by the trusted effects domain from admitted owner records. No fake task is minted. Both paths share one effect ledger, immutable identity, bounded reservation and remote-outcome reconciliation.",
+        "Service lock order substitutes the admitted service-owner row for task authority. Its purpose/destination/payload/expiry/policy/recovery/audience tuple is checked from current records. Runner routes never admit ServiceEffectIntent. Service intent cannot authorize diagnostics, repository changes or remediation.",
+        "Authoritative late evidence can settle reconciliation_required to succeeded or failed without resending, refreshing a grant or assuming a refund. Conflicting or incomplete evidence keeps reconciliation_required. Execution settlement and independent outcome verification remain distinct.",
+        "Workload-only service-effects/ensure accepts ServiceEffectRequest owner references, constructs intent from protected owner records, and returns the shared EffectReceipt. Dispatch uses one request_digest matching task proposal_digest or service intent request_digest; runner receipt access excludes service intents.",
+        "Research uses the existing active_read preauthorized ActionTemplate/ActionProposal and one-use policy-issued Grant; no fabricated human approval or ServiceEffectIntent extension. Persist exact brief/model/policy/request identity and reservation before submission.",
+        "Equivalent Research scope/intent has one initial submission across retries/epochs. Unknown/pending outcomes hold reservation and require reconciliation; no inferred polling/cancellation or REST fallback. Late receipts settle only the original operation without reviving revoked authority.",
+        "Human identity and federation obey HUMAN-ACCESS / IDENTITY-FEDERATION: current tenant/user permission and <=3600s freshness at human-authorized boundaries; restore denials before activation. Service-owned cleanup/reconciliation retains independent authority. Tenant federation is database-owned, never global Git OIDC.",
+        "TASK-ACCESS applies: control-only admission has no target access; ordinary effects require current task/agent-bound lease; production/unknown changes require exact current approval; revocation fences new dispatch while separately authorized cleanup survives."
+      ],
+      "acceptance_ids": [
+        "T-10",
+        "X-22",
+        "X-23",
+        "X-30",
+        "X-33",
+        "PW-10",
+        "PW-11",
+        "PW-12",
+        "PW-13"
+      ]
+    },
+    {
+      "id": "MODEL",
+      "owner": "controller",
+      "authority": "admitted case/job budget ledger, task root suballocations and model request receipt",
+      "states": [
+        "reserved",
+        "dispatched",
+        "streaming",
+        "completed",
+        "unknown",
+        "denied",
+        "canceled",
+        "failed",
+        "expired"
+      ],
+      "transitions": [
+        "reserved -> dispatched|denied|expired|canceled",
+        "dispatched -> streaming|completed|failed|expired|unknown|canceled",
+        "streaming -> completed|failed|expired|unknown|canceled",
+        "unknown -> completed|failed|expired|canceled: authoritative reconciliation only; no redispatch",
+        "terminal receipt -> same execution state with reconciled reservation_state/usage only"
+      ],
+      "ordered_rules": [
+        "Existing trusted gateway outside task Pods verifies exact profile, current task or admitted case/job owner binding, input lineage, data class and durable reservation before network dispatch.",
+        "Task/children share atomic root ledger; reserve worst-case permitted usage and settle from reported or reconciled usage.",
+        "Request ID plus canonical plan digest is idempotent. Lost usage retains outstanding reservation; cap future dispatch. Cancellation does not imply zero billed usage.",
+        "Responses stream completion, tool call/results and conversation input must pass provider conformance.",
+        "Native Responses requires stable request ID and trusted preparation ID. SDK/transport/gateway retries are disabled; repeated or ambiguous dispatch reconciles the original reservation without redispatch.",
+        "The controller issues opaque task-scoped model tokens over its authenticated launch path, bound to coordinator lease/instance/incarnation, task/tenant/epoch/recovery generation, allowed profile and absolute task deadline. Gateway stores a hash and resolves authority from current records. The token can call only the model route; it is never a provider key or administrative credential.",
+        "Runner uses the official OpenAI client with qualified canonical-plan adapter, max_retries=0 and task-scoped HTTPS/Bearer authentication. C-20 gateway terminates TLS and owns provider credentials. There is no extra egress-proxy component. Token expiry cannot exceed task deadline; cancellation/replacement/revocation invalidates it immediately at gateway. Rotation issues a replacement through controller and revokes old token; controlled runner re-admission occurs at a quiescent step boundary.",
+        "Every ModelProfile resolves wire_contract_id to a signed ModelWireContract. Resolve exact bundled request/event schema IDs and verify digests against release manifest, runtime and provider identity before activation. Missing or mismatched binding blocks route. Reject arbitrary schema URLs; no remote schema fetch.",
+        "The runner reaches only the model-data streaming route. Model receipt reads/cancellation use the private model-control listener and owner-scoped controller/worker/knowledge/memory mTLS identity; task model tokens cannot call them.",
+        "ServiceModelRequest uses workload-only POST /internal/v1/model/operations for routing/extraction/embedding before or independently of task creation. Resolve ServiceModelBinding from admitted case/job records and purpose-allowlisted ModelProfile; do not mint fake task authority. Worker/knowledge receipt and cancellation access is owner-scoped.",
+        "Routing/extraction disable tool execution. Embeddings use the qualified embedding protocol/profile and explicit vector count/dimension caps. Gateway validates immutable input digest/manifest, current source rights and configured provider endpoint; no direct provider credential in worker/knowledge/memory service.",
+        "Reserve against the admitted case ledger before classification; later root/child task allocations share that balance. Independent job ledgers consume tenant quota. Repeated request ID/digest uses its original reservation; unknown dispatch/usage is never an automatic paid retry or budget refund. Cancellation and objective/recovery fences apply before and after provider execution.",
+        "Receipt execution outcome and spend certainty are separate. failed has a bounded sanitized failure_code; expired uses deadline_exceeded. Only completed exposes an accepted output artifact. Active/unknown requests retain held reservations. Failed/expired/canceled requests may remain held pending billing reconciliation; settled requires authoritative usage/cost evidence and released_no_charge requires authoritative no-charge evidence. Provider rejection, timeout or local cancellation alone never proves zero charge. Terminal execution state cannot revive or trigger automatic paid retry.",
+        "Verify the ModelWireContract execution_policy artifact and exact ModelExecutionPolicy alongside vendor wire schemas. Before dispatch, reject all provider-executed tools, remote MCP/connectors, hosted search/execution, arbitrary fetch URLs/file IDs and unknown tool types. Only exact client-executed declarations from the admitted role/runtime tool manifest are permitted; validate returned call identity and arguments before local dispatch.",
+        "Baseline uses application-supplied authorized history: reject previous_response_id, conversation and unregistered provider state/input handles; require store=false and background=false. Qualify exact runtime field behavior and provider retention separately; store=false is not a zero-retention guarantee. A runtime requiring provider continuation fails this profile until a reviewed owner/lineage/revocation contract is qualified.",
+        "Memory extraction/embedding binds authority_domain=memory and a memory-owned job/reservation. The gateway validates admission through the owning service. Domain outbox/inbox receipts reconcile dispatch and spend; no shared database transaction, fabricated application case, or duplicate application effect authority.",
+        "For task reasoning, resolve PreparedModelInput server-side and bind the actual final upstream request and input manifest before paid dispatch. Reject changed request semantics, stale lineage/revisions, routing drift or reused preparation.",
+        "No tool dispatch from partial/incomplete/refused responses. Completed items, call/result groups, reasoning items and terminal usage follow the exact qualified Responses profile.",
+        "Preparation and dispatch atomically lock/CAS one active model-step slot per task/epoch. Different transport keys at the same revisions cannot create concurrent attempts. Unknown dispatch or unsettled required tool handles hold the slot. Only proven pre-dispatch expiry may atomically invalidate/replace a preparation.",
+        "Public SDK Model wrapper obtains trusted canonical plan before each request; stock OpenAIResponsesModel serializes it. Gateway permits JSON syntax differences only, validates actual final request, and persists ModelDispatchEvidence before one reservation claim.",
+        "Withhold successful terminal completion until the complete response and every proposed call schema/identity pass. All batch dispositions precede SDK resume; per-call grants are still rechecked at dispatch.",
+        "Edition 1.41: resolve the entire bounded model-binding collection including root, helpers and mandatory duties before any dispatch. Each role pins its own model/settings/cache configuration; every launch, preparation, provider dispatch, checkpoint, result and usage receipt carries matching binding ID/digest. Current denials fence calls; never silently substitute or rebind on resume."
+      ],
+      "acceptance_ids": [
+        "X-04",
+        "X-27",
+        "X-28",
+        "X-34"
+      ]
+    },
+    {
+      "id": "KNOWLEDGE",
+      "owner": "knowledge",
+      "authority": "canonical source revisions, ACLs, lineage and serving pointers",
+      "states": [
+        "ok",
+        "partial",
+        "no_match",
+        "unavailable"
+      ],
+      "transitions": [
+        "read-only query returns typed coverage/outcome; no transition grants rights"
+      ],
+      "ordered_rules": [
+        "Resolve trusted scope before retrieval. Begin primary transaction, set local tenant/principal/purpose/epoch; reject absent context.",
+        "Use exact/lexical/vector candidates and bounded approved SQL graph templates; every edge, intermediate, source child and derivation dependency must be eligible.",
+        "Return only final primary-authorized evidence within current ACL age, knowledge-domain temporal cut, generation and deadline. Cache hit cannot skip this.",
+        "RLS role is non-owner/no BYPASSRLS; parameterized domain queries only; whole-transaction retry reinstalls context. Savepoints must not remove identity.",
+        "TemporalQuery explicitly selects current, state_at_time or as_known_then. Resolve known_at to a sealed cut no later than requested, expose ResolvedTemporalQuery, and return unavailable without evidence when no cut exists. Unknown/partial TemporalValidity cannot satisfy strict state-at-time predicates absent a qualified inference revision.",
+        "Public-web results preserve original-source provenance, product/version scope, failures and truncation. Research reports are generated synthesis, not primary verification; re-read decisive sources and never automatically promote memory."
+      ],
+      "acceptance_ids": [
+        "X-02",
+        "G-42",
+        "G-43",
+        "G-44",
+        "G-48",
+        "G-56",
+        "X-29",
+        "PW-08",
+        "PW-14"
+      ]
+    },
+    {
+      "id": "CAPTURE",
+      "owner": "ingestion",
+      "authority": "source capture fence and completeness evidence",
+      "states": [
+        "capturing",
+        "staged",
+        "published",
+        "partial",
+        "quarantined"
+      ],
+      "transitions": [
+        "capturing -> staged -> published",
+        "capturing|staged -> partial|quarantined"
+      ],
+      "ordered_rules": [
+        "Acquire per-source/object fence and provider revision where comparable. Persist captured immutable object revisions with independent ACL/content cursors.",
+        "Not-found, forbidden, rate-limited, scan gaps and deletion are distinct. Only qualified complete inventory/authoritative deletion can tombstone.",
+        "Service acquisition permission never confers user access; child comments/attachments remain separate ACL objects."
+      ],
+      "acceptance_ids": [
+        "G-30",
+        "G-31",
+        "G-33",
+        "G-34",
+        "G-39"
+      ]
+    },
+    {
+      "id": "PUBLICATION",
+      "owner": "knowledge",
+      "authority": "Owning knowledge_db or memory_db local visibility guards, complete derivation dependencies and published pointer",
+      "states": [
+        "candidate",
+        "published",
+        "superseded",
+        "revoked",
+        "deleted"
+      ],
+      "transitions": [
+        "candidate -> published|revoked",
+        "published -> superseded|revoked|deleted"
+      ],
+      "ordered_rules": [
+        "Acquire sorted tenant/security-scope authorization guards with the strongest required mode from the outset (SHARE for publication, UPDATE for authorization/identity changes); no upgrades. Then sorted source-object guards, sorted derivative-head/conflict guards, and tenant visibility/generation guard LAST. Publication, denial, curation, capture and generation activation share this order and hold locks through commit; no network work under locks.",
+        "Validate complete trusted input lineage, source/current ACL epochs, recovery generation, derivation fingerprint and evidence; stale candidate cannot publish.",
+        "Commit derivative pointer, change journal and committed-prefix sequence together; seal known cuts only after all earlier publications resolve.",
+        "Deletion immediately advances denial/tombstone epoch and denies retrieval; purge async. Acknowledge recovery-safe deletion only after independent journal durability.",
+        "Each invocation is wholly local to the owning database. Foreign evidence references are authenticated by issuer/domain/tenant/revision/digest and current authorization; remote checks occur outside locks. Final serving checks current authority again, even after successful publication.",
+        "A domain cut orders only its own committed prefix. Bundles carry exact domain cuts and supporting revisions; no shared cross-database snapshot is implied.",
+        "Revocation is an authority decision, not eventual ingestion. New decisions after effective denial omit affected content; delivered manifests require consumer invalidation, quiescence and safe resumption from sanitized inputs."
+      ],
+      "acceptance_ids": [
+        "X-07",
+        "G-47"
+      ],
+      "lock_order": [
+        "scope_authorization",
+        "source_object",
+        "derivative_head",
+        "tenant_visibility"
+      ]
+    },
+    {
+      "id": "INTEGRATION",
+      "owner": "mcp",
+      "authority": "per-vendor profile and source authority",
+      "states": [
+        "qualified",
+        "unavailable",
+        "revoked",
+        "drift_blocked"
+      ],
+      "transitions": [
+        "qualified -> unavailable|revoked|drift_blocked",
+        "unavailable|drift_blocked -> qualified only after renewed evidence"
+      ],
+      "ordered_rules": [
+        "Each upstream and internal MCP edge has exact transport/auth/protocol/tool schema profile. Discovery cannot grant authority.",
+        "Server-enforced read-tool allowlist plus source/object checks; no raw vendor write bypass.",
+        "Expired/revoked/ambiguous token lifecycle fails closed; renewal never changes principal or scope silently.",
+        "Tavily uses the exact reviewed remote MCP profile with selected service_api_key or qualified service-owned-user delegated_oauth and public-only disclosure gate. Four billable passive tools and active_read Research resolve through public_web_policy; no provider-hosted or built-in search fallback. See behavior/public-web-research.md.",
+        "Reserve qualified cost for billable reads before dispatch. Unknown charges remain held; bounded retries require replay safety and their own admitted cost. MCP catalog/defaults do not authorize parameters or unbounded upstream work.",
+        "Agent-origin tools/call carries MCPCallBinding in task-internal X-AEP-Call-Binding bounded JSON header, separate from model tool arguments and never forwarded to vendors. model_tool mode resolves current persisted completed response request/call; trusted adapter compares exact admitted tool and parsed arguments under pinned canonicalization, derives full input lineage and group, and atomically deduplicates task/epoch/request/call before dispatch.",
+        "Persist correlated success/error/denial ModelContinuationRecord before delivery. Unknown dispatch holds the call for owning protocol reconciliation; duplicate returns the same receipt without repeating effects or paid reads. Malformed/unauthenticated correlation is rejected without inventing lineage. runtime_control has null model IDs and permits only get_task_context under current scoped read authority; it cannot execute other tools or supply model continuation. Background service identities use their separate job contracts.",
+        "Application owner resolves/claims model calls via workload-only admit_model_tool_call and persists returned observations via record_model_tool_observation. Knowledge, Memory MCP and other adapters retain domain isolation; no application DB credential or raw model history is shared. Lost claim reply returns 409 on repeat and holds for reconciliation; server-owned complete lineage never comes from runner fields."
+      ],
+      "acceptance_ids": [
+        "M-01",
+        "PW-02",
+        "PW-03",
+        "PW-04",
+        "PW-06",
+        "PW-07",
+        "PW-09"
+      ]
+    },
+    {
+      "id": "CACHE",
+      "owner": "redis",
+      "authority": "no business authority",
+      "states": [
+        "bypass",
+        "eligible",
+        "hit",
+        "miss",
+        "unavailable"
+      ],
+      "transitions": [
+        "any -> bypass on failed eligibility or budget"
+      ],
+      "ordered_rules": [
+        "Key binds tenant, scope, query/profile, generation, revisions, publication epoch, time cut and recovery generation. Preserve original creation age.",
+        "One aggregate foreground wait budget <=15ms; nested reads share it. Bound fills, waiters and fallback.",
+        "Primary materialization and authorization always run. Redis loss cannot lose command, approval, budget, task or notification truth."
+      ],
+      "acceptance_ids": [
+        "R-04"
+      ]
+    },
+    {
+      "id": "SITE",
+      "owner": "sites",
+      "authority": "registered site operation and target-side receipt",
+      "states": [
+        "admitted",
+        "dispatched",
+        "running",
+        "succeeded",
+        "failed",
+        "unknown",
+        "canceled"
+      ],
+      "transitions": [
+        "admitted -> dispatched -> running -> succeeded|failed",
+        "dispatched|running -> unknown|canceled"
+      ],
+      "ordered_rules": [
+        "Connector initiates authenticated connection to site gateway; durable operation ID and target scope survive socket loss.",
+        "Registered command template, bounded arguments/deadline and current epoch only; no free-form privileged shell from model.",
+        "Reconnect reconciles existing operation/receipt; it never repeats an unknown change merely because socket changed."
+      ],
+      "acceptance_ids": [
+        "G-21"
+      ]
+    },
+    {
+      "id": "DEPLOY",
+      "owner": "lifecycle-jobs",
+      "authority": "release/config digests and exclusive deployment ledger",
+      "states": [
+        "validated",
+        "staged",
+        "migrated",
+        "verified",
+        "active",
+        "blocked"
+      ],
+      "transitions": [
+        "validated -> staged -> migrated -> verified -> active",
+        "any preactive -> blocked"
+      ],
+      "ordered_rules": [
+        "Verify signed public artifacts and private configuration, strict schema and secret-reference-only policy.",
+        "Acquire exclusive deployment lease/fence; record every controlled job/receipt. Loss of lock stops activation; replacement proves prior job quiescence.",
+        "Migrate once with direct privileged identity. Test every retained worker build against shared schema/config/codec; otherwise drain before migration.",
+        "Activate configuration and new-work routing only after synthetic readiness gates; keep effects/schedules/cache classes disabled until their qualifications pass.",
+        "Bootstrap only declared image-pull credentials in owned operator namespaces after coordination/namespace establishment and before operator Pods. Installer-host artifact credentials remain separately protected; ordinary service credentials retain I-03 ownership.",
+        "I-09 uses a lifecycle-only ConfigurationVerificationGrant pinned to the staged candidate, trial/fixture targets, budgets, deployment lock and recovery generation. Ordinary intake cannot select it. Reconcile test effects and independently verify exact candidate results before I-10; fence the grant on failure, expiry, lock loss, activation or supersession.",
+        "Human identity and federation obey HUMAN-ACCESS / IDENTITY-FEDERATION: current tenant/user permission and <=3600s freshness at human-authorized boundaries; restore denials before activation. Service-owned cleanup/reconciliation retains independent authority. Tenant federation is database-owned, never global Git OIDC."
+      ],
+      "acceptance_ids": [
+        "P-05",
+        "P-09",
+        "P-10",
+        "P-13",
+        "P-16",
+        "P-17",
+        "P-18",
+        "P-23",
+        "X-36",
+        "X-37",
+        "X-38"
+      ]
+    },
+    {
+      "id": "RESTORE",
+      "owner": "recovery",
+      "authority": "independent recovery authority, denial journal and immutable receipts",
+      "states": [
+        "frozen",
+        "restoring",
+        "quarantined",
+        "reconciling",
+        "verified",
+        "enabled"
+      ],
+      "transitions": [
+        "frozen -> restoring -> quarantined -> reconciling -> verified -> enabled"
+      ],
+      "ordered_rules": [
+        "Freeze starts/effects and prove prior writer fencing or quiescence. Restore separate DB streams, immutable objects, codecs and keys through their owners.",
+        "Create new deployment recovery generation from independent authority; old counters restored from backup are not enough.",
+        "Replay complete denial journal before retrieval. Missing tail or missing objects quarantine affected scopes.",
+        "Reconcile application-ahead-history and history-ahead-application against actual external receipts. Never recreate effects from later projections.",
+        "Independent verification and numeric RPO/RTO evidence precede selective enablement.",
+        "Human identity and federation obey HUMAN-ACCESS / IDENTITY-FEDERATION: current tenant/user permission and <=3600s freshness at human-authorized boundaries; restore denials before activation. Service-owned cleanup/reconciliation retains independent authority. Tenant federation is database-owned, never global Git OIDC."
+      ],
+      "acceptance_ids": [
+        "G-24",
+        "G-50",
+        "P-20",
+        "P-21",
+        "X-08"
+      ]
+    },
+    {
+      "id": "HA",
+      "owner": "cnpg",
+      "authority": "primary lease and required synchronous commit",
+      "states": [
+        "writable",
+        "write_blocked",
+        "failover",
+        "recovering"
+      ],
+      "transitions": [
+        "writable -> write_blocked|failover -> recovering -> writable"
+      ],
+      "ordered_rules": [
+        "Required synchronous standby and quorum protection trade availability for critical acknowledged-write durability.",
+        "Use supported operator native settings and sole promotion owner; no custom app failover controller.",
+        "Measure acknowledged-record survival, fencing, reconnect, backup continuity and N\u22121 capacity under actual storage topology."
+      ],
+      "acceptance_ids": [
+        "G-18"
+      ]
+    },
+    {
+      "id": "OBSERVE",
+      "owner": "observability",
+      "authority": "sanitized measurements only",
+      "states": [
+        "healthy",
+        "degraded"
+      ],
+      "transitions": [
+        "telemetry loss never grants business success"
+      ],
+      "ordered_rules": [
+        "Compile external by default with explicit metrics/logs/traces export and separate query bindings; self_hosted alone admits optional backend releases.",
+        "Authenticate source attribution; allowlist/redact before queues; preserve metric stream identity and single collection ownership.",
+        "Export asynchronously with bounded volume-owned queues/retries; bind backlog to original destination/tenant generation and never redirect on reconfiguration.",
+        "Operational telemetry loss only degrades telemetry, never grants business success or changes immutable audit/evidence authority.",
+        "Provision declared Grafana objects through lifecycle identity only; diagnostic tools use independently scoped read identities and existing evidence contracts."
+      ],
+      "acceptance_ids": [
+        "P-25",
+        "OBS-01",
+        "OBS-02",
+        "OBS-03",
+        "OBS-04",
+        "OBS-05",
+        "OBS-06",
+        "OBS-07",
+        "OBS-08",
+        "OBS-09",
+        "OBS-10",
+        "OBS-11",
+        "OBS-12",
+        "OBS-13",
+        "OBS-14",
+        "OBS-15",
+        "OBS-16"
+      ]
+    },
+    {
+      "id": "HTTP",
+      "owner": "api",
+      "authority": "OpenAPI transport, caller matrix and current domain authorization",
+      "states": [
+        "admitted",
+        "rejected",
+        "streaming",
+        "closed"
+      ],
+      "transitions": [
+        "request -> admitted|rejected after authentication/authorization/validation",
+        "admitted -> streaming -> closed for SSE/download; bounded nonstream response closes immediately"
+      ],
+      "ordered_rules": [
+        "Mount only operations assigned to the listener surface; mTLS authenticates a workload but x-allowed-callers and durable purpose/binding authorize the operation. Public ingress never forwards internal routes.",
+        "Application JSON is strict, bounded and never coerces identity/version types. Slack envelopes and signed provider model wire schemas have explicit provider-owned boundaries.",
+        "All API outcomes are no-store; RFC 9457 status/code mapping, safe correlation and bounded error details apply before streaming. After headers use qualified stream controls or close.",
+        "202 requires committed admission plus a resolvable same-surface Location/status operation. Completed ingress writes use 200; neither denotes verified business success.",
+        "SSE id is opaque EventCursor; atomic authorized Case snapshot includes events_cursor. Snapshot/reset controls are not durable business events; catch-up reads all committed authorized events after the cursor.",
+        "Conversation GET reads retained governed messages, independent of SSE replay retention; conversation_changed invalidates the list, and cold load/reset reloads it. Native transcripts and hidden reasoning are never conversation API payloads.",
+        "ActionView includes an immutable governed ActionPreview whose preview_digest is covered by proposal_digest and a separate current ActionOutcome. Deny substantive rendering when required preview lineage is unavailable; execution success is not independently verified success.",
+        "Slack approval notifications contain ordinary text links to authenticated Web action details. No Slack interactive decision handler exists in baseline; link access never approves.",
+        "Human identity and federation obey HUMAN-ACCESS / IDENTITY-FEDERATION: current tenant/user permission and <=3600s freshness at human-authorized boundaries; restore denials before activation. Service-owned cleanup/reconciliation retains independent authority. Tenant federation is database-owned, never global Git OIDC."
+      ],
+      "acceptance_ids": [
+        "X-14",
+        "X-15",
+        "X-17",
+        "X-18",
+        "X-19",
+        "X-20",
+        "X-21",
+        "X-22",
+        "X-23",
+        "X-24"
+      ]
+    },
+    {
+      "id": "API-IDEMPOTENCY",
+      "owner": "api",
+      "authority": "PostgreSQL admission identity and immutable response binding",
+      "states": [
+        "absent",
+        "committed",
+        "expired"
+      ],
+      "transitions": [
+        "absent -> committed atomically with domain admission",
+        "committed -> expired only after advertised retry window; unresolved and replay-protection records retained",
+        "committed|expired never returns to absent within required replay/recovery retention"
+      ],
+      "ordered_rules": [
+        "One Idempotency-Key header scoped to tenant + authenticated principal/workload + operationId + canonical target path. No body alias. Domain command/effect/task identities independently prevent duplicate execution.",
+        "Authenticate and validate bounded JSON; resolve an existing exact actor-scoped admission under current receipt authorization (memory governance receipt rights remain independent of deleted content). For new admission check current target visibility; reserve unique identity in the same transaction as admission. Digest the operation/path and RFC 8785 canonical JSON, preserving omitted versus explicit null and exact version values. Reject duplicate JSON members and non-finite/unsupported numbers.",
+        "Concurrent identical submissions serialize on the unique admission row and return the original committed status/body/Location. Changed digest conflicts. Never return another principal receipt; no network work under this lock.",
+        "Unknown commit outcome reconciles the same identity before retry; clients reuse it only within Idempotency-Key-Expires-At. Retain unresolved identities until reconciled and retain receipt/digest/tombstone through all command/effect/recovery replay windows. Expired retained same-key/same-digest identities return 410 with an authorized status Location, never new work. Lawfully purged or indeterminate identities require explicit unresolved/manual recovery, not blind resubmission.",
+        "Original request expiry/deadline never extends on retry. A known committed retry checks current read authorization before returning its saved receipt and is resolved before stale/new-command preconditions. Outside the advertised retry window, clients use status/reconciliation, never automatically choose a new key."
+      ],
+      "acceptance_ids": [
+        "X-13"
+      ]
+    },
+    {
+      "id": "MEMORY-REQUEST",
+      "owner": "memory",
+      "authority": "Independent memory governance request, denial barrier and job binding",
+      "states": [
+        "received",
+        "applying",
+        "completed",
+        "rejected",
+        "expired",
+        "reconciliation_required"
+      ],
+      "transitions": [
+        "received -> applying -> completed|rejected|expired|reconciliation_required",
+        "reconciliation_required -> applying only after explicit resolution; no new request identity"
+      ],
+      "ordered_rules": [
+        "Authenticate and resolve an exact existing API-IDEMPOTENCY identity under independent current governance-receipt authorization before memory visibility or revision checks. Only new requests require target visibility, curator/owner permission and expected revision; no fabricated case/generation.",
+        "Commit request, receipt and top-level MemoryGovernanceWorkflow start outbox together. Deletion also commits denial/tombstone barrier and visibility epoch in this transaction; correction stages proposed content for trusted curation. Deletion admission acquires the PUBLICATION lock order before any serving-visible mutation.",
+        "Workflow identity is memory-request/<opaque-id>; immutable tenant/memory/request binding, not case lifetime. Replays return transition receipts; Temporal owns timers/retries.",
+        "GET memory-requests reauthorizes request ownership/governance scope independently of deleted content; return sanitized receipt only. Recovery-safe and purge-completed are distinct; legal hold may keep purge held while denial remains active.",
+        "Only independent denial-journal durability permits recovery_safe=true. Purge and correction publication follow PUBLICATION lineage/fencing; accepted is not completed.",
+        "Application facade forwards to Memory-owned internal corrections/deletion-requests/request-status routes with authenticated requester/governance delegation. Only api workload is allowed; Memory MCP profiles cannot administer memory. Preserve owner-scoped immutable idempotency through forwarding."
+      ],
+      "acceptance_ids": [
+        "X-15"
+      ]
+    },
+    {
+      "id": "CAPABILITY",
+      "owner": "controller",
+      "authority": "Signed product definitions, role closure and current gateway authority",
+      "states": [
+        "candidate",
+        "admitted",
+        "qualified",
+        "available",
+        "disabled",
+        "revoked"
+      ],
+      "transitions": [
+        "candidate -> admitted after product review and signed release",
+        "admitted -> qualified -> available after exact environment qualification and activation",
+        "available -> disabled|revoked; re-admission requires approved release and current authority"
+      ],
+      "ordered_rules": [
+        "Resolve selected release artifact closure and one admitted compiled role catalog from platform templates and enabled subsystem records (support sources only for support roles) before task admission; required dependency failure blocks; optional absence declares limited coverage.",
+        "Skill/tool dependencies never grant permissions. Pin complete definition/schema/file/policy/configuration identity in existing role_bundle_digest.",
+        "Verify signed skill/reference closure and compile every required instruction. Generated MCP settings point to scoped trusted routes; gateways reauthorize every call.",
+        "Unknown or drifting tools/metadata block the affected binding. Hosted metadata equality cannot waive behavior qualification."
+      ],
+      "acceptance_ids": [
+        "CAP-01",
+        "CAP-02",
+        "CAP-03",
+        "CAP-04",
+        "CAP-05",
+        "CAP-13",
+        "CAP-17"
+      ]
+    },
+    {
+      "id": "CONFIG-CHANGE",
+      "owner": "api",
+      "authority": "Admin draft/operation receipts; private Git desired state; lifecycle activation",
+      "states": [
+        "draft",
+        "validated",
+        "review_pending",
+        "merged",
+        "staged",
+        "active",
+        "failed",
+        "superseded"
+      ],
+      "transitions": [
+        "draft -> validated -> review_pending -> merged -> staged -> active",
+        "any nonterminal state -> failed|superseded; edits create a new immutable candidate revision"
+      ],
+      "ordered_rules": [
+        "Apply API-IDEMPOTENCY before environment desired/denial row, then draft/operation, then activation ledger. Authenticate the route-specific project operational grant or explicit platform environment authority on every command/read; deployment-wide import/activation retains independent lifecycle authority. Never hold locks during network/secret/probe calls.",
+        "Derive editable capability connection IDs/kinds from verified release/environment ownership; protect publisher/installer/shared infrastructure binding closure and reject deletion with non-capability references. Preserve all unrelated configuration.",
+        "Commit intent/outbox/receipt atomically; existing workers own finite deadline/retry/cancellation. Validate typed selection, selected release and role/resource/credential policy before fixed trusted probes.",
+        "Authorize definition/destination/credential/tenant/application-project/environment before resolving secrets. Evidence binds exact candidate and credential generation; mutation invalidates evidence.",
+        "Dedicated effects publisher writes allowlisted paths to an operation-owned branch and creates PR/MR. It cannot merge or execute repository content. Ambiguous writes reconcile exact observed branch/head/request before retry.",
+        "Protected merge independently proves reviewed configuration equivalence and advances desired generation. CI compiles/signs exact commit; only lifecycle-jobs activate after readiness and fresh authority checks.",
+        "Git notifications trigger trusted reconciliation of current protected head and independently verified review/ancestry, not arrival-ordered generation increments. CAS against prior desired commit/generation; accept only descendant protected head, coalesce duplicate/stale notifications and reconcile force-push or unknown ancestry.",
+        "Activation compares desired generation/commit/digest and expected-active digest. Same completed generation is idempotent; stale generation cannot overwrite newer intent. Failure preserves old active revision.",
+        "Normalize ConfigurationReviewEvidence for both application-created and direct-Git reviews; a UI publication receipt is additional provenance, not the source of review authority. Verify exact protected commit/tree, review policy and repository/environment before desired-state import.",
+        "Initial desired import is lifecycle-only CAS against absence with generation 1; expected_active_digest is null only when no active row exists. Never use fabricated predecessor digests. Existing desired states require verified ancestry and generation CAS. Activation also binds exact successful candidate verification evidence, current desired state and review evidence.",
+        "Human identity and federation obey HUMAN-ACCESS / IDENTITY-FEDERATION: current tenant/user permission and <=3600s freshness at human-authorized boundaries; restore denials before activation. Service-owned cleanup/reconciliation retains independent authority. Tenant federation is database-owned, never global Git OIDC.",
+        "Operational probes bind tenant, application project and current project authorization revision. Import validates required review_scope: application publication requires exact project scope matching the receipt; direct_git explicitly declares project or deployment scope. A project review cannot authorize global edits or activate the environment by itself."
+      ],
+      "acceptance_ids": [
+        "CAP-06",
+        "CAP-07",
+        "CAP-08",
+        "CAP-09",
+        "CAP-10",
+        "CAP-11",
+        "CAP-12",
+        "CAP-18",
+        "X-36"
+      ]
+    },
+    {
+      "id": "CAPABILITY-REVOCATION",
+      "owner": "api",
+      "authority": "Current deny overlay and independent recovery journal",
+      "states": [
+        "fenced",
+        "reconciling",
+        "complete",
+        "reconciliation_required"
+      ],
+      "transitions": [
+        "fenced -> reconciling -> complete|reconciliation_required"
+      ],
+      "ordered_rules": [
+        "Commit authoritative denial generation and dispatch/result fence before returning 202. Receipt/outbox follow API-IDEMPOTENCY lock ordering; durable recovery-safe journal follows existing recovery contract.",
+        "Expand denial through retained task role closures. Loaded revoked instructions quarantine continuation even when tool access is separately fenced. Interrupt/cancel under existing owners.",
+        "Recheck current denial generation before accepting output/results; reconcile in-flight effects instead of asserting they were undone.",
+        "Re-admit from clean context/safe checkpoint under approved release. Rollback never clears a denial; no un-revoke endpoint is introduced."
+      ],
+      "acceptance_ids": [
+        "CAP-14",
+        "CAP-15",
+        "CAP-16"
+      ]
+    },
+    {
+      "id": "CAPABILITY-AVAILABILITY",
+      "owner": "api",
+      "authority": "Signed ceiling plus stable-ID narrowing overlay and independently recoverable denial history",
+      "states": [
+        "enabled",
+        "disabled",
+        "blocked",
+        "revoked"
+      ],
+      "transitions": [
+        "enabled -> disabled|blocked|revoked",
+        "disabled -> enabled|revoked",
+        "blocked -> enabled|disabled|revoked",
+        "revoked is terminal for this revocation identity; enable cannot clear it"
+      ],
+      "ordered_rules": [
+        "API-IDEMPOTENCY then environment desired/denial row then stable capability row/operation; no network under locks. Compare expected availability generation and current definition/configuration digests atomically; stale request conflicts.",
+        "Commit setting/generation and dispatch barrier with audit/outbox/recovery evidence before acknowledgement. Server/dependency disable applies transitively; loaded Skill continuation needs clean re-admission. Submitted effects reconcile.",
+        "Enable unchanged approved capability only with current connection/role/policy and no parent/denial blocker. Replay never reapplies; re-enable does not resurrect cancelled work or clear emergency revocation.",
+        "Upgrade keys remain tenant/environment/kind/stable ID. Restore reconciles current independent history/high-water mark before dispatch; incomplete recovery fails closed."
+      ],
+      "acceptance_ids": [
+        "ADM-03",
+        "ADM-04",
+        "ADM-05",
+        "ADM-06",
+        "ADM-07"
+      ]
+    },
+    {
+      "id": "INTEGRATION-OAUTH",
+      "owner": "api",
+      "authority": "Browser-bound single-use attempt and exact reviewed service identity/profile",
+      "states": [
+        "pending",
+        "exchanging",
+        "verifying",
+        "promoted",
+        "failed",
+        "reconciliation_required",
+        "cancelled"
+      ],
+      "transitions": [
+        "pending -> exchanging|cancelled|failed",
+        "exchanging -> verifying|cancelled|failed|reconciliation_required",
+        "verifying -> promoted|cancelled|failed|reconciliation_required",
+        "reconciliation_required -> failed|promoted (only authoritative outcome and current generation proof; never repeat unknown exchange)",
+        "promoted|failed|cancelled are terminal for this attempt"
+      ],
+      "ordered_rules": [
+        "Authorize current admin, approved identity/profile/destination and connection generations before start; validate issuer/resource metadata and redirects before contact; PKCE S256 and exact callbacks.",
+        "Store state lookup/session/identity/resource/issuer/client/scope/generation bindings and expiry; verifier/code stay protected. Consume attempt once before backend exchange. Reject wrong browser, replay, stale identity or callback; no query logging.",
+        "Verify provider subject/tenant/resources/scopes and Tavily billing key independently; opaque tokens need provider-specific proof. Stage credentials; CAS promotion cannot overwrite intervening disconnect or config change.",
+        "No guaranteed refresh. Missing grant/invalid consent -> reconnect; ambiguous code exchange is not replayed. Fixed same-origin return only."
+      ],
+      "acceptance_ids": [
+        "ADM-10",
+        "ADM-11",
+        "ADM-12",
+        "ADM-15",
+        "ADM-25",
+        "ADM-26"
+      ]
+    },
+    {
+      "id": "CREDENTIAL-INGEST-METADATA-ONLY",
+      "owner": "mcp",
+      "authority": "Kubernetes Secret value custody and PostgreSQL promoted reference",
+      "states": [
+        "accepted",
+        "staged",
+        "verifying",
+        "promoted",
+        "failed",
+        "reconciliation_required"
+      ],
+      "transitions": [
+        "accepted -> staged|failed|reconciliation_required",
+        "staged -> verifying|failed|reconciliation_required",
+        "verifying -> promoted|failed|reconciliation_required",
+        "reconciliation_required -> promoted|failed (authoritative reconciliation only)",
+        "promoted|failed are terminal; replacement/renewal creates a new operation"
+      ],
+      "ordered_rules": [
+        "Authenticate/authorize and bind operation key to connection and expected generations before streaming secret bytes. Do not persist/log/echo raw body or reusable plaintext secret hash in generic idempotency/Temporal records.",
+        "Write a distinct immutable staged Secret generation; verify subject/resources/scopes without replacing active credentials. No provider call or Secret access under database locks.",
+        "CAS promoted reference against connection/authorization/current credential generations. Secret success without PG promotion is inactive. Preserve active credential on failure; resolve ambiguous commits by operation receipt.",
+        "Refresh takeover requires old writer and external request quiescent, not just expired lease. Unknown rotating token result reconciles/reconnects; no blind exchange. Disconnect fences promotion and keeps provider revocation separate.",
+        "Anonymous connection has null credential/identity, no lookup or auth headers/cookies. Reconcile orphan staged generations with protected retention and no deletion of active or ambiguous generations."
+      ],
+      "acceptance_ids": [
+        "ADM-08",
+        "ADM-09",
+        "ADM-13",
+        "ADM-14",
+        "ADM-15",
+        "ADM-24"
+      ]
+    },
+    {
+      "id": "CAPABILITY-SUBMISSION",
+      "owner": "api",
+      "authority": "Curated first-party product candidates only: private quarantined digest through maintainer review and signed release admission; tenant uploads use EXTENSION-INSTALL.",
+      "states": [
+        "quarantined",
+        "validating",
+        "review_pending",
+        "approved",
+        "admitted",
+        "rejected",
+        "withdrawn"
+      ],
+      "transitions": [
+        "quarantined -> validating|withdrawn",
+        "validating -> review_pending|rejected|withdrawn",
+        "review_pending -> approved|rejected|withdrawn",
+        "approved -> admitted|rejected|withdrawn",
+        "rejected -> quarantined (new immutable revision only)",
+        "admitted|withdrawn are terminal for that revision"
+      ],
+      "ordered_rules": [
+        "Accept only approved pinned repository fetch or bounded private upload; scope handles to tenant/environment/owner/expiry. Validate archive, SKILL.md, content and declared files inertly; never execute install hooks.",
+        "Bind validation/review to immutable digest/revision. New executable resources or server implementation require implementation review; auth/endpoint changes cannot probe with existing secrets before approval.",
+        "Distinct product candidate publisher cannot use configuration publisher authority, merge, bypass protection or automatically publish private content. Public transfer requires explicit publication approval and content review.",
+        "Approved candidate stays unavailable until signed release admission and reviewed configuration/role binding. Skills use connection dependencies, never independent credentials."
+      ],
+      "acceptance_ids": [
+        "ADM-01",
+        "ADM-20",
+        "ADM-21",
+        "ADM-23"
+      ]
+    },
+    {
+      "id": "CONNECTION-ENROLLMENT",
+      "owner": "api",
+      "authority": "Inert ID reservation followed by independently approved exact private configuration tuple",
+      "states": [
+        "reserved",
+        "review_bound",
+        "authenticating",
+        "verified",
+        "active",
+        "fenced"
+      ],
+      "transitions": [
+        "reserved -> review_bound (approved exact tuple only)",
+        "review_bound -> authenticating|fenced",
+        "authenticating -> verified|fenced",
+        "verified -> active (active configuration and current gates only)",
+        "active -> fenced",
+        "fenced -> review_bound (new current review/generation required)"
+      ],
+      "ordered_rules": [
+        "Reserve stable connection ID and selected identity/profile/destination metadata without requiring an already approved configuration; no Secret or provider call is permitted.",
+        "Private configuration references that reserved ID plus immutable identity intent/generation. Review can accept unresolved credentials; activation still requires exact probe/verification evidence.",
+        "Enroll verifies current independent review evidence, exact tuple and ordered desired generation; record approved configuration binding. Superseding review or identity change fences enrollment, OAuth and promotion.",
+        "Only now may supported authentication and bounded verification occur. Connection verification is not runtime activation; signed configuration activation and current role/policy/availability remain required.",
+        "Project operational candidate, reserved connection, probe, publication and inventory share immutable application_project_id; project review_scope must match that ownership, while deployment review_scope names exact deployment/environment under independent compiler authority; current category-specific project administration permissions and independent signing/review apply. Shared definition governance and tenant-wide restrictive denials confer no project execution permission.",
+        "For a Nebius workload-identity profile, reservation keeps workload_identity_binding_id null and performs no token exchange. Reviewed enrollment derives the exact binding from the approved destination configuration, verifies project/environment/profile and immutable cloud identity, and attaches it under the existing configuration and authorization generation CAS. Active verification resolves actual trust/permit and qualification evidence; credential_ref and credential_generation stay null. Token renewal never changes the authorized identity or creates a Secret generation."
+      ],
+      "acceptance_ids": [
+        "ADM-09",
+        "ADM-10",
+        "ADM-25",
+        "ADM-26",
+        "WI-01",
+        "WI-03"
+      ]
+    },
+    {
+      "id": "MEMORY-INGEST",
+      "owner": "memory",
+      "authority": "memory_db durable admission, immutable input manifest and local publication",
+      "states": [
+        "queued",
+        "extracting",
+        "validating",
+        "indexing",
+        "completed",
+        "quarantined",
+        "failed"
+      ],
+      "transitions": [
+        "queued -> extracting -> validating -> indexing -> completed",
+        "queued|extracting|validating|indexing -> quarantined|failed; authorized replay retains admission identity"
+      ],
+      "ordered_rules": [
+        "Authenticate server-derived tenant/project/producer and capability; validate scope and evidence owner references. Idempotency is tenant+application_project_id+producer+operation+key plus canonical input digest; identical retries return the same receipt, changed bytes conflict.",
+        "Committed producer outbox events and external candidate submissions use one admission/inbox. Commit receipt and dispatch outbox locally before acknowledging. Hooks are supplementary signals, never the durability boundary.",
+        "Persist the complete permitted model input manifest including prior summaries and transformations. External citations are hints; contributors cannot set trusted lineage, verification or wider sharing. No private chain-of-thought or unrestricted transcript ingest.",
+        "Extract with a bounded tool-free memory model job, deterministic IDs and source-backed entity resolution. Ambiguous aliases/merges remain proposals; contradictory claims coexist.",
+        "Validate typed assertions, applicability and valid/recorded intervals. Independent evidence assessment alone may verify causal assertions; similarity, event order, connectivity and model confidence never do.",
+        "Publish canonical revision under local PUBLICATION fences, then track exact/lexical/vector/graph readiness independently. Admission, eligibility, verification and readiness are distinct.",
+        "Promote memory into maintained knowledge only by explicit authorized Knowledge publication, preserving external references and independent lifecycle.",
+        "admission_status=accepted is independent of processing_status, initially queued. completed means canonical processing settled and every projection has a ready/unavailable/not_required disposition; unavailable optional vectors do not imply verified or fully searchable."
+      ],
+      "acceptance_ids": [
+        "M-19",
+        "M-20",
+        "M-21"
+      ]
+    },
+    {
+      "id": "MEMORY-RETRIEVAL",
+      "owner": "memory",
+      "authority": "memory_db revisions with current local and external dependency authorization",
+      "states": [
+        "ok",
+        "partial",
+        "no_match",
+        "unavailable"
+      ],
+      "transitions": [
+        "Read-only results never grant authority or verify causality."
+      ],
+      "ordered_rules": [
+        "Use exact identifiers and independently eligible lexical/dense candidates. Exact dense retrieval is the correctness baseline; HNSW activates only after filtered recall qualification.",
+        "Fuse by deterministic weighted RRF, initial k=60; stable revision-ID tie break. One graph hop by default, at most two only through approved typed templates; enforce fan-out, visited nodes/edges, SQL time and output limits.",
+        "Apply tenant, audience, lifecycle, valid/recorded time and evidence eligibility to every intermediate and final result. Foreign authority unavailability omits dependent text; independent memories remain usable.",
+        "Ordinary recall uses no generative planning or synthesis. Optional rewrite/rerank are disabled. Knowledge and memory share one absolute 3000 ms deadline and 1500 default / 3000 maximum token allowance; unused budget may be redistributed without a new deadline.",
+        "Revalidate current protected dependencies during final materialization. Return exact domain cuts and immutable dependency references, coverage and explicit ok/partial/no_match/unavailable. Optional memory failure does not block otherwise safe work.",
+        "After denial, fence late workers, vectors, generations and caches. Restores remain quarantined until protected denial journals replay and dependency authority is reconciled."
+      ],
+      "acceptance_ids": [
+        "M-22",
+        "M-23",
+        "M-24",
+        "M-25"
+      ]
+    },
+    {
+      "id": "TASK-CONTEXT",
+      "owner": "api",
+      "authority": "application_db canonical task revisions, trusted compiler, complete input lineage and protected preparation/continuation records",
+      "states": [
+        "ready",
+        "blocked_overflow",
+        "blocked_required_state"
+      ],
+      "transitions": [
+        "Trusted changes, proposals, steering, child results and recovery refresh deterministically at an atomic revision. Lifecycle events deduplicate.",
+        "Agent claims remain unverified; trusted controller/workers alone construct checkpoints."
+      ],
+      "ordered_rules": [
+        "Authenticate task/tenant/principal/epoch; derive all authority from current records.",
+        "Deduplicate matching key/payload before CAS; reject reused key conflict or stale expected_revision. Never allow proposal fields to replace effects, budgets, approvals, cancellation, manifests or resume mode.",
+        "Inherit complete producing-input and transitive lineage, not only cited references; incomplete lineage remains quarantined.",
+        "Project mandatory fields first, include envelope metadata in qualified token accounting, and block if mandatory content overflows. Page only optional evidence.",
+        "Reauthorize every dependency and artifact page; fence revoked derivatives and stale events.",
+        "Use canonical ExternalEvidenceReference inside every dependency; exact issuer/tenant/revision/cut/recovery identity is checked by its owner.",
+        "Mandatory context stages run outside the task Pod before each model dispatch and after tool results, steering, child results or recovery. Missing required state fails closed.",
+        "Prepare accepts only expected revisions; compiler selects registered model/tool records. Resolve current lineage including uncited producing inputs; preserve trust channels and complete call/result/reasoning groups.",
+        "Gateway validates actual request against the canonical plan and final upstream bytes, profile/routing/release/tool identities, full-window input plus output reserve and current authorization before atomic reservation claim.",
+        "get_task_context returns context_revision and progress_sequence in the same bounded manifest view/atomic snapshot. Canonical committed progression, not heartbeat or assistant assertions, advances the sequence; stale pairs require refetch.",
+        "Known terminal refusal/failure with no eligible tool calls settles its step as failed after usage reconciliation; it never grants success or an automatic next attempt. Temporal alone may admit a new budgeted attempt. Unknown/incomplete dispatch remains held until independently reconciled.",
+        "Deterministic context projection and governed output offloading only initially; model summaries, SDK notebook memory and automatic/provider compaction are disabled.",
+        "SDK-generated capability instructions/tool descriptions are in the signed release closure, not caller input. Whole-request budgets include that closure."
+      ],
+      "acceptance_ids": [
+        "CTX-01",
+        "CTX-02",
+        "CTX-03",
+        "CTX-04",
+        "CTX-05",
+        "CTX-06",
+        "CTX-07",
+        "CTX-08",
+        "CTX-09"
+      ]
+    },
+    {
+      "id": "HUMAN-ACCESS",
+      "owner": "api",
+      "authority": "application_db tenant-local identities, portal groups, access roles, user leases and authorization epochs; independently recoverable denials",
+      "states": [
+        "awaiting_assignment",
+        "active",
+        "suspended",
+        "authorization_required"
+      ],
+      "transitions": [
+        "Verified OIDC JIT resolves immutable tenant/provider/issuer/subject; creates pending user only.",
+        "Group grants admit capabilities within current source/resource/policy bounds.",
+        "Suspension/removal/expiry fences further user-authorized work; only explicit reauthorized command resumes."
+      ],
+      "ordered_rules": [
+        "Bind tenant context server-side; tenant-qualified FK/RLS and transaction-local policy on every request/page/event.",
+        "Union explicit scoped AccessRoleAssignment permissions; reject custom administrative/platform keys, wildcards, nesting and direct user-role grants.",
+        "Acquire platform/tenant authorization guards in stable order; reauthorize idempotent replay, CAS revisions, preserve last usable admin/recovery, commit audit/epoch/denial/outbox atomically.",
+        "Issue <=3600s trusted identity lease after fresh authentication; cached tokens/session activity cannot renew.",
+        "Fence investigative dispatch/effect admission/publication at expired/revoked boundary; service-owned cleanup/reconciliation/notifications retain separate current authority.",
+        "Resume only original initiating user with fresh lease and current scope; preserve objective, deadlines, budgets, cancellation/recovery fences and unknown effects; new execution epoch.",
+        "Local password+MFA enrollment and recovery are operator ceremonies, not tenant group grants; restricted preauth/recovery sessions cannot administer.",
+        "Slack channel pairing requires a signed original subject, browser-bound ordinary selected-connection OIDC login continuation, explicit portal confirmation and final signed confirmation by that original subject within five minutes. API identity owner commits one HumanChannelLink without role grants; current identity lease and portal permissions still gate each task. Revoke/restore/installation retirement fence mappings.",
+        "TASK-ACCESS applies: control-only admission has no target access; ordinary effects require current task/agent-bound lease; production/unknown changes require exact current approval; revocation fences new dispatch while separately authorized cleanup survives.",
+        "Sensitive operations require current server-owned SensitiveAuthenticationProof: same session/principal/current active provider and authorization/recovery revisions; actual authentication age <300s, bounded clock skew and expiry. OIDC verifies signed auth_time from a bound forced-reauthentication transaction; local proof requires fresh password plus TOTP. Identity lease renewal, federation_test and recovery-code-only login cannot substitute. Rotate session before testing a federation candidate; no pending action executes automatically."
+      ],
+      "acceptance_ids": [
+        "IAM-01",
+        "IAM-02",
+        "IAM-03",
+        "IAM-04",
+        "IAM-05",
+        "IAM-06",
+        "IAM-07",
+        "IAM-08",
+        "IAM-09",
+        "IAM-10",
+        "IAM-11",
+        "IAM-12",
+        "IAM-13",
+        "IAM-14",
+        "IAM-15",
+        "IAM-16",
+        "IAM-17",
+        "IAM-18",
+        "IAM-19",
+        "IAM-20"
+      ]
+    },
+    {
+      "id": "IDENTITY-FEDERATION",
+      "owner": "api",
+      "authority": "PostgreSQL tenant provider draft/test/active revisions; platform allowlist and protected dedicated client credentials",
+      "states": [
+        "draft",
+        "tested",
+        "active",
+        "disabled",
+        "retired"
+      ],
+      "transitions": [
+        "Reserve inert draft, stage dedicated secret, test exact revision, activate with current authority and CAS.",
+        "Disable/replacement revokes dependent sessions and leases; directory replacement creates independent identity."
+      ],
+      "ordered_rules": [
+        "Use platform-approved exact OIDC issuer/endpoint/profile and connection-specific public callback; bind transaction before code exchange and reject arbitrary destinations or another consumer Secret.",
+        "Bind test to administrator/session, tenant, draft digest, credential generation, expected issuer/directory/client, expiry and recovery generation.",
+        "Test callback never rotates administrator session, creates normal user or grants permissions; failed/ambiguous exchange cannot prove success.",
+        "Activate exact unexpired unused test under tenant/provider locks and current administrator/recent-auth checks; one active head per connection, failed activation preserves previous.",
+        "No legacy global oidc ServiceBinding or competing Git writer. Rollback/restoration cannot resurrect retired provider or removed grants.",
+        "Compare both expected candidate revision and nullable expected active-head revision under tenant/provider locks. Verify current sensitive-auth proof independently of the candidate test; proof/session rotation invalidates the older test receipt. Failure preserves the active head; reauthorized identical committed retries return their prior receipt.",
+        "Before exchanging code validate browser-bound tenant/connection/revision/client/callback/purpose/state transaction and response issuer or qualified distinct-callback defense; only pinned token endpoint is allowed. Validate signed token issuer/audience/azp/nonce/time and canonical issuer/subject before session rotation.",
+        "Discovery and JWKS enforce approved HTTPS endpoint relationships, validated DNS at connect, no redirects, bounded bytes/time/key count. Endpoint drift invalidates test; approved signing-key rotation remains routine.",
+        "Sensitive authentication uses max_age=0 and signed auth_time, same immutable principal/connection, no silent task resumption or fresh-MFA assertion.",
+        "Reserve inert connection with client_id null, exact approved issuer/profile and generated callback; complete the existing draft before test/activation/login. Null client is permitted only with draft state, no active head, no first activation and no test receipt.",
+        "First successful activation atomically records immutable first_activated_at. Thereafter client_id, issuer, provider kind and directory cannot change even while disabled/retired/restored; replacement requires a new connection and no transferred identity/grants. Same-identity profile changes create a tested revision and invalidate old receipts.",
+        "Credential ingress is a strict certificate_pem/private_key_pem or client_secret/declared_expires_at variant. Enforce 64 KiB total, maintained parser, matching key and certificate, approved algorithm, certificate notBefore/notAfter and profile method before Secret staging. Certificate validity/fingerprint is derived; secret expiry is administrator metadata, never provider proof. No usable material in database, audit, idempotency, UI preview or history.",
+        "Qualify each provider including generic OIDC for code/S256, query callback, issuer/mix-up validation, signed auth_time/max_age and rollover. Entra validates explicit tid/oid; generic OIDC uses issuer/sub. Missing email is accepted. No IdP or cloud claim grants application access."
+      ],
+      "acceptance_ids": [
+        "IAM-07",
+        "IAM-08",
+        "IAM-09",
+        "IAM-10",
+        "IAM-12",
+        "IAM-17",
+        "IAM-20",
+        "OIDC-01",
+        "OIDC-02",
+        "OIDC-03",
+        "OIDC-04",
+        "OIDC-05"
+      ]
+    },
+    {
+      "id": "TASK-ACCESS",
+      "owner": "effects",
+      "authority": "Application PostgreSQL immutable manifests, assessments, approvals, task leases, owned provider grants and cleanup receipts",
+      "states": [
+        "control_only",
+        "needs_assessment",
+        "needs_approval",
+        "provisioning",
+        "active",
+        "dispatch_denied",
+        "cleanup_pending",
+        "closed",
+        "reconciliation_required"
+      ],
+      "transitions": [
+        "Control-only proposal -> fresh normalized manifest/assessment -> independent approvals -> verified provisioning -> active task lease.",
+        "Completion/cancel/expiry/revocation -> dispatch denied -> remote quiescence and exact owned grant removal -> closed; uncertain effects remain reconciliation_required."
+      ],
+      "ordered_rules": [
+        "No protected target access during permission planning. Derive identity/targets/environment from trusted records; incomplete IAM inventory is unknown.",
+        "Task authorization, IAM provisioning and evidence/audience entitlement are separate decisions on existing approval records. Reuse unchanged current scope; delta approval cannot widen existing grants silently.",
+        "Temporary additions use task-exclusive principal/group bindings and serialize lifecycle changes; retain exact provider IDs and never remove pre-existing grants.",
+        "EFFECT locks task/lease/manifest/approval/budget and uses fresh database time before dispatch. Access provisioning uses separately approved administrator authority, never its missing target lease.",
+        "Cleanup uses immutable TaskAccessCleanupIntent and explicit task_access_cleanup service effect; it survives task expiry but can only stop owned work and remove owned grants.",
+        "Remote quiescence and provider removal require independent evidence; token expiry, cancel acceptance or Pod deletion cannot establish them."
+      ],
+      "acceptance_ids": [
+        "TP-01",
+        "TP-02",
+        "TP-03",
+        "TP-04",
+        "TP-05",
+        "TP-06",
+        "TP-07",
+        "TP-08",
+        "TP-09",
+        "TP-10",
+        "TP-11",
+        "TP-12",
+        "TP-13",
+        "TP-14",
+        "TP-15",
+        "TP-16"
+      ]
+    },
+    {
+      "id": "PROJECT-ACCESS",
+      "owner": "api",
+      "authority": "Explicit tenant/project identity, scoped assignments and durable denial journal",
+      "states": [
+        "awaiting_assignment",
+        "active",
+        "suspended"
+      ],
+      "transitions": [
+        "Tenant governance and project content grants remain separate; resource ID resolves stored owner before permission checks."
+      ],
+      "ordered_rules": [
+        "Tenant governance and project content grants remain separate; resource ID resolves stored owner before permission checks.",
+        "Project creator under tenant authorization/quota lock commits one project/group/member and separate ProjectAdministrator/User assignments with receipt/audit/outbox atomically.",
+        "Stable lock order: platform guard if needed, tenant authorization guard, project guard ordered by immutable ID, assignment/group/object guards, then existing domain publication lock. Never hold locks across network calls.",
+        "Project admins mutate only own project groups and project grants. Group ownership and assignment scope are independent; reject tenant/foreign role escalation.",
+        "Propagate tenant and project authorization revisions to admission, retries, retrieval, publication, cursor and recovery; reauthorize idempotent replay and retain aggregate reservations."
+      ],
+      "acceptance_ids": [
+        "TEN-01",
+        "TEN-02",
+        "TEN-04"
+      ]
+    },
+    {
+      "id": "PROJECT-PROVISION",
+      "owner": "foundation",
+      "authority": "application_db project/receipt state plus verified Kubernetes ownership/UID",
+      "states": [
+        "provisioning",
+        "active",
+        "suspended",
+        "provisioning_failed"
+      ],
+      "transitions": [
+        "C02 project-lifecycle exclusively reconciles execution namespaces; installer owns static namespaces and C20 owns admitted task resources."
+      ],
+      "ordered_rules": [
+        "C02 project-lifecycle exclusively reconciles execution namespaces; installer owns static namespaces and C20 owns admitted task resources.",
+        "Derive immutable deployment/project namespace name; bind UID and ownership. Reject collisions or foreign ownership, never adopt labels alone.",
+        "Verify workload identity, network restrictions, quota and policy revision; activation CAS compares project/auth revisions and current desired state/receipt initiator authority.",
+        "Retry reuses exact receipt; never recreates project, membership or grants. Suspension/upgrade invalidates pending activation. Enable re-enters provisioning without task resume.",
+        "No cloud IAM creation. Unknown execution capacity reservations survive until independently reconciled.",
+        "Each receipt records the admitted create/enable/retry operation and its initiating principal. Recheck that operation authority at activation; initial creator revocation blocks creation, but a different currently authorized administrator may enable an existing project.",
+        "Suspend commits fence/denial/audit before acknowledgment and returns operation=suspend/state=suspended; no activation. Narrow lifecycle/status/membership administration remains available to current authorized admins while content is fenced."
+      ],
+      "acceptance_ids": [
+        "TEN-03",
+        "TEN-06",
+        "TEN-08"
+      ]
+    },
+    {
+      "id": "TASK-OBSERVATIONS",
+      "owner": "api",
+      "authority": "Committed outcome receipts, disposition index and protected artifact custody",
+      "states": [
+        "committed",
+        "exposable",
+        "suppressed"
+      ],
+      "transitions": [
+        "Persist every committed outcome receipt independently of exposability; atomically record disposition, publish artifacts only after custody."
+      ],
+      "ordered_rules": [
+        "Persist every committed outcome receipt independently of exposability; atomically record disposition, publish artifacts only after custody.",
+        "Derive scope from authenticated execution; fixed snapshot chronological pagination uses scoped expiring opaque cursor and current lineage checks on every page, including earlier epochs.",
+        "Bound total output and scan; disclose partial coverage safely, never hidden counts/sequences. Exclude history readers, raw provider continuation and private reasoning.",
+        "History is evidence only; reconcile prior effects and budgets under current owner/recovery fence before new SDK work."
+      ],
+      "acceptance_ids": [
+        "HIST-01",
+        "HIST-02",
+        "HIST-03"
+      ]
+    },
+    {
+      "id": "SLACK-PROJECT-SELECTION",
+      "owner": "api",
+      "authority": "application_db authenticated pending-event inbox, HumanChannelLink and one-use project selection receipt",
+      "states": [
+        "awaiting_selection",
+        "selected",
+        "expired",
+        "canceled"
+      ],
+      "transitions": [
+        "Signed DM -> durable tenant pending event -> authenticated explicit project selection -> atomic business admission/outbox."
+      ],
+      "ordered_rules": [
+        "Before selection, only acknowledge durable transport receipt; no case, model or external business effect is admitted.",
+        "Bind tenant, linked user, installation, Slack subject/channel, exact provider event and protected message digest; five-minute expiry and unguessable handle are not bearer authority.",
+        "GET requires owning current tenant user; POST requires current project chat.use/task.start, CSRF, revision and scoped idempotency. Current browser project and forwarded links cannot choose authority.",
+        "Consume selection plus project-bound SlackAdmission/outbox atomically; identical retry reauthorizes original result and different choices conflict. Existing case threads and channel mappings retain their authoritative project."
+      ],
+      "acceptance_ids": [
+        "TEN-04",
+        "IAM-18"
+      ]
+    },
+    {
+      "id": "TENANT-BUDGET-ALLOCATION",
+      "owner": "api",
+      "authority": "application_db allocation authority and domain-local budget ledgers; signed TenantBudgetPolicy",
+      "states": [
+        "reserved",
+        "imported",
+        "donor_fenced",
+        "reduction_acknowledged",
+        "recipient_activated",
+        "reconciliation_required"
+      ],
+      "transitions": [
+        "Reviewed finite allocation -> domain import -> local admission; transfer fences donor -> durable reduction acknowledgment -> recipient increase."
+      ],
+      "ordered_rules": [
+        "All tenant ceiling reservations fit global limits; finite domain allocations sum within each tenant dimension. Namespace resources allocate only to application_db.",
+        "Each domain atomically checks tenant/project/job settled+held+proposed and writes reservation plus dispatch outbox. No cross-database transaction or copied full allowance.",
+        "Project creation/retry/suspend/enable cannot replenish allowance or free count slots. Failed/unknown reservations remain held.",
+        "Transfer reduction acknowledgment precedes recipient increase; revision/restore replays retained allocation and revocation receipts before new admission. Missing or indeterminate balances fail closed."
+      ],
+      "acceptance_ids": [
+        "TEN-08"
+      ]
+    },
+    {
+      "id": "RUN",
+      "owner": "controller",
+      "authority": "Application records and fenced durable progression; RUN",
+      "states": [
+        "queued",
+        "active",
+        "waiting",
+        "blocked",
+        "verifying",
+        "integrating",
+        "completed",
+        "partial",
+        "canceled",
+        "failed"
+      ],
+      "transitions": [
+        "See behavior/distributed-agent-runs.md for guarded progression; terminal evidence remains immutable."
+      ],
+      "ordered_rules": [
+        "API receipt lock -> case aggregate when linked -> Run revision/cancel fence -> group reservation -> task lease. No network calls under locks.",
+        "Freeze admitted DAG and DistributedExecutionPolicy digest; groups at most 100; enforce lifetime tasks/groups/edges/depth/revisions against pinned and current tighter ceilings. DeploymentProfile.spec.distributed_execution provides explicit positive project <= tenant <= global pending limits; increment durable counters atomically. Reserve disjoint budgets and honor case aggregates; replanning cannot reset counters.",
+        "Reconcile unknown effects before retry; stale epochs cannot publish; cleanup holds capacity.",
+        "Case-linked controls resolve the current immutable Case-generation/Run binding and share one applied objective revision, pending-steer fence, cancellation and human authorization record. Lock Case before Run; pending steering denies old dispatch before acknowledgment, but only controlled old work permits objective advancement. Cancellation dominates; stale/replaced Runs cannot control a newer binding.",
+        "At resume admission uniquely claim (tenant, canonical Run, authorization-block revision) and retain the dispatch fence. Semantic duplicates across entry points reuse the original command after its original receipt authorization; route keys cannot create another claim. Recheck original-user/current authority, revisions, deadlines, reconciliation and quiescence before one successor epoch. Failed/expired claims advance the blocked authorization revision without reviving work. After authorized duplicate lookup, new resume intents require non-null authorization_required state; active authorized work cannot restart through this command."
+      ],
+      "acceptance_ids": [
+        "DW-01",
+        "DW-02",
+        "DW-03",
+        "DW-04",
+        "DW-05",
+        "DW-06"
+      ]
+    },
+    {
+      "id": "REPOSITORY-INTEGRATION",
+      "owner": "controller",
+      "authority": "Application records and fenced durable progression; REPOSITORY-INTEGRATION",
+      "states": [
+        "pending",
+        "verifying",
+        "integrating",
+        "accepted",
+        "conflict",
+        "partial",
+        "failed",
+        "reconciliation_required"
+      ],
+      "transitions": [
+        "See behavior/distributed-agent-runs.md for guarded progression; terminal evidence remains immutable."
+      ],
+      "ordered_rules": [
+        "Verify immutable result and writer quiescence before target lease.",
+        "One fenced repository/target owner; deterministic merge order; combined validation; expected-old-head CAS.",
+        "Publication through existing effects owner; multi-repository partial outcomes explicit."
+      ],
+      "acceptance_ids": [
+        "DW-03",
+        "DW-04"
+      ]
+    },
+    {
+      "id": "EXTENSION-INSTALL",
+      "owner": "api",
+      "authority": "Application records and fenced durable progression; EXTENSION-INSTALL",
+      "states": [
+        "uploaded",
+        "validating",
+        "building",
+        "testing",
+        "ready_to_activate",
+        "validation_failed",
+        "configuration_required",
+        "policy_denied",
+        "deployment_failed",
+        "installed_unavailable",
+        "ready",
+        "disabled",
+        "revoked",
+        "removing",
+        "removed"
+      ],
+      "transitions": [
+        "See behavior/hosted-extensions.md for guarded progression; terminal evidence remains immutable."
+      ],
+      "ordered_rules": [
+        "API idempotency -> scope policy/revocation head -> installation revision -> activation ledger; no network/build under locks.",
+        "Upload/validate/build/test precede activation; scope/current permission/artifact/policy rechecked in activation transaction.",
+        "Tenant requirements cannot be shadowed or weakened; tenant updates require checkpoint/rebuild; revoke fences immediately.",
+        "Rollbacks create new activation revisions; required hook failure blocks affected operation; trusted cleanup remains possible.",
+        "Disable/remove/revoke fence dispatch before cleanup; removing retains artifacts and reservations while effects or sessions reference them. Removed is a tombstone, not evidence of cross-system erasure. Upgrades append a candidate revision and preserve the active version until activation CAS.",
+        "Hook logical invocation is unique by event_id/installation_revision/hook_id with immutable input_digest; changed content conflicts. Persist per-attempt identity/containment/reservations/deadline, reject stale results, and independently prove prior quiescence plus reconcile domain effects before any retry. No hook bypasses current core authorization or mediated egress."
+      ],
+      "acceptance_ids": [
+        "EX-01",
+        "EX-02",
+        "EX-03",
+        "EX-04",
+        "EX-05"
+      ]
+    },
+    {
+      "id": "IAM-ADMINISTRATION",
+      "owner": "api",
+      "authority": "application_db current group assignments and tenant/project denial revisions; signed configuration and credential owners remain independent.",
+      "states": [
+        "admitted",
+        "denied",
+        "fenced"
+      ],
+      "transitions": [
+        "Derive permissions from the typed diff and stored origin; commit only with current authority."
+      ],
+      "ordered_rules": [
+        "Resolve stored tenant/project/environment and current session before resource disclosure; unknown or foreign IDs share a non-disclosing outcome.",
+        "RoleBinding/agent availability changes require project.agents.manage; IntegrationProfile/service binding/identity/connection changes require project.integrations.manage. Credential authority, destination, provider principal, scopes or connection rebinding additionally requires project.credentials.manage. Compare actual changed fields; unchanged sections create no new grant requirement; unknown fields fail closed.",
+        "GET inventory/configuration lists accept relevant read grants but filter before pagination. A mixed detail requires all relevant read grants; credential fields are never returned. Probe dispatch requires category manage permissions and approved current credential binding; probe result reads require current originating authority.",
+        "Operation receipt reads require the original actor and every currently required originating-operation grant including typed-diff predicates, even when the origin static match is any. Receipt retention is metadata-only for credential ingress.",
+        "Lock tenant authorization -> project authorization -> group/role/resource revision -> denial/audit/outbox; role edits fence every assigned scope. No network call occurs under database locks.",
+        "Project administrators can assign only tenant-approved project roles to project-owned groups; tenant-owned group mutation remains tenant governance. Grant authority can deliberately delegate access; no automatic content grant or approval bypass.",
+        "Classify model configuration separately under PROJECT-MODEL-CONFIGURATION. Runtime agent personas, tenant foundations and workload cloud roles never confer human permissions."
+      ],
+      "acceptance_ids": [
+        "IAM-21",
+        "IAM-22",
+        "IAM-24",
+        "IAM-25",
+        "IAM-26"
+      ]
+    },
+    {
+      "id": "PROJECT-MODEL-CONFIGURATION",
+      "owner": "api",
+      "authority": "C-13/application_db metadata; protected credential custody; existing reviewed project configuration publisher/compiler and C-20 model gateway.",
+      "states": [
+        "draft",
+        "validated",
+        "review_pending",
+        "reviewed",
+        "active",
+        "failed",
+        "revoked",
+        "disabled"
+      ],
+      "transitions": [
+        "draft -> validated -> review_pending -> reviewed -> active; failure preserves active predecessor; revocation fences dispatch."
+      ],
+      "ordered_rules": [
+        "Resolve explicit project/environment ownership; create/revise accepts only approved provider/model profile IDs and bounded settings. Profiles resolve destinations server-side. Model type/wire protocol eligibility and role/service-purpose applicability remain mandatory.",
+        "Model settings require project.models.manage. Provider-profile changes invalidate credential/probe/review evidence; changes to credential-bearing identity/destination/binding additionally require project.credentials.manage. Selecting a profile never adopts another configuration credential.",
+        "Credentials operation requires project.credentials.manage, current revision/digest and expected generation. Stage bytes directly into protected Secret custody under this configuration/candidate. Persist only sanitized metadata; no token/secret in retries, responses, audit or Temporal. Unknown ingress outcome reconciles before resubmission.",
+        "Validate and probe are separate durable operations. Probe uses only a previously approved immutable destination and matching staged/active credential; current management and originating credential authority, project budgets/data policy apply. A timed-out billable probe reconciles without blind retry.",
+        "Submit-review reuses independent scoped configuration review; server receipt binds exact candidate, provider profile revision, credential generation, environment, project and authorization/recovery revisions. No client reviewed flag or approval string is accepted.",
+        "Activation admission locks tenant/project authorization, configuration revision and current credential/review heads. Recheck fresh validation/probe/review, current credential authorization and generation, unchanged active head, provider qualification and platform ceilings. Commit a pending signed project publication request, captured expected active head, audit and outbox atomically; preserve the active predecessor. Completion rechecks those guards and CAS-advances the active pointer only after the existing compiler/gateway acknowledges the matching signed deployment activation. Dispatch requires both the current database active pointer/fences and that matching signed activation; pending publication cannot authorize dispatch.",
+        "Revision appends an immutable candidate and preserves prior active revision. Revocation or loss of authority fences queued activation/dispatch. Failed publication preserves active predecessor unless it is revoked; rollback appends a newly reviewed revision and never restores denials or credentials.",
+        "Operations return 202 plus same-surface status Location; status checks current original actor/operation authority. No role or successful schema check establishes runtime delivery.",
+        "POST disable requires project.models.manage and current candidate revision/digest; commit the model availability fence before receipt. POST disconnect requires project.credentials.manage plus exact credential generation; commit revocation before cleanup, invalidate dependent evidence and fence dispatch without touching foreign bindings. Re-enable requires a new currently qualified activation; revoked credential generations cannot be reused. Neither operation rewinds admitted effects or deletes audit history."
+      ],
+      "acceptance_ids": [
+        "IAM-22",
+        "IAM-23",
+        "IAM-24",
+        "IAM-25"
+      ]
+    },
+    {
+      "id": "AGENT-DEFINITION",
+      "owner": "api",
+      "authority": "project-owned immutable configured agents",
+      "states": [
+        "draft",
+        "active",
+        "blocked",
+        "disabled"
+      ],
+      "transitions": [
+        "Only owner-validated current-authority transitions; stale revisions fail without aliases."
+      ],
+      "ordered_rules": [
+        "Authenticate project.agents.manage; reject executable runtime uploads and non-release templates. Commit bounded draft revisions with CAS and metadata-only idempotency.",
+        "Validate exact release template/runtime, output contract, extension closure, model selection and unique resource/budget profile references in the same signed configuration. The resource profile must be class runtime. Compile unique IDs and parallel <= total child budgets; reject unknown or ambiguous references without defaults. Activation rechecks current project, author, candidate digest and revision before moving the active head.",
+        "Run admission pins one active agent revision. Author edits never rewrite existing snapshots; disable/revocation fences new dispatch and reconciles admitted effects.",
+        "Edition 1.41: profile content is a non-authoritative starting point. Purpose, Model, Tools & knowledge and Safeguards resolve to one exact revision. Save/check/activate starts no work. Existing project installation receipts return to that saved draft, never a placeholder workspace. Installation activation and agent selection are independent commits."
+      ],
+      "acceptance_ids": [
+        "AEP-01",
+        "AEP-08",
+        "AEP-10"
+      ]
+    },
+    {
+      "id": "MODEL-CONNECTION",
+      "owner": "api",
+      "authority": "existing credential lifecycle with model-only tenant grants",
+      "states": [
+        "draft",
+        "active",
+        "blocked",
+        "disabled"
+      ],
+      "transitions": [
+        "Only owner-validated current-authority transitions; stale revisions fail without aliases."
+      ],
+      "ordered_rules": [
+        "Infer owner scope from authenticated route; tenant connection records alone may use tenant-owned IntegrationIdentity and CredentialConnection with null application_project_id. Integration/MCP enrollment remains project-only.",
+        "Settings and credentials have independent permissions. Reuse protected staging, exact destination/identity/probe proof, credential generation, activation acknowledgment and CAS; never store secrets in model metadata or return them.",
+        "Tenant grants bind one same-tenant project, environment, allowed profiles and finite allocation. Project configuration acceptance requires its model administrator; tenant actors gain no project-content or default-edit authority.",
+        "Recheck current connection/grant/project state at admission and each gateway dispatch; rotate only through eligible generation transitions, never copy keys between owners or silently switch routes.",
+        "Charge every call to the project, Run, tenant and connection/provider aggregate; preserve ambiguous reservations until reconciled."
+      ],
+      "acceptance_ids": [
+        "AEP-03",
+        "AEP-04",
+        "AEP-05",
+        "AEP-09"
+      ]
+    },
+    {
+      "id": "AEP-RUN",
+      "owner": "controller",
+      "authority": "immutable execution selection and dedicated runtime epochs",
+      "states": [
+        "queued",
+        "active",
+        "waiting",
+        "blocked",
+        "verifying",
+        "integrating",
+        "completed",
+        "partial",
+        "canceled",
+        "failed"
+      ],
+      "transitions": [
+        "Only owner-validated current-authority transitions; stale revisions fail without aliases."
+      ],
+      "ordered_rules": [
+        "Edition 1.41 common binding collection is materialized: resolve each declared root/helper/duty binding independently by explicit authorized binding override, configured agent selection, purpose-specific project default, then qualified parent inheritance for otherwise-unconfigured non-root bindings. Explicit invalid choices fail without fallback. Different agents may use different eligible models; mandatory duty ownership remains enforced.",
+        "Freeze the complete bounded binding set including exact model/settings/cache/profile/grant/qualification identity before dispatch; each launch/request/checkpoint uses its admitted binding and narrowed gateway capability. Resume preserves every binding. No undeclared model, cross-child credential use or duplicate root model state. Current restrictions and aggregate provider budgets still apply.",
+        "Atomically admit agent/model/extension/resource snapshot, pin exact resource_policy_digest, budget_profile_digest and distributed_policy_digest with profile IDs, and reserve budgets under current authority and optional support case link. Retain canonical policy records. General Runs require no case, Jira or support bundle; support entry retains case authority and diagnostic duties.",
+        "Task budgets are the minimum of pinned ceilings, current restrictions and remaining enclosing allowances/deadlines. Policy updates can tighten or block dispatch, never enlarge admitted caps or reset spent/held/uncertain amounts. Incompatible resources require checkpoint/fence/reauthorization; successor epochs keep Run accounting. Relaxed limits require new Run admission under unchanged aggregate constraints.",
+        "C-20 creates one root C-21 Pod per Run epoch, distinct runtime Pods for concurrent/independent children, and separate C-33 executable workspaces. Bind Pod UID, run/task/snapshot/lease; no cross-Run pooling or automatic Pod retries.",
+        "Before releasing waiting compute, stop dispatch, reconcile tools/effects, prove quiescence, commit checkpoint and fence old epoch. Reauthorize before one successor; uncertain containment holds reservations.",
+        "Run model changes require a new Run. Extension adoption uses the existing safe-checkpoint protocol and current revocations. Independent checks own completion; support owns case closure.",
+        "RunCreate.budget_profile_id is an expected value equal to the selected immutable AgentSettings profile; mismatch conflicts before reservations. Authorization resume uses RUN and the human-access shared command contract, never login alone.",
+        "Edition 1.41: resolve the entire bounded model-binding collection including root, helpers and mandatory duties before any dispatch. Each role pins its own model/settings/cache configuration; every launch, preparation, provider dispatch, checkpoint, result and usage receipt carries matching binding ID/digest. Current denials fence calls; never silently substitute or rebind on resume."
+      ],
+      "acceptance_ids": [
+        "AEP-01",
+        "AEP-02",
+        "AEP-06",
+        "AEP-07",
+        "AEP-12",
+        "SA-03",
+        "SA-04",
+        "SA-06"
+      ]
+    },
+    {
+      "id": "RESOURCE-CONTROL",
+      "owner": "controller",
+      "authority": "Existing application resource reservations, pressure decisions and containment; observations grant none",
+      "states": [
+        "normal",
+        "warning",
+        "shedding",
+        "draining",
+        "suspended",
+        "unknown"
+      ],
+      "transitions": [
+        "normal <-> warning: current observations and policy permit bounded admission",
+        "normal|warning|shedding -> shedding|draining|unknown: more restrictive applicable state atomically fences newly forbidden work",
+        "shedding -> normal|warning: qualified fresh hysteresis and unchanged live lease, no committed stop fence",
+        "unknown -> draining: original visibility deadline or exhaustion horizon requires stop; no deadline renewal",
+        "draining|unknown -> suspended: owned execution quiescent or explicitly unresolved; preserve uncertainty and reconcile",
+        "suspended -> normal: fresh hysteresis, old-writer fencing, current resume authorization and new admitted epoch"
+      ],
+      "ordered_rules": [
+        "Validate required ResourceManagementPolicy at configuration compilation; resolve every AgentSettings.resource_profile_id to exactly one runtime workload profile. RunExecutionSnapshot pins the original resource policy digest/profile; current restrictions overlay it without granting extra capacity. No missing or implicit resource profile.",
+        "Acquire vector rows in the existing RunResourceReservation ledger under fleet/tenant/project/Run/task locks and immutable creation intent before Pod creation. TaskLaunch binds their IDs and policy digest; no second ledger or TTL release.",
+        "Observation ingress authenticates source/incarnation and current scope binding. Runner guards cannot assert node, ancestor, volume or sibling health. Record server receive time; enforce sequence/digest deduplication, bounded clock skew, freshness and all mandatory scopes.",
+        "C-20 computes ResourceDecision using the most restrictive applicable scope. Missing/partial/untrusted observation means unknown. Raw node observations never appear in tenant context.",
+        "Before model/tool/child dispatch, atomically recheck decision revision/expiry, binding, generation, current policy, all reservations and ordinary authority. A TaskResourceView or healthy heartbeat is not a grant.",
+        "Persist first visibility-loss deadline and stop fence before dispatch ends; restarts cannot renew them. Cleanup and checkpointing use reserved control capacity without a model call.",
+        "Release only from independently verified not-created or quiescence evidence with an immutable release receipt; unknown remote work stays charged separately. API deletion, lease expiry and a model claim cannot establish quiescence.",
+        "TaskContextResult.resource_view is a server-derived <=1024-byte projection counted inside the complete <=3000-token context envelope; current controller recheck remains mandatory. Preserve decision ID/revision/state and allowed work classes; reason codes are an authorized subset. Local health is mandatory independently of optional export; diagnosis is deterministic reserved control work, not a model/tool bypass."
+      ],
+      "acceptance_ids": [
+        "RM-01",
+        "RM-02",
+        "RM-03",
+        "RM-04",
+        "RM-07",
+        "RM-08",
+        "RM-09",
+        "RM-10",
+        "RM-11",
+        "RM-12"
+      ]
+    },
+    {
+      "id": "NATIVE-CONNECTION",
+      "owner": "mcp",
+      "authority": "Existing project connection and credential generations; service/profile/resource closure grants no effects",
+      "states": [
+        "reserved",
+        "verifying",
+        "active",
+        "disabled",
+        "revoked",
+        "reconciliation_required"
+      ],
+      "transitions": [
+        "reserved -> verifying -> active: exact reviewed native target/profile/identity/resource proof and current project authority",
+        "any -> disabled|revoked: durable authorization fence before provider cleanup"
+      ],
+      "ordered_rules": [
+        "Resolve target kind before profile lookup; MCP, native and model schemas have distinct owners. Reject obsolete server fields and incompatible mechanisms.",
+        "Verify project/environment/resource/endpoint closure including DNS/redirect/SSH/token realm; do not follow source-declared authority.",
+        "Reuse existing immutable Secret ingestion, CAS promotion, renewal ownership and denial recovery. Native connections are project-owned; model tenant exception stays model-only.",
+        "Registration/probes do not activate operations or establish publication rights; write probes need explicit effects authority."
+      ],
+      "acceptance_ids": [
+        "GRA-01",
+        "GRA-02",
+        "GRA-03",
+        "GRA-15",
+        "GRA-16"
+      ]
+    },
+    {
+      "id": "NATIVE-BUILD",
+      "owner": "controller",
+      "authority": "Existing Run/task/epoch and resource reservation ledger; immutable result owner",
+      "states": [
+        "preparing",
+        "blocked",
+        "queued",
+        "building",
+        "verifying",
+        "verified",
+        "failed",
+        "canceled",
+        "unknown"
+      ],
+      "transitions": [
+        "preparing -> queued: complete authorized staged input closure, exact source/skill/policy and qualified builder",
+        "queued -> building -> verifying -> verified: reservations, isolated execution, quiescence and independent result evidence",
+        "any active -> canceled|unknown: fence, contain and reconcile before reservation release"
+      ],
+      "ordered_rules": [
+        "Resolve BuildRequest IDs to same-project Run/repository/input/skill authority; reject cross-project references before fetch. Control-only runtime cannot invent build permission.",
+        "Freeze actual release/merge source and input closure. Reserve existing bounded resources before C-33; do not allocate another ledger.",
+        "Require exact builder feasibility gate. Network-disabled staged inputs, no secrets/host mounts/sockets/privilege fallback/shared daemon.",
+        "Independent verifier checks exported artifact digests, provenance, limits and policy. Only trusted owner persists BuildResult; commit verified state atomically with a nonempty result_id referencing that build's independently verified result. Source or policy drift invalidates prior final proof."
+      ],
+      "acceptance_ids": [
+        "GRA-04",
+        "GRA-05",
+        "GRA-06",
+        "GRA-07",
+        "GRA-08",
+        "GRA-14"
+      ]
+    },
+    {
+      "id": "NATIVE-DELIVERY",
+      "owner": "effects",
+      "authority": "Existing ACTION/EFFECT authorization and immutable action receipt; publication metadata is not approval",
+      "states": [
+        "pending",
+        "submitted",
+        "verified",
+        "conflict",
+        "partial",
+        "unknown",
+        "failed",
+        "canceled"
+      ],
+      "transitions": [
+        "pending -> submitted: exact current approved intent and server-enforced conflict control",
+        "submitted -> verified: independent target/digest readback for this artifact",
+        "submitted -> partial|unknown: retain committed/uncertain effects; reconcile before any retry"
+      ],
+      "ordered_rules": [
+        "Current project read/write/build/merge/artifact/release permissions are separate from integration and credential management. Resolve every ID through stored scope and source/audience rights.",
+        "Resolve PublicationIntent to immutable verified BuildResult and exact artifact, source, destination revision, action template/argument digest and intended visibility. Public disclosure covers all output bytes and metadata.",
+        "Reuse current matching action approvals; only uncovered scope delta requires another approval. API creation returns inert pending record; dispatch stays in existing effects owner.",
+        "Require server immutability or qualified conditional creation; local locks/preflight/readback cannot prevent external overwrite. Resolve automatic publisher conflicts before activation.",
+        "No mutable alias/force-push/delete/visibility-change authority. Per-artifact receipts preserve partial success. Quiesce prior writers, reconcile authoritative remote identity and exact bytes before retry; never rebuild or auto-delete.",
+        "Release assets additionally require project.releases.publish; branch/merge/tag/release tools retain operation-specific grants and protected provider preconditions."
+      ],
+      "acceptance_ids": [
+        "GRA-08",
+        "GRA-09",
+        "GRA-10",
+        "GRA-11",
+        "GRA-12",
+        "GRA-13",
+        "GRA-14",
+        "GRA-15",
+        "GRA-16"
+      ]
+    },
+    {
+      "id": "RUN-WORKSPACE",
+      "owner": "api",
+      "authority": "Application-owned Run/message/input/event projections; existing workflow/effect owners retain progression and execution.",
+      "states": [
+        "accepted",
+        "applied",
+        "rejected",
+        "superseded"
+      ],
+      "transitions": [
+        "accepted -> applied at an authorized safe boundary",
+        "accepted -> rejected or superseded when Run closure, cancellation, objective revision or current policy prevents application",
+        "terminal input disposition is immutable; no implicit new Run"
+      ],
+      "ordered_rules": [
+        "Authenticate and check tenant/project/Run/case/source scope; resolve same-key receipt before new-command preconditions. Atomically admit immutable input/message, receipt and outbox under the Run fence; never expand authority or budgets.",
+        "Use established case-before-Run lock order when both are needed. Commit projection change, sequence and durable invalidation together. Run and Case streams have separate cursor scopes and sequences but shared underlying resource identities.",
+        "Cold load installs atomic Run/cursor, reads retained messages and subscribes. Reauthorize every page/event; Last-Event-ID takes precedence; scoped reset installs a new snapshot. Reject late old-scope/projection responses in the client.",
+        "Attention is a bounded authorized projection, not new workflow truth. Exact approver rights do not confer Run/case reads. Current action detail/digest/version is required before a decision.",
+        "Cancellation acceptance never proves cleanup or rollback. Keep cleanup_pending and action unknown/reconciliation/verification visible until independent owner receipts resolve them."
+      ],
+      "acceptance_ids": [
+        "UI-02",
+        "UI-03",
+        "UI-04",
+        "UI-05",
+        "UI-06",
+        "UI-07"
+      ]
+    },
+    {
+      "id": "CLOUD-WORKSPACE",
+      "owner": "api",
+      "authority": "Edition 1.41 materializes minimum private-workspace start/upload/specification/authorization wires. Broader lifecycle/sharing/export, baseline adoption through steering, automation and email remain pending. Existing application, Temporal, Run, controller and effects owners retain responsibility.",
+      "states": [
+        "active",
+        "suspended",
+        "archived",
+        "deletion-pending",
+        "deleted"
+      ],
+      "transitions": [
+        "active -> suspended or archived after admission fencing and explicit active-work disposition",
+        "active/suspended/archived -> deletion-pending -> deleted only with denial/retention and work/effect reconciliation",
+        "suspended/archived -> active through current authorization; old grants/schedules do not silently reactivate"
+      ],
+      "ordered_rules": [
+        "Publish immutable staged artifacts through expected-head CAS; accepted specification pair has one atomic head. Never use sandbox workspace_id as cloud_workspace_id.",
+        "Run admission pins workspace/manifest/spec/environment and qualified WorkAuthorization for background mode; current policy denies even when historical pins exist.",
+        "Temporal schedules create candidate occurrences; atomically guard nominal slot, actual Run overlap, current activation/authority and finite budgets before new Run admission.",
+        "External email uses existing action/effect ledger with frozen sender/recipient/message identity and current disclosure authorization; unknown never blindly resends.",
+        "Restore current denial state before content serving, trigger admission or protected dispatch; retain uncertainty and independent cleanup evidence."
+      ],
+      "acceptance_ids": [
+        "CW-01",
+        "CW-02",
+        "CW-03",
+        "CW-04",
+        "CW-05",
+        "CW-06",
+        "CW-07",
+        "CW-08",
+        "CW-09",
+        "CW-10",
+        "CW-11",
+        "CW-12",
+        "CW-13",
+        "CW-14",
+        "CW-15",
+        "CW-16"
+      ]
+    },
+    {
+      "id": "WORKSPACE-TOOLS",
+      "owner": "api",
+      "authority": "Edition 1.41 materializes common authoring, selection, attachment and binding wires. Existing project install/connection, API selection, Run, controller, artifact and effects owners remain authoritative; runtime qualification remains pending.",
+      "states": [
+        "draft",
+        "configuration-required",
+        "ready",
+        "blocked",
+        "detached"
+      ],
+      "transitions": [
+        "draft -> configuration-required or ready after exact validation/activation/selection receipts",
+        "ready -> blocked on current denial or unqualified drift; reconcile active work",
+        "ready/blocked -> detached with immediate dispatch fence and retained tombstone",
+        "blocked -> ready only through current authorization and explicit eligible adoption; no implicit resume"
+      ],
+      "ordered_rules": [
+        "Create agent composes existing draft/validate/activate without workspace/Run. New general work creates or explicitly selects workspace and seeds exact reviewed selection/attachment before initial Run binding.",
+        "Optional capability roots intersect workspace, exact agent and attachment with explicitly reviewed closure. Mandatory policy remains; personal account rights never transfer with membership.",
+        "Bind exact resolved capabilities per objective/task/checkpoint. Changed agent/model/resource/budget revision requires new Run; removal/revocation fences current dispatch.",
+        "Remote MCP uses governed adapters; uploaded executable/stdio code stays in qualified isolated attempts without upstream secrets. Sandbox lifetime is independent of durable workspace data.",
+        "Check configuration, explicit test Run, start and scheduling have distinct authority/receipt/effect semantics. Restore denials before serving or dispatching."
+      ],
+      "acceptance_ids": [
+        "WT-01",
+        "WT-02",
+        "WT-03",
+        "WT-04",
+        "WT-05",
+        "WT-06",
+        "WT-07",
+        "WT-08",
+        "WT-09",
+        "WT-10",
+        "WT-11",
+        "WT-12",
+        "WT-13",
+        "WT-14",
+        "WT-15",
+        "WT-16",
+        "WT-17",
+        "WT-18"
+      ]
+    },
+    {
+      "id": "PROMPT-CACHE",
+      "owner": "controller",
+      "authority": "Existing API/configuration/context compiler, C-20 model gateway and application accounting owners; behavior/prompt-prefix-caching.md.",
+      "states": [
+        "unavailable",
+        "configured",
+        "admitted",
+        "prepared",
+        "dispatched",
+        "accounting-held",
+        "settled"
+      ],
+      "transitions": [
+        "configured -> admitted -> prepared -> dispatched under current authority and immutable pins",
+        "dispatched -> settled only from authoritative accounting; otherwise accounting-held",
+        "any pre-dispatch state -> unavailable on denial or unqualified drift; no implicit fallback"
+      ],
+      "ordered_rules": [
+        "Resolve the complete model/choice pair under Run-agent-project precedence. Null choice inherits that configuration default; explicit choice includes matching capability/policy digests.",
+        "Project administrators restrict qualified option IDs/defaults under tenant/platform scope and retention policy. Server-owned options projection exposes only current eligible choices; no usable secrets or user-supplied provider parameters.",
+        "Pin resolved option and evidence digests in Run/service-call admission. Current restrictions fence dispatch; new defaults never rewrite admitted pins or reset spend.",
+        "Reauthorize context and transitive lineage; preserve stable trusted prefixes and coherent history where eligible, append new content, and rebuild for revocation/freshness/mandatory bounds.",
+        "Compile exact native cache fields and instruction placement before signing. Gateway verifies prepared option, exact profile schema and final semantics, never adding settings afterward.",
+        "Reserve a miss plus permitted write premium and output. Normalize disjoint total/uncached/read/write/output counts; missing usage remains unknown and uncertain billing holds reservations.",
+        "Cache miss never retries or substitutes providers. No explicit remote cache objects or warming. Verified bypass does not delete prior cache state; TTL is not maximum data retention.",
+        "ServiceModelCacheAdmission is server-owned in ServiceModelBinding.authority_domain, atomically persisted with admission/reservation/dispatch intent; derive only the admitted ModelProfile.service_cache_policy default and compare exact owner/request/profile/input/native-body digests on replay and dispatch. Embeddings use null; changed defaults cannot mutate retained pins.",
+        "Edition 1.41: resolve the entire bounded model-binding collection including root, helpers and mandatory duties before any dispatch. Each role pins its own model/settings/cache configuration; every launch, preparation, provider dispatch, checkpoint, result and usage receipt carries matching binding ID/digest. Current denials fence calls; never silently substitute or rebind on resume."
+      ],
+      "acceptance_ids": [
+        "PC-01",
+        "PC-02",
+        "PC-03",
+        "PC-04",
+        "PC-05",
+        "PC-06",
+        "PC-07",
+        "PC-08",
+        "PC-09",
+        "PC-10",
+        "PC-11",
+        "PC-12"
+      ]
+    },
+    {
+      "id": "AGENT-AUTHORING",
+      "owner": "api",
+      "authority": "Existing project/agent/workspace/source/connection authority and current denial fences; UI/profiles are not authority.",
+      "states": [
+        "draft",
+        "validated",
+        "active",
+        "disabled",
+        "blocked"
+      ],
+      "transitions": [
+        "draft -> validated -> active",
+        "draft -> blocked",
+        "active -> disabled"
+      ],
+      "ordered_rules": [
+        "Create uses ordinary draft/validate/activate operations with durable subreceipts and exact revision/digest checks; recover failures without duplicating the definition. No operation in this sequence launches a Run.",
+        "Tool setup composes project upload/install/validate/test/activate owners with AgentToolSetupContext. Explicit revision compare-and-set selects the active installation; a lost callback or conflict leaves installed-not-selected and never removes a shared installation.",
+        "Optional capability roots are the agent/workspace/attachment intersection. Resolve complete qualified dependency closure and required tenant foundation; validate every selected operation, source entitlement and nonsecret connection binding. Account consent is checked for the initiating principal at use.",
+        "Start receipt allocates one private workspace and exact root/helper attachments atomically, or checks an explicitly chosen existing workspace without expanding its selection. Persist resource IDs before admission; retry recovers the same receipt. Input-required has no Run. Atomic admit binds a single ordinary Run and returns that Run on replay.",
+        "Uploads bind size/type/digest/expiry to protected staging. Complete verifies bytes then scans/extracts without executing instructions. Only ready files enter immutable CAS manifests; implementation work requires accepted source-bound specification and a qualified environment revision.",
+        "Start/admit binds objective, current principal, exact agent revision, attachment/input/spec/environment, model binding collection and finite aggregate policy. Same key with changed request conflicts. Different principal/project cannot recover the receipt.",
+        "Background work requires current finite WorkAuthorization matching objective/capability digest/destinations/effects and owner. Authoring background eligibility creates no grant. Exact high-impact effect approvals remain mandatory.",
+        "Configuration visibility is project-wide for authorized readers; workspace content is private. Duplicate does not copy private content, credentials, personal consent or existing transcripts.",
+        "Reject duplicate installation/component selection keys in each agent, workspace and attachment layer before intersection; JSON whole-object uniqueness does not establish key uniqueness. Row order must never select authority.",
+        "GET/PUT agent tool-setup persists one tenant/project/agent/principal record. Compare setup revision and exact current draft revision/digest; verify optional installed version against current project inventory. Save before navigation, never create a workspace or install/select implicitly; stale callbacks cannot overwrite newer drafts.",
+        "Specification acceptance requires project.specifications.accept plus current private-workspace/source rights, exact ready candidate and expected accepted head. Atomically compare/update head and acceptance/audit/outbox record; competing stale-head requests conflict. File editing does not imply baseline acceptance.",
+        "Trusted stored profile/template and policy-duty assignment determine model purpose before default lookup; reject mismatching requested purpose. Saved helper-slot choice prefills the exact reviewed Run override; resolve saved agent choices only from the pinned agent revision."
+      ],
+      "acceptance_ids": [
+        "ACR-01",
+        "ACR-02",
+        "ACR-03",
+        "ACR-04",
+        "ACR-05",
+        "ACR-06",
+        "ACR-07",
+        "ACR-08",
+        "ACR-09",
+        "ACR-10",
+        "ACR-11",
+        "ACR-12"
+      ]
+    }
+  ]
+}

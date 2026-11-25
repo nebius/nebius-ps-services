@@ -91,3 +91,12 @@ writers before snapshot or cleanup; never prune unrelated containers or caches.
 
 These patterns are public, product-neutral lessons. They do not require a cloud,
 a particular product, a remote worker or a new universal container runner.
+
+## Optional native harness mode
+
+For explicit `--harness codex|claude` source scenarios, follow
+[native harness scenarios](native-harness.md). The narrow native controller owns
+execution and cleanup; offline helpers still cannot execute profile commands.
+Separate API compatibility, real native task/skill/hook behavior and independent
+assertions. Missing evidence cannot pass, and managed hook fixtures do not prove
+personal hook trust or registration. The model remains external.

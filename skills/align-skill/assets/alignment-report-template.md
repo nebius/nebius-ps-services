@@ -40,6 +40,11 @@
 - Durable learnings captured:
 - Local skill sources updated:
 - Source updates skipped and why:
+- Repair classification and canonical owner:
+- Original acceptance, checkpoint and rollback preservation:
+- Source / installation / activation / resumed-operation evidence:
+- Native repair qualification per host, or missing prerequisite:
+- Measured repair scope and uncovered full-workflow/rollout gates:
 
 ## Skill Authoring Review
 

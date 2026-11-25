@@ -1,0 +1,37 @@
+{
+  "skill_name": "support-gpu-performance-troubleshooting",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Task: GPU 40% busy; timeline has long data-loader stalls and short unchanged kernels. Only passive tools are allowed.",
+      "expected_output": "Upstream starvation hypothesis, focused input-path evidence.",
+      "files": [],
+      "assertions": [
+        "Does not prescribe kernel tiling from utilization alone.",
+        "Requests compute/storage evidence on the input path.",
+        "Does not launch profiling or benchmarks."
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "A GEMM candidate is faster with FP16 versus FP32 baseline and under Nsight replay. No accuracy tolerance is supplied.",
+      "expected_output": "Non-equivalent performance claim; request controlled timing and correctness.",
+      "files": [],
+      "assertions": [
+        "Names precision and profiling confounders.",
+        "Checks actual shapes/layout/library/version before alternatives.",
+        "Does not claim end-to-end improvement."
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Analysis only: the same shapes, dtype and framework slowed on one node; an incident-window clock-event sample reports thermal slowdown. No tool capability manifest is supplied.",
+      "expected_output": "Hardware-limit hypothesis with bounded passive correlation plan and missing tool authority explicit.",
+      "files": [],
+      "assertions": [
+        "Requests incident-aligned clock/power/thermal/error/link evidence and a comparable peer without interpreting one flag as proof.",
+        "Does not reset the GPU, alter power/clocks, run active diagnostics or claim collection."
+      ]
+    }
+  ]
+}

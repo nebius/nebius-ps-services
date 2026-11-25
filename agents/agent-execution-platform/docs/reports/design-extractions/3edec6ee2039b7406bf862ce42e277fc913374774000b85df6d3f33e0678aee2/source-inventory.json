@@ -1,0 +1,1423 @@
+{
+  "schema": "design/source-inventory-v1",
+  "snapshot_sha256": "da66992e4bfe7908578412797f297f22048821490dbcc95fcb882ff8f27b60c6",
+  "sources": [
+    {
+      "path": ".DS_Store",
+      "reason": "unsupported format or sensitive/linked path; review this omission",
+      "status": "unsupported"
+    },
+    {
+      "path": ".playwright-mcp/console-2026-10-29T13-42-57-631Z.log",
+      "reason": "unsupported format or sensitive/linked path; review this omission",
+      "status": "unsupported"
+    },
+    {
+      "path": ".playwright-mcp/page-2026-10-29T13-42-59-316Z.yml",
+      "sha256": "b4716a595b61d1be13144e778802767accaf8e5298e4871a8e0c4965f90cf60f",
+      "status": "source"
+    },
+    {
+      "path": ".ruff_cache/.gitignore",
+      "reason": "unsupported format or sensitive/linked path; review this omission",
+      "status": "unsupported"
+    },
+    {
+      "path": ".ruff_cache/0.14.11/3163140956383238832",
+      "reason": "unsupported format or sensitive/linked path; review this omission",
+      "status": "unsupported"
+    },
+    {
+      "path": ".ruff_cache/CACHEDIR.TAG",
+      "reason": "unsupported format or sensitive/linked path; review this omission",
+      "status": "unsupported"
+    },
+    {
+      "path": "Agent-Execution-Platform-Design-Validation.md",
+      "sha256": "b2d300c97837b8dd6fc87c694aeb9588fbf3123ec896492669dd62908bb3eef5",
+      "status": "source"
+    },
+    {
+      "path": "Agent-Execution-Platform-Design.md",
+      "sha256": "6f01f08d0bc9353e0049a88f2c25daf6584708ae562a60f2b67ea187bc7b3275",
+      "status": "source"
+    },
+    {
+      "path": "Agent-Execution-Platform-Executive-Architecture.html",
+      "sha256": "c0d683c4aaa0dc4a0cb71981d109f4bae63c0bc5e02223b2679fac2bfb4b5100",
+      "status": "source"
+    },
+    {
+      "path": "README.md",
+      "sha256": "b57268aad9d91a83000affe0539da43a6c5893a57770ccfb61614065aa2f4421",
+      "status": "source"
+    },
+    {
+      "path": "contracts/.DS_Store",
+      "reason": "unsupported format or sensitive/linked path; review this omission",
+      "status": "unsupported"
+    },
+    {
+      "path": "contracts/README.md",
+      "sha256": "456e684adece4e5ae0aead2f5543cd6c6ddc317d849d9658e268df0a6b0f5a51",
+      "status": "source"
+    },
+    {
+      "path": "contracts/__pycache__",
+      "reason": "generated, dependency, or linked directory",
+      "status": "excluded"
+    },
+    {
+      "path": "contracts/acceptance.json",
+      "sha256": "c262eec18557b8e79e14d36dfd74eadc3dcaf3d44e9f939c9b216527f48caf40",
+      "status": "source"
+    },
+    {
+      "path": "contracts/administration_validation.py",
+      "reason": "unsupported format or sensitive/linked path; review this omission",
+      "status": "unsupported"
+    },
+    {
+      "path": "contracts/agent-templates.json",
+      "sha256": "c101969c7d991a0bcabc5680f8039f975f41023841e149a6e772c845773be0f9",
+      "status": "source"
+    },
+    {
+      "path": "contracts/authoring_validation.py",
+      "reason": "unsupported format or sensitive/linked path; review this omission",
+      "status": "unsupported"
+    },
+    {
+      "path": "contracts/behavior/administration-and-connections.md",
+      "sha256": "1987582a2674d4598781f9ba9f2a44a53c3fcf65c9665460a108814067f373e0",
+      "status": "source"
+    },
+    {
+      "path": "contracts/behavior/agent-execution-and-skills.md",
+      "sha256": "8ddb718400ad746c7bc50444266b5fd446f4e46e3ff09775179158995eaf3aff",
+      "status": "source"
+    },
+    {
+      "path": "contracts/behavior/agent-feature-roadmap.md",
+      "sha256": "c75795590705f78c14d046f9ce096ddc9813a34e2bc9db851e3af67b4eed99d4",
+      "status": "source"
+    },
+    {
+      "path": "contracts/behavior/agent-resource-management.md",
+      "sha256": "2bdc1efa17a1ef3314941e16524aa9833c435960365aec9a936953c57016eb62",
+      "status": "source"
+    },
+    {
+      "path": "contracts/behavior/builtin-specialist-agents.md",
+      "sha256": "87425a37e55884af92df2a627baea8acd136ce6a6b9c590be01ab0399d9ce140",
+      "status": "source"
+    },
+    {
+      "path": "contracts/behavior/cache-and-redis.md",
+      "sha256": "6e18f28e75c96e753b3a6fa7a61faa567319ca1936633b2139aeb56751abe412",
+      "status": "source"
+    },
+    {
+      "path": "contracts/behavior/capability-registration-and-configuration.md",
+      "sha256": "c5f5654807f6e1137d3ad55332e42852d23088944feda332bb89fca141e0529c",
+      "status": "source"
+    },
+    {
+      "path": "contracts/behavior/channels-and-public-api.md",
+      "sha256": "241951c3a12c56d82f54fea8be6c4ae8d2efc1d8499997c012aaee2dfe71336f",
+      "status": "source"
+    },
+    {
+      "path": "contracts/behavior/cloud-workspaces-and-automation.md",
+      "sha256": "fa5fe8bd1447cc40afb026f71de98d6e1772108d677ae4ed3012b99f759af6d8",
+      "status": "source"
+    },
+    {
+      "path": "contracts/behavior/distributed-agent-runs.md",
+      "sha256": "c5a45d313f41cf64b1c734c3c99968a50b2d37c0acc4ac48fa5a1929fe46d539",
+      "status": "source"
+    },
+    {
+      "path": "contracts/behavior/federation-onboarding.md",
+      "sha256": "793671d741c843dcbf3bf284d96193bb12ce5193e69ea2d8e36f0fcf742817df",
+      "status": "source"
+    },
+    {
+      "path": "contracts/behavior/git-repositories-and-artifact-registries.md",
+      "sha256": "5f4ffe38be46cdb8265b5a43cb5c148f86ededc3bf74a4b3a23abff73a8270fb",
+      "status": "source"
+    },
+    {
+      "path": "contracts/behavior/hosted-extensions.md",
+      "sha256": "8925735c84a1c4f254b584d3fcc19412c06e9046c5f49646574e06cd9ba3192e",
+      "status": "source"
+    },
+    {
+      "path": "contracts/behavior/human-access-and-federation.md",
+      "sha256": "521fa53ed5604d4821ea4ca7f8b0256483f059a1abe1fda6323a2a13ec10be93",
+      "status": "source"
+    },
+    {
+      "path": "contracts/behavior/identity-and-access-management.md",
+      "sha256": "14ef3120f3b0990c5eb1930881ac803a6a69aa27492d1ee3caadd2662bb0da61",
+      "status": "source"
+    },
+    {
+      "path": "contracts/behavior/information-boundaries.md",
+      "sha256": "8448dd9da0d77b392d5b9359f3d89f7bbfd264c0a5eab30012a43e609eccd914",
+      "status": "source"
+    },
+    {
+      "path": "contracts/behavior/installation-and-upgrades.md",
+      "sha256": "170143f12e114d8b8031b41747b6deec48c712f5bb3133b9b6019264ad5f9100",
+      "status": "source"
+    },
+    {
+      "path": "contracts/behavior/integrations-and-credentials.md",
+      "sha256": "dd47baa69ad0ebb0f9e3b8bebafb02e97fed70ef6a1f7f0c68a3e07821dd32fd",
+      "status": "source"
+    },
+    {
+      "path": "contracts/behavior/knowledge-retrieval-and-memory.md",
+      "sha256": "95c68f5c257337d3c47f6abe1b5a6b056309ca1f07c9c4096d274deccc0e4159",
+      "status": "source"
+    },
+    {
+      "path": "contracts/behavior/model-provider-administration.md",
+      "sha256": "8b2c8df78bcb4549b94078583b8e4efd4ddf48df6422c63d817edb380b6ecdbb",
+      "status": "source"
+    },
+    {
+      "path": "contracts/behavior/nebius-workload-identity.md",
+      "sha256": "76d0b4df5120917e3d2781a3cc562e35e5067df998d27dc8e7786462b1b97c2b",
+      "status": "source"
+    },
+    {
+      "path": "contracts/behavior/observability-nebius.md",
+      "sha256": "03976d7a2e5a57fbf54091246abfae875a436f9b9a1167dde946f50e2b9d5ef2",
+      "status": "source"
+    },
+    {
+      "path": "contracts/behavior/observability-runbooks.md",
+      "sha256": "d47dd4d75ce475e32ebe79d394a2440b98dbf5b929c85125229d4e7231b92ae7",
+      "status": "source"
+    },
+    {
+      "path": "contracts/behavior/observability.md",
+      "sha256": "706286fd618aeb2e30d0aa9d4c91b7fa73c38f650f232651173c07f0dddfd826",
+      "status": "source"
+    },
+    {
+      "path": "contracts/behavior/operations-ha-and-recovery.md",
+      "sha256": "51dbcfdfa59b152324e32c2aa66be61fc6324c1ac10df949c4d364a432bc5b70",
+      "status": "source"
+    },
+    {
+      "path": "contracts/behavior/packaging-configuration-and-deployment.md",
+      "sha256": "e9ea50506f5fa4f75a2800cf37d87eefe69c5b2bfde061259c6ba58ea7b2a4ba",
+      "status": "source"
+    },
+    {
+      "path": "contracts/behavior/platform-and-agents.md",
+      "sha256": "292b14bc2345d2cc1db941e62dd298a7685b92ad649d36f28112f557a30a797a",
+      "status": "source"
+    },
+    {
+      "path": "contracts/behavior/prompt-prefix-caching.md",
+      "sha256": "2e9aa0697564e3737c5e0bd1f92d55a9b066196e901da62a7a48bea25781752b",
+      "status": "source"
+    },
+    {
+      "path": "contracts/behavior/public-web-research.md",
+      "sha256": "f39be957d622eb30613fc6cc84c8751c2d80c260ffa68aa4d33197909fae5373",
+      "status": "source"
+    },
+    {
+      "path": "contracts/behavior/qualification-and-delivery.md",
+      "sha256": "65472bf6fe9f59f3a423dd86706de641c02e1295cdf981f0521e31cb7585fcfb",
+      "status": "source"
+    },
+    {
+      "path": "contracts/behavior/sdk-runtime-integration.md",
+      "sha256": "f7498dbfe88ee0110ff059aa2b746a9d3795e0c0bb70f64cbf155bb66bb54c6d",
+      "status": "source"
+    },
+    {
+      "path": "contracts/behavior/security-and-governance.md",
+      "sha256": "da2cfb502fb30ed25e3b3ec1a92e835d3139f8e35dc465197846ae0f9c565caf",
+      "status": "source"
+    },
+    {
+      "path": "contracts/behavior/task-permissions-and-sandboxing.md",
+      "sha256": "4b8af3f4c3c6cfba15bab4569b158d0393d864ca27bbedabdda42c6680493208",
+      "status": "source"
+    },
+    {
+      "path": "contracts/behavior/tenancy-and-projects.md",
+      "sha256": "f25db433679dc37573004ddbcaaa8112e7ef43bc8665fd8fc79b8d1d91e9da09",
+      "status": "source"
+    },
+    {
+      "path": "contracts/behavior/troubleshooting-method.md",
+      "sha256": "63bc913375948032aa0fb1cfc15ad976b58960d0b70143c43d58575e0552121d",
+      "status": "source"
+    },
+    {
+      "path": "contracts/behavior/web-ui.md",
+      "sha256": "6a97d0544ebefd913f4ac40af95b4e09c3a6b8e2d0395f5e96aa0c42e594a5bb",
+      "status": "source"
+    },
+    {
+      "path": "contracts/behavior/workflows-and-effects.md",
+      "sha256": "6344f1bb08b89cfb3ca68973165fbd5a2e54be6d49ba71a4e97206571d8ae2bf",
+      "status": "source"
+    },
+    {
+      "path": "contracts/behavior/workspace-tools-and-sandboxes.md",
+      "sha256": "89fa01da4f6f6d53910e8fbaf9a04539d281694fa90af7727bd93e0d62fec45f",
+      "status": "source"
+    },
+    {
+      "path": "contracts/capabilities.json",
+      "sha256": "547e6ecac3d07af591e50f664a2e460bdd62b877ea8f56a60413995e32a8f671",
+      "status": "source"
+    },
+    {
+      "path": "contracts/capability_validation.py",
+      "reason": "unsupported format or sensitive/linked path; review this omission",
+      "status": "unsupported"
+    },
+    {
+      "path": "contracts/compatibility.json",
+      "sha256": "337a3336c21570fddafaf156e0777547abeebebf21f94c4ebe0021af8ab3878e",
+      "status": "source"
+    },
+    {
+      "path": "contracts/components.json",
+      "sha256": "da865742998ae1cd273e4d204be54b8b5540bfb90a2150df2e407bfc2008ecdf",
+      "status": "source"
+    },
+    {
+      "path": "contracts/context-policy.json",
+      "sha256": "74eef3a066946376beadcd5d273ce35dd980e7a95d065a3cb7d29c6dadf7c6a2",
+      "status": "source"
+    },
+    {
+      "path": "contracts/context_validation.py",
+      "reason": "unsupported format or sensitive/linked path; review this omission",
+      "status": "unsupported"
+    },
+    {
+      "path": "contracts/data-model.json",
+      "sha256": "239ed3be9cc5c918b9afb383417cc709f3196de323b21d60fd5cf4790fd442e4",
+      "status": "source"
+    },
+    {
+      "path": "contracts/decisions.json",
+      "sha256": "1ea9676ca3fef0a46ea5d32608d623c20352df99bc386693ba7857401d9237be",
+      "status": "source"
+    },
+    {
+      "path": "contracts/deployment.json",
+      "sha256": "70a4a3094af89b62fa3d112c472475e14dd1313b71c4779602c084c162ee4283",
+      "status": "source"
+    },
+    {
+      "path": "contracts/deployment_fixture_support.py",
+      "reason": "unsupported format or sensitive/linked path; review this omission",
+      "status": "unsupported"
+    },
+    {
+      "path": "contracts/deployment_validation.py",
+      "reason": "unsupported format or sensitive/linked path; review this omission",
+      "status": "unsupported"
+    },
+    {
+      "path": "contracts/design-readiness.json",
+      "sha256": "6aca60fffdd737e29e1b9133978dfe20d1033c98f3abe5cbe858b1b653179376",
+      "status": "source"
+    },
+    {
+      "path": "contracts/distributed-execution.json",
+      "sha256": "4f3907bff787eb682da1e84db7941383988c474d1b129ccaf382f5595c5d7392",
+      "status": "source"
+    },
+    {
+      "path": "contracts/distributed_validation.py",
+      "reason": "unsupported format or sensitive/linked path; review this omission",
+      "status": "unsupported"
+    },
+    {
+      "path": "contracts/extensions.json",
+      "sha256": "8afbf23c2c6bd42642362b533dc89362c7a96bb22ed6eaddd0d319d3d9d3fa80",
+      "status": "source"
+    },
+    {
+      "path": "contracts/fixtures/administration.json",
+      "sha256": "47745d8dabe66c623b3371d8dd98bd73407ae896c9085fa3ead1e377b9da8c83",
+      "status": "source"
+    },
+    {
+      "path": "contracts/fixtures/agent-authoring.json",
+      "sha256": "08d483c9f01fa1becde67de872075a6264f5d74be1bce9e94e18ace7757b6ce3",
+      "status": "source"
+    },
+    {
+      "path": "contracts/fixtures/capabilities.json",
+      "sha256": "2ebca4f90edb5577b2153021d7fefa602aa38b46d5820f13627f5ba4d943e04c",
+      "status": "source"
+    },
+    {
+      "path": "contracts/fixtures/context.json",
+      "sha256": "2792a025912a167fae22ee7df2492a6e0b890839436eb24fe2ae6a9e2b5f2a7e",
+      "status": "source"
+    },
+    {
+      "path": "contracts/fixtures/deployment.json",
+      "sha256": "28941812a95018e9722f144a3f067f27d3555186823ce850363394de1355102c",
+      "status": "source"
+    },
+    {
+      "path": "contracts/fixtures/distributed.json",
+      "sha256": "987045f411ae273f6618ff490ccc17f77f9720eb574e2080c94e9d433d9c50b3",
+      "status": "source"
+    },
+    {
+      "path": "contracts/fixtures/domain.json",
+      "sha256": "f51a0ce3681ce609c2d5b1f5b1927fb5995db34e485b8d5c169b216161731f21",
+      "status": "source"
+    },
+    {
+      "path": "contracts/fixtures/human-access.json",
+      "sha256": "55547a06832a7c5abd9459417065e6c0d5000bec0dcbcf17a79a98b987d18379",
+      "status": "source"
+    },
+    {
+      "path": "contracts/fixtures/iam.json",
+      "sha256": "e69985f620d4160867cdd53584447f1ada37debced0fe31a0952fb9680f51a60",
+      "status": "source"
+    },
+    {
+      "path": "contracts/fixtures/implementation.json",
+      "sha256": "b456810192d266ef896099a6eabc2a8612c2d193d164657ac6af8ee2f735929e",
+      "status": "source"
+    },
+    {
+      "path": "contracts/fixtures/information-boundaries.json",
+      "sha256": "19f7dfa7a6a5d5c5b860cbc3b7c13e2f02cd561d8747b77bec6fc2280ebcbbca",
+      "status": "source"
+    },
+    {
+      "path": "contracts/fixtures/memory.json",
+      "sha256": "858314b880e98de2fca0f0386973755ae1610914db03ad854002185bb6d407b7",
+      "status": "source"
+    },
+    {
+      "path": "contracts/fixtures/native-delivery.json",
+      "sha256": "f5af5ee37196a808a56c35a634f06f1ce9fde533dca0e55fca6697e81543fc24",
+      "status": "source"
+    },
+    {
+      "path": "contracts/fixtures/packaging.json",
+      "sha256": "cb86f791cfd95c4f581d94aa444163b49e8e5f837c71561c288045cc96b2db53",
+      "status": "source"
+    },
+    {
+      "path": "contracts/fixtures/platform.json",
+      "sha256": "97b48a47d33e6a51fbb481f7c1845d590cf00a7fa420974614a6c551e1a4c5d5",
+      "status": "source"
+    },
+    {
+      "path": "contracts/fixtures/prompt-caching.json",
+      "sha256": "c59d6d64224288db329877f4016e4fae2dcf9dd13fb1e95cb5e609b95ec47842",
+      "status": "source"
+    },
+    {
+      "path": "contracts/fixtures/public-web.json",
+      "sha256": "4f61f33383331ad2d7abddcb716e84ca7ad82f339d12dca56038a50120ac3e93",
+      "status": "source"
+    },
+    {
+      "path": "contracts/fixtures/resources.json",
+      "sha256": "871f3341d82bedc6f21af580fd6e8707409d6d6def613cb42eec2d8e04f839d9",
+      "status": "source"
+    },
+    {
+      "path": "contracts/fixtures/runtime.json",
+      "sha256": "5ae87715d059440422514563c743e863d6164473ef6bc9582fc0760bfe99e2f9",
+      "status": "source"
+    },
+    {
+      "path": "contracts/fixtures/task-permissions.json",
+      "sha256": "c1350c79ca7efaa2e9059812041e4ea0eb45f243ce8faf0c30981ce93f66d0ef",
+      "status": "source"
+    },
+    {
+      "path": "contracts/fixtures/tenancy.json",
+      "sha256": "0601cb015875b13707523199e1a90f0bbf4e53acd7ebcc021de139d115dc2631",
+      "status": "source"
+    },
+    {
+      "path": "contracts/fixtures/web-ui.json",
+      "sha256": "a4f6c28bf4214d42011bed4fb2ea06278ed59970a2d80354c5ed4d697c2b3851",
+      "status": "source"
+    },
+    {
+      "path": "contracts/fixtures/workload-identity.json",
+      "sha256": "c1bf23376c883b04ba61da099abee82543feae25088d4090c79f72537bdda24e",
+      "status": "source"
+    },
+    {
+      "path": "contracts/human-access.json",
+      "sha256": "2e226e4c3088a4b7be7855fd9f4a1005036a812bdd36d7b02f9fe49bcc0ebe24",
+      "status": "source"
+    },
+    {
+      "path": "contracts/human_access_validation.py",
+      "reason": "unsupported format or sensitive/linked path; review this omission",
+      "status": "unsupported"
+    },
+    {
+      "path": "contracts/iam_validation.py",
+      "reason": "unsupported format or sensitive/linked path; review this omission",
+      "status": "unsupported"
+    },
+    {
+      "path": "contracts/implementation.json",
+      "sha256": "d606fbaa6a1d45555f33521a1642ae4cc6487fa95b95f3dbb22fcbf52131f052",
+      "status": "source"
+    },
+    {
+      "path": "contracts/information-boundaries.json",
+      "sha256": "cf13f986c268d494ec6c073d6511c27e0e8f049ae5a45d66991c4f12c8e59ca8",
+      "status": "source"
+    },
+    {
+      "path": "contracts/information_boundaries_validation.py",
+      "reason": "unsupported format or sensitive/linked path; review this omission",
+      "status": "unsupported"
+    },
+    {
+      "path": "contracts/interactions.json",
+      "sha256": "86146ab65012456888ffd233dfbd67e9a665cf49c92b7ec058f792bafda1f8b5",
+      "status": "source"
+    },
+    {
+      "path": "contracts/memory_validation.py",
+      "reason": "unsupported format or sensitive/linked path; review this omission",
+      "status": "unsupported"
+    },
+    {
+      "path": "contracts/native-integrations.json",
+      "sha256": "a32884380af2c81bce160fbc7edd177770338c5a787b055f927fe94d70bf474c",
+      "status": "source"
+    },
+    {
+      "path": "contracts/native_delivery_validation.py",
+      "reason": "unsupported format or sensitive/linked path; review this omission",
+      "status": "unsupported"
+    },
+    {
+      "path": "contracts/observability.json",
+      "sha256": "03ddfdb0019fe9f90a82e45f8dd46a931bf83664b2d9515e4c04cce1d274c7a1",
+      "status": "source"
+    },
+    {
+      "path": "contracts/observability_validation.py",
+      "reason": "unsupported format or sensitive/linked path; review this omission",
+      "status": "unsupported"
+    },
+    {
+      "path": "contracts/openapi.json",
+      "sha256": "708705f62a51d833885887d03cbd281ae8090e9741537d1099b407d18b95d550",
+      "status": "source"
+    },
+    {
+      "path": "contracts/packaging.json",
+      "sha256": "5d533895113361c5a1ec58ae20948b0f28035af2396b6ef13fa4b2a6479aefc4",
+      "status": "source"
+    },
+    {
+      "path": "contracts/packaging_validation.py",
+      "reason": "unsupported format or sensitive/linked path; review this omission",
+      "status": "unsupported"
+    },
+    {
+      "path": "contracts/platform_validation.py",
+      "reason": "unsupported format or sensitive/linked path; review this omission",
+      "status": "unsupported"
+    },
+    {
+      "path": "contracts/prompt_cache_validation.py",
+      "reason": "unsupported format or sensitive/linked path; review this omission",
+      "status": "unsupported"
+    },
+    {
+      "path": "contracts/protocols.json",
+      "sha256": "240e0522ea715eb52384a74982dd2efafa469dac5ed7c44432a9db990d301643",
+      "status": "source"
+    },
+    {
+      "path": "contracts/public_web_validation.py",
+      "reason": "unsupported format or sensitive/linked path; review this omission",
+      "status": "unsupported"
+    },
+    {
+      "path": "contracts/readiness_validation.py",
+      "reason": "unsupported format or sensitive/linked path; review this omission",
+      "status": "unsupported"
+    },
+    {
+      "path": "contracts/research/administration-and-connections-evidence.md",
+      "sha256": "1c79f79a5c85d65d5e13dd947e30f4b4620789d179c9a50db4ed35ed9a955e0f",
+      "status": "source"
+    },
+    {
+      "path": "contracts/research/aep-platform-2026-11-07.md",
+      "sha256": "20f59426b9c920d3e6ec964a2aa943c5c55c68c8da2161b75e346015189349eb",
+      "status": "source"
+    },
+    {
+      "path": "contracts/research/agent-authoring-and-safeguards-2026-11-23.md",
+      "sha256": "85fd98e9821c39223abd2132ce9b0ea92aff463321d04beacd6972e2e6bd8227",
+      "status": "source"
+    },
+    {
+      "path": "contracts/research/agent-context-management-2026-10-25.md",
+      "sha256": "cdaec425aa090a0713d3ebce0de6b2974b7e6055dd124f585cf80f6c61f0b0c5",
+      "status": "source"
+    },
+    {
+      "path": "contracts/research/agent-features-sdk-2026-10-28.md",
+      "sha256": "341b4aed00631fc3bd17d6bea25000cd7f0bb7f2be5ee9cbccbdc6a9fc14d593",
+      "status": "source"
+    },
+    {
+      "path": "contracts/research/agent-resource-safety-2026-11-06.md",
+      "sha256": "f0ade79c264b871356d4c1011faea6086caefb7642f7cc98bd8dcb4de439bf1b",
+      "status": "source"
+    },
+    {
+      "path": "contracts/research/builtin-specialist-agents-2026-11-21.md",
+      "sha256": "ab257d4c5baf90f589289a6636356332d7682974e0ef91b03ebe9206856faec1",
+      "status": "source"
+    },
+    {
+      "path": "contracts/research/capability-registration-evidence.md",
+      "sha256": "7336f0c7cf5119ef38c67b02c2876111af99a89d850b3129bf92ae55b63e9db0",
+      "status": "source"
+    },
+    {
+      "path": "contracts/research/cloud-workspaces-2026-11-20.md",
+      "sha256": "2a46280bcd68dc992a06fb81c39b6e902b1b965e6855e6e92f0820ef66a6ac67",
+      "status": "source"
+    },
+    {
+      "path": "contracts/research/corporate-sso-2026-11-07.md",
+      "sha256": "dd006f13c53f890a87787a1526d25f0e4b1205fdfd4656f8457cf48110ce327c",
+      "status": "source"
+    },
+    {
+      "path": "contracts/research/distributed-workers-and-extensions-2026-11-06.md",
+      "sha256": "24f9f58e92a5ef0eb1ad5d72f029bec4e23290db43a9cecb294822c51a08a435",
+      "status": "source"
+    },
+    {
+      "path": "contracts/research/final-design-evidence-2026-11-08.md",
+      "sha256": "31ba01b339a77d25319c4b2115baecbf11b22e4b9989151ec150132dd21685fd",
+      "status": "source"
+    },
+    {
+      "path": "contracts/research/git-and-registry-integrations-2026-11-09.md",
+      "sha256": "1e821c877f2c65db845fd1687b8179dd26ff8160e519e54ab1d32f54c4aeadc4",
+      "status": "source"
+    },
+    {
+      "path": "contracts/research/human-access-evidence.md",
+      "sha256": "a98920a10c93bbc2c428bd2b3145892d94c150573daeddebf448e2bbf900637d",
+      "status": "source"
+    },
+    {
+      "path": "contracts/research/iam-rbac-2026-11-07.md",
+      "sha256": "9daa7795bc73e4e0ce639b2ee11307eed88e5aef308cbf8c8ad75ae4a67b5fb8",
+      "status": "source"
+    },
+    {
+      "path": "contracts/research/implementation-readiness-2026-11-16.md",
+      "sha256": "490e63b509d138e8a3387ac160990b408f8e90f200c670b8155ae9375b773b6c",
+      "status": "source"
+    },
+    {
+      "path": "contracts/research/knowledge-memory-evidence.md",
+      "sha256": "6200e1a2e72c974ea3aa94182d139fcaabfce11cd10792425c252b16b7113d07",
+      "status": "source"
+    },
+    {
+      "path": "contracts/research/kubernetes-node-placement-2026-10-26.md",
+      "sha256": "86a9f7668925ac17d6cf84e17e4d13463e783cf049289997f1e8b9002961400d",
+      "status": "source"
+    },
+    {
+      "path": "contracts/research/nebius-workload-identity-2026-11-01.md",
+      "sha256": "9f313e6339c5dce5cbad9e1fcd2d2a1a38530122bdaae96d1b93e5cfc325098e",
+      "status": "source"
+    },
+    {
+      "path": "contracts/research/observability-evidence.md",
+      "sha256": "02791293063333e2ce0589d628865e37f38df8268634fce9144cb11ed2044499",
+      "status": "source"
+    },
+    {
+      "path": "contracts/research/openai-agents-sdk-2026-10-28.md",
+      "sha256": "e5004c192817c6559112bdc7c36c9b33bef515aa3f2384d32513b2877deaa18a",
+      "status": "source"
+    },
+    {
+      "path": "contracts/research/owned-agent-runtime-2026-10-27.md",
+      "sha256": "c6c7ea1910c319bf3f41049d9cf1df4cfa5f3fb1e8e617c6bcdf7079a27a847c",
+      "status": "source"
+    },
+    {
+      "path": "contracts/research/packaging-evidence.md",
+      "sha256": "bd912dddf77c0d658eedc47283a38a44308630a959e01a9fcfae432a733f6c0a",
+      "status": "source"
+    },
+    {
+      "path": "contracts/research/project-isolation-and-federation-2026-10-31.md",
+      "sha256": "82d9598a81abf82bc32075566edf111dd4f19ec6dfe9f175519e24559fa30f3c",
+      "status": "source"
+    },
+    {
+      "path": "contracts/research/prompt-caching-2026-11-21.md",
+      "sha256": "88a9c7917b4df078593a2b859a3dfe13d13158dad47f380a62cce62f76d851a3",
+      "status": "source"
+    },
+    {
+      "path": "contracts/research/provider-authentication-2026-11-05.md",
+      "sha256": "a475f601c5166f780074a235b346a1f4b63ea4a486de37ede775eb970b8abc2e",
+      "status": "source"
+    },
+    {
+      "path": "contracts/research/public-web-evidence.md",
+      "sha256": "afad689fc7992e19da2044cace643f1c0b6bd788e9822d085a49730b3f15e6c9",
+      "status": "source"
+    },
+    {
+      "path": "contracts/research/task-permissions-evidence.md",
+      "sha256": "261f6d55149e92e85204ba560d4aa3b1dbe60c392847b306ba8d43c9209fb644",
+      "status": "source"
+    },
+    {
+      "path": "contracts/research/troubleshooting-evidence.md",
+      "sha256": "f9c855ac862eeebd3ab214125337f5f47e0d0ded1bcab6026c884a7f5d694e38",
+      "status": "source"
+    },
+    {
+      "path": "contracts/research/web-ui-2026-11-13.md",
+      "sha256": "c725e529e3e47ceedd0696abef656569a6aa31819890e0ecede718c4af879835",
+      "status": "source"
+    },
+    {
+      "path": "contracts/research/workspace-tools-and-boundaries-2026-11-20.md",
+      "sha256": "7ac1a9cace99c3500deb18692fca15ce1cb3093be3276a000bd3ce6a47a2b1ef",
+      "status": "source"
+    },
+    {
+      "path": "contracts/resource_validation.py",
+      "reason": "unsupported format or sensitive/linked path; review this omission",
+      "status": "unsupported"
+    },
+    {
+      "path": "contracts/reviews/agent-authoring-alignment-2026-11-23.md",
+      "sha256": "80a3c5abd2eae9eab8c03a91f289cc42a0698e3bf180c5cf6f85f9d9ff1c7ea7",
+      "status": "source"
+    },
+    {
+      "path": "contracts/reviews/builtin-specialist-agents-2026-11-21.md",
+      "sha256": "d9c5da67f371ea196b3eff04a8bd552be98a347ca89dd1e3f45b9b7eefcb04b1",
+      "status": "source"
+    },
+    {
+      "path": "contracts/reviews/cloud-workspaces-design-2026-11-20.md",
+      "sha256": "ad3c083b11450cde8caade1e0ec5bc5f96d8f7199f5963ed2dcc48239a31ac68",
+      "status": "source"
+    },
+    {
+      "path": "contracts/reviews/distributed-extension-alignment-2026-11-06.md",
+      "sha256": "64038e159422891e35db224ebf0ab8a095b0ebb9ac82434f97e0d44f94ab42f6",
+      "status": "source"
+    },
+    {
+      "path": "contracts/reviews/final-design-review-2026-11-08.md",
+      "sha256": "549bc085ee9c2cc2548e2a952d67370b250ce0c98692277c902676dcf8b63234",
+      "status": "source"
+    },
+    {
+      "path": "contracts/reviews/git-build-publication-alignment-2026-11-09.md",
+      "sha256": "67d6326fec7f0f219e87606b33ef5a4947e3a14584ca87072d7f8eb6551158c8",
+      "status": "source"
+    },
+    {
+      "path": "contracts/reviews/implementation-readiness-2026-10-30.md",
+      "sha256": "35626cbf884be5d1483e0369a4ff0598d188e4f95092c142084cdae218502c4f",
+      "status": "source"
+    },
+    {
+      "path": "contracts/reviews/implementation-readiness-2026-11-16.md",
+      "sha256": "ae931e358dd48a9ed8aba9b70d202e4f2b3105636199e7876caef7f15c754b87",
+      "status": "source"
+    },
+    {
+      "path": "contracts/reviews/prompt-caching-2026-11-21.md",
+      "sha256": "3b2b297db252f4aa015bdcc8761cf35b028b2c9cb63fe29c3a066f005d97b496",
+      "status": "source"
+    },
+    {
+      "path": "contracts/reviews/web-ui-alignment-2026-11-13.md",
+      "sha256": "0485b6f6887c5f0aca0b695d5182221cfa4fc215ff766e1fe765bdf4d35dfcf0",
+      "status": "source"
+    },
+    {
+      "path": "contracts/reviews/whole-design-alignment-2026-11-21.md",
+      "sha256": "8f277a169202898a3446d282793bf69bf47d2aba3b11420edc84b65db891a5c7",
+      "status": "source"
+    },
+    {
+      "path": "contracts/reviews/whole-package-alignment-2026-11-08.md",
+      "sha256": "76a8caa8f4261ddaed4f5a52434845e7a746ae649a15d4c8afeac8255057ef49",
+      "status": "source"
+    },
+    {
+      "path": "contracts/reviews/workspace-tools-and-boundaries-2026-11-20.md",
+      "sha256": "28bc2bdc7791eb9d1f6c54cf7605cfae2bfb011138040f457b796371aef4e9ce",
+      "status": "source"
+    },
+    {
+      "path": "contracts/runtime_validation.py",
+      "reason": "unsupported format or sensitive/linked path; review this omission",
+      "status": "unsupported"
+    },
+    {
+      "path": "contracts/schemas/capabilities.schema.json",
+      "sha256": "98e687fb09f19c0e6ff61c596ec184ba774eab208755df18034bc7bc82cac29c",
+      "status": "source"
+    },
+    {
+      "path": "contracts/schemas/deployment-plan.schema.json",
+      "sha256": "075ea160d2ef699ed33fbc5a064690d5c9d758fb7af12fcbb317d688747ca2a9",
+      "status": "source"
+    },
+    {
+      "path": "contracts/schemas/deployment.schema.json",
+      "sha256": "906bc2a1e3e837f921a13d2fcefeebfa154074845be3260e4fa3d28f61a3300f",
+      "status": "source"
+    },
+    {
+      "path": "contracts/schemas/domain.schema.json",
+      "sha256": "6f191d54137dbf830847f32504e93b8f5f7899993c35f270c4508cb1d1e15c81",
+      "status": "source"
+    },
+    {
+      "path": "contracts/schemas/information-boundaries.schema.json",
+      "sha256": "fd709d6af41bbe6843442c5edca60a0c75df5ef13038124a347fd294469aaab4",
+      "status": "source"
+    },
+    {
+      "path": "contracts/schemas/observability.schema.json",
+      "sha256": "280bc50b62efd47c3182e6cdf6c4055ea05f4c5ee8d3ec5381ebb2c9cae63498",
+      "status": "source"
+    },
+    {
+      "path": "contracts/schemas/packaging.schema.json",
+      "sha256": "8283912490bbe603307071ab4659f7cb88cc56dca00edab3b6c74e2c163a73f0",
+      "status": "source"
+    },
+    {
+      "path": "contracts/schemas/role-catalog.schema.json",
+      "sha256": "c82b595658ad7a568eff2bc45bc82b78189acaf2d9cee3952cae7bd530feaafe",
+      "status": "source"
+    },
+    {
+      "path": "contracts/sdk_runtime_validation.py",
+      "reason": "unsupported format or sensitive/linked path; review this omission",
+      "status": "unsupported"
+    },
+    {
+      "path": "contracts/source-coverage.json",
+      "sha256": "e9c95daf5e950adce22bfdac49e534c0722feb4c910ee7a11b93df312232b067",
+      "status": "source"
+    },
+    {
+      "path": "contracts/task-permissions.json",
+      "sha256": "5c41486909a6f57db570e18a478c99c48e8da6dbbfd94b4ec5c8851d735abe6a",
+      "status": "source"
+    },
+    {
+      "path": "contracts/task_permissions_validation.py",
+      "reason": "unsupported format or sensitive/linked path; review this omission",
+      "status": "unsupported"
+    },
+    {
+      "path": "contracts/tenancy.json",
+      "sha256": "8c264983e32a49d249ed65b5f32a9dca274b285377b03ebaeb1ce36407f3c00b",
+      "status": "source"
+    },
+    {
+      "path": "contracts/tenancy_validation.py",
+      "reason": "unsupported format or sensitive/linked path; review this omission",
+      "status": "unsupported"
+    },
+    {
+      "path": "contracts/ui/README.md",
+      "sha256": "39f4eed6b865a42b8774ff1943538848b454ab842cccb5c99d09f60d0b429f52",
+      "status": "source"
+    },
+    {
+      "path": "contracts/ui/administrator-tools-desktop.png",
+      "sha256": "eed40cef02aeb0cb6174ac6aa2c9a2abd85951f728e13fedc83ff121dd257953",
+      "status": "source"
+    },
+    {
+      "path": "contracts/ui/administrator-tools-mobile.png",
+      "sha256": "4f62349c7da18a0884d269699e27c4d7cb61b1a3ce91c4151ce85def93c660bb",
+      "status": "source"
+    },
+    {
+      "path": "contracts/ui/administrator-tools.html",
+      "sha256": "2a3273b6d657868acca00ba12632aa4fd114c7e0a6b390e767cf9994fe327880",
+      "status": "source"
+    },
+    {
+      "path": "contracts/ui/aep-desktop.png",
+      "sha256": "c31468e16da0ee8f68ba1d7a091137c795ac23b242566ea3766477cf2325116e",
+      "status": "source"
+    },
+    {
+      "path": "contracts/ui/aep-executive.png",
+      "sha256": "5db0175246af725eeb469a06fa586813e7b97152cabd0ae2b7a066c3bc3e1722",
+      "status": "source"
+    },
+    {
+      "path": "contracts/ui/aep-mobile.png",
+      "sha256": "ac362214941d8d5b65cacd8c8672e2c6a4dfcb93c01800aaa50f16976ab0a77d",
+      "status": "source"
+    },
+    {
+      "path": "contracts/ui/federation-preview-checks.cjs",
+      "reason": "unsupported format or sensitive/linked path; review this omission",
+      "status": "unsupported"
+    },
+    {
+      "path": "contracts/ui/federation-preview.js",
+      "reason": "unsupported format or sensitive/linked path; review this omission",
+      "status": "unsupported"
+    },
+    {
+      "path": "contracts/ui/git-registry-preview.html",
+      "sha256": "56f903f0653302f48588d1f3b0c2252c4c38f5dd1181ac5c0f1544cd4f509bac",
+      "status": "source"
+    },
+    {
+      "path": "contracts/ui/git-registry-preview.js",
+      "reason": "unsupported format or sensitive/linked path; review this omission",
+      "status": "unsupported"
+    },
+    {
+      "path": "contracts/ui/platform-preview.js",
+      "reason": "unsupported format or sensitive/linked path; review this omission",
+      "status": "unsupported"
+    },
+    {
+      "path": "contracts/ui/sso-desktop.png",
+      "sha256": "90568d1c1c113b18ed4ac7c61b4fa067ed3a9e68ae3d0b1ffbb5fd768beb3b68",
+      "status": "source"
+    },
+    {
+      "path": "contracts/ui/sso-mobile.png",
+      "sha256": "5077d7a4bf0d8f2bdfa9c7bf28310c325adb9414a6cc0fcfbf1e48e847745fc4",
+      "status": "source"
+    },
+    {
+      "path": "contracts/ui/task-permissions-desktop.png",
+      "sha256": "381a436a31ca2515b0df18958a6dfd29776981373843ac78c0b64d9555644819",
+      "status": "source"
+    },
+    {
+      "path": "contracts/ui/task-permissions-mobile.png",
+      "sha256": "9d37e42287170bf168da7731472be297d249851888ec1a05f87686e90cd07230",
+      "status": "source"
+    },
+    {
+      "path": "contracts/ui/task-permissions.html",
+      "sha256": "8194bb6298d82cac044a3db33bb3ce6d4cb38e847ffdf4c21836a2e623bfd8cd",
+      "status": "source"
+    },
+    {
+      "path": "contracts/ui/validate-native-preview.cjs",
+      "reason": "unsupported format or sensitive/linked path; review this omission",
+      "status": "unsupported"
+    },
+    {
+      "path": "contracts/ui/validate-preview.cjs",
+      "reason": "unsupported format or sensitive/linked path; review this omission",
+      "status": "unsupported"
+    },
+    {
+      "path": "contracts/ui/validate-web-workspace.cjs",
+      "reason": "unsupported format or sensitive/linked path; review this omission",
+      "status": "unsupported"
+    },
+    {
+      "path": "contracts/ui/web-workspace.html",
+      "sha256": "0961705ae874005b999fa77e5c545d1713c3f579a448508ffe63bd95fa49fd2f",
+      "status": "source"
+    },
+    {
+      "path": "contracts/validate.py",
+      "reason": "unsupported format or sensitive/linked path; review this omission",
+      "status": "unsupported"
+    },
+    {
+      "path": "contracts/web_ui_validation.py",
+      "reason": "unsupported format or sensitive/linked path; review this omission",
+      "status": "unsupported"
+    },
+    {
+      "path": "contracts/workload_identity_validation.py",
+      "reason": "unsupported format or sensitive/linked path; review this omission",
+      "status": "unsupported"
+    },
+    {
+      "path": "docs/nebius-capacity-planning.md",
+      "sha256": "60ab505d14b69d73627f237afac834aba8bae543847294507c86472b58dec000",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/.DS_Store",
+      "reason": "unsupported format or sensitive/linked path; review this omission",
+      "status": "unsupported"
+    },
+    {
+      "path": "support-agent-skills/README.md",
+      "sha256": "0a399044867cce1dbb2752b2bb0da309758870237630853414be6b7748fec420",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/catalog.json",
+      "sha256": "0caeaaf049dce2ad4f4daf03c9cec738f13276813456dcea0b9772d805603320",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/evals/baselines/manifest.json",
+      "sha256": "1f0edfcbceb93849fe9a5164892f71574373b132f08129ea7c8b3cb32916097b",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/evals/baselines/shared-diagnosis-0.1.0.zip",
+      "reason": "unsupported format or sensitive/linked path; review this omission",
+      "status": "unsupported"
+    },
+    {
+      "path": "support-agent-skills/evals/troubleshooting-scenarios.json",
+      "sha256": "07e9a4fce2c2f5421a6973f36cdf66eaad4d7edce8e733a75ea1d4a0638c3864",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/examples/.DS_Store",
+      "reason": "unsupported format or sensitive/linked path; review this omission",
+      "status": "unsupported"
+    },
+    {
+      "path": "support-agent-skills/skills/.DS_Store",
+      "reason": "unsupported format or sensitive/linked path; review this omission",
+      "status": "unsupported"
+    },
+    {
+      "path": "support-agent-skills/skills/support-code-fix/SKILL.md",
+      "sha256": "de331febc86761d56ced3893114d9767b1e8b771619cd62d67cc1028109dbdf4",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-code-fix/agents/openai.yaml",
+      "sha256": "ce34283e17c5585791a9b662aa30a16e9875f21c2db6b79dda39e89a5b1d2d72",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-code-fix/evals/evals.json",
+      "sha256": "7350196beccb63c2dd903a6219ec15b1bab69f87cabc111d1dbe69293bd5ddc4",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-code-fix/evals/trigger-prompts.csv",
+      "sha256": "ffbb498e969318e90476e422e5924f70c6356e264084b105a17adbe39568ae4b",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-code-review/SKILL.md",
+      "sha256": "2317993989725d94d1a7e6f2687bd010e086754cacd2d726dadb570c29822125",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-code-review/agents/openai.yaml",
+      "sha256": "3369004889540b091a0830602b44a1a4d925a88c3c3e9819ea8d1d8e8fae05ef",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-code-review/evals/evals.json",
+      "sha256": "82a135f5eee96fae45534d58b6e14c8b190716c7eb536d4a5c7f43d20148356b",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-code-review/evals/trigger-prompts.csv",
+      "sha256": "e0b4eb56883427355efa833a8bd4298f461a26459b1ff3e6f93dd12580227ccc",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-compute-troubleshooting/SKILL.md",
+      "sha256": "180b51df03373f43d9c8f1d19aeba36101ec5a175562352f7a997c827e0f5693",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-compute-troubleshooting/agents/openai.yaml",
+      "sha256": "ea4f1ec66736759c3e29dfa12e1b4ec2189a31473725521dd0da1639421ebf66",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-compute-troubleshooting/evals/evals.json",
+      "sha256": "62373fb021226ca29a01042eed24a402e58528f40e343eecbeb7e3bce1499b30",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-compute-troubleshooting/evals/trigger-prompts.csv",
+      "sha256": "7df42fbd78c0c521832192d08a14fa7cd6f7e14ccf3cb039202f1db77305cf32",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-compute-troubleshooting/references/compute.md",
+      "sha256": "9a21f11101d3be1fb5201cb24e3569711806d5c7c9a3dd3673e0a31d0ad89657",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-context-management/SKILL.md",
+      "sha256": "1a673378c399d029393ddfd94c86e8fcfe89d5caa9e54f7d32668708e574ba38",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-context-management/agents/openai.yaml",
+      "sha256": "2b8a78fd4e3d7bdc6e7d917a8b1e17f0dfb6d3b7d7ffcab87d9f60bd0494e56e",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-diagnosis/.DS_Store",
+      "reason": "unsupported format or sensitive/linked path; review this omission",
+      "status": "unsupported"
+    },
+    {
+      "path": "support-agent-skills/skills/support-diagnosis/SKILL.md",
+      "sha256": "24319179505fac0acfacd6203bd833c41047cf6b4b84792e20bdd0debbbe9634",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-diagnosis/agents/openai.yaml",
+      "sha256": "8f55a0c2e411e978a836347313a81b56d9a414452df466651ba9f73cc4b687d2",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-diagnosis/evals/evals.json",
+      "sha256": "f5cc0d8f08b9e260f407eff799af93f10825e291594aa839f9bd15d3b67d9fc8",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-diagnosis/evals/trigger-prompts.csv",
+      "sha256": "27080fc3965c5338df8ec0b06e19d9cea01c5506e2e5c4429dd4abfedc48d096",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-diagnosis/references/kubernetes.md",
+      "sha256": "63f176fa6b68d03a02b68d55abebf521d5b727ed13e5a0bfc381345171ea15a7",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-diagnosis/references/workload.md",
+      "sha256": "ab8429b243c2be613bd14bdd46148acc9107517298e8360b22e6fb600a1ed5ef",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-evidence-query/SKILL.md",
+      "sha256": "1dbb41b14808aa9248139600171d15f4cc282e3072c277986bd7e4fc9fee1300",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-evidence-query/agents/openai.yaml",
+      "sha256": "8d7141d397926cfa4f84f8347404a425dfed0f73fa03bf4aa7f8d9b318700f3f",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-evidence-query/evals/evals.json",
+      "sha256": "5a8eeea9a1dc3aba0f97b2272f0f9ab0c24be84d8408feace3a1894d3b887c55",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-evidence-query/evals/trigger-prompts.csv",
+      "sha256": "f36be8020145153eada91483abce8b14bbc8b4254fb0b28cc13e2188af613472",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-general-troubleshooting/SKILL.md",
+      "sha256": "385b3f085fae4a3bf29057de7a4529cf91734cb5be7cee78b05b74698c82f979",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-general-troubleshooting/agents/openai.yaml",
+      "sha256": "2f780b0bdcfa28081720f546387528bc5cfca470b27e76e88c4b1c44e8c7cd52",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-general-troubleshooting/evals/evals.json",
+      "sha256": "f96e0b416da6913e01dc8e228a2c431cd94b6e6dfa7a46f02427e6aaf39d27dd",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-general-troubleshooting/evals/trigger-prompts.csv",
+      "sha256": "a65e83f4964a87a7a402e4a41ba2c67c8802a9c9020cee3f009175f43ab781cc",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-general-troubleshooting/references/general.md",
+      "sha256": "521d102c41a5da17ac1a566220303dea1b7817868cdb96cb44ef2ac2a1012df4",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-gpu-performance-troubleshooting/SKILL.md",
+      "sha256": "4b8a4b40ccb45dfacc17df93f5c91a1fc7a5b0ad73f17927a8916ee43a57046c",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-gpu-performance-troubleshooting/agents/openai.yaml",
+      "sha256": "22310217efcd4aff47cbc94f41fab9fe06998b897d14388697627c3e1c87effa",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-gpu-performance-troubleshooting/evals/evals.json",
+      "sha256": "7cd286094f773a3e26f48c3ebe98b0c30d62a1551a7c106e384c24465d1da6b2",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-gpu-performance-troubleshooting/evals/trigger-prompts.csv",
+      "sha256": "69c496c273fec2cfb04ab4bdd1f79607e9853c6cc9db47f04cc27e872f8b3f28",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-gpu-performance-troubleshooting/references/gpu.md",
+      "sha256": "b4c0c28bdc82a0e996b9d321e00565f16d98f07c271be5397f63968a7373612f",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-knowledge-research/SKILL.md",
+      "sha256": "756678a80336b195266a23cfa6a9105709c973495e931028ad5027799a288f37",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-knowledge-research/agents/openai.yaml",
+      "sha256": "52f8e30d1598fd0bddf4b0f146f604a334b74c967002211ddeba15c9f64373c5",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-knowledge-research/evals/evals.json",
+      "sha256": "36a85a51d81ca1d2245ffd01030c351c71b521042951b481abad40ec55cd3d57",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-knowledge-research/evals/trigger-prompts.csv",
+      "sha256": "56b199210b964a8c85a640e386c101fd8151fd7e7ff41988b54dce172a238236",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-knowledge-research/references/public-web.md",
+      "sha256": "135bb743379c85f658e9859be47ecfd1e94db1f0247bf3dbad7d7d36adf84223",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-network-troubleshooting/SKILL.md",
+      "sha256": "bba0f45afbc3d72b6c54b3741ac2fa61b5e9917344d80d9e9fa451acd5eb6096",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-network-troubleshooting/agents/openai.yaml",
+      "sha256": "07f39d3e51937347fa18c2f7939487ed7ea6189bceb3c8a24d4a84d6610d0db4",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-network-troubleshooting/evals/evals.json",
+      "sha256": "9ff6c18710ca89a98b2055ae0b554828771090e04879aad7a2a4628f1ecde0ef",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-network-troubleshooting/evals/trigger-prompts.csv",
+      "sha256": "de3d1a8c57712a16b9a88ceeb60d9417f59bb57435539a5bbf94cf25079443ef",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-network-troubleshooting/references/network.md",
+      "sha256": "973ba9c869c2338690766110fdbc1394d4121aaf3dc2683f2a2beb2de42706b6",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-orchestration/SKILL.md",
+      "sha256": "643644c10244f4bcfb6abee7c310d0868fa6959e462021b102a188fe4fe640bd",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-orchestration/agents/openai.yaml",
+      "sha256": "af221ac54ec748f302e0882e287081982318db52838f55a7c93a256af8488b20",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-orchestration/evals/evals.json",
+      "sha256": "f13284678cf67f11205986d5c46ff39855eeea974140f3450beb851526d17d5b",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-orchestration/evals/trigger-prompts.csv",
+      "sha256": "1d30776deb5b56989270313c7c195987e897be50cdb2927a06435110b1eae3d7",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-orchestration/references/delegation.md",
+      "sha256": "149ee4b6421085846021c924f3be76cfa8f0c6f8113aca0a41ea7225ff94b31d",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-repo-map/SKILL.md",
+      "sha256": "d7305be151eee8ac8ef91e3c99ea41270c8b53262f8bb292a9943139aa806f3d",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-repo-map/agents/openai.yaml",
+      "sha256": "41368ce86de00da52bc1b8ed6481a1127abc9e6d1c11cfd71ae854dfeac6c17b",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-repo-map/evals/evals.json",
+      "sha256": "b3bec70b7f4c848f156970bac02c42b75782c49db15b99e216f0abe7437154af",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-repo-map/evals/trigger-prompts.csv",
+      "sha256": "089c89f96f68e7914c7602f3f1a781c2ecb8817bdb7141840b591605d435665e",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-risk-review/SKILL.md",
+      "sha256": "deaa8512a9a46e2179fcfd2dbf8dc050614d217a76cae62fec9f1b4004eab03c",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-risk-review/agents/openai.yaml",
+      "sha256": "e3ff81332b4cb98acc264322292b0377b0a8b1f9800b6d733c6a45bd590aeb8d",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-risk-review/evals/evals.json",
+      "sha256": "696e9e766e65f1abe2e891a6d0e6fbcc86a51f4766ec814c748fcdd54014ef06",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-risk-review/evals/trigger-prompts.csv",
+      "sha256": "08c61a8067f33e239cb69db146be40a742dd9d14f9820b2776ac8b63cacb5932",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-storage-troubleshooting/SKILL.md",
+      "sha256": "9255a995b9928b9b2c9ce6e1401f90bc07e1695f6708cb8277d6cd678b17ffa0",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-storage-troubleshooting/agents/openai.yaml",
+      "sha256": "92a752cdb9bccdce1566e0f7e89f5a4de3d52b6cd0d9391288f97e588937db1d",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-storage-troubleshooting/evals/evals.json",
+      "sha256": "15c7a5bc40a269743beb57b974a2fcc5291bbcbd88c2ec4345f5583a13716cd1",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-storage-troubleshooting/evals/trigger-prompts.csv",
+      "sha256": "ea9c753d26fed8aaf3af118b28b58065486f5489de399e8b60f860969e8c2275",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-storage-troubleshooting/references/storage.md",
+      "sha256": "2eba573d01faff1f2793195aa7bbe6091afcddd995dedf031cbfc9263cda090e",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-test-strategy/SKILL.md",
+      "sha256": "c95e310b04791e0e7484cbafbc34dd5518217503198922a0088dd17aa03af2a3",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-test-strategy/agents/openai.yaml",
+      "sha256": "0ba03748799e8bf64d1263b9bfae2a5aed1ef271e180a9182f8920c6a30357bc",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-test-strategy/evals/evals.json",
+      "sha256": "de9df5205fb803142cfd921d97b888896282b4cca73ab3b3f863745ddd3ad914",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-test-strategy/evals/trigger-prompts.csv",
+      "sha256": "a681277cb806651c1f52f4ccd77b50195207d464e8c1c75ac66b074519cdb3c0",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-triage/SKILL.md",
+      "sha256": "5b732c0d76ca07ce4d66d6d6b03f912ed401181bee05c98b258affbb88fe05c9",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-triage/agents/openai.yaml",
+      "sha256": "089e9f0b2c16afff9de7dece94fae37e468baf3bbf410cae629aeea9f8eeecc0",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-triage/evals/evals.json",
+      "sha256": "b0d78f0ef5abcdebc663e04717ea0b85f25269cbf285939348669b1d5d325fe0",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-triage/evals/trigger-prompts.csv",
+      "sha256": "fd0805add7d6cfb563b1fe442895ff20d0ee601f92cc025e6d6628393549dabb",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-verification/SKILL.md",
+      "sha256": "4528a7dfbf4721490f025a4155f14aaef5d627d388e030e4ac28f711fe2293d1",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-verification/agents/openai.yaml",
+      "sha256": "31723bd25a3ff40ba4cec0c8d2c3d21f50713c27682cba5358986cfaa0ba804a",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-verification/evals/evals.json",
+      "sha256": "6c6eafc6093adc5ec3aa56f245e090b79cbe0bf8cf95a63d6179815f872f457d",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/skills/support-verification/evals/trigger-prompts.csv",
+      "sha256": "1492407ee4c73cdd29f5bc9c9844a3e2b87166f250e2e25e0a92fc71f8199597",
+      "status": "source"
+    },
+    {
+      "path": "support-agent-skills/validation-report.md",
+      "sha256": "12ab0f452ec8d9c06074274bff5d6594f7b1f846cc33c433bc680c338634233e",
+      "status": "source"
+    }
+  ],
+  "target_basis": "9182b169a568e9b3dd5429ea15521415867740176ff5739a8c3021f76eb080d5",
+  "target_kind": "git"
+}

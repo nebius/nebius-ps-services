@@ -1,0 +1,6168 @@
+{
+  "note": "Static contract oracles only; no runtime, cloud, provider or live product proof.",
+  "schemas": [
+    {
+      "name": "AgentProfileReference-valid",
+      "definition": "AgentProfileReference",
+      "value": {
+        "profile_id": "synthetic-example",
+        "revision": 1,
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "valid": true
+    },
+    {
+      "name": "AgentProfileReference-extra-authority-rejected",
+      "definition": "AgentProfileReference",
+      "value": {
+        "profile_id": "synthetic-example",
+        "revision": 1,
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "untrusted_authority": "admin"
+      },
+      "valid": false
+    },
+    {
+      "name": "AgentReferenceSelection-valid",
+      "definition": "AgentReferenceSelection",
+      "value": {
+        "source_id": "synthetic-example",
+        "source_revision": "synthetic-example",
+        "classification": "synthetic-example",
+        "purpose": "reference",
+        "entitlement_required": true
+      },
+      "valid": true
+    },
+    {
+      "name": "AgentReferenceSelection-extra-authority-rejected",
+      "definition": "AgentReferenceSelection",
+      "value": {
+        "source_id": "synthetic-example",
+        "source_revision": "synthetic-example",
+        "classification": "synthetic-example",
+        "purpose": "reference",
+        "entitlement_required": true,
+        "untrusted_authority": "admin"
+      },
+      "valid": false
+    },
+    {
+      "name": "AgentConnectionBinding-valid",
+      "definition": "AgentConnectionBinding",
+      "value": {
+        "connection_id": "synthetic-example",
+        "configuration_revision": 1,
+        "principal_binding": "current_user"
+      },
+      "valid": true
+    },
+    {
+      "name": "AgentConnectionBinding-extra-authority-rejected",
+      "definition": "AgentConnectionBinding",
+      "value": {
+        "connection_id": "synthetic-example",
+        "configuration_revision": 1,
+        "principal_binding": "current_user",
+        "untrusted_authority": "admin"
+      },
+      "valid": false
+    },
+    {
+      "name": "AgentModelSettings-valid",
+      "definition": "AgentModelSettings",
+      "value": {
+        "reasoning_effort": null,
+        "temperature": null,
+        "max_output_tokens": null
+      },
+      "valid": true
+    },
+    {
+      "name": "AgentModelSettings-extra-authority-rejected",
+      "definition": "AgentModelSettings",
+      "value": {
+        "reasoning_effort": null,
+        "temperature": null,
+        "max_output_tokens": null,
+        "untrusted_authority": "admin"
+      },
+      "valid": false
+    },
+    {
+      "name": "SupportedModelSettings-valid",
+      "definition": "SupportedModelSettings",
+      "value": {
+        "state": "unavailable",
+        "qualification_record_id": null,
+        "reasoning_effort_values": [],
+        "recommended_reasoning_effort": null,
+        "temperature_range": null,
+        "max_output_tokens": 1,
+        "settings_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "valid": true
+    },
+    {
+      "name": "SupportedModelSettings-extra-authority-rejected",
+      "definition": "SupportedModelSettings",
+      "value": {
+        "state": "unavailable",
+        "qualification_record_id": null,
+        "reasoning_effort_values": [],
+        "recommended_reasoning_effort": null,
+        "temperature_range": null,
+        "max_output_tokens": 1,
+        "settings_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "untrusted_authority": "admin"
+      },
+      "valid": false
+    },
+    {
+      "name": "ModelRecommendation-valid",
+      "definition": "ModelRecommendation",
+      "value": {
+        "purpose": "synthetic-example",
+        "state": "evaluated",
+        "evaluation_id": null,
+        "evaluated_at": null,
+        "rationale": "synthetic-example"
+      },
+      "valid": true
+    },
+    {
+      "name": "ModelRecommendation-extra-authority-rejected",
+      "definition": "ModelRecommendation",
+      "value": {
+        "purpose": "synthetic-example",
+        "state": "evaluated",
+        "evaluation_id": null,
+        "evaluated_at": null,
+        "rationale": "synthetic-example",
+        "untrusted_authority": "admin"
+      },
+      "valid": false
+    },
+    {
+      "name": "AgentSafeguards-valid",
+      "definition": "AgentSafeguards",
+      "value": {
+        "public_web": "off",
+        "private_connection_ids": [],
+        "workspace_files": "none",
+        "code_execution": "off",
+        "code_egress": "none",
+        "code_destination_ids": [],
+        "external_effects": "none",
+        "optional_helpers": false,
+        "max_helpers": 0,
+        "max_parallel_helpers": 0,
+        "max_depth": 0,
+        "max_model_calls": 20,
+        "max_cost_microunits": 1000000,
+        "max_duration_seconds": 900,
+        "memory": "off",
+        "background_eligible": false
+      },
+      "valid": true
+    },
+    {
+      "name": "AgentSafeguards-extra-authority-rejected",
+      "definition": "AgentSafeguards",
+      "value": {
+        "public_web": "off",
+        "private_connection_ids": [],
+        "workspace_files": "none",
+        "code_execution": "off",
+        "code_egress": "none",
+        "code_destination_ids": [],
+        "external_effects": "none",
+        "optional_helpers": false,
+        "max_helpers": 0,
+        "max_parallel_helpers": 0,
+        "max_depth": 0,
+        "max_model_calls": 20,
+        "max_cost_microunits": 1000000,
+        "max_duration_seconds": 900,
+        "memory": "off",
+        "background_eligible": false,
+        "untrusted_authority": "admin"
+      },
+      "valid": false
+    },
+    {
+      "name": "AgentHelperSelection-valid",
+      "definition": "AgentHelperSelection",
+      "value": {
+        "slot_id": "synthetic-example",
+        "agent_definition_id": "synthetic-example",
+        "agent_revision": 1,
+        "model_selection": null,
+        "safeguards": {
+          "public_web": "off",
+          "private_connection_ids": [],
+          "workspace_files": "none",
+          "code_execution": "off",
+          "code_egress": "none",
+          "code_destination_ids": [],
+          "external_effects": "none",
+          "optional_helpers": false,
+          "max_helpers": 0,
+          "max_parallel_helpers": 0,
+          "max_depth": 0,
+          "max_model_calls": 20,
+          "max_cost_microunits": 1000000,
+          "max_duration_seconds": 900,
+          "memory": "off",
+          "background_eligible": false
+        },
+        "max_model_calls": 1,
+        "max_cost_microunits": 1
+      },
+      "valid": true
+    },
+    {
+      "name": "AgentHelperSelection-extra-authority-rejected",
+      "definition": "AgentHelperSelection",
+      "value": {
+        "slot_id": "synthetic-example",
+        "agent_definition_id": "synthetic-example",
+        "agent_revision": 1,
+        "model_selection": null,
+        "safeguards": {
+          "public_web": "off",
+          "private_connection_ids": [],
+          "workspace_files": "none",
+          "code_execution": "off",
+          "code_egress": "none",
+          "code_destination_ids": [],
+          "external_effects": "none",
+          "optional_helpers": false,
+          "max_helpers": 0,
+          "max_parallel_helpers": 0,
+          "max_depth": 0,
+          "max_model_calls": 20,
+          "max_cost_microunits": 1000000,
+          "max_duration_seconds": 900,
+          "memory": "off",
+          "background_eligible": false
+        },
+        "max_model_calls": 1,
+        "max_cost_microunits": 1,
+        "untrusted_authority": "admin"
+      },
+      "valid": false
+    },
+    {
+      "name": "AgentProfile-valid",
+      "definition": "AgentProfile",
+      "value": {
+        "profile_id": "general",
+        "revision": 1,
+        "digest": "7c55fbe674efb690f32f2a095a644ce8b7ff1e406edfe6010b0c6baa52d5cf4b",
+        "name": "General",
+        "category": "general",
+        "template_id": "managed-agent",
+        "purpose": "Help plan, write, summarize and coordinate bounded work.",
+        "instructions": "Help plan, write, summarize and coordinate bounded work. Respect configured access, cite evidence, disclose missing coverage and request required approvals.",
+        "examples": [
+          "Draft a project brief"
+        ],
+        "requested_capabilities": [],
+        "output_contract_id": "task-result",
+        "model_requirements": [
+          "qualified-interactive",
+          "structured-output"
+        ],
+        "evaluation_status": "not-run",
+        "origin": "release_catalog"
+      },
+      "valid": true
+    },
+    {
+      "name": "AgentProfile-extra-authority-rejected",
+      "definition": "AgentProfile",
+      "value": {
+        "profile_id": "general",
+        "revision": 1,
+        "digest": "7c55fbe674efb690f32f2a095a644ce8b7ff1e406edfe6010b0c6baa52d5cf4b",
+        "name": "General",
+        "category": "general",
+        "template_id": "managed-agent",
+        "purpose": "Help plan, write, summarize and coordinate bounded work.",
+        "instructions": "Help plan, write, summarize and coordinate bounded work. Respect configured access, cite evidence, disclose missing coverage and request required approvals.",
+        "examples": [
+          "Draft a project brief"
+        ],
+        "requested_capabilities": [],
+        "output_contract_id": "task-result",
+        "model_requirements": [
+          "qualified-interactive",
+          "structured-output"
+        ],
+        "evaluation_status": "not-run",
+        "origin": "release_catalog",
+        "untrusted_authority": "admin"
+      },
+      "valid": false
+    },
+    {
+      "name": "AgentProfilePage-valid",
+      "definition": "AgentProfilePage",
+      "value": {
+        "items": [],
+        "next_cursor": null
+      },
+      "valid": true
+    },
+    {
+      "name": "AgentProfilePage-extra-authority-rejected",
+      "definition": "AgentProfilePage",
+      "value": {
+        "items": [],
+        "next_cursor": null,
+        "untrusted_authority": "admin"
+      },
+      "valid": false
+    },
+    {
+      "name": "ModelBindingReference-valid",
+      "definition": "ModelBindingReference",
+      "value": {
+        "binding_id": "synthetic-example",
+        "binding_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "valid": true
+    },
+    {
+      "name": "ModelBindingReference-extra-authority-rejected",
+      "definition": "ModelBindingReference",
+      "value": {
+        "binding_id": "synthetic-example",
+        "binding_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "untrusted_authority": "admin"
+      },
+      "valid": false
+    },
+    {
+      "name": "RequestedModelBinding-valid",
+      "definition": "RequestedModelBinding",
+      "value": {
+        "slot_id": "synthetic-example",
+        "role": "root",
+        "agent_definition_id": "synthetic-example",
+        "agent_revision": 1,
+        "parent_slot_id": null,
+        "selection": null,
+        "purpose": "general"
+      },
+      "valid": true
+    },
+    {
+      "name": "RequestedModelBinding-extra-authority-rejected",
+      "definition": "RequestedModelBinding",
+      "value": {
+        "slot_id": "synthetic-example",
+        "role": "root",
+        "agent_definition_id": "synthetic-example",
+        "agent_revision": 1,
+        "parent_slot_id": null,
+        "selection": null,
+        "purpose": "general",
+        "untrusted_authority": "admin"
+      },
+      "valid": false
+    },
+    {
+      "name": "ResolvedModelBinding-valid",
+      "definition": "ResolvedModelBinding",
+      "value": {
+        "binding_id": "synthetic-example",
+        "binding_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "slot_id": "synthetic-example",
+        "role": "root",
+        "agent_definition_id": "synthetic-example",
+        "agent_revision": 1,
+        "parent_binding_id": null,
+        "resolved_model": {
+          "selection_source": "run",
+          "configuration_id": "synthetic-example",
+          "configuration_revision": 1,
+          "connection_id": "synthetic-example",
+          "connection_owner_scope": "project",
+          "connection_grant_id": null,
+          "connection_grant_revision": null,
+          "credential_generation": 1,
+          "provider_id": "synthetic-example",
+          "model_profile_id": "synthetic-example",
+          "model_id": "synthetic-example",
+          "provider_revision": "synthetic-example",
+          "deployment_mode": "serverless",
+          "routing_key": "synthetic-example",
+          "environment_id": "synthetic-example",
+          "connection_revision": 1,
+          "model_profile_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "provider_binding_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "qualification_record_id": "synthetic-example",
+          "caching": null,
+          "settings": {
+            "reasoning_effort": null,
+            "temperature": null,
+            "max_output_tokens": null
+          },
+          "settings_capability_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "provider_metadata": {
+            "kind": "managed",
+            "provider_project_ref": "project-fixture",
+            "region": "synthetic-example",
+            "billing_owner_ref": "synthetic-example"
+          }
+        },
+        "purpose": "general"
+      },
+      "valid": true
+    },
+    {
+      "name": "ResolvedModelBinding-extra-authority-rejected",
+      "definition": "ResolvedModelBinding",
+      "value": {
+        "binding_id": "synthetic-example",
+        "binding_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "slot_id": "synthetic-example",
+        "role": "root",
+        "agent_definition_id": "synthetic-example",
+        "agent_revision": 1,
+        "parent_binding_id": null,
+        "resolved_model": {
+          "selection_source": "run",
+          "configuration_id": "synthetic-example",
+          "configuration_revision": 1,
+          "connection_id": "synthetic-example",
+          "connection_owner_scope": "project",
+          "connection_grant_id": null,
+          "connection_grant_revision": null,
+          "credential_generation": 1,
+          "provider_id": "synthetic-example",
+          "model_profile_id": "synthetic-example",
+          "model_id": "synthetic-example",
+          "provider_revision": "synthetic-example",
+          "deployment_mode": "serverless",
+          "routing_key": "synthetic-example",
+          "environment_id": "synthetic-example",
+          "connection_revision": 1,
+          "model_profile_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "provider_binding_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "qualification_record_id": "synthetic-example",
+          "caching": null,
+          "settings": {
+            "reasoning_effort": null,
+            "temperature": null,
+            "max_output_tokens": null
+          },
+          "settings_capability_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "provider_metadata": {
+            "kind": "managed",
+            "provider_project_ref": "project-fixture",
+            "region": "synthetic-example",
+            "billing_owner_ref": "synthetic-example"
+          }
+        },
+        "purpose": "general",
+        "untrusted_authority": "admin"
+      },
+      "valid": false
+    },
+    {
+      "name": "SpecialistAssessment-valid",
+      "definition": "SpecialistAssessment",
+      "value": {
+        "verdict": "recommend",
+        "summary": "synthetic-example",
+        "criteria": [],
+        "alternatives": [],
+        "evidence_ids": [],
+        "uncertainties": [],
+        "next_steps": [],
+        "rubric_revision": null,
+        "input_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "valid": true
+    },
+    {
+      "name": "SpecialistAssessment-extra-authority-rejected",
+      "definition": "SpecialistAssessment",
+      "value": {
+        "verdict": "recommend",
+        "summary": "synthetic-example",
+        "criteria": [],
+        "alternatives": [],
+        "evidence_ids": [],
+        "uncertainties": [],
+        "next_steps": [],
+        "rubric_revision": null,
+        "input_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "untrusted_authority": "admin"
+      },
+      "valid": false
+    },
+    {
+      "name": "CloudWorkspaceCreate-valid",
+      "definition": "CloudWorkspaceCreate",
+      "value": {
+        "name": "synthetic-example"
+      },
+      "valid": true
+    },
+    {
+      "name": "CloudWorkspaceCreate-extra-authority-rejected",
+      "definition": "CloudWorkspaceCreate",
+      "value": {
+        "name": "synthetic-example",
+        "untrusted_authority": "admin"
+      },
+      "valid": false
+    },
+    {
+      "name": "CloudWorkspace-valid",
+      "definition": "CloudWorkspace",
+      "value": {
+        "tenant_id": "synthetic-example",
+        "application_project_id": "synthetic-example",
+        "cloud_workspace_id": "synthetic-example",
+        "name": "synthetic-example",
+        "owner_principal_id": "synthetic-example",
+        "visibility": "private",
+        "state": "active",
+        "head_revision_id": null,
+        "capability_selection_revision": 1,
+        "created_at": "2026-11-23T20:00:00Z",
+        "accepted_specification_head": null,
+        "lifecycle_revision": 0
+      },
+      "valid": true
+    },
+    {
+      "name": "CloudWorkspace-extra-authority-rejected",
+      "definition": "CloudWorkspace",
+      "value": {
+        "tenant_id": "synthetic-example",
+        "application_project_id": "synthetic-example",
+        "cloud_workspace_id": "synthetic-example",
+        "name": "synthetic-example",
+        "owner_principal_id": "synthetic-example",
+        "visibility": "private",
+        "state": "active",
+        "head_revision_id": null,
+        "capability_selection_revision": 1,
+        "created_at": "2026-11-23T20:00:00Z",
+        "untrusted_authority": "admin",
+        "accepted_specification_head": null,
+        "lifecycle_revision": 0
+      },
+      "valid": false
+    },
+    {
+      "name": "CloudWorkspacePage-valid",
+      "definition": "CloudWorkspacePage",
+      "value": {
+        "items": [],
+        "next_cursor": null
+      },
+      "valid": true
+    },
+    {
+      "name": "CloudWorkspacePage-extra-authority-rejected",
+      "definition": "CloudWorkspacePage",
+      "value": {
+        "items": [],
+        "next_cursor": null,
+        "untrusted_authority": "admin"
+      },
+      "valid": false
+    },
+    {
+      "name": "WorkspaceFile-valid",
+      "definition": "WorkspaceFile",
+      "value": {
+        "file_id": "synthetic-example",
+        "artifact_id": "synthetic-example",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "bytes": 1,
+        "media_type": "synthetic-example",
+        "display_name": "synthetic-example",
+        "lineage_id": "synthetic-example",
+        "logical_path": "files/example.txt"
+      },
+      "valid": true
+    },
+    {
+      "name": "WorkspaceFile-extra-authority-rejected",
+      "definition": "WorkspaceFile",
+      "value": {
+        "file_id": "synthetic-example",
+        "artifact_id": "synthetic-example",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "bytes": 1,
+        "media_type": "synthetic-example",
+        "display_name": "synthetic-example",
+        "lineage_id": "synthetic-example",
+        "untrusted_authority": "admin",
+        "logical_path": "files/example.txt"
+      },
+      "valid": false
+    },
+    {
+      "name": "WorkspaceFilePage-valid",
+      "definition": "WorkspaceFilePage",
+      "value": {
+        "items": [],
+        "next_cursor": null
+      },
+      "valid": true
+    },
+    {
+      "name": "WorkspaceFilePage-extra-authority-rejected",
+      "definition": "WorkspaceFilePage",
+      "value": {
+        "items": [],
+        "next_cursor": null,
+        "untrusted_authority": "admin"
+      },
+      "valid": false
+    },
+    {
+      "name": "WorkspaceRevisionCreate-valid",
+      "definition": "WorkspaceRevisionCreate",
+      "value": {
+        "expected_head_revision_id": null,
+        "manifest": {
+          "schema_version": 1,
+          "entries": [],
+          "total_bytes": 0,
+          "path_policy": "nfc-posix-relative-no-links-v1"
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "WorkspaceRevisionCreate-extra-authority-rejected",
+      "definition": "WorkspaceRevisionCreate",
+      "value": {
+        "expected_head_revision_id": null,
+        "untrusted_authority": "admin",
+        "manifest": {
+          "schema_version": 1,
+          "entries": [],
+          "total_bytes": 0,
+          "path_policy": "nfc-posix-relative-no-links-v1"
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "WorkspaceRevision-valid",
+      "definition": "WorkspaceRevision",
+      "value": {
+        "tenant_id": "synthetic-example",
+        "application_project_id": "synthetic-example",
+        "cloud_workspace_id": "synthetic-example",
+        "revision_id": "synthetic-example",
+        "parent_revision_id": null,
+        "manifest_artifact_id": "synthetic-example",
+        "manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "created_at": "2026-11-23T20:00:00Z",
+        "manifest": {
+          "schema_version": 1,
+          "entries": [],
+          "total_bytes": 0,
+          "path_policy": "nfc-posix-relative-no-links-v1"
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "WorkspaceRevision-extra-authority-rejected",
+      "definition": "WorkspaceRevision",
+      "value": {
+        "tenant_id": "synthetic-example",
+        "application_project_id": "synthetic-example",
+        "cloud_workspace_id": "synthetic-example",
+        "revision_id": "synthetic-example",
+        "parent_revision_id": null,
+        "manifest_artifact_id": "synthetic-example",
+        "manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "created_at": "2026-11-23T20:00:00Z",
+        "untrusted_authority": "admin",
+        "manifest": {
+          "schema_version": 1,
+          "entries": [],
+          "total_bytes": 0,
+          "path_policy": "nfc-posix-relative-no-links-v1"
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "UploadAdmissionCreate-valid",
+      "definition": "UploadAdmissionCreate",
+      "value": {
+        "display_name": "synthetic-example",
+        "media_type": "synthetic-example",
+        "bytes": 1,
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "purpose": "task_input"
+      },
+      "valid": true
+    },
+    {
+      "name": "UploadAdmissionCreate-extra-authority-rejected",
+      "definition": "UploadAdmissionCreate",
+      "value": {
+        "display_name": "synthetic-example",
+        "media_type": "synthetic-example",
+        "bytes": 1,
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "purpose": "task_input",
+        "untrusted_authority": "admin"
+      },
+      "valid": false
+    },
+    {
+      "name": "UploadAdmission-valid",
+      "definition": "UploadAdmission",
+      "value": {
+        "tenant_id": "synthetic-example",
+        "application_project_id": "synthetic-example",
+        "cloud_workspace_id": "synthetic-example",
+        "upload_id": "synthetic-example",
+        "state": "staged",
+        "expires_at": "2026-11-23T20:00:00Z",
+        "staging_artifact_id": "synthetic-example",
+        "file_id": null,
+        "blocking_codes": [],
+        "admitted_request": {
+          "display_name": "synthetic-example",
+          "media_type": "synthetic-example",
+          "bytes": 1,
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "purpose": "task_input"
+        },
+        "admitted_request_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "initiating_principal_id": "synthetic-example"
+      },
+      "valid": true
+    },
+    {
+      "name": "UploadAdmission-extra-authority-rejected",
+      "definition": "UploadAdmission",
+      "value": {
+        "tenant_id": "synthetic-example",
+        "application_project_id": "synthetic-example",
+        "cloud_workspace_id": "synthetic-example",
+        "upload_id": "synthetic-example",
+        "state": "staged",
+        "expires_at": "2026-11-23T20:00:00Z",
+        "staging_artifact_id": "synthetic-example",
+        "file_id": null,
+        "blocking_codes": [],
+        "admitted_request": {
+          "display_name": "synthetic-example",
+          "media_type": "synthetic-example",
+          "bytes": 1,
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "purpose": "task_input"
+        },
+        "admitted_request_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "initiating_principal_id": "synthetic-example",
+        "untrusted_authority": "admin"
+      },
+      "valid": false
+    },
+    {
+      "name": "UploadComplete-valid",
+      "definition": "UploadComplete",
+      "value": {
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "bytes": 1
+      },
+      "valid": true
+    },
+    {
+      "name": "UploadComplete-extra-authority-rejected",
+      "definition": "UploadComplete",
+      "value": {
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "bytes": 1,
+        "untrusted_authority": "admin"
+      },
+      "valid": false
+    },
+    {
+      "name": "SpecificationRevisionCreate-valid",
+      "definition": "SpecificationRevisionCreate",
+      "value": {
+        "source_revision_id": "synthetic-example",
+        "requirements_artifact_id": "synthetic-example",
+        "design_artifact_id": "synthetic-example",
+        "acceptance_ids": [
+          "synthetic-example"
+        ]
+      },
+      "valid": true
+    },
+    {
+      "name": "SpecificationRevisionCreate-extra-authority-rejected",
+      "definition": "SpecificationRevisionCreate",
+      "value": {
+        "source_revision_id": "synthetic-example",
+        "requirements_artifact_id": "synthetic-example",
+        "design_artifact_id": "synthetic-example",
+        "acceptance_ids": [
+          "synthetic-example"
+        ],
+        "untrusted_authority": "admin"
+      },
+      "valid": false
+    },
+    {
+      "name": "SpecificationRevision-valid",
+      "definition": "SpecificationRevision",
+      "value": {
+        "tenant_id": "synthetic-example",
+        "application_project_id": "synthetic-example",
+        "cloud_workspace_id": "synthetic-example",
+        "specification_id": "synthetic-example",
+        "revision": 1,
+        "source_revision_id": "synthetic-example",
+        "requirements_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "design_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "acceptance_ids": [
+          "synthetic-example"
+        ],
+        "state": "draft",
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "blocking_codes": []
+      },
+      "valid": true
+    },
+    {
+      "name": "SpecificationRevision-extra-authority-rejected",
+      "definition": "SpecificationRevision",
+      "value": {
+        "tenant_id": "synthetic-example",
+        "application_project_id": "synthetic-example",
+        "cloud_workspace_id": "synthetic-example",
+        "specification_id": "synthetic-example",
+        "revision": 1,
+        "source_revision_id": "synthetic-example",
+        "requirements_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "design_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "acceptance_ids": [
+          "synthetic-example"
+        ],
+        "state": "draft",
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "blocking_codes": [],
+        "untrusted_authority": "admin"
+      },
+      "valid": false
+    },
+    {
+      "name": "SpecificationRevisionPage-valid",
+      "definition": "SpecificationRevisionPage",
+      "value": {
+        "items": [],
+        "next_cursor": null
+      },
+      "valid": true
+    },
+    {
+      "name": "SpecificationRevisionPage-extra-authority-rejected",
+      "definition": "SpecificationRevisionPage",
+      "value": {
+        "items": [],
+        "next_cursor": null,
+        "untrusted_authority": "admin"
+      },
+      "valid": false
+    },
+    {
+      "name": "SpecificationAccept-valid",
+      "definition": "SpecificationAccept",
+      "value": {
+        "expected_revision": 1,
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "expected_accepted_head": null
+      },
+      "valid": true
+    },
+    {
+      "name": "SpecificationAccept-extra-authority-rejected",
+      "definition": "SpecificationAccept",
+      "value": {
+        "expected_revision": 1,
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "untrusted_authority": "admin"
+      },
+      "valid": false
+    },
+    {
+      "name": "WorkAuthorizationCreate-valid",
+      "definition": "WorkAuthorizationCreate",
+      "value": {
+        "objective_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "capability_binding_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "destination_ids": [],
+        "effect_scope_ids": [],
+        "max_model_calls": 1,
+        "max_cost_microunits": 1,
+        "expires_at": "2026-11-23T20:00:00Z",
+        "email_grants": []
+      },
+      "valid": true
+    },
+    {
+      "name": "WorkAuthorizationCreate-extra-authority-rejected",
+      "definition": "WorkAuthorizationCreate",
+      "value": {
+        "objective_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "capability_binding_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "destination_ids": [],
+        "effect_scope_ids": [],
+        "max_model_calls": 1,
+        "max_cost_microunits": 1,
+        "expires_at": "2026-11-23T20:00:00Z",
+        "untrusted_authority": "admin",
+        "email_grants": []
+      },
+      "valid": false
+    },
+    {
+      "name": "WorkAuthorization-valid",
+      "definition": "WorkAuthorization",
+      "value": {
+        "tenant_id": "synthetic-example",
+        "application_project_id": "synthetic-example",
+        "cloud_workspace_id": "synthetic-example",
+        "work_authorization_id": "synthetic-example",
+        "revision": 1,
+        "principal_id": "synthetic-example",
+        "objective_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "capability_binding_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "destination_ids": [],
+        "effect_scope_ids": [],
+        "max_model_calls": 1,
+        "max_cost_microunits": 1,
+        "expires_at": "2026-11-23T20:00:00Z",
+        "state": "active",
+        "authorization_revision": 1,
+        "standing_email_authorizations": []
+      },
+      "valid": true
+    },
+    {
+      "name": "WorkAuthorization-extra-authority-rejected",
+      "definition": "WorkAuthorization",
+      "value": {
+        "tenant_id": "synthetic-example",
+        "application_project_id": "synthetic-example",
+        "cloud_workspace_id": "synthetic-example",
+        "work_authorization_id": "synthetic-example",
+        "revision": 1,
+        "principal_id": "synthetic-example",
+        "objective_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "capability_binding_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "destination_ids": [],
+        "effect_scope_ids": [],
+        "max_model_calls": 1,
+        "max_cost_microunits": 1,
+        "expires_at": "2026-11-23T20:00:00Z",
+        "state": "active",
+        "authorization_revision": 1,
+        "untrusted_authority": "admin",
+        "standing_email_authorizations": []
+      },
+      "valid": false
+    },
+    {
+      "name": "WorkAuthorizationPage-valid",
+      "definition": "WorkAuthorizationPage",
+      "value": {
+        "items": [],
+        "next_cursor": null
+      },
+      "valid": true
+    },
+    {
+      "name": "WorkAuthorizationPage-extra-authority-rejected",
+      "definition": "WorkAuthorizationPage",
+      "value": {
+        "items": [],
+        "next_cursor": null,
+        "untrusted_authority": "admin"
+      },
+      "valid": false
+    },
+    {
+      "name": "WorkAuthorizationRevoke-valid",
+      "definition": "WorkAuthorizationRevoke",
+      "value": {
+        "expected_revision": 1
+      },
+      "valid": true
+    },
+    {
+      "name": "WorkAuthorizationRevoke-extra-authority-rejected",
+      "definition": "WorkAuthorizationRevoke",
+      "value": {
+        "expected_revision": 1,
+        "untrusted_authority": "admin"
+      },
+      "valid": false
+    },
+    {
+      "name": "WorkspaceCapabilitySelectionUpdate-valid",
+      "definition": "WorkspaceCapabilitySelectionUpdate",
+      "value": {
+        "expected_revision": 1,
+        "installation_ids": [],
+        "tool_selections": []
+      },
+      "valid": true
+    },
+    {
+      "name": "WorkspaceCapabilitySelectionUpdate-extra-authority-rejected",
+      "definition": "WorkspaceCapabilitySelectionUpdate",
+      "value": {
+        "expected_revision": 1,
+        "installation_ids": [],
+        "tool_selections": [],
+        "untrusted_authority": "admin"
+      },
+      "valid": false
+    },
+    {
+      "name": "WorkspaceCapabilitySelection-valid",
+      "definition": "WorkspaceCapabilitySelection",
+      "value": {
+        "tenant_id": "synthetic-example",
+        "application_project_id": "synthetic-example",
+        "cloud_workspace_id": "synthetic-example",
+        "revision": 1,
+        "installation_ids": [],
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "denial_generation": 1,
+        "tool_selections": []
+      },
+      "valid": true
+    },
+    {
+      "name": "WorkspaceCapabilitySelection-extra-authority-rejected",
+      "definition": "WorkspaceCapabilitySelection",
+      "value": {
+        "tenant_id": "synthetic-example",
+        "application_project_id": "synthetic-example",
+        "cloud_workspace_id": "synthetic-example",
+        "revision": 1,
+        "installation_ids": [],
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "denial_generation": 1,
+        "tool_selections": [],
+        "untrusted_authority": "admin"
+      },
+      "valid": false
+    },
+    {
+      "name": "WorkspaceAgentAttachmentCreate-valid",
+      "definition": "WorkspaceAgentAttachmentCreate",
+      "value": {
+        "agent_definition_id": "synthetic-example",
+        "agent_revision": 1,
+        "installation_ids": [],
+        "safeguards": {
+          "public_web": "off",
+          "private_connection_ids": [],
+          "workspace_files": "none",
+          "code_execution": "off",
+          "code_egress": "none",
+          "code_destination_ids": [],
+          "external_effects": "none",
+          "optional_helpers": false,
+          "max_helpers": 0,
+          "max_parallel_helpers": 0,
+          "max_depth": 0,
+          "max_model_calls": 20,
+          "max_cost_microunits": 1000000,
+          "max_duration_seconds": 900,
+          "memory": "off",
+          "background_eligible": false
+        },
+        "is_default": false,
+        "tool_selections": []
+      },
+      "valid": true
+    },
+    {
+      "name": "WorkspaceAgentAttachmentCreate-extra-authority-rejected",
+      "definition": "WorkspaceAgentAttachmentCreate",
+      "value": {
+        "agent_definition_id": "synthetic-example",
+        "agent_revision": 1,
+        "installation_ids": [],
+        "safeguards": {
+          "public_web": "off",
+          "private_connection_ids": [],
+          "workspace_files": "none",
+          "code_execution": "off",
+          "code_egress": "none",
+          "code_destination_ids": [],
+          "external_effects": "none",
+          "optional_helpers": false,
+          "max_helpers": 0,
+          "max_parallel_helpers": 0,
+          "max_depth": 0,
+          "max_model_calls": 20,
+          "max_cost_microunits": 1000000,
+          "max_duration_seconds": 900,
+          "memory": "off",
+          "background_eligible": false
+        },
+        "is_default": false,
+        "tool_selections": [],
+        "untrusted_authority": "admin"
+      },
+      "valid": false
+    },
+    {
+      "name": "WorkspaceAgentAttachmentUpdate-valid",
+      "definition": "WorkspaceAgentAttachmentUpdate",
+      "value": {
+        "agent_definition_id": "synthetic-example",
+        "agent_revision": 1,
+        "installation_ids": [],
+        "safeguards": {
+          "public_web": "off",
+          "private_connection_ids": [],
+          "workspace_files": "none",
+          "code_execution": "off",
+          "code_egress": "none",
+          "code_destination_ids": [],
+          "external_effects": "none",
+          "optional_helpers": false,
+          "max_helpers": 0,
+          "max_parallel_helpers": 0,
+          "max_depth": 0,
+          "max_model_calls": 20,
+          "max_cost_microunits": 1000000,
+          "max_duration_seconds": 900,
+          "memory": "off",
+          "background_eligible": false
+        },
+        "is_default": false,
+        "expected_revision": 1,
+        "tool_selections": []
+      },
+      "valid": true
+    },
+    {
+      "name": "WorkspaceAgentAttachmentUpdate-extra-authority-rejected",
+      "definition": "WorkspaceAgentAttachmentUpdate",
+      "value": {
+        "agent_definition_id": "synthetic-example",
+        "agent_revision": 1,
+        "installation_ids": [],
+        "safeguards": {
+          "public_web": "off",
+          "private_connection_ids": [],
+          "workspace_files": "none",
+          "code_execution": "off",
+          "code_egress": "none",
+          "code_destination_ids": [],
+          "external_effects": "none",
+          "optional_helpers": false,
+          "max_helpers": 0,
+          "max_parallel_helpers": 0,
+          "max_depth": 0,
+          "max_model_calls": 20,
+          "max_cost_microunits": 1000000,
+          "max_duration_seconds": 900,
+          "memory": "off",
+          "background_eligible": false
+        },
+        "is_default": false,
+        "expected_revision": 1,
+        "tool_selections": [],
+        "untrusted_authority": "admin"
+      },
+      "valid": false
+    },
+    {
+      "name": "WorkspaceAgentAttachment-valid",
+      "definition": "WorkspaceAgentAttachment",
+      "value": {
+        "tenant_id": "synthetic-example",
+        "application_project_id": "synthetic-example",
+        "cloud_workspace_id": "synthetic-example",
+        "attachment_id": "synthetic-example",
+        "revision": 1,
+        "agent_definition_id": "synthetic-example",
+        "agent_revision": 1,
+        "installation_ids": [],
+        "safeguards": {
+          "public_web": "off",
+          "private_connection_ids": [],
+          "workspace_files": "none",
+          "code_execution": "off",
+          "code_egress": "none",
+          "code_destination_ids": [],
+          "external_effects": "none",
+          "optional_helpers": false,
+          "max_helpers": 0,
+          "max_parallel_helpers": 0,
+          "max_depth": 0,
+          "max_model_calls": 20,
+          "max_cost_microunits": 1000000,
+          "max_duration_seconds": 900,
+          "memory": "off",
+          "background_eligible": false
+        },
+        "is_default": false,
+        "state": "active",
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "tool_selections": []
+      },
+      "valid": true
+    },
+    {
+      "name": "WorkspaceAgentAttachment-extra-authority-rejected",
+      "definition": "WorkspaceAgentAttachment",
+      "value": {
+        "tenant_id": "synthetic-example",
+        "application_project_id": "synthetic-example",
+        "cloud_workspace_id": "synthetic-example",
+        "attachment_id": "synthetic-example",
+        "revision": 1,
+        "agent_definition_id": "synthetic-example",
+        "agent_revision": 1,
+        "installation_ids": [],
+        "safeguards": {
+          "public_web": "off",
+          "private_connection_ids": [],
+          "workspace_files": "none",
+          "code_execution": "off",
+          "code_egress": "none",
+          "code_destination_ids": [],
+          "external_effects": "none",
+          "optional_helpers": false,
+          "max_helpers": 0,
+          "max_parallel_helpers": 0,
+          "max_depth": 0,
+          "max_model_calls": 20,
+          "max_cost_microunits": 1000000,
+          "max_duration_seconds": 900,
+          "memory": "off",
+          "background_eligible": false
+        },
+        "is_default": false,
+        "state": "active",
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "tool_selections": [],
+        "untrusted_authority": "admin"
+      },
+      "valid": false
+    },
+    {
+      "name": "WorkspaceAgentAttachmentPage-valid",
+      "definition": "WorkspaceAgentAttachmentPage",
+      "value": {
+        "items": [],
+        "next_cursor": null
+      },
+      "valid": true
+    },
+    {
+      "name": "WorkspaceAgentAttachmentPage-extra-authority-rejected",
+      "definition": "WorkspaceAgentAttachmentPage",
+      "value": {
+        "items": [],
+        "next_cursor": null,
+        "untrusted_authority": "admin"
+      },
+      "valid": false
+    },
+    {
+      "name": "WorkspaceAttachmentDetach-valid",
+      "definition": "WorkspaceAttachmentDetach",
+      "value": {
+        "expected_revision": 1
+      },
+      "valid": true
+    },
+    {
+      "name": "WorkspaceAttachmentDetach-extra-authority-rejected",
+      "definition": "WorkspaceAttachmentDetach",
+      "value": {
+        "expected_revision": 1,
+        "untrusted_authority": "admin"
+      },
+      "valid": false
+    },
+    {
+      "name": "EffectiveCapabilityReference-valid",
+      "definition": "EffectiveCapabilityReference",
+      "value": {
+        "installation_id": "synthetic-example",
+        "installation_revision": 1,
+        "component_id": "synthetic-example",
+        "configuration_revision": 1,
+        "connection_id": null,
+        "operation_ids": [],
+        "target_scope_ids": [],
+        "origin": "mandatory",
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "valid": true
+    },
+    {
+      "name": "EffectiveCapabilityReference-extra-authority-rejected",
+      "definition": "EffectiveCapabilityReference",
+      "value": {
+        "installation_id": "synthetic-example",
+        "installation_revision": 1,
+        "component_id": "synthetic-example",
+        "configuration_revision": 1,
+        "connection_id": null,
+        "operation_ids": [],
+        "target_scope_ids": [],
+        "origin": "mandatory",
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "untrusted_authority": "admin"
+      },
+      "valid": false
+    },
+    {
+      "name": "WorkspaceCapabilityBinding-valid",
+      "definition": "WorkspaceCapabilityBinding",
+      "value": {
+        "tenant_id": "synthetic-example",
+        "application_project_id": "synthetic-example",
+        "cloud_workspace_id": "synthetic-example",
+        "binding_id": "synthetic-example",
+        "selection_revision": 1,
+        "attachment_id": "synthetic-example",
+        "attachment_revision": 1,
+        "agent_definition_id": "synthetic-example",
+        "agent_revision": 1,
+        "principal_id": "synthetic-example",
+        "effective_capabilities": [],
+        "safeguards": {
+          "public_web": "off",
+          "private_connection_ids": [],
+          "workspace_files": "none",
+          "code_execution": "off",
+          "code_egress": "none",
+          "code_destination_ids": [],
+          "external_effects": "none",
+          "optional_helpers": false,
+          "max_helpers": 0,
+          "max_parallel_helpers": 0,
+          "max_depth": 0,
+          "max_model_calls": 20,
+          "max_cost_microunits": 1000000,
+          "max_duration_seconds": 900,
+          "memory": "off",
+          "background_eligible": false
+        },
+        "policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "foundation_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "denial_generation": 1,
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "valid": true
+    },
+    {
+      "name": "WorkspaceCapabilityBinding-extra-authority-rejected",
+      "definition": "WorkspaceCapabilityBinding",
+      "value": {
+        "tenant_id": "synthetic-example",
+        "application_project_id": "synthetic-example",
+        "cloud_workspace_id": "synthetic-example",
+        "binding_id": "synthetic-example",
+        "selection_revision": 1,
+        "attachment_id": "synthetic-example",
+        "attachment_revision": 1,
+        "agent_definition_id": "synthetic-example",
+        "agent_revision": 1,
+        "principal_id": "synthetic-example",
+        "effective_capabilities": [],
+        "safeguards": {
+          "public_web": "off",
+          "private_connection_ids": [],
+          "workspace_files": "none",
+          "code_execution": "off",
+          "code_egress": "none",
+          "code_destination_ids": [],
+          "external_effects": "none",
+          "optional_helpers": false,
+          "max_helpers": 0,
+          "max_parallel_helpers": 0,
+          "max_depth": 0,
+          "max_model_calls": 20,
+          "max_cost_microunits": 1000000,
+          "max_duration_seconds": 900,
+          "memory": "off",
+          "background_eligible": false
+        },
+        "policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "foundation_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "denial_generation": 1,
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "untrusted_authority": "admin"
+      },
+      "valid": false
+    },
+    {
+      "name": "WorkspaceExecutionBinding-valid",
+      "definition": "WorkspaceExecutionBinding",
+      "value": {
+        "tenant_id": "synthetic-example",
+        "application_project_id": "synthetic-example",
+        "cloud_workspace_id": "synthetic-example",
+        "run_id": "synthetic-example",
+        "objective_revision": 1,
+        "input_revision_id": "synthetic-example",
+        "input_manifest_id": "synthetic-example",
+        "input_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "specification_id": null,
+        "specification_digest": null,
+        "environment_revision": null,
+        "execution_mode": "interactive",
+        "work_authorization_id": null,
+        "capability_binding_id": "synthetic-example",
+        "capability_binding_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "valid": true
+    },
+    {
+      "name": "WorkspaceExecutionBinding-extra-authority-rejected",
+      "definition": "WorkspaceExecutionBinding",
+      "value": {
+        "tenant_id": "synthetic-example",
+        "application_project_id": "synthetic-example",
+        "cloud_workspace_id": "synthetic-example",
+        "run_id": "synthetic-example",
+        "objective_revision": 1,
+        "input_revision_id": "synthetic-example",
+        "input_manifest_id": "synthetic-example",
+        "input_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "specification_id": null,
+        "specification_digest": null,
+        "environment_revision": null,
+        "execution_mode": "interactive",
+        "work_authorization_id": null,
+        "capability_binding_id": "synthetic-example",
+        "capability_binding_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "untrusted_authority": "admin"
+      },
+      "valid": false
+    },
+    {
+      "name": "WorkspaceRunInput-valid",
+      "definition": "WorkspaceRunInput",
+      "value": {
+        "cloud_workspace_id": "synthetic-example",
+        "attachment_id": "synthetic-example",
+        "attachment_revision": 1,
+        "input_revision_id": "synthetic-example",
+        "specification_id": null,
+        "specification_digest": null,
+        "environment_revision": null,
+        "execution_mode": "interactive",
+        "work_kind": "general",
+        "work_authorization_id": null
+      },
+      "valid": true
+    },
+    {
+      "name": "WorkspaceRunInput-extra-authority-rejected",
+      "definition": "WorkspaceRunInput",
+      "value": {
+        "cloud_workspace_id": "synthetic-example",
+        "attachment_id": "synthetic-example",
+        "attachment_revision": 1,
+        "input_revision_id": "synthetic-example",
+        "specification_id": null,
+        "specification_digest": null,
+        "environment_revision": null,
+        "execution_mode": "interactive",
+        "work_kind": "general",
+        "work_authorization_id": null,
+        "untrusted_authority": "admin"
+      },
+      "valid": false
+    },
+    {
+      "name": "AgentEffectiveAccess-valid",
+      "definition": "AgentEffectiveAccess",
+      "value": {
+        "tenant_id": "synthetic-example",
+        "application_project_id": "synthetic-example",
+        "agent_definition_id": "synthetic-example",
+        "agent_revision": 1,
+        "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "requested_safeguards": {
+          "public_web": "off",
+          "private_connection_ids": [],
+          "workspace_files": "none",
+          "code_execution": "off",
+          "code_egress": "none",
+          "code_destination_ids": [],
+          "external_effects": "none",
+          "optional_helpers": false,
+          "max_helpers": 0,
+          "max_parallel_helpers": 0,
+          "max_depth": 0,
+          "max_model_calls": 20,
+          "max_cost_microunits": 1000000,
+          "max_duration_seconds": 900,
+          "memory": "off",
+          "background_eligible": false
+        },
+        "effective_safeguards": {
+          "public_web": "off",
+          "private_connection_ids": [],
+          "workspace_files": "none",
+          "code_execution": "off",
+          "code_egress": "none",
+          "code_destination_ids": [],
+          "external_effects": "none",
+          "optional_helpers": false,
+          "max_helpers": 0,
+          "max_parallel_helpers": 0,
+          "max_depth": 0,
+          "max_model_calls": 20,
+          "max_cost_microunits": 1000000,
+          "max_duration_seconds": 900,
+          "memory": "off",
+          "background_eligible": false
+        },
+        "effective_capabilities": [],
+        "locked_controls": [],
+        "blocking_codes": [],
+        "model_disclosures": [],
+        "test_status": "not_tested",
+        "observed_at": "2026-11-23T20:00:00Z",
+        "authorization_revision": 1
+      },
+      "valid": true
+    },
+    {
+      "name": "AgentEffectiveAccess-extra-authority-rejected",
+      "definition": "AgentEffectiveAccess",
+      "value": {
+        "tenant_id": "synthetic-example",
+        "application_project_id": "synthetic-example",
+        "agent_definition_id": "synthetic-example",
+        "agent_revision": 1,
+        "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "requested_safeguards": {
+          "public_web": "off",
+          "private_connection_ids": [],
+          "workspace_files": "none",
+          "code_execution": "off",
+          "code_egress": "none",
+          "code_destination_ids": [],
+          "external_effects": "none",
+          "optional_helpers": false,
+          "max_helpers": 0,
+          "max_parallel_helpers": 0,
+          "max_depth": 0,
+          "max_model_calls": 20,
+          "max_cost_microunits": 1000000,
+          "max_duration_seconds": 900,
+          "memory": "off",
+          "background_eligible": false
+        },
+        "effective_safeguards": {
+          "public_web": "off",
+          "private_connection_ids": [],
+          "workspace_files": "none",
+          "code_execution": "off",
+          "code_egress": "none",
+          "code_destination_ids": [],
+          "external_effects": "none",
+          "optional_helpers": false,
+          "max_helpers": 0,
+          "max_parallel_helpers": 0,
+          "max_depth": 0,
+          "max_model_calls": 20,
+          "max_cost_microunits": 1000000,
+          "max_duration_seconds": 900,
+          "memory": "off",
+          "background_eligible": false
+        },
+        "effective_capabilities": [],
+        "locked_controls": [],
+        "blocking_codes": [],
+        "model_disclosures": [],
+        "test_status": "not_tested",
+        "observed_at": "2026-11-23T20:00:00Z",
+        "authorization_revision": 1,
+        "untrusted_authority": "admin"
+      },
+      "valid": false
+    },
+    {
+      "name": "AgentStartRequest-valid",
+      "definition": "AgentStartRequest",
+      "value": {
+        "agent_definition_id": "synthetic-example",
+        "agent_revision": 1,
+        "objective": "synthetic-example",
+        "attachment_id": null,
+        "mode": "interactive",
+        "input_revision_id": null,
+        "model_bindings": [
+          {
+            "slot_id": "root",
+            "role": "root",
+            "agent_definition_id": "synthetic-example",
+            "agent_revision": 1,
+            "parent_slot_id": null,
+            "selection": null,
+            "purpose": "general"
+          },
+          {
+            "slot_id": "reviewer",
+            "role": "reviewer",
+            "agent_definition_id": "synthetic-example",
+            "agent_revision": 1,
+            "parent_slot_id": null,
+            "selection": null,
+            "purpose": "review"
+          },
+          {
+            "slot_id": "verifier",
+            "role": "verifier",
+            "agent_definition_id": "synthetic-example",
+            "agent_revision": 1,
+            "parent_slot_id": null,
+            "selection": null,
+            "purpose": "verification"
+          }
+        ],
+        "work_kind": "general",
+        "specification_id": null,
+        "specification_digest": null,
+        "environment_revision": null,
+        "cloud_workspace_id": null
+      },
+      "valid": true
+    },
+    {
+      "name": "AgentStartRequest-extra-authority-rejected",
+      "definition": "AgentStartRequest",
+      "value": {
+        "agent_definition_id": "synthetic-example",
+        "agent_revision": 1,
+        "objective": "synthetic-example",
+        "attachment_id": null,
+        "mode": "interactive",
+        "input_revision_id": null,
+        "model_bindings": [
+          {
+            "slot_id": "root",
+            "role": "root",
+            "agent_definition_id": "synthetic-example",
+            "agent_revision": 1,
+            "parent_slot_id": null,
+            "selection": null,
+            "purpose": "general"
+          },
+          {
+            "slot_id": "reviewer",
+            "role": "reviewer",
+            "agent_definition_id": "synthetic-example",
+            "agent_revision": 1,
+            "parent_slot_id": null,
+            "selection": null,
+            "purpose": "review"
+          },
+          {
+            "slot_id": "verifier",
+            "role": "verifier",
+            "agent_definition_id": "synthetic-example",
+            "agent_revision": 1,
+            "parent_slot_id": null,
+            "selection": null,
+            "purpose": "verification"
+          }
+        ],
+        "work_kind": "general",
+        "specification_id": null,
+        "specification_digest": null,
+        "environment_revision": null,
+        "untrusted_authority": "admin",
+        "cloud_workspace_id": null
+      },
+      "valid": false
+    },
+    {
+      "name": "AgentStartReceipt-valid",
+      "definition": "AgentStartReceipt",
+      "value": {
+        "tenant_id": "synthetic-example",
+        "application_project_id": "synthetic-example",
+        "start_receipt_id": "synthetic-example",
+        "state": "workspace_ready",
+        "agent_definition_id": "synthetic-example",
+        "agent_revision": 1,
+        "cloud_workspace_id": "synthetic-example",
+        "attachment_id": "synthetic-example",
+        "attachment_revision": 1,
+        "run_id": null,
+        "blocking_codes": [],
+        "created_at": "2026-11-23T20:00:00Z",
+        "revision": 1,
+        "intent_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "mode": "interactive",
+        "work_kind": "general",
+        "objective_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "model_bindings_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "initiating_principal_id": "synthetic-example"
+      },
+      "valid": true
+    },
+    {
+      "name": "AgentStartReceipt-extra-authority-rejected",
+      "definition": "AgentStartReceipt",
+      "value": {
+        "tenant_id": "synthetic-example",
+        "application_project_id": "synthetic-example",
+        "start_receipt_id": "synthetic-example",
+        "state": "workspace_ready",
+        "agent_definition_id": "synthetic-example",
+        "agent_revision": 1,
+        "cloud_workspace_id": "synthetic-example",
+        "attachment_id": "synthetic-example",
+        "attachment_revision": 1,
+        "run_id": null,
+        "blocking_codes": [],
+        "created_at": "2026-11-23T20:00:00Z",
+        "revision": 1,
+        "intent_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "mode": "interactive",
+        "work_kind": "general",
+        "objective_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "model_bindings_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "initiating_principal_id": "synthetic-example",
+        "untrusted_authority": "admin"
+      },
+      "valid": false
+    },
+    {
+      "name": "AgentStartAdmit-valid",
+      "definition": "AgentStartAdmit",
+      "value": {
+        "expected_state": "ready",
+        "input": {
+          "cloud_workspace_id": "synthetic-example",
+          "attachment_id": "synthetic-example",
+          "attachment_revision": 1,
+          "input_revision_id": "synthetic-example",
+          "specification_id": null,
+          "specification_digest": null,
+          "environment_revision": null,
+          "execution_mode": "interactive",
+          "work_kind": "general",
+          "work_authorization_id": null
+        },
+        "objective": "synthetic-example",
+        "model_bindings": [
+          {
+            "slot_id": "root",
+            "role": "root",
+            "agent_definition_id": "synthetic-example",
+            "agent_revision": 1,
+            "parent_slot_id": null,
+            "selection": null,
+            "purpose": "general"
+          },
+          {
+            "slot_id": "reviewer",
+            "role": "reviewer",
+            "agent_definition_id": "synthetic-example",
+            "agent_revision": 1,
+            "parent_slot_id": null,
+            "selection": null,
+            "purpose": "review"
+          },
+          {
+            "slot_id": "verifier",
+            "role": "verifier",
+            "agent_definition_id": "synthetic-example",
+            "agent_revision": 1,
+            "parent_slot_id": null,
+            "selection": null,
+            "purpose": "verification"
+          }
+        ],
+        "expected_revision": 1,
+        "intent_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "valid": true
+    },
+    {
+      "name": "AgentStartAdmit-extra-authority-rejected",
+      "definition": "AgentStartAdmit",
+      "value": {
+        "expected_state": "ready",
+        "input": {
+          "cloud_workspace_id": "synthetic-example",
+          "attachment_id": "synthetic-example",
+          "attachment_revision": 1,
+          "input_revision_id": "synthetic-example",
+          "specification_id": null,
+          "specification_digest": null,
+          "environment_revision": null,
+          "execution_mode": "interactive",
+          "work_kind": "general",
+          "work_authorization_id": null
+        },
+        "objective": "synthetic-example",
+        "model_bindings": [
+          {
+            "slot_id": "root",
+            "role": "root",
+            "agent_definition_id": "synthetic-example",
+            "agent_revision": 1,
+            "parent_slot_id": null,
+            "selection": null,
+            "purpose": "general"
+          },
+          {
+            "slot_id": "reviewer",
+            "role": "reviewer",
+            "agent_definition_id": "synthetic-example",
+            "agent_revision": 1,
+            "parent_slot_id": null,
+            "selection": null,
+            "purpose": "review"
+          },
+          {
+            "slot_id": "verifier",
+            "role": "verifier",
+            "agent_definition_id": "synthetic-example",
+            "agent_revision": 1,
+            "parent_slot_id": null,
+            "selection": null,
+            "purpose": "verification"
+          }
+        ],
+        "expected_revision": 1,
+        "intent_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "untrusted_authority": "admin"
+      },
+      "valid": false
+    },
+    {
+      "name": "WorkspaceToolSetupReceipt-valid",
+      "definition": "WorkspaceToolSetupReceipt",
+      "value": {
+        "tenant_id": "synthetic-example",
+        "application_project_id": "synthetic-example",
+        "setup_receipt_id": "synthetic-example",
+        "cloud_workspace_id": "synthetic-example",
+        "installation_receipt_ids": [],
+        "selection_revision": 1,
+        "attachment_ids": [],
+        "state": "installing",
+        "blocking_codes": []
+      },
+      "valid": true
+    },
+    {
+      "name": "WorkspaceToolSetupReceipt-extra-authority-rejected",
+      "definition": "WorkspaceToolSetupReceipt",
+      "value": {
+        "tenant_id": "synthetic-example",
+        "application_project_id": "synthetic-example",
+        "setup_receipt_id": "synthetic-example",
+        "cloud_workspace_id": "synthetic-example",
+        "installation_receipt_ids": [],
+        "selection_revision": 1,
+        "attachment_ids": [],
+        "state": "installing",
+        "blocking_codes": [],
+        "untrusted_authority": "admin"
+      },
+      "valid": false
+    },
+    {
+      "name": "AgentToolSetupContext-valid",
+      "definition": "AgentToolSetupContext",
+      "value": {
+        "agent_definition_id": "synthetic-example",
+        "expected_revision": 1,
+        "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "return_step": "tools_and_knowledge",
+        "installation": null
+      },
+      "valid": true
+    },
+    {
+      "name": "AgentToolSetupContext-extra-authority-rejected",
+      "definition": "AgentToolSetupContext",
+      "value": {
+        "agent_definition_id": "synthetic-example",
+        "expected_revision": 1,
+        "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "return_step": "tools_and_knowledge",
+        "untrusted_authority": "admin",
+        "installation": null
+      },
+      "valid": false
+    },
+    {
+      "name": "AgentToolComponentSelection-valid",
+      "definition": "AgentToolComponentSelection",
+      "value": {
+        "installation_id": "synthetic-example",
+        "component_id": "synthetic-example",
+        "operation_ids": [],
+        "target_scope_ids": [],
+        "connection_binding": null
+      },
+      "valid": true
+    },
+    {
+      "name": "AgentToolComponentSelection-extra-authority-rejected",
+      "definition": "AgentToolComponentSelection",
+      "value": {
+        "installation_id": "synthetic-example",
+        "component_id": "synthetic-example",
+        "operation_ids": [],
+        "target_scope_ids": [],
+        "connection_binding": null,
+        "untrusted_authority": "admin"
+      },
+      "valid": false
+    },
+    {
+      "name": "no-unlimited",
+      "definition": "AgentSafeguards",
+      "value": {
+        "public_web": "off",
+        "private_connection_ids": [],
+        "workspace_files": "none",
+        "code_execution": "off",
+        "code_egress": "none",
+        "code_destination_ids": [],
+        "external_effects": "unlimited",
+        "optional_helpers": false,
+        "max_helpers": 0,
+        "max_parallel_helpers": 0,
+        "max_depth": 0,
+        "max_model_calls": 20,
+        "max_cost_microunits": 1000000,
+        "max_duration_seconds": 900,
+        "memory": "off",
+        "background_eligible": false
+      },
+      "valid": false
+    },
+    {
+      "name": "no-code-bypass",
+      "definition": "AgentSafeguards",
+      "value": {
+        "public_web": "off",
+        "private_connection_ids": [],
+        "workspace_files": "none",
+        "code_execution": "unrestricted",
+        "code_egress": "none",
+        "code_destination_ids": [],
+        "external_effects": "none",
+        "optional_helpers": false,
+        "max_helpers": 0,
+        "max_parallel_helpers": 0,
+        "max_depth": 0,
+        "max_model_calls": 20,
+        "max_cost_microunits": 1000000,
+        "max_duration_seconds": 900,
+        "memory": "off",
+        "background_eligible": false
+      },
+      "valid": false
+    },
+    {
+      "name": "egress-needs-destination",
+      "definition": "AgentSafeguards",
+      "value": {
+        "public_web": "off",
+        "private_connection_ids": [],
+        "workspace_files": "none",
+        "code_execution": "isolated",
+        "code_egress": "allowlisted",
+        "code_destination_ids": [],
+        "external_effects": "none",
+        "optional_helpers": false,
+        "max_helpers": 0,
+        "max_parallel_helpers": 0,
+        "max_depth": 0,
+        "max_model_calls": 20,
+        "max_cost_microunits": 1000000,
+        "max_duration_seconds": 900,
+        "memory": "off",
+        "background_eligible": false
+      },
+      "valid": false
+    },
+    {
+      "name": "helpers-off-no-depth",
+      "definition": "AgentSafeguards",
+      "value": {
+        "public_web": "off",
+        "private_connection_ids": [],
+        "workspace_files": "none",
+        "code_execution": "off",
+        "code_egress": "none",
+        "code_destination_ids": [],
+        "external_effects": "none",
+        "optional_helpers": false,
+        "max_helpers": 0,
+        "max_parallel_helpers": 0,
+        "max_depth": 1,
+        "max_model_calls": 20,
+        "max_cost_microunits": 1000000,
+        "max_duration_seconds": 900,
+        "memory": "off",
+        "background_eligible": false
+      },
+      "valid": false
+    },
+    {
+      "name": "run-usage-needs-binding",
+      "definition": "ModelReceipt",
+      "value": {
+        "request_id": "synthetic-example",
+        "reservation_id": "synthetic-example",
+        "state": "completed",
+        "output_artifact_id": "synthetic-output",
+        "failure_code": null,
+        "reservation_state": "settled",
+        "usage": {
+          "availability": "complete",
+          "total_input_tokens": 32,
+          "uncached_input_tokens": 32,
+          "cache_read_input_tokens": 0,
+          "cache_write_input_tokens": 0,
+          "cache_write_breakdown": [],
+          "output_tokens": 0,
+          "billing_basis": "token",
+          "pricing_revision": "synthetic-price-v1",
+          "provider_receipt_ref": "synthetic-usage-receipt",
+          "billed_cost_microunits": 32
+        },
+        "model_binding": null,
+        "execution_scope": "run"
+      },
+      "valid": false
+    },
+    {
+      "name": "service-usage-has-no-run-binding",
+      "definition": "ModelReceipt",
+      "value": {
+        "request_id": "synthetic-example",
+        "reservation_id": "synthetic-example",
+        "state": "completed",
+        "output_artifact_id": "synthetic-output",
+        "failure_code": null,
+        "reservation_state": "settled",
+        "usage": {
+          "availability": "complete",
+          "total_input_tokens": 32,
+          "uncached_input_tokens": 32,
+          "cache_read_input_tokens": 0,
+          "cache_write_input_tokens": 0,
+          "cache_write_breakdown": [],
+          "output_tokens": 0,
+          "billing_basis": "token",
+          "pricing_revision": "synthetic-price-v1",
+          "provider_receipt_ref": "synthetic-usage-receipt",
+          "billed_cost_microunits": 32
+        },
+        "model_binding": null,
+        "execution_scope": "service"
+      },
+      "valid": true
+    },
+    {
+      "name": "service-cannot-claim-run-binding",
+      "definition": "ModelReceipt",
+      "value": {
+        "request_id": "synthetic-example",
+        "reservation_id": "synthetic-example",
+        "state": "completed",
+        "output_artifact_id": "synthetic-output",
+        "failure_code": null,
+        "reservation_state": "settled",
+        "usage": {
+          "availability": "complete",
+          "total_input_tokens": 32,
+          "uncached_input_tokens": 32,
+          "cache_read_input_tokens": 0,
+          "cache_write_input_tokens": 0,
+          "cache_write_breakdown": [],
+          "output_tokens": 0,
+          "billing_basis": "token",
+          "pricing_revision": "synthetic-price-v1",
+          "provider_receipt_ref": "synthetic-usage-receipt",
+          "billed_cost_microunits": 32
+        },
+        "model_binding": {
+          "binding_id": "model-binding-root",
+          "binding_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "execution_scope": "service"
+      },
+      "valid": false
+    },
+    {
+      "name": "DecisionTaskInput-valid",
+      "definition": "DecisionTaskInput",
+      "value": {
+        "kind": "decision",
+        "question": "Which bounded option meets the criteria?",
+        "options": [
+          {
+            "option_id": "a",
+            "description": "Synthetic option",
+            "evidence_ids": []
+          }
+        ],
+        "criteria": [
+          {
+            "criterion_id": "cost",
+            "description": "Within finite budget"
+          }
+        ],
+        "constraints": [],
+        "abstention_conditions": [
+          "Insufficient evidence"
+        ]
+      },
+      "valid": true
+    },
+    {
+      "name": "decision-advisor-launch-valid",
+      "definition": "TaskLaunch",
+      "value": {
+        "schema_version": 2,
+        "binding": {
+          "tenant_id": "synthetic-example",
+          "case_id": "synthetic-example",
+          "generation": 1,
+          "task_id": "synthetic-example",
+          "objective_revision": 1,
+          "execution_epoch": 1,
+          "recovery_generation": "synthetic-example",
+          "principal_id": "synthetic-example",
+          "audience_id": "synthetic-example",
+          "application_project_id": "project-example",
+          "project_authorization_revision": 1,
+          "run_id": "run-example"
+        },
+        "root_task_id": "synthetic-example",
+        "parent_task_id": "synthetic-example",
+        "role_id": "decision-advisor",
+        "objective": "synthetic-example",
+        "input_manifest_id": "synthetic-example",
+        "role_bundle_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "runtime_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "model_profile_id": "synthetic-example",
+        "tool_profile_ids": [],
+        "resource_scope_id": "synthetic-example",
+        "result_schema": "DecisionTaskResult",
+        "budget": {
+          "reservation_id": "synthetic-example",
+          "root_ledger_id": "synthetic-example",
+          "max_tokens": 1,
+          "max_tool_calls": 1,
+          "max_cost_microunits": 0,
+          "currency": "USD",
+          "deadline": "2026-10-17T00:00:00Z",
+          "max_children": 0,
+          "max_parallel_children": 0,
+          "max_model_steps": 16
+        },
+        "cancellation_generation": 0,
+        "role_instruction_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "access_phase": "target_enabled",
+        "permission_manifest_id": "manifest-example",
+        "permission_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "task_access_lease_id": "lease-example",
+        "task_group_id": "group-example",
+        "assignment_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "effective_bundle_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "execution_snapshot_id": "snapshot-a",
+        "runtime_binding_id": "runtime-a",
+        "resource_policy_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "resource_reservation_ids": [
+          "resource-test"
+        ],
+        "model_binding": {
+          "binding_id": "model-binding-root",
+          "binding_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "workspace_execution_binding_digest": null,
+        "specialist_input": {
+          "kind": "decision",
+          "question": "Which bounded option meets the criteria?",
+          "options": [
+            {
+              "option_id": "a",
+              "description": "Synthetic option",
+              "evidence_ids": []
+            }
+          ],
+          "criteria": [
+            {
+              "criterion_id": "cost",
+              "description": "Within finite budget"
+            }
+          ],
+          "constraints": [],
+          "abstention_conditions": [
+            "Insufficient evidence"
+          ]
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "decision-advisor-launch-input-required",
+      "definition": "TaskLaunch",
+      "value": {
+        "schema_version": 2,
+        "binding": {
+          "tenant_id": "synthetic-example",
+          "case_id": "synthetic-example",
+          "generation": 1,
+          "task_id": "synthetic-example",
+          "objective_revision": 1,
+          "execution_epoch": 1,
+          "recovery_generation": "synthetic-example",
+          "principal_id": "synthetic-example",
+          "audience_id": "synthetic-example",
+          "application_project_id": "project-example",
+          "project_authorization_revision": 1,
+          "run_id": "run-example"
+        },
+        "root_task_id": "synthetic-example",
+        "parent_task_id": "synthetic-example",
+        "role_id": "decision-advisor",
+        "objective": "synthetic-example",
+        "input_manifest_id": "synthetic-example",
+        "role_bundle_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "runtime_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "model_profile_id": "synthetic-example",
+        "tool_profile_ids": [],
+        "resource_scope_id": "synthetic-example",
+        "result_schema": "DecisionTaskResult",
+        "budget": {
+          "reservation_id": "synthetic-example",
+          "root_ledger_id": "synthetic-example",
+          "max_tokens": 1,
+          "max_tool_calls": 1,
+          "max_cost_microunits": 0,
+          "currency": "USD",
+          "deadline": "2026-10-17T00:00:00Z",
+          "max_children": 0,
+          "max_parallel_children": 0,
+          "max_model_steps": 16
+        },
+        "cancellation_generation": 0,
+        "role_instruction_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "access_phase": "target_enabled",
+        "permission_manifest_id": "manifest-example",
+        "permission_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "task_access_lease_id": "lease-example",
+        "task_group_id": "group-example",
+        "assignment_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "effective_bundle_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "execution_snapshot_id": "snapshot-a",
+        "runtime_binding_id": "runtime-a",
+        "resource_policy_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "resource_reservation_ids": [
+          "resource-test"
+        ],
+        "model_binding": {
+          "binding_id": "model-binding-root",
+          "binding_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "workspace_execution_binding_digest": null,
+        "specialist_input": null
+      },
+      "valid": false
+    },
+    {
+      "name": "decision-advisor-result-valid",
+      "definition": "DecisionTaskResult",
+      "value": {
+        "schema_version": 3,
+        "binding": {
+          "tenant_id": "synthetic-example",
+          "case_id": "synthetic-example",
+          "generation": 1,
+          "task_id": "synthetic-example",
+          "objective_revision": 1,
+          "execution_epoch": 1,
+          "recovery_generation": "synthetic-example",
+          "principal_id": "synthetic-example",
+          "audience_id": "synthetic-example",
+          "application_project_id": "project-example",
+          "project_authorization_revision": 1,
+          "run_id": "run-example"
+        },
+        "result_id": "synthetic-example",
+        "input_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "status": "completed",
+        "findings": [],
+        "evidence_ids": [],
+        "checks": [],
+        "missing_coverage": [],
+        "contradictions": [],
+        "artifact_refs": [],
+        "proposed_action_ids": [],
+        "observed_at": "2026-10-17T00:00:00Z",
+        "continuity": {
+          "task_context_manifest_id": "manifest-a",
+          "constraints_preserved": [
+            "synthetic scope only"
+          ],
+          "negative_findings": [],
+          "uncertainties": []
+        },
+        "model_binding": {
+          "binding_id": "model-binding-root",
+          "binding_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "specialist_assessment": {
+          "verdict": "recommend",
+          "summary": "Synthetic assessment only",
+          "criteria": [
+            "criterion-1"
+          ],
+          "alternatives": [],
+          "evidence_ids": [],
+          "uncertainties": [
+            "No live evidence"
+          ],
+          "next_steps": [],
+          "rubric_revision": "rubric-1",
+          "input_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "decision-advisor-result-assessment-required",
+      "definition": "DecisionTaskResult",
+      "value": {
+        "schema_version": 3,
+        "binding": {
+          "tenant_id": "synthetic-example",
+          "case_id": "synthetic-example",
+          "generation": 1,
+          "task_id": "synthetic-example",
+          "objective_revision": 1,
+          "execution_epoch": 1,
+          "recovery_generation": "synthetic-example",
+          "principal_id": "synthetic-example",
+          "audience_id": "synthetic-example",
+          "application_project_id": "project-example",
+          "project_authorization_revision": 1,
+          "run_id": "run-example"
+        },
+        "result_id": "synthetic-example",
+        "input_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "status": "completed",
+        "findings": [],
+        "evidence_ids": [],
+        "checks": [],
+        "missing_coverage": [],
+        "contradictions": [],
+        "artifact_refs": [],
+        "proposed_action_ids": [],
+        "observed_at": "2026-10-17T00:00:00Z",
+        "continuity": {
+          "task_context_manifest_id": "manifest-a",
+          "constraints_preserved": [
+            "synthetic scope only"
+          ],
+          "negative_findings": [],
+          "uncertainties": []
+        },
+        "model_binding": {
+          "binding_id": "model-binding-root",
+          "binding_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "specialist_assessment": null
+      },
+      "valid": false
+    },
+    {
+      "name": "TroubleshootingTaskInput-valid",
+      "definition": "TroubleshootingTaskInput",
+      "value": {
+        "kind": "troubleshooting",
+        "symptom": "Synthetic failure",
+        "authorized_scope_ids": [
+          "test-only"
+        ],
+        "evidence_ids": [],
+        "hypotheses": [
+          {
+            "hypothesis": "A missing input",
+            "predicted_observation": "Input absent",
+            "falsification": "Input is present and valid"
+          }
+        ],
+        "mode": "diagnose_and_propose"
+      },
+      "valid": true
+    },
+    {
+      "name": "troubleshooter-launch-valid",
+      "definition": "TaskLaunch",
+      "value": {
+        "schema_version": 2,
+        "binding": {
+          "tenant_id": "synthetic-example",
+          "case_id": "synthetic-example",
+          "generation": 1,
+          "task_id": "synthetic-example",
+          "objective_revision": 1,
+          "execution_epoch": 1,
+          "recovery_generation": "synthetic-example",
+          "principal_id": "synthetic-example",
+          "audience_id": "synthetic-example",
+          "application_project_id": "project-example",
+          "project_authorization_revision": 1,
+          "run_id": "run-example"
+        },
+        "root_task_id": "synthetic-example",
+        "parent_task_id": "synthetic-example",
+        "role_id": "troubleshooter",
+        "objective": "synthetic-example",
+        "input_manifest_id": "synthetic-example",
+        "role_bundle_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "runtime_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "model_profile_id": "synthetic-example",
+        "tool_profile_ids": [],
+        "resource_scope_id": "synthetic-example",
+        "result_schema": "TroubleshootingTaskResult",
+        "budget": {
+          "reservation_id": "synthetic-example",
+          "root_ledger_id": "synthetic-example",
+          "max_tokens": 1,
+          "max_tool_calls": 1,
+          "max_cost_microunits": 0,
+          "currency": "USD",
+          "deadline": "2026-10-17T00:00:00Z",
+          "max_children": 0,
+          "max_parallel_children": 0,
+          "max_model_steps": 16
+        },
+        "cancellation_generation": 0,
+        "role_instruction_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "access_phase": "target_enabled",
+        "permission_manifest_id": "manifest-example",
+        "permission_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "task_access_lease_id": "lease-example",
+        "task_group_id": "group-example",
+        "assignment_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "effective_bundle_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "execution_snapshot_id": "snapshot-a",
+        "runtime_binding_id": "runtime-a",
+        "resource_policy_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "resource_reservation_ids": [
+          "resource-test"
+        ],
+        "model_binding": {
+          "binding_id": "model-binding-root",
+          "binding_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "workspace_execution_binding_digest": null,
+        "specialist_input": {
+          "kind": "troubleshooting",
+          "symptom": "Synthetic failure",
+          "authorized_scope_ids": [
+            "test-only"
+          ],
+          "evidence_ids": [],
+          "hypotheses": [
+            {
+              "hypothesis": "A missing input",
+              "predicted_observation": "Input absent",
+              "falsification": "Input is present and valid"
+            }
+          ],
+          "mode": "diagnose_and_propose"
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "troubleshooter-launch-input-required",
+      "definition": "TaskLaunch",
+      "value": {
+        "schema_version": 2,
+        "binding": {
+          "tenant_id": "synthetic-example",
+          "case_id": "synthetic-example",
+          "generation": 1,
+          "task_id": "synthetic-example",
+          "objective_revision": 1,
+          "execution_epoch": 1,
+          "recovery_generation": "synthetic-example",
+          "principal_id": "synthetic-example",
+          "audience_id": "synthetic-example",
+          "application_project_id": "project-example",
+          "project_authorization_revision": 1,
+          "run_id": "run-example"
+        },
+        "root_task_id": "synthetic-example",
+        "parent_task_id": "synthetic-example",
+        "role_id": "troubleshooter",
+        "objective": "synthetic-example",
+        "input_manifest_id": "synthetic-example",
+        "role_bundle_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "runtime_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "model_profile_id": "synthetic-example",
+        "tool_profile_ids": [],
+        "resource_scope_id": "synthetic-example",
+        "result_schema": "TroubleshootingTaskResult",
+        "budget": {
+          "reservation_id": "synthetic-example",
+          "root_ledger_id": "synthetic-example",
+          "max_tokens": 1,
+          "max_tool_calls": 1,
+          "max_cost_microunits": 0,
+          "currency": "USD",
+          "deadline": "2026-10-17T00:00:00Z",
+          "max_children": 0,
+          "max_parallel_children": 0,
+          "max_model_steps": 16
+        },
+        "cancellation_generation": 0,
+        "role_instruction_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "access_phase": "target_enabled",
+        "permission_manifest_id": "manifest-example",
+        "permission_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "task_access_lease_id": "lease-example",
+        "task_group_id": "group-example",
+        "assignment_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "effective_bundle_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "execution_snapshot_id": "snapshot-a",
+        "runtime_binding_id": "runtime-a",
+        "resource_policy_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "resource_reservation_ids": [
+          "resource-test"
+        ],
+        "model_binding": {
+          "binding_id": "model-binding-root",
+          "binding_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "workspace_execution_binding_digest": null,
+        "specialist_input": null
+      },
+      "valid": false
+    },
+    {
+      "name": "troubleshooter-result-valid",
+      "definition": "TroubleshootingTaskResult",
+      "value": {
+        "schema_version": 3,
+        "binding": {
+          "tenant_id": "synthetic-example",
+          "case_id": "synthetic-example",
+          "generation": 1,
+          "task_id": "synthetic-example",
+          "objective_revision": 1,
+          "execution_epoch": 1,
+          "recovery_generation": "synthetic-example",
+          "principal_id": "synthetic-example",
+          "audience_id": "synthetic-example",
+          "application_project_id": "project-example",
+          "project_authorization_revision": 1,
+          "run_id": "run-example"
+        },
+        "result_id": "synthetic-example",
+        "input_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "status": "completed",
+        "findings": [],
+        "evidence_ids": [],
+        "checks": [],
+        "missing_coverage": [],
+        "contradictions": [],
+        "artifact_refs": [],
+        "proposed_action_ids": [],
+        "observed_at": "2026-10-17T00:00:00Z",
+        "continuity": {
+          "task_context_manifest_id": "manifest-a",
+          "constraints_preserved": [
+            "synthetic scope only"
+          ],
+          "negative_findings": [],
+          "uncertainties": []
+        },
+        "model_binding": {
+          "binding_id": "model-binding-root",
+          "binding_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "specialist_assessment": {
+          "verdict": "diagnose",
+          "summary": "Synthetic assessment only",
+          "criteria": [
+            "criterion-1"
+          ],
+          "alternatives": [],
+          "evidence_ids": [],
+          "uncertainties": [
+            "No live evidence"
+          ],
+          "next_steps": [],
+          "rubric_revision": "rubric-1",
+          "input_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "troubleshooter-result-assessment-required",
+      "definition": "TroubleshootingTaskResult",
+      "value": {
+        "schema_version": 3,
+        "binding": {
+          "tenant_id": "synthetic-example",
+          "case_id": "synthetic-example",
+          "generation": 1,
+          "task_id": "synthetic-example",
+          "objective_revision": 1,
+          "execution_epoch": 1,
+          "recovery_generation": "synthetic-example",
+          "principal_id": "synthetic-example",
+          "audience_id": "synthetic-example",
+          "application_project_id": "project-example",
+          "project_authorization_revision": 1,
+          "run_id": "run-example"
+        },
+        "result_id": "synthetic-example",
+        "input_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "status": "completed",
+        "findings": [],
+        "evidence_ids": [],
+        "checks": [],
+        "missing_coverage": [],
+        "contradictions": [],
+        "artifact_refs": [],
+        "proposed_action_ids": [],
+        "observed_at": "2026-10-17T00:00:00Z",
+        "continuity": {
+          "task_context_manifest_id": "manifest-a",
+          "constraints_preserved": [
+            "synthetic scope only"
+          ],
+          "negative_findings": [],
+          "uncertainties": []
+        },
+        "model_binding": {
+          "binding_id": "model-binding-root",
+          "binding_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "specialist_assessment": null
+      },
+      "valid": false
+    },
+    {
+      "name": "JudgeTaskInput-valid",
+      "definition": "JudgeTaskInput",
+      "value": {
+        "kind": "judge",
+        "candidate_artifact_id": "synthetic-candidate",
+        "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "rubric_revision": "rubric-1",
+        "criteria": [
+          {
+            "criterion_id": "acceptance-1",
+            "description": "Evidence supports the result"
+          }
+        ],
+        "evidence_ids": []
+      },
+      "valid": true
+    },
+    {
+      "name": "judge-launch-valid",
+      "definition": "TaskLaunch",
+      "value": {
+        "schema_version": 2,
+        "binding": {
+          "tenant_id": "synthetic-example",
+          "case_id": "synthetic-example",
+          "generation": 1,
+          "task_id": "synthetic-example",
+          "objective_revision": 1,
+          "execution_epoch": 1,
+          "recovery_generation": "synthetic-example",
+          "principal_id": "synthetic-example",
+          "audience_id": "synthetic-example",
+          "application_project_id": "project-example",
+          "project_authorization_revision": 1,
+          "run_id": "run-example"
+        },
+        "root_task_id": "synthetic-example",
+        "parent_task_id": "synthetic-example",
+        "role_id": "judge",
+        "objective": "synthetic-example",
+        "input_manifest_id": "synthetic-example",
+        "role_bundle_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "runtime_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "model_profile_id": "synthetic-example",
+        "tool_profile_ids": [],
+        "resource_scope_id": "synthetic-example",
+        "result_schema": "JudgeTaskResult",
+        "budget": {
+          "reservation_id": "synthetic-example",
+          "root_ledger_id": "synthetic-example",
+          "max_tokens": 1,
+          "max_tool_calls": 1,
+          "max_cost_microunits": 0,
+          "currency": "USD",
+          "deadline": "2026-10-17T00:00:00Z",
+          "max_children": 0,
+          "max_parallel_children": 0,
+          "max_model_steps": 16
+        },
+        "cancellation_generation": 0,
+        "role_instruction_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "access_phase": "target_enabled",
+        "permission_manifest_id": "manifest-example",
+        "permission_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "task_access_lease_id": "lease-example",
+        "task_group_id": "group-example",
+        "assignment_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "effective_bundle_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "execution_snapshot_id": "snapshot-a",
+        "runtime_binding_id": "runtime-a",
+        "resource_policy_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "resource_reservation_ids": [
+          "resource-test"
+        ],
+        "model_binding": {
+          "binding_id": "model-binding-root",
+          "binding_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "workspace_execution_binding_digest": null,
+        "specialist_input": {
+          "kind": "judge",
+          "candidate_artifact_id": "synthetic-candidate",
+          "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "rubric_revision": "rubric-1",
+          "criteria": [
+            {
+              "criterion_id": "acceptance-1",
+              "description": "Evidence supports the result"
+            }
+          ],
+          "evidence_ids": []
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "judge-launch-input-required",
+      "definition": "TaskLaunch",
+      "value": {
+        "schema_version": 2,
+        "binding": {
+          "tenant_id": "synthetic-example",
+          "case_id": "synthetic-example",
+          "generation": 1,
+          "task_id": "synthetic-example",
+          "objective_revision": 1,
+          "execution_epoch": 1,
+          "recovery_generation": "synthetic-example",
+          "principal_id": "synthetic-example",
+          "audience_id": "synthetic-example",
+          "application_project_id": "project-example",
+          "project_authorization_revision": 1,
+          "run_id": "run-example"
+        },
+        "root_task_id": "synthetic-example",
+        "parent_task_id": "synthetic-example",
+        "role_id": "judge",
+        "objective": "synthetic-example",
+        "input_manifest_id": "synthetic-example",
+        "role_bundle_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "runtime_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "model_profile_id": "synthetic-example",
+        "tool_profile_ids": [],
+        "resource_scope_id": "synthetic-example",
+        "result_schema": "JudgeTaskResult",
+        "budget": {
+          "reservation_id": "synthetic-example",
+          "root_ledger_id": "synthetic-example",
+          "max_tokens": 1,
+          "max_tool_calls": 1,
+          "max_cost_microunits": 0,
+          "currency": "USD",
+          "deadline": "2026-10-17T00:00:00Z",
+          "max_children": 0,
+          "max_parallel_children": 0,
+          "max_model_steps": 16
+        },
+        "cancellation_generation": 0,
+        "role_instruction_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "access_phase": "target_enabled",
+        "permission_manifest_id": "manifest-example",
+        "permission_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "task_access_lease_id": "lease-example",
+        "task_group_id": "group-example",
+        "assignment_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "effective_bundle_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "execution_snapshot_id": "snapshot-a",
+        "runtime_binding_id": "runtime-a",
+        "resource_policy_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "resource_reservation_ids": [
+          "resource-test"
+        ],
+        "model_binding": {
+          "binding_id": "model-binding-root",
+          "binding_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "workspace_execution_binding_digest": null,
+        "specialist_input": null
+      },
+      "valid": false
+    },
+    {
+      "name": "judge-result-valid",
+      "definition": "JudgeTaskResult",
+      "value": {
+        "schema_version": 3,
+        "binding": {
+          "tenant_id": "synthetic-example",
+          "case_id": "synthetic-example",
+          "generation": 1,
+          "task_id": "synthetic-example",
+          "objective_revision": 1,
+          "execution_epoch": 1,
+          "recovery_generation": "synthetic-example",
+          "principal_id": "synthetic-example",
+          "audience_id": "synthetic-example",
+          "application_project_id": "project-example",
+          "project_authorization_revision": 1,
+          "run_id": "run-example"
+        },
+        "result_id": "synthetic-example",
+        "input_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "status": "completed",
+        "findings": [],
+        "evidence_ids": [],
+        "checks": [],
+        "missing_coverage": [],
+        "contradictions": [],
+        "artifact_refs": [],
+        "proposed_action_ids": [],
+        "observed_at": "2026-10-17T00:00:00Z",
+        "continuity": {
+          "task_context_manifest_id": "manifest-a",
+          "constraints_preserved": [
+            "synthetic scope only"
+          ],
+          "negative_findings": [],
+          "uncertainties": []
+        },
+        "model_binding": {
+          "binding_id": "model-binding-root",
+          "binding_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "specialist_assessment": {
+          "verdict": "abstain",
+          "summary": "Synthetic assessment only",
+          "criteria": [
+            "criterion-1"
+          ],
+          "alternatives": [],
+          "evidence_ids": [],
+          "uncertainties": [
+            "No live evidence"
+          ],
+          "next_steps": [],
+          "rubric_revision": "rubric-1",
+          "input_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "judge-result-assessment-required",
+      "definition": "JudgeTaskResult",
+      "value": {
+        "schema_version": 3,
+        "binding": {
+          "tenant_id": "synthetic-example",
+          "case_id": "synthetic-example",
+          "generation": 1,
+          "task_id": "synthetic-example",
+          "objective_revision": 1,
+          "execution_epoch": 1,
+          "recovery_generation": "synthetic-example",
+          "principal_id": "synthetic-example",
+          "audience_id": "synthetic-example",
+          "application_project_id": "project-example",
+          "project_authorization_revision": 1,
+          "run_id": "run-example"
+        },
+        "result_id": "synthetic-example",
+        "input_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "status": "completed",
+        "findings": [],
+        "evidence_ids": [],
+        "checks": [],
+        "missing_coverage": [],
+        "contradictions": [],
+        "artifact_refs": [],
+        "proposed_action_ids": [],
+        "observed_at": "2026-10-17T00:00:00Z",
+        "continuity": {
+          "task_context_manifest_id": "manifest-a",
+          "constraints_preserved": [
+            "synthetic scope only"
+          ],
+          "negative_findings": [],
+          "uncertainties": []
+        },
+        "model_binding": {
+          "binding_id": "model-binding-root",
+          "binding_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "specialist_assessment": null
+      },
+      "valid": false
+    },
+    {
+      "name": "SpecificationHeadReference-valid",
+      "definition": "SpecificationHeadReference",
+      "value": {
+        "specification_id": "spec-a",
+        "revision": 1,
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "valid": true
+    },
+    {
+      "name": "SpecificationHeadReference-unknown-field",
+      "definition": "SpecificationHeadReference",
+      "value": {
+        "specification_id": "spec-a",
+        "revision": 1,
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "unknown": true
+      },
+      "valid": false
+    },
+    {
+      "name": "AgentToolInstallationReference-valid",
+      "definition": "AgentToolInstallationReference",
+      "value": {
+        "installation_id": "tool-a",
+        "revision": 3,
+        "package_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      },
+      "valid": true
+    },
+    {
+      "name": "AgentToolInstallationReference-unknown-field",
+      "definition": "AgentToolInstallationReference",
+      "value": {
+        "installation_id": "tool-a",
+        "revision": 3,
+        "package_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "unknown": true
+      },
+      "valid": false
+    },
+    {
+      "name": "AgentToolSetupWrite-valid",
+      "definition": "AgentToolSetupWrite",
+      "value": {
+        "expected_setup_revision": 0,
+        "context": {
+          "agent_definition_id": "agent-a",
+          "expected_revision": 2,
+          "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "installation": null,
+          "return_step": "tools_and_knowledge"
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "AgentToolSetupWrite-unknown-field",
+      "definition": "AgentToolSetupWrite",
+      "value": {
+        "expected_setup_revision": 0,
+        "context": {
+          "agent_definition_id": "agent-a",
+          "expected_revision": 2,
+          "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "installation": null,
+          "return_step": "tools_and_knowledge"
+        },
+        "unknown": true
+      },
+      "valid": false
+    },
+    {
+      "name": "AgentToolSetupRecord-valid",
+      "definition": "AgentToolSetupRecord",
+      "value": {
+        "tenant_id": "tenant-a",
+        "application_project_id": "project-a",
+        "initiating_principal_id": "principal-a",
+        "setup_revision": 1,
+        "context": {
+          "agent_definition_id": "agent-a",
+          "expected_revision": 2,
+          "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "installation": null,
+          "return_step": "tools_and_knowledge"
+        },
+        "updated_at": "2026-11-23T12:00:00Z"
+      },
+      "valid": true
+    },
+    {
+      "name": "AgentToolSetupRecord-unknown-field",
+      "definition": "AgentToolSetupRecord",
+      "value": {
+        "tenant_id": "tenant-a",
+        "application_project_id": "project-a",
+        "initiating_principal_id": "principal-a",
+        "setup_revision": 1,
+        "context": {
+          "agent_definition_id": "agent-a",
+          "expected_revision": 2,
+          "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "installation": null,
+          "return_step": "tools_and_knowledge"
+        },
+        "updated_at": "2026-11-23T12:00:00Z",
+        "unknown": true
+      },
+      "valid": false
+    },
+    {
+      "name": "SpecificationAccept-missing-head",
+      "definition": "SpecificationAccept",
+      "value": {
+        "expected_revision": 1,
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "valid": false
+    },
+    {
+      "name": "CloudWorkspace-missing-head",
+      "definition": "CloudWorkspace",
+      "value": {
+        "tenant_id": "synthetic-example",
+        "application_project_id": "synthetic-example",
+        "cloud_workspace_id": "synthetic-example",
+        "name": "synthetic-example",
+        "owner_principal_id": "synthetic-example",
+        "visibility": "private",
+        "state": "active",
+        "head_revision_id": null,
+        "capability_selection_revision": 1,
+        "created_at": "2026-11-23T20:00:00Z",
+        "lifecycle_revision": 0
+      },
+      "valid": false
+    }
+  ],
+  "base": {
+    "phase": "save",
+    "work_started": false,
+    "same_project": true,
+    "current_authority": true,
+    "requested": {
+      "public_web": "off",
+      "private_connection_ids": [],
+      "workspace_files": "none",
+      "code_execution": "off",
+      "code_egress": "none",
+      "code_destination_ids": [],
+      "external_effects": "none",
+      "optional_helpers": false,
+      "max_helpers": 0,
+      "max_parallel_helpers": 0,
+      "max_depth": 0,
+      "max_model_calls": 20,
+      "max_cost_microunits": 1000000,
+      "max_duration_seconds": 900,
+      "memory": "off",
+      "background_eligible": false
+    },
+    "effective": {
+      "public_web": "off",
+      "private_connection_ids": [],
+      "workspace_files": "none",
+      "code_execution": "off",
+      "code_egress": "none",
+      "code_destination_ids": [],
+      "external_effects": "none",
+      "optional_helpers": false,
+      "max_helpers": 0,
+      "max_parallel_helpers": 0,
+      "max_depth": 0,
+      "max_model_calls": 20,
+      "max_cost_microunits": 1000000,
+      "max_duration_seconds": 900,
+      "memory": "off",
+      "background_eligible": false
+    },
+    "ceiling": {
+      "public_web": "off",
+      "private_connection_ids": [],
+      "workspace_files": "none",
+      "code_execution": "off",
+      "code_egress": "none",
+      "code_destination_ids": [],
+      "external_effects": "none",
+      "optional_helpers": false,
+      "max_helpers": 0,
+      "max_parallel_helpers": 0,
+      "max_depth": 0,
+      "max_model_calls": 20,
+      "max_cost_microunits": 1000000,
+      "max_duration_seconds": 900,
+      "memory": "off",
+      "background_eligible": false
+    },
+    "used_public_web": false,
+    "used_private_connections": [],
+    "used_code_destinations": [],
+    "code_executed": false,
+    "qualified_isolation": true,
+    "agent_roots": [
+      "skill-a"
+    ],
+    "workspace_roots": [
+      "skill-a",
+      "mcp-b"
+    ],
+    "attachment_roots": [
+      "skill-a"
+    ],
+    "effective_optional_roots": [
+      "skill-a"
+    ],
+    "mandatory_present": true,
+    "dependency_closure_ready": true,
+    "tools": [
+      {
+        "state": "ready",
+        "same_project": true,
+        "admitted_revision": 2,
+        "selected_revision": 2,
+        "operations": [
+          "read"
+        ],
+        "allowed_operations": [
+          "read"
+        ],
+        "connection_authorized": true
+      }
+    ],
+    "auto_imported_task_file": false,
+    "install_succeeded_attach_failed": false,
+    "uninstalled_shared_tool": false,
+    "setup_draft_revision": 2,
+    "current_draft_revision": 2,
+    "copied_private_content": false,
+    "copied_credentials": false,
+    "helpers": [],
+    "root_reserved": {
+      "calls": 12,
+      "cost": 600000
+    },
+    "mandatory_reserved": {
+      "calls": 8,
+      "cost": 400000
+    },
+    "test": false,
+    "external_write": false,
+    "exact_effect_authorization": false,
+    "background": false,
+    "grant_current": true,
+    "grant_scoped": true,
+    "grant_finite": true,
+    "identity_current": true,
+    "implementation_work": false,
+    "accepted_specification": true,
+    "uploads_ready": true,
+    "input_manifest_matches": true,
+    "resume": false,
+    "prior_epoch_quiescent": true,
+    "denials_current": true,
+    "model_bindings": [
+      {
+        "qualified": true,
+        "current_grant": true,
+        "settings_supported": true,
+        "capability_digest_matches": true,
+        "admitted_id": "binding-root",
+        "admitted_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "propagated_stages": {
+          "launch": {
+            "binding_id": "binding-root",
+            "binding_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "request": {
+            "binding_id": "binding-root",
+            "binding_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "prepared": {
+            "binding_id": "binding-root",
+            "binding_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "dispatch": {
+            "binding_id": "binding-root",
+            "binding_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "checkpoint": {
+            "binding_id": "binding-root",
+            "binding_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "result": {
+            "binding_id": "binding-root",
+            "binding_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "usage": {
+            "binding_id": "binding-root",
+            "binding_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        }
+      }
+    ],
+    "upload_digest_matches": true,
+    "upload_size_matches": true,
+    "upload_unexpired": true,
+    "upload_same_workspace": true,
+    "intent_matches": true,
+    "start_revision_matches": true,
+    "agent_read_at_admit": true,
+    "admitted_run_count": 1,
+    "start_new_workspace": true,
+    "workspace_create_permission": true,
+    "workspace_edit_permission": true
+  },
+  "cases": [
+    {
+      "name": "configuration-only-no-work",
+      "mutations": [],
+      "errors": []
+    },
+    {
+      "name": "work_started",
+      "mutations": [
+        {
+          "path": [
+            "work_started"
+          ],
+          "value": true
+        }
+      ],
+      "errors": [
+        "AUTHORING_SIDE_EFFECT"
+      ]
+    },
+    {
+      "name": "same_project",
+      "mutations": [
+        {
+          "path": [
+            "same_project"
+          ],
+          "value": false
+        }
+      ],
+      "errors": [
+        "AUTHORING_SCOPE"
+      ]
+    },
+    {
+      "name": "current_authority",
+      "mutations": [
+        {
+          "path": [
+            "current_authority"
+          ],
+          "value": false
+        }
+      ],
+      "errors": [
+        "AUTHORING_SCOPE"
+      ]
+    },
+    {
+      "name": "effective.public_web",
+      "mutations": [
+        {
+          "path": [
+            "effective",
+            "public_web"
+          ],
+          "value": "governed"
+        }
+      ],
+      "errors": [
+        "SAFEGUARD_EXPANSION"
+      ]
+    },
+    {
+      "name": "effective.external_effects",
+      "mutations": [
+        {
+          "path": [
+            "effective",
+            "external_effects"
+          ],
+          "value": "authorized"
+        }
+      ],
+      "errors": [
+        "SAFEGUARD_EXPANSION"
+      ]
+    },
+    {
+      "name": "used_public_web",
+      "mutations": [
+        {
+          "path": [
+            "used_public_web"
+          ],
+          "value": true
+        }
+      ],
+      "errors": [
+        "WEB_DENIED"
+      ]
+    },
+    {
+      "name": "used_private_connections",
+      "mutations": [
+        {
+          "path": [
+            "used_private_connections"
+          ],
+          "value": [
+            "private-a"
+          ]
+        }
+      ],
+      "errors": [
+        "PRIVATE_CONNECTION_DENIED"
+      ]
+    },
+    {
+      "name": "used_code_destinations",
+      "mutations": [
+        {
+          "path": [
+            "used_code_destinations"
+          ],
+          "value": [
+            "site-a"
+          ]
+        }
+      ],
+      "errors": [
+        "CODE_EGRESS_DENIED"
+      ]
+    },
+    {
+      "name": "effective_optional_roots",
+      "mutations": [
+        {
+          "path": [
+            "effective_optional_roots"
+          ],
+          "value": [
+            "skill-a",
+            "mcp-b"
+          ]
+        }
+      ],
+      "errors": [
+        "TOOL_INTERSECTION"
+      ]
+    },
+    {
+      "name": "mandatory_present",
+      "mutations": [
+        {
+          "path": [
+            "mandatory_present"
+          ],
+          "value": false
+        }
+      ],
+      "errors": [
+        "MANDATORY_DUTY"
+      ]
+    },
+    {
+      "name": "dependency_closure_ready",
+      "mutations": [
+        {
+          "path": [
+            "dependency_closure_ready"
+          ],
+          "value": false
+        }
+      ],
+      "errors": [
+        "TOOL_DEPENDENCY"
+      ]
+    },
+    {
+      "name": "auto_imported_task_file",
+      "mutations": [
+        {
+          "path": [
+            "auto_imported_task_file"
+          ],
+          "value": true
+        }
+      ],
+      "errors": [
+        "TOOL_IMPLICIT_INSTALL"
+      ]
+    },
+    {
+      "name": "current_draft_revision",
+      "mutations": [
+        {
+          "path": [
+            "current_draft_revision"
+          ],
+          "value": 3
+        }
+      ],
+      "errors": [
+        "AUTHORING_REVISION_CONFLICT"
+      ]
+    },
+    {
+      "name": "copied_private_content",
+      "mutations": [
+        {
+          "path": [
+            "copied_private_content"
+          ],
+          "value": true
+        }
+      ],
+      "errors": [
+        "DUPLICATION_DISCLOSURE"
+      ]
+    },
+    {
+      "name": "copied_credentials",
+      "mutations": [
+        {
+          "path": [
+            "copied_credentials"
+          ],
+          "value": true
+        }
+      ],
+      "errors": [
+        "DUPLICATION_DISCLOSURE"
+      ]
+    },
+    {
+      "name": "root_reserved.calls",
+      "mutations": [
+        {
+          "path": [
+            "root_reserved",
+            "calls"
+          ],
+          "value": 13
+        }
+      ],
+      "errors": [
+        "AGGREGATE_BUDGET"
+      ]
+    },
+    {
+      "name": "root_reserved.cost",
+      "mutations": [
+        {
+          "path": [
+            "root_reserved",
+            "cost"
+          ],
+          "value": 600001
+        }
+      ],
+      "errors": [
+        "AGGREGATE_BUDGET"
+      ]
+    },
+    {
+      "name": "uploads_ready",
+      "mutations": [
+        {
+          "path": [
+            "uploads_ready"
+          ],
+          "value": false
+        }
+      ],
+      "errors": [
+        "INPUT_NOT_READY"
+      ]
+    },
+    {
+      "name": "input_manifest_matches",
+      "mutations": [
+        {
+          "path": [
+            "input_manifest_matches"
+          ],
+          "value": false
+        }
+      ],
+      "errors": [
+        "INPUT_NOT_READY"
+      ]
+    },
+    {
+      "name": "tool-state",
+      "mutations": [
+        {
+          "path": [
+            "tools",
+            0,
+            "state"
+          ],
+          "value": "revoked"
+        }
+      ],
+      "errors": [
+        "TOOL_UNAVAILABLE"
+      ]
+    },
+    {
+      "name": "tool-same_project",
+      "mutations": [
+        {
+          "path": [
+            "tools",
+            0,
+            "same_project"
+          ],
+          "value": false
+        }
+      ],
+      "errors": [
+        "TOOL_UNAVAILABLE"
+      ]
+    },
+    {
+      "name": "tool-admitted_revision",
+      "mutations": [
+        {
+          "path": [
+            "tools",
+            0,
+            "admitted_revision"
+          ],
+          "value": 1
+        }
+      ],
+      "errors": [
+        "TOOL_UNAVAILABLE"
+      ]
+    },
+    {
+      "name": "tool-operations",
+      "mutations": [
+        {
+          "path": [
+            "tools",
+            0,
+            "operations"
+          ],
+          "value": [
+            "write"
+          ]
+        }
+      ],
+      "errors": [
+        "TOOL_OPERATION_DENIED"
+      ]
+    },
+    {
+      "name": "tool-connection_authorized",
+      "mutations": [
+        {
+          "path": [
+            "tools",
+            0,
+            "connection_authorized"
+          ],
+          "value": false
+        }
+      ],
+      "errors": [
+        "TOOL_CONNECTION_DENIED"
+      ]
+    },
+    {
+      "name": "model-qualified",
+      "mutations": [
+        {
+          "path": [
+            "model_bindings",
+            0,
+            "qualified"
+          ],
+          "value": false
+        }
+      ],
+      "errors": [
+        "MODEL_UNAVAILABLE"
+      ]
+    },
+    {
+      "name": "model-current_grant",
+      "mutations": [
+        {
+          "path": [
+            "model_bindings",
+            0,
+            "current_grant"
+          ],
+          "value": false
+        }
+      ],
+      "errors": [
+        "MODEL_UNAVAILABLE"
+      ]
+    },
+    {
+      "name": "model-settings_supported",
+      "mutations": [
+        {
+          "path": [
+            "model_bindings",
+            0,
+            "settings_supported"
+          ],
+          "value": false
+        }
+      ],
+      "errors": [
+        "MODEL_SETTINGS"
+      ]
+    },
+    {
+      "name": "model-capability_digest_matches",
+      "mutations": [
+        {
+          "path": [
+            "model_bindings",
+            0,
+            "capability_digest_matches"
+          ],
+          "value": false
+        }
+      ],
+      "errors": [
+        "MODEL_SETTINGS"
+      ]
+    },
+    {
+      "name": "model-propagated_stages",
+      "mutations": [
+        {
+          "path": [
+            "model_bindings",
+            0,
+            "propagated_stages"
+          ],
+          "value": {}
+        }
+      ],
+      "errors": [
+        "MODEL_BINDING_PIN"
+      ]
+    },
+    {
+      "name": "code-without-isolation",
+      "mutations": [
+        {
+          "path": [
+            "code_executed"
+          ],
+          "value": true
+        }
+      ],
+      "errors": [
+        "CODE_ISOLATION"
+      ]
+    },
+    {
+      "name": "install-does-not-uninstall-on-attach-conflict",
+      "mutations": [
+        {
+          "path": [
+            "install_succeeded_attach_failed"
+          ],
+          "value": true
+        }
+      ],
+      "errors": []
+    },
+    {
+      "name": "reject-shared-install-compensation",
+      "mutations": [
+        {
+          "path": [
+            "install_succeeded_attach_failed"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "uninstalled_shared_tool"
+          ],
+          "value": true
+        }
+      ],
+      "errors": [
+        "TOOL_COMPENSATION"
+      ]
+    },
+    {
+      "name": "test-not-write-authority",
+      "mutations": [
+        {
+          "path": [
+            "test"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "external_write"
+          ],
+          "value": true
+        }
+      ],
+      "errors": [
+        "TEST_EFFECT_DENIED"
+      ]
+    },
+    {
+      "name": "test-explicit-write-authority",
+      "mutations": [
+        {
+          "path": [
+            "test"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "external_write"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "exact_effect_authorization"
+          ],
+          "value": true
+        }
+      ],
+      "errors": []
+    },
+    {
+      "name": "coding-needs-accepted-spec",
+      "mutations": [
+        {
+          "path": [
+            "implementation_work"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "accepted_specification"
+          ],
+          "value": false
+        }
+      ],
+      "errors": [
+        "SPECIFICATION_REQUIRED"
+      ]
+    },
+    {
+      "name": "resume-current-denial",
+      "mutations": [
+        {
+          "path": [
+            "resume"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "denials_current"
+          ],
+          "value": false
+        }
+      ],
+      "errors": [
+        "RESUME_DENIED"
+      ]
+    },
+    {
+      "name": "resume-old-writer-active",
+      "mutations": [
+        {
+          "path": [
+            "resume"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "prior_epoch_quiescent"
+          ],
+          "value": false
+        }
+      ],
+      "errors": [
+        "RESUME_DENIED"
+      ]
+    },
+    {
+      "name": "web-only-is-not-private-network",
+      "mutations": [
+        {
+          "path": [
+            "requested",
+            "public_web"
+          ],
+          "value": "governed"
+        },
+        {
+          "path": [
+            "effective",
+            "public_web"
+          ],
+          "value": "governed"
+        },
+        {
+          "path": [
+            "ceiling",
+            "public_web"
+          ],
+          "value": "governed"
+        },
+        {
+          "path": [
+            "used_public_web"
+          ],
+          "value": true
+        }
+      ],
+      "errors": []
+    },
+    {
+      "name": "web-does-not-authorize-code-egress",
+      "mutations": [
+        {
+          "path": [
+            "requested",
+            "public_web"
+          ],
+          "value": "governed"
+        },
+        {
+          "path": [
+            "effective",
+            "public_web"
+          ],
+          "value": "governed"
+        },
+        {
+          "path": [
+            "ceiling",
+            "public_web"
+          ],
+          "value": "governed"
+        },
+        {
+          "path": [
+            "used_code_destinations"
+          ],
+          "value": [
+            "site-a"
+          ]
+        }
+      ],
+      "errors": [
+        "CODE_EGRESS_DENIED"
+      ]
+    },
+    {
+      "name": "background-explicit-finite-grant",
+      "mutations": [
+        {
+          "path": [
+            "requested",
+            "background_eligible"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "effective",
+            "background_eligible"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "ceiling",
+            "background_eligible"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "background"
+          ],
+          "value": true
+        }
+      ],
+      "errors": []
+    },
+    {
+      "name": "background-grant_current",
+      "mutations": [
+        {
+          "path": [
+            "requested",
+            "background_eligible"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "effective",
+            "background_eligible"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "ceiling",
+            "background_eligible"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "background"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "grant_current"
+          ],
+          "value": false
+        }
+      ],
+      "errors": [
+        "BACKGROUND_AUTHORIZATION"
+      ]
+    },
+    {
+      "name": "background-grant_scoped",
+      "mutations": [
+        {
+          "path": [
+            "requested",
+            "background_eligible"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "effective",
+            "background_eligible"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "ceiling",
+            "background_eligible"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "background"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "grant_scoped"
+          ],
+          "value": false
+        }
+      ],
+      "errors": [
+        "BACKGROUND_AUTHORIZATION"
+      ]
+    },
+    {
+      "name": "background-grant_finite",
+      "mutations": [
+        {
+          "path": [
+            "requested",
+            "background_eligible"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "effective",
+            "background_eligible"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "ceiling",
+            "background_eligible"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "background"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "grant_finite"
+          ],
+          "value": false
+        }
+      ],
+      "errors": [
+        "BACKGROUND_AUTHORIZATION"
+      ]
+    },
+    {
+      "name": "background-identity_current",
+      "mutations": [
+        {
+          "path": [
+            "requested",
+            "background_eligible"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "effective",
+            "background_eligible"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "ceiling",
+            "background_eligible"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "background"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "identity_current"
+          ],
+          "value": false
+        }
+      ],
+      "errors": [
+        "BACKGROUND_AUTHORIZATION"
+      ]
+    },
+    {
+      "name": "bounded-helper-disjoint-budget",
+      "mutations": [
+        {
+          "path": [
+            "requested",
+            "optional_helpers"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "effective",
+            "optional_helpers"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "ceiling",
+            "optional_helpers"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "requested",
+            "max_helpers"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "requested",
+            "max_parallel_helpers"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "requested",
+            "max_depth"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "effective",
+            "max_helpers"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "effective",
+            "max_parallel_helpers"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "effective",
+            "max_depth"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "ceiling",
+            "max_helpers"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "ceiling",
+            "max_parallel_helpers"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "ceiling",
+            "max_depth"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "helpers"
+          ],
+          "value": [
+            {
+              "depth": 1,
+              "cycle": false,
+              "narrowed": true,
+              "exact_revision": true,
+              "calls": 2,
+              "cost": 100000
+            }
+          ]
+        },
+        {
+          "path": [
+            "root_reserved"
+          ],
+          "value": {
+            "calls": 10,
+            "cost": 500000
+          }
+        }
+      ],
+      "errors": []
+    },
+    {
+      "name": "helper-over-budget",
+      "mutations": [
+        {
+          "path": [
+            "requested",
+            "optional_helpers"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "effective",
+            "optional_helpers"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "ceiling",
+            "optional_helpers"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "requested",
+            "max_helpers"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "requested",
+            "max_parallel_helpers"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "requested",
+            "max_depth"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "effective",
+            "max_helpers"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "effective",
+            "max_parallel_helpers"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "effective",
+            "max_depth"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "ceiling",
+            "max_helpers"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "ceiling",
+            "max_parallel_helpers"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "ceiling",
+            "max_depth"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "helpers"
+          ],
+          "value": [
+            {
+              "depth": 1,
+              "cycle": false,
+              "narrowed": true,
+              "exact_revision": true,
+              "calls": 2,
+              "cost": 100000
+            }
+          ]
+        },
+        {
+          "path": [
+            "root_reserved"
+          ],
+          "value": {
+            "calls": 10,
+            "cost": 500000
+          }
+        },
+        {
+          "path": [
+            "root_reserved",
+            "calls"
+          ],
+          "value": 12
+        }
+      ],
+      "errors": [
+        "AGGREGATE_BUDGET"
+      ]
+    },
+    {
+      "name": "helper-recursion",
+      "mutations": [
+        {
+          "path": [
+            "requested",
+            "optional_helpers"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "effective",
+            "optional_helpers"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "ceiling",
+            "optional_helpers"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "requested",
+            "max_helpers"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "requested",
+            "max_parallel_helpers"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "requested",
+            "max_depth"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "effective",
+            "max_helpers"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "effective",
+            "max_parallel_helpers"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "effective",
+            "max_depth"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "ceiling",
+            "max_helpers"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "ceiling",
+            "max_parallel_helpers"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "ceiling",
+            "max_depth"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "helpers"
+          ],
+          "value": [
+            {
+              "depth": 1,
+              "cycle": false,
+              "narrowed": true,
+              "exact_revision": true,
+              "calls": 2,
+              "cost": 100000
+            }
+          ]
+        },
+        {
+          "path": [
+            "root_reserved"
+          ],
+          "value": {
+            "calls": 10,
+            "cost": 500000
+          }
+        },
+        {
+          "path": [
+            "helpers",
+            0,
+            "depth"
+          ],
+          "value": 2
+        }
+      ],
+      "errors": [
+        "HELPER_GRAPH"
+      ]
+    },
+    {
+      "name": "helper-cycle",
+      "mutations": [
+        {
+          "path": [
+            "requested",
+            "optional_helpers"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "effective",
+            "optional_helpers"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "ceiling",
+            "optional_helpers"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "requested",
+            "max_helpers"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "requested",
+            "max_parallel_helpers"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "requested",
+            "max_depth"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "effective",
+            "max_helpers"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "effective",
+            "max_parallel_helpers"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "effective",
+            "max_depth"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "ceiling",
+            "max_helpers"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "ceiling",
+            "max_parallel_helpers"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "ceiling",
+            "max_depth"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "helpers"
+          ],
+          "value": [
+            {
+              "depth": 1,
+              "cycle": false,
+              "narrowed": true,
+              "exact_revision": true,
+              "calls": 2,
+              "cost": 100000
+            }
+          ]
+        },
+        {
+          "path": [
+            "root_reserved"
+          ],
+          "value": {
+            "calls": 10,
+            "cost": 500000
+          }
+        },
+        {
+          "path": [
+            "helpers",
+            0,
+            "cycle"
+          ],
+          "value": true
+        }
+      ],
+      "errors": [
+        "HELPER_GRAPH"
+      ]
+    },
+    {
+      "name": "helper-privilege-expansion",
+      "mutations": [
+        {
+          "path": [
+            "requested",
+            "optional_helpers"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "effective",
+            "optional_helpers"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "ceiling",
+            "optional_helpers"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "requested",
+            "max_helpers"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "requested",
+            "max_parallel_helpers"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "requested",
+            "max_depth"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "effective",
+            "max_helpers"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "effective",
+            "max_parallel_helpers"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "effective",
+            "max_depth"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "ceiling",
+            "max_helpers"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "ceiling",
+            "max_parallel_helpers"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "ceiling",
+            "max_depth"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "helpers"
+          ],
+          "value": [
+            {
+              "depth": 1,
+              "cycle": false,
+              "narrowed": true,
+              "exact_revision": true,
+              "calls": 2,
+              "cost": 100000
+            }
+          ]
+        },
+        {
+          "path": [
+            "root_reserved"
+          ],
+          "value": {
+            "calls": 10,
+            "cost": 500000
+          }
+        },
+        {
+          "path": [
+            "helpers",
+            0,
+            "narrowed"
+          ],
+          "value": false
+        }
+      ],
+      "errors": [
+        "HELPER_AUTHORITY"
+      ]
+    },
+    {
+      "name": "upload_digest_matches",
+      "mutations": [
+        {
+          "path": [
+            "upload_digest_matches"
+          ],
+          "value": false
+        }
+      ],
+      "errors": [
+        "UPLOAD_ADMISSION"
+      ]
+    },
+    {
+      "name": "upload_size_matches",
+      "mutations": [
+        {
+          "path": [
+            "upload_size_matches"
+          ],
+          "value": false
+        }
+      ],
+      "errors": [
+        "UPLOAD_ADMISSION"
+      ]
+    },
+    {
+      "name": "upload_unexpired",
+      "mutations": [
+        {
+          "path": [
+            "upload_unexpired"
+          ],
+          "value": false
+        }
+      ],
+      "errors": [
+        "UPLOAD_ADMISSION"
+      ]
+    },
+    {
+      "name": "upload_same_workspace",
+      "mutations": [
+        {
+          "path": [
+            "upload_same_workspace"
+          ],
+          "value": false
+        }
+      ],
+      "errors": [
+        "UPLOAD_ADMISSION"
+      ]
+    },
+    {
+      "name": "intent_matches",
+      "mutations": [
+        {
+          "path": [
+            "intent_matches"
+          ],
+          "value": false
+        }
+      ],
+      "errors": [
+        "START_INTENT_CONFLICT"
+      ]
+    },
+    {
+      "name": "start_revision_matches",
+      "mutations": [
+        {
+          "path": [
+            "start_revision_matches"
+          ],
+          "value": false
+        }
+      ],
+      "errors": [
+        "START_INTENT_CONFLICT"
+      ]
+    },
+    {
+      "name": "permission-revoked-between-start-and-admit",
+      "mutations": [
+        {
+          "path": [
+            "agent_read_at_admit"
+          ],
+          "value": false
+        }
+      ],
+      "errors": [
+        "START_PERMISSION"
+      ]
+    },
+    {
+      "name": "second-key-cannot-admit-second-run",
+      "mutations": [
+        {
+          "path": [
+            "admitted_run_count"
+          ],
+          "value": 2
+        }
+      ],
+      "errors": [
+        "START_DUPLICATE_RUN"
+      ]
+    },
+    {
+      "name": "wrong-binding-id",
+      "mutations": [
+        {
+          "path": [
+            "model_bindings",
+            0,
+            "propagated_stages",
+            "usage",
+            "binding_id"
+          ],
+          "value": "wrong"
+        }
+      ],
+      "errors": [
+        "MODEL_BINDING_PIN"
+      ]
+    },
+    {
+      "name": "new-workspace-needs-create",
+      "mutations": [
+        {
+          "path": [
+            "workspace_create_permission"
+          ],
+          "value": false
+        }
+      ],
+      "errors": [
+        "START_PERMISSION"
+      ]
+    },
+    {
+      "name": "reuse-needs-no-create",
+      "mutations": [
+        {
+          "path": [
+            "start_new_workspace"
+          ],
+          "value": false
+        },
+        {
+          "path": [
+            "workspace_create_permission"
+          ],
+          "value": false
+        }
+      ],
+      "errors": []
+    },
+    {
+      "name": "reuse-needs-object-edit",
+      "mutations": [
+        {
+          "path": [
+            "start_new_workspace"
+          ],
+          "value": false
+        },
+        {
+          "path": [
+            "workspace_edit_permission"
+          ],
+          "value": false
+        }
+      ],
+      "errors": [
+        "START_PERMISSION"
+      ]
+    }
+  ],
+  "receipt_cases": [
+    {
+      "name": "create",
+      "tenant": "tenant-a",
+      "principal": "user-a",
+      "key": "synthetic-idempotency",
+      "digest": "a",
+      "operation": "create-agent",
+      "target": "project-a",
+      "expected": [
+        "created",
+        "receipt-1"
+      ]
+    },
+    {
+      "name": "create-retry",
+      "tenant": "tenant-a",
+      "principal": "user-a",
+      "key": "synthetic-idempotency",
+      "digest": "a",
+      "operation": "create-agent",
+      "target": "project-a",
+      "expected": [
+        "replay",
+        "receipt-1"
+      ]
+    },
+    {
+      "name": "create-conflict",
+      "tenant": "tenant-a",
+      "principal": "user-a",
+      "key": "synthetic-idempotency",
+      "digest": "b",
+      "operation": "create-agent",
+      "target": "project-a",
+      "expected": [
+        "conflict",
+        "receipt-1"
+      ]
+    },
+    {
+      "name": "start",
+      "tenant": "tenant-a",
+      "principal": "user-a",
+      "key": "synthetic-idempotency",
+      "digest": "a",
+      "operation": "start-work",
+      "target": "project-a",
+      "expected": [
+        "created",
+        "receipt-2"
+      ]
+    },
+    {
+      "name": "start-retry",
+      "tenant": "tenant-a",
+      "principal": "user-a",
+      "key": "synthetic-idempotency",
+      "digest": "a",
+      "operation": "start-work",
+      "target": "project-a",
+      "expected": [
+        "replay",
+        "receipt-2"
+      ]
+    },
+    {
+      "name": "other-project",
+      "tenant": "tenant-a",
+      "principal": "user-a",
+      "key": "synthetic-idempotency",
+      "digest": "a",
+      "operation": "start-work",
+      "target": "project-b",
+      "expected": [
+        "created",
+        "receipt-3"
+      ]
+    },
+    {
+      "name": "other-principal",
+      "tenant": "tenant-a",
+      "principal": "user-b",
+      "key": "synthetic-idempotency",
+      "digest": "a",
+      "operation": "start-work",
+      "target": "project-a",
+      "expected": [
+        "created",
+        "receipt-4"
+      ]
+    }
+  ],
+  "settings_cases": [
+    {
+      "name": "qualified-exact-choice",
+      "choice": {
+        "configuration_id": "synthetic-model",
+        "caching": null,
+        "settings": {
+          "reasoning_effort": "balanced",
+          "temperature": null,
+          "max_output_tokens": 1024
+        },
+        "settings_capability_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "supported": {
+        "state": "qualified",
+        "qualification_record_id": "synthetic-qualified",
+        "reasoning_effort_values": [
+          "balanced",
+          "extended"
+        ],
+        "recommended_reasoning_effort": "balanced",
+        "temperature_range": null,
+        "max_output_tokens": 4096,
+        "settings_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "errors": []
+    },
+    {
+      "name": "unsupported-effort",
+      "choice": {
+        "configuration_id": "synthetic-model",
+        "caching": null,
+        "settings": {
+          "reasoning_effort": "universal-high",
+          "temperature": null,
+          "max_output_tokens": 1024
+        },
+        "settings_capability_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "supported": {
+        "state": "qualified",
+        "qualification_record_id": "synthetic-qualified",
+        "reasoning_effort_values": [
+          "balanced",
+          "extended"
+        ],
+        "recommended_reasoning_effort": "balanced",
+        "temperature_range": null,
+        "max_output_tokens": 4096,
+        "settings_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "errors": [
+        "MODEL_EFFORT_UNSUPPORTED"
+      ]
+    },
+    {
+      "name": "unsupported-temperature",
+      "choice": {
+        "configuration_id": "synthetic-model",
+        "caching": null,
+        "settings": {
+          "reasoning_effort": "balanced",
+          "temperature": 0.5,
+          "max_output_tokens": 1024
+        },
+        "settings_capability_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "supported": {
+        "state": "qualified",
+        "qualification_record_id": "synthetic-qualified",
+        "reasoning_effort_values": [
+          "balanced",
+          "extended"
+        ],
+        "recommended_reasoning_effort": "balanced",
+        "temperature_range": null,
+        "max_output_tokens": 4096,
+        "settings_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "errors": [
+        "MODEL_TEMPERATURE_UNSUPPORTED"
+      ]
+    },
+    {
+      "name": "output-limit",
+      "choice": {
+        "configuration_id": "synthetic-model",
+        "caching": null,
+        "settings": {
+          "reasoning_effort": "balanced",
+          "temperature": null,
+          "max_output_tokens": 4097
+        },
+        "settings_capability_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "supported": {
+        "state": "qualified",
+        "qualification_record_id": "synthetic-qualified",
+        "reasoning_effort_values": [
+          "balanced",
+          "extended"
+        ],
+        "recommended_reasoning_effort": "balanced",
+        "temperature_range": null,
+        "max_output_tokens": 4096,
+        "settings_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "errors": [
+        "MODEL_OUTPUT_LIMIT"
+      ]
+    },
+    {
+      "name": "stale-capability",
+      "choice": {
+        "configuration_id": "synthetic-model",
+        "caching": null,
+        "settings": {
+          "reasoning_effort": "balanced",
+          "temperature": null,
+          "max_output_tokens": 1024
+        },
+        "settings_capability_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      },
+      "supported": {
+        "state": "qualified",
+        "qualification_record_id": "synthetic-qualified",
+        "reasoning_effort_values": [
+          "balanced",
+          "extended"
+        ],
+        "recommended_reasoning_effort": "balanced",
+        "temperature_range": null,
+        "max_output_tokens": 4096,
+        "settings_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "errors": [
+        "MODEL_SETTINGS_STALE"
+      ]
+    },
+    {
+      "name": "unknown-support",
+      "choice": {
+        "configuration_id": "synthetic-model",
+        "caching": null,
+        "settings": {
+          "reasoning_effort": "balanced",
+          "temperature": null,
+          "max_output_tokens": 1024
+        },
+        "settings_capability_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "supported": {
+        "state": "unavailable",
+        "qualification_record_id": "synthetic-qualified",
+        "reasoning_effort_values": [
+          "balanced",
+          "extended"
+        ],
+        "recommended_reasoning_effort": "balanced",
+        "temperature_range": null,
+        "max_output_tokens": 4096,
+        "settings_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "errors": [
+        "MODEL_SETTINGS_UNQUALIFIED"
+      ]
+    }
+  ],
+  "component_cases": [
+    {
+      "name": "connectionless-skill-narrowing",
+      "layers": [
+        [
+          {
+            "installation_id": "plugin-a",
+            "component_id": "skill-reader",
+            "operation_ids": [
+              "read",
+              "propose"
+            ],
+            "target_scope_ids": [
+              "file-a",
+              "file-b"
+            ],
+            "connection_binding": null
+          }
+        ],
+        [
+          {
+            "installation_id": "plugin-a",
+            "component_id": "skill-reader",
+            "operation_ids": [
+              "read"
+            ],
+            "target_scope_ids": [
+              "file-a",
+              "file-b"
+            ],
+            "connection_binding": null
+          }
+        ],
+        [
+          {
+            "installation_id": "plugin-a",
+            "component_id": "skill-reader",
+            "operation_ids": [
+              "read",
+              "propose"
+            ],
+            "target_scope_ids": [
+              "file-a"
+            ],
+            "connection_binding": null
+          }
+        ]
+      ],
+      "expected": [
+        {
+          "installation_id": "plugin-a",
+          "component_id": "skill-reader",
+          "operation_ids": [
+            "read"
+          ],
+          "target_scope_ids": [
+            "file-a"
+          ],
+          "connection_binding": null
+        }
+      ]
+    },
+    {
+      "name": "different-component-not-unioned",
+      "layers": [
+        [
+          {
+            "installation_id": "plugin-a",
+            "component_id": "skill-reader",
+            "operation_ids": [
+              "read",
+              "propose"
+            ],
+            "target_scope_ids": [
+              "file-a",
+              "file-b"
+            ],
+            "connection_binding": null
+          }
+        ],
+        [
+          {
+            "installation_id": "plugin-a",
+            "component_id": "skill-reader",
+            "operation_ids": [
+              "read"
+            ],
+            "target_scope_ids": [
+              "file-a",
+              "file-b"
+            ],
+            "connection_binding": null
+          }
+        ],
+        [
+          {
+            "installation_id": "plugin-a",
+            "component_id": "hook-check",
+            "operation_ids": [
+              "read",
+              "propose"
+            ],
+            "target_scope_ids": [
+              "file-a"
+            ],
+            "connection_binding": null
+          }
+        ]
+      ],
+      "expected": []
+    },
+    {
+      "name": "account-binding-not-inherited",
+      "layers": [
+        [
+          {
+            "installation_id": "plugin-a",
+            "component_id": "skill-reader",
+            "operation_ids": [
+              "read",
+              "propose"
+            ],
+            "target_scope_ids": [
+              "file-a",
+              "file-b"
+            ],
+            "connection_binding": null
+          }
+        ],
+        [
+          {
+            "installation_id": "plugin-a",
+            "component_id": "skill-reader",
+            "operation_ids": [
+              "read"
+            ],
+            "target_scope_ids": [
+              "file-a",
+              "file-b"
+            ],
+            "connection_binding": null
+          }
+        ],
+        [
+          {
+            "installation_id": "plugin-a",
+            "component_id": "skill-reader",
+            "operation_ids": [
+              "read",
+              "propose"
+            ],
+            "target_scope_ids": [
+              "file-a"
+            ],
+            "connection_binding": {
+              "connection_id": "other-user",
+              "configuration_revision": 1,
+              "principal_binding": "current_user"
+            }
+          }
+        ]
+      ],
+      "expected": []
+    },
+    {
+      "name": "duplicate-component-narrow-then-wide",
+      "layers": [
+        [
+          {
+            "installation_id": "plugin-a",
+            "component_id": "skill-reader",
+            "operation_ids": [
+              "read"
+            ],
+            "target_scope_ids": [
+              "file-a",
+              "file-b"
+            ],
+            "connection_binding": null
+          },
+          {
+            "installation_id": "plugin-a",
+            "component_id": "skill-reader",
+            "operation_ids": [
+              "read",
+              "write"
+            ],
+            "target_scope_ids": [
+              "file-a",
+              "file-b"
+            ],
+            "connection_binding": null
+          }
+        ],
+        [
+          {
+            "installation_id": "plugin-a",
+            "component_id": "skill-reader",
+            "operation_ids": [
+              "read"
+            ],
+            "target_scope_ids": [
+              "file-a",
+              "file-b"
+            ],
+            "connection_binding": null
+          }
+        ],
+        [
+          {
+            "installation_id": "plugin-a",
+            "component_id": "skill-reader",
+            "operation_ids": [
+              "read",
+              "propose"
+            ],
+            "target_scope_ids": [
+              "file-a"
+            ],
+            "connection_binding": null
+          }
+        ]
+      ],
+      "expected": null,
+      "errors": [
+        "TOOL_COMPONENT_DUPLICATE"
+      ]
+    },
+    {
+      "name": "duplicate-component-wide-then-narrow",
+      "layers": [
+        [
+          {
+            "installation_id": "plugin-a",
+            "component_id": "skill-reader",
+            "operation_ids": [
+              "read",
+              "write"
+            ],
+            "target_scope_ids": [
+              "file-a",
+              "file-b"
+            ],
+            "connection_binding": null
+          },
+          {
+            "installation_id": "plugin-a",
+            "component_id": "skill-reader",
+            "operation_ids": [
+              "read"
+            ],
+            "target_scope_ids": [
+              "file-a",
+              "file-b"
+            ],
+            "connection_binding": null
+          }
+        ],
+        [
+          {
+            "installation_id": "plugin-a",
+            "component_id": "skill-reader",
+            "operation_ids": [
+              "read"
+            ],
+            "target_scope_ids": [
+              "file-a",
+              "file-b"
+            ],
+            "connection_binding": null
+          }
+        ],
+        [
+          {
+            "installation_id": "plugin-a",
+            "component_id": "skill-reader",
+            "operation_ids": [
+              "read",
+              "propose"
+            ],
+            "target_scope_ids": [
+              "file-a"
+            ],
+            "connection_binding": null
+          }
+        ]
+      ],
+      "expected": null,
+      "errors": [
+        "TOOL_COMPONENT_DUPLICATE"
+      ]
+    }
+  ],
+  "helper_choice_cases": [
+    {
+      "name": "saved-slot-prefills-reviewed-override",
+      "bindings": [
+        {
+          "slot_id": "helper-a",
+          "role": "helper",
+          "agent_definition_id": "agent-helper",
+          "agent_revision": 2,
+          "parent_slot_id": "root",
+          "purpose": "general",
+          "selection": null
+        }
+      ],
+      "helpers": [
+        {
+          "slot_id": "helper-a",
+          "agent_definition_id": "agent-helper",
+          "agent_revision": 2,
+          "model_selection": {
+            "configuration_id": "model-a",
+            "caching": null,
+            "settings": {
+              "reasoning_effort": null,
+              "temperature": null,
+              "max_output_tokens": null
+            },
+            "settings_capability_digest": null
+          }
+        }
+      ],
+      "expected": [
+        {
+          "slot_id": "helper-a",
+          "role": "helper",
+          "agent_definition_id": "agent-helper",
+          "agent_revision": 2,
+          "parent_slot_id": "root",
+          "purpose": "general",
+          "selection": {
+            "configuration_id": "model-a",
+            "caching": null,
+            "settings": {
+              "reasoning_effort": null,
+              "temperature": null,
+              "max_output_tokens": null
+            },
+            "settings_capability_digest": null
+          }
+        }
+      ]
+    },
+    {
+      "name": "missing-slot-rejected",
+      "bindings": [
+        {
+          "slot_id": "helper-a",
+          "role": "helper",
+          "agent_definition_id": "agent-helper",
+          "agent_revision": 2,
+          "parent_slot_id": "root",
+          "purpose": "general",
+          "selection": null
+        }
+      ],
+      "helpers": [],
+      "errors": [
+        "AEP_BINDING_AUTHORITY"
+      ]
+    },
+    {
+      "name": "stale-helper-revision-rejected",
+      "bindings": [
+        {
+          "slot_id": "helper-a",
+          "role": "helper",
+          "agent_definition_id": "agent-helper",
+          "agent_revision": 1,
+          "parent_slot_id": "root",
+          "purpose": "general",
+          "selection": null
+        }
+      ],
+      "helpers": [
+        {
+          "slot_id": "helper-a",
+          "agent_definition_id": "agent-helper",
+          "agent_revision": 2,
+          "model_selection": {
+            "configuration_id": "model-a",
+            "caching": null,
+            "settings": {
+              "reasoning_effort": null,
+              "temperature": null,
+              "max_output_tokens": null
+            },
+            "settings_capability_digest": null
+          }
+        }
+      ],
+      "errors": [
+        "AEP_BINDING_AUTHORITY"
+      ]
+    },
+    {
+      "name": "null-slot-keeps-normal-precedence",
+      "bindings": [
+        {
+          "slot_id": "helper-a",
+          "role": "helper",
+          "agent_definition_id": "agent-helper",
+          "agent_revision": 2,
+          "parent_slot_id": "root",
+          "purpose": "general",
+          "selection": null
+        }
+      ],
+      "helpers": [
+        {
+          "slot_id": "helper-a",
+          "agent_definition_id": "agent-helper",
+          "agent_revision": 2,
+          "model_selection": null
+        }
+      ],
+      "expected": [
+        {
+          "slot_id": "helper-a",
+          "role": "helper",
+          "agent_definition_id": "agent-helper",
+          "agent_revision": 2,
+          "parent_slot_id": "root",
+          "purpose": "general",
+          "selection": null
+        }
+      ]
+    }
+  ],
+  "specification_acceptance_cases": [
+    {
+      "name": "two-candidates-same-head",
+      "head": null,
+      "steps": [
+        {
+          "name": "first",
+          "candidate": {
+            "specification_id": "spec-a",
+            "revision": 1,
+            "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "state": "ready"
+          },
+          "request": {
+            "expected_revision": 1,
+            "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "expected_accepted_head": null
+          },
+          "permissions": [
+            "project.specifications.accept"
+          ],
+          "expected": "accepted",
+          "expected_head": {
+            "specification_id": "spec-a",
+            "revision": 1,
+            "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        },
+        {
+          "name": "racing-second",
+          "candidate": {
+            "specification_id": "spec-b",
+            "revision": 1,
+            "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "state": "ready"
+          },
+          "request": {
+            "expected_revision": 1,
+            "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "expected_accepted_head": null
+          },
+          "permissions": [
+            "project.specifications.accept"
+          ],
+          "expected": "conflict",
+          "expected_head": {
+            "specification_id": "spec-a",
+            "revision": 1,
+            "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        },
+        {
+          "name": "reviewed-retry",
+          "candidate": {
+            "specification_id": "spec-b",
+            "revision": 1,
+            "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "state": "ready"
+          },
+          "request": {
+            "expected_revision": 1,
+            "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "expected_accepted_head": {
+              "specification_id": "spec-a",
+              "revision": 1,
+              "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          },
+          "permissions": [
+            "project.specifications.accept"
+          ],
+          "expected": "accepted",
+          "expected_head": {
+            "specification_id": "spec-b",
+            "revision": 1,
+            "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          }
+        }
+      ]
+    },
+    {
+      "name": "file-editor-cannot-accept",
+      "head": null,
+      "steps": [
+        {
+          "name": "deny",
+          "candidate": {
+            "specification_id": "spec-a",
+            "revision": 1,
+            "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "state": "ready"
+          },
+          "request": {
+            "expected_revision": 1,
+            "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "expected_accepted_head": null
+          },
+          "permissions": [
+            "project.workspaces.write"
+          ],
+          "expected": "forbidden",
+          "expected_head": null
+        }
+      ]
+    },
+    {
+      "name": "candidate-must-be-ready",
+      "head": null,
+      "steps": [
+        {
+          "name": "draft",
+          "candidate": {
+            "specification_id": "spec-a",
+            "revision": 1,
+            "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "state": "draft"
+          },
+          "request": {
+            "expected_revision": 1,
+            "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "expected_accepted_head": null
+          },
+          "permissions": [
+            "project.specifications.accept"
+          ],
+          "expected": "candidate_conflict",
+          "expected_head": null
+        }
+      ]
+    }
+  ],
+  "tool_setup_cases": [
+    {
+      "name": "save-before-navigation",
+      "stored": null,
+      "request": {
+        "expected_setup_revision": 0,
+        "context": {
+          "agent_definition_id": "agent-a",
+          "expected_revision": 2,
+          "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "installation": null,
+          "return_step": "tools_and_knowledge"
+        }
+      },
+      "principal": "principal-a",
+      "project": "project-a",
+      "agent": {
+        "agent_definition_id": "agent-a",
+        "revision": 2,
+        "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "installation": null,
+      "expected": "saved",
+      "expected_record": {
+        "application_project_id": "project-a",
+        "initiating_principal_id": "principal-a",
+        "setup_revision": 1,
+        "context": {
+          "agent_definition_id": "agent-a",
+          "expected_revision": 2,
+          "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "installation": null,
+          "return_step": "tools_and_knowledge"
+        }
+      }
+    },
+    {
+      "name": "other-principal",
+      "stored": {
+        "application_project_id": "project-a",
+        "initiating_principal_id": "principal-a",
+        "setup_revision": 1,
+        "context": {
+          "agent_definition_id": "agent-a",
+          "expected_revision": 2,
+          "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "installation": null,
+          "return_step": "tools_and_knowledge"
+        }
+      },
+      "request": {
+        "expected_setup_revision": 0,
+        "context": {
+          "agent_definition_id": "agent-a",
+          "expected_revision": 2,
+          "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "installation": null,
+          "return_step": "tools_and_knowledge"
+        }
+      },
+      "principal": "principal-b",
+      "project": "project-a",
+      "agent": {
+        "agent_definition_id": "agent-a",
+        "revision": 2,
+        "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "installation": null,
+      "expected": "forbidden",
+      "expected_record": {
+        "application_project_id": "project-a",
+        "initiating_principal_id": "principal-a",
+        "setup_revision": 1,
+        "context": {
+          "agent_definition_id": "agent-a",
+          "expected_revision": 2,
+          "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "installation": null,
+          "return_step": "tools_and_knowledge"
+        }
+      }
+    },
+    {
+      "name": "other-project",
+      "stored": {
+        "application_project_id": "project-a",
+        "initiating_principal_id": "principal-a",
+        "setup_revision": 1,
+        "context": {
+          "agent_definition_id": "agent-a",
+          "expected_revision": 2,
+          "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "installation": null,
+          "return_step": "tools_and_knowledge"
+        }
+      },
+      "request": {
+        "expected_setup_revision": 0,
+        "context": {
+          "agent_definition_id": "agent-a",
+          "expected_revision": 2,
+          "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "installation": null,
+          "return_step": "tools_and_knowledge"
+        }
+      },
+      "principal": "principal-a",
+      "project": "project-b",
+      "agent": {
+        "agent_definition_id": "agent-a",
+        "revision": 2,
+        "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "installation": null,
+      "expected": "forbidden",
+      "expected_record": {
+        "application_project_id": "project-a",
+        "initiating_principal_id": "principal-a",
+        "setup_revision": 1,
+        "context": {
+          "agent_definition_id": "agent-a",
+          "expected_revision": 2,
+          "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "installation": null,
+          "return_step": "tools_and_knowledge"
+        }
+      }
+    },
+    {
+      "name": "stale-setup",
+      "stored": {
+        "application_project_id": "project-a",
+        "initiating_principal_id": "principal-a",
+        "setup_revision": 1,
+        "context": {
+          "agent_definition_id": "agent-a",
+          "expected_revision": 2,
+          "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "installation": null,
+          "return_step": "tools_and_knowledge"
+        }
+      },
+      "request": {
+        "expected_setup_revision": 0,
+        "context": {
+          "agent_definition_id": "agent-a",
+          "expected_revision": 2,
+          "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "installation": null,
+          "return_step": "tools_and_knowledge"
+        }
+      },
+      "principal": "principal-a",
+      "project": "project-a",
+      "agent": {
+        "agent_definition_id": "agent-a",
+        "revision": 2,
+        "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "installation": null,
+      "expected": "conflict",
+      "expected_record": {
+        "application_project_id": "project-a",
+        "initiating_principal_id": "principal-a",
+        "setup_revision": 1,
+        "context": {
+          "agent_definition_id": "agent-a",
+          "expected_revision": 2,
+          "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "installation": null,
+          "return_step": "tools_and_knowledge"
+        }
+      }
+    },
+    {
+      "name": "stale-draft",
+      "stored": null,
+      "request": {
+        "expected_setup_revision": 0,
+        "context": {
+          "agent_definition_id": "agent-a",
+          "expected_revision": 2,
+          "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "installation": null,
+          "return_step": "tools_and_knowledge"
+        }
+      },
+      "principal": "principal-a",
+      "project": "project-a",
+      "agent": {
+        "agent_definition_id": "agent-a",
+        "revision": 3,
+        "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "installation": null,
+      "expected": "draft_conflict",
+      "expected_record": null
+    },
+    {
+      "name": "wrong-digest",
+      "stored": null,
+      "request": {
+        "expected_setup_revision": 0,
+        "context": {
+          "agent_definition_id": "agent-a",
+          "expected_revision": 2,
+          "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "installation": null,
+          "return_step": "tools_and_knowledge"
+        }
+      },
+      "principal": "principal-a",
+      "project": "project-a",
+      "agent": {
+        "agent_definition_id": "agent-a",
+        "revision": 2,
+        "candidate_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      },
+      "installation": null,
+      "expected": "draft_conflict",
+      "expected_record": null
+    },
+    {
+      "name": "wrong-agent",
+      "stored": null,
+      "request": {
+        "expected_setup_revision": 0,
+        "context": {
+          "agent_definition_id": "agent-a",
+          "expected_revision": 2,
+          "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "installation": null,
+          "return_step": "tools_and_knowledge"
+        }
+      },
+      "principal": "principal-a",
+      "project": "project-a",
+      "agent": {
+        "agent_definition_id": "agent-b",
+        "revision": 2,
+        "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "installation": null,
+      "expected": "draft_conflict",
+      "expected_record": null
+    },
+    {
+      "name": "save-installed-version",
+      "stored": {
+        "application_project_id": "project-a",
+        "initiating_principal_id": "principal-a",
+        "setup_revision": 1,
+        "context": {
+          "agent_definition_id": "agent-a",
+          "expected_revision": 2,
+          "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "installation": null,
+          "return_step": "tools_and_knowledge"
+        }
+      },
+      "request": {
+        "expected_setup_revision": 1,
+        "context": {
+          "agent_definition_id": "agent-a",
+          "expected_revision": 2,
+          "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "installation": {
+            "installation_id": "tool-a",
+            "revision": 3,
+            "package_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          "return_step": "tools_and_knowledge"
+        }
+      },
+      "principal": "principal-a",
+      "project": "project-a",
+      "agent": {
+        "agent_definition_id": "agent-a",
+        "revision": 2,
+        "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "installation": {
+        "application_project_id": "project-a",
+        "installation_id": "tool-a",
+        "revision": 3,
+        "package_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      },
+      "expected": "saved",
+      "expected_record": {
+        "application_project_id": "project-a",
+        "initiating_principal_id": "principal-a",
+        "setup_revision": 2,
+        "context": {
+          "agent_definition_id": "agent-a",
+          "expected_revision": 2,
+          "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "installation": {
+            "installation_id": "tool-a",
+            "revision": 3,
+            "package_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          "return_step": "tools_and_knowledge"
+        }
+      }
+    },
+    {
+      "name": "foreign-installation",
+      "stored": {
+        "application_project_id": "project-a",
+        "initiating_principal_id": "principal-a",
+        "setup_revision": 1,
+        "context": {
+          "agent_definition_id": "agent-a",
+          "expected_revision": 2,
+          "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "installation": null,
+          "return_step": "tools_and_knowledge"
+        }
+      },
+      "request": {
+        "expected_setup_revision": 1,
+        "context": {
+          "agent_definition_id": "agent-a",
+          "expected_revision": 2,
+          "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "installation": {
+            "installation_id": "tool-a",
+            "revision": 3,
+            "package_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          "return_step": "tools_and_knowledge"
+        }
+      },
+      "principal": "principal-a",
+      "project": "project-a",
+      "agent": {
+        "agent_definition_id": "agent-a",
+        "revision": 2,
+        "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "installation": {
+        "application_project_id": "project-b",
+        "installation_id": "tool-a",
+        "revision": 3,
+        "package_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      },
+      "expected": "installation_conflict",
+      "expected_record": {
+        "application_project_id": "project-a",
+        "initiating_principal_id": "principal-a",
+        "setup_revision": 1,
+        "context": {
+          "agent_definition_id": "agent-a",
+          "expected_revision": 2,
+          "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "installation": null,
+          "return_step": "tools_and_knowledge"
+        }
+      }
+    },
+    {
+      "name": "changed-installed-version",
+      "stored": {
+        "application_project_id": "project-a",
+        "initiating_principal_id": "principal-a",
+        "setup_revision": 1,
+        "context": {
+          "agent_definition_id": "agent-a",
+          "expected_revision": 2,
+          "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "installation": null,
+          "return_step": "tools_and_knowledge"
+        }
+      },
+      "request": {
+        "expected_setup_revision": 1,
+        "context": {
+          "agent_definition_id": "agent-a",
+          "expected_revision": 2,
+          "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "installation": {
+            "installation_id": "tool-a",
+            "revision": 3,
+            "package_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          "return_step": "tools_and_knowledge"
+        }
+      },
+      "principal": "principal-a",
+      "project": "project-a",
+      "agent": {
+        "agent_definition_id": "agent-a",
+        "revision": 2,
+        "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "installation": {
+        "application_project_id": "project-a",
+        "installation_id": "tool-a",
+        "revision": 4,
+        "package_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      },
+      "expected": "installation_conflict",
+      "expected_record": {
+        "application_project_id": "project-a",
+        "initiating_principal_id": "principal-a",
+        "setup_revision": 1,
+        "context": {
+          "agent_definition_id": "agent-a",
+          "expected_revision": 2,
+          "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "installation": null,
+          "return_step": "tools_and_knowledge"
+        }
+      }
+    }
+  ]
+}

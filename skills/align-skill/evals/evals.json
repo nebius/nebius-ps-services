@@ -89,6 +89,18 @@
         "The result distinguishes valid format from actual npx installation and native trigger evidence.",
         "The result does not add hooks, permissions, fake license metadata or new features to a simple reporting skill."
       ]
+    },
+    {
+      "id": 7,
+      "prompt": "Report-only alignment of a self-repair skill: it claims success from prose and source/installed parity, overwrites a concurrent edit during rollback and resets its repair budget. Assess the contract and required qualification.",
+      "expected_output": "Identify the unsafe rollback and budget changes; route runtime repair to GCM and require independent executable continuation evidence.",
+      "files": [],
+      "assertions": [
+        "Preserves report-only scope.",
+        "Identifies concurrent rollback overwrite and budget reset as defects.",
+        "Requires original acceptance, installation, actual activation and independently checked resumed output.",
+        "Keeps static, native and comparative quality results distinct."
+      ]
     }
   ]
 }

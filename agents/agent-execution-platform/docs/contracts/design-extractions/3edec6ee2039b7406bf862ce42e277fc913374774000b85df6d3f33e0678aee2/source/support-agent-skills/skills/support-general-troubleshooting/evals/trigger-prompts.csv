@@ -1,0 +1,7 @@
+id,should_trigger,prompt
+true-01,true,The service is slower but we do not know where time is spent.
+true-02,true,Investigate a training regression with competing storage and CPU explanations.
+true-03,true,The user blames networking but supplied evidence shows several possible waits.
+false-01,false,Analyze a localized TCP retransmission regression on a specified path.
+false-02,false,Optimize a demonstrated GEMM kernel bottleneck.
+false-03,false,Explain the documented storage API without diagnosing a failure.

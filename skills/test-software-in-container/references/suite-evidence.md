@@ -157,3 +157,12 @@ harness; the reporter is not a resource supervisor.
 - [systemd container interface](https://systemd.io/CONTAINER_INTERFACE)
 
 Verify version-sensitive runner/runtime behavior against these project sources.
+
+## Optional native harness mode
+
+For explicit `--harness codex|claude` source scenarios, follow
+[native harness scenarios](native-harness.md). The narrow native controller owns
+execution and cleanup; offline helpers still cannot execute profile commands.
+Separate API compatibility, real native task/skill/hook behavior and independent
+assertions. Missing evidence cannot pass, and managed hook fixtures do not prove
+personal hook trust or registration. The model remains external.

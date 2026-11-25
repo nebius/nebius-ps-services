@@ -1,0 +1,2532 @@
+{
+  "schema_version": 2,
+  "rule": "Packages are dependency ordered capability slices. conformance_obligations assigns exactly one first implementation/test owner to every acceptance ID; later packages inherit unfinished obligations. completion_checks are scoped, executable package exit criteria, not a claim that the complete referenced acceptance scenario passed. Bootstrap minimal platform/data/lifecycle dependencies when first needed. Never defer security to the end or enable an unqualified capability. Development phases 1-7 map to W-01-W-07; W-08 spans interim candidate milestone 8A and production qualification/launch 8B. Phase 0 is an operator-supplied Dev infrastructure prerequisite outside AEP design/implementation scope, not a package or installer stage. The operator supplies production infrastructure after 8A. Each phase retains scoped exit evidence and lessons, repairs affected contracts/implementation and reruns invalidated checks before the next phase starts. Early deployed slices use the declared application integration harness and real implemented components; full-baseline release/plan validators stay unchanged. Fixture setup is not product import, installation or activation evidence.",
+  "packages": [
+    {
+      "id": "W-01",
+      "outcome": "Platform, identity, contract and frontend foundations",
+      "components": [
+        "foundation",
+        "api",
+        "app-db",
+        "pooler",
+        "skills",
+        "observability",
+        "lifecycle-jobs",
+        "web"
+      ],
+      "depends_on": [],
+      "input_contracts": [
+        "schemas/domain.schema.json",
+        "protocols.json",
+        "interactions.json",
+        "data-model.json",
+        "openapi.json",
+        "behavior/observability.md",
+        "observability.json",
+        "packaging.json",
+        "schemas/packaging.schema.json",
+        "behavior/packaging-configuration-and-deployment.md",
+        "deployment.json",
+        "schemas/deployment-plan.schema.json",
+        "behavior/installation-and-upgrades.md",
+        "behavior/capability-registration-and-configuration.md",
+        "capabilities.json",
+        "schemas/capabilities.schema.json",
+        "behavior/public-web-research.md",
+        "human-access.json",
+        "behavior/human-access-and-federation.md",
+        "task-permissions.json",
+        "behavior/task-permissions-and-sandboxing.md",
+        "behavior/observability-nebius.md",
+        "behavior/agent-feature-roadmap.md",
+        "behavior/security-and-governance.md",
+        "behavior/information-boundaries.md",
+        "behavior/channels-and-public-api.md",
+        "behavior/qualification-and-delivery.md",
+        "tenancy.json",
+        "behavior/tenancy-and-projects.md",
+        "research/project-isolation-and-federation-2026-10-31.md",
+        "behavior/nebius-workload-identity.md",
+        "research/nebius-workload-identity-2026-11-01.md",
+        "behavior/model-provider-administration.md",
+        "behavior/agent-resource-management.md",
+        "distributed-execution.json",
+        "extensions.json",
+        "behavior/distributed-agent-runs.md",
+        "behavior/hosted-extensions.md",
+        "behavior/identity-and-access-management.md",
+        "research/iam-rbac-2026-11-07.md",
+        "behavior/platform-and-agents.md",
+        "agent-templates.json",
+        "research/aep-platform-2026-11-07.md",
+        "design-readiness.json",
+        "research/final-design-evidence-2026-11-08.md",
+        "reviews/final-design-review-2026-11-08.md",
+        "behavior/git-repositories-and-artifact-registries.md",
+        "native-integrations.json",
+        "research/git-and-registry-integrations-2026-11-09.md",
+        "behavior/web-ui.md",
+        "behavior/cloud-workspaces-and-automation.md",
+        "research/cloud-workspaces-2026-11-20.md",
+        "reviews/cloud-workspaces-design-2026-11-20.md",
+        "behavior/workspace-tools-and-sandboxes.md",
+        "research/workspace-tools-and-boundaries-2026-11-20.md",
+        "reviews/workspace-tools-and-boundaries-2026-11-20.md",
+        "behavior/prompt-prefix-caching.md",
+        "research/prompt-caching-2026-11-21.md",
+        "reviews/prompt-caching-2026-11-21.md",
+        "behavior/builtin-specialist-agents.md",
+        "research/builtin-specialist-agents-2026-11-21.md",
+        "reviews/builtin-specialist-agents-2026-11-21.md",
+        "research/agent-authoring-and-safeguards-2026-11-23.md",
+        "reviews/agent-authoring-alignment-2026-11-23.md"
+      ],
+      "done_when": "All scoped completion_checks pass with retained evidence for implemented components; inherited conformance_obligations remain open until their complete acceptance criteria pass. Satisfy the package prerequisites and preserve disabled/unqualified capabilities. Applicable instrumentation, bounded failure handling and security checks ship with this slice.",
+      "delivery": "not-started",
+      "conformance_obligations": [
+        "X-01",
+        "X-02",
+        "X-03",
+        "X-13",
+        "X-19",
+        "X-20",
+        "OBS-01",
+        "OBS-07",
+        "P-29",
+        "P-30",
+        "P-31",
+        "P-32",
+        "P-33",
+        "P-34",
+        "P-35",
+        "P-36",
+        "P-37",
+        "P-41",
+        "P-42",
+        "P-48",
+        "CAP-01",
+        "CAP-03",
+        "CAP-08",
+        "CAP-09",
+        "X-32",
+        "X-34",
+        "X-36",
+        "G-18",
+        "G-22",
+        "G-23",
+        "G-41",
+        "P-01",
+        "P-02",
+        "P-03",
+        "P-04",
+        "P-05",
+        "P-06",
+        "P-07",
+        "P-08",
+        "P-11",
+        "P-26",
+        "P-27",
+        "PW-01",
+        "M-19",
+        "IAM-01",
+        "IAM-02",
+        "IAM-03",
+        "IAM-04",
+        "IAM-05",
+        "IAM-06",
+        "IAM-07",
+        "IAM-08",
+        "IAM-09",
+        "IAM-10",
+        "IAM-12",
+        "TP-02",
+        "TP-03",
+        "TEN-01",
+        "TEN-02",
+        "OIDC-01",
+        "OIDC-02",
+        "WI-01",
+        "WI-08",
+        "RM-01",
+        "RM-07",
+        "EX-01",
+        "GRA-01",
+        "AEP-04",
+        "AEP-10",
+        "CW-01",
+        "CW-03",
+        "CW-04",
+        "CW-05",
+        "CW-15",
+        "WT-01",
+        "WT-03",
+        "WT-04",
+        "WT-06",
+        "WT-16",
+        "PC-01",
+        "SA-01",
+        "SA-03",
+        "ACR-01",
+        "ACR-02"
+      ],
+      "completion_checks": [
+        {
+          "id": "W-01-C1",
+          "acceptance_ids": [
+            "X-01",
+            "X-02",
+            "X-13",
+            "CAP-01",
+            "CAP-03",
+            "CAP-08",
+            "CAP-09"
+          ],
+          "required_evidence": "Executable identity, transaction/RLS, idempotency, strict schema and role-closure foundation tests. Use real PostgreSQL transactions for isolation/concurrency. Exercise implemented authentication, admission and admin-domain boundaries; unimplemented routes fail closed. This does not pass the complete later admin/task/API journeys. From a clean-checkout harness deployment, authenticate through the actual implemented API and independently verify a durable admitted/pending request; workflow completion is not claimed. Compile TenantBudgetPolicy with finite disjoint domain allocations and exact revision/digest binding. Freeze and verify readiness inputs I-01, I-02, I-04 before their declared boundaries; use the existing qualification gates and preserve not-run status until executed. Establish the web-ui.md frontend foundation: exact toolchain/dependency pins, generated OpenAPI client and runtime event validation, session/CSRF integration, scope-bound Query lifecycle, design tokens and a local test harness. Exercise malformed-event rejection and scope/logout cache clearing against the implemented API contracts. This foundation is not complete UI-01–UI-12 or Q-WEB-UI qualification."
+        },
+        {
+          "id": "W-01-C2",
+          "acceptance_ids": [
+            "P-29",
+            "P-33",
+            "P-34",
+            "P-41",
+            "P-42",
+            "P-48",
+            "OBS-01"
+          ],
+          "required_evidence": "Build the deterministic configuration compiler, read-only plan/ownership checks and signature verifier against complete pinned synthetic release inputs, retaining rejection of missing baseline workloads, altered bytes and foreign ownership. Separately, the declared nonproduction integration harness renders and invokes implemented foundation phase handlers with real built artifacts and complete fixture prerequisites. Observe their actual postconditions without manually pre-satisfying the transition being tested. Fixture metadata is not an incomplete product ReleaseManifest or compiled plan. Complete family/profile installation and configuration activation remain inherited release obligations."
+        },
+        {
+          "id": "W-01-C3",
+          "acceptance_ids": [
+            "X-32",
+            "X-34",
+            "X-36"
+          ],
+          "required_evidence": "Implement and test pure admission/state predicates for objective revision, model execution policy and initial desired-state CAS at their canonical owners. Record later integration dependencies explicitly: task replacement/provider dispatch/candidate end-to-end activation cannot be claimed from these tests."
+        },
+        {
+          "id": "W-01-C4",
+          "acceptance_ids": [
+            "PW-01"
+          ],
+          "required_evidence": "Executable schema/role/optional-capability admission checks using exact typed public-web policy; fixture validity alone does not qualify a live tool."
+        },
+        {
+          "id": "W-01-C5",
+          "acceptance_ids": [
+            "M-19"
+          ],
+          "required_evidence": "Execute the complete domain-memory acceptance obligations with declared independent runtime oracles. Static schema/fixture checks alone do not satisfy these obligations."
+        },
+        {
+          "id": "W-01-C6",
+          "acceptance_ids": [
+            "IAM-01",
+            "IAM-02",
+            "IAM-03",
+            "IAM-04",
+            "IAM-05",
+            "IAM-06",
+            "IAM-07",
+            "IAM-08",
+            "IAM-09",
+            "IAM-10",
+            "IAM-12"
+          ],
+          "required_evidence": "Exercise implemented bootstrap/local-MFA, tenant/JIT/group/role, OIDC/federation and identity-freshness handlers against real issuer/API/PostgreSQL boundaries, including concurrent administration and negative authorization. Use browser-driven authentication callbacks where needed. The complete React journey, installed-release ceremony, case-command/stream/download and task/effect/recovery clauses remain inherited obligations until their components exist. Unimplemented paths fail closed; these scoped results do not pass a complete IAM scenario. Include null-client callback reservation, typed credential ingress, immutable post-activation client identity and same-identity profile retesting."
+        },
+        {
+          "id": "W-01-C7",
+          "acceptance_ids": [
+            "TP-02",
+            "TP-03"
+          ],
+          "required_evidence": "Exercise API and permission-record binding/approval decisions with authenticated test principals; reject invalid input before downstream effects. This scoped admission proof does not claim runner, provider execution or cleanup qualification."
+        },
+        {
+          "id": "W-01-C8",
+          "acceptance_ids": [
+            "P-01",
+            "P-02",
+            "P-03",
+            "P-04",
+            "P-05",
+            "P-06"
+          ],
+          "required_evidence": "Exercise the shared boundary checker in local/public/private paths with synthetic positives and negatives, verify environment binding failures, mirror checksums and inventory coverage. Tooling proof does not complete runtime publication, compiler or deployment qualification."
+        },
+        {
+          "id": "W-01-C9",
+          "acceptance_ids": [
+            "TEN-01"
+          ],
+          "required_evidence": "Real non-owner PostgreSQL/RLS and pooled retries reject cross-tenant and cross-project reads/writes and missing context; composite FKs prevent cross-project links. Tenant governance cannot read content. Explicit project list/create and stored-owner ID routes agree. Retain actual runtime evidence; static synthetic checks do not pass this gate."
+        },
+        {
+          "id": "W-01-C10",
+          "acceptance_ids": [
+            "TEN-02"
+          ],
+          "required_evidence": "Project creation atomically records project, owned group, creator and separate administrator/User grants. Concurrent removals retain a usable administrator/recovery path. Project admin cannot edit tenant groups, role definitions or foreign assignments; pending users have no business access. Retain actual runtime evidence; static synthetic checks do not pass this gate. Project-only administrators can discover and assign an eligible awaiting-assignment user through the bounded candidate projection without tenant role/provider/email disclosure. Suspended project metadata/lifecycle remains available to authorized admins while content stays denied."
+        },
+        {
+          "id": "W-01-C11",
+          "acceptance_ids": [
+            "OIDC-01"
+          ],
+          "required_evidence": "Exercise public sanitized options and two active connections including shared issuer; swap tenant, connection, callback, state, client, purpose and browser, test replay, expired transaction, invalid signature/claims and account switching. No code exchange to the wrong endpoint and no session on ambiguity. Exact issuer/subject identity, no email linking or claim-derived grants. Include callback reservation before client registration, null-client rejection, missing email and same-email users across companies/connections. Retain actual runtime evidence; synthetic checks do not pass this gate."
+        },
+        {
+          "id": "W-01-C12",
+          "acceptance_ids": [
+            "OIDC-02"
+          ],
+          "required_evidence": "Exercise DNS rebinding at connect, private/link-local/reserved targets, endpoint redirects, oversized metadata/JWKS, unknown keys, disallowed algorithms and endpoint drift. Validate profile capabilities and exact digest; key rotation at approved endpoint works without trusting endpoint changes. Substitute path, port or query on the same approved host; exact pinned endpoint purpose/URL must still match. Qualify outbound client_assertion_algorithm independently from inbound ID-token algorithms; unsupported profile or private-endpoint IdP remains disabled. Retain actual runtime evidence; synthetic checks do not pass this gate."
+        },
+        {
+          "id": "W-01-C13",
+          "acceptance_ids": [
+            "WI-01",
+            "WI-08"
+          ],
+          "required_evidence": "Implement and independently qualify the assigned workload-identity slice under behavior/nebius-workload-identity.md. Synthetic checks alone do not satisfy these scenarios. Preserve disabled/unqualified profiles and all inherited authority fences."
+        },
+        {
+          "id": "W-01-C14",
+          "acceptance_ids": [
+            "RM-01",
+            "RM-07"
+          ],
+          "required_evidence": "Implement the assigned resource-safety slice in behavior/agent-resource-management.md with strict contracts, bounded controls and independent verification. Prove the scoped boundary through actual product execution; retain incomplete whole-platform criteria for Q-RESOURCE-SAFETY/W-08. A 100 MiB candidate must satisfy measured response-reserve bounds; synthetic checks and historical sizing are insufficient. Compile the typed deployment resource, agent-budget and distributed policy inputs without implicit defaults; reject duplicate profile IDs and contradictory child/queue limits."
+        },
+        {
+          "id": "W-01-C15",
+          "acceptance_ids": [
+            "EX-01"
+          ],
+          "required_evidence": "No cross-project artifact/credential reads, shadow/reorder/disable of tenant extensions; installation permission separate from content, credential and effect authority. Static fixtures are not runtime evidence."
+        },
+        {
+          "id": "W-01-C-GRA",
+          "acceptance_ids": [
+            "GRA-01"
+          ],
+          "required_evidence": "Implement and independently exercise the owned native Git/build/publication slice. Preserve blocked builder/provider profiles, protected customer bytes and current authority. Design/schema/preview evidence alone cannot satisfy live GRA acceptance."
+        },
+        {
+          "id": "W-01-C-AEP",
+          "acceptance_ids": [
+            "AEP-04",
+            "AEP-10"
+          ],
+          "required_evidence": "Implement platform agent/template/model-grant ownership and strict profile/revision validation at real API/database/compiler boundaries. Prove tenant model governance cannot read project content, explicit recipient/environment grants are required, and missing/duplicate/unknown profiles, template/output mismatch and invalid child bounds reject. This scoped foundation does not claim model dispatch, full agent activation, credential lifecycle or runtime snapshot immutability; those clauses are inherited by W-02/W-04/W-06."
+        },
+        {
+          "id": "W-01-C-CW",
+          "acceptance_ids": [
+            "CW-01",
+            "CW-03",
+            "CW-04",
+            "CW-05",
+            "CW-15"
+          ],
+          "required_evidence": "Materialize edition 1.37 strict domain/OpenAPI/permission contracts and negative fixtures before dependent implementation. Establish private CloudWorkspace, staged bounded upload, manifest/specification atomic head, object policy, retention and UI foundations through real API/database/artifact owners. Prove scoped CAS/denial clauses; later runtime, collaboration/export/deletion and complete user journeys remain inherited."
+        },
+        {
+          "id": "W-01-C-WT",
+          "acceptance_ids": [
+            "WT-01",
+            "WT-03",
+            "WT-04",
+            "WT-06",
+            "WT-16"
+          ],
+          "required_evidence": "Materialize strict agent-authoring/profile/reference and workspace selection/attachment/binding fields, proposed permission keys, API/idempotent start/setup contracts and negative fixtures. Prove scoped schema/object/CAS cases, not actual tools or user journeys."
+        },
+        {
+          "id": "W-01-C16",
+          "criterion": "Deliver the assigned prompt-caching contract slice through its existing owners.",
+          "acceptance_ids": [
+            "PC-01"
+          ],
+          "required_evidence": "Implemented scoped slice with current authority and exact profile/option bindings; retain inherited live obligations until full PC evidence passes."
+        },
+        {
+          "id": "W-01-C-SA",
+          "criterion": "Materialize core specialist templates and one canonical independent model-binding contract.",
+          "acceptance_ids": [
+            "SA-01",
+            "SA-03"
+          ],
+          "required_evidence": "Matched closed schemas/API/catalog/data/protocol/negative fixtures for templates, results, binding precedence and pending workspace prerequisites; no dual model-selection state or runtime claim."
+        },
+        {
+          "id": "W-01-C141",
+          "acceptance_ids": [
+            "ACR-01",
+            "ACR-02"
+          ],
+          "required_evidence": "Implement and test the edition 1.41 authoring/tool/model/workspace contracts at this package boundary. Static design predicates and synthetic browser checks are not runtime proof. Durable create/validate/activate subreceipts replay safely; no workspace, model call, tool execution or schedule is created. Nine versioned profiles map to five core templates; custom uses General. Profiles supply no credentials or authority; missing capabilities preserve draft blockers."
+        }
+      ]
+    },
+    {
+      "id": "W-02",
+      "outcome": "Durable Run admission, support intake, service effects/model gateway and external telemetry",
+      "components": [
+        "temporal-db",
+        "temporal",
+        "temporal-bootstrap",
+        "workers",
+        "relay",
+        "controller",
+        "api",
+        "effects",
+        "lifecycle-jobs",
+        "foundation"
+      ],
+      "depends_on": [
+        "W-01"
+      ],
+      "input_contracts": [
+        "schemas/domain.schema.json",
+        "protocols.json",
+        "interactions.json",
+        "data-model.json",
+        "openapi.json",
+        "behavior/observability.md",
+        "observability.json",
+        "packaging.json",
+        "schemas/packaging.schema.json",
+        "behavior/packaging-configuration-and-deployment.md",
+        "deployment.json",
+        "schemas/deployment-plan.schema.json",
+        "behavior/installation-and-upgrades.md",
+        "behavior/public-web-research.md",
+        "behavior/administration-and-connections.md",
+        "human-access.json",
+        "behavior/human-access-and-federation.md",
+        "behavior/observability-nebius.md",
+        "behavior/agent-feature-roadmap.md",
+        "behavior/workflows-and-effects.md",
+        "behavior/channels-and-public-api.md",
+        "behavior/integrations-and-credentials.md",
+        "tenancy.json",
+        "behavior/tenancy-and-projects.md",
+        "research/project-isolation-and-federation-2026-10-31.md",
+        "behavior/model-provider-administration.md",
+        "behavior/agent-resource-management.md",
+        "distributed-execution.json",
+        "extensions.json",
+        "behavior/distributed-agent-runs.md",
+        "behavior/hosted-extensions.md",
+        "behavior/identity-and-access-management.md",
+        "research/iam-rbac-2026-11-07.md",
+        "behavior/platform-and-agents.md",
+        "agent-templates.json",
+        "research/aep-platform-2026-11-07.md",
+        "design-readiness.json",
+        "research/final-design-evidence-2026-11-08.md",
+        "reviews/final-design-review-2026-11-08.md",
+        "behavior/git-repositories-and-artifact-registries.md",
+        "behavior/web-ui.md",
+        "behavior/cloud-workspaces-and-automation.md",
+        "research/cloud-workspaces-2026-11-20.md",
+        "reviews/cloud-workspaces-design-2026-11-20.md",
+        "behavior/workspace-tools-and-sandboxes.md",
+        "research/workspace-tools-and-boundaries-2026-11-20.md",
+        "reviews/workspace-tools-and-boundaries-2026-11-20.md",
+        "behavior/prompt-prefix-caching.md",
+        "research/prompt-caching-2026-11-21.md",
+        "reviews/prompt-caching-2026-11-21.md",
+        "behavior/builtin-specialist-agents.md",
+        "research/builtin-specialist-agents-2026-11-21.md",
+        "reviews/builtin-specialist-agents-2026-11-21.md",
+        "research/agent-authoring-and-safeguards-2026-11-23.md",
+        "reviews/agent-authoring-alignment-2026-11-23.md"
+      ],
+      "done_when": "All scoped completion_checks pass with retained evidence for implemented components; inherited conformance_obligations remain open until their complete acceptance criteria pass. Satisfy the package prerequisites and preserve disabled/unqualified capabilities. Applicable instrumentation, bounded failure handling and security checks ship with this slice. Native resource commands and build/publication progress use the existing durable workflow/effects owners and bounded observability, without a second approval ledger.",
+      "delivery": "not-started",
+      "conformance_obligations": [
+        "T-01",
+        "T-04",
+        "T-14",
+        "X-06",
+        "X-17",
+        "OBS-02",
+        "OBS-08",
+        "OBS-09",
+        "X-26",
+        "X-27",
+        "X-28",
+        "P-38",
+        "P-43",
+        "P-44",
+        "P-46",
+        "X-30",
+        "X-31",
+        "X-33",
+        "G-08",
+        "G-09",
+        "G-10",
+        "G-11",
+        "G-12",
+        "G-13",
+        "G-14",
+        "G-15",
+        "G-16",
+        "G-58",
+        "T-02",
+        "T-03",
+        "T-11",
+        "T-12",
+        "T-15",
+        "T-16",
+        "T-18",
+        "T-19",
+        "T-20",
+        "T-21",
+        "T-22",
+        "T-25",
+        "M-11",
+        "M-12",
+        "M-13",
+        "M-14",
+        "P-16",
+        "P-17",
+        "X-04",
+        "PW-02",
+        "PW-03",
+        "PW-04",
+        "PW-07",
+        "PW-09",
+        "ADM-02",
+        "ADM-03",
+        "ADM-04",
+        "ADM-06",
+        "ADM-08",
+        "ADM-09",
+        "ADM-10",
+        "ADM-11",
+        "ADM-12",
+        "ADM-13",
+        "ADM-14",
+        "ADM-15",
+        "ADM-22",
+        "ADM-25",
+        "ADM-26",
+        "IAM-11",
+        "IAM-19",
+        "X-39",
+        "TEN-03",
+        "TEN-04",
+        "RM-03",
+        "RM-08",
+        "DW-01",
+        "AEP-02",
+        "AEP-03",
+        "AEP-05",
+        "CW-08",
+        "CW-09",
+        "CW-10",
+        "WT-02",
+        "WT-05",
+        "WT-10",
+        "WT-13",
+        "PC-02",
+        "PC-03",
+        "SA-02",
+        "SA-05",
+        "ACR-06",
+        "ACR-07",
+        "ACR-08",
+        "ACR-11"
+      ],
+      "completion_checks": [
+        {
+          "id": "W-02-C1",
+          "acceptance_ids": [
+            "T-01",
+            "T-04",
+            "T-14",
+            "X-17",
+            "X-26",
+            "X-39"
+          ],
+          "required_evidence": "Run the first actual slice: authenticated Web and signed Slack intake, durable ordered commands/outbox, pinned Temporal worker, receipt/status/event delivery and cancellation of admitted service work. Inject lost replies, duplicates and Temporal outage; reconcile exact durable outcomes. Task result/child transitions remain unqualified until W-04. Declare harness-owned configuration/identity prerequisites, exact implemented components and unavailable paths before the trial; keep setup separate from product-owned transitions and independent postconditions. Exercise sealed-generation reopening, concurrent admission, lost response/start and delayed Jira final updates with actual service boundaries. Full agent-result/containment obligations remain inherited until W-04/W-06. Import fenced domain allocations; preserve project-count slots and unresolved namespace reservations. Implement authoritative Run conversation/input receipt storage, per-Run snapshot/event/reset and current-authority projections through existing transactions/outbox. Independently test duplicate/lost input acknowledgments, retained receipt lookup, event ordering/reset and revoked/cross-project reads. An accepted input is not applied until W-04 observes the runtime transition; unavailable task/action/resource routes fail closed."
+        },
+        {
+          "id": "W-02-C2",
+          "acceptance_ids": [
+            "X-27",
+            "X-28",
+            "X-30",
+            "X-33"
+          ],
+          "required_evidence": "Implement the shared model gateway service-operation route and the effects component service-operation subset: immutable Jira/notification operations, finite reservations, dispatch and evidence-only reconciliation. Exercise a synthetic external service that commits then loses its reply. No fake task authority; preserve unknown-use reservations. Agent-forgery, child-budget and full task-cancellation trials remain later obligations."
+        },
+        {
+          "id": "W-02-C3",
+          "acceptance_ids": [
+            "P-38",
+            "P-43",
+            "P-44",
+            "P-46",
+            "OBS-02",
+            "OBS-08"
+          ],
+          "required_evidence": "Qualify the exact Temporal authorization/RPC boundary before worker access. Install and interrupt the slice’s actual schema/bootstrap/worker phases; test a supported retained-worker edge. Independently query one API-to-workflow-to-service-effect metric/log/trace/dashboard/alert path, including remote telemetry outage and bounded degradation. All-release and ephemeral-task tests remain open. Execute these implemented handlers through the declared integration harness; their scoped evidence does not claim complete-release installation or activation. Use the selected Nebius exporter/backend registry, including distinct product/provider metric sources. Preserve missing trace-retention, IAM and custody gates as not-run."
+        },
+        {
+          "id": "W-02-C4",
+          "acceptance_ids": [
+            "PW-02",
+            "PW-03",
+            "PW-04",
+            "PW-07",
+            "PW-09"
+          ],
+          "required_evidence": "Implement trusted gateway registration, selected service-key/OAuth credential mediation, disclosure gate, passive read reservations and partial-result handling. Use controlled adapter failure tests; upstream endpoint/privacy/billing qualification remains conditional and open."
+        },
+        {
+          "id": "W-02-C5",
+          "acceptance_ids": [
+            "ADM-02",
+            "ADM-03",
+            "ADM-04",
+            "ADM-06",
+            "ADM-08",
+            "ADM-09",
+            "ADM-10",
+            "ADM-11",
+            "ADM-12",
+            "ADM-13",
+            "ADM-14",
+            "ADM-15",
+            "ADM-22",
+            "ADM-25",
+            "ADM-26"
+          ],
+          "required_evidence": "Implement deterministic availability and connection primitives first: anonymous docs, Tavily API key, then qualified browser OAuth. Run scoped actual gateway/API/Secret/issuer trials for the listed obligations, including concurrency/crash and denial cases. Fixture-backed provider trials do not prove live vendor permission/refresh semantics; retain those qualification gaps."
+        },
+        {
+          "id": "W-02-C6",
+          "acceptance_ids": [
+            "IAM-11",
+            "IAM-19"
+          ],
+          "required_evidence": "Execute owned human-access runtime trials with actual issuer, API, RLS and relevant workflow/recovery/browser boundaries. Synthetic schemas/predicates/preview remain insufficient."
+        },
+        {
+          "id": "W-02-C7",
+          "acceptance_ids": [
+            "TEN-03"
+          ],
+          "required_evidence": "Duplicate/lost replies create one project and namespace; retries never reseed revoked bootstrap. Namespace name/UID/ownership collisions, forged labels, drift, quota failure and upgrades fail readiness. Suspension/revocation fences late activation; enable requires fresh readiness and never resumes tasks. Retain actual runtime evidence; static synthetic checks do not pass this gate. Suspension returns a schema-valid matching lifecycle receipt only after the durable fence; suspension cannot activate."
+        },
+        {
+          "id": "W-02-C8",
+          "acceptance_ids": [
+            "TEN-04"
+          ],
+          "required_evidence": "Tenant-bound Slack channels select approved projects; DM requires authenticated project choice; case threads keep stored owner. Global/tenant/project/task limits all apply. Multiple projects cannot multiply tenant allowance; unresolved reservations remain held. Retain actual runtime evidence; static synthetic checks do not pass this gate. New DM pending selection binds exact linked user/installation/subject/event/message; reject forwarded handles, wrong current browser project, expiration, conflicting choices and replay. Selection consumption and one normalized admission/outbox commit atomically."
+        },
+        {
+          "id": "W-02-C9",
+          "acceptance_ids": [
+            "RM-03",
+            "RM-08"
+          ],
+          "required_evidence": "Implement the assigned resource-safety slice in behavior/agent-resource-management.md with strict contracts, bounded controls and independent verification. Prove the scoped boundary through actual product execution; retain incomplete whole-platform criteria for Q-RESOURCE-SAFETY/W-08. A 100 MiB candidate must satisfy measured response-reserve bounds; synthetic checks and historical sizing are insufficient."
+        },
+        {
+          "id": "W-02-C10",
+          "acceptance_ids": [
+            "DW-01"
+          ],
+          "required_evidence": "Implement durable task ownership/admission and dispatch/result fencing predicates with real concurrent transactions and controlled command/result inputs. Admit immutable policy digests and enforce finite lifetime graph/queue bounds under concurrent admission and replanning, stricter current policy and unchanged aggregate accounting. No actual task execution or runtime reconstruction is claimed here: W-04 must observe those transitions and W-06 must exercise controlled task effects. Keep full DW-01 acceptance open until all execution, stale-result and uncertain-effect clauses pass; static fixtures alone cannot satisfy this scoped exit."
+        },
+        {
+          "id": "W-02-C-AEP",
+          "acceptance_ids": [
+            "AEP-02",
+            "AEP-03",
+            "AEP-05",
+            "AEP-04",
+            "AEP-10"
+          ],
+          "required_evidence": "Admit immutable configured-agent revisions and case-free Runs with no Jira, Slack or support bundle. Separately admit support intake with its exact linked Run/template/source bindings. Use real transactions to prove Run > agent > project selection, explicit denied/unavailable rejection, connection grants, policy digests and conserved budgets; defaults/restarts never mutate admitted selections or reset held/uncertain use. Observe scoped service-model gateway enforcement. Runtime dispatch, support outcome verification/closure and complete credential/agent lifecycle remain inherited by W-04/W-06; admission cannot pass complete AEP-01/AEP-02."
+        },
+        {
+          "id": "W-02-C-CW",
+          "acceptance_ids": [
+            "CW-05",
+            "CW-08",
+            "CW-09",
+            "CW-10"
+          ],
+          "required_evidence": "Materialize Run/TaskLaunch workspace/specification/environment/work-authorization bindings and server-derived automation occurrence origin. Implement finite offline grant eligibility, transactional schedule intent/outbox, duplicate-slot protection and budget accounting. Freeze I-17 before unattended dispatch; schedule readiness is distinct from activation acceptance. Full identity/provider/runtime/browser proof remains inherited."
+        },
+        {
+          "id": "W-02-C-WT",
+          "acceptance_ids": [
+            "WT-01",
+            "WT-02",
+            "WT-04",
+            "WT-05",
+            "WT-10",
+            "WT-13"
+          ],
+          "required_evidence": "Implement durable start/setup subreceipts, automatic fresh-workspace seeding, current-principal eligibility, immutable per-objective/task binding, denial/adoption/outbox and recovery transactions. Preserve current agent/model/resource/budget pins and all offline-grant gates."
+        },
+        {
+          "id": "W-02-C11",
+          "criterion": "Deliver the assigned prompt-caching contract slice through its existing owners.",
+          "acceptance_ids": [
+            "PC-02",
+            "PC-03"
+          ],
+          "required_evidence": "Implemented scoped slice with current authority and exact profile/option bindings; retain inherited live obligations until full PC evidence passes."
+        },
+        {
+          "id": "W-02-C-SA",
+          "criterion": "Deliver provider-led defaults and narrowed helper admission.",
+          "acceptance_ids": [
+            "SA-02",
+            "SA-05"
+          ],
+          "required_evidence": "Actual scoped setup/default/selection/grant/attachment transactions and receipt replay; no configuration-based authority expansion or silent fallback."
+        },
+        {
+          "id": "W-02-C141",
+          "acceptance_ids": [
+            "ACR-06",
+            "ACR-07",
+            "ACR-08",
+            "ACR-11"
+          ],
+          "required_evidence": "Implement and test the edition 1.41 authoring/tool/model/workspace contracts at this package boundary. Static design predicates and synthetic browser checks are not runtime proof. Install/connect using existing project owners, resume exact saved draft, preview component/operation/target/account scope, and select explicitly. Installation succeeds plus CAS failure leaves installed-not-selected; never uninstall shared packages as compensation. Skill requests, packaged MCP, remote discovery and six Hook events use existing qualification and isolation boundaries. Unsupported required components block the package. Job files never auto-install tools. One scoped start receipt creates or reuses one authorized workspace/attachment; uploads scan before use; CAS manifests and accepted specification are checked before implementation admission. Replays do not duplicate Runs. Project-visible definition does not disclose private files, source content, credentials, personal bindings or transcripts. Copies require current source entitlement and fresh personal consent."
+        }
+      ]
+    },
+    {
+      "id": "W-03",
+      "outcome": "Knowledge and temporal SQL graph",
+      "components": [
+        "knowledge",
+        "ingestion",
+        "graph"
+      ],
+      "depends_on": [
+        "W-02"
+      ],
+      "input_contracts": [
+        "schemas/domain.schema.json",
+        "protocols.json",
+        "interactions.json",
+        "data-model.json",
+        "openapi.json",
+        "behavior/observability.md",
+        "observability.json",
+        "packaging.json",
+        "schemas/packaging.schema.json",
+        "behavior/packaging-configuration-and-deployment.md",
+        "deployment.json",
+        "schemas/deployment-plan.schema.json",
+        "behavior/installation-and-upgrades.md",
+        "behavior/agent-feature-roadmap.md",
+        "behavior/knowledge-retrieval-and-memory.md",
+        "behavior/integrations-and-credentials.md",
+        "tenancy.json",
+        "behavior/tenancy-and-projects.md",
+        "research/project-isolation-and-federation-2026-10-31.md",
+        "behavior/agent-resource-management.md",
+        "distributed-execution.json",
+        "extensions.json",
+        "behavior/distributed-agent-runs.md",
+        "behavior/hosted-extensions.md",
+        "design-readiness.json",
+        "research/final-design-evidence-2026-11-08.md",
+        "reviews/final-design-review-2026-11-08.md",
+        "behavior/git-repositories-and-artifact-registries.md",
+        "behavior/cloud-workspaces-and-automation.md",
+        "research/cloud-workspaces-2026-11-20.md",
+        "reviews/cloud-workspaces-design-2026-11-20.md",
+        "behavior/workspace-tools-and-sandboxes.md",
+        "research/workspace-tools-and-boundaries-2026-11-20.md",
+        "reviews/workspace-tools-and-boundaries-2026-11-20.md",
+        "behavior/builtin-specialist-agents.md",
+        "research/builtin-specialist-agents-2026-11-21.md",
+        "reviews/builtin-specialist-agents-2026-11-21.md"
+      ],
+      "done_when": "All scoped completion_checks pass with retained evidence for implemented components; inherited conformance_obligations remain open until their complete acceptance criteria pass. Satisfy the package prerequisites and preserve disabled/unqualified capabilities. Applicable instrumentation, bounded failure handling and security checks ship with this slice. Repository and protected build artifacts retain project source entitlements and publication lineage; native registration grants no retrieval or indexing authority.",
+      "delivery": "not-started",
+      "conformance_obligations": [
+        "G-25",
+        "G-26",
+        "X-07",
+        "G-27",
+        "G-29",
+        "G-30",
+        "G-31",
+        "G-32",
+        "G-33",
+        "G-34",
+        "G-35",
+        "G-36",
+        "G-38",
+        "G-39",
+        "G-40",
+        "G-42",
+        "G-43",
+        "G-44",
+        "G-45",
+        "G-46",
+        "G-47",
+        "G-48",
+        "G-49",
+        "T-17",
+        "M-08",
+        "M-09",
+        "TEN-05",
+        "CW-13",
+        "WT-11",
+        "SA-10"
+      ],
+      "completion_checks": [
+        {
+          "id": "W-03-C1",
+          "acceptance_ids": [
+            "G-25",
+            "G-26",
+            "G-27",
+            "G-39",
+            "G-40",
+            "M-08",
+            "M-09"
+          ],
+          "required_evidence": "Exercise real source capture, child ACLs, exact/lexical/vector retrieval and typed SQL graph traversal on a versioned synthetic corpus. Compare eligible ANN results with exact search, test selective ACL cohorts and bounded graph reference traversal, and record declared workload/latency/recall/database-work thresholds. Freeze and verify readiness inputs I-08 before their declared boundaries; use the existing qualification gates and preserve not-run status until executed."
+        },
+        {
+          "id": "W-03-C2",
+          "acceptance_ids": [
+            "G-29",
+            "G-30",
+            "G-31",
+            "G-42",
+            "G-45",
+            "G-46",
+            "X-07",
+            "X-27"
+          ],
+          "required_evidence": "Prove publication, deletion, freshness and journal/cut invariants with real transactions and controlled extraction/embedding service calls. Simulate revoked inputs at the knowledge boundary without claiming the later in-flight model step or generated-answer publication test. Keep the uncached baseline as the authoritative performance comparison."
+        },
+        {
+          "id": "W-03-C3",
+          "acceptance_ids": [
+            "TEN-05"
+          ],
+          "required_evidence": "Under equal authorization fixtures, reject cross-project corpus/vector/lexical/graph candidates and derived references before traversal and publication; domain publication cuts retain independent tenant/domain clocks. Retain actual runtime evidence; static synthetic checks do not pass this gate. SourceProfile/connection/identity owner closure is checked before acquisition and async publication. Same external object in two projects has independent graph and deletion lifecycle; foreign seeds are denied even with upstream ACL."
+        },
+        {
+          "id": "W-03-C-CW",
+          "acceptance_ids": [
+            "CW-04",
+            "CW-13"
+          ],
+          "required_evidence": "Implement bounded authorized extraction/retrieval with source manifests, omissions, hostile-input isolation and complete derivation lineage for planning and resume. Do not enable model-generated summaries or treat skills/documents as authority. Carry user journey and memory clauses into W-05/W-06/W-08."
+        },
+        {
+          "id": "W-03-C-WT",
+          "acceptance_ids": [
+            "WT-06",
+            "WT-11"
+          ],
+          "required_evidence": "Prove selected reference/file and tool-output lineage, private workspace boundaries and per-user entitlements through actual knowledge/artifact owners; untrusted metadata/settings cannot become authority."
+        },
+        {
+          "id": "W-03-C-SA",
+          "criterion": "Deliver bounded specialist evidence handoff.",
+          "acceptance_ids": [
+            "SA-10"
+          ],
+          "required_evidence": "Actual source/destination entitlement and lineage checks, hostile input and cross-workspace/revocation denial; no whole-transcript or credential forwarding."
+        }
+      ]
+    },
+    {
+      "id": "W-04",
+      "outcome": "Isolated hosted agents, read-only diagnostics, extensions and qualified native builds",
+      "components": [
+        "controller",
+        "runner",
+        "mcp",
+        "github-mcp",
+        "sites",
+        "foundation",
+        "sandbox"
+      ],
+      "depends_on": [
+        "W-03"
+      ],
+      "input_contracts": [
+        "schemas/domain.schema.json",
+        "protocols.json",
+        "interactions.json",
+        "data-model.json",
+        "openapi.json",
+        "behavior/troubleshooting-method.md",
+        "../support-agent-skills/catalog.json",
+        "behavior/observability.md",
+        "observability.json",
+        "packaging.json",
+        "schemas/packaging.schema.json",
+        "behavior/packaging-configuration-and-deployment.md",
+        "deployment.json",
+        "schemas/deployment-plan.schema.json",
+        "behavior/installation-and-upgrades.md",
+        "behavior/capability-registration-and-configuration.md",
+        "capabilities.json",
+        "schemas/capabilities.schema.json",
+        "behavior/public-web-research.md",
+        "behavior/administration-and-connections.md",
+        "context-policy.json",
+        "behavior/agent-execution-and-skills.md",
+        "research/agent-features-sdk-2026-10-28.md",
+        "human-access.json",
+        "behavior/human-access-and-federation.md",
+        "task-permissions.json",
+        "behavior/task-permissions-and-sandboxing.md",
+        "fixtures/runtime.json",
+        "behavior/sdk-runtime-integration.md",
+        "research/openai-agents-sdk-2026-10-28.md",
+        "behavior/agent-feature-roadmap.md",
+        "behavior/integrations-and-credentials.md",
+        "tenancy.json",
+        "behavior/tenancy-and-projects.md",
+        "research/project-isolation-and-federation-2026-10-31.md",
+        "behavior/nebius-workload-identity.md",
+        "research/nebius-workload-identity-2026-11-01.md",
+        "behavior/model-provider-administration.md",
+        "behavior/agent-resource-management.md",
+        "distributed-execution.json",
+        "extensions.json",
+        "behavior/distributed-agent-runs.md",
+        "behavior/hosted-extensions.md",
+        "behavior/platform-and-agents.md",
+        "agent-templates.json",
+        "research/aep-platform-2026-11-07.md",
+        "design-readiness.json",
+        "research/final-design-evidence-2026-11-08.md",
+        "reviews/final-design-review-2026-11-08.md",
+        "behavior/git-repositories-and-artifact-registries.md",
+        "native-integrations.json",
+        "research/git-and-registry-integrations-2026-11-09.md",
+        "behavior/web-ui.md",
+        "behavior/cloud-workspaces-and-automation.md",
+        "research/cloud-workspaces-2026-11-20.md",
+        "reviews/cloud-workspaces-design-2026-11-20.md",
+        "behavior/workspace-tools-and-sandboxes.md",
+        "research/workspace-tools-and-boundaries-2026-11-20.md",
+        "reviews/workspace-tools-and-boundaries-2026-11-20.md",
+        "behavior/prompt-prefix-caching.md",
+        "research/prompt-caching-2026-11-21.md",
+        "reviews/prompt-caching-2026-11-21.md",
+        "behavior/builtin-specialist-agents.md",
+        "research/builtin-specialist-agents-2026-11-21.md",
+        "reviews/builtin-specialist-agents-2026-11-21.md",
+        "research/agent-authoring-and-safeguards-2026-11-23.md",
+        "reviews/agent-authoring-alignment-2026-11-23.md"
+      ],
+      "done_when": "All scoped completion_checks pass with retained evidence for implemented components; inherited conformance_obligations remain open until their complete acceptance criteria pass. Satisfy the package prerequisites and preserve disabled/unqualified capabilities. Applicable instrumentation, bounded failure handling and security checks ship with this slice.",
+      "delivery": "not-started",
+      "conformance_obligations": [
+        "A-01",
+        "A-04",
+        "A-07",
+        "M-01",
+        "X-05",
+        "DG-01",
+        "DG-02",
+        "DG-03",
+        "DG-04",
+        "DG-05",
+        "DG-06",
+        "DG-07",
+        "DG-08",
+        "DG-09",
+        "DG-10",
+        "DG-11",
+        "DG-13",
+        "DG-16",
+        "DG-17",
+        "DG-18",
+        "X-25",
+        "CAP-02",
+        "CAP-04",
+        "CAP-05",
+        "CAP-06",
+        "CAP-07",
+        "CAP-13",
+        "X-35",
+        "G-17",
+        "G-21",
+        "G-28",
+        "G-51",
+        "G-53",
+        "G-54",
+        "G-55",
+        "T-05",
+        "T-06",
+        "T-07",
+        "M-02",
+        "M-03",
+        "M-04",
+        "M-05",
+        "M-06",
+        "M-07",
+        "M-10",
+        "M-15",
+        "M-16",
+        "M-17",
+        "M-18",
+        "A-02",
+        "A-03",
+        "A-05",
+        "A-06",
+        "A-08",
+        "A-09",
+        "A-10",
+        "A-11",
+        "A-12",
+        "A-13",
+        "A-14",
+        "A-15",
+        "A-16",
+        "A-17",
+        "A-18",
+        "A-19",
+        "A-20",
+        "A-22",
+        "P-12",
+        "P-28",
+        "PW-05",
+        "PW-06",
+        "PW-08",
+        "ADM-01",
+        "ADM-07",
+        "ADM-16",
+        "ADM-20",
+        "CTX-01",
+        "CTX-02",
+        "CTX-03",
+        "CTX-04",
+        "CTX-05",
+        "CTX-06",
+        "CTX-07",
+        "CTX-08",
+        "CTX-09",
+        "IAM-13",
+        "IAM-14",
+        "IAM-15",
+        "TP-04",
+        "TP-06",
+        "TP-14",
+        "TP-01",
+        "AR-01",
+        "AR-02",
+        "AR-03",
+        "AR-04",
+        "AR-05",
+        "AR-06",
+        "AR-08",
+        "AR-09",
+        "AR-10",
+        "TEN-06",
+        "HIST-01",
+        "HIST-02",
+        "HIST-03",
+        "WI-05",
+        "RM-02",
+        "RM-04",
+        "RM-09",
+        "RM-10",
+        "RM-11",
+        "DW-02",
+        "EX-03",
+        "RM-05",
+        "RM-06",
+        "GRA-02",
+        "GRA-03",
+        "GRA-04",
+        "GRA-05",
+        "GRA-06",
+        "GRA-07",
+        "AEP-01",
+        "AEP-06",
+        "AEP-07",
+        "AEP-08",
+        "AEP-09",
+        "CW-02",
+        "CW-06",
+        "CW-07",
+        "CW-14",
+        "WT-07",
+        "WT-08",
+        "WT-09",
+        "WT-12",
+        "PC-05",
+        "PC-06",
+        "PC-07",
+        "PC-08",
+        "PC-09",
+        "PC-10",
+        "SA-04",
+        "SA-06",
+        "SA-07",
+        "SA-08",
+        "SA-09",
+        "ACR-03",
+        "ACR-04",
+        "ACR-05",
+        "ACR-09",
+        "ACR-10"
+      ],
+      "completion_checks": [
+        {
+          "id": "W-04-C1",
+          "acceptance_ids": [
+            "A-01",
+            "A-04",
+            "A-07",
+            "X-03",
+            "X-05",
+            "X-34",
+            "X-35",
+            "CAP-02",
+            "CAP-04",
+            "CAP-05",
+            "CAP-06",
+            "CAP-07"
+          ],
+          "required_evidence": "Use the pinned SDK/runtime capability map and approved non-production target to prove actual start/observe/interrupt/checkpoint/checkpoint reconstruction/close, signed instruction/tool closure, task-bound gateway policy and scoped integration denial. Run both ordinary knowledge and diagnostic tasks with exact results. Resolve contract-affecting feasibility failures before dependent implementation; full production conformance remains a separate enablement gate. Freeze and verify readiness inputs I-05 before their declared boundaries; use the existing qualification gates and preserve not-run status until executed. I-03 containment qualification must precede any C-33 or executable-extension test; complete W-04-C18 before W-04-C17."
+        },
+        {
+          "id": "W-04-C2",
+          "acceptance_ids": [
+            "T-05",
+            "T-06",
+            "T-07",
+            "X-26",
+            "X-28",
+            "X-30",
+            "X-32",
+            "OBS-07",
+            "OBS-09",
+            "DW-01"
+          ],
+          "required_evidence": "Exercise pod allocation/replacement, stale epochs, child/result binding, service-identity forgery denial, steering and cancellation using real isolated tasks plus independent ledger/effect observations. Demonstrate bounded cleanup and task telemetry privacy. Effectful remediation and whole-deployment restore clauses remain obligations for W-06/W-08. Close the inherited DW-01 execution clauses using actual dedicated runtime Pods and independent authoritative outcomes; keep effectful clauses inherited by W-06. Observe accepted Run input applying exactly once at its declared safe boundary, messages/results entering the retained conversation, scoped event/snapshot/reset consistency and reload/reconnect reconciliation. A recorded receipt or synthetic stream is insufficient."
+        },
+        {
+          "id": "W-04-C3",
+          "acceptance_ids": [
+            "DG-01",
+            "DG-02",
+            "DG-03",
+            "DG-04",
+            "DG-05",
+            "DG-06",
+            "DG-08",
+            "DG-09",
+            "DG-10",
+            "DG-11",
+            "DG-16",
+            "DG-17",
+            "DG-18"
+          ],
+          "required_evidence": "Run representative read-only diagnostic/knowledge evaluations with frozen criteria, realistic ambiguous/misleading inputs and measurement validity. Compare a single investigator to permitted application-managed children. All children use the single application-managed path."
+        },
+        {
+          "id": "W-04-C4",
+          "acceptance_ids": [
+            "PW-05",
+            "PW-06",
+            "PW-08"
+          ],
+          "required_evidence": "Deliver Search/Extract end-to-end first, then Map/Crawl with exact deployed source controls and evidence provenance through the existing knowledge role. Keep Research disabled until W-06 action semantics and separate qualification pass."
+        },
+        {
+          "id": "W-04-C5",
+          "acceptance_ids": [
+            "ADM-01",
+            "ADM-07",
+            "ADM-16",
+            "ADM-20"
+          ],
+          "required_evidence": "Implement complete inventory and quarantine intake API/domain behavior with disabled and unadmitted entries visible to authorized callers. Independently compare source inventory to API projections, exercise inert candidate rejection and actual task/Skill dependency and shared-principal requester fences. Full React inventory/onboarding/review journeys remain W-06 obligations. Local contract predicates alone are insufficient."
+        },
+        {
+          "id": "W-04-C6",
+          "acceptance_ids": [
+            "CTX-01",
+            "CTX-02",
+            "CTX-03",
+            "CTX-04",
+            "CTX-05",
+            "CTX-06",
+            "CTX-07",
+            "CTX-08",
+            "CTX-09"
+          ],
+          "required_evidence": "Deliver typed continuity, then bounded artifact retrieval, required skill, and mandatory deterministic context compiler stages with model summaries/SDK compaction disabled; retain independent paired trials and failure/authorization/compaction evidence for exact release. Static fixtures do not satisfy runtime gates."
+        },
+        {
+          "id": "W-04-C7",
+          "acceptance_ids": [
+            "IAM-13",
+            "IAM-14",
+            "IAM-15"
+          ],
+          "required_evidence": "Execute owned human-access runtime trials with actual issuer, API, RLS and relevant workflow/recovery/browser boundaries. Synthetic schemas/predicates/preview remain insufficient."
+        },
+        {
+          "id": "W-04-C8",
+          "acceptance_ids": [
+            "TP-04",
+            "TP-06",
+            "TP-14",
+            "TP-01"
+          ],
+          "required_evidence": "Exercise the real control-only runner facade, task-scoped reads, approval reuse and containment. Keep production write and provider-cleanup qualification pending W-06/W-08."
+        },
+        {
+          "id": "W-04-C9",
+          "acceptance_ids": [
+            "AR-01",
+            "AR-02",
+            "AR-03",
+            "AR-04",
+            "AR-05",
+            "AR-06",
+            "AR-08",
+            "AR-09",
+            "AR-10"
+          ],
+          "required_evidence": "Protocol fixtures then exact native provider profiles, selected SDK Model-wrapper, interruption and upgrade qualification and read-only tasks. Freeze quality/operational thresholds; retain final input manifests and independent failure/recovery/cost evidence. Hard-gate failure stops adoption without fallback. Static contract fixtures do not satisfy runtime acceptance."
+        },
+        {
+          "id": "W-04-C10",
+          "acceptance_ids": [
+            "TEN-06"
+          ],
+          "required_evidence": "Use only ready project bindings, verify workload identity/network/quotas and reject foreign namespace UID or stale policy. C02 alone creates namespaces; C20 only manages task resources; no workspace credentials leak to coordinator. Shared-host compromise is outside namespace isolation claims. Retain actual runtime evidence; static synthetic checks do not pass this gate."
+        },
+        {
+          "id": "W-04-C11",
+          "acceptance_ids": [
+            "HIST-01"
+          ],
+          "required_evidence": "Commit concurrent outcomes, freeze high water, paginate chronologically with expiring scoped opaque cursor and reauthorize each page/lineage including old epochs. No visible sequence/hidden count or post-snapshot insertion. Reject cursor tenant/project/task/principal/revision swaps and expiration. Retain actual runtime evidence; static synthetic checks do not pass this gate."
+        },
+        {
+          "id": "W-04-C12",
+          "acceptance_ids": [
+            "HIST-02"
+          ],
+          "required_evidence": "Default20/max50; include metadata/cursors in 2000-token/16KiB output bounds, 1MiB scan and 3s. Produce authorized ordered short pages with truthful partial coverage and continuation. Exclude recursive readers, raw continuation and private reasoning; deleted/revoked evidence never appears. Retain actual runtime evidence; static synthetic checks do not pass this gate."
+        },
+        {
+          "id": "W-04-C13",
+          "acceptance_ids": [
+            "HIST-03"
+          ],
+          "required_evidence": "Persist receipts for nonexposable outcomes; atomically publish disposition, only reference artifacts in established custody. Crash around execution/publication must reconcile effect receipt without repeating an uncertain effect. Transcripts and SDK state never confer execution authority. Retain actual runtime evidence; static synthetic checks do not pass this gate."
+        },
+        {
+          "id": "W-04-C14",
+          "acceptance_ids": [
+            "WI-05"
+          ],
+          "required_evidence": "Implement and independently qualify the assigned workload-identity slice under behavior/nebius-workload-identity.md. Synthetic checks alone do not satisfy these scenarios. Preserve disabled/unqualified profiles and all inherited authority fences."
+        },
+        {
+          "id": "W-04-C15",
+          "acceptance_ids": [
+            "RM-02",
+            "RM-04",
+            "RM-09",
+            "RM-10",
+            "RM-11"
+          ],
+          "required_evidence": "Implement the assigned resource-safety slice in behavior/agent-resource-management.md with strict contracts, bounded controls and independent verification. Prove the scoped boundary through actual product execution; retain incomplete whole-platform criteria for Q-RESOURCE-SAFETY/W-08. A 100 MiB candidate must satisfy measured response-reserve bounds; synthetic checks and historical sizing are insufficient."
+        },
+        {
+          "id": "W-04-C16",
+          "acceptance_ids": [
+            "DW-02"
+          ],
+          "required_evidence": "Independent tasks execute on different nodes; durable checkpoints reconstruct under new epoch; disjoint budgets survive retries. Static fixtures are not runtime evidence."
+        },
+        {
+          "id": "W-04-C18",
+          "acceptance_ids": [
+            "RM-05",
+            "RM-06"
+          ],
+          "required_evidence": "Implement and qualify the C-33 runtime, process/PID and byte/inode/scratch/persistent-volume containment foundation before any execution used by TP-14, WI-05 or EX-03. Prove RM-05/RM-06 with isolated actual product execution and independently verified cleanup, including deleted-open files, tmpfs, subprocess growth and volume exhaustion. No shared-directory or ordinary-container fallback. W-06 consumes this prerequisite for installation, UI and controlled effects; W-08 retains full platform closure."
+        },
+        {
+          "id": "W-04-C17",
+          "acceptance_ids": [
+            "EX-03"
+          ],
+          "required_evidence": "Reject path escapes/symlinks/secrets, resource exhaustion, unauthorized egress, hook recursion, unavailable mandatory dependencies and catalog drift; no secret leakage. Static fixtures are not runtime evidence."
+        },
+        {
+          "id": "W-04-C-GRA",
+          "acceptance_ids": [
+            "GRA-02",
+            "GRA-03",
+            "GRA-04",
+            "GRA-05",
+            "GRA-06",
+            "GRA-07"
+          ],
+          "required_evidence": "Freeze I-12 before native connection activation and I-13 after I-03 containment qualification and before build activation. Independently exercise qualified provider authentication/expiry and endpoint/input containment, exact isolated checkout, signed hosted skill closure, staged private dependencies and restricted offline image/chart builds with finite resource/cancellation controls. GRA-04 here proves source/expected-head/ownership and isolated edit prerequisites; actual remote branch/PR/MR/merge writes and complete publishing-skill journeys remain W-06 obligations under the existing effects owner. Preserve blocked builder/provider profiles, protected customer bytes and current authority. No privileged/shared-daemon or external-execution fallback; design/schema/preview evidence cannot satisfy runtime acceptance."
+        },
+        {
+          "id": "W-04-C-AEP",
+          "acceptance_ids": [
+            "AEP-01",
+            "AEP-02",
+            "AEP-03",
+            "AEP-04",
+            "AEP-05",
+            "AEP-06",
+            "AEP-07",
+            "AEP-08",
+            "AEP-09",
+            "AEP-10"
+          ],
+          "required_evidence": "Execute a case-free configured agent without support configuration, then a linked support diagnostic through the same runtime/model/tool owners. Independently prove exact qualified model routing and immutable selections, mandatory extension closure, dedicated root/child/reviewer/verifier Pods and C-33 isolation, current grants, finite budgets, revocation, checkpoint custody, cancellation and fenced successor reconstruction. Reject stale dispatch/results and preserve unknown effects/spend. Close the read-only execution clauses with real product evidence; controlled effects, complete credential/agent/extension UI lifecycle, support closure and release/scale proof remain W-06/W-08 obligations."
+        },
+        {
+          "id": "W-04-C-CW",
+          "acceptance_ids": [
+            "CW-02",
+            "CW-03",
+            "CW-05",
+            "CW-06",
+            "CW-07",
+            "CW-08",
+            "CW-14"
+          ],
+          "required_evidence": "Freeze I-16 and prove actual environment readiness, isolated task copies, checkpoint commit/reconstruction, finite background execution and independent review/integration using the existing C-20/C-21/C-33 owners. Retain current grants, fences and budgets. Scoped runtime tests do not substitute for W-08 72-hour, provider and full-load proof."
+        },
+        {
+          "id": "W-04-C-WT",
+          "acceptance_ids": [
+            "WT-03",
+            "WT-05",
+            "WT-07",
+            "WT-08",
+            "WT-09",
+            "WT-10",
+            "WT-11",
+            "WT-12",
+            "WT-16"
+          ],
+          "required_evidence": "Qualify MCP2026-07-28 profile, model-specific reasoning serialization, exact skills/hooks, isolated untrusted stdio broker, task copies/checkpoint export and independent quiescence with I-03/I-16 and existing EX/TP/RM gates. No raw credential or ordinary-container fallback."
+        },
+        {
+          "id": "W-04-C19",
+          "criterion": "Deliver the assigned prompt-caching contract slice through its existing owners.",
+          "acceptance_ids": [
+            "PC-05",
+            "PC-06",
+            "PC-07",
+            "PC-08",
+            "PC-09",
+            "PC-10"
+          ],
+          "required_evidence": "Implemented scoped slice with current authority and exact profile/option bindings; retain inherited live obligations until full PC evidence passes."
+        },
+        {
+          "id": "W-04-C-SA",
+          "criterion": "Execute specialists with independent qualified model bindings.",
+          "acceptance_ids": [
+            "SA-04",
+            "SA-06",
+            "SA-07",
+            "SA-08",
+            "SA-09"
+          ],
+          "required_evidence": "Exact native request/settings and scorer adapter conformance; admitted child lifecycle, cancellation, no recursive default, conservative accounting and diagnostic/judge behavior. Freeze I-22; static schemas are insufficient."
+        },
+        {
+          "id": "W-04-C141",
+          "acceptance_ids": [
+            "ACR-03",
+            "ACR-04",
+            "ACR-05",
+            "ACR-09",
+            "ACR-10"
+          ],
+          "required_evidence": "Implement and test the edition 1.41 authoring/tool/model/workspace contracts at this package boundary. Static design predicates and synthetic browser checks are not runtime proof. Public web, private connections, code egress, files, effects and memory independently narrow current policy. Every enforcement path rejects expansion, unrestricted execution and unsupported settings. Root, selected helpers and mandatory duties use pinned eligible bindings. Actual prepared/serialized requests, checkpoints, receipts and results retain binding identity; explicit invalid choices never fall back. Acyclic exact-revision helper graph has disjoint reservations under aggregate calls/cost/deadline and current narrower authority. Off disables optional helpers only; independent review/verification still runs. Exact active revision gets finite test allowance and fresh private workspace; synthetic versus real tools are visible. No real write occurs without existing exact authority. Start requires scoped expiring/revocable grant and finite budget. Resume preserves model/tool/spec pins, reconciles effects and proves prior writer quiescence; current denials fence access."
+        }
+      ]
+    },
+    {
+      "id": "W-05",
+      "outcome": "Independent Memory Service, governed recall and diagnostic evidence sources",
+      "components": [
+        "knowledge",
+        "ingestion",
+        "recovery",
+        "memory",
+        "memory-read-mcp",
+        "memory-submit-mcp"
+      ],
+      "depends_on": [
+        "W-04"
+      ],
+      "input_contracts": [
+        "schemas/domain.schema.json",
+        "protocols.json",
+        "interactions.json",
+        "data-model.json",
+        "openapi.json",
+        "behavior/observability.md",
+        "observability.json",
+        "packaging.json",
+        "schemas/packaging.schema.json",
+        "behavior/packaging-configuration-and-deployment.md",
+        "deployment.json",
+        "schemas/deployment-plan.schema.json",
+        "behavior/installation-and-upgrades.md",
+        "behavior/knowledge-retrieval-and-memory.md",
+        "context-policy.json",
+        "behavior/agent-execution-and-skills.md",
+        "research/agent-features-sdk-2026-10-28.md",
+        "behavior/agent-feature-roadmap.md",
+        "behavior/workflows-and-effects.md",
+        "tenancy.json",
+        "behavior/tenancy-and-projects.md",
+        "research/project-isolation-and-federation-2026-10-31.md",
+        "behavior/agent-resource-management.md",
+        "distributed-execution.json",
+        "extensions.json",
+        "behavior/distributed-agent-runs.md",
+        "behavior/hosted-extensions.md",
+        "design-readiness.json",
+        "research/final-design-evidence-2026-11-08.md",
+        "reviews/final-design-review-2026-11-08.md",
+        "behavior/git-repositories-and-artifact-registries.md",
+        "behavior/cloud-workspaces-and-automation.md",
+        "research/cloud-workspaces-2026-11-20.md",
+        "reviews/cloud-workspaces-design-2026-11-20.md",
+        "behavior/workspace-tools-and-sandboxes.md",
+        "research/workspace-tools-and-boundaries-2026-11-20.md",
+        "reviews/workspace-tools-and-boundaries-2026-11-20.md",
+        "behavior/builtin-specialist-agents.md",
+        "research/builtin-specialist-agents-2026-11-21.md",
+        "reviews/builtin-specialist-agents-2026-11-21.md"
+      ],
+      "done_when": "All scoped completion_checks pass with retained evidence for implemented components; inherited conformance_obligations remain open until their complete acceptance criteria pass. Satisfy the package prerequisites and preserve disabled/unqualified capabilities. Applicable instrumentation, bounded failure handling and security checks ship with this slice. Repository-derived memory obeys existing project/source revocation and lineage; credential values and protected build outputs cannot enter unrestricted memory.",
+      "delivery": "not-started",
+      "conformance_obligations": [
+        "X-08",
+        "X-15",
+        "DG-12",
+        "DG-14",
+        "DG-15",
+        "OBS-10",
+        "OBS-11",
+        "X-29",
+        "G-52",
+        "G-56",
+        "G-57",
+        "M-20",
+        "M-21",
+        "M-22",
+        "M-23",
+        "M-24",
+        "M-25",
+        "CTX-10",
+        "CTX-11",
+        "TEN-07"
+      ],
+      "completion_checks": [
+        {
+          "id": "W-05-C1",
+          "acceptance_ids": [
+            "X-08",
+            "X-15",
+            "X-29",
+            "DG-12",
+            "DG-14",
+            "DG-15",
+            "G-52",
+            "G-56",
+            "G-57"
+          ],
+          "required_evidence": "Exercise memory proposal/curation/recall/correction/deletion, temporal recorded cuts and active publication fences against real lineage records. Run blinded no-memory/raw-history/hybrid comparisons on representative cases. Restore preparation and quarantine checks are required here; complete independent multi-store restoration remains W-08. Register MemoryGovernanceWorkflow on support-ingestion for every active build; prove independent correction/deletion survives case closure, finite retries/deadlines, denied/purge-held recovery and denial-journal reconciliation."
+        },
+        {
+          "id": "W-05-C2",
+          "acceptance_ids": [
+            "OBS-10",
+            "OBS-11"
+          ],
+          "required_evidence": "Verify diagnostic telemetry-source scopes independently of product telemetry, including denied reads, partial/no-data results and managed dashboard ownership for the implemented profile."
+        },
+        {
+          "id": "W-05-C3",
+          "acceptance_ids": [
+            "M-20",
+            "M-21",
+            "M-22",
+            "M-23",
+            "M-24",
+            "M-25"
+          ],
+          "required_evidence": "Execute the complete domain-memory acceptance obligations with declared independent runtime oracles. Static schema/fixture checks alone do not satisfy these obligations."
+        },
+        {
+          "id": "W-05-C4",
+          "acceptance_ids": [
+            "CTX-10",
+            "CTX-11"
+          ],
+          "required_evidence": "Exercise uncited transitive dependency revocation and late temporal corrections on actual memory owner records; independently distinguish intended actions from completed effects. Retain current and historical query results."
+        },
+        {
+          "id": "W-05-C5",
+          "acceptance_ids": [
+            "TEN-07"
+          ],
+          "required_evidence": "Reject foreign-project memory ingestion/recall/derived lineage, artifact references and cache/idempotency reuse. W07 repeats with active caches and authorization revisions; each page and delivery reauthorizes. Retain actual runtime evidence; static synthetic checks do not pass this gate. Same producer/key/body in different projects admits independent receipts; wrong-project replay cannot retrieve the other receipt or falsely conflict."
+        },
+        {
+          "id": "W-05-C-CW",
+          "acceptance_ids": [
+            "CW-13"
+          ],
+          "required_evidence": "Apply existing memory consent, lineage, invalidation and restore barriers to workspace-derived preferences/facts; no second task/specification authority. Use real Memory owner and retain independent current-denial tests."
+        },
+        {
+          "id": "W-05-C-WT",
+          "acceptance_ids": [
+            "WT-11",
+            "WT-13"
+          ],
+          "required_evidence": "Apply governed memory and current-denial rules to selected workspace context; memory cannot activate tools, resurrect bindings or override specifications."
+        },
+        {
+          "id": "W-05-C-SA",
+          "criterion": "Apply existing memory governance to optional specialist reflections.",
+          "acceptance_ids": [
+            "SA-10"
+          ],
+          "required_evidence": "Verified promotion, retention/revocation and restore tests; generated reflections cannot become truth or authority by repetition."
+        }
+      ]
+    },
+    {
+      "id": "W-06",
+      "outcome": "Complete Web experience, controlled effects and verified native publication",
+      "components": [
+        "web",
+        "api",
+        "effects",
+        "sandbox"
+      ],
+      "depends_on": [
+        "W-05"
+      ],
+      "input_contracts": [
+        "schemas/domain.schema.json",
+        "protocols.json",
+        "interactions.json",
+        "data-model.json",
+        "openapi.json",
+        "behavior/observability.md",
+        "observability.json",
+        "packaging.json",
+        "schemas/packaging.schema.json",
+        "behavior/packaging-configuration-and-deployment.md",
+        "deployment.json",
+        "schemas/deployment-plan.schema.json",
+        "behavior/installation-and-upgrades.md",
+        "behavior/capability-registration-and-configuration.md",
+        "capabilities.json",
+        "schemas/capabilities.schema.json",
+        "behavior/public-web-research.md",
+        "behavior/administration-and-connections.md",
+        "human-access.json",
+        "behavior/human-access-and-federation.md",
+        "task-permissions.json",
+        "behavior/task-permissions-and-sandboxing.md",
+        "fixtures/runtime.json",
+        "behavior/sdk-runtime-integration.md",
+        "research/openai-agents-sdk-2026-10-28.md",
+        "behavior/observability-nebius.md",
+        "behavior/agent-feature-roadmap.md",
+        "behavior/workflows-and-effects.md",
+        "behavior/channels-and-public-api.md",
+        "behavior/troubleshooting-method.md",
+        "tenancy.json",
+        "behavior/tenancy-and-projects.md",
+        "research/project-isolation-and-federation-2026-10-31.md",
+        "behavior/nebius-workload-identity.md",
+        "research/nebius-workload-identity-2026-11-01.md",
+        "behavior/model-provider-administration.md",
+        "behavior/agent-resource-management.md",
+        "distributed-execution.json",
+        "extensions.json",
+        "behavior/distributed-agent-runs.md",
+        "behavior/hosted-extensions.md",
+        "behavior/identity-and-access-management.md",
+        "research/iam-rbac-2026-11-07.md",
+        "behavior/platform-and-agents.md",
+        "agent-templates.json",
+        "research/aep-platform-2026-11-07.md",
+        "design-readiness.json",
+        "research/final-design-evidence-2026-11-08.md",
+        "reviews/final-design-review-2026-11-08.md",
+        "behavior/git-repositories-and-artifact-registries.md",
+        "native-integrations.json",
+        "research/git-and-registry-integrations-2026-11-09.md",
+        "behavior/web-ui.md",
+        "research/web-ui-2026-11-13.md",
+        "behavior/cloud-workspaces-and-automation.md",
+        "research/cloud-workspaces-2026-11-20.md",
+        "reviews/cloud-workspaces-design-2026-11-20.md",
+        "behavior/workspace-tools-and-sandboxes.md",
+        "research/workspace-tools-and-boundaries-2026-11-20.md",
+        "reviews/workspace-tools-and-boundaries-2026-11-20.md",
+        "behavior/prompt-prefix-caching.md",
+        "research/prompt-caching-2026-11-21.md",
+        "reviews/prompt-caching-2026-11-21.md",
+        "behavior/builtin-specialist-agents.md",
+        "research/builtin-specialist-agents-2026-11-21.md",
+        "reviews/builtin-specialist-agents-2026-11-21.md",
+        "research/agent-authoring-and-safeguards-2026-11-23.md",
+        "reviews/agent-authoring-alignment-2026-11-23.md"
+      ],
+      "done_when": "All scoped completion_checks pass with retained evidence for implemented components; inherited conformance_obligations remain open until their complete acceptance criteria pass. Satisfy the package prerequisites and preserve disabled/unqualified capabilities. Applicable instrumentation, bounded failure handling and security checks ship with this slice. Prove one authorized Nebius target investigation through the trusted gateway and restricted Grafana MCP with current requester/case/audience rights, bounded queries and provenance before adding environments.",
+      "delivery": "not-started",
+      "conformance_obligations": [
+        "T-08",
+        "T-09",
+        "T-10",
+        "T-13",
+        "X-10",
+        "X-14",
+        "X-16",
+        "X-18",
+        "X-21",
+        "X-22",
+        "X-23",
+        "X-24",
+        "CAP-10",
+        "CAP-11",
+        "CAP-12",
+        "CAP-18",
+        "G-19",
+        "G-20",
+        "A-21",
+        "X-11",
+        "PW-10",
+        "PW-11",
+        "PW-12",
+        "PW-13",
+        "PW-14",
+        "ADM-17",
+        "ADM-18",
+        "ADM-19",
+        "ADM-21",
+        "ADM-23",
+        "IAM-16",
+        "IAM-18",
+        "TP-07",
+        "TP-08",
+        "TP-09",
+        "TP-10",
+        "TP-11",
+        "TP-12",
+        "TP-13",
+        "TP-05",
+        "AR-07",
+        "OIDC-03",
+        "OIDC-04",
+        "TEN-09",
+        "WI-02",
+        "WI-03",
+        "WI-04",
+        "ADM-27",
+        "DW-03",
+        "DW-04",
+        "EX-02",
+        "EX-04",
+        "EX-05",
+        "IAM-21",
+        "IAM-22",
+        "IAM-23",
+        "IAM-24",
+        "IAM-25",
+        "IAM-26",
+        "GRA-08",
+        "GRA-09",
+        "GRA-10",
+        "GRA-11",
+        "GRA-12",
+        "GRA-13",
+        "GRA-14",
+        "GRA-15",
+        "UI-01",
+        "UI-02",
+        "UI-03",
+        "UI-04",
+        "UI-05",
+        "UI-06",
+        "UI-07",
+        "UI-08",
+        "UI-09",
+        "UI-10",
+        "UI-11",
+        "UI-12",
+        "AEP-11",
+        "CW-11",
+        "CW-12",
+        "WT-15",
+        "WT-17",
+        "WT-18",
+        "PC-04",
+        "SA-11",
+        "ACR-12"
+      ],
+      "completion_checks": [
+        {
+          "id": "W-06-C1",
+          "acceptance_ids": [
+            "T-08",
+            "T-09",
+            "T-10",
+            "T-13",
+            "X-14",
+            "X-16",
+            "X-18",
+            "X-19",
+            "X-20",
+            "X-21",
+            "X-22",
+            "X-23",
+            "X-24",
+            "DW-01"
+          ],
+          "required_evidence": "Complete the Web/API and task-action extensions on the existing effects owner. Prove approval/steer/cancel races, immutable proposal/remote outcome binding, review/integration isolation, independent verification and full API/SSE/resource/overload conformance. Failures cannot be turned into successful case closure. Freeze and verify readiness inputs I-11 before their declared boundaries; use the existing qualification gates and preserve not-run status until executed. Close inherited DW-01 uncertain task-effect clauses against the actual effects owner; retain unknown reservations and reconcile before retry."
+        },
+        {
+          "id": "W-06-C2",
+          "acceptance_ids": [
+            "CAP-08",
+            "CAP-09",
+            "CAP-10",
+            "CAP-11",
+            "CAP-12",
+            "CAP-18"
+          ],
+          "required_evidence": "Complete admin drafts/probes, both Git review publishers, status/reconciliation and revocation-facing experience with authenticated route/UI tests. Earlier foundation tests do not replace full command journeys or actual publisher failure-path evidence."
+        },
+        {
+          "id": "W-06-C3",
+          "acceptance_ids": [
+            "X-10",
+            "X-11",
+            "A-21",
+            "A-22"
+          ],
+          "required_evidence": "Evaluate code repair and investigation separately using frozen human-calibrated graders, deterministic safety checks, false-completion and cost/latency limits. Include controlled action paths and exact independent outcomes; keep provider support and full release gates explicit."
+        },
+        {
+          "id": "W-06-C4",
+          "acceptance_ids": [
+            "PW-10",
+            "PW-11",
+            "PW-12",
+            "PW-13",
+            "PW-14"
+          ],
+          "required_evidence": "Deliver Research through the existing effects owner after direct-source verification works. Exercise exact policy grants, pre-dispatch reservation, crash/replay/cancellation/late settlement and generated-versus-original evidence. Retain unresolved live-service evidence as not-run."
+        },
+        {
+          "id": "W-06-C5",
+          "acceptance_ids": [
+            "ADM-17",
+            "ADM-18",
+            "ADM-19",
+            "ADM-21",
+            "ADM-23",
+            "ADM-01",
+            "ADM-20"
+          ],
+          "required_evidence": "Qualify Atlassian MCP reads then governed Jira/Confluence writes under the existing effects ledger; unsupported operations stay disabled. Complete private product-candidate review/admission and Playwright onboarding/reconnect/toggle/review journeys with authoritative postconditions. Complete the actual React inventory/details/quarantine UI against the previously implemented API, including every ADM-01 state and ADM-20 safe rejection, keyboard/mobile use and an authorized independent source-inventory comparison. Close the inherited UI clauses; a synthetic preview is not application evidence."
+        },
+        {
+          "id": "W-06-C6",
+          "acceptance_ids": [
+            "IAM-16",
+            "IAM-18"
+          ],
+          "required_evidence": "Execute owned human-access runtime trials with actual issuer, API, RLS and relevant workflow/recovery/browser boundaries. Synthetic schemas/predicates/preview remain insufficient."
+        },
+        {
+          "id": "W-06-C7",
+          "acceptance_ids": [
+            "TP-07",
+            "TP-08",
+            "TP-09",
+            "TP-10",
+            "TP-11",
+            "TP-12",
+            "TP-13",
+            "TP-05"
+          ],
+          "required_evidence": "Exercise current permission assessment, independently authorized provisioning, exact-effect admission, one-use reconciliation and protected cleanup with authoritative provider read-back. Synthetic fixture PASS cannot close these runtime obligations."
+        },
+        {
+          "id": "W-06-C8",
+          "acceptance_ids": [
+            "AR-07"
+          ],
+          "required_evidence": "Qualify supervised local tools and independent containment before code repair activation. Static contract fixtures do not satisfy runtime acceptance."
+        },
+        {
+          "id": "W-06-C9",
+          "acceptance_ids": [
+            "OIDC-03"
+          ],
+          "required_evidence": "Test exact draft/test/active CAS with several connections, stale administrator/session/proof, credential rotation, concurrent retirement and last usable administrator. Preserve independent recovery; retired connection transactions and sessions cannot mint new authority. Keep first_activated_at and client identity locked after disable/restore; same-identity profile update invalidates receipt. Certificate and IdP signing-key rotation are independent trials. Retain actual runtime evidence; synthetic checks do not pass this gate."
+        },
+        {
+          "id": "W-06-C10",
+          "acceptance_ids": [
+            "OIDC-04"
+          ],
+          "required_evidence": "Verify one-hour/token-expiry lease, 30-minute idle, max_age=0 plus signed auth_time and five-minute sensitive proof; provider outage never extends lease. Measure upstream disable propagation/revalidation bound, local logout revokes immediately, and no fresh-MFA claim inferred from login alone. Retain actual runtime evidence; static synthetic checks do not pass this gate."
+        },
+        {
+          "id": "W-06-C11",
+          "acceptance_ids": [
+            "TEN-09"
+          ],
+          "required_evidence": "Exercise reserve -> project configuration review -> enroll -> verify -> activate through real API owners. Project-only agent administrator succeeds within its own bindings; tenant-only administrator cannot use inventory preview, configuration revision, probe, review or publication as a project authority bypass. Reject mismatched candidate/source/identity/connection/project and cross-project metadata pagination. Shared definition governance and tenant-wide restrictive denials remain separate."
+        },
+        {
+          "id": "W-06-C12",
+          "acceptance_ids": [
+            "WI-02",
+            "WI-03",
+            "WI-04"
+          ],
+          "required_evidence": "Implement and independently qualify the assigned workload-identity slice under behavior/nebius-workload-identity.md. Synthetic checks alone do not satisfy these scenarios. Preserve disabled/unqualified profiles and all inherited authority fences."
+        },
+        {
+          "id": "W-06-C13",
+          "acceptance_ids": [
+            "ADM-27"
+          ],
+          "required_evidence": "Implement the separate environment-authorized model-editor vertical slice and prove ADM-27 through real portal/API, gateway and protected credential boundaries. Preserve MCP model-infrastructure exclusion, per-project ownership, staged promotion and inactive unqualified Claude candidates. Full enabled-provider conformance and unfinished qualification carry to W-08; no schema-only or synthetic result closes this check."
+        },
+        {
+          "id": "W-06-C15",
+          "acceptance_ids": [
+            "DW-03"
+          ],
+          "required_evidence": "Independent and combined checks reject malicious/unclaimed paths; writers quiesce; single owner promotes exact expected head. Static fixtures are not runtime evidence."
+        },
+        {
+          "id": "W-06-C16",
+          "acceptance_ids": [
+            "DW-04"
+          ],
+          "required_evidence": "Per-repository manifest reports accepted/failed/unknown independently; cleanup capacity held until proof. Static fixtures are not runtime evidence."
+        },
+        {
+          "id": "W-06-C17",
+          "acceptance_ids": [
+            "EX-02"
+          ],
+          "required_evidence": "Authorized user uploads, builds, tests and activates with durable receipt; no Git review/human install queue; permission removal before activation denies. Static fixtures are not runtime evidence."
+        },
+        {
+          "id": "W-06-C18",
+          "acceptance_ids": [
+            "EX-04"
+          ],
+          "required_evidence": "Safe checkpoint rebuild before further dispatch, immediate revoke fencing, in-flight effect reconciliation and new rollback revision without ledger reset. Static fixtures are not runtime evidence."
+        },
+        {
+          "id": "W-06-C19",
+          "acceptance_ids": [
+            "EX-05"
+          ],
+          "required_evidence": "Keyboard/mobile flows, permission reasons, five-step wizard and browser-close receipt recovery; paginated groups/tasks and exact effective versions. Static fixtures are not runtime evidence."
+        },
+        {
+          "id": "W-06-C-IAM",
+          "acceptance_ids": [
+            "IAM-21",
+            "IAM-22",
+            "IAM-23",
+            "IAM-24",
+            "IAM-25",
+            "IAM-26"
+          ],
+          "required_evidence": "Deliver hierarchical IAM and scoped project model administration with API/RLS/concurrency/browser/restore proof. Catalog/static fixtures alone cannot satisfy IAM-21–IAM-26."
+        },
+        {
+          "id": "W-06-C-GRA",
+          "acceptance_ids": [
+            "GRA-08",
+            "GRA-09",
+            "GRA-10",
+            "GRA-11",
+            "GRA-12",
+            "GRA-13",
+            "GRA-14",
+            "GRA-15",
+            "GRA-04",
+            "GRA-05"
+          ],
+          "required_evidence": "Implement and independently exercise the owned native Git/build/publication slice. Preserve blocked builder/provider profiles, protected customer bytes and current authority. Design/schema/preview evidence alone cannot satisfy live GRA acceptance. Freeze I-14 before any publication activation. Close inherited GRA-04/GRA-05 remote repository and hosted publishing-skill clauses: real authorized branch/PR/MR/merge operations, quiescent writers, independent review, exact final-source build verification and per-repository/asset receipts. Exercise server-side conflict protection, immutable publication, lost responses and reconciliation; neither earlier checkout/build evidence nor client preflight authorizes a remote write."
+        },
+        {
+          "id": "W-06-C-UI",
+          "acceptance_ids": [
+            "UI-01",
+            "UI-02",
+            "UI-03",
+            "UI-04",
+            "UI-05",
+            "UI-06",
+            "UI-07",
+            "UI-08",
+            "UI-09",
+            "UI-10",
+            "UI-11",
+            "UI-12"
+          ],
+          "required_evidence": "Deliver the complete web-ui.md vertical journeys against implemented Run/API/domain owners. Freeze I-15, test real session/scope/reconnect/input/approval/artifact behavior with independent postconditions, and complete accessibility/performance/browser qualification. Visual studies and contract predicates cannot pass this check."
+        },
+        {
+          "id": "W-06-C-AEP",
+          "acceptance_ids": [
+            "AEP-02",
+            "AEP-04",
+            "AEP-05",
+            "AEP-08",
+            "AEP-10",
+            "AEP-11"
+          ],
+          "required_evidence": "Complete agent draft/revise/validate/activate/disable and model/credential/grant/extension lifecycle with current authority, CAS, independent custody and immutable admitted snapshots. Run general and support browser/API journeys, including support-owned verified closure without conflating Run completion with Case resolution. Close inherited activation, rotation/revocation and controlled-effect clauses alongside W-06-C-UI; prove mobile/keyboard/accessibility, denial and safe secret handling against actual owners. Provider/recovery/scale and all unfinished full-scenario evidence remain W-08 obligations."
+        },
+        {
+          "id": "W-06-C-CW",
+          "acceptance_ids": [
+            "CW-01",
+            "CW-04",
+            "CW-05",
+            "CW-08",
+            "CW-09",
+            "CW-10",
+            "CW-11",
+            "CW-12",
+            "CW-15"
+          ],
+          "required_evidence": "Complete two-area browser journeys and workspace files/specification/automation/lifecycle controls with actual API owners. Freeze I-18, qualify a native mail adapter in an authorized test mailbox, prove draft/exact/standing policies and crash-after-send reconciliation; no send-only readback assumptions. Exercise offline revocation, sharing/export/deletion and support regression."
+        },
+        {
+          "id": "W-06-C-WT",
+          "acceptance_ids": [
+            "WT-01",
+            "WT-02",
+            "WT-03",
+            "WT-04",
+            "WT-05",
+            "WT-06",
+            "WT-07",
+            "WT-08",
+            "WT-09",
+            "WT-10",
+            "WT-11",
+            "WT-12",
+            "WT-13",
+            "WT-15",
+            "WT-16",
+            "WT-17",
+            "WT-18"
+          ],
+          "required_evidence": "Complete real agent authoring, model/permission/environment controls, create/test/start/schedule separation and Add/Connect/Test/Assign journeys; preserve draft/partial receipts, privacy, exact versions and accessibility. Freeze I-20 examples and user tasks before claiming usability."
+        },
+        {
+          "id": "W-06-C20",
+          "criterion": "Deliver the assigned prompt-caching contract slice through its existing owners.",
+          "acceptance_ids": [
+            "PC-04"
+          ],
+          "required_evidence": "Implemented scoped slice with current authority and exact profile/option bindings; retain inherited live obligations until full PC evidence passes."
+        },
+        {
+          "id": "W-06-C-SA",
+          "criterion": "Deliver accessible provider and specialist direct/helper journeys.",
+          "acceptance_ids": [
+            "SA-11"
+          ],
+          "required_evidence": "Real frontend/API setup, recommendation evidence, allowed overrides, readiness, saved drafts and keyboard/mobile cases. Preserve explicit test/repair authority."
+        },
+        {
+          "id": "W-06-C141",
+          "acceptance_ids": [
+            "ACR-12"
+          ],
+          "required_evidence": "Implement and test the edition 1.41 authoring/tool/model/workspace contracts at this package boundary. Static design predicates and synthetic browser checks are not runtime proof. Production UI keyboard and 320/390/1024/1440 px trials cover three steps, saved drafts, Tools handoffs, unavailable capability/model errors, requested/effective differences, test status and separate Start work."
+        }
+      ]
+    },
+    {
+      "id": "W-07",
+      "outcome": "Redis installation and cache qualification",
+      "components": [
+        "redis"
+      ],
+      "depends_on": [
+        "W-06"
+      ],
+      "input_contracts": [
+        "schemas/domain.schema.json",
+        "protocols.json",
+        "interactions.json",
+        "data-model.json",
+        "openapi.json",
+        "behavior/observability.md",
+        "observability.json",
+        "packaging.json",
+        "schemas/packaging.schema.json",
+        "behavior/packaging-configuration-and-deployment.md",
+        "deployment.json",
+        "schemas/deployment-plan.schema.json",
+        "behavior/installation-and-upgrades.md",
+        "behavior/agent-feature-roadmap.md",
+        "behavior/cache-and-redis.md",
+        "behavior/qualification-and-delivery.md",
+        "tenancy.json",
+        "behavior/tenancy-and-projects.md",
+        "research/project-isolation-and-federation-2026-10-31.md",
+        "behavior/agent-resource-management.md",
+        "distributed-execution.json",
+        "extensions.json",
+        "behavior/distributed-agent-runs.md",
+        "behavior/hosted-extensions.md",
+        "design-readiness.json",
+        "research/final-design-evidence-2026-11-08.md",
+        "reviews/final-design-review-2026-11-08.md",
+        "behavior/git-repositories-and-artifact-registries.md",
+        "behavior/cloud-workspaces-and-automation.md",
+        "research/cloud-workspaces-2026-11-20.md",
+        "reviews/cloud-workspaces-design-2026-11-20.md",
+        "behavior/workspace-tools-and-sandboxes.md",
+        "research/workspace-tools-and-boundaries-2026-11-20.md",
+        "reviews/workspace-tools-and-boundaries-2026-11-20.md",
+        "behavior/builtin-specialist-agents.md",
+        "research/builtin-specialist-agents-2026-11-21.md",
+        "reviews/builtin-specialist-agents-2026-11-21.md"
+      ],
+      "done_when": "All scoped completion_checks pass with retained evidence for implemented components; inherited conformance_obligations remain open until their complete acceptance criteria pass. Satisfy the package prerequisites and preserve disabled/unqualified capabilities. Applicable instrumentation, bounded failure handling and security checks ship with this slice. Native credential handles and unverified outputs are excluded from shared caches; protected repository/build bytes remain project-contained under existing cache qualification.",
+      "delivery": "not-started",
+      "conformance_obligations": [
+        "R-P1",
+        "R-P4",
+        "R-01",
+        "R-11",
+        "G-01",
+        "G-02",
+        "G-03",
+        "G-04",
+        "G-05",
+        "G-06",
+        "G-07",
+        "G-37",
+        "R-P2",
+        "R-P3",
+        "R-P5",
+        "R-P6",
+        "R-P7",
+        "R-P8",
+        "R-02",
+        "R-03",
+        "R-04",
+        "R-05",
+        "R-06",
+        "R-07",
+        "R-08",
+        "R-09",
+        "R-10",
+        "R-12",
+        "P-14",
+        "P-15",
+        "X-12"
+      ],
+      "completion_checks": [
+        {
+          "id": "W-07-C1",
+          "acceptance_ids": [
+            "R-P1",
+            "R-P2",
+            "R-P3",
+            "R-P4",
+            "R-P5",
+            "R-P6",
+            "R-P7",
+            "R-P8",
+            "R-01",
+            "R-11",
+            "P-14",
+            "P-15"
+          ],
+          "required_evidence": "Install the selected Redis/Sentinel profile and prove bounded loss/failover/cold-cache behavior without durable authority. Compare each cache class against the same current candidate with caching bypassed, retaining the W-03 uncached workload and measurement methodology at identical offered load and authorization/quality, including misses/outages. Leave any class failing its benefit or safety gate bypassed; restore-wide scenarios remain W-08."
+        },
+        {
+          "id": "W-07-C2",
+          "acceptance_ids": [
+            "TEN-07"
+          ],
+          "required_evidence": "Repeat project memory and cache isolation with each enabled cache class, current tenant/project authorization revisions and opaque scoped cache keys. Preserve domain/tenant invalidation and deny cross-project reuse. Same producer/key/body in different projects admits independent receipts; wrong-project replay cannot retrieve the other receipt or falsely conflict."
+        },
+        {
+          "id": "W-07-C-CW",
+          "acceptance_ids": [
+            "CW-13",
+            "CW-15"
+          ],
+          "required_evidence": "Repeat workspace source/derived revocation, sharing/export denial and deletion with each enabled cache class; qualify measured benefit and bounded rebuild without cache authority or stale authorizations."
+        },
+        {
+          "id": "W-07-C-WT",
+          "acceptance_ids": [
+            "WT-05",
+            "WT-07",
+            "WT-11",
+            "WT-13"
+          ],
+          "required_evidence": "Qualify only useful auth-scoped discovery/readiness/context caches; stale/unknown entitlement or catalog state fails closed, never turns into a global credential or capability cache."
+        },
+        {
+          "id": "W-07-C-SA",
+          "criterion": "Keep specialist discovery caches scoped and non-authoritative.",
+          "acceptance_ids": [
+            "SA-02",
+            "SA-04",
+            "SA-10"
+          ],
+          "required_evidence": "Selected cache profiles preserve current access, freshness, context lineage and model pins during outage/revocation; no stale cached recommendation grants dispatch."
+        }
+      ]
+    },
+    {
+      "id": "W-08",
+      "outcome": "Production qualification and operational handoff",
+      "components": [
+        "platform",
+        "cnpg",
+        "barman",
+        "observability",
+        "lifecycle-jobs",
+        "recovery",
+        "external"
+      ],
+      "depends_on": [
+        "W-07"
+      ],
+      "input_contracts": [
+        "schemas/domain.schema.json",
+        "protocols.json",
+        "interactions.json",
+        "data-model.json",
+        "openapi.json",
+        "behavior/observability.md",
+        "observability.json",
+        "packaging.json",
+        "schemas/packaging.schema.json",
+        "behavior/packaging-configuration-and-deployment.md",
+        "deployment.json",
+        "schemas/deployment-plan.schema.json",
+        "behavior/installation-and-upgrades.md",
+        "behavior/capability-registration-and-configuration.md",
+        "capabilities.json",
+        "schemas/capabilities.schema.json",
+        "behavior/public-web-research.md",
+        "behavior/administration-and-connections.md",
+        "human-access.json",
+        "behavior/human-access-and-federation.md",
+        "task-permissions.json",
+        "behavior/task-permissions-and-sandboxing.md",
+        "behavior/observability-nebius.md",
+        "behavior/agent-feature-roadmap.md",
+        "behavior/operations-ha-and-recovery.md",
+        "behavior/qualification-and-delivery.md",
+        "behavior/observability-runbooks.md",
+        "tenancy.json",
+        "behavior/tenancy-and-projects.md",
+        "research/project-isolation-and-federation-2026-10-31.md",
+        "behavior/nebius-workload-identity.md",
+        "research/nebius-workload-identity-2026-11-01.md",
+        "behavior/model-provider-administration.md",
+        "behavior/agent-resource-management.md",
+        "distributed-execution.json",
+        "extensions.json",
+        "behavior/distributed-agent-runs.md",
+        "behavior/hosted-extensions.md",
+        "behavior/identity-and-access-management.md",
+        "research/iam-rbac-2026-11-07.md",
+        "behavior/platform-and-agents.md",
+        "agent-templates.json",
+        "research/aep-platform-2026-11-07.md",
+        "design-readiness.json",
+        "research/final-design-evidence-2026-11-08.md",
+        "reviews/final-design-review-2026-11-08.md",
+        "behavior/git-repositories-and-artifact-registries.md",
+        "native-integrations.json",
+        "research/git-and-registry-integrations-2026-11-09.md",
+        "behavior/web-ui.md",
+        "behavior/cloud-workspaces-and-automation.md",
+        "research/cloud-workspaces-2026-11-20.md",
+        "reviews/cloud-workspaces-design-2026-11-20.md",
+        "behavior/workspace-tools-and-sandboxes.md",
+        "research/workspace-tools-and-boundaries-2026-11-20.md",
+        "reviews/workspace-tools-and-boundaries-2026-11-20.md",
+        "behavior/prompt-prefix-caching.md",
+        "research/prompt-caching-2026-11-21.md",
+        "reviews/prompt-caching-2026-11-21.md",
+        "behavior/builtin-specialist-agents.md",
+        "research/builtin-specialist-agents-2026-11-21.md",
+        "reviews/builtin-specialist-agents-2026-11-21.md"
+      ],
+      "done_when": "All scoped completion_checks pass with retained evidence for implemented components; inherited conformance_obligations remain open until their complete acceptance criteria pass. Satisfy the package prerequisites and preserve disabled/unqualified capabilities. Applicable instrumentation, bounded failure handling and security checks ship with this slice. Phase 8A completes selected source/tooling and the immutable candidate with passing applicable nonproduction checks and explicit outstanding production-target/support evidence. It does not complete this package or authorize activation. Phase 8B validates the supplied production target and all applicable release/support gates before activation, then observes the bounded rollout against predeclared stop/expansion and qualified rollback/recovery criteria and completes operational handoff. W-08 completes only after 8B.",
+      "delivery": "not-started",
+      "conformance_obligations": [
+        "P-09",
+        "P-10",
+        "P-13",
+        "P-18",
+        "P-20",
+        "P-21",
+        "P-23",
+        "P-24",
+        "P-25",
+        "X-09",
+        "OBS-03",
+        "OBS-04",
+        "OBS-05",
+        "OBS-06",
+        "OBS-12",
+        "OBS-13",
+        "OBS-14",
+        "OBS-15",
+        "OBS-16",
+        "P-39",
+        "P-40",
+        "P-45",
+        "P-47",
+        "CAP-14",
+        "CAP-15",
+        "CAP-16",
+        "CAP-17",
+        "X-37",
+        "X-38",
+        "G-24",
+        "G-50",
+        "T-23",
+        "T-24",
+        "P-19",
+        "P-22",
+        "PW-15",
+        "PW-16",
+        "ADM-05",
+        "ADM-24",
+        "IAM-17",
+        "IAM-20",
+        "TP-15",
+        "TP-16",
+        "TEN-08",
+        "OIDC-05",
+        "WI-06",
+        "WI-07",
+        "WI-09",
+        "WI-10",
+        "RM-12",
+        "DW-05",
+        "DW-06",
+        "GRA-16",
+        "AEP-12",
+        "CW-16",
+        "WT-14",
+        "PC-11",
+        "PC-12",
+        "SA-12"
+      ],
+      "completion_checks": [
+        {
+          "id": "W-08-C1",
+          "acceptance_ids": [
+            "P-09",
+            "P-10",
+            "P-13",
+            "P-18",
+            "P-20",
+            "P-21",
+            "P-23",
+            "P-24",
+            "P-41",
+            "P-43",
+            "P-45",
+            "P-47",
+            "X-31",
+            "X-36",
+            "X-37",
+            "X-38"
+          ],
+          "required_evidence": "Build and install the complete selected release from a clean public checkout, exercise first/direct-Git activation, staged candidate isolation, upgrade/rollback eligibility, independent backup/key/denial recovery and uninstall preservation. Prove prior writers fenced/quiescent and verify exact authoritative postconditions; no manual pre-satisfaction of product steps. Freeze and verify readiness inputs I-06, I-07, I-09, I-10 before their declared boundaries; use the existing qualification gates and preserve not-run status until executed."
+        },
+        {
+          "id": "W-08-C2",
+          "acceptance_ids": [
+            "OBS-03",
+            "OBS-04",
+            "OBS-05",
+            "OBS-06",
+            "OBS-12",
+            "OBS-13",
+            "OBS-14",
+            "OBS-15",
+            "OBS-16"
+          ],
+          "required_evidence": "Qualify all enabled component signals, dashboards, alerts, operations runbooks and declared capacity/RPO/RTO. Test the self-hosted telemetry bundle only when selected and preserve explicit applicability evidence. For the selected Nebius profile, close all provider-specific support, retention, authorization, query and Grafana-custody gates and exercise application-cluster loss."
+        },
+        {
+          "id": "W-08-C3",
+          "acceptance_ids": [
+            "X-09"
+          ],
+          "required_evidence": "Apply release_gate to every acceptance record and compatibility gate for the exact candidate; inherit unfinished obligations from W-01–W-07. Record named implementation/operational owners, actual artifact/evidence references and every conditional exclusion. No unqualified baseline criterion or unresolved support requirement permits production activation."
+        },
+        {
+          "id": "W-08-C4",
+          "acceptance_ids": [
+            "PW-15",
+            "PW-16"
+          ],
+          "required_evidence": "Complete applicable public-web integration, isolation, operational and rollback trials on exact release/configuration. Record explicit exclusions for disabled profiles; no synthetic fixture or partial slice closes full runtime acceptance."
+        },
+        {
+          "id": "W-08-C5",
+          "acceptance_ids": [
+            "ADM-05",
+            "ADM-24"
+          ],
+          "required_evidence": "Fault-test restore with post-backup availability changes and Secret/PG promotion history. Independently verify cluster encryption/RBAC/backup protections and leakage absence; close every applicable unfinished acceptance record before release."
+        },
+        {
+          "id": "W-08-C6",
+          "acceptance_ids": [
+            "IAM-17",
+            "IAM-20"
+          ],
+          "required_evidence": "Execute owned human-access runtime trials with actual issuer, API, RLS and relevant workflow/recovery/browser boundaries. Synthetic schemas/predicates/preview remain insufficient. Use ordinary assigned/unassigned Entra users and approved guests; independently qualify another OIDC provider, local recovery and credential rotation."
+        },
+        {
+          "id": "W-08-C7",
+          "acceptance_ids": [
+            "TP-15",
+            "TP-16"
+          ],
+          "required_evidence": "Run complete read review, bounded production action and active diagnostic scenarios across completed owners; verify outcomes, access removal, storage placement and approval burden. Retain all earlier failures and qualification limits."
+        },
+        {
+          "id": "W-08-C8",
+          "acceptance_ids": [
+            "P-01",
+            "P-02",
+            "P-03",
+            "P-04",
+            "P-05",
+            "P-06"
+          ],
+          "required_evidence": "Qualify every final artifact inspector, public build independence, real schema-aware bundle compilation, live target/credential/storage binding and pre-publication workflow for the exact release. Keep incomplete formats and runtime controls unqualified."
+        },
+        {
+          "id": "W-08-C9",
+          "acceptance_ids": [
+            "TEN-08"
+          ],
+          "required_evidence": "Lose coordinator around tool execution/checkpoint publication. Fence old owner, reconcile ambiguous effects/spend, verify checkpoint custody and release identity, replay tenant/project denials before serving, retain unknown reservations, and construct fresh SDK run. Login/re-enable never automatically resumes. Prove finite disjoint domain allocations under the tenant/global ceiling, concurrent two-project reservations using settled+held+proposed amounts, all four project states consuming count quota, namespace sum caps, failed/unknown work retaining reservations, and fenced donor acknowledgment before quota transfer. Restore/revision/window changes cannot duplicate or reset allowance."
+        },
+        {
+          "id": "W-08-C10",
+          "acceptance_ids": [
+            "OIDC-05"
+          ],
+          "required_evidence": "Qualify Entra and one approved generic OIDC profile via separate client registrations; corporate users with Nebius federation authenticate directly at the corporate IdP. Application grants and cloud grants remain independent. Do not claim direct Nebius-native login without an external client contract. Product is company-neutral: Nebius is a deployment example only. Test first login awaiting assignment, first-admin audited bootstrap and independent local recovery. SAML-only/private-endpoint providers, SCIM, automatic group mapping/account linking and Nebius-native human login remain outside this qualified profile. Retain actual runtime evidence; synthetic checks do not pass this gate."
+        },
+        {
+          "id": "W-08-C11",
+          "acceptance_ids": [
+            "WI-06",
+            "WI-07",
+            "WI-09",
+            "WI-10"
+          ],
+          "required_evidence": "Implement and independently qualify the assigned workload-identity slice under behavior/nebius-workload-identity.md. Synthetic checks alone do not satisfy these scenarios. Preserve disabled/unqualified profiles and all inherited authority fences."
+        },
+        {
+          "id": "W-08-C12",
+          "acceptance_ids": [
+            "RM-12"
+          ],
+          "required_evidence": "Implement the assigned resource-safety slice in behavior/agent-resource-management.md with strict contracts, bounded controls and independent verification. Prove the scoped boundary through actual product execution; retain incomplete whole-platform criteria for Q-RESOURCE-SAFETY/W-08. A 100 MiB candidate must satisfy measured response-reserve bounds; synthetic checks and historical sizing are insufficient."
+        },
+        {
+          "id": "W-08-C13",
+          "acceptance_ids": [
+            "DW-05"
+          ],
+          "required_evidence": "Sustained measured load, provider throttling, DB contention, bounded histories, Pod churn, OS headroom and node failure; separate live model/provider and code workspace capacity. Static fixtures are not runtime evidence."
+        },
+        {
+          "id": "W-08-C14",
+          "acceptance_ids": [
+            "DW-06"
+          ],
+          "required_evidence": "Code, training, inference, GPU, networking, storage, Kubernetes and Slurm outcomes compared to single-agent baseline with quality/cost/latency evidence. Static fixtures are not runtime evidence."
+        },
+        {
+          "id": "W-08-C-GRA",
+          "acceptance_ids": [
+            "GRA-16"
+          ],
+          "required_evidence": "Implement and independently exercise the owned native Git/build/publication slice. Preserve blocked builder/provider profiles, protected customer bytes and current authority. Design/schema/preview evidence alone cannot satisfy live GRA acceptance."
+        },
+        {
+          "id": "W-08-C-AEP",
+          "acceptance_ids": [
+            "AEP-01",
+            "AEP-02",
+            "AEP-03",
+            "AEP-04",
+            "AEP-05",
+            "AEP-06",
+            "AEP-07",
+            "AEP-08",
+            "AEP-09",
+            "AEP-10",
+            "AEP-11",
+            "AEP-12"
+          ],
+          "required_evidence": "Close every complete applicable AEP-01–AEP-12 scenario for the exact release, including inherited general/support journeys, provider/credential lifecycle, tenant/project and runtime/workspace isolation, recovery and independently measured capacity. I-09 and AEP-12 require current dedicated-runtime/build demand and the declared supported load envelope, including the 10000-agent qualification target; historical pooled sizing and earlier scoped checks do not pass this gate. Retain failed/unrun evidence and the separate 8A/8B boundaries."
+        },
+        {
+          "id": "W-08-C-CW",
+          "acceptance_ids": [
+            "CW-01",
+            "CW-02",
+            "CW-03",
+            "CW-04",
+            "CW-05",
+            "CW-06",
+            "CW-07",
+            "CW-08",
+            "CW-09",
+            "CW-10",
+            "CW-11",
+            "CW-12",
+            "CW-13",
+            "CW-14",
+            "CW-15",
+            "CW-16"
+          ],
+          "required_evidence": "Close all complete CW-01 through CW-16 scenarios for the exact release/configuration/workload, including real 72-hour continuation, history rollover, I-16/I-17/I-18 qualifications, I-19 measured recovery/load/attention targets, provider unknown-outcome and backup denial barriers. Preserve 8A/8B and every inherited existing support/native-delivery gate."
+        },
+        {
+          "id": "W-08-C-WT",
+          "acceptance_ids": [
+            "WT-01",
+            "WT-02",
+            "WT-03",
+            "WT-04",
+            "WT-05",
+            "WT-06",
+            "WT-07",
+            "WT-08",
+            "WT-09",
+            "WT-10",
+            "WT-11",
+            "WT-12",
+            "WT-13",
+            "WT-14",
+            "WT-15",
+            "WT-16",
+            "WT-17",
+            "WT-18"
+          ],
+          "required_evidence": "Close complete WT-01 through WT-18 for the exact release, including independent hostile execution, recovery/denial/disclosure, provider/model and usability/scale proof under I-20. Preserve all support, CW, EX, CAP, TP, RM and production gates."
+        },
+        {
+          "id": "W-08-C15",
+          "criterion": "Deliver the assigned prompt-caching contract slice through its existing owners.",
+          "acceptance_ids": [
+            "PC-11",
+            "PC-12"
+          ],
+          "required_evidence": "Implemented scoped slice with current authority and exact profile/option bindings; retain inherited live obligations until full PC evidence passes."
+        },
+        {
+          "id": "W-08-C-SA",
+          "criterion": "Qualify exact specialist releases and safe rollout.",
+          "acceptance_ids": [
+            "SA-01",
+            "SA-02",
+            "SA-03",
+            "SA-04",
+            "SA-05",
+            "SA-06",
+            "SA-07",
+            "SA-08",
+            "SA-09",
+            "SA-10",
+            "SA-11",
+            "SA-12"
+          ],
+          "required_evidence": "Freeze I-23, pass all applicable SA and inherited gates on the same candidate, compare matched baselines and retain independent quality/bias/cost/operational evidence. No readiness inferred from static checks."
+        }
+      ]
+    }
+  ],
+  "evidence_policy": "An acceptance ID passes only when its complete passing_evidence is observed against the exact candidate and applicable profile. Component tests and partial cross-component proofs can satisfy a scoped completion_check but leave the full acceptance record not-run or otherwise unqualified. New code, inputs or dependencies invalidate affected prior evidence. W-08 closes all applicable inherited acceptance, including IDs not repeated in its own obligations. Test ownership is planning metadata, never runtime authorization. Phase records retain owner, exact candidate/configuration/workload, check results, evidence references, failures/interventions, lessons, corrective actions and inherited obligations. Source completion at 8A never passes unfinished acceptance or W-08 release closure. At 8B, requalify actual target bindings and invalidated evidence; reuse prior evidence only where identity and applicability remain valid. Small Dev-cluster results do not establish production HA, N-1 capacity or RPO/RTO. Harness-preloaded configuration/identity state is fixture setup only. It grants no production activation or ConfigurationVerificationGrant and cannot pass X-36/X-37. Complete installation/activation trials replay from a checkpoint before the claimed product transition with prior writers fenced.",
+  "release_gate": {
+    "package_id": "W-08",
+    "catalog": "acceptance.json",
+    "selection": "all_applicable",
+    "applicability": {
+      "baseline": "Always required; no waiver by omission or a disabled core path.",
+      "self_hosted": "Required when the signed deployment profile selects the self-hosted telemetry bundle; otherwise record the exact profile exclusion.",
+      "enabled-cache-class": "R-P1/R-P2 benefit evidence is required for each selected enabled cache class under its declared workload, including the combined configuration when applicable. If no relevant class is enabled, record the exact disabled profile and retained failed/unqualified measurements; never mark them passed. Baseline isolation/correctness/outage/bypass tests remain mandatory.",
+      "enabled-public-web": "Required for each selected direct Tavily capability; record exact-profile exclusion for disabled tools. Research additionally requires a qualified original-source verification route. Baseline optionality/authority/privacy/revocation remain mandatory.",
+      "enabled-public-web-research": "Required only when public-web-research is selected; otherwise record its exact disabled profile. Unknown or unsupported hard constraints keep it disabled; exclusions do not mark scenarios passed."
+    },
+    "unknown_applicability": "reject",
+    "passing_evidence": "Every applicable acceptance ID has complete passing evidence bound to the exact release/configuration/workload and independent oracle; all enabled-capability compatibility gates pass. A not-run, failed, partial or intervened trial cannot satisfy this gate. An exclusion cites the approved profile and never changes an acceptance status to passed."
+  }
+}

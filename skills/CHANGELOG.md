@@ -4,6 +4,25 @@ All notable changes to the reusable Agent Skills are tracked here.
 
 ## [Unreleased]
 
+- Add explicit native Codex/Claude source scenarios to test-software-in-container:
+  external models, credential-isolating streaming relay, enforced request/output
+  budgets, frozen independent verification and neutral v2 evidence. Add provider-
+  neutral model/API flags, fixtures and negative controls; ordinary suites remain
+  the default. Native qualification is scoped to observed configurations.
+  Reject media/stored-input protocol bypasses and absolute-path or combined-option
+  inline setup commands; preserve native reasoning and client-tool continuations.
+
+- Extend source-first skill repair with required-gap classification, preserved
+  checkpoints, installation/activation checks and concurrent rollback refusal.
+  Add isolated executable repair fixtures and deterministic controls for Codex
+  and Claude, and align skill review/eval templates with separate evidence stages.
+  Retain execution evidence after verifier failure, keep reports outside the
+  enclosing repository, and distinguish protocol coverage from full qualification.
+  Recognize correlated successful Claude Bash skill reads, and initialize Codex
+  bundled skills offline before measuring fixture preservation.
+  Keep fixture requests case-specific so unrelated fault descriptions cannot
+  invite changes rejected by the preservation oracle.
+
 - Honor an explicit request for a new publication branch from the remote default
   while starting on another feature branch. Freeze its starting commit through
   canonical PR intake and retain clean-checkout, new-name and prior-history checks.

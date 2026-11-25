@@ -1,0 +1,5 @@
+interface:
+  display_name: "Support Evidence Query"
+  short_description: "Collect scoped facts with provenance and limits"
+policy:
+  allow_implicit_invocation: true

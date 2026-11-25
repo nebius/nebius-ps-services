@@ -1,0 +1,5 @@
+interface:
+  display_name: "Support Risk Review"
+  short_description: "Find security and recovery risks before action"
+policy:
+  allow_implicit_invocation: true

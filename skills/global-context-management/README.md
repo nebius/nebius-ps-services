@@ -588,3 +588,16 @@ readings and tiny subprocesses, never deliberate host memory exhaustion:
 ```bash
 python3 -B global-context-management/scripts/test_host_memory.py
 ```
+
+## Repair Qualification
+
+The [shared procedure](references/skill-repair.md) distinguishes confirmed bugs
+and required workflow gaps from speculative changes. It checkpoints original
+acceptance, authority, effects and budgets; repairs canonical source; verifies
+scoped installation and activation; then resumes a compatible checkpoint.
+Conflicting concurrent bytes prevent automatic rollback.
+
+The [executable repair suite](evals/repair/README.md) exercises the real installer
+in isolated synthetic catalogs. Deterministic controls, native behavior and
+comparative quality are separate evidence. Personal installation follows the
+selected qualification gate; unavailable inference is never a native pass.

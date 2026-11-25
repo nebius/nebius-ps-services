@@ -1,0 +1,266 @@
+{
+  "note": "Synthetic metadata only; no tokens, live IAM, STS or signature verification.",
+  "binding": {
+    "binding_id": "workload-read-a",
+    "generation": 1,
+    "environment_id": "development",
+    "scope": {
+      "kind": "application_project",
+      "tenant_id": "tenant-a",
+      "application_project_id": "project-a"
+    },
+    "workload_id": "site-gateway",
+    "purpose": "read",
+    "nebius_project_id": "cloud-project-a",
+    "nebius_service_account_id": "service-account-a",
+    "lifecycle_owner": "external_iac",
+    "mode": "nebius_federated_oidc",
+    "authorization_evidence_ref": "protected-evidence-permits-a",
+    "qualification_evidence_ref": "synthetic-only-not-live",
+    "expected_permits": [
+      {
+        "group_id": "group-a",
+        "role": "viewer",
+        "resource_id": "vm-a"
+      }
+    ],
+    "source": {
+      "kind": "kubernetes",
+      "issuer_url": "https://oidc.mk8s.api.nebius.cloud/cluster-a",
+      "subject": "system:serviceaccount:integrations:cloud-reader",
+      "audience": "sts.nebius.com",
+      "token_file": "/var/run/agent-execution-platform/identity/token",
+      "verification_mode": "mk8s_discovery",
+      "federated_credentials_id": "trust-a",
+      "eligibility_evidence_ref": "synthetic-mk8s-evidence",
+      "kubernetes": {
+        "cluster_binding": "cluster-a",
+        "namespace": "integrations",
+        "service_account": "cloud-reader",
+        "requested_token_ttl_seconds": 600,
+        "nebius_cluster_id": "cluster-a"
+      }
+    },
+    "nebius_tenant_id": "cloud-tenant-a"
+  },
+  "shape_cases": [
+    {
+      "name": "valid-mk8s",
+      "patches": [],
+      "expected_valid": true
+    },
+    {
+      "name": "reject-runner",
+      "patches": [
+        [
+          "workload_id",
+          "runner"
+        ]
+      ],
+      "expected_valid": false
+    },
+    {
+      "name": "reject-sandbox",
+      "patches": [
+        [
+          "workload_id",
+          "sandbox"
+        ]
+      ],
+      "expected_valid": false
+    },
+    {
+      "name": "reject-wrong-audience",
+      "patches": [
+        [
+          "source",
+          "audience",
+          "kubernetes.default.svc"
+        ]
+      ],
+      "expected_valid": false
+    },
+    {
+      "name": "reject-secret-material",
+      "patches": [
+        [
+          "source",
+          "token",
+          "secret-not-a-real-token"
+        ]
+      ],
+      "expected_valid": false
+    },
+    {
+      "name": "reject-unowned-jwks",
+      "patches": [
+        [
+          "source",
+          "verification_mode",
+          "explicit_jwks"
+        ]
+      ],
+      "expected_valid": false
+    },
+    {
+      "name": "valid-explicit-jwks",
+      "patches": [
+        [
+          "source",
+          "verification_mode",
+          "explicit_jwks"
+        ],
+        [
+          "source",
+          "jwks_sha256",
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ],
+        [
+          "source",
+          "rotation_owner_ref",
+          "issuer-owner"
+        ]
+      ],
+      "expected_valid": true
+    },
+    {
+      "name": "reject-mode-confusion",
+      "patches": [
+        [
+          "mode",
+          "nebius_compute_metadata"
+        ]
+      ],
+      "expected_valid": false
+    },
+    {
+      "name": "valid-native-vm",
+      "patches": [
+        [
+          "mode",
+          "nebius_compute_metadata"
+        ],
+        [
+          "source",
+          {
+            "kind": "nebius_compute_metadata",
+            "vm_binding_id": "vm-a"
+          }
+        ]
+      ],
+      "expected_valid": true
+    },
+    {
+      "name": "reject-empty-permits",
+      "patches": [
+        [
+          "expected_permits",
+          []
+        ]
+      ],
+      "expected_valid": false
+    }
+  ],
+  "semantic_cases": [
+    {
+      "name": "valid-binding",
+      "patches": [],
+      "expected_errors": []
+    },
+    {
+      "name": "subject-mismatch",
+      "patches": [
+        [
+          "source",
+          "subject",
+          "system:serviceaccount:other:cloud-reader"
+        ]
+      ],
+      "expected_errors": [
+        "WI_SUBJECT"
+      ]
+    },
+    {
+      "name": "issuer-mismatch",
+      "patches": [
+        [
+          "source",
+          "issuer_url",
+          "https://oidc.mk8s.api.nebius.cloud/other"
+        ]
+      ],
+      "expected_errors": [
+        "WI_ISSUER"
+      ]
+    },
+    {
+      "name": "wrong-namespace",
+      "patches": [
+        [
+          "source",
+          "kubernetes",
+          "namespace",
+          "control"
+        ]
+      ],
+      "expected_errors": [
+        "WI_NAMESPACE",
+        "WI_SUBJECT"
+      ]
+    },
+    {
+      "name": "broad-resource",
+      "patches": [
+        [
+          "expected_permits",
+          0,
+          "resource_id",
+          "cloud-project-a"
+        ]
+      ],
+      "expected_errors": []
+    }
+  ],
+  "connection": {
+    "connection_id": "connection-tavily",
+    "tenant_id": "tenant-a",
+    "environment_id": "development",
+    "integration_profile_id": "docs",
+    "identity_id": "identity-tavily",
+    "authentication_profile_id": "nebius-federated-oidc-v1",
+    "auth_profile": "workload_identity",
+    "destination_binding_id": "docs-destination",
+    "approved_configuration_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "generation": 1,
+    "authorization_generation": 1,
+    "credential_generation": null,
+    "credential_ref": null,
+    "state": "active",
+    "granted_scopes": [],
+    "verified_subject": "service-account-a",
+    "verified_provider_tenant": "cloud-tenant-a",
+    "expires_at": null,
+    "last_verified_at": "2026-10-22T00:00:00Z",
+    "refresh_supported": true,
+    "upstream_revocation": "not_requested",
+    "blocking_codes": [],
+    "application_project_id": "project-a",
+    "workload_identity_binding_id": "workload-read-a",
+    "owner_scope": "project",
+    "target": {
+      "kind": "provider_api",
+      "definition_id": "nebius-api"
+    },
+    "smtp_profile": null
+  },
+  "service": {
+    "binding_id": "site-read-a",
+    "kind": "site",
+    "endpoint": "https://example.invalid",
+    "secret_refs": [],
+    "scope_profile_id": "project-a",
+    "capability_profile_id": "nebius-iam-v1",
+    "residency": "region-a",
+    "workload_identity_binding_id": "workload-read-a"
+  }
+}

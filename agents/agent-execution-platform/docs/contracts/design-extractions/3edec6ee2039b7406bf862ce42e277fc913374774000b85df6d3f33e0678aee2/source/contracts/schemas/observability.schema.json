@@ -1,0 +1,810 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 2
+    },
+    "status": {
+      "const": "specification-not-runtime-assets"
+    },
+    "runtime_status": {
+      "const": "not-run"
+    },
+    "defaults": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "const": "external"
+        },
+        "protocol": {
+          "const": "otlp_http_protobuf"
+        },
+        "metric_interval_seconds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "trace_sample_ratio": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "self_hosted_retention_days": {
+          "type": "object",
+          "properties": {
+            "metrics": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "logs": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "traces": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "metrics",
+            "logs",
+            "traces"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "mode",
+        "protocol",
+        "metric_interval_seconds",
+        "trace_sample_ratio",
+        "self_hosted_retention_days"
+      ],
+      "additionalProperties": false
+    },
+    "query_contract": {
+      "type": "object",
+      "properties": {
+        "template_rule": {
+          "type": "string",
+          "minLength": 1
+        },
+        "bounds": {
+          "type": "string",
+          "minLength": 1
+        },
+        "mapping_rule": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "template_rule",
+        "bounds",
+        "mapping_rule"
+      ],
+      "additionalProperties": false
+    },
+    "backend_profiles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "signal": {
+            "enum": [
+              "metrics",
+              "logs",
+              "traces"
+            ]
+          },
+          "query_dialect": {
+            "type": "string",
+            "minLength": 1
+          },
+          "grafana_plugin_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "mapping_profile_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "backend": {
+            "type": "string",
+            "minLength": 1
+          },
+          "qualification": {
+            "const": "not-run"
+          },
+          "requirements": {
+            "type": "string",
+            "minLength": 1
+          },
+          "provider_profile_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "endpoint_template": {
+            "type": "string",
+            "minLength": 1
+          },
+          "authorization_scheme": {
+            "enum": [
+              "bearer",
+              "raw-static-key"
+            ]
+          },
+          "query_constraints": {
+            "type": "object",
+            "properties": {
+              "supported_features": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "minItems": 1,
+                "uniqueItems": true
+              },
+              "unsupported_features": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "uniqueItems": true
+              },
+              "required_bucket_label": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1
+              },
+              "scope_qualification_required": {
+                "const": true
+              }
+            },
+            "required": [
+              "supported_features",
+              "unsupported_features",
+              "required_bucket_label",
+              "scope_qualification_required"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "id",
+          "signal",
+          "query_dialect",
+          "grafana_plugin_id",
+          "mapping_profile_id",
+          "backend",
+          "qualification",
+          "requirements"
+        ],
+        "additionalProperties": false,
+        "dependentRequired": {
+          "provider_profile_id": [
+            "endpoint_template",
+            "authorization_scheme",
+            "query_constraints"
+          ]
+        }
+      },
+      "minItems": 1
+    },
+    "signals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "enum": [
+              "counter",
+              "gauge",
+              "histogram",
+              "log",
+              "trace"
+            ]
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          },
+          "origin": {
+            "type": "string",
+            "minLength": 1
+          },
+          "semantics": {
+            "type": "string",
+            "minLength": 1
+          },
+          "mapping_status": {
+            "const": "not-run"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "unit",
+          "labels",
+          "origin",
+          "semantics",
+          "mapping_status"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "dashboards": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "uid": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "owner": {
+            "type": "string",
+            "minLength": 1
+          },
+          "variables": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          },
+          "panels": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "signal": {
+                  "enum": [
+                    "metrics",
+                    "logs",
+                    "traces"
+                  ]
+                },
+                "query_profile": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "query": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "signal_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "minItems": 1
+                },
+                "unit": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "threshold_parameter": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "threshold_direction": {
+                  "enum": [
+                    "above",
+                    "below",
+                    "none"
+                  ]
+                },
+                "no_data": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "drilldown": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "signal",
+                "query_profile",
+                "query",
+                "signal_ids",
+                "unit",
+                "threshold_parameter",
+                "threshold_direction",
+                "no_data",
+                "drilldown"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1
+          },
+          "alerts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "signal_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "minItems": 1
+                },
+                "expression": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "threshold_parameters": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "minItems": 0
+                },
+                "for_parameter": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "no_data": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "execution_error": {
+                  "const": "alert"
+                },
+                "runbook": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "fixed_for_seconds": {
+                  "const": 0
+                }
+              },
+              "required": [
+                "id",
+                "signal_ids",
+                "expression",
+                "threshold_parameters",
+                "no_data",
+                "execution_error",
+                "runbook"
+              ],
+              "additionalProperties": false,
+              "oneOf": [
+                {
+                  "required": [
+                    "for_parameter"
+                  ],
+                  "not": {
+                    "required": [
+                      "fixed_for_seconds"
+                    ]
+                  }
+                },
+                {
+                  "required": [
+                    "fixed_for_seconds"
+                  ],
+                  "not": {
+                    "required": [
+                      "for_parameter"
+                    ]
+                  }
+                }
+              ]
+            },
+            "minItems": 1
+          },
+          "runbook": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "uid",
+          "title",
+          "owner",
+          "variables",
+          "panels",
+          "alerts",
+          "runbook"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "coverage": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "component_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "component_key": {
+            "type": "string",
+            "minLength": 1
+          },
+          "owner": {
+            "type": "string",
+            "minLength": 1
+          },
+          "mode": {
+            "enum": [
+              "instrumented",
+              "observed_dependency",
+              "artifact_lifecycle"
+            ]
+          },
+          "instrumentation": {
+            "type": "string",
+            "minLength": 1
+          },
+          "signal_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          },
+          "dashboard_uids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          },
+          "alert_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          },
+          "runbook": {
+            "type": "string",
+            "minLength": 1
+          },
+          "acceptance_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          }
+        },
+        "required": [
+          "component_id",
+          "component_key",
+          "owner",
+          "mode",
+          "instrumentation",
+          "signal_ids",
+          "dashboard_uids",
+          "alert_ids",
+          "runbook",
+          "acceptance_ids"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "diagnostic_profiles": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "route": {
+            "enum": [
+              "grafana_mcp",
+              "registered_vendor_mcp"
+            ]
+          },
+          "allowed_read_tools": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "signals": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "metrics",
+                "logs",
+                "traces"
+              ]
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "qualification": {
+            "const": "not-run"
+          },
+          "provider_profile_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "backend_profile_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "id",
+          "route",
+          "allowed_read_tools",
+          "signals",
+          "qualification"
+        ],
+        "additionalProperties": false,
+        "dependentRequired": {
+          "provider_profile_id": [
+            "backend_profile_ids"
+          ]
+        }
+      }
+    },
+    "exporter_profiles": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "signal": {
+            "enum": [
+              "metrics",
+              "logs",
+              "traces"
+            ]
+          },
+          "protocol": {
+            "enum": [
+              "otlp_http_protobuf",
+              "otlp_grpc",
+              "prometheus_remote_write"
+            ]
+          },
+          "provider_profile_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "endpoint_template": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "authorization_scheme": {
+            "enum": [
+              "qualified-binding",
+              "bearer",
+              "raw-static-key"
+            ]
+          },
+          "project_header": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "qualification": {
+            "const": "not-run"
+          }
+        },
+        "required": [
+          "id",
+          "signal",
+          "protocol",
+          "provider_profile_id",
+          "endpoint_template",
+          "authorization_scheme",
+          "project_header",
+          "qualification"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "provider_profiles": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "provider": {
+            "const": "nebius"
+          },
+          "mode": {
+            "const": "external"
+          },
+          "grafana_hosting": {
+            "const": "externally-operated"
+          },
+          "initial_history_days": {
+            "const": 14
+          },
+          "documented_retention_days": {
+            "type": "object",
+            "properties": {
+              "metrics": {
+                "type": "null"
+              },
+              "logs": {
+                "const": 14
+              },
+              "traces": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "metrics",
+              "logs",
+              "traces"
+            ],
+            "additionalProperties": false
+          },
+          "exporter_profile_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "product_query_profile_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "diagnostic_profile_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "required_qualification_gates": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "three-signal-delivery",
+                "read-only-custom-metrics",
+                "project-isolation",
+                "restricted-query-semantics",
+                "query-budget-enforcement",
+                "trace-retention",
+                "grafana-credential-custody",
+                "production-support"
+              ]
+            },
+            "uniqueItems": true
+          },
+          "acceptance_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "qualification": {
+            "const": "not-run"
+          },
+          "evidence_rule": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "id",
+          "provider",
+          "mode",
+          "grafana_hosting",
+          "initial_history_days",
+          "documented_retention_days",
+          "exporter_profile_ids",
+          "product_query_profile_ids",
+          "diagnostic_profile_id",
+          "required_qualification_gates",
+          "acceptance_ids",
+          "qualification",
+          "evidence_rule"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "status",
+    "runtime_status",
+    "defaults",
+    "query_contract",
+    "backend_profiles",
+    "signals",
+    "dashboards",
+    "coverage",
+    "diagnostic_profiles",
+    "exporter_profiles",
+    "provider_profiles"
+  ],
+  "additionalProperties": false
+}

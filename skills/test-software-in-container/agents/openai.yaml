@@ -1,6 +1,6 @@
 interface:
   display_name: "Test Software In Container"
-  short_description: "Test project source and software lifecycle in containers"
-  default_prompt: "Use $test-software-in-container to test the current project source in disposable containers, or run explicitly selected lifecycle tests."
+  short_description: "Test software and native agents in disposable containers"
+  default_prompt: "Use $test-software-in-container to test the current project source in disposable containers, or explicitly test native agent skills/hooks with an external model or software lifecycle operations."
 policy:
   allow_implicit_invocation: false

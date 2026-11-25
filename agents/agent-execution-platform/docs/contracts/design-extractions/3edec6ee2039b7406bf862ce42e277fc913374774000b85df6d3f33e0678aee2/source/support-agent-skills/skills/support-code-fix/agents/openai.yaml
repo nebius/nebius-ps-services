@@ -1,0 +1,5 @@
+interface:
+  display_name: "Support Code Fix"
+  short_description: "Prepare a scoped patch and reproducible evidence"
+policy:
+  allow_implicit_invocation: true

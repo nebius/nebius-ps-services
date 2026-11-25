@@ -1,0 +1,7 @@
+id,should_trigger,prompt
+true-01,true,Low GPU utilization accompanies long data-loader gaps.
+true-02,true,Investigate GEMM performance for the supplied shapes and profiler.
+true-03,true,NCCL collective time increased after a distributed workload change.
+false-01,false,Investigate plain TCP latency for a service without GPUs.
+false-02,false,Choose a GPU purchase without a workload diagnosis.
+false-03,false,Automatically lower numerical precision to improve speed.

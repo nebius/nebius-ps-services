@@ -170,3 +170,12 @@ case count separately. No speedup claim without measured comparable runs.
 Missing/blocked checks stay visible; no retroactive exclusions or overwritten
 failed evidence. A helper summary is a consistency check over supplied receipts,
 not an attestation or a substitute for independent runtime inspection.
+
+## Optional native harness mode
+
+For explicit `--harness codex|claude` source scenarios, follow
+[native harness scenarios](native-harness.md). The narrow native controller owns
+execution and cleanup; offline helpers still cannot execute profile commands.
+Separate API compatibility, real native task/skill/hook behavior and independent
+assertions. Missing evidence cannot pass, and managed hook fixtures do not prove
+personal hook trust or registration. The model remains external.

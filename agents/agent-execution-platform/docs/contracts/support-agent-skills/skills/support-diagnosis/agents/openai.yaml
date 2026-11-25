@@ -1,0 +1,5 @@
+interface:
+  display_name: "Support Diagnosis"
+  short_description: "Prove causes with bounded diagnostic evidence"
+policy:
+  allow_implicit_invocation: true

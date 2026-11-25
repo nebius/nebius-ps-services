@@ -1,0 +1,2526 @@
+{
+  "schema_version": 1,
+  "evidence_boundary": "Synthetic metadata predicates only; no signatures, authority, external publication, loading or fencing are exercised.",
+  "registry": {
+    "base": {
+      "registry": {
+        "skills": [
+          {
+            "skill_id": "sample-skill",
+            "version": "1.0.0",
+            "metadata": {
+              "owner": "synthetic-product-team",
+              "source_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "license": "Apache-2.0",
+              "provenance_ref": "synthetic-provenance",
+              "compatibility_evidence_ids": [
+                "synthetic-compatibility"
+              ],
+              "evaluation_evidence_ids": [
+                "synthetic-evaluation"
+              ],
+              "revocation_key": "synthetic-capability"
+            },
+            "artifact_id": "bundle:skills",
+            "artifact_digest": "32c1cf49a2feee269ed74dd860f72644ac71029839b21b1ce0c212efafa9ef07",
+            "entrypoint": "sample-skill/SKILL.md",
+            "files": [
+              {
+                "path": "sample-skill/SKILL.md",
+                "sha256": "19754cc6c3669e5af39c6a4c6759576d194138d19c317e088737c2ec86ede8a5"
+              }
+            ],
+            "depends_on_skill_ids": [],
+            "required_tool_profile_ids": [
+              "sample-read"
+            ],
+            "allow_implicit_invocation": true,
+            "content_kind": "instruction_only"
+          }
+        ],
+        "mcp_servers": [
+          {
+            "server_id": "sample-server",
+            "version": "1.0.0",
+            "metadata": {
+              "owner": "synthetic-product-team",
+              "source_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "license": "Apache-2.0",
+              "provenance_ref": "synthetic-provenance",
+              "compatibility_evidence_ids": [
+                "synthetic-compatibility"
+              ],
+              "evaluation_evidence_ids": [
+                "synthetic-evaluation"
+              ],
+              "revocation_key": "synthetic-capability"
+            },
+            "deployment": "hosted_http",
+            "transport": "streamable_http",
+            "protocol_revision": "2026-07-28",
+            "auth_profiles": [
+              "service_oauth"
+            ],
+            "configuration_schema_artifact_id": "schema:connection",
+            "configuration_schema_digest": "b38d9d168c3aedf156f4f249b81adaef4b738790510573f57b502cca0c35f16f",
+            "adapter_id": "sample-adapter",
+            "capabilities": [
+              "tools"
+            ],
+            "hosted_qualification_id": "synthetic-hosted-qualification"
+          }
+        ],
+        "tools": [
+          {
+            "tool_id": "sample-server#read",
+            "version": "1.0.0",
+            "metadata": {
+              "owner": "synthetic-product-team",
+              "source_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "license": "Apache-2.0",
+              "provenance_ref": "synthetic-provenance",
+              "compatibility_evidence_ids": [
+                "synthetic-compatibility"
+              ],
+              "evaluation_evidence_ids": [
+                "synthetic-evaluation"
+              ],
+              "revocation_key": "synthetic-capability"
+            },
+            "kind": "mcp",
+            "server_id": "sample-server",
+            "name": "read",
+            "input_schema_artifact_id": "schema:input",
+            "input_schema_digest": "c96c6d5be8d08a12e7b5cdc1b207fa6b2430974c86803d8891675e76fd992c20",
+            "output_schema_artifact_id": "schema:output",
+            "output_schema_digest": "e0ee8bb50685e05fa0f47ed04203ae953fdfd055f5bd2892ea186504254f8c3a",
+            "model_metadata_digest": "45447b7afbd5e544f7d0f1df0fccd26014d9850130abd3f020b89ff96b82079f",
+            "effect_class": "passive_read",
+            "authorization_policy_id": "sample-policy",
+            "execution_route_id": "sample-adapter-read",
+            "action_template_id": null,
+            "limits": {
+              "deadline_seconds": 10,
+              "max_output_bytes": 4096,
+              "max_concurrency": 2
+            },
+            "model_metadata_artifact_id": "metadata:read"
+          }
+        ],
+        "tool_profiles": [
+          {
+            "profile_id": "sample-read",
+            "version": "1.0.0",
+            "metadata": {
+              "owner": "synthetic-product-team",
+              "source_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "license": "Apache-2.0",
+              "provenance_ref": "synthetic-provenance",
+              "compatibility_evidence_ids": [
+                "synthetic-compatibility"
+              ],
+              "evaluation_evidence_ids": [
+                "synthetic-evaluation"
+              ],
+              "revocation_key": "synthetic-capability"
+            },
+            "tool_ids": [
+              "sample-server#read"
+            ]
+          }
+        ],
+        "authentication_profiles": [
+          {
+            "profile_id": "sample-server-service_oauth",
+            "auth_profile": "service_oauth",
+            "credential_scheme": "oauth_client_credentials",
+            "identity_verifier_id": "synthetic-verifier",
+            "issuer_binding_id": "synthetic-issuer",
+            "client_registration": "pre_registered",
+            "allowed_destination_binding_ids": [
+              "synthetic-destination"
+            ],
+            "allowed_resource_ids": [
+              "synthetic-resource"
+            ],
+            "scope_ceiling": [
+              "synthetic.read"
+            ],
+            "refresh_policy": "none",
+            "qualification_evidence_ref": "synthetic-not-runtime-evidence",
+            "target": {
+              "kind": "mcp",
+              "definition_id": "sample-server"
+            }
+          }
+        ]
+      },
+      "artifacts": {
+        "bundle:skills": "32c1cf49a2feee269ed74dd860f72644ac71029839b21b1ce0c212efafa9ef07",
+        "schema:connection": "b38d9d168c3aedf156f4f249b81adaef4b738790510573f57b502cca0c35f16f",
+        "schema:input": "c96c6d5be8d08a12e7b5cdc1b207fa6b2430974c86803d8891675e76fd992c20",
+        "schema:output": "e0ee8bb50685e05fa0f47ed04203ae953fdfd055f5bd2892ea186504254f8c3a",
+        "metadata:read": "45447b7afbd5e544f7d0f1df0fccd26014d9850130abd3f020b89ff96b82079f"
+      },
+      "role": {
+        "required_skills": [
+          "sample-skill"
+        ],
+        "optional_skills": [],
+        "tool_profiles": [
+          "sample-read"
+        ]
+      },
+      "integration": {
+        "profile_id": "sample-integration",
+        "binding_id": "sample-destination",
+        "transport": "streamable_http",
+        "protocol_revision": "2026-07-28",
+        "auth_profile": "service_oauth",
+        "tool_schema_digest": "652f55016243bf1b9f1bbea46d5749ef892dbe394e46de9d66ab1aacf0b4af57",
+        "allowed_read_tools": [
+          "read"
+        ],
+        "writer_route_id": null,
+        "source_allowlist": [
+          "sample-source"
+        ],
+        "max_entitlement_age_seconds": 30,
+        "max_concurrency": 2,
+        "deadline_seconds": 10,
+        "mcp_server_id": "sample-server",
+        "tool_definition_ids": [
+          "sample-server#read"
+        ],
+        "connection_id": "connection-sample-destination",
+        "authentication_profile_id": "sample-server-service_oauth",
+        "identity_binding": {
+          "identity_id": "synthetic-identity",
+          "generation": 1,
+          "intent_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      }
+    },
+    "cases": [
+      {
+        "name": "closed-registry",
+        "expected_codes": []
+      },
+      {
+        "name": "duplicate-id",
+        "mutations": [
+          {
+            "path": [
+              "registry",
+              "skills"
+            ],
+            "value": [
+              {
+                "skill_id": "sample-skill",
+                "version": "1.0.0",
+                "metadata": {
+                  "owner": "synthetic-product-team",
+                  "source_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "license": "Apache-2.0",
+                  "provenance_ref": "synthetic-provenance",
+                  "compatibility_evidence_ids": [
+                    "synthetic-compatibility"
+                  ],
+                  "evaluation_evidence_ids": [
+                    "synthetic-evaluation"
+                  ],
+                  "revocation_key": "synthetic-capability"
+                },
+                "artifact_id": "bundle:skills",
+                "artifact_digest": "32c1cf49a2feee269ed74dd860f72644ac71029839b21b1ce0c212efafa9ef07",
+                "entrypoint": "sample-skill/SKILL.md",
+                "files": [
+                  {
+                    "path": "sample-skill/SKILL.md",
+                    "sha256": "19754cc6c3669e5af39c6a4c6759576d194138d19c317e088737c2ec86ede8a5"
+                  }
+                ],
+                "depends_on_skill_ids": [],
+                "required_tool_profile_ids": [
+                  "sample-read"
+                ],
+                "allow_implicit_invocation": true,
+                "content_kind": "instruction_only"
+              },
+              {
+                "skill_id": "sample-skill",
+                "version": "1.0.0",
+                "metadata": {
+                  "owner": "synthetic-product-team",
+                  "source_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "license": "Apache-2.0",
+                  "provenance_ref": "synthetic-provenance",
+                  "compatibility_evidence_ids": [
+                    "synthetic-compatibility"
+                  ],
+                  "evaluation_evidence_ids": [
+                    "synthetic-evaluation"
+                  ],
+                  "revocation_key": "synthetic-capability"
+                },
+                "artifact_id": "bundle:skills",
+                "artifact_digest": "32c1cf49a2feee269ed74dd860f72644ac71029839b21b1ce0c212efafa9ef07",
+                "entrypoint": "sample-skill/SKILL.md",
+                "files": [
+                  {
+                    "path": "sample-skill/SKILL.md",
+                    "sha256": "19754cc6c3669e5af39c6a4c6759576d194138d19c317e088737c2ec86ede8a5"
+                  }
+                ],
+                "depends_on_skill_ids": [],
+                "required_tool_profile_ids": [
+                  "sample-read"
+                ],
+                "allow_implicit_invocation": true,
+                "content_kind": "instruction_only"
+              }
+            ]
+          }
+        ],
+        "expected_shape_valid": true,
+        "expected_codes": [
+          "CAP_DUPLICATE_ID"
+        ]
+      },
+      {
+        "name": "duplicate-native-name",
+        "mutations": [
+          {
+            "path": [
+              "registry",
+              "skills"
+            ],
+            "value": [
+              {
+                "skill_id": "sample-skill",
+                "version": "1.0.0",
+                "metadata": {
+                  "owner": "synthetic-product-team",
+                  "source_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "license": "Apache-2.0",
+                  "provenance_ref": "synthetic-provenance",
+                  "compatibility_evidence_ids": [
+                    "synthetic-compatibility"
+                  ],
+                  "evaluation_evidence_ids": [
+                    "synthetic-evaluation"
+                  ],
+                  "revocation_key": "synthetic-capability"
+                },
+                "artifact_id": "bundle:skills",
+                "artifact_digest": "32c1cf49a2feee269ed74dd860f72644ac71029839b21b1ce0c212efafa9ef07",
+                "entrypoint": "sample-skill/SKILL.md",
+                "files": [
+                  {
+                    "path": "sample-skill/SKILL.md",
+                    "sha256": "19754cc6c3669e5af39c6a4c6759576d194138d19c317e088737c2ec86ede8a5"
+                  }
+                ],
+                "depends_on_skill_ids": [],
+                "required_tool_profile_ids": [
+                  "sample-read"
+                ],
+                "allow_implicit_invocation": true,
+                "content_kind": "instruction_only"
+              },
+              {
+                "skill_id": "another-skill",
+                "version": "1.0.0",
+                "metadata": {
+                  "owner": "synthetic-product-team",
+                  "source_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "license": "Apache-2.0",
+                  "provenance_ref": "synthetic-provenance",
+                  "compatibility_evidence_ids": [
+                    "synthetic-compatibility"
+                  ],
+                  "evaluation_evidence_ids": [
+                    "synthetic-evaluation"
+                  ],
+                  "revocation_key": "synthetic-capability"
+                },
+                "artifact_id": "bundle:skills",
+                "artifact_digest": "32c1cf49a2feee269ed74dd860f72644ac71029839b21b1ce0c212efafa9ef07",
+                "entrypoint": "sample-skill/SKILL.md",
+                "files": [
+                  {
+                    "path": "sample-skill/SKILL.md",
+                    "sha256": "19754cc6c3669e5af39c6a4c6759576d194138d19c317e088737c2ec86ede8a5"
+                  }
+                ],
+                "depends_on_skill_ids": [],
+                "required_tool_profile_ids": [
+                  "sample-read"
+                ],
+                "allow_implicit_invocation": true,
+                "content_kind": "instruction_only"
+              }
+            ]
+          }
+        ],
+        "expected_shape_valid": true,
+        "expected_codes": [
+          "CAP_DUPLICATE_NAME"
+        ]
+      },
+      {
+        "name": "dependency-cycle",
+        "mutations": [
+          {
+            "path": [
+              "registry",
+              "skills",
+              0,
+              "depends_on_skill_ids"
+            ],
+            "value": [
+              "sample-skill"
+            ]
+          }
+        ],
+        "expected_shape_valid": true,
+        "expected_codes": [
+          "CAP_DEPENDENCY_CYCLE"
+        ]
+      },
+      {
+        "name": "missing-dependency",
+        "mutations": [
+          {
+            "path": [
+              "registry",
+              "skills",
+              0,
+              "depends_on_skill_ids"
+            ],
+            "value": [
+              "missing"
+            ]
+          }
+        ],
+        "expected_shape_valid": true,
+        "expected_codes": [
+          "CAP_DEPENDENCY_MISSING",
+          "CAP_REQUIRED_SKILL"
+        ]
+      },
+      {
+        "name": "outside-release",
+        "mutations": [
+          {
+            "path": [
+              "registry",
+              "skills",
+              0,
+              "artifact_id"
+            ],
+            "value": "unapproved"
+          }
+        ],
+        "expected_shape_valid": true,
+        "expected_codes": [
+          "CAP_ARTIFACT_CLOSURE"
+        ]
+      },
+      {
+        "name": "artifact-digest-mismatch",
+        "mutations": [
+          {
+            "path": [
+              "registry",
+              "skills",
+              0,
+              "artifact_digest"
+            ],
+            "value": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+          }
+        ],
+        "expected_shape_valid": true,
+        "expected_codes": [
+          "CAP_ARTIFACT_CLOSURE"
+        ]
+      },
+      {
+        "name": "path-escape",
+        "mutations": [
+          {
+            "path": [
+              "registry",
+              "skills",
+              0,
+              "files",
+              0,
+              "path"
+            ],
+            "value": "../SKILL.md"
+          }
+        ],
+        "expected_shape_valid": false,
+        "expected_codes": [
+          "CAP_FILE_MANIFEST",
+          "CAP_PATH"
+        ]
+      },
+      {
+        "name": "executable-reference",
+        "mutations": [
+          {
+            "path": [
+              "registry",
+              "skills",
+              0,
+              "files"
+            ],
+            "value": [
+              {
+                "path": "sample-skill/SKILL.md",
+                "sha256": "19754cc6c3669e5af39c6a4c6759576d194138d19c317e088737c2ec86ede8a5"
+              },
+              {
+                "path": "sample-skill/run.sh",
+                "sha256": "21a0270b7f66a1e4c25933f13a1e5a1bbb4757578072930c8189131f9c6aaae1"
+              }
+            ]
+          }
+        ],
+        "expected_shape_valid": true,
+        "expected_codes": [
+          "CAP_EXECUTABLE_CONTENT"
+        ]
+      },
+      {
+        "name": "duplicate-file-path",
+        "mutations": [
+          {
+            "path": [
+              "registry",
+              "skills",
+              0,
+              "files"
+            ],
+            "value": [
+              {
+                "path": "sample-skill/SKILL.md",
+                "sha256": "19754cc6c3669e5af39c6a4c6759576d194138d19c317e088737c2ec86ede8a5"
+              },
+              {
+                "path": "sample-skill/SKILL.md",
+                "sha256": "9d6f965ac832e40a5df6c06afe983e3b449c07b843ff51ce76204de05c690d11"
+              }
+            ]
+          }
+        ],
+        "expected_shape_valid": true,
+        "expected_codes": [
+          "CAP_FILE_MANIFEST"
+        ]
+      },
+      {
+        "name": "missing-required-skill",
+        "mutations": [
+          {
+            "path": [
+              "role",
+              "required_skills"
+            ],
+            "value": [
+              "absent"
+            ]
+          }
+        ],
+        "expected_shape_valid": true,
+        "expected_codes": [
+          "CAP_REQUIRED_SKILL"
+        ]
+      },
+      {
+        "name": "unknown-optional-skill",
+        "mutations": [
+          {
+            "path": [
+              "role",
+              "optional_skills"
+            ],
+            "value": [
+              "absent"
+            ]
+          }
+        ],
+        "expected_shape_valid": true,
+        "expected_codes": [
+          "CAP_OPTIONAL_REFERENCE"
+        ]
+      },
+      {
+        "name": "mandatory-optional-overlap",
+        "mutations": [
+          {
+            "path": [
+              "role",
+              "optional_skills"
+            ],
+            "value": [
+              "sample-skill"
+            ]
+          }
+        ],
+        "expected_shape_valid": true,
+        "expected_codes": [
+          "CAP_ROLE_OVERLAP"
+        ]
+      },
+      {
+        "name": "dependency-cannot-grant-tool",
+        "mutations": [
+          {
+            "path": [
+              "role",
+              "tool_profiles"
+            ],
+            "value": []
+          }
+        ],
+        "expected_shape_valid": true,
+        "expected_codes": [
+          "CAP_ROLE_GRANT"
+        ]
+      },
+      {
+        "name": "unknown-profile",
+        "mutations": [
+          {
+            "path": [
+              "registry",
+              "skills",
+              0,
+              "required_tool_profile_ids"
+            ],
+            "value": [
+              "absent"
+            ]
+          }
+        ],
+        "expected_shape_valid": true,
+        "expected_codes": [
+          "CAP_PROFILE_REFERENCE",
+          "CAP_ROLE_GRANT"
+        ]
+      },
+      {
+        "name": "unknown-tool",
+        "mutations": [
+          {
+            "path": [
+              "registry",
+              "tool_profiles",
+              0,
+              "tool_ids"
+            ],
+            "value": [
+              "absent"
+            ]
+          }
+        ],
+        "expected_shape_valid": true,
+        "expected_codes": [
+          "CAP_TOOL_REFERENCE"
+        ]
+      },
+      {
+        "name": "duplicate-server-local-tool",
+        "mutations": [
+          {
+            "path": [
+              "registry",
+              "tools"
+            ],
+            "value": [
+              {
+                "tool_id": "sample-server#read",
+                "version": "1.0.0",
+                "metadata": {
+                  "owner": "synthetic-product-team",
+                  "source_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "license": "Apache-2.0",
+                  "provenance_ref": "synthetic-provenance",
+                  "compatibility_evidence_ids": [
+                    "synthetic-compatibility"
+                  ],
+                  "evaluation_evidence_ids": [
+                    "synthetic-evaluation"
+                  ],
+                  "revocation_key": "synthetic-capability"
+                },
+                "kind": "mcp",
+                "server_id": "sample-server",
+                "name": "read",
+                "input_schema_artifact_id": "schema:input",
+                "input_schema_digest": "c96c6d5be8d08a12e7b5cdc1b207fa6b2430974c86803d8891675e76fd992c20",
+                "output_schema_artifact_id": "schema:output",
+                "output_schema_digest": "e0ee8bb50685e05fa0f47ed04203ae953fdfd055f5bd2892ea186504254f8c3a",
+                "model_metadata_digest": "45447b7afbd5e544f7d0f1df0fccd26014d9850130abd3f020b89ff96b82079f",
+                "effect_class": "passive_read",
+                "authorization_policy_id": "sample-policy",
+                "execution_route_id": "sample-adapter-read",
+                "action_template_id": null,
+                "limits": {
+                  "deadline_seconds": 10,
+                  "max_output_bytes": 4096,
+                  "max_concurrency": 2
+                },
+                "model_metadata_artifact_id": "metadata:read"
+              },
+              {
+                "tool_id": "other-id",
+                "version": "1.0.0",
+                "metadata": {
+                  "owner": "synthetic-product-team",
+                  "source_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "license": "Apache-2.0",
+                  "provenance_ref": "synthetic-provenance",
+                  "compatibility_evidence_ids": [
+                    "synthetic-compatibility"
+                  ],
+                  "evaluation_evidence_ids": [
+                    "synthetic-evaluation"
+                  ],
+                  "revocation_key": "synthetic-capability"
+                },
+                "kind": "mcp",
+                "server_id": "sample-server",
+                "name": "read",
+                "input_schema_artifact_id": "schema:input",
+                "input_schema_digest": "c96c6d5be8d08a12e7b5cdc1b207fa6b2430974c86803d8891675e76fd992c20",
+                "output_schema_artifact_id": "schema:output",
+                "output_schema_digest": "e0ee8bb50685e05fa0f47ed04203ae953fdfd055f5bd2892ea186504254f8c3a",
+                "model_metadata_digest": "45447b7afbd5e544f7d0f1df0fccd26014d9850130abd3f020b89ff96b82079f",
+                "effect_class": "passive_read",
+                "authorization_policy_id": "sample-policy",
+                "execution_route_id": "sample-adapter-read",
+                "action_template_id": null,
+                "limits": {
+                  "deadline_seconds": 10,
+                  "max_output_bytes": 4096,
+                  "max_concurrency": 2
+                },
+                "model_metadata_artifact_id": "metadata:read"
+              }
+            ]
+          }
+        ],
+        "expected_shape_valid": true,
+        "expected_codes": [
+          "CAP_TOOL_IDENTITY"
+        ]
+      },
+      {
+        "name": "unknown-tool-server",
+        "mutations": [
+          {
+            "path": [
+              "registry",
+              "tools",
+              0,
+              "server_id"
+            ],
+            "value": "absent"
+          }
+        ],
+        "expected_shape_valid": true,
+        "expected_codes": [
+          "CAP_BINDING_IDENTITY",
+          "CAP_SERVER_REFERENCE"
+        ]
+      },
+      {
+        "name": "wildcard-tool",
+        "mutations": [
+          {
+            "path": [
+              "registry",
+              "tools",
+              0,
+              "name"
+            ],
+            "value": "*"
+          }
+        ],
+        "expected_shape_valid": false,
+        "expected_codes": [
+          "CAP_READ_ALLOWLIST",
+          "CAP_WILDCARD"
+        ]
+      },
+      {
+        "name": "extra-read-exposure",
+        "mutations": [
+          {
+            "path": [
+              "integration",
+              "allowed_read_tools"
+            ],
+            "value": [
+              "read",
+              "unapproved"
+            ]
+          }
+        ],
+        "expected_shape_valid": true,
+        "expected_codes": [
+          "CAP_READ_ALLOWLIST"
+        ]
+      },
+      {
+        "name": "missing-bound-tool",
+        "mutations": [
+          {
+            "path": [
+              "integration",
+              "tool_definition_ids"
+            ],
+            "value": [
+              "absent"
+            ]
+          }
+        ],
+        "expected_shape_valid": true,
+        "expected_codes": [
+          "CAP_BINDING_TOOL",
+          "CAP_READ_ALLOWLIST"
+        ]
+      },
+      {
+        "name": "protocol-downgrade",
+        "mutations": [
+          {
+            "path": [
+              "integration",
+              "protocol_revision"
+            ],
+            "value": "2025-11-25"
+          }
+        ],
+        "expected_shape_valid": true,
+        "expected_codes": [
+          "CAP_PROTOCOL_AUTH"
+        ]
+      },
+      {
+        "name": "wrong-auth-mode",
+        "mutations": [
+          {
+            "path": [
+              "integration",
+              "auth_profile"
+            ],
+            "value": "service_api_key"
+          }
+        ],
+        "expected_shape_valid": true,
+        "expected_codes": [
+          "CAP_AUTH_PROFILE",
+          "CAP_PROTOCOL_AUTH"
+        ]
+      },
+      {
+        "name": "effect-on-read-route",
+        "mutations": [
+          {
+            "path": [
+              "registry",
+              "tools",
+              0,
+              "effect_class"
+            ],
+            "value": "effect"
+          }
+        ],
+        "expected_shape_valid": false,
+        "expected_codes": [
+          "CAP_EFFECT_ROUTE",
+          "CAP_READ_ALLOWLIST"
+        ]
+      },
+      {
+        "name": "missing-reviewed-auth-profile",
+        "mutations": [
+          {
+            "path": [
+              "integration",
+              "authentication_profile_id"
+            ],
+            "value": "not-admitted"
+          }
+        ],
+        "expected_codes": [
+          "CAP_AUTH_PROFILE"
+        ]
+      },
+      {
+        "name": "duplicate-auth-profile-id",
+        "mutations": [
+          {
+            "path": [
+              "registry",
+              "authentication_profiles"
+            ],
+            "value": [
+              {
+                "profile_id": "sample-server-service_oauth",
+                "auth_profile": "service_oauth",
+                "credential_scheme": "oauth_client_credentials",
+                "identity_verifier_id": "synthetic-verifier",
+                "issuer_binding_id": "synthetic-issuer",
+                "client_registration": "pre_registered",
+                "allowed_destination_binding_ids": [
+                  "synthetic-destination"
+                ],
+                "allowed_resource_ids": [
+                  "synthetic-resource"
+                ],
+                "scope_ceiling": [
+                  "synthetic.read"
+                ],
+                "refresh_policy": "none",
+                "qualification_evidence_ref": "synthetic-not-runtime-evidence",
+                "target": {
+                  "kind": "mcp",
+                  "definition_id": "sample-server"
+                }
+              },
+              {
+                "profile_id": "sample-server-service_oauth",
+                "auth_profile": "service_oauth",
+                "credential_scheme": "oauth_client_credentials",
+                "identity_verifier_id": "synthetic-verifier",
+                "issuer_binding_id": "synthetic-issuer",
+                "client_registration": "pre_registered",
+                "allowed_destination_binding_ids": [
+                  "synthetic-destination"
+                ],
+                "allowed_resource_ids": [
+                  "synthetic-resource"
+                ],
+                "scope_ceiling": [
+                  "different-scope"
+                ],
+                "refresh_policy": "none",
+                "qualification_evidence_ref": "synthetic-not-runtime-evidence",
+                "target": {
+                  "kind": "mcp",
+                  "definition_id": "sample-server"
+                }
+              }
+            ]
+          }
+        ],
+        "expected_codes": [
+          "CAP_DUPLICATE_ID"
+        ]
+      }
+    ]
+  },
+  "lifecycle": {
+    "base": {
+      "activation": {
+        "release_manifest_digest": "a4d451ec23463726f72c43d64c710968f6b602cd653b4de8adee1b556240a829",
+        "configuration_digest": "b7d64a9221007dfd5390f7df6cd5b8f3ea4f82faa1237141e35ebf161f5511a1",
+        "expected_active_digest": "104ff23a012fa21184a915d2a184867a2046d0164147efc27570557c0297b287",
+        "deployment_lock_id": "sample-lock",
+        "recovery_generation": "sample-recovery",
+        "desired_revision": {
+          "repository_binding_id": "sample-repository",
+          "environment_id": "sample-staging",
+          "commit_sha": "cccccccccccccccccccccccccccccccccccccccc",
+          "configuration_digest": "b7d64a9221007dfd5390f7df6cd5b8f3ea4f82faa1237141e35ebf161f5511a1",
+          "generation": 2,
+          "review_evidence_id": "synthetic-review-evidence"
+        },
+        "verification_id": "synthetic-verification"
+      },
+      "desired": {
+        "repository_binding_id": "sample-repository",
+        "environment_id": "sample-staging",
+        "commit_sha": "cccccccccccccccccccccccccccccccccccccccc",
+        "configuration_digest": "b7d64a9221007dfd5390f7df6cd5b8f3ea4f82faa1237141e35ebf161f5511a1",
+        "generation": 2,
+        "review_evidence_id": "synthetic-review-evidence"
+      },
+      "active_digest": "104ff23a012fa21184a915d2a184867a2046d0164147efc27570557c0297b287",
+      "publication": {
+        "operation_id": "sample-operation",
+        "change_id": "sample-change",
+        "candidate_digest": "dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7",
+        "configuration_digest": "b7d64a9221007dfd5390f7df6cd5b8f3ea4f82faa1237141e35ebf161f5511a1",
+        "repository_binding_id": "sample-repository",
+        "environment_id": "sample-staging",
+        "base_commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "head_commit_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "review_request_id": "sample-review",
+        "provider": "github",
+        "state": "merged",
+        "application_project_id": "project-example"
+      },
+      "candidate_digest": "dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7",
+      "reviewed_merge_commit": "cccccccccccccccccccccccccccccccccccccccc",
+      "changed_paths": [
+        "clusters/dev/application/integrations.json"
+      ],
+      "allowed_paths": [
+        "clusters/dev/application/integrations.json"
+      ],
+      "observed_operation_id": "sample-operation",
+      "probe": {
+        "probe_id": "sample-probe",
+        "environment_id": "sample-staging",
+        "candidate_digest": "dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7",
+        "integration_profile_id": "sample-integration",
+        "server_id": "sample-server",
+        "credential_binding_id": "sample-credential",
+        "credential_generation": 2,
+        "authorization_decision_id": "sample-authorization",
+        "destination_binding_id": "sample-destination",
+        "observed_catalog_digest": "652f55016243bf1b9f1bbea46d5749ef892dbe394e46de9d66ab1aacf0b4af57",
+        "protocol_revision": "2026-07-28",
+        "observed_at": "2026-10-19T00:00:00Z",
+        "expires_at": "2026-10-19T01:00:00Z",
+        "qualification_evidence_id": "synthetic-probe-evidence",
+        "tenant_id": "sample-tenant",
+        "auth_profile": "service_api_key",
+        "connection_id": "connection-sample-credential",
+        "application_project_id": "project-example"
+      },
+      "authorized_probe": {
+        "probe_id": "sample-probe",
+        "environment_id": "sample-staging",
+        "candidate_digest": "dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7",
+        "integration_profile_id": "sample-integration",
+        "server_id": "sample-server",
+        "credential_binding_id": "sample-credential",
+        "credential_generation": 2,
+        "authorization_decision_id": "sample-authorization",
+        "destination_binding_id": "sample-destination",
+        "observed_catalog_digest": "652f55016243bf1b9f1bbea46d5749ef892dbe394e46de9d66ab1aacf0b4af57",
+        "protocol_revision": "2026-07-28",
+        "observed_at": "2026-10-19T00:00:00Z",
+        "expires_at": "2026-10-19T01:00:00Z",
+        "qualification_evidence_id": "synthetic-probe-evidence",
+        "tenant_id": "sample-tenant",
+        "auth_profile": "service_api_key",
+        "connection_id": "connection-sample-credential",
+        "application_project_id": "project-example"
+      },
+      "now": "2026-10-19T00:30:00Z",
+      "approved_catalog_digest": "652f55016243bf1b9f1bbea46d5749ef892dbe394e46de9d66ab1aacf0b4af57",
+      "current_denials": [
+        "revoked:old-skill"
+      ],
+      "retained_denials": [
+        "revoked:old-skill"
+      ],
+      "result_denial_generation": 4,
+      "current_denial_generation": 4,
+      "observed_protected_head": "cccccccccccccccccccccccccccccccccccccccc",
+      "previous_desired_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "verified_head_ancestor_commits": [
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      ],
+      "selected_binding_ids": [
+        "sample-destination"
+      ],
+      "binding_edit_boundary": {
+        "editable_ids": [
+          "sample-destination"
+        ],
+        "protected_ids": [
+          "sample-publisher",
+          "sample-oidc"
+        ],
+        "externally_referenced_ids": []
+      },
+      "previous_desired_generation": 1,
+      "review": {
+        "review_evidence_id": "synthetic-review-evidence",
+        "repository_binding_id": "sample-repository",
+        "environment_id": "sample-staging",
+        "commit_sha": "cccccccccccccccccccccccccccccccccccccccc",
+        "configuration_digest": "b7d64a9221007dfd5390f7df6cd5b8f3ea4f82faa1237141e35ebf161f5511a1",
+        "candidate_digest": "dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7",
+        "review_policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "evidence_artifact_id": "synthetic-review-proof",
+        "verified_at": "2026-10-19T00:00:00Z",
+        "source": "application_publication",
+        "review_status": "approved",
+        "review_scope": {
+          "kind": "project",
+          "tenant_id": "sample-tenant",
+          "application_project_id": "project-example"
+        }
+      },
+      "verification_grant": {
+        "verification_id": "synthetic-verification",
+        "deployment_id": "synthetic-deployment",
+        "environment_id": "sample-staging",
+        "release_manifest_digest": "a4d451ec23463726f72c43d64c710968f6b602cd653b4de8adee1b556240a829",
+        "configuration_digest": "b7d64a9221007dfd5390f7df6cd5b8f3ea4f82faa1237141e35ebf161f5511a1",
+        "desired_generation": 2,
+        "deployment_lock_id": "sample-lock",
+        "recovery_generation": "sample-recovery",
+        "fixture_manifest_id": "synthetic-fixtures",
+        "allowed_tenant_ids": [
+          "synthetic-tenant"
+        ],
+        "allowed_target_scope_ids": [
+          "synthetic-target"
+        ],
+        "budget": {
+          "reservation_id": "synthetic-example",
+          "root_ledger_id": "synthetic-example",
+          "max_tokens": 1,
+          "max_tool_calls": 1,
+          "max_cost_microunits": 0,
+          "currency": "USD",
+          "deadline": "2026-10-17T00:00:00Z",
+          "max_children": 0,
+          "max_parallel_children": 0,
+          "max_model_steps": 16
+        },
+        "expires_at": "2026-10-19T01:00:00Z",
+        "authority_scope": "staged_verification",
+        "ordinary_intake": false
+      },
+      "verification_evidence": {
+        "verification_id": "synthetic-verification",
+        "deployment_id": "synthetic-deployment",
+        "environment_id": "sample-staging",
+        "release_manifest_digest": "a4d451ec23463726f72c43d64c710968f6b602cd653b4de8adee1b556240a829",
+        "configuration_digest": "b7d64a9221007dfd5390f7df6cd5b8f3ea4f82faa1237141e35ebf161f5511a1",
+        "desired_generation": 2,
+        "deployment_lock_id": "sample-lock",
+        "recovery_generation": "sample-recovery",
+        "fixture_manifest_id": "synthetic-fixtures",
+        "status": "succeeded",
+        "independent_evidence_artifact_id": "synthetic-independent-result",
+        "cleanup_status": "quiescent",
+        "completed_at": "2026-10-19T00:20:00Z",
+        "tenant_ids": [
+          "synthetic-tenant"
+        ],
+        "target_scope_ids": [
+          "synthetic-target"
+        ]
+      },
+      "current_review_policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "current_deployment_lock_id": "sample-lock",
+      "current_recovery_generation": "sample-recovery",
+      "current_deployment_id": "synthetic-deployment",
+      "environment_binding": {
+        "environment_id": "sample-staging",
+        "environment": "dev"
+      },
+      "authorized_review_scope": {
+        "kind": "project",
+        "tenant_id": "sample-tenant",
+        "application_project_id": "project-example"
+      },
+      "changed_owner_scopes": [
+        {
+          "kind": "project",
+          "tenant_id": "sample-tenant",
+          "application_project_id": "project-example"
+        }
+      ]
+    },
+    "cases": [
+      {
+        "name": "exact-reviewed-activation",
+        "expected_codes": []
+      },
+      {
+        "name": "gitlab-equivalent-binding",
+        "mutations": [
+          {
+            "path": [
+              "publication",
+              "provider"
+            ],
+            "value": "gitlab"
+          }
+        ],
+        "expected_shape_valid": true,
+        "expected_codes": []
+      },
+      {
+        "name": "out-of-order-activation",
+        "mutations": [
+          {
+            "path": [
+              "activation",
+              "desired_revision",
+              "generation"
+            ],
+            "value": 1
+          }
+        ],
+        "expected_shape_valid": true,
+        "expected_codes": [
+          "CAP_STALE_DESIRED"
+        ]
+      },
+      {
+        "name": "active-revision-conflict",
+        "mutations": [
+          {
+            "path": [
+              "activation",
+              "expected_active_digest"
+            ],
+            "value": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+          }
+        ],
+        "expected_shape_valid": true,
+        "expected_codes": [
+          "CAP_ACTIVE_CONFLICT"
+        ]
+      },
+      {
+        "name": "configuration-digest-conflict",
+        "mutations": [
+          {
+            "path": [
+              "activation",
+              "configuration_digest"
+            ],
+            "value": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+          }
+        ],
+        "expected_shape_valid": true,
+        "expected_codes": [
+          "CAP_CONFIGURATION_DIGEST",
+          "CAP_VERIFICATION_BINDING"
+        ]
+      },
+      {
+        "name": "reviewed-content-changed",
+        "mutations": [
+          {
+            "path": [
+              "publication",
+              "candidate_digest"
+            ],
+            "value": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+          }
+        ],
+        "expected_shape_valid": true,
+        "expected_codes": [
+          "CAP_REVIEW_BINDING"
+        ]
+      },
+      {
+        "name": "reviewed-environment-changed",
+        "mutations": [
+          {
+            "path": [
+              "publication",
+              "environment_id"
+            ],
+            "value": "other"
+          }
+        ],
+        "expected_shape_valid": true,
+        "expected_codes": [
+          "CAP_REVIEW_BINDING"
+        ]
+      },
+      {
+        "name": "unreviewed-merge-commit",
+        "mutations": [
+          {
+            "path": [
+              "reviewed_merge_commit"
+            ],
+            "value": "dddddddddddddddddddddddddddddddddddddddd"
+          }
+        ],
+        "expected_shape_valid": true,
+        "expected_codes": [
+          "CAP_REVIEWED_COMMIT"
+        ]
+      },
+      {
+        "name": "publisher-workflow-injection",
+        "mutations": [
+          {
+            "path": [
+              "changed_paths"
+            ],
+            "value": [
+              ".github/workflows/deploy.yml"
+            ]
+          }
+        ],
+        "expected_shape_valid": true,
+        "expected_codes": [
+          "CAP_PUBLISH_PATH"
+        ]
+      },
+      {
+        "name": "publisher-path-escape",
+        "mutations": [
+          {
+            "path": [
+              "changed_paths"
+            ],
+            "value": [
+              "../clusters/dev/application/integrations.json"
+            ]
+          }
+        ],
+        "expected_shape_valid": true,
+        "expected_codes": [
+          "CAP_PUBLISH_PATH"
+        ]
+      },
+      {
+        "name": "ambiguous-publication",
+        "mutations": [
+          {
+            "path": [
+              "observed_operation_id"
+            ],
+            "value": "unrelated-operation"
+          }
+        ],
+        "expected_shape_valid": true,
+        "expected_codes": [
+          "CAP_PUBLICATION_AMBIGUOUS"
+        ]
+      },
+      {
+        "name": "probe-mismatch-credential_generation",
+        "mutations": [
+          {
+            "path": [
+              "probe",
+              "credential_generation"
+            ],
+            "value": 1
+          }
+        ],
+        "expected_shape_valid": true,
+        "expected_codes": [
+          "CAP_PROBE_BINDING"
+        ]
+      },
+      {
+        "name": "probe-mismatch-credential_binding_id",
+        "mutations": [
+          {
+            "path": [
+              "probe",
+              "credential_binding_id"
+            ],
+            "value": "other"
+          }
+        ],
+        "expected_shape_valid": true,
+        "expected_codes": [
+          "CAP_PROBE_BINDING"
+        ]
+      },
+      {
+        "name": "probe-mismatch-destination_binding_id",
+        "mutations": [
+          {
+            "path": [
+              "probe",
+              "destination_binding_id"
+            ],
+            "value": "other"
+          }
+        ],
+        "expected_shape_valid": true,
+        "expected_codes": [
+          "CAP_PROBE_BINDING"
+        ]
+      },
+      {
+        "name": "probe-mismatch-environment_id",
+        "mutations": [
+          {
+            "path": [
+              "probe",
+              "environment_id"
+            ],
+            "value": "other"
+          }
+        ],
+        "expected_shape_valid": true,
+        "expected_codes": [
+          "CAP_PROBE_BINDING"
+        ]
+      },
+      {
+        "name": "probe-mismatch-authorization_decision_id",
+        "mutations": [
+          {
+            "path": [
+              "probe",
+              "authorization_decision_id"
+            ],
+            "value": "other"
+          }
+        ],
+        "expected_shape_valid": true,
+        "expected_codes": [
+          "CAP_PROBE_BINDING"
+        ]
+      },
+      {
+        "name": "probe-mismatch-candidate_digest",
+        "mutations": [
+          {
+            "path": [
+              "probe",
+              "candidate_digest"
+            ],
+            "value": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+          }
+        ],
+        "expected_shape_valid": true,
+        "expected_codes": [
+          "CAP_PROBE_BINDING"
+        ]
+      },
+      {
+        "name": "expired-probe",
+        "mutations": [
+          {
+            "path": [
+              "now"
+            ],
+            "value": "2026-10-19T02:00:00Z"
+          }
+        ],
+        "expected_shape_valid": true,
+        "expected_codes": [
+          "CAP_PROBE_EXPIRED",
+          "CAP_VERIFICATION_EXPIRED"
+        ]
+      },
+      {
+        "name": "added-or-changed-tools",
+        "mutations": [
+          {
+            "path": [
+              "probe",
+              "observed_catalog_digest"
+            ],
+            "value": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+          }
+        ],
+        "expected_shape_valid": true,
+        "expected_codes": [
+          "CAP_CATALOG_DRIFT"
+        ]
+      },
+      {
+        "name": "rollback-denial-loss",
+        "mutations": [
+          {
+            "path": [
+              "retained_denials"
+            ],
+            "value": []
+          }
+        ],
+        "expected_shape_valid": true,
+        "expected_codes": [
+          "CAP_DENIAL_LOST"
+        ]
+      },
+      {
+        "name": "late-result-after-revocation",
+        "mutations": [
+          {
+            "path": [
+              "result_denial_generation"
+            ],
+            "value": 3
+          }
+        ],
+        "expected_shape_valid": true,
+        "expected_codes": [
+          "CAP_RESULT_FENCED"
+        ]
+      },
+      {
+        "name": "probe-cross-tenant",
+        "mutations": [
+          {
+            "path": [
+              "probe",
+              "tenant_id"
+            ],
+            "value": "another-tenant"
+          }
+        ],
+        "expected_codes": [
+          "CAP_PROBE_BINDING"
+        ]
+      },
+      {
+        "name": "equivalent-timezone-instant",
+        "mutations": [
+          {
+            "path": [
+              "now"
+            ],
+            "value": "2026-10-18T17:30:00-07:00"
+          }
+        ],
+        "expected_codes": []
+      },
+      {
+        "name": "exact-probe-expiry",
+        "mutations": [
+          {
+            "path": [
+              "now"
+            ],
+            "value": "2026-10-19T01:00:00Z"
+          }
+        ],
+        "expected_codes": [
+          "CAP_PROBE_EXPIRED",
+          "CAP_VERIFICATION_EXPIRED"
+        ]
+      },
+      {
+        "name": "old-notification-after-new-merge",
+        "mutations": [
+          {
+            "path": [
+              "desired",
+              "commit_sha"
+            ],
+            "value": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          {
+            "path": [
+              "activation",
+              "desired_revision",
+              "commit_sha"
+            ],
+            "value": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          {
+            "path": [
+              "reviewed_merge_commit"
+            ],
+            "value": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          }
+        ],
+        "expected_codes": [
+          "CAP_GIT_HISTORY_ORDER",
+          "CAP_REVIEW_BINDING"
+        ]
+      },
+      {
+        "name": "nonancestor-desired-state",
+        "mutations": [
+          {
+            "path": [
+              "previous_desired_commit"
+            ],
+            "value": "dddddddddddddddddddddddddddddddddddddddd"
+          }
+        ],
+        "expected_codes": [
+          "CAP_GIT_HISTORY_ORDER"
+        ]
+      },
+      {
+        "name": "probe-for-prior-candidate",
+        "mutations": [
+          {
+            "path": [
+              "probe",
+              "candidate_digest"
+            ],
+            "value": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+          },
+          {
+            "path": [
+              "authorized_probe",
+              "candidate_digest"
+            ],
+            "value": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+          }
+        ],
+        "expected_codes": [
+          "CAP_PROBE_BINDING"
+        ]
+      },
+      {
+        "name": "probe-for-other-environment",
+        "mutations": [
+          {
+            "path": [
+              "probe",
+              "environment_id"
+            ],
+            "value": "other"
+          },
+          {
+            "path": [
+              "authorized_probe",
+              "environment_id"
+            ],
+            "value": "other"
+          }
+        ],
+        "expected_codes": [
+          "CAP_PROBE_BINDING"
+        ]
+      },
+      {
+        "name": "publisher-binding-edit",
+        "mutations": [
+          {
+            "path": [
+              "selected_binding_ids"
+            ],
+            "value": [
+              "sample-publisher"
+            ]
+          }
+        ],
+        "expected_codes": [
+          "CAP_BINDING_EDIT_SCOPE"
+        ]
+      },
+      {
+        "name": "unrelated-infrastructure-binding",
+        "mutations": [
+          {
+            "path": [
+              "selected_binding_ids"
+            ],
+            "value": [
+              "sample-oidc"
+            ]
+          }
+        ],
+        "expected_codes": [
+          "CAP_BINDING_EDIT_SCOPE"
+        ]
+      },
+      {
+        "name": "referenced-binding-delete",
+        "mutations": [
+          {
+            "path": [
+              "selected_binding_ids"
+            ],
+            "value": []
+          },
+          {
+            "path": [
+              "binding_edit_boundary",
+              "externally_referenced_ids"
+            ],
+            "value": [
+              "sample-destination"
+            ]
+          }
+        ],
+        "expected_codes": [
+          "CAP_BINDING_EDIT_SCOPE"
+        ]
+      },
+      {
+        "name": "delete-unused-capability-binding",
+        "mutations": [
+          {
+            "path": [
+              "selected_binding_ids"
+            ],
+            "value": []
+          }
+        ],
+        "expected_codes": []
+      },
+      {
+        "name": "review-not-merged-review_pending",
+        "mutations": [
+          {
+            "path": [
+              "publication",
+              "state"
+            ],
+            "value": "review_pending"
+          }
+        ],
+        "expected_codes": [
+          "CAP_REVIEW_NOT_MERGED"
+        ]
+      },
+      {
+        "name": "review-not-merged-closed",
+        "mutations": [
+          {
+            "path": [
+              "publication",
+              "state"
+            ],
+            "value": "closed"
+          }
+        ],
+        "expected_codes": [
+          "CAP_REVIEW_NOT_MERGED"
+        ]
+      },
+      {
+        "name": "review-not-merged-reconciliation_required",
+        "mutations": [
+          {
+            "path": [
+              "publication",
+              "state"
+            ],
+            "value": "reconciliation_required"
+          }
+        ],
+        "expected_codes": [
+          "CAP_REVIEW_NOT_MERGED"
+        ]
+      },
+      {
+        "name": "first-install-reviewed-direct-git",
+        "mutations": [
+          {
+            "path": [
+              "publication"
+            ],
+            "value": null
+          },
+          {
+            "path": [
+              "review",
+              "source"
+            ],
+            "value": "direct_git"
+          },
+          {
+            "path": [
+              "previous_desired_commit"
+            ],
+            "value": null
+          },
+          {
+            "path": [
+              "previous_desired_generation"
+            ],
+            "value": 0
+          },
+          {
+            "path": [
+              "active_digest"
+            ],
+            "value": null
+          },
+          {
+            "path": [
+              "activation",
+              "expected_active_digest"
+            ],
+            "value": null
+          },
+          {
+            "path": [
+              "desired",
+              "generation"
+            ],
+            "value": 1
+          },
+          {
+            "path": [
+              "activation",
+              "desired_revision",
+              "generation"
+            ],
+            "value": 1
+          },
+          {
+            "path": [
+              "verification_grant",
+              "desired_generation"
+            ],
+            "value": 1
+          },
+          {
+            "path": [
+              "verification_evidence",
+              "desired_generation"
+            ],
+            "value": 1
+          }
+        ],
+        "expected_codes": []
+      },
+      {
+        "name": "direct-git-reviewed-update",
+        "mutations": [
+          {
+            "path": [
+              "publication"
+            ],
+            "value": null
+          },
+          {
+            "path": [
+              "review",
+              "source"
+            ],
+            "value": "direct_git"
+          }
+        ],
+        "expected_codes": []
+      },
+      {
+        "name": "initial-import-cannot-overwrite-active",
+        "mutations": [
+          {
+            "path": [
+              "publication"
+            ],
+            "value": null
+          },
+          {
+            "path": [
+              "review",
+              "source"
+            ],
+            "value": "direct_git"
+          },
+          {
+            "path": [
+              "previous_desired_commit"
+            ],
+            "value": null
+          },
+          {
+            "path": [
+              "previous_desired_generation"
+            ],
+            "value": 0
+          },
+          {
+            "path": [
+              "active_digest"
+            ],
+            "value": null
+          },
+          {
+            "path": [
+              "activation",
+              "expected_active_digest"
+            ],
+            "value": null
+          },
+          {
+            "path": [
+              "desired",
+              "generation"
+            ],
+            "value": 1
+          },
+          {
+            "path": [
+              "activation",
+              "desired_revision",
+              "generation"
+            ],
+            "value": 1
+          },
+          {
+            "path": [
+              "active_digest"
+            ],
+            "value": "104ff23a012fa21184a915d2a184867a2046d0164147efc27570557c0297b287"
+          },
+          {
+            "path": [
+              "activation",
+              "expected_active_digest"
+            ],
+            "value": "104ff23a012fa21184a915d2a184867a2046d0164147efc27570557c0297b287"
+          },
+          {
+            "path": [
+              "verification_grant",
+              "desired_generation"
+            ],
+            "value": 1
+          },
+          {
+            "path": [
+              "verification_evidence",
+              "desired_generation"
+            ],
+            "value": 1
+          }
+        ],
+        "expected_codes": [
+          "CAP_INITIAL_STATE_CONFLICT"
+        ]
+      },
+      {
+        "name": "initial-import-unreviewed",
+        "mutations": [
+          {
+            "path": [
+              "publication"
+            ],
+            "value": null
+          },
+          {
+            "path": [
+              "review",
+              "source"
+            ],
+            "value": "direct_git"
+          },
+          {
+            "path": [
+              "previous_desired_commit"
+            ],
+            "value": null
+          },
+          {
+            "path": [
+              "previous_desired_generation"
+            ],
+            "value": 0
+          },
+          {
+            "path": [
+              "active_digest"
+            ],
+            "value": null
+          },
+          {
+            "path": [
+              "activation",
+              "expected_active_digest"
+            ],
+            "value": null
+          },
+          {
+            "path": [
+              "desired",
+              "generation"
+            ],
+            "value": 1
+          },
+          {
+            "path": [
+              "activation",
+              "desired_revision",
+              "generation"
+            ],
+            "value": 1
+          },
+          {
+            "path": [
+              "review",
+              "review_status"
+            ],
+            "value": "unverified"
+          },
+          {
+            "path": [
+              "verification_grant",
+              "desired_generation"
+            ],
+            "value": 1
+          },
+          {
+            "path": [
+              "verification_evidence",
+              "desired_generation"
+            ],
+            "value": 1
+          }
+        ],
+        "expected_codes": [
+          "CAP_REVIEW_UNVERIFIED"
+        ]
+      },
+      {
+        "name": "null-active-cannot-overwrite-active",
+        "mutations": [
+          {
+            "path": [
+              "activation",
+              "expected_active_digest"
+            ],
+            "value": null
+          }
+        ],
+        "expected_codes": [
+          "CAP_ACTIVE_CONFLICT"
+        ]
+      },
+      {
+        "name": "verification-wrong-id",
+        "mutations": [
+          {
+            "path": [
+              "activation",
+              "verification_id"
+            ],
+            "value": "different"
+          }
+        ],
+        "expected_codes": [
+          "CAP_VERIFICATION_BINDING"
+        ]
+      },
+      {
+        "name": "verification-old-active",
+        "mutations": [
+          {
+            "path": [
+              "verification_evidence",
+              "configuration_digest"
+            ],
+            "value": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+          }
+        ],
+        "expected_codes": [
+          "CAP_VERIFICATION_BINDING"
+        ]
+      },
+      {
+        "name": "verification-failed",
+        "mutations": [
+          {
+            "path": [
+              "verification_evidence",
+              "status"
+            ],
+            "value": "failed"
+          }
+        ],
+        "expected_codes": [
+          "CAP_VERIFICATION_NOT_PASSED"
+        ]
+      },
+      {
+        "name": "verification-cleanup-pending",
+        "mutations": [
+          {
+            "path": [
+              "verification_evidence",
+              "cleanup_status"
+            ],
+            "value": "reconciliation_required"
+          }
+        ],
+        "expected_codes": [
+          "CAP_VERIFICATION_NOT_PASSED"
+        ]
+      },
+      {
+        "name": "verification-expired",
+        "mutations": [
+          {
+            "path": [
+              "verification_grant",
+              "expires_at"
+            ],
+            "value": "2026-10-19T00:10:00Z"
+          }
+        ],
+        "expected_codes": [
+          "CAP_VERIFICATION_EXPIRED"
+        ]
+      },
+      {
+        "name": "verification-target-escape",
+        "mutations": [
+          {
+            "path": [
+              "verification_evidence",
+              "target_scope_ids"
+            ],
+            "value": [
+              "unapproved-target"
+            ]
+          }
+        ],
+        "expected_codes": [
+          "CAP_VERIFICATION_SCOPE"
+        ]
+      },
+      {
+        "name": "review-policy-changed",
+        "mutations": [
+          {
+            "path": [
+              "review",
+              "review_policy_digest"
+            ],
+            "value": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+          }
+        ],
+        "expected_codes": [
+          "CAP_REVIEW_POLICY"
+        ]
+      },
+      {
+        "name": "verification-lock-lost",
+        "mutations": [
+          {
+            "path": [
+              "current_deployment_lock_id"
+            ],
+            "value": "replacement-lock"
+          }
+        ],
+        "expected_codes": [
+          "CAP_VERIFICATION_FENCED"
+        ]
+      },
+      {
+        "name": "verification-recovery-changed",
+        "mutations": [
+          {
+            "path": [
+              "current_recovery_generation"
+            ],
+            "value": "new-recovery"
+          }
+        ],
+        "expected_codes": [
+          "CAP_VERIFICATION_FENCED"
+        ]
+      },
+      {
+        "name": "matching-verification-records-for-foreign-deployment",
+        "mutations": [
+          {
+            "path": [
+              "verification_grant",
+              "deployment_id"
+            ],
+            "value": "different-deployment"
+          },
+          {
+            "path": [
+              "verification_evidence",
+              "deployment_id"
+            ],
+            "value": "different-deployment"
+          }
+        ],
+        "expected_codes": [
+          "CAP_VERIFICATION_BINDING"
+        ]
+      },
+      {
+        "name": "anonymous-probe-no-credential",
+        "mutations": [
+          {
+            "path": [
+              "probe",
+              "auth_profile"
+            ],
+            "value": "none"
+          },
+          {
+            "path": [
+              "probe",
+              "credential_binding_id"
+            ],
+            "value": null
+          },
+          {
+            "path": [
+              "probe",
+              "credential_generation"
+            ],
+            "value": null
+          },
+          {
+            "path": [
+              "authorized_probe",
+              "auth_profile"
+            ],
+            "value": "none"
+          },
+          {
+            "path": [
+              "authorized_probe",
+              "credential_binding_id"
+            ],
+            "value": null
+          },
+          {
+            "path": [
+              "authorized_probe",
+              "credential_generation"
+            ],
+            "value": null
+          }
+        ],
+        "expected_codes": []
+      },
+      {
+        "name": "configuration-legacy-root",
+        "mutations": [
+          {
+            "path": [
+              "changed_paths"
+            ],
+            "value": [
+              "environments/staging.json"
+            ]
+          },
+          {
+            "path": [
+              "allowed_paths"
+            ],
+            "value": [
+              "environments/staging.json"
+            ]
+          }
+        ],
+        "expected_codes": [
+          "CAP_PUBLISH_PATH"
+        ]
+      },
+      {
+        "name": "configuration-other-environment",
+        "mutations": [
+          {
+            "path": [
+              "changed_paths"
+            ],
+            "value": [
+              "clusters/prod/application/integrations.json"
+            ]
+          },
+          {
+            "path": [
+              "allowed_paths"
+            ],
+            "value": [
+              "clusters/prod/application/integrations.json"
+            ]
+          }
+        ],
+        "expected_codes": [
+          "CAP_PUBLISH_PATH"
+        ]
+      },
+      {
+        "name": "configuration-infrastructure-root",
+        "mutations": [
+          {
+            "path": [
+              "changed_paths"
+            ],
+            "value": [
+              "clusters/dev/platform/main.tf"
+            ]
+          },
+          {
+            "path": [
+              "allowed_paths"
+            ],
+            "value": [
+              "clusters/dev/platform/main.tf"
+            ]
+          }
+        ],
+        "expected_codes": [
+          "CAP_PUBLISH_PATH"
+        ]
+      },
+      {
+        "name": "configuration-executable-in-application",
+        "mutations": [
+          {
+            "path": [
+              "changed_paths"
+            ],
+            "value": [
+              "clusters/dev/application/hook.py"
+            ]
+          },
+          {
+            "path": [
+              "allowed_paths"
+            ],
+            "value": [
+              "clusters/dev/application/hook.py"
+            ]
+          }
+        ],
+        "expected_codes": [
+          "CAP_PUBLISH_PATH"
+        ]
+      },
+      {
+        "name": "configuration-environment-observation-mismatch",
+        "mutations": [
+          {
+            "path": [
+              "environment_binding",
+              "environment_id"
+            ],
+            "value": "another-environment"
+          }
+        ],
+        "expected_codes": [
+          "CAP_ENVIRONMENT_BINDING"
+        ]
+      },
+      {
+        "name": "configuration-prod-root",
+        "mutations": [
+          {
+            "path": [
+              "environment_binding",
+              "environment"
+            ],
+            "value": "prod"
+          },
+          {
+            "path": [
+              "changed_paths"
+            ],
+            "value": [
+              "clusters/prod/application/integrations.json"
+            ]
+          },
+          {
+            "path": [
+              "allowed_paths"
+            ],
+            "value": [
+              "clusters/prod/application/integrations.json"
+            ]
+          }
+        ],
+        "expected_codes": []
+      },
+      {
+        "name": "configuration-tenant-fragment",
+        "mutations": [
+          {
+            "path": [
+              "changed_paths"
+            ],
+            "value": [
+              "clusters/dev/application/tenants/example.yaml"
+            ]
+          },
+          {
+            "path": [
+              "allowed_paths"
+            ],
+            "value": [
+              "clusters/dev/application/tenants/example.yaml"
+            ]
+          }
+        ],
+        "expected_codes": []
+      },
+      {
+        "name": "configuration-hidden-git-path",
+        "mutations": [
+          {
+            "path": [
+              "changed_paths"
+            ],
+            "value": [
+              "clusters/dev/application/.git/config.json"
+            ]
+          },
+          {
+            "path": [
+              "allowed_paths"
+            ],
+            "value": [
+              "clusters/dev/application/.git/config.json"
+            ]
+          }
+        ],
+        "expected_codes": [
+          "CAP_PUBLISH_PATH"
+        ]
+      },
+      {
+        "name": "configuration-infrastructure-json",
+        "mutations": [
+          {
+            "path": [
+              "changed_paths"
+            ],
+            "value": [
+              "clusters/dev/application/platform/plan.json"
+            ]
+          },
+          {
+            "path": [
+              "allowed_paths"
+            ],
+            "value": [
+              "clusters/dev/application/platform/plan.json"
+            ]
+          }
+        ],
+        "expected_codes": [
+          "CAP_PUBLISH_PATH"
+        ]
+      },
+      {
+        "name": "deployment-wide-direct-git-review",
+        "mutations": [
+          {
+            "path": [
+              "publication"
+            ],
+            "value": null
+          },
+          {
+            "path": [
+              "review",
+              "source"
+            ],
+            "value": "direct_git"
+          },
+          {
+            "path": [
+              "review",
+              "review_scope"
+            ],
+            "value": {
+              "kind": "deployment",
+              "deployment_id": "synthetic-deployment",
+              "environment_id": "sample-staging"
+            }
+          },
+          {
+            "path": [
+              "authorized_review_scope"
+            ],
+            "value": {
+              "kind": "deployment",
+              "deployment_id": "synthetic-deployment",
+              "environment_id": "sample-staging"
+            }
+          },
+          {
+            "path": [
+              "changed_owner_scopes"
+            ],
+            "value": [
+              {
+                "kind": "deployment",
+                "deployment_id": "synthetic-deployment",
+                "environment_id": "sample-staging"
+              }
+            ]
+          }
+        ],
+        "expected_shape_valid": true,
+        "expected_codes": []
+      },
+      {
+        "name": "project-review-cannot-authorize-global-edit",
+        "mutations": [
+          {
+            "path": [
+              "changed_owner_scopes"
+            ],
+            "value": [
+              {
+                "kind": "deployment",
+                "deployment_id": "synthetic-deployment",
+                "environment_id": "sample-staging"
+              }
+            ]
+          }
+        ],
+        "expected_shape_valid": true,
+        "expected_codes": [
+          "CAP_REVIEW_SCOPE"
+        ]
+      },
+      {
+        "name": "project-review-cannot-authorize-foreign-project",
+        "mutations": [
+          {
+            "path": [
+              "changed_owner_scopes"
+            ],
+            "value": [
+              {
+                "kind": "project",
+                "tenant_id": "sample-tenant",
+                "application_project_id": "project-other"
+              }
+            ]
+          }
+        ],
+        "expected_shape_valid": true,
+        "expected_codes": [
+          "CAP_REVIEW_SCOPE"
+        ]
+      },
+      {
+        "name": "same-server-foreign-project-probe",
+        "mutations": [
+          {
+            "path": [
+              "probe",
+              "application_project_id"
+            ],
+            "value": "project-other"
+          }
+        ],
+        "expected_shape_valid": true,
+        "expected_codes": [
+          "CAP_PROBE_BINDING"
+        ]
+      },
+      {
+        "name": "publication-foreign-project",
+        "mutations": [
+          {
+            "path": [
+              "publication",
+              "application_project_id"
+            ],
+            "value": "project-other"
+          }
+        ],
+        "expected_shape_valid": true,
+        "expected_codes": [
+          "CAP_REVIEW_BINDING"
+        ]
+      }
+    ]
+  }
+}

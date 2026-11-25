@@ -1,0 +1,81 @@
+{
+  "schema": "test-software-in-container.profile.v2",
+  "native": {
+    "harness": "codex",
+    "image": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+    "platform": "linux/arm64",
+    "cli_version": "codex-cli 0.172.0",
+    "model": "PROVIDER_MODEL_ID",
+    "api_base_url": "https://gateway.example/v1",
+    "api_token_env": "MODEL_API_KEY",
+    "api_auth": "bearer",
+    "model_max_output_tokens": 8192,
+    "provider_options": {},
+    "permissions": {
+      "sandbox": "workspace-write"
+    },
+    "limits": {
+      "scenario_seconds": 180,
+      "request_seconds": 45,
+      "idle_seconds": 30,
+      "requests": 30,
+      "request_bytes": 524288,
+      "response_bytes": 4194304,
+      "total_request_bytes": 8388608,
+      "trace_bytes": 4194304,
+      "memory_mb": 768,
+      "pids": 128,
+      "cpus": 1
+    }
+  },
+  "suites": {
+    "agent": {
+      "kind": "integration",
+      "purpose": "Native skill behavior",
+      "origin": "fixtures",
+      "operations": [
+        "test"
+      ],
+      "test_targets": [
+        "source"
+      ],
+      "native_scenarios": [
+        {
+          "id": "skill-load",
+          "prompt": "prompt.txt",
+          "workspace": [
+            "fixture-skill/instructions.md",
+            "setup.py"
+          ],
+          "oracle": [
+            "oracle/verify.py"
+          ],
+          "verifier": [
+            "python3",
+            "-I",
+            "/oracle/oracle/verify.py"
+          ],
+          "writable_paths": [
+            "out"
+          ],
+          "assertions": [
+            "output",
+            "skill-read"
+          ],
+          "setup": [
+            [
+              "python3",
+              "-I",
+              "/work/setup.py"
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  "default_suites": {
+    "source": [
+      "agent"
+    ]
+  }
+}

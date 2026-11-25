@@ -78,6 +78,11 @@ non-blocking defects. Repair canonical source, validate, install the selected
 fix and continue within existing authority. Setup owners patch native global
 instructions separately; installation does not apply that policy or prove
 fresh-session activation.
+The [repair and continuation procedure](global-context-management/references/skill-repair.md)
+also covers required workflow gaps, checkpoint compatibility and conditional
+rollback. Optional improvements remain proposals. Its
+[executable repair suite](global-context-management/evals/repair/README.md)
+separates deterministic controls from native repair and continuation evidence.
 Global instruction templates allow necessary credential and secret creation
 within an authorized task, with secure operational storage and no disclosure.
 Explicit restrictive-instruction repair routes through `project-agent-instructions`;
@@ -250,7 +255,7 @@ measuring performance.
 | `nebius-grafana-query` | Implicit allowed | Query authorized metrics, logs, dashboards, and traces through human-authenticated Nebius Grafana, returning either ranked reports or bounded structured evidence facts. |
 | `optimize-pytest` | Implicit allowed | Measure, review, and safely optimize pytest suite performance with phased evidence, cumulative-cost analysis, and like-for-like validation. |
 | `test-live-on-nebius` | Implicit allowed; cloud effects task-scoped | Infer, provision, test and clean Nebius live environments using cxcli first and reviewed SDK adapters; human-console quota requests. |
-| `test-software-in-container` | Implicit allowed | Test the current project source in containers, plus explicit installed-image, install, upgrade, patch and migration tests. |
+| `test-software-in-container` | Explicit only | Test project source, optional native agents/skills/hooks with external models, and explicit software lifecycle operations in containers. |
 | `project-agent-instructions` | Explicit only | Conditionally render and terminally seal concise selected-project rules from shared-owner specs, including explicit existing-user compatibility intent, with nearest-marker discovery, registry-backed managed-tail ownership, guarded retirement, and fail-closed recovery. |
 | `python-project` | Implicit allowed | Scaffold or harden Python projects with one uv and `pyproject.toml`/`uv.lock` workflow, profile-selected dependencies, `src/` layout, tests, and locked CI. |
 | `scaffold-project` | Implicit allowed | Own repository topology, exact technology-to-unit binding, per-path routing, candidate validation, digest integrity, validation, and guarded scaffold apply after architecture approval. |
@@ -819,6 +824,10 @@ collected IDs, setup/call/teardown outcomes, skipped coverage and actual process
 completion. An optional pytest reporter observes hooks; offline helpers do not
 execute tests or authenticate claims. Containers do not qualify VM boot, another
 kernel/hardware or production behavior.
+
+Optional `--harness codex|claude` runs declared agent, skill and managed hook
+scenarios with an external model. See the
+[native harness guide](test-software-in-container/references/native-harness.md).
 
 See the [complete flag/default and suite guide](test-software-in-container/README.md),
 [skill](test-software-in-container/SKILL.md) and

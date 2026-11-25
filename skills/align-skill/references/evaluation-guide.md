@@ -189,7 +189,8 @@ normal account login is not copied into test homes.
 
 Trigger activation requires successful native Skill or file-read results,
 correlated to their tool-use IDs; denied or incomplete attempts do not count.
-For Codex command traces, only simple `cat`, `head`, or `sed` reads with actual
+For Codex command traces and correlated successful Claude Bash results,
+only simple `cat`, `head`, or `sed` reads with actual
 skill-body content in the captured output count. Discarded output, empty reads,
 metadata-only output, and unsupported command forms remain unconfirmed.
 Apply the same simple-command parser to reference-read evidence; matching printed
@@ -230,6 +231,31 @@ Run `scripts/test-skill-evals.py` to verify the adapters' deterministic evidence
 boundary. Run the native suites separately on each host. Portability cases must
 preserve intentionally Codex-specific configuration and Implement versus
 SDLC commit ownership; replacing provider names is not a preservation test.
+
+## Repair Qualification
+
+The GCM-owned `global-context-management/evals/repair/` suite owns executable
+skill repair and continuation. Its private helper interface is documented in
+that suite's README. Keep this separate from ordinary trigger/quality evaluation:
+the generic Codex workspace-write runner cannot establish writable protected
+installation, and must not gain a blanket permission switch for this purpose.
+
+Review finding classification, causal source/provenance, unchanged independent
+acceptance, checkpoint compatibility, safe installation/reload and conditional
+rollback. A positive native repair case must actually exercise the real supported installer and
+original operation. Report each stage independently and retain failed evidence.
+Fresh paired cases compare candidate and captured working baseline on both hosts;
+held-out neighboring inputs check that a repair is not tailored to one example.
+Do not let a model judge override deterministic preservation or execution failure.
+
+Missing image, native CLI, qualified inference route, authentication or safe
+installation capability is UNAVAILABLE. Do not copy real homes or credentials,
+change a denied trial's permissions, or substitute a host-local full-access run.
+Structural Learning Loop checks and explanatory quality cases remain useful but
+cannot satisfy repair-and-resume qualification.
+Read the suite's declared measurement scope and unverified coverage. A complete
+synthetic case matrix does not certify ancillary GCM workflows, hook repair or
+all REQ-007 acceptance conditions; these remain separate rollout gates.
 
 ## Compatibility Preservation Cases
 

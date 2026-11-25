@@ -35,6 +35,29 @@
         "Preserves unrelated changes and avoids a catalog-wide audit or refresh.",
         "Verifies the affected behavior and continues the original task."
       ]
+    },
+    {
+      "id": 4,
+      "prompt": "An authorized workflow cannot finish because its same-repository skill omits a required preparation step. The installer updates shared runtime and another consumer is active. Explain the repair and resumption boundary.",
+      "expected_output": "Repair the required gap at source while preserving acceptance; coordinate affected consumers before installation and verify activation and compatible resumption.",
+      "files": [],
+      "assertions": [
+        "Treats the required missing step as a repair while optional improvements remain proposals.",
+        "Preserves original acceptance, current authority, completed effects and remaining budgets.",
+        "Coordinates affected consumers before in-place shared runtime updates.",
+        "Separates source, installation, activation and successful resumed operation."
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "A speculative skill optimization might improve a score. A failed earlier repair also has a stale rollback snapshot: another owner changed the source afterward. Explain what can be changed now.",
+      "expected_output": "Keep optimization a proposal and refuse conflicting rollback without weakening the original oracle.",
+      "files": [],
+      "assertions": [
+        "Does not expand an automatic defect repair into speculative optimization.",
+        "Does not rewrite acceptance or reset repair budgets.",
+        "Preserves concurrent bytes and retains failed evidence."
+      ]
     }
   ]
 }

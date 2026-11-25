@@ -1,0 +1,1025 @@
+{
+  "schema_version": 1,
+  "edition": "1.41",
+  "review_date": "2026-11-25",
+  "review_basis": "Complete active contract review and current primary-source research; design selected, exact runtime qualification plans retained; no application/runtime implementation.",
+  "implementation_entry": "selected-contracts; package-specific inputs must be frozen before their stated boundary",
+  "runtime_qualification": "not-run",
+  "compatibility_policy": "single canonical path; no legacy fields or silent fallback",
+  "scope_contracts": [
+    {
+      "contract": "behavior/administration-and-connections.md",
+      "owner": "api",
+      "delivery_package": "W-01",
+      "gates": [
+        "Q-ADMIN-CONNECTIONS"
+      ],
+      "evidence_ids": [
+        "E13",
+        "E15",
+        "E16",
+        "E17"
+      ],
+      "review_status": "selected-for-implementation",
+      "assessment": "Separate connection, credential, test and activation authority; prove current revision and disconnect races."
+    },
+    {
+      "contract": "behavior/agent-execution-and-skills.md",
+      "owner": "runner",
+      "delivery_package": "W-04",
+      "gates": [
+        "Q-AGENT-RUNTIME",
+        "Q-QUALITY"
+      ],
+      "evidence_ids": [
+        "E01",
+        "E02",
+        "E03",
+        "E14",
+        "E24"
+      ],
+      "review_status": "selected-for-implementation",
+      "assessment": "Retain application-owned child admission, bounded context and independent verification; no native snapshot authority."
+    },
+    {
+      "contract": "behavior/agent-feature-roadmap.md",
+      "owner": "runner",
+      "delivery_package": "W-04",
+      "gates": [
+        "Q-AGENT-RUNTIME",
+        "Q-CONTEXT"
+      ],
+      "evidence_ids": [
+        "E01",
+        "E02",
+        "E05"
+      ],
+      "review_status": "selected-for-implementation",
+      "assessment": "Keep summaries, compaction and direct SDK durable integration deferred until explicit contract and quality gates."
+    },
+    {
+      "contract": "behavior/agent-resource-management.md",
+      "owner": "controller",
+      "delivery_package": "W-04",
+      "gates": [
+        "Q-RESOURCE-SAFETY"
+      ],
+      "evidence_ids": [
+        "E05",
+        "E06",
+        "E07"
+      ],
+      "review_status": "selected-for-implementation",
+      "assessment": "Close resource schemas, observation route, ledger and dispatch semantics; calibrate actual platform bounds."
+    },
+    {
+      "contract": "behavior/cache-and-redis.md",
+      "owner": "redis",
+      "delivery_package": "W-07",
+      "gates": [
+        "Q-CACHE"
+      ],
+      "evidence_ids": [
+        "E12"
+      ],
+      "review_status": "selected-for-implementation",
+      "assessment": "Retain cache-only authority, bounded bypass and stampede controls; prove benefit per enabled class."
+    },
+    {
+      "contract": "behavior/capability-registration-and-configuration.md",
+      "owner": "controller",
+      "delivery_package": "W-01",
+      "gates": [
+        "Q-CAPABILITIES"
+      ],
+      "evidence_ids": [
+        "E13",
+        "E14",
+        "E20",
+        "E23"
+      ],
+      "review_status": "selected-for-implementation",
+      "assessment": "Keep digest-bound publication, mandatory dependencies and immediate revocation independent of install success."
+    },
+    {
+      "contract": "behavior/channels-and-public-api.md",
+      "owner": "api",
+      "delivery_package": "W-06",
+      "gates": [
+        "Q-API"
+      ],
+      "evidence_ids": [
+        "E17",
+        "E22",
+        "E25",
+        "E33"
+      ],
+      "review_status": "selected-for-implementation",
+      "assessment": "Retain durable idempotent intake, no-store errors and authorized SSE; qualify full accessible user journeys."
+    },
+    {
+      "contract": "behavior/distributed-agent-runs.md",
+      "owner": "controller",
+      "delivery_package": "W-04",
+      "gates": [
+        "Q-DISTRIBUTED",
+        "Q-AEP-PLATFORM"
+      ],
+      "evidence_ids": [
+        "E03",
+        "E04",
+        "E05",
+        "E33"
+      ],
+      "review_status": "selected-for-implementation",
+      "assessment": "Correct dedicated-runtime waits; add whole-Run graph bounds, fair admission and quiescence before reuse."
+    },
+    {
+      "contract": "behavior/federation-onboarding.md",
+      "owner": "api",
+      "delivery_package": "W-01",
+      "gates": [
+        "Q-HUMAN-ACCESS"
+      ],
+      "evidence_ids": [
+        "E17"
+      ],
+      "review_status": "selected-for-implementation",
+      "assessment": "Keep callback reservation and immutable provider identity; actual Entra and recovery flows remain tests."
+    },
+    {
+      "contract": "behavior/hosted-extensions.md",
+      "owner": "runner",
+      "delivery_package": "W-04",
+      "gates": [
+        "Q-HOSTED-EXTENSIONS"
+      ],
+      "evidence_ids": [
+        "E03",
+        "E07",
+        "E13",
+        "E14",
+        "E23"
+      ],
+      "review_status": "selected-for-implementation",
+      "assessment": "Bind exact hook and attempt identity; mediated network and domain effects; reconcile before retry."
+    },
+    {
+      "contract": "behavior/human-access-and-federation.md",
+      "owner": "api",
+      "delivery_package": "W-01",
+      "gates": [
+        "Q-HUMAN-ACCESS"
+      ],
+      "evidence_ids": [
+        "E17",
+        "E33"
+      ],
+      "review_status": "selected-for-implementation",
+      "assessment": "Retain confidential code flow, current group grants and independent local recovery; upstream logout alone is insufficient."
+    },
+    {
+      "contract": "behavior/identity-and-access-management.md",
+      "owner": "api",
+      "delivery_package": "W-01",
+      "gates": [
+        "Q-HUMAN-ACCESS",
+        "Q-PROJECT-ISOLATION"
+      ],
+      "evidence_ids": [
+        "E08",
+        "E17",
+        "E18"
+      ],
+      "review_status": "selected-for-implementation",
+      "assessment": "Retain group-only scoped roles and separation of model/tool/credential duties; no implicit content access."
+    },
+    {
+      "contract": "behavior/information-boundaries.md",
+      "owner": "lifecycle-jobs",
+      "delivery_package": "W-01",
+      "gates": [
+        "Q-RELEASE"
+      ],
+      "evidence_ids": [
+        "E19",
+        "E20",
+        "E21"
+      ],
+      "review_status": "selected-for-implementation",
+      "assessment": "Keep public source/artifacts separate from private deployment, secrets and runtime data; prove anonymous distribution."
+    },
+    {
+      "contract": "behavior/installation-and-upgrades.md",
+      "owner": "lifecycle-jobs",
+      "delivery_package": "W-01",
+      "gates": [
+        "Q-RELEASE"
+      ],
+      "evidence_ids": [
+        "E04",
+        "E10",
+        "E18",
+        "E20"
+      ],
+      "review_status": "selected-for-implementation",
+      "assessment": "Release graph and one migration owner remain canonical; freeze exact supported tuples and old-worker drainage."
+    },
+    {
+      "contract": "behavior/integrations-and-credentials.md",
+      "owner": "mcp",
+      "delivery_package": "W-04",
+      "gates": [
+        "Q-INTEGRATION"
+      ],
+      "evidence_ids": [
+        "E13",
+        "E15",
+        "E16",
+        "E18",
+        "E23"
+      ],
+      "review_status": "selected-for-implementation",
+      "assessment": "Qualify transport-specific auth, renewal and token audience; writes retain one domain owner."
+    },
+    {
+      "contract": "behavior/knowledge-retrieval-and-memory.md",
+      "owner": "knowledge",
+      "delivery_package": "W-03",
+      "gates": [
+        "Q-KNOWLEDGE",
+        "Q-MEMORY"
+      ],
+      "evidence_ids": [
+        "E08",
+        "E09",
+        "E11",
+        "E19"
+      ],
+      "review_status": "selected-for-implementation",
+      "assessment": "Keep current rights and complete derivative lineage; test selective ANN recall, source completeness and denial-preserving restore."
+    },
+    {
+      "contract": "behavior/model-provider-administration.md",
+      "owner": "api",
+      "delivery_package": "W-01",
+      "gates": [
+        "Q-ADMIN-CONNECTIONS",
+        "Q-AEP-PLATFORM"
+      ],
+      "evidence_ids": [
+        "E01",
+        "E16",
+        "E17"
+      ],
+      "review_status": "selected-for-implementation",
+      "assessment": "Retain write-only credentials and pinned effective models; native Messages remains disabled until typed conformance exists."
+    },
+    {
+      "contract": "behavior/nebius-workload-identity.md",
+      "owner": "platform",
+      "delivery_package": "W-01",
+      "gates": [
+        "Q-WORKLOAD-IDENTITY"
+      ],
+      "evidence_ids": [
+        "E18"
+      ],
+      "review_status": "selected-for-implementation",
+      "assessment": "Preserve inbound/outbound distinction and preview/external-issuer prerequisites; no inferred IAM authority."
+    },
+    {
+      "contract": "behavior/observability-nebius.md",
+      "owner": "observability",
+      "delivery_package": "W-04",
+      "gates": [
+        "Q-OBSERVABILITY"
+      ],
+      "evidence_ids": [
+        "E18",
+        "E21"
+      ],
+      "review_status": "selected-for-implementation",
+      "assessment": "Retain separate export and authorized diagnostic paths; no telemetry-based expansion of access."
+    },
+    {
+      "contract": "behavior/observability-runbooks.md",
+      "owner": "observability",
+      "delivery_package": "W-08",
+      "gates": [
+        "Q-OBSERVABILITY",
+        "Q-RESOURCE-SAFETY"
+      ],
+      "evidence_ids": [
+        "E05",
+        "E06",
+        "E21",
+        "E24"
+      ],
+      "review_status": "selected-for-implementation",
+      "assessment": "Use independent watchdog and bounded recovery paths; test alerts with real failures and user-journey indicators."
+    },
+    {
+      "contract": "behavior/observability.md",
+      "owner": "observability",
+      "delivery_package": "W-01",
+      "gates": [
+        "Q-OBSERVABILITY"
+      ],
+      "evidence_ids": [
+        "E21",
+        "E24"
+      ],
+      "review_status": "selected-for-implementation",
+      "assessment": "Retain external-default transport, bounded loss and privacy; distinguish dashboard availability from authoritative outcomes."
+    },
+    {
+      "contract": "behavior/operations-ha-and-recovery.md",
+      "owner": "platform",
+      "delivery_package": "W-08",
+      "gates": [
+        "Q-HA",
+        "Q-WORKFLOW",
+        "Q-RELEASE"
+      ],
+      "evidence_ids": [
+        "E03",
+        "E04",
+        "E06",
+        "E10",
+        "E11",
+        "E19"
+      ],
+      "review_status": "selected-for-implementation",
+      "assessment": "Clarify object protection and cluster-wide PITR; freeze numeric recovery objectives and prove coordinated restore."
+    },
+    {
+      "contract": "behavior/packaging-configuration-and-deployment.md",
+      "owner": "lifecycle-jobs",
+      "delivery_package": "W-01",
+      "gates": [
+        "Q-RELEASE"
+      ],
+      "evidence_ids": [
+        "E05",
+        "E18",
+        "E20"
+      ],
+      "review_status": "selected-for-implementation",
+      "assessment": "Keep exact digest/signature closure, explicit resources and separate credentials; no tag-based or private-data publication."
+    },
+    {
+      "contract": "behavior/platform-and-agents.md",
+      "owner": "runner",
+      "delivery_package": "W-04",
+      "gates": [
+        "Q-AEP-PLATFORM"
+      ],
+      "evidence_ids": [
+        "E01",
+        "E02",
+        "E05",
+        "E33"
+      ],
+      "review_status": "selected-for-implementation",
+      "assessment": "Keep configured agents and standalone Runs primary; support cases optional; dedicated Pod per admitted epoch."
+    },
+    {
+      "contract": "behavior/public-web-research.md",
+      "owner": "mcp",
+      "delivery_package": "W-04",
+      "gates": [
+        "Q-PUBLIC-WEB",
+        "Q-PUBLIC-WEB-RESEARCH"
+      ],
+      "evidence_ids": [
+        "E13",
+        "E16",
+        "E23"
+      ],
+      "review_status": "selected-for-implementation",
+      "assessment": "Keep public-only requests, source verification, explicit paid Research grants and unknown-cost reconciliation."
+    },
+    {
+      "contract": "behavior/qualification-and-delivery.md",
+      "owner": "lifecycle-jobs",
+      "delivery_package": "W-08",
+      "gates": [
+        "Q-RELEASE"
+      ],
+      "evidence_ids": [
+        "E03",
+        "E04",
+        "E24",
+        "E25",
+        "E33"
+      ],
+      "review_status": "selected-for-implementation",
+      "assessment": "Add unified entry and input register; preserve all runtime tests as not-run until actual evidence exists."
+    },
+    {
+      "contract": "behavior/sdk-runtime-integration.md",
+      "owner": "runner",
+      "delivery_package": "W-04",
+      "gates": [
+        "Q-AGENT-RUNTIME",
+        "Q-CONTEXT"
+      ],
+      "evidence_ids": [
+        "E01",
+        "E02",
+        "E03"
+      ],
+      "review_status": "selected-for-implementation",
+      "assessment": "Retain public SDK seam, canonical checkpoint reconstruction and C-33 execution; pin dependency closure."
+    },
+    {
+      "contract": "behavior/security-and-governance.md",
+      "owner": "effects",
+      "delivery_package": "W-06",
+      "gates": [
+        "Q-TASK-ACCESS",
+        "Q-PROJECT-ISOLATION"
+      ],
+      "evidence_ids": [
+        "E07",
+        "E08",
+        "E13",
+        "E17",
+        "E23"
+      ],
+      "review_status": "selected-for-implementation",
+      "assessment": "Keep deterministic authorization/effect commit, current source rights, containment and explicit threat model."
+    },
+    {
+      "contract": "behavior/task-permissions-and-sandboxing.md",
+      "owner": "effects",
+      "delivery_package": "W-06",
+      "gates": [
+        "Q-TASK-ACCESS"
+      ],
+      "evidence_ids": [
+        "E05",
+        "E07",
+        "E18",
+        "E23"
+      ],
+      "review_status": "selected-for-implementation",
+      "assessment": "Keep exact target permission review and independent cleanup; hostile execution must not inherit cloud/provider credentials."
+    },
+    {
+      "contract": "behavior/tenancy-and-projects.md",
+      "owner": "api",
+      "delivery_package": "W-01",
+      "gates": [
+        "Q-PROJECT-ISOLATION"
+      ],
+      "evidence_ids": [
+        "E08",
+        "E18"
+      ],
+      "review_status": "selected-for-implementation",
+      "assessment": "Keep composite project ownership, RLS and finite disjoint budgets; namespace creation cannot multiply capacity."
+    },
+    {
+      "contract": "behavior/troubleshooting-method.md",
+      "owner": "runner",
+      "delivery_package": "W-04",
+      "gates": [
+        "Q-QUALITY"
+      ],
+      "evidence_ids": [
+        "E24",
+        "E26"
+      ],
+      "review_status": "selected-for-implementation",
+      "assessment": "Retain controlled experiments, negative evidence and independent outcome proof; evaluate representative unseen incidents."
+    },
+    {
+      "contract": "behavior/workflows-and-effects.md",
+      "owner": "workers",
+      "delivery_package": "W-02",
+      "gates": [
+        "Q-WORKFLOW",
+        "Q-TEMPORAL-AUTH"
+      ],
+      "evidence_ids": [
+        "E03",
+        "E04",
+        "E22",
+        "E33"
+      ],
+      "review_status": "selected-for-implementation",
+      "assessment": "Keep durable commands, effect receipts and unknown-outcome reconciliation; test real concurrent failover and rollover."
+    },
+    {
+      "contract": "behavior/git-repositories-and-artifact-registries.md",
+      "owner": "effects",
+      "delivery_package": "W-06",
+      "gates": [
+        "Q-GIT-CONNECTIONS",
+        "Q-AEP-BUILDS",
+        "Q-ARTIFACT-PUBLICATION"
+      ],
+      "evidence_ids": [
+        "E31",
+        "E33"
+      ],
+      "review_status": "selected-for-implementation",
+      "assessment": "AEP-only skill execution, typed native connections, protected builds and verified no-overwrite publication. BuildKit feasibility and real provider behavior remain blocking qualification inputs."
+    },
+    {
+      "contract": "behavior/web-ui.md",
+      "owner": "web",
+      "delivery_package": "W-06",
+      "gates": [
+        "Q-WEB-UI",
+        "Q-API",
+        "Q-HUMAN-ACCESS"
+      ],
+      "evidence_ids": [
+        "E32",
+        "E33"
+      ],
+      "review_status": "selected-for-implementation",
+      "assessment": "Complete experience/stack and case-free Run transport, input/attention/resource contracts; qualify exact release and full browser journeys, not synthetic previews."
+    },
+    {
+      "contract": "behavior/cloud-workspaces-and-automation.md",
+      "owner": "api",
+      "delivery_package": "W-06",
+      "gates": [
+        "Q-CLOUD-WORKSPACE",
+        "Q-API",
+        "Q-WORKFLOW",
+        "Q-HUMAN-ACCESS"
+      ],
+      "evidence_ids": [
+        "E34"
+      ],
+      "review_status": "selected-for-implementation",
+      "assessment": "Current active revision materializes workspace lifecycle/sharing/export/checkpoint/restore/adoption, immutable schedules and SMTP email under existing API/Temporal/controller/effect owners. See WORKSPACE-LIFECYCLE, RUN-USER-CONTROL, AUTOMATION-ADMISSION and SMTP-SUBMISSION; exact-profile runtime qualification remains not-run."
+    },
+    {
+      "contract": "behavior/workspace-tools-and-sandboxes.md",
+      "owner": "api",
+      "delivery_package": "W-06",
+      "gates": [
+        "Q-WORKSPACE-TOOLS",
+        "Q-CLOUD-WORKSPACE",
+        "Q-AGENT-RUNTIME"
+      ],
+      "evidence_ids": [
+        "E35"
+      ],
+      "review_status": "selected-for-implementation",
+      "assessment": "Edition 1.41 materializes agent-first authoring, principal-scoped tool-setup return, exact capability attachments, supported settings and minimum start contracts. Application implementation, runtime enforcement and usability remain unqualified."
+    },
+    {
+      "contract": "behavior/prompt-prefix-caching.md",
+      "owner": "controller",
+      "delivery_package": "W-04",
+      "gates": [
+        "Q-PROMPT-CACHE",
+        "Q-CONTEXT"
+      ],
+      "evidence_ids": [
+        "E36"
+      ],
+      "review_status": "selected-for-implementation",
+      "assessment": "Stable authorized prefixes, scoped user options, signed native mappings and disjoint accounting; common wire shapes materialized, exact provider/API/model and UI runtime gates remain open."
+    },
+    {
+      "contract": "behavior/builtin-specialist-agents.md",
+      "owner": "runner",
+      "delivery_package": "W-04",
+      "gates": [
+        "Q-SPECIALIST-AGENTS",
+        "Q-AGENT-RUNTIME",
+        "Q-QUALITY"
+      ],
+      "evidence_ids": [
+        "E37"
+      ],
+      "review_status": "selected-for-implementation",
+      "assessment": "Edition 1.41 materializes common specialist inputs/results, exact helper scope and independently pinned agent/duty models. Purpose-default management, native/scorer adapters, measured fitness and runtime qualification remain open."
+    },
+    {
+      "contract": "behavior/provider-neutral-platform.md",
+      "owner": "platform",
+      "delivery_package": "W-01",
+      "gates": [
+        "Q-PORTABLE",
+        "Q-NOBS"
+      ],
+      "evidence_ids": [
+        "DESIGN-CLOSURE-2026-11-25"
+      ],
+      "evidence_document": "research/design-closure-2026-11-25.md",
+      "review_status": "selected-for-implementation",
+      "assessment": "Selected complete typed contract, explicit ownership/authority/failure behavior and exact acceptance plans. Runtime qualification not-run; no provider or hidden fallback requirement."
+    },
+    {
+      "contract": "behavior/workspace-lifecycle-and-schedules.md",
+      "owner": "api",
+      "delivery_package": "W-04",
+      "gates": [
+        "Q-WSL",
+        "Q-AUTO"
+      ],
+      "evidence_ids": [
+        "DESIGN-CLOSURE-2026-11-25"
+      ],
+      "evidence_document": "research/design-closure-2026-11-25.md",
+      "review_status": "selected-for-implementation",
+      "assessment": "Selected complete typed contract, explicit ownership/authority/failure behavior and exact acceptance plans. Runtime qualification not-run; no provider or hidden fallback requirement."
+    },
+    {
+      "contract": "behavior/smtp-email.md",
+      "owner": "effects",
+      "delivery_package": "W-06",
+      "gates": [
+        "Q-SMTP"
+      ],
+      "evidence_ids": [
+        "DESIGN-CLOSURE-2026-11-25"
+      ],
+      "evidence_document": "research/design-closure-2026-11-25.md",
+      "review_status": "selected-for-implementation",
+      "assessment": "Selected complete typed contract, explicit ownership/authority/failure behavior and exact acceptance plans. Runtime qualification not-run; no provider or hidden fallback requirement."
+    },
+    {
+      "contract": "behavior/portable-execution-profiles.md",
+      "owner": "platform",
+      "delivery_package": "W-04",
+      "gates": [
+        "Q-NBUILD"
+      ],
+      "evidence_ids": [
+        "DESIGN-CLOSURE-2026-11-25"
+      ],
+      "evidence_document": "research/design-closure-2026-11-25.md",
+      "review_status": "selected-for-implementation",
+      "assessment": "Selected complete typed contract, explicit ownership/authority/failure behavior and exact acceptance plans. Runtime qualification not-run; no provider or hidden fallback requirement."
+    },
+    {
+      "contract": "behavior/model-and-evaluation-profiles.md",
+      "owner": "controller",
+      "delivery_package": "W-04",
+      "gates": [
+        "Q-AIQ"
+      ],
+      "evidence_ids": [
+        "DESIGN-CLOSURE-2026-11-25"
+      ],
+      "evidence_document": "research/design-closure-2026-11-25.md",
+      "review_status": "selected-for-implementation",
+      "assessment": "Selected complete typed contract, explicit ownership/authority/failure behavior and exact acceptance plans. Runtime qualification not-run; no provider or hidden fallback requirement."
+    },
+    {
+      "contract": "behavior/contract-consistency.md",
+      "owner": "api",
+      "delivery_package": "W-01",
+      "gates": [
+        "Q-CLOSURE"
+      ],
+      "evidence_ids": [
+        "DESIGN-CLOSURE-2026-11-25"
+      ],
+      "evidence_document": "research/design-closure-2026-11-25.md",
+      "review_status": "selected-for-implementation",
+      "assessment": "Selected complete typed contract, explicit ownership/authority/failure behavior and exact acceptance plans. Runtime qualification not-run; no provider or hidden fallback requirement."
+    }
+  ],
+  "qualification_inputs": [
+    {
+      "id": "I-01",
+      "owner": "lifecycle-jobs",
+      "delivery_package": "W-01",
+      "gates": [
+        "Q-RELEASE",
+        "Q-AGENT-RUNTIME",
+        "Q-CLOSURE"
+      ],
+      "freeze_before": "before first executable slice",
+      "required_input": "Exact supported SDK/Python/Pydantic/OpenAI/Temporal/Kubernetes/CNPG/PostgreSQL/pgvector/Redis/chart/image versions, transitive lockfiles, digests, licenses and security support windows. Explicit resource, agent-budget and distributed policy records; unique profile references, canonical digests and finite hierarchical queues. Frontend/toolchain/dependency pins, generated OpenAPI client and runtime event schema identities, session/CSRF and scope-bound query foundations are W-01 inputs; I-15 adds the measured browser/device/workload qualification profile before W-06 exits.",
+      "passing_evidence": "Build clean images; exercise public model seam and exported OpenAPI against the frozen schema; record compatibility tuple.",
+      "failure_behavior": "Version-sensitive feature remains unavailable; no implicit upgrade or alternate implementation.",
+      "status": "not-qualified"
+    },
+    {
+      "id": "I-02",
+      "owner": "platform",
+      "delivery_package": "W-01",
+      "gates": [
+        "Q-RESOURCE-SAFETY",
+        "Q-PROJECT-ISOLATION",
+        "Q-PORTABLE"
+      ],
+      "freeze_before": "before protected runtime admission",
+      "required_input": "Actual node allocatable/reserves, cgroup/CRI/runtime profile, source registration, independent node observation, CPU stop latency and finite workload envelopes.",
+      "passing_evidence": "Render resources/admission; reject absent policy; perform isolated pressure/stale-sensor/unknown-termination and N\u22121/rollout trials.",
+      "failure_behavior": "Queue/deny protected execution; never assert safe host capacity from sample fixture values.",
+      "status": "not-qualified"
+    },
+    {
+      "id": "I-03",
+      "owner": "platform",
+      "delivery_package": "W-04",
+      "gates": [
+        "Q-TASK-ACCESS",
+        "Q-RESOURCE-SAFETY",
+        "Q-PORTABLE",
+        "Q-NBUILD"
+      ],
+      "freeze_before": "before arbitrary code or extension execution",
+      "required_input": "Qualified gVisor/runtime tuple and enforced per-task filesystem byte/inode/PID limits, including tmpfs, deleted-open files and persistent storage.",
+      "passing_evidence": "Hostile-code and quota-bypass trials with independent containment and cleanup proof.",
+      "failure_behavior": "Executable extensions and C-33 writes stay disabled; no shared-directory or ordinary-container fallback.",
+      "status": "not-qualified"
+    },
+    {
+      "id": "I-04",
+      "owner": "api",
+      "delivery_package": "W-01",
+      "gates": [
+        "Q-HUMAN-ACCESS",
+        "Q-WORKLOAD-IDENTITY"
+      ],
+      "freeze_before": "before each identity profile activation",
+      "required_input": "Provider registration/callback, issuer/client/audience/subject, signing/rotation profile, Nebius federation eligibility only when an optional Nebius identity adapter is selected and independent recovery custody.",
+      "passing_evidence": "Real login, replay, revocation, key rotation, cold restart, entitlement denial and full recovery tests.",
+      "failure_behavior": "Unqualified profile remains inactive; existing authorized recovery is independent.",
+      "status": "not-qualified"
+    },
+    {
+      "id": "I-05",
+      "owner": "runner",
+      "delivery_package": "W-04",
+      "gates": [
+        "Q-AGENT-RUNTIME",
+        "Q-AEP-PLATFORM",
+        "Q-INTEGRATION",
+        "Q-AIQ"
+      ],
+      "freeze_before": "before each model/tool connection activation",
+      "required_input": "Exact provider model/endpoint/adapter, protocol/tokenizer/stream/accounting behavior, limits, data handling and allowed destinations.",
+      "passing_evidence": "Stream/tool/error/cancel/unknown-cost conformance with current grants; qualify each enabled native Messages adapter against the materialized schema/protocol, normalized streaming, tool, cancellation and accounting contracts; retain disabled-profile evidence otherwise.",
+      "failure_behavior": "No silent model/protocol substitution or blind paid retry.",
+      "status": "not-qualified"
+    },
+    {
+      "id": "I-06",
+      "owner": "platform",
+      "delivery_package": "W-08",
+      "gates": [
+        "Q-HA",
+        "Q-RELEASE"
+      ],
+      "freeze_before": "before production and each recovery profile change",
+      "required_input": "Approved numeric RPO/RTO, fault model, synchronous failover policy, complete domain/Temporal/object/key recovery chain and independently protected denial journals.",
+      "passing_evidence": "Partition, lost acknowledgment and coordinated restore drills; reconcile external effects and prove no revoked/deleted content resurrection.",
+      "failure_behavior": "Restored affected scopes remain quarantined; backup existence is insufficient.",
+      "status": "not-qualified"
+    },
+    {
+      "id": "I-07",
+      "owner": "lifecycle-jobs",
+      "delivery_package": "W-08",
+      "gates": [
+        "Q-RELEASE",
+        "Q-PORTABLE"
+      ],
+      "freeze_before": "before release distribution",
+      "required_input": "Registry/evidence hosts satisfying anonymous image/chart/evidence pull, denied anonymous push, scoped publishing and independently trusted signatures. Resolve feasibility evidence early in W-01 planning, before dependent implementation investment; retain the existing activation/release gate and owner. Document an unresolved provider/runtime conflict rather than assuming support.",
+      "passing_evidence": "Clean unauthenticated consumer install/verify and negative push/tamper/partial-publication trials.",
+      "failure_behavior": "Release distribution blocked; no undocumented registry fallback or private endpoint leakage.",
+      "status": "not-qualified"
+    },
+    {
+      "id": "I-08",
+      "owner": "knowledge",
+      "delivery_package": "W-03",
+      "gates": [
+        "Q-KNOWLEDGE",
+        "Q-MEMORY"
+      ],
+      "freeze_before": "before retrieval/memory serving",
+      "required_input": "Representative corpus, real ACL cohorts, source freshness/completeness, deletion semantics, embedding profile and retention policy.",
+      "passing_evidence": "Real PostgreSQL RLS/concurrency; selective ANN versus exact search; noisy-neighbor work bounds; revocation/lineage/restore and memory-quality ablation.",
+      "failure_behavior": "Deny uncertain sources; memory disabled until its own safety and quality gate passes.",
+      "status": "not-qualified"
+    },
+    {
+      "id": "I-09",
+      "owner": "runner",
+      "delivery_package": "W-08",
+      "gates": [
+        "Q-DISTRIBUTED",
+        "Q-QUALITY",
+        "Q-AEP-PLATFORM"
+      ],
+      "freeze_before": "before increasing supported scale",
+      "required_input": "Representative mixed workload and cost envelope, provider quotas, scheduler/Pod lifecycle limits and labeled independent incident outcomes.",
+      "passing_evidence": "Two-node recovery slice then 100/1000/10000 active agents, N\u22121 and rollout; report orchestration and model quality separately.",
+      "failure_behavior": "Publish only measured supported envelope; 10000 remains a target until qualified.",
+      "status": "not-qualified"
+    },
+    {
+      "id": "I-10",
+      "owner": "observability",
+      "delivery_package": "W-08",
+      "gates": [
+        "Q-OBSERVABILITY",
+        "Q-API",
+        "Q-NOBS"
+      ],
+      "freeze_before": "before production",
+      "required_input": "User-journey SLI denominators/window/targets, burn policy, alert owners, retention, external watchdog and endpoint availability. Q-NOBS applies only when the nebius-managed-v1 observability profile is selected; disabled-profile exclusion is not a pass.",
+      "passing_evidence": "Inject complete export failure, auth revocation, stalled runs and recovery; prove alerts and bounded loss without exposing protected content.",
+      "failure_behavior": "No unsupported SLA; reserve cancellation and reconciliation even when dashboards fail.",
+      "status": "not-qualified"
+    },
+    {
+      "id": "I-11",
+      "owner": "api",
+      "delivery_package": "W-06",
+      "gates": [
+        "Q-API",
+        "Q-HUMAN-ACCESS",
+        "Q-HOSTED-EXTENSIONS"
+      ],
+      "freeze_before": "before user-facing release",
+      "required_input": "Accessible real browser journeys, error/retry semantics, secret handling and current role/source policy at every read/write.",
+      "passing_evidence": "Playwright functional journeys plus keyboard, screen-reader, contrast/zoom and accessible authentication checks against WCAG 2.2 AA.",
+      "failure_behavior": "Preview success does not enable the actual product; incomplete journeys stay unreleased.",
+      "status": "not-qualified"
+    },
+    {
+      "id": "I-12",
+      "owner": "mcp",
+      "delivery_package": "W-04",
+      "gates": [
+        "Q-GIT-CONNECTIONS"
+      ],
+      "freeze_before": "before native connection activation",
+      "required_input": "Exact provider offering/version/auth/resource/endpoint tuple, private route and complete hosted skill dependency bindings.",
+      "passing_evidence": "Live least-scope identity, expiry/rotation/revocation, host/redirect/realm checks and repository read/write isolation.",
+      "failure_behavior": "Unqualified operations remain unavailable; generic Git never implies hosting APIs.",
+      "status": "not-qualified"
+    },
+    {
+      "id": "I-13",
+      "owner": "controller",
+      "delivery_package": "W-04",
+      "gates": [
+        "Q-AEP-BUILDS",
+        "Q-NBUILD"
+      ],
+      "freeze_before": "before image-build implementation activation",
+      "required_input": "Exact BuildKit/kernel/gVisor/toolchain tuple proving separate qualified BuildExecutionProfile with approved sandbox-local privileges, host isolation and offline staged private base/dependency consumption; signed finite build resource profile. Resolve feasibility evidence early in W-01 planning, before dependent implementation investment; retain the existing activation/release gate and owner. Document an unresolved provider/runtime conflict rather than assuming support.",
+      "passing_evidence": "Representative and hostile builds prove no secrets, network escape, host mounts/sockets, host privilege escalation or shared daemon; only explicitly approved sandbox-local privileges are allowed by the selected BuildExecutionProfile. Independently verify cleanup.",
+      "failure_behavior": "Image builds remain disabled; return architecture blocker without privileged/ordinary-container or external-CI fallback.",
+      "status": "not-qualified"
+    },
+    {
+      "id": "I-14",
+      "owner": "effects",
+      "delivery_package": "W-06",
+      "gates": [
+        "Q-ARTIFACT-PUBLICATION",
+        "Q-PORTABLE"
+      ],
+      "freeze_before": "before any native publication activation",
+      "required_input": "Server immutability/conditional creation and sole-publisher evidence; approved destination visibility, artifact inspectors and source/build/effect proof. Resolve feasibility evidence early in W-01 planning, before dependent implementation investment; retain the existing activation/release gate and owner. Document an unresolved provider/runtime conflict rather than assuming support.",
+      "passing_evidence": "Race external writers and interrupt partial/unknown writes; verify remote exact bytes and public disclosure closure without overwrite, duplicate build or automatic deletion.",
+      "failure_behavior": "Affected write remains unavailable; retained partial/unknown effects require authoritative reconciliation.",
+      "status": "not-qualified"
+    },
+    {
+      "id": "I-15",
+      "owner": "web",
+      "delivery_package": "W-06",
+      "gates": [
+        "Q-WEB-UI",
+        "Q-API"
+      ],
+      "freeze_before": "before Web UI implementation qualification and user-facing release",
+      "required_input": "Exact frontend/dependency/source/toolchain pins, API/client/event schemas, supported desktop/mobile browser versions, reference devices/network/API latency/data volume, concurrent browser/stream envelope and approved lab performance budgets.",
+      "passing_evidence": "Independent functional/security tests plus keyboard/screen-reader/accessibility and measured client/server load/recovery; all UI-01 through UI-12 pass on the same candidate.",
+      "failure_behavior": "Incomplete journeys remain unavailable; no product-readiness or scale claim from a visual study or vendor feature documentation.",
+      "status": "not-qualified"
+    },
+    {
+      "id": "I-16",
+      "owner": "controller",
+      "delivery_package": "W-04",
+      "gates": [
+        "Q-CLOUD-WORKSPACE",
+        "Q-WSL"
+      ],
+      "freeze_before": "before workspace environment activation and sustained execution",
+      "required_input": "Exact storage/CSI/runtime/image/toolchain/parser/setup pins, file/upload/expansion/version/retention quotas, source access, setup deadlines and immutable checkpoint policy.",
+      "passing_evidence": "Qualified manifest commit, isolated import/setup, node-loss recovery and environment readiness under C-33 containment; no shared writable reviewer state.",
+      "failure_behavior": "Keep unsupported/unqualified environments unavailable; do not weaken containment or claim durable uncheckpointed scratch.",
+      "status": "not-qualified"
+    },
+    {
+      "id": "I-17",
+      "owner": "api",
+      "delivery_package": "W-02",
+      "gates": [
+        "Q-CLOUD-WORKSPACE",
+        "Q-AUTO"
+      ],
+      "freeze_before": "before any unattended Run or automation dispatch",
+      "required_input": "Qualified authoritative principal-status/permission refresh path, finite delegation fields, allowed destinations/effects, maximum identity staleness, outage/revocation policy and exact freshness targets.",
+      "passing_evidence": "Independent expiry, local/upstream suspension, stale directory, grant/source removal, browser disconnect and restore tests at every protected dispatch; no service credential synthesizes human consent.",
+      "failure_behavior": "Block unattended dispatch with authorization-needed; interactive planning continues only under its existing valid authority.",
+      "status": "not-qualified"
+    },
+    {
+      "id": "I-18",
+      "owner": "effects",
+      "delivery_package": "W-06",
+      "gates": [
+        "Q-CLOUD-WORKSPACE",
+        "Q-SMTP"
+      ],
+      "freeze_before": "before enabling external email effects",
+      "required_input": "First supported qualified SMTP provider/account and exact client/TLS pins, protected credential reference, allowed sender/recipient/template/data classes, authorized test mailbox, rate limits and provider acceptance/reconciliation capabilities. SMTP is the baseline; any additional mail adapter requires its own selected contract and qualification.",
+      "passing_evidence": "Authorized SMTP draft/send and timeout-after-DATA tests with independent provider acceptance/readback evidence; exact/standing authorization and recipient/disclosure denials. Distinguish draft, submission accepted, delivery, bounce and unknown; no automatic replay of an uncertain send.",
+      "failure_behavior": "Keep send unavailable or draft-only; retain ambiguous outcomes without resend or silent scope expansion.",
+      "status": "not-qualified"
+    },
+    {
+      "id": "I-19",
+      "owner": "observability",
+      "delivery_package": "W-08",
+      "gates": [
+        "Q-CLOUD-WORKSPACE",
+        "Q-AUTO"
+      ],
+      "freeze_before": "before claiming sustained-work, schedule or availability targets",
+      "required_input": "Declared 72-hour workload and controlled seven-day profile, finite budgets, healthy-load and fault scenarios, supported time zones/tzdata, concurrent workspace/Run/occurrence/storage envelope and proposed latency/recovery thresholds.",
+      "passing_evidence": "Measured CW-06/CW-09/CW-10/CW-16 results with independent checkpoints/effects/accounting, schedule lateness, browser attention, recovery, resource saturation and no false completion.",
+      "failure_behavior": "Report unqualified targets and keep production rollout gated; partial/static/intervened evidence does not satisfy release.",
+      "status": "not-qualified"
+    },
+    {
+      "id": "I-20",
+      "owner": "api",
+      "delivery_package": "W-06",
+      "gates": [
+        "Q-WORKSPACE-TOOLS"
+      ],
+      "freeze_before": "before activation of workspace-bound uploaded integrations or claiming complete authoring/onboarding usability",
+      "required_input": "Supported MCP/SDK/server and skill/hook/plugin import matrix; model/profile reasoning-settings table; qualified untrusted stdio broker/environment tuple; bounded catalogs/setup/runtime limits; representative agent-first and repeated-work tasks, authorized synthetic/real test separation and usability thresholds.",
+      "passing_evidence": "WT-01 through WT-18 exact-release, current-entitlement and negative-path proof, including actual request serialization, hostile execution, private-source/connection boundaries, no effects on create/check, start idempotency and accessible recoverable user journeys.",
+      "failure_behavior": "Keep affected capabilities disabled or configuration-required; do not claim interface/runtime qualification from static docs, synthetic tests or provider metadata. Independent already-qualified work may continue.",
+      "status": "not-qualified"
+    },
+    {
+      "id": "I-21",
+      "owner": "controller",
+      "delivery_package": "W-04",
+      "gates": [
+        "Q-PROMPT-CACHE",
+        "Q-AGENT-RUNTIME"
+      ],
+      "status": "not-qualified",
+      "freeze_before": "Activating any prompt-cache option or exposing it as eligible for Run admission.",
+      "required_input": "Exact provider/API/model/deployment, native request/events, serializer, option mappings, retention/isolation, minimum length, accounting semantics/prices and representative reuse corpus with quality/cost/latency limits.",
+      "passing_evidence": "PC-01-PC-12 and native runtime conformance; independent current-authority, signed request, billing, latency, browser and rollback evidence for the exact release.",
+      "failure_behavior": "Keep unqualified choices unavailable; do not substitute models, fabricate Off/TTL promises, retry for hits or reduce reservations from predicted savings."
+    },
+    {
+      "id": "I-22",
+      "owner": "controller",
+      "delivery_package": "W-04",
+      "gates": [
+        "Q-SPECIALIST-AGENTS",
+        "Q-AIQ"
+      ],
+      "freeze_before": "Before enabling specialist or mixed-model dispatch.",
+      "required_input": "Exact template/definition/binding graph, provider account/destination/grant, model/revision, adapter/protocol, purpose/settings/cache capability profiles, qualification evidence and finite request/budget envelope. Include typed scorer adapters only when explicitly selected.",
+      "passing_evidence": "SA-03/SA-04/SA-06 exact-request, negative capability, per-binding credential, usage, revocation and resume proof; keep static multi-binding fixture success separate from runtime evidence.",
+      "failure_behavior": "Keep incompatible/unqualified bindings unavailable and preserve drafts; no ignored setting, automatic provider/model fallback or cross-child credential use.",
+      "status": "not-qualified"
+    },
+    {
+      "id": "I-23",
+      "owner": "observability",
+      "delivery_package": "W-08",
+      "gates": [
+        "Q-SPECIALIST-AGENTS",
+        "Q-AIQ"
+      ],
+      "freeze_before": "Before specialist quality recommendations become qualified or any specialist release is promoted.",
+      "required_input": "Versioned representative expert-labeled holdouts, evidence provenance, rubrics, blinded comparisons, sample sizes and quality/safety/abstention/calibration/latency/cost thresholds frozen before evaluation. Declare provider/template/tool/policy identities and trial intervention boundaries.",
+      "passing_evidence": "SA-07 through SA-12 complete independent quality, bias, unsafe-action denial, lifecycle, accessibility and cost evidence against simple matched-budget baselines. Report confidence/uncertainty and failed slices.",
+      "failure_behavior": "Keep recommendations provisional and affected activation gated; partial/intervened/static/vendor evidence cannot satisfy promotion or claim a verified repair.",
+      "status": "not-qualified"
+    }
+  ]
+}

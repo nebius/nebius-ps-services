@@ -1,0 +1,466 @@
+{
+  "schema_version": 1,
+  "evidence_boundary": "Synthetic wire-shape fixtures only; no API implementation, runtime authorization, accessibility or live recovery proof.",
+  "schemas": [
+    {
+      "name": "case-free Run snapshot",
+      "definition": "Run",
+      "value": {
+        "run_id": "run-example",
+        "tenant_id": "tenant-a",
+        "application_project_id": "project-a",
+        "case_id": null,
+        "case_generation": null,
+        "objective": "Investigate distributed GPU training throughput",
+        "objective_revision": 1,
+        "graph_revision": 1,
+        "state": "active",
+        "cancellation_generation": 0,
+        "budget_ledger_id": "ledger-a",
+        "effective_bundle_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "projection_version": 1,
+        "created_at": "2026-11-06T12:00:00Z",
+        "updated_at": "2026-11-06T12:00:00Z",
+        "result_artifact_id": null,
+        "agent_definition_id": "agent-a",
+        "agent_revision": 1,
+        "execution_snapshot_id": "snapshot-a",
+        "events_cursor": "opaque_run_cursor_0001",
+        "cleanup_pending": false,
+        "wait_reason": null,
+        "authorization": {
+          "state": "authorized",
+          "reason": null,
+          "revision": 0,
+          "initiating_user_id": "synthetic-user",
+          "lease_expires_at": "2026-11-16T20:00:00Z"
+        },
+        "steering": null
+      },
+      "valid": true
+    },
+    {
+      "name": "Run cursor required",
+      "definition": "Run",
+      "value": {
+        "run_id": "run-example",
+        "tenant_id": "tenant-a",
+        "application_project_id": "project-a",
+        "case_id": null,
+        "case_generation": null,
+        "objective": "Investigate distributed GPU training throughput",
+        "objective_revision": 1,
+        "graph_revision": 1,
+        "state": "active",
+        "cancellation_generation": 0,
+        "budget_ledger_id": "ledger-a",
+        "effective_bundle_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "projection_version": 1,
+        "created_at": "2026-11-06T12:00:00Z",
+        "updated_at": "2026-11-06T12:00:00Z",
+        "result_artifact_id": null,
+        "agent_definition_id": "agent-a",
+        "agent_revision": 1,
+        "execution_snapshot_id": "snapshot-a",
+        "cleanup_pending": false,
+        "wait_reason": null,
+        "authorization": {
+          "state": "authorized",
+          "reason": null,
+          "revision": 0,
+          "initiating_user_id": "synthetic-user",
+          "lease_expires_at": "2026-11-16T20:00:00Z"
+        },
+        "steering": null
+      },
+      "valid": false
+    },
+    {
+      "name": "standalone Run event",
+      "definition": "RunEvent",
+      "value": {
+        "schema_version": 1,
+        "event_id": "event-demo",
+        "tenant_id": "tenant-a",
+        "application_project_id": "project-a",
+        "run_id": "run-example",
+        "case_id": null,
+        "sequence": 1,
+        "event_type": "run_created",
+        "observed_at": "2026-11-13T12:00:00Z",
+        "committed_at": "2026-11-13T12:00:00Z",
+        "actor_kind": "human",
+        "correlation_id": "correlation-demo",
+        "causation_id": "admission-demo",
+        "projection_version": 1,
+        "summary": "Run admitted",
+        "resource_refs": []
+      },
+      "valid": true
+    },
+    {
+      "name": "case lifecycle cannot masquerade as Run event",
+      "definition": "RunEvent",
+      "value": {
+        "schema_version": 1,
+        "event_id": "event-demo",
+        "tenant_id": "tenant-a",
+        "application_project_id": "project-a",
+        "run_id": "run-example",
+        "case_id": null,
+        "sequence": 1,
+        "event_type": "case_resolved",
+        "observed_at": "2026-11-13T12:00:00Z",
+        "committed_at": "2026-11-13T12:00:00Z",
+        "actor_kind": "human",
+        "correlation_id": "correlation-demo",
+        "causation_id": "admission-demo",
+        "projection_version": 1,
+        "summary": "Run admitted",
+        "resource_refs": []
+      },
+      "valid": false
+    },
+    {
+      "name": "uncommitted sequence rejected",
+      "definition": "RunEvent",
+      "value": {
+        "schema_version": 1,
+        "event_id": "event-demo",
+        "tenant_id": "tenant-a",
+        "application_project_id": "project-a",
+        "run_id": "run-example",
+        "case_id": null,
+        "sequence": 0,
+        "event_type": "run_created",
+        "observed_at": "2026-11-13T12:00:00Z",
+        "committed_at": "2026-11-13T12:00:00Z",
+        "actor_kind": "human",
+        "correlation_id": "correlation-demo",
+        "causation_id": "admission-demo",
+        "projection_version": 1,
+        "summary": "Run admitted",
+        "resource_refs": []
+      },
+      "valid": false
+    },
+    {
+      "name": "raw runtime payload rejected",
+      "definition": "RunEvent",
+      "value": {
+        "schema_version": 1,
+        "event_id": "event-demo",
+        "tenant_id": "tenant-a",
+        "application_project_id": "project-a",
+        "run_id": "run-example",
+        "case_id": null,
+        "sequence": 1,
+        "event_type": "run_created",
+        "observed_at": "2026-11-13T12:00:00Z",
+        "committed_at": "2026-11-13T12:00:00Z",
+        "actor_kind": "human",
+        "correlation_id": "correlation-demo",
+        "causation_id": "admission-demo",
+        "projection_version": 1,
+        "summary": "Run admitted",
+        "resource_refs": [],
+        "raw_model_response": "hidden"
+      },
+      "valid": false
+    },
+    {
+      "name": "Run reset has Run snapshot",
+      "definition": "RunStreamReset",
+      "value": {
+        "reason": "visibility_changed",
+        "snapshot": {
+          "run_id": "run-example",
+          "tenant_id": "tenant-a",
+          "application_project_id": "project-a",
+          "case_id": null,
+          "case_generation": null,
+          "objective": "Investigate distributed GPU training throughput",
+          "objective_revision": 1,
+          "graph_revision": 1,
+          "state": "active",
+          "cancellation_generation": 0,
+          "budget_ledger_id": "ledger-a",
+          "effective_bundle_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "projection_version": 1,
+          "created_at": "2026-11-06T12:00:00Z",
+          "updated_at": "2026-11-06T12:00:00Z",
+          "result_artifact_id": null,
+          "agent_definition_id": "agent-a",
+          "agent_revision": 1,
+          "execution_snapshot_id": "snapshot-a",
+          "events_cursor": "opaque_run_cursor_0001",
+          "cleanup_pending": false,
+          "wait_reason": null,
+          "authorization": {
+            "state": "authorized",
+            "reason": null,
+            "revision": 0,
+            "initiating_user_id": "synthetic-user",
+            "lease_expires_at": "2026-11-16T20:00:00Z"
+          },
+          "steering": null
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "additional input is bounded and revisioned",
+      "definition": "RunMessageInput",
+      "value": {
+        "text": "Only inspect the test target.",
+        "expected_objective_revision": 1
+      },
+      "valid": true
+    },
+    {
+      "name": "input cannot grant permissions",
+      "definition": "RunMessageInput",
+      "value": {
+        "text": "Proceed",
+        "expected_objective_revision": 1,
+        "permissions": [
+          "admin"
+        ]
+      },
+      "valid": false
+    },
+    {
+      "name": "input revision rejects coercion",
+      "definition": "RunMessageInput",
+      "value": {
+        "text": "Proceed",
+        "expected_objective_revision": "1"
+      },
+      "valid": false
+    },
+    {
+      "name": "durable accepted input",
+      "definition": "RunInputReceipt",
+      "value": {
+        "input_id": "input-demo",
+        "run_id": "run-example",
+        "message_id": "message-demo",
+        "expected_objective_revision": 1,
+        "state": "accepted",
+        "reason_code": null,
+        "created_at": "2026-11-13T12:00:00Z",
+        "updated_at": "2026-11-13T12:00:00Z"
+      },
+      "valid": true
+    },
+    {
+      "name": "superseded input has reason",
+      "definition": "RunInputReceipt",
+      "value": {
+        "input_id": "input-demo",
+        "run_id": "run-example",
+        "message_id": "message-demo",
+        "expected_objective_revision": 1,
+        "state": "superseded",
+        "reason_code": "objective_changed",
+        "created_at": "2026-11-13T12:00:00Z",
+        "updated_at": "2026-11-13T12:00:00Z"
+      },
+      "valid": true
+    },
+    {
+      "name": "rejected input needs safe reason",
+      "definition": "RunInputReceipt",
+      "value": {
+        "input_id": "input-demo",
+        "run_id": "run-example",
+        "message_id": "message-demo",
+        "expected_objective_revision": 1,
+        "state": "rejected",
+        "reason_code": null,
+        "created_at": "2026-11-13T12:00:00Z",
+        "updated_at": "2026-11-13T12:00:00Z"
+      },
+      "valid": false
+    },
+    {
+      "name": "approver-only attention has no Run disclosure",
+      "definition": "AttentionItem",
+      "value": {
+        "item_id": "attention-demo",
+        "kind": "approval",
+        "run_id": null,
+        "action_id": "action-demo",
+        "summary": "Action requires review",
+        "updated_at": "2026-11-13T12:00:00Z"
+      },
+      "valid": true
+    },
+    {
+      "name": "approval entry needs action",
+      "definition": "AttentionItem",
+      "value": {
+        "item_id": "attention-demo",
+        "kind": "approval",
+        "run_id": null,
+        "action_id": null,
+        "summary": "Action requires review",
+        "updated_at": "2026-11-13T12:00:00Z"
+      },
+      "valid": false
+    },
+    {
+      "name": "input entry needs visible Run",
+      "definition": "AttentionItem",
+      "value": {
+        "item_id": "attention-demo",
+        "kind": "input",
+        "run_id": null,
+        "action_id": null,
+        "summary": "Action requires review",
+        "updated_at": "2026-11-13T12:00:00Z"
+      },
+      "valid": false
+    },
+    {
+      "name": "hidden attention counts rejected",
+      "definition": "AttentionItem",
+      "value": {
+        "item_id": "attention-demo",
+        "kind": "approval",
+        "run_id": null,
+        "action_id": "action-demo",
+        "summary": "Action requires review",
+        "updated_at": "2026-11-13T12:00:00Z",
+        "hidden_count": 4
+      },
+      "valid": false
+    },
+    {
+      "name": "lost response receipt discoverable by message identity",
+      "definition": "RunInputPage",
+      "value": {
+        "items": [
+          {
+            "input_id": "input-demo",
+            "run_id": "run-example",
+            "message_id": "message-demo",
+            "expected_objective_revision": 1,
+            "state": "accepted",
+            "reason_code": null,
+            "created_at": "2026-11-13T12:00:00Z",
+            "updated_at": "2026-11-13T12:00:00Z"
+          }
+        ],
+        "next_cursor": null,
+        "projection_version": 2
+      },
+      "valid": true
+    },
+    {
+      "name": "Run exposes resumable block revision",
+      "definition": "Run",
+      "valid": true,
+      "value": {
+        "run_id": "run-example",
+        "tenant_id": "tenant-a",
+        "application_project_id": "project-a",
+        "case_id": null,
+        "case_generation": null,
+        "objective": "Investigate distributed GPU training throughput",
+        "objective_revision": 1,
+        "graph_revision": 1,
+        "state": "blocked",
+        "cancellation_generation": 0,
+        "budget_ledger_id": "ledger-a",
+        "effective_bundle_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "projection_version": 1,
+        "created_at": "2026-11-06T12:00:00Z",
+        "updated_at": "2026-11-06T12:00:00Z",
+        "result_artifact_id": null,
+        "agent_definition_id": "agent-a",
+        "agent_revision": 1,
+        "execution_snapshot_id": "snapshot-a",
+        "events_cursor": "opaque_run_cursor_0001",
+        "cleanup_pending": false,
+        "wait_reason": "authorization",
+        "authorization": {
+          "state": "authorization_required",
+          "reason": "identity_expired",
+          "revision": 2,
+          "initiating_user_id": "synthetic-user",
+          "lease_expires_at": "2026-11-16T20:00:00Z"
+        },
+        "steering": null
+      }
+    },
+    {
+      "name": "authorization wait cannot omit block state",
+      "definition": "Run",
+      "valid": false,
+      "value": {
+        "run_id": "run-example",
+        "tenant_id": "tenant-a",
+        "application_project_id": "project-a",
+        "case_id": null,
+        "case_generation": null,
+        "objective": "Investigate distributed GPU training throughput",
+        "objective_revision": 1,
+        "graph_revision": 1,
+        "state": "blocked",
+        "cancellation_generation": 0,
+        "budget_ledger_id": "ledger-a",
+        "effective_bundle_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "projection_version": 1,
+        "created_at": "2026-11-06T12:00:00Z",
+        "updated_at": "2026-11-06T12:00:00Z",
+        "result_artifact_id": null,
+        "agent_definition_id": "agent-a",
+        "agent_revision": 1,
+        "execution_snapshot_id": "snapshot-a",
+        "events_cursor": "opaque_run_cursor_0001",
+        "cleanup_pending": false,
+        "wait_reason": "authorization",
+        "authorization": null,
+        "steering": null
+      }
+    },
+    {
+      "name": "authorization wait cannot claim authorization",
+      "definition": "Run",
+      "valid": false,
+      "value": {
+        "run_id": "run-example",
+        "tenant_id": "tenant-a",
+        "application_project_id": "project-a",
+        "case_id": null,
+        "case_generation": null,
+        "objective": "Investigate distributed GPU training throughput",
+        "objective_revision": 1,
+        "graph_revision": 1,
+        "state": "blocked",
+        "cancellation_generation": 0,
+        "budget_ledger_id": "ledger-a",
+        "effective_bundle_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "projection_version": 1,
+        "created_at": "2026-11-06T12:00:00Z",
+        "updated_at": "2026-11-06T12:00:00Z",
+        "result_artifact_id": null,
+        "agent_definition_id": "agent-a",
+        "agent_revision": 1,
+        "execution_snapshot_id": "snapshot-a",
+        "events_cursor": "opaque_run_cursor_0001",
+        "cleanup_pending": false,
+        "wait_reason": "authorization",
+        "authorization": {
+          "state": "authorized",
+          "reason": null,
+          "revision": 2,
+          "initiating_user_id": "synthetic-user",
+          "lease_expires_at": "2026-11-16T20:00:00Z"
+        },
+        "steering": null
+      }
+    }
+  ]
+}

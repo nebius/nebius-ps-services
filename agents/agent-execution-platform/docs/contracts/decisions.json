@@ -1,0 +1,905 @@
+{
+  "schema_version": 1,
+  "decisions": [
+    {
+      "id": "D-01",
+      "decision": "OpenAI Agents SDK owns the bounded agent loop; Temporal owns durable business flow",
+      "disposition": "selected",
+      "rationale_and_revisit": "Selected SDK framework reduces custom loop maintenance. Pydantic owns typed application contracts; official OpenAI Python SDK provides native Responses transport. Application context policy/gateways retain authority. Qualify the public Model and sandbox seams against exact dependency closures; failed gates require review, without runtime fallback."
+    },
+    {
+      "id": "D-02",
+      "decision": "Separate application_db, knowledge_db and memory_db may share domain PostgreSQL HA; Temporal retains separate persistence.",
+      "disposition": "selected",
+      "rationale_and_revisit": "Edition 1.11 separates data authority while allowing shared infrastructure. Cross-domain consistency uses authenticated versioned references, local outboxes/inboxes, current revocation checks and restore reconciliation; no cross-database atomic snapshot or independent physical PITR is claimed."
+    },
+    {
+      "id": "D-03",
+      "decision": "Redis Sentinel with one primary, two replicas and three voters; quorum two.",
+      "disposition": "selected",
+      "rationale_and_revisit": "Installed in the production composition; cache classes activate only after measured conformance and benefit. Revisit only after single-primary capacity fails."
+    },
+    {
+      "id": "D-04",
+      "decision": "Redis holds disposable cache and refresh hints only",
+      "disposition": "required",
+      "rationale_and_revisit": "Required invariant."
+    },
+    {
+      "id": "D-05",
+      "decision": "No Redis Streams task queue, durable coordinator or action lock",
+      "disposition": "selected",
+      "rationale_and_revisit": "Rejected duplication of existing owners."
+    },
+    {
+      "id": "D-06",
+      "decision": "Pub/Sub plus durable event cursor and polling fallback",
+      "disposition": "selected",
+      "rationale_and_revisit": "Selected; revisit if fan-out/replay scale exceeds the measured API/event-store design."
+    },
+    {
+      "id": "D-07",
+      "decision": "Durable notifications use PostgreSQL intent and Temporal delivery",
+      "disposition": "required",
+      "rationale_and_revisit": "Required for recoverable user communication."
+    },
+    {
+      "id": "D-08",
+      "decision": "Public generic product; private declarative deployment; runtime secrets/data outside Git",
+      "disposition": "required",
+      "rationale_and_revisit": "Required distribution boundary."
+    },
+    {
+      "id": "D-09",
+      "decision": "One existing Kubernetes cluster; stateful HA explicitly configured",
+      "disposition": "selected",
+      "rationale_and_revisit": "User constraint; no cross-cluster continuous availability claim."
+    },
+    {
+      "id": "D-10",
+      "decision": "Exact identifiers, full-text search, pgvector and mandatory temporal SQL graph.",
+      "disposition": "required",
+      "rationale_and_revisit": "Qualify the selected SQL implementation; a failed hard gate requires explicit architecture amendment. No alternative engine comparison is a baseline prerequisite. Implement domain graph patterns independently; selected PostgreSQL and pgvector permit commercial use without software license fees. Any new dependency requires exact-version commercial-use and notice review; paid enterprise/evaluation-only/noncommercial dependencies cannot satisfy the baseline."
+    },
+    {
+      "id": "D-11",
+      "decision": "Independent AI review; human review when enforced policy requires",
+      "disposition": "selected",
+      "rationale_and_revisit": "Resolves source inconsistency; private policy can impose stricter gates."
+    },
+    {
+      "id": "D-12",
+      "decision": "AOF/PVCs for cache warmth, not business durability",
+      "disposition": "selected",
+      "rationale_and_revisit": "Recommended baseline; no-persistence requires cold-loss qualification."
+    },
+    {
+      "id": "D-13",
+      "decision": "Fenced worker ownership and effect reconciliation outside Redis",
+      "disposition": "required",
+      "rationale_and_revisit": "Required correctness invariant."
+    },
+    {
+      "id": "D-14",
+      "decision": "Hard limits and security decisions bypass cache",
+      "disposition": "required",
+      "rationale_and_revisit": "Required correctness/security invariant."
+    },
+    {
+      "id": "D-15",
+      "decision": "Independent Knowledge and Memory services own separate logical databases, credentials, migrations, publication sequences and lifecycles.",
+      "disposition": "selected",
+      "rationale_and_revisit": "Edition 1.11 separates data authority while allowing shared infrastructure. Cross-domain consistency uses authenticated versioned references, local outboxes/inboxes, current revocation checks and restore reconciliation; no cross-database atomic snapshot or independent physical PITR is claimed."
+    },
+    {
+      "id": "D-16",
+      "decision": "Domain-owned typed temporal SQL graphs; no shared knowledge/memory entity, assertion or vector records.",
+      "disposition": "required",
+      "rationale_and_revisit": "Edition 1.11 separates data authority while allowing shared infrastructure. Cross-domain consistency uses authenticated versioned references, local outboxes/inboxes, current revocation checks and restore reconciliation; no cross-database atomic snapshot or independent physical PITR is claimed."
+    },
+    {
+      "id": "D-17",
+      "decision": "One checkpoint reconstruction path",
+      "disposition": "required",
+      "rationale_and_revisit": "No native snapshots or vendor resume branch. Fence old writers, reconcile effects/spend, reauthorize complete lineage and reconstruct current required state."
+    },
+    {
+      "id": "D-18",
+      "decision": "Canonical effect gateways own all SaaS/tool writes",
+      "disposition": "required",
+      "rationale_and_revisit": "Required; vendor MCP cannot create a bypass."
+    },
+    {
+      "id": "D-19",
+      "decision": "Source-object ACL inheritance and publication epoch checks",
+      "disposition": "required",
+      "rationale_and_revisit": "Required; covers memory, summaries, graphs, caches and restored data."
+    },
+    {
+      "id": "D-20",
+      "decision": "Knowledge and Memory services remain sole governed recall owners",
+      "disposition": "selected",
+      "rationale_and_revisit": "Runtime context is a derived view; no local memory generator or provider-managed conversation state. Current deletion/revocation invalidates complete derived lineage."
+    },
+    {
+      "id": "D-21",
+      "decision": "Pinned per-integration MCP conformance profile",
+      "disposition": "required",
+      "rationale_and_revisit": "Required; no assumed universal newest-revision support or automatic downgrade."
+    },
+    {
+      "id": "D-22",
+      "decision": "Selected OpenAI Agents SDK integration and upgrade conformance replaces the Codex production-support gate",
+      "disposition": "required",
+      "rationale_and_revisit": "Q-AGENT-RUNTIME qualifies exact loop, client, provider, serializer, tools, process containment, authentication and recovery. Runtime implementation and deployment qualification remain unstarted."
+    },
+    {
+      "id": "D-23",
+      "decision": "Domain-local locking/version protocol for publication, curation and denial; cross-domain owner checks and reconciliation.",
+      "disposition": "required",
+      "rationale_and_revisit": "Required; race tests before enabling automated memory publication."
+    },
+    {
+      "id": "D-24",
+      "decision": "Registered embedding spaces and isolated physical vector profiles",
+      "disposition": "required",
+      "rationale_and_revisit": "Required; exact eligible search is the recall oracle and incompatible dimensions fail before ingest."
+    },
+    {
+      "id": "D-25",
+      "decision": "Current authorization governs historical graph and memory queries",
+      "disposition": "required",
+      "rationale_and_revisit": "Required; bitemporal query parameters never grant historical access."
+    },
+    {
+      "id": "D-26",
+      "decision": "Independently recoverable denial journal and restore quarantine",
+      "disposition": "required",
+      "rationale_and_revisit": "Required before claiming recovery-safe deletion; journal gaps block affected retrieval scopes."
+    },
+    {
+      "id": "D-27",
+      "decision": "Primary reads for authorization-sensitive retrieval",
+      "disposition": "selected",
+      "rationale_and_revisit": "Selected; replica routing needs replay fencing and final primary checks."
+    },
+    {
+      "id": "D-28",
+      "decision": "Fenced source capture and qualified absence classification",
+      "disposition": "required",
+      "rationale_and_revisit": "Required before source enrollment; scan completion is not deletion proof."
+    },
+    {
+      "id": "D-29",
+      "decision": "Trusted complete model-input lineage and audience-clean generation",
+      "disposition": "required",
+      "rationale_and_revisit": "Required; citations/redaction cannot weaken inherited access."
+    },
+    {
+      "id": "D-30",
+      "decision": "Source-aware chunks and intent-routed hybrid retrieval",
+      "disposition": "selected",
+      "rationale_and_revisit": "Selected; measured source/language quality controls chunking, fusion and diversity."
+    },
+    {
+      "id": "D-31",
+      "decision": "Current serving projections separated from retained history",
+      "disposition": "selected",
+      "rationale_and_revisit": "Selected; canonical revisions/ACLs remain authoritative and projections are rebuildable."
+    },
+    {
+      "id": "D-32",
+      "decision": "Explicit search outcomes, coverage and replay manifest",
+      "disposition": "required",
+      "rationale_and_revisit": "Required; known-cut graph history does not certify identical top-k search or corpus completeness."
+    },
+    {
+      "id": "D-33",
+      "decision": "Ordered command streams + Signal wakeups + durable receipts",
+      "disposition": "selected",
+      "rationale_and_revisit": "Selected; no parallel Update-based business API."
+    },
+    {
+      "id": "D-34",
+      "decision": "Short task-lifecycle Activities + durable authenticated results",
+      "disposition": "selected",
+      "rationale_and_revisit": "Selected; whole-session/async-completion Activities excluded."
+    },
+    {
+      "id": "D-35",
+      "decision": "Transactional approval consumption and effect admission; immediate cancel fence",
+      "disposition": "required",
+      "rationale_and_revisit": "Required; in-flight boundary is explicitly documented."
+    },
+    {
+      "id": "D-36",
+      "decision": "Independent outbox-started notification workflows",
+      "disposition": "required",
+      "rationale_and_revisit": "Required; delivery survives case closure."
+    },
+    {
+      "id": "D-37",
+      "decision": "Bounded rollover state, semantic IDs and generation sealing",
+      "disposition": "required",
+      "rationale_and_revisit": "Required; no command loss or dedup reset across runs."
+    },
+    {
+      "id": "D-38",
+      "decision": "Pinned Worker Deployment Versions, same-build Continue-As-New and finite drainage for release retirement.",
+      "disposition": "selected",
+      "rationale_and_revisit": "Cross-version Continue-As-New is a separate experimental qualification profile; baseline upgrades drain old generations and start new generations on the approved build."
+    },
+    {
+      "id": "D-39",
+      "decision": "Separate Temporal persistence/visibility databases; explicit auth and retention",
+      "disposition": "selected",
+      "rationale_and_revisit": "Selected; no additional search engine or public Temporal endpoint."
+    },
+    {
+      "id": "D-40",
+      "decision": "Fenced operational recovery, no routine Reset or whole-workflow retry",
+      "disposition": "required",
+      "rationale_and_revisit": "Required; unknown effects never become fresh dispatch authority."
+    },
+    {
+      "id": "D-41",
+      "decision": "Selective candidate/graph/embedding caching with fresh primary authorization",
+      "disposition": "selected",
+      "rationale_and_revisit": "Selected; per-class measured benefit required; no final-answer/semantic cache."
+    },
+    {
+      "id": "D-42",
+      "decision": "One aggregate Redis wait budget and bounded disposable fills",
+      "disposition": "required",
+      "rationale_and_revisit": "Required to prevent cache failure from consuming request/backend capacity."
+    },
+    {
+      "id": "D-43",
+      "decision": "Conservative publication epochs, proven temporal intervals and recovery namespaces",
+      "disposition": "required",
+      "rationale_and_revisit": "Required; low reuse triggers bypass, not weaker correctness."
+    },
+    {
+      "id": "D-44",
+      "decision": "Quantified no-cache comparison and per-class rollback",
+      "disposition": "required",
+      "rationale_and_revisit": "Required before production enablement; R-P1–R-P8, R-01–R-12."
+    },
+    {
+      "id": "D-45",
+      "decision": "Vendor-maintained MCP preferred for qualified live reads",
+      "disposition": "selected",
+      "rationale_and_revisit": "Selected; scoped APIs retain ingestion/effects or an explicitly qualified read route."
+    },
+    {
+      "id": "D-46",
+      "decision": "One service identity per service/environment with native app/bot/workload exceptions",
+      "disposition": "required",
+      "rationale_and_revisit": "Jira and Confluence share service-principal-placeholder. Preserve purpose-scoped credentials where supported, distinct read/effects gateway authority and requester/audience intersection; combined upstream principal permissions are explicit. No universal cross-vendor identity or silent substitution."
+    },
+    {
+      "id": "D-47",
+      "decision": "Qualified agent-facing Atlassian MCP reads and governed writes",
+      "disposition": "selected",
+      "rationale_and_revisit": "Shared principal uses provider-qualified OAuth or API credential; deterministic effects ledger binds exact tools/arguments/state and reconciles ambiguity. Confluence updates require upstream version protection. API ingestion/ACL paths retain same principal; no agent-facing REST fallback."
+    },
+    {
+      "id": "D-48",
+      "decision": "Investigator MCP is read-only; source rights and audience checks still apply",
+      "disposition": "required",
+      "rationale_and_revisit": "Required; Slack notifier/Jira writer and optional GitHub effects keep distinct authority."
+    },
+    {
+      "id": "D-49",
+      "decision": "Credential lifecycle and hosted-tool drift are release contracts",
+      "disposition": "required",
+      "rationale_and_revisit": "Required; M-01–M-18, secret-only storage, revocation fencing and no silent scope escalation."
+    },
+    {
+      "id": "D-50",
+      "decision": "Complete first-party product, scripts, skills, agent source, charts and tooling under Apache-2.0",
+      "disposition": "selected",
+      "rationale_and_revisit": "Selected by user; upstream dependencies retain their own terms and release obligations."
+    },
+    {
+      "id": "D-51",
+      "decision": "Private customer repositories contain typed nonsecret settings/references, never private executable product extensions",
+      "disposition": "required",
+      "rationale_and_revisit": "Required distribution contract; customer source under investigation remains external data."
+    },
+    {
+      "id": "D-52",
+      "decision": "Kubernetes Secrets are the default credential/sensitive-setting backend",
+      "disposition": "selected",
+      "rationale_and_revisit": "Selected; external manager optional after equivalent consumer/lifecycle qualification."
+    },
+    {
+      "id": "D-53",
+      "decision": "Immutable public artifacts plus signed product manifest and separate signed private configuration bundle",
+      "disposition": "required",
+      "rationale_and_revisit": "Required; public build never consumes private configuration or credentials."
+    },
+    {
+      "id": "D-54",
+      "decision": "Helmfile plus narrow deterministic Python phase runner over separate Helm releases",
+      "disposition": "selected",
+      "rationale_and_revisit": "Selected; Flux deferred and requires explicit ownership transfer."
+    },
+    {
+      "id": "D-55",
+      "decision": "Ready cluster prerequisite; application operator bootstrap separately owned",
+      "disposition": "selected",
+      "rationale_and_revisit": "Selected; no hidden infrastructure provisioning or takeover of shared CRDs/operators."
+    },
+    {
+      "id": "D-56",
+      "decision": "Every retained active build must remain compatible with shared schemas/APIs/config/codecs",
+      "disposition": "required",
+      "rationale_and_revisit": "Required; otherwise drain or use a designed migration/cutover, without shims."
+    },
+    {
+      "id": "D-57",
+      "decision": "Independent off-cluster secret/key recovery and preservation on application uninstall",
+      "disposition": "required",
+      "rationale_and_revisit": "Required before recovery claims; replicas and live Secrets are insufficient."
+    },
+    {
+      "id": "D-58",
+      "decision": "Application observability is distinct from customer diagnostic-source authority",
+      "disposition": "required",
+      "rationale_and_revisit": "Required independent product export and diagnostic query authority, even when physical providers are shared. External product backends are default; installing the optional bundle grants no customer-source access."
+    },
+    {
+      "id": "D-59",
+      "decision": "React + strict TypeScript + Vite SPA; React Router Data mode and TanStack Query; Tailwind semantic tokens and source-owned shadcn/ui with Base UI. FastAPI remains the sole application backend.",
+      "disposition": "selected",
+      "rationale_and_revisit": "Edition 1.35 web-ui.md and web-ui-2026-11-13 research: authenticated interactive workspace with existing API/durable owners; no SSR/SEO requirement. AG-UI and assistant-ui are conditional on proven reuse; no second agent backend. Freeze exact pins and qualify Q-WEB-UI before delivery."
+    },
+    {
+      "id": "D-60",
+      "decision": "SQLAlchemy 2 Core with psycopg 3; explicit transactions and Alembic controlled migration jobs; no per-replica migrations.",
+      "disposition": "selected",
+      "rationale_and_revisit": "Completes the accepted system contract. Revisit only through an explicit architecture amendment with affected conformance evidence."
+    },
+    {
+      "id": "D-61",
+      "decision": "Backend OIDC Authorization Code with PKCE, HttpOnly Secure same-origin cookies and CSRF checks; no provider token in browser storage.",
+      "disposition": "selected",
+      "rationale_and_revisit": "Completes the accepted system contract. Revisit only through an explicit architecture amendment with affected conformance evidence."
+    },
+    {
+      "id": "D-62",
+      "decision": "Transaction-local tenant/principal context under non-owner RLS roles; psycopg prepare_threshold=None on PgBouncer transaction pooling; separate direct migration identity.",
+      "disposition": "selected",
+      "rationale_and_revisit": "Completes the accepted system contract. Revisit only through an explicit architecture amendment with affected conformance evidence."
+    },
+    {
+      "id": "D-63",
+      "decision": "Native subagents, optional reranking, separate graph engines and alternate deployment backends are deferred.",
+      "disposition": "selected",
+      "rationale_and_revisit": "Completes the accepted system contract. Revisit only through an explicit architecture amendment with affected conformance evidence."
+    },
+    {
+      "id": "D-64",
+      "decision": "Trusted network gateway outside task Pods owns provider credentials and durable model budget admission; no credential-bearing worker sidecar.",
+      "disposition": "selected",
+      "rationale_and_revisit": "Completes the accepted system contract. Revisit only through an explicit architecture amendment with affected conformance evidence."
+    },
+    {
+      "id": "D-65",
+      "decision": "Temporal mTLS identities map to exact allowed API/namespace operations through an explicit ClaimMapper/Authorizer; business effect grants remain application-owned.",
+      "disposition": "selected",
+      "rationale_and_revisit": "Completes the accepted system contract. Revisit only through an explicit architecture amendment with affected conformance evidence."
+    },
+    {
+      "id": "D-66",
+      "decision": "Baseline worker upgrades retain pinned builds through finite closure/drainage; cross-version Continue-As-New is disabled unless separately qualified.",
+      "disposition": "selected",
+      "rationale_and_revisit": "Completes the accepted system contract. Revisit only through an explicit architecture amendment with affected conformance evidence."
+    },
+    {
+      "id": "D-67",
+      "decision": "Configuration namespace agent-execution-platform/v1 identifies application-owned DeploymentProfile data; it is not a Kubernetes CRD or claimed DNS domain.",
+      "disposition": "selected",
+      "rationale_and_revisit": "Completes the accepted system contract. Revisit only through an explicit architecture amendment with affected conformance evidence."
+    },
+    {
+      "id": "D-68",
+      "decision": "Retain FastAPI/Pydantic and shared deterministic domain modules; route listeners and operation caller allowlists enforce existing trust boundaries. No new gateway product, queue or framework.",
+      "disposition": "selected",
+      "rationale_and_revisit": "Resolves API consumer and security gaps without changing the AI runtime or persistence owners. Revisit with measured requirements or qualified contract changes; no legacy aliases."
+    },
+    {
+      "id": "D-69",
+      "decision": "One scoped Idempotency-Key and durable admission receipt; standardized HTTP Problem Details; pending responses have pollable status resources.",
+      "disposition": "selected",
+      "rationale_and_revisit": "Resolves API consumer and security gaps without changing the AI runtime or persistence owners. Revisit with measured requirements or qualified contract changes; no legacy aliases."
+    },
+    {
+      "id": "D-70",
+      "decision": "Opaque SSE cursor with atomic snapshot and separate reset controls; explicit resource dereference, bounded keyset pagination and protected downloads.",
+      "disposition": "selected",
+      "rationale_and_revisit": "Resolves API consumer and security gaps without changing the AI runtime or persistence owners. Revisit with measured requirements or qualified contract changes; no legacy aliases."
+    },
+    {
+      "id": "D-71",
+      "decision": "Memory governance requests have independent workflow/receipt identity; Slack raw provider envelopes normalize into strict application admission.",
+      "disposition": "selected",
+      "rationale_and_revisit": "Resolves API consumer and security gaps without changing the AI runtime or persistence owners. Revisit with measured requirements or qualified contract changes; no legacy aliases."
+    },
+    {
+      "id": "D-72",
+      "decision": "Shared causal method with domain skills and compute specialist",
+      "disposition": "selected",
+      "rationale_and_revisit": "Selected: one runtime with signed scoped expertise. Compare against single general investigator; measured benefit is required before additional delegation."
+    },
+    {
+      "id": "D-73",
+      "decision": "Typed diagnostic routing and spawn instruction contract",
+      "disposition": "selected",
+      "rationale_and_revisit": "Selected: models propose domains, trusted admission binds roles/skills/context and capabilities. No persona-only or keyword authority."
+    },
+    {
+      "id": "D-74",
+      "decision": "Nested diagnosis with depth-one referrals",
+      "disposition": "selected",
+      "rationale_and_revisit": "Selected: root-owned sibling tasks preserve hypotheses/evidence/budgets; reject recursive swarms and role ping-pong without new evidence."
+    },
+    {
+      "id": "D-75",
+      "decision": "Workload and technology fit with effect-aware experiments",
+      "disposition": "selected",
+      "rationale_and_revisit": "Selected: observations, causal hypotheses, technology alternatives, mitigation and independent resolution remain distinct; no metric-to-fix or profiler-timing shortcuts."
+    },
+    {
+      "id": "D-76",
+      "decision": "Shared typed contract library for lifecycle, verification and temporal selectors, with independent knowledge/memory records, cuts and bounded results.",
+      "disposition": "selected",
+      "rationale_and_revisit": "Repairs schema/behavior contradictions while preserving PostgreSQL ownership. Revisit only through evidence-backed changes to temporal semantics or bounded retrieval requirements."
+    },
+    {
+      "id": "D-77",
+      "decision": "Durable conversation reads and complete digest-bound approval previews with independent public outcomes; Slack navigates to authenticated Web approval.",
+      "disposition": "selected",
+      "rationale_and_revisit": "Completes existing user journeys without adding a second approval transport. A future Slack-native decision route requires separate signed-interaction and authorization qualification."
+    },
+    {
+      "id": "D-78",
+      "decision": "Nonterminal checkpoints preserve both pending delegation command references and admitted child identities.",
+      "disposition": "selected",
+      "rationale_and_revisit": "Prevents lost wakeups and duplicate allocation before asynchronous child admission. Temporal remains the sole progression owner; revisit only with a qualified execution topology change."
+    },
+    {
+      "id": "D-79",
+      "decision": "Portable OSS or capability-qualified external profile selected by operator; Nebius is optional. See behavior/provider-neutral-platform.md. Exact provider/runtime qualification remains not-run.",
+      "disposition": "required",
+      "rationale_and_revisit": "Replace mandatory local VictoriaMetrics. Collect all three signals through upstream OTel; retain VM as optional metrics storage alongside Loki, Tempo, Kafka and Grafana. The optional Nebius deployment uses nebius-managed-v1, external Grafana and 14-day initial history. Keep product and target authority separate. Self-hosted remains conditional on unmet residency, isolation, retention or query requirements and separately sized operations."
+    },
+    {
+      "id": "D-80",
+      "decision": "Typed independent ingest/query/provisioning profiles and destination-bound queues",
+      "disposition": "required",
+      "rationale_and_revisit": "OTLP acceptance does not prove query semantics. Separate identities; sanitize before persistence and derive attribution from workload identity. Bounded loss is distinct from immutable audit."
+    },
+    {
+      "id": "D-81",
+      "decision": "Default qualified Grafana MCP route for configured diagnostic sources",
+      "disposition": "required",
+      "rationale_and_revisit": "Use the existing integration gateway and evidence contracts, exact read tools and bounded source policy. No credential/route fallback or provisioning authority in agent tools."
+    },
+    {
+      "id": "D-82",
+      "decision": "One workflow binding per independent command stream",
+      "disposition": "required",
+      "rationale_and_revisit": "Retain shared case fences and independent parent/child cursors; receipts and storage use the same binding and canonical command kinds."
+    },
+    {
+      "id": "D-83",
+      "decision": "Workload-authorized model operations on the existing gateway",
+      "disposition": "required",
+      "rationale_and_revisit": "Make selected pre-launch classification and bounded extraction/embeddings constructible without a fake task or provider bypass. Admitted case/job identity, immutable input, purpose/profile, conservative ledger and existing receipt/cancellation semantics apply."
+    },
+    {
+      "id": "D-84",
+      "decision": "Memory revisions use memory-domain committed-cut intervals; combined context carries separate domain cuts and exact dependencies.",
+      "disposition": "required",
+      "rationale_and_revisit": "Edition 1.11 separates data authority while allowing shared infrastructure. Cross-domain consistency uses authenticated versioned references, local outboxes/inboxes, current revocation checks and restore reconciliation; no cross-database atomic snapshot or independent physical PITR is claimed."
+    },
+    {
+      "id": "D-85",
+      "decision": "Upstream-first packaging with custom image families derived from packaging.json",
+      "disposition": "selected",
+      "rationale_and_revisit": "Use official vendor artifacts when compatible; isolate trusted GitHub stdio and the required Temporal authorization assembly. Keep image families distinct from workload permissions. Revisit only for a proven build/runtime boundary."
+    },
+    {
+      "id": "D-86",
+      "decision": "Six application chart families with separate lifecycle releases",
+      "disposition": "selected",
+      "rationale_and_revisit": "Foundation owns namespaces/quotas/default deny; workload charts own identity/allow policies. Optional observability declarations and evidence-gated CNPG field gaps are narrow resource charts, never a whole-stack umbrella."
+    },
+    {
+      "id": "D-87",
+      "decision": "Public provider-neutral OCI distribution and protected-key trust",
+      "disposition": "selected",
+      "rationale_and_revisit": "Linux amd64 initially; separate configurable image/chart/evidence destinations, anonymous first-party reads, authenticated scoped writes, direct upstream defaults and digest-preserving mirrors. Detached signed release manifest is the only exact-pin authority; no real infrastructure IDs in public design."
+    },
+    {
+      "id": "D-88",
+      "decision": "Temporal authorization requires a custom upstream assembly",
+      "disposition": "selected",
+      "rationale_and_revisit": "Built-in JWT writer permissions do not enforce relay/worker/release/recovery API separation. Register mTLS certificate mapping and full RPC/namespace allowlists in a minimal pinned upstream Go assembly; unknown methods deny and upgrade permission diff is mandatory."
+    },
+    {
+      "id": "D-89",
+      "decision": "Typed whole-system deployment graph",
+      "disposition": "selected",
+      "rationale_and_revisit": "Bind private install/reuse intent and optional workloads to exact artifact/manifest identities, expanded instance dependencies and single resource owners. Family names or Helm status alone are insufficient."
+    },
+    {
+      "id": "D-90",
+      "decision": "Release-bound upgrade eligibility",
+      "disposition": "selected",
+      "rationale_and_revisit": "Only explicit qualified predecessor/data edges permit an upgrade. Preserve active builds and immutable migration receipts; no automatic schema downgrade or release pruning."
+    },
+    {
+      "id": "D-91",
+      "decision": "Remote telemetry outage degrades installation status",
+      "disposition": "selected",
+      "rationale_and_revisit": "Validate bindings and require release/profile qualification, but do not make transient remote telemetry availability a core case-admission dependency."
+    },
+    {
+      "id": "D-92",
+      "decision": "Explicit lifecycle Jobs supersede competing chart hooks",
+      "disposition": "selected",
+      "rationale_and_revisit": "Pinned upstream chart adapters disable duplicate database/schema/bootstrap actions. One runner owns bounded immutable attempts and reconciles authoritative postconditions before retry."
+    },
+    {
+      "id": "D-93",
+      "decision": "Governed capabilities extend the signed registry",
+      "disposition": "selected",
+      "rationale_and_revisit": "Typed skills/MCP/tools/profiles reuse existing catalog/compiler/storage; sole role catalog and release artifact closure remain authoritative. No registry service or new model workflow."
+    },
+    {
+      "id": "D-94",
+      "decision": "Admin configuration is reviewed private Git intent",
+      "disposition": "selected",
+      "rationale_and_revisit": "Platform-admin UI authors GitHub PRs/GitLab MRs through narrow deterministic publishers. Only protected merges and lifecycle workloads activate exact ordered desired revisions. Immediate reversible availability is a separate durable narrowing overlay; new/broader authority still requires reviewed Git intent."
+    },
+    {
+      "id": "D-95",
+      "decision": "Native skills and trusted adapter enforcement",
+      "disposition": "selected",
+      "rationale_and_revisit": "Curated first-party skills remain instruction-only; hosted self-service executable skills use qualified isolation under D-134. Skills over MCP remains conditional. No agent self-installation, implicit privilege expansion or automatic marketplace activation."
+    },
+    {
+      "id": "D-96",
+      "decision": "Current capability denials fence context and results",
+      "disposition": "selected",
+      "rationale_and_revisit": "Immediate database/journal denial overrides pinned grants, fences loaded contexts and late output, reconciles effects and survives rollback. Git is not emergency-denial latency."
+    },
+    {
+      "id": "D-97",
+      "decision": "Service effects without task authority",
+      "disposition": "selected",
+      "rationale_and_revisit": "Jira creation succeeds before a task; cancellation final delivery works after task lease expiry. Runner service-intent forgery is denied; unknown remote acceptance is reconciled with one immutable effect and no duplicate write. Revisit only through a reviewed contract change; no compatibility path."
+    },
+    {
+      "id": "D-98",
+      "decision": "Cancellation and recovery control paths survive their own fences",
+      "disposition": "selected",
+      "rationale_and_revisit": "Cancel during Temporal outage; after recovery drain commands, stop/reconcile tasks, seal and deliver authorized final state without new task authority. Restore and replay denials under a frozen deployment; outbound freeze remains enforced. Revisit only through a reviewed contract change; no compatibility path."
+    },
+    {
+      "id": "D-99",
+      "decision": "Explicit objective steering races and stale results",
+      "disposition": "selected",
+      "rationale_and_revisit": "Steer versus effect admission has one commit order; duplicate same-key steer fences once, stale revision conflicts, old task result cannot advance work, and replacement launches only after old effects reconcile with unchanged aggregate budget. Revisit only through a reviewed contract change; no compatibility path."
+    },
+    {
+      "id": "D-100",
+      "decision": "Late evidence resolves escalated ambiguous effect",
+      "disposition": "selected",
+      "rationale_and_revisit": "Definitive remote evidence settles reconciliation_required without redispatch, fresh grant or unsupported refund; contradictory evidence stays blocked and independent verification remains separate. Revisit only through a reviewed contract change; no compatibility path."
+    },
+    {
+      "id": "D-101",
+      "decision": "Provider tool and context bypass rejection",
+      "disposition": "selected",
+      "rationale_and_revisit": "Raw model-token requests with hosted MCP/search/execution, unknown client tools, arbitrary fetch URLs, file handles, previous_response_id or conversation are rejected before provider dispatch. Exact approved client calls work; changed returned tool identities fail. store/background policy and provider retention qualify independently. Revisit only through a reviewed contract change; no compatibility path."
+    },
+    {
+      "id": "D-102",
+      "decision": "Nonincident routing and proven code-repair basis",
+      "disposition": "selected",
+      "rationale_and_revisit": "Documentation-only request reaches knowledge-researcher with TaskResult and no invented incident window. Diagnosis retains DiagnosticTaskResult. Direct repair requires a current proven-failure/frozen-acceptance basis; missing or stale basis asks for input or diagnosis and grants no write. Revisit only through a reviewed contract change; no compatibility path."
+    },
+    {
+      "id": "D-103",
+      "decision": "First desired state and activation CAS",
+      "disposition": "selected",
+      "rationale_and_revisit": "Fresh reviewed direct-Git configuration inserts desired generation 1 against absence and activates with null predecessor. Unreviewed head, stale candidate, fabricated UI receipt, null overwrite of active state and lost deployment lock fail. Duplicate successful activation returns the original receipt. Revisit only through a reviewed contract change; no compatibility path."
+    },
+    {
+      "id": "D-104",
+      "decision": "Staged candidate verification is isolated and exact",
+      "disposition": "selected",
+      "rationale_and_revisit": "First install and upgrade synthetic tasks use exact candidate release/configuration under finite lifecycle verification authority. Ordinary intake cannot choose it; wrong target, stale trial, lock loss, revoked input and mismatched results fail. No customer outcome is published and test effects reconcile before activation. Revisit only through a reviewed contract change; no compatibility path."
+    },
+    {
+      "id": "D-105",
+      "decision": "Private mirror bootstrap and collector queue ownership",
+      "disposition": "selected",
+      "rationale_and_revisit": "Fresh private-mirror install imports declared pull Secrets before operator Pods in their actual namespaces, keeping installer credentials separate. Rendered export collector is StatefulSet with one exclusive persistent queue per replica; missing namespace credential or shared queue writer fails. Revisit only through a reviewed contract change; no compatibility path."
+    },
+    {
+      "id": "D-106",
+      "decision": "Tavily-only governed public-web retrieval",
+      "disposition": "selected",
+      "rationale_and_revisit": "Use vendor documentation MCP first, then remote Tavily Search/Extract/Map/Crawl and qualified Research under C-24. No built-in/provider-hosted fallback; no new service, agent or store. Revisit only through a reviewed requirement-driven contract change."
+    },
+    {
+      "id": "D-107",
+      "decision": "Automatic Research is a policy-authorized active read",
+      "disposition": "selected",
+      "rationale_and_revisit": "Reuse exact ActionProposal/Grant/EffectReceipt and root budget; explicit mini/pro, one initial job per scope, unknown submission cannot be retried or refunded. Separate qualified original-source verification from generated synthesis. Revisit only through a reviewed requirement-driven contract change."
+    },
+    {
+      "id": "D-108",
+      "decision": "All catalogued capabilities remain visible to administrators",
+      "disposition": "selected",
+      "rationale_and_revisit": "Separate signed CapabilityView from unadmitted/observed/retained inventory. Incomplete discovery is explicit; visibility grants no execution."
+    },
+    {
+      "id": "D-109",
+      "decision": "Immediate reversible availability under a signed permission ceiling",
+      "disposition": "selected",
+      "rationale_and_revisit": "Stable-ID durable settings, generation/digest CAS, parent/denial/connection checks and independent recovery journal. No enable can un-revoke or revive cancelled contexts."
+    },
+    {
+      "id": "D-110",
+      "decision": "Kubernetes Secret generations with PostgreSQL connection metadata",
+      "disposition": "selected",
+      "rationale_and_revisit": "Browser OAuth, write-only API credential, explicit none and qualified native profiles. Stage/verify/CAS-promote, quiescent renewal takeover and distinct local/provider revocation."
+    },
+    {
+      "id": "D-111",
+      "decision": "Private candidate intake before reviewed signed admission",
+      "disposition": "selected",
+      "rationale_and_revisit": "Pinned Skill package/MCP implementation candidates stay quarantined and inert. Product review publisher is separate from private configuration publisher; no automatic public transfer."
+    },
+    {
+      "id": "D-112",
+      "decision": "Trusted full-input context compiler outside task Pods",
+      "disposition": "selected",
+      "rationale_and_revisit": "Extend existing owner; runner submits registered references only. Gateway verifies actual final upstream request, full producing-input lineage and current authorization. Typed continuity and deterministic projection precede evaluated summaries."
+    },
+    {
+      "id": "D-113",
+      "decision": "Bounded evidence before MCP delivery",
+      "disposition": "selected",
+      "rationale_and_revisit": "Registered immutable artifact retrieval is authorized and size/scan bounded; no post-tool hook output replacement; bounded failure on storage outage."
+    },
+    {
+      "id": "D-114",
+      "decision": "Mandatory deterministic context lifecycle and signed instruction inclusion",
+      "disposition": "selected",
+      "rationale_and_revisit": "Compiler stages before each dispatch and after material changes fail closed. Remove optional context-hook profiles; skill text never owns authority or durability."
+    },
+    {
+      "id": "D-115",
+      "decision": "Patterns without new dependencies",
+      "disposition": "selected",
+      "rationale_and_revisit": "Adopt reviewed OSS ideas through existing services. Defer repository graph maps pending measured need; no LangGraph/Letta/Mem0/Graphiti/context-mode dependency."
+    },
+    {
+      "id": "D-116",
+      "decision": "Two worker groups with enforced task placement",
+      "disposition": "selected",
+      "rationale_and_revisit": "Plan core-services and task-runners before deployment. Hard selectors, exact task toleration, trusted templates and admission prevent cross-pool fallback; qualified platform agents span groups. Size dedicated runtime and workspace reservations from the selected profile. Four-CPU/16-vCPU arithmetic is illustrative, not a portable baseline. Core database storage is excluded from task hosts; portable-execution-profiles.md owns attachment/fencing. Ordinary labels alone do not establish host-compromise isolation."
+    },
+    {
+      "id": "D-117",
+      "decision": "Portal-owned multi-tenant human RBAC",
+      "disposition": "selected",
+      "rationale_and_revisit": "JIT tenant-local immutable identity links and pending first access; groups own additive built-in/custom role grants, independent of agent role catalog and source/action permissions."
+    },
+    {
+      "id": "D-118",
+      "decision": "Tenant federation database authority",
+      "disposition": "selected",
+      "rationale_and_revisit": "Portal draft/test/activate is the sole tenant federation writer under deployment trust ceilings, credential custody and exact test/CAS. One active revision per connection; up to ten approved direct OIDC connections per tenant/environment, each with its own dedicated client. D-130 supersedes the former single-Entra-registration restriction. Entra is optional."
+    },
+    {
+      "id": "D-119",
+      "decision": "Local operator recovery and bounded identity freshness",
+      "disposition": "selected",
+      "rationale_and_revisit": "Protected password/MFA bootstrap/recovery; immediate local suspension and <=3600s upstream revalidation, explicit task pause/resume, denial-aware restoration and service cleanup separation."
+    },
+    {
+      "id": "D-120",
+      "decision": "Deferred directory provisioning and broker",
+      "disposition": "deferred",
+      "rationale_and_revisit": "No SCIM/group synchronization/SAML/ordinary local accounts/shared Entra registration or extra broker in V1. Revisit when onboarding volume or provider requirements justify operational cost."
+    },
+    {
+      "id": "D-121",
+      "decision": "Task-scoped permission manifest and independent task/access/evidence approvals",
+      "disposition": "selected",
+      "rationale_and_revisit": "Existing IAM access cannot authorize production work. Reuse matching approved task scope and approve only required deltas."
+    },
+    {
+      "id": "D-122",
+      "decision": "Task-only temporary Nebius access with protected cleanup",
+      "disposition": "selected",
+      "rationale_and_revisit": "Native grant TTL is not documented; bind exact owned additions to task-exclusive identities and independently verify dispatch denial, remote quiescence and removal."
+    },
+    {
+      "id": "D-123",
+      "decision": "Shared-cluster hardened agent execution; qualify gVisor first",
+      "disposition": "selected",
+      "rationale_and_revisit": "Retain shared-cluster hardened execution and qualify gVisor first. No ordinary-container fallback, runner credentials or additional sandbox/policy platform. Core database storage is excluded from task hosts; qualified RBD attachment and old-writer fencing are required. Shared Ceph failure domains and host-compromise risk remain explicit qualification boundaries."
+    },
+    {
+      "id": "D-124",
+      "decision": "Release operators select a capability-qualified OCI destination; external Harbor is an optional reference. Nebius is optional and must independently qualify. Preserve immutable bytes, signatures, scoped publication and approved public/private visibility.",
+      "disposition": "selected",
+      "rationale_and_revisit": "Release operators select a capability-qualified OCI destination; external Harbor is an optional reference. Nebius is optional and must independently qualify. Preserve immutable bytes, signatures, scoped publication and approved public/private visibility."
+    },
+    {
+      "id": "D-125",
+      "decision": "Atomic explicit reopening with preserved case aggregate authority and accounting",
+      "disposition": "selected",
+      "rationale_and_revisit": "Keep the current CaseControl/CommandReceipt API and existing case-domain/start-intent owners. A sealed safe predecessor gains one fresh successor; old streams, grants, effects and accounting never reset or transfer. Reject implicit unsealing and Signal-with-Start. Revisit only through a reviewed amendment for changed case lifecycle or budget policy; X-39 must qualify concurrency, recovery and old-generation isolation."
+    },
+    {
+      "id": "D-126",
+      "decision": "Server-owned sensitive authentication separate from identity lease renewal",
+      "disposition": "selected",
+      "rationale_and_revisit": "Federation activation and protected recovery require actual recent authentication, current principal/session/provider/authority binding and a finite proof. Signed auth_time from the current qualified provider or actual local password/TOTP verification supplies evidence; callback/token validation time, candidate federation tests and client booleans cannot. Existing routes request the ceremony without new authority. Revisit only through reviewed identity-policy changes and IAM qualification."
+    },
+    {
+      "id": "D-127",
+      "decision": "Digest-bound public compatibility evidence with separate private activation proof",
+      "disposition": "selected",
+      "rationale_and_revisit": "ReleaseManifest v2 pins a typed record and acyclic artifact/schema/catalog/workload/data/upgrade subject, excluding locations and evidence/self-signature links from the subject only. Verified evidence links remain bound by the record and signed manifest. Public artifact results do not pass target qualification or authorize activation; private evidence binds final manifest/configuration/target/workload. Reject unbound legacy IDs. Revisit only for a reviewed evidence-format change with substitution, upgrade and privacy regression proof."
+    },
+    {
+      "id": "D-128",
+      "decision": "Application-owned projects and explicit scoped human grants",
+      "disposition": "selected",
+      "rationale_and_revisit": "Separate tenant governance from project content; flat groups plus explicit assignments, project-local data and aggregate quotas. No provider IAM synchronization or compatibility default. Revisit only through reviewed contract and runtime qualification."
+    },
+    {
+      "id": "D-129",
+      "decision": "Project lifecycle owns dynamic execution namespaces",
+      "disposition": "selected",
+      "rationale_and_revisit": "C02 provisions verified project namespaces; installer owns static service namespaces; C20 manages admitted task resources. Require durable receipts and activation fences before sandbox execution. Revisit only through reviewed contract and runtime qualification."
+    },
+    {
+      "id": "D-130",
+      "decision": "Multiple direct approved OIDC connections",
+      "disposition": "selected",
+      "rationale_and_revisit": "Dedicated tenant/environment clients, issuer+subject identity, code/S256 PKCE and pre-exchange mix-up protection; no implicit provider, broker, account linking or unqualified cloud-native sign-in. Revisit only through reviewed contract and runtime qualification."
+    },
+    {
+      "id": "D-131",
+      "decision": "Governed task observation history",
+      "disposition": "selected",
+      "rationale_and_revisit": "Committed bounded evidence with opaque snapshot cursors and current project/lineage authorization; nonexposable receipts persist and historical outputs never confer authority. Revisit only through reviewed contract and runtime qualification."
+    },
+    {
+      "id": "D-132",
+      "decision": "SDK-based Nebius workload identity with separate authorization",
+      "disposition": "selected",
+      "rationale_and_revisit": "Use eligible external OIDC federation and explicit Python SDK renewal for Nebius IAM APIs; native Nebius VMs use attached metadata identity. Preserve public-preview/custom-issuer gates, exact per-purpose/project identities, separate group/permit and application authority, no ambient/key fallback and provider-specific destination auth. Revisit through qualification evidence and reviewed contract change."
+    },
+    {
+      "id": "D-133",
+      "decision": "First-class distributed Runs with bounded task groups and isolated repository integration",
+      "disposition": "selected",
+      "rationale_and_revisit": "Hosted agent execution is the platform foundation; support is a subsystem; 10000 mixed active-agent qualification target, separate workspace sizing; retain SDK/Temporal/PostgreSQL/Kubernetes. See distributed-agent-runs.md."
+    },
+    {
+      "id": "D-134",
+      "decision": "Self-service scoped hosted extensions with mandatory tenant inheritance",
+      "disposition": "selected",
+      "rationale_and_revisit": "Application records own install state; executable uploads isolated; safe-point updates, immediate revocation; no install review queue or private-Git prerequisite. See hosted-extensions.md."
+    },
+    {
+      "id": "D-135",
+      "decision": "Hierarchical resource-scoped group RBAC with separate sensitive duties and project model administration",
+      "disposition": "selected",
+      "rationale_and_revisit": "Explicit project grants preserve content boundaries; tenant governance is restrictive downward. Separate agent, integration, credential, model, tool, Run and audit grants; no new broker or policy engine. Broad tenant content inheritance and preset-only administration rejected. Revisit only on a reviewed requirement for broader delegation; no compatibility aliases. Edition 1.29; see identity-and-access-management.md."
+    },
+    {
+      "id": "D-136",
+      "decision": "AEP core with first-party support agent subsystem",
+      "disposition": "selected",
+      "rationale_and_revisit": "General agents require no case or support bundle; both reuse one scheduler, gateway, policy and credential lifecycle. Naming-only and separate support-platform alternatives rejected. Edition 1.30; behavior/platform-and-agents.md."
+    },
+    {
+      "id": "D-137",
+      "decision": "Dedicated trusted runtime Pods per Run epoch and independent duty",
+      "disposition": "selected",
+      "rationale_and_revisit": "C-20 leases C-21 Pods; C-33 isolates executable uploads. Durable state lives outside Pods; fenced recovery reconciles uncertain effects. Revisit sizing after qualification, never via silent pooling."
+    },
+    {
+      "id": "D-138",
+      "decision": "Explicit project model selection and model-only tenant connection grants",
+      "disposition": "selected",
+      "rationale_and_revisit": "Run selection > saved agent > project default, pinned at admission without fallback. Separate provider project, model, route, region and billing. Tenant keys stay in owning custody; current project grants and aggregate budgets gate every dispatch."
+    },
+    {
+      "id": "D-139",
+      "decision": "Deterministic hierarchical resource control under existing owners",
+      "disposition": "selected",
+      "rationale_and_revisit": "Strict signed resource profiles, one existing reservation ledger, authenticated scoped observations and current dispatch fences. Export telemetry is optional to business correctness; mandatory local resource health is not. Unknown execution and capacity remain held; qualify the exact platform before enablement."
+    },
+    {
+      "id": "D-140",
+      "decision": "Typed admission profiles and immutable Run policy binding",
+      "disposition": "selected",
+      "rationale_and_revisit": "Deployment-owned agent budget profiles and lower-or-equal distributed graph/queue limits resolve before activation/admission. Snapshot their digests and complete release/runtime identity. Clamp dispatch against current restrictions without resetting spent/lifetime counters; unknown references fail closed, never use an implicit profile."
+    },
+    {
+      "id": "D-141",
+      "decision": "Two product areas over shared AEP owners",
+      "disposition": "selected",
+      "rationale_and_revisit": "Agent Execution contains workspaces/general Runs/automations; AI Support Agent owns support Cases/investigation/resolution. Share execution, model, tool, identity, knowledge/memory and effects. Revisit only for a real independent ownership/security boundary."
+    },
+    {
+      "id": "D-142",
+      "decision": "Persistent logical workspace and immutable specification baseline",
+      "disposition": "selected",
+      "rationale_and_revisit": "Separate CloudWorkspace from sandbox WorkspaceIdentity; immutable protected manifests/specification pairs, isolated working copies, CAS integration and independent verification. Reject immortal personal VM/shared writable home as baseline. Revisit desktop capability only for a qualified task requirement."
+    },
+    {
+      "id": "D-143",
+      "decision": "Explicit finite unattended delegation",
+      "disposition": "selected",
+      "rationale_and_revisit": "WorkAuthorization binds current principal/workspace/objective/tools/data/effects/expiry/budgets and qualified identity refresh. It does not renew browser cookies or infer business authority from refresh tokens. Missing freshness blocks dispatch; retain existing interactive lease contract."
+    },
+    {
+      "id": "D-144",
+      "decision": "User automations and email through existing deterministic owners",
+      "disposition": "selected",
+      "rationale_and_revisit": "Temporal alone owns timers/schedules; domain receipts enforce actual-Run overlap, slot uniqueness, finite catch-up and revocation. Email uses exact or constrained authority through effects; unknown send reconciles without blind retry. No exactly-once recipient delivery claim."
+    },
+    {
+      "id": "D-145",
+      "decision": "Agent-first work with lightweight project workspaces",
+      "disposition": "selected",
+      "rationale_and_revisit": "Create saves reusable agent configuration; Start work automatically creates a fresh private durable workspace or explicitly reuses one. Runs are finite sessions; sandboxes isolate execution. Retain logical initiative context without new infrastructure/installation/role/billing tiers; verify user value under I-20."
+    },
+    {
+      "id": "D-146",
+      "decision": "Workspace and agent capability intersections",
+      "disposition": "selected",
+      "rationale_and_revisit": "Project installations and protected connections remain canonical. Explicit workspace/agent/attachment selections and reviewed dependency closure narrow tools; mandatory policy and current source/principal denial remain authoritative. Exact bindings, CAS receipts and immediate removal fencing prevent ambient authority."
+    },
+    {
+      "id": "D-147",
+      "decision": "Complete authoring with qualified model and environment controls",
+      "disposition": "selected",
+      "rationale_and_revisit": "Purpose/Capabilities/Review includes supported reasoning effort, exact permissions, reference sources and automatic isolated execution. Save/enable/check/test/start/schedule are distinct. Uploaded code never enters trusted runtime or receives raw vendor credentials; no sandbox-off escape."
+    },
+    {
+      "id": "D-148",
+      "decision": "Qualified prompt-prefix caching with immutable per-binding choices",
+      "disposition": "selected",
+      "rationale_and_revisit": "Provider/model-specific controls follow current authorization, canonical context compilation and cache isolation. Resolve and pin the complete cache choice for each admitted model binding; caching never supplies authority or a correctness dependency. Common cache wires are materialized; native adapters, billing, performance and runtime qualification remain open."
+    },
+    {
+      "id": "D-149",
+      "decision": "Optional core built-in specialists with provider-first model setup",
+      "disposition": "selected",
+      "rationale_and_revisit": "Decision Advisor, Troubleshooter and Judge are versioned templates for direct Runs or explicit workspace helper attachments alongside skills, MCP and hooks. Installation defaults permit authorized overrides and task-qualified reasoning models; typed scorers are conditional supporting operations. No support-bundle dependency, new runtime or authority expansion. Judge advice cannot approve effects or replace independent verification; common template/helper/model-binding/result contracts are materialized in edition 1.41; native/scorer adapters and runtime qualification remain pending."
+    },
+    {
+      "id": "D-150",
+      "decision": "Independent model bindings for all agents and helper duties",
+      "disposition": "selected",
+      "rationale_and_revisit": "For every binding resolve explicit Run override, configured agent selection, purpose-specific project default, then qualified parent inheritance for non-root bindings only. Invalid explicit choices fail. Freeze all declared root/helper/reviewer/verifier model/settings bindings at Run admission; resume preserves them, and changing or adding a binding requires a new Run. Current access and aggregate budgets still gate each dispatch; no silent fallback. Supersedes any same-model requirement and extends D-138; common multi-binding wires are materialized in edition 1.41; application and runtime qualification remain pending."
+    }
+  ]
+}

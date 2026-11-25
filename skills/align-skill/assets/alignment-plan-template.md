@@ -43,6 +43,9 @@
 - Skills missing `## Learning Loop`:
 - Skills with equivalent wording:
 - Skills needing repair:
+- Confirmed defects / required gaps / optional proposals:
+- Shared repair owner, independent oracle and checkpoint:
+- Installation effects, activation checks and scoped rollback:
 
 ## Risks
 

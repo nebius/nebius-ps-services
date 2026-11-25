@@ -1,0 +1,5 @@
+interface:
+  display_name: "Support Code Review"
+  short_description: "Review frozen changes without modifying them"
+policy:
+  allow_implicit_invocation: true

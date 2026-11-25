@@ -1,0 +1,6 @@
+interface:
+  display_name: "Support Storage Troubleshooting"
+  short_description: "Evidence-led storage troubleshooting"
+  default_prompt: "Use $support-storage-troubleshooting to investigate the admitted task and report evidence and uncertainty."
+policy:
+  allow_implicit_invocation: true

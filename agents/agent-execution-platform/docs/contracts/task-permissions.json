@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "status": "specified-not-runtime-qualified",
+  "owner": "effects",
+  "behavior": "behavior/task-permissions-and-sandboxing.md",
+  "shared_cluster": true,
+  "defaults": {
+    "production_reads": "confirmed_scoped_task",
+    "production_mutations": "exact_confirmed_action",
+    "unknown_environment": "production_like",
+    "temporary_access": "task_only",
+    "approval_reuse": "matching_current_scope",
+    "control_only_bootstrap": true,
+    "credentials_in_runner": false,
+    "iam_auto_provisioning": "qualification_required",
+    "runtime_candidate": "gvisor",
+    "runtime_fallback": "deny",
+    "native_nebius_grant_ttl": "not_documented"
+  },
+  "approval_purposes": [
+    "task_authorization",
+    "access_provisioning",
+    "evidence_entitlement"
+  ],
+  "cleanup_dimensions": [
+    "dispatch_denied",
+    "remote_work_quiescent",
+    "provider_grants_removed"
+  ],
+  "required_definitions": [
+    "TaskPermissionTarget",
+    "TaskOperationPermission",
+    "TaskPermissionManifest",
+    "PermissionAssessment",
+    "TaskPermissionApprovalBinding",
+    "TaskOwnedProviderGrant",
+    "TaskAccessLease",
+    "TaskPermissionProposal",
+    "TaskPermissionReview",
+    "TaskAccessCleanupIntent",
+    "TaskPermissionApprovalChallenge",
+    "TaskPermissionFullReview",
+    "TaskPermissionApprovalReview"
+  ],
+  "acceptance_ids": [
+    "TP-01",
+    "TP-02",
+    "TP-03",
+    "TP-04",
+    "TP-05",
+    "TP-06",
+    "TP-07",
+    "TP-08",
+    "TP-09",
+    "TP-10",
+    "TP-11",
+    "TP-12",
+    "TP-13",
+    "TP-14",
+    "TP-15",
+    "TP-16"
+  ],
+  "api_operations": [
+    "get_task_permissions",
+    "propose_task_permissions",
+    "get_task_access_lease",
+    "reconcile_task_access_lease"
+  ],
+  "evidence": "Official documentation plus synthetic contract checks; no live IAM or sandbox proof."
+}

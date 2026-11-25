@@ -1,0 +1,2314 @@
+{
+  "schema_version": 1,
+  "evidence_boundary": "Synthetic declarations and static contract oracles only; no runtime, cryptography, DB concurrency, model quality or deployment qualification.",
+  "base": {
+    "access": {
+      "token_audience": "https://memory-read.example.com/mcp",
+      "surface_audience": "https://memory-read.example.com/mcp",
+      "required_capability": "memory:read",
+      "capabilities": [
+        "memory:read"
+      ],
+      "execution_authorized": true,
+      "tenant": "tenant-a",
+      "resource_tenant": "tenant-a",
+      "application_project_id": "p-a",
+      "resource_project": "p-a"
+    },
+    "admission": {
+      "prior_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "input_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "outcome": "accepted",
+      "receipt_id": "receipt-a",
+      "prior_receipt_id": "receipt-a",
+      "idempotency_scope": [
+        "tenant-a",
+        "p-a",
+        "producer-a",
+        "submit",
+        "key-a"
+      ],
+      "prior_scope": [
+        "tenant-a",
+        "p-a",
+        "producer-a",
+        "submit",
+        "key-a"
+      ]
+    },
+    "lineage": {
+      "actual_model_inputs": [
+        "source-a",
+        "previous-summary-a"
+      ],
+      "recorded_dependencies": [
+        "source-a",
+        "previous-summary-a"
+      ],
+      "private_reasoning_retained": false
+    },
+    "reference": {
+      "issuer_id": "knowledge-authority",
+      "domain": "knowledge",
+      "tenant_id": "tenant-a",
+      "object_id": "object-a",
+      "revision_id": "revision-a",
+      "content_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "authorization_dependency_id": "closure-a",
+      "authorization_epoch": 4,
+      "recorded_from_seq": 10,
+      "recovery_generation": "generation-a",
+      "application_project_id": "p-a"
+    },
+    "owner": {
+      "issuer_id": "knowledge-authority",
+      "domain": "knowledge",
+      "tenant_id": "tenant-a",
+      "object_id": "object-a",
+      "revision_id": "revision-a",
+      "content_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "authorization_dependency_id": "closure-a",
+      "authorization_epoch": 4,
+      "recorded_from_seq": 10,
+      "recovery_generation": "generation-a",
+      "recorded_to_seq": null,
+      "decision": "authorized",
+      "current_decision": true,
+      "application_project_id": "p-a"
+    },
+    "cut": {
+      "domain": "knowledge",
+      "tenant_id": "tenant-a",
+      "cut_id": "cut-a",
+      "publication_seq": 12,
+      "authorization_epoch": 4,
+      "recovery_generation": "generation-a"
+    },
+    "dependent_content_served": true,
+    "claim": {
+      "verification_status": "verified",
+      "independent_assessment_id": "assessment-a",
+      "evidence_validated": true,
+      "basis": "controlled_observation",
+      "unresolved_conflict": false,
+      "consequential_conclusion": false
+    },
+    "publication": {
+      "published": true,
+      "denied": false,
+      "revision": "r1",
+      "expected_revision": "r1",
+      "generation": "g1",
+      "expected_generation": "g1",
+      "projection_served": true,
+      "projection_generation": "g1"
+    },
+    "revocation": {
+      "effective": false,
+      "decision_after_denial": false,
+      "content_served": false,
+      "delivered_manifest": false,
+      "invalidated_and_quiesced": false
+    },
+    "recovery": {
+      "restored": false,
+      "serving": true,
+      "journal_complete": true,
+      "journal_replayed": true,
+      "dependencies_reconciled": true
+    },
+    "context": {
+      "elapsed_ms": 2900,
+      "deadline_ms": 3000,
+      "pack_tokens": [
+        700,
+        800
+      ],
+      "token_limit": 1500,
+      "deadline_reset": false
+    },
+    "temporal": {
+      "assertions": [
+        {
+          "revision": "original",
+          "valid_from": 0,
+          "valid_to": null,
+          "recorded_from_seq": 5,
+          "recorded_to_seq": 20,
+          "observed_timestamp": 100
+        },
+        {
+          "revision": "correction",
+          "valid_from": 10,
+          "valid_to": null,
+          "recorded_from_seq": 20,
+          "recorded_to_seq": null,
+          "observed_timestamp": 100
+        },
+        {
+          "revision": "original-before-correction",
+          "valid_from": 0,
+          "valid_to": 10,
+          "recorded_from_seq": 20,
+          "recorded_to_seq": null,
+          "observed_timestamp": 99
+        }
+      ],
+      "valid_at": 15,
+      "resolved_cut_seq": 15,
+      "returned_revision_ids": [
+        "original"
+      ]
+    },
+    "action_claim": {
+      "reported_state": "planned",
+      "evidence_kind": "plan",
+      "independent_receipt": false
+    },
+    "derived_note": {
+      "cited_inputs": [
+        "source-a"
+      ],
+      "revoked_inputs": [],
+      "served": true
+    }
+  },
+  "schema_fixtures": [
+    {
+      "name": "candidate",
+      "definition": "MemoryCandidateSubmission",
+      "value": {
+        "kind": "episodic",
+        "requested_scope_id": "scope-a",
+        "proposal": "Selected observed milestone; cause unverified.",
+        "evidence_references": [
+          {
+            "issuer_id": "knowledge-authority",
+            "domain": "knowledge",
+            "tenant_id": "tenant-a",
+            "object_id": "object-a",
+            "revision_id": "revision-a",
+            "content_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "authorization_dependency_id": "closure-a",
+            "authorization_epoch": 4,
+            "recorded_from_seq": 10,
+            "recovery_generation": "generation-a",
+            "application_project_id": "project-example"
+          }
+        ]
+      },
+      "expected_valid": true
+    },
+    {
+      "name": "candidate-rejects-verification_status",
+      "definition": "MemoryCandidateSubmission",
+      "value": {
+        "kind": "episodic",
+        "requested_scope_id": "scope-a",
+        "proposal": "Selected observed milestone; cause unverified.",
+        "evidence_references": [
+          {
+            "issuer_id": "knowledge-authority",
+            "domain": "knowledge",
+            "tenant_id": "tenant-a",
+            "object_id": "object-a",
+            "revision_id": "revision-a",
+            "content_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "authorization_dependency_id": "closure-a",
+            "authorization_epoch": 4,
+            "recorded_from_seq": 10,
+            "recovery_generation": "generation-a",
+            "application_project_id": "project-example"
+          }
+        ],
+        "verification_status": "verified"
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "candidate-rejects-tenant_id",
+      "definition": "MemoryCandidateSubmission",
+      "value": {
+        "kind": "episodic",
+        "requested_scope_id": "scope-a",
+        "proposal": "Selected observed milestone; cause unverified.",
+        "evidence_references": [
+          {
+            "issuer_id": "knowledge-authority",
+            "domain": "knowledge",
+            "tenant_id": "tenant-a",
+            "object_id": "object-a",
+            "revision_id": "revision-a",
+            "content_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "authorization_dependency_id": "closure-a",
+            "authorization_epoch": 4,
+            "recorded_from_seq": 10,
+            "recovery_generation": "generation-a",
+            "application_project_id": "project-example"
+          }
+        ],
+        "tenant_id": "forged"
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "candidate-rejects-lineage_complete",
+      "definition": "MemoryCandidateSubmission",
+      "value": {
+        "kind": "episodic",
+        "requested_scope_id": "scope-a",
+        "proposal": "Selected observed milestone; cause unverified.",
+        "evidence_references": [
+          {
+            "issuer_id": "knowledge-authority",
+            "domain": "knowledge",
+            "tenant_id": "tenant-a",
+            "object_id": "object-a",
+            "revision_id": "revision-a",
+            "content_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "authorization_dependency_id": "closure-a",
+            "authorization_epoch": 4,
+            "recorded_from_seq": 10,
+            "recovery_generation": "generation-a",
+            "application_project_id": "project-example"
+          }
+        ],
+        "lineage_complete": true
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "candidate-rejects-sharing_authority",
+      "definition": "MemoryCandidateSubmission",
+      "value": {
+        "kind": "episodic",
+        "requested_scope_id": "scope-a",
+        "proposal": "Selected observed milestone; cause unverified.",
+        "evidence_references": [
+          {
+            "issuer_id": "knowledge-authority",
+            "domain": "knowledge",
+            "tenant_id": "tenant-a",
+            "object_id": "object-a",
+            "revision_id": "revision-a",
+            "content_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "authorization_dependency_id": "closure-a",
+            "authorization_epoch": 4,
+            "recorded_from_seq": 10,
+            "recovery_generation": "generation-a",
+            "application_project_id": "project-example"
+          }
+        ],
+        "sharing_authority": "all"
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "durable-admission-pending-indexes",
+      "definition": "MemoryIngestionReceipt",
+      "value": {
+        "ingestion_id": "ingest-a",
+        "tenant_id": "tenant-a",
+        "producer_principal_id": "producer-a",
+        "input_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "input_manifest_id": "manifest-a",
+        "admission_status": "accepted",
+        "processing_status": "queued",
+        "readiness": {
+          "exact": "pending",
+          "lexical": "pending",
+          "vector": "pending",
+          "graph": "pending"
+        },
+        "memory_revision_ids": [],
+        "received_at": "2026-10-25T00:00:00Z",
+        "updated_at": "2026-10-25T00:00:00Z",
+        "application_project_id": "project-example"
+      },
+      "expected_valid": true
+    },
+    {
+      "name": "admission-does-not-mean-verified",
+      "definition": "MemoryIngestionReceipt",
+      "value": {
+        "ingestion_id": "ingest-a",
+        "tenant_id": "tenant-a",
+        "producer_principal_id": "producer-a",
+        "input_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "input_manifest_id": "manifest-a",
+        "admission_status": "verified",
+        "processing_status": "queued",
+        "readiness": {
+          "exact": "pending",
+          "lexical": "pending",
+          "vector": "pending",
+          "graph": "pending"
+        },
+        "memory_revision_ids": [],
+        "received_at": "2026-10-25T00:00:00Z",
+        "updated_at": "2026-10-25T00:00:00Z",
+        "application_project_id": "project-example"
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "submission-tool-envelope",
+      "definition": "MemorySubmissionToolInput",
+      "value": {
+        "idempotency_key": "synthetic-key-0001",
+        "candidate": {
+          "kind": "episodic",
+          "requested_scope_id": "scope-a",
+          "proposal": "Selected observed milestone; cause unverified.",
+          "evidence_references": [
+            {
+              "issuer_id": "knowledge-authority",
+              "domain": "knowledge",
+              "tenant_id": "tenant-a",
+              "object_id": "object-a",
+              "revision_id": "revision-a",
+              "content_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "authorization_dependency_id": "closure-a",
+              "authorization_epoch": 4,
+              "recorded_from_seq": 10,
+              "recovery_generation": "generation-a",
+              "application_project_id": "project-example"
+            }
+          ]
+        }
+      },
+      "expected_valid": true
+    },
+    {
+      "name": "external-reference",
+      "definition": "ExternalEvidenceReference",
+      "value": {
+        "issuer_id": "knowledge-authority",
+        "domain": "knowledge",
+        "tenant_id": "tenant-a",
+        "object_id": "object-a",
+        "revision_id": "revision-a",
+        "content_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "authorization_dependency_id": "closure-a",
+        "authorization_epoch": 4,
+        "recorded_from_seq": 10,
+        "recovery_generation": "generation-a",
+        "application_project_id": "project-example"
+      },
+      "expected_valid": true
+    },
+    {
+      "name": "domain-cut",
+      "definition": "DomainPublicationCut",
+      "value": {
+        "domain": "knowledge",
+        "tenant_id": "tenant-a",
+        "cut_id": "cut-a",
+        "publication_seq": 12,
+        "authorization_epoch": 4,
+        "recovery_generation": "generation-a"
+      },
+      "expected_valid": true
+    },
+    {
+      "name": "complete-input-manifest",
+      "definition": "MemoryInputManifest",
+      "value": {
+        "manifest_id": "manifest-a",
+        "tenant_id": "tenant-a",
+        "ingestion_id": "ingest-a",
+        "input_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "dependencies": [
+          {
+            "issuer_id": "knowledge-authority",
+            "domain": "knowledge",
+            "tenant_id": "tenant-a",
+            "object_id": "object-a",
+            "revision_id": "revision-a",
+            "content_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "authorization_dependency_id": "closure-a",
+            "authorization_epoch": 4,
+            "recorded_from_seq": 10,
+            "recovery_generation": "generation-a",
+            "application_project_id": "project-example"
+          }
+        ],
+        "previous_summary_revision_ids": [
+          "previous-summary-a"
+        ],
+        "selection_policy_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "complete": true,
+        "application_project_id": "project-example"
+      },
+      "expected_valid": true
+    },
+    {
+      "name": "database-bindings",
+      "definition": "DomainDatabases",
+      "value": {
+        "application": {
+          "database_name": "application_db",
+          "cluster_binding_id": "synthetic-shared-domain-cluster",
+          "owner_role": "application_owner",
+          "runtime_role": "application_runtime",
+          "migration_role": "application_migration",
+          "pool_limit": 10,
+          "migration_ledger": "application_alembic_version",
+          "object_namespace": "application-artifacts",
+          "runtime_secret_ref": "application-runtime-secret",
+          "migration_secret_ref": "application-migration-secret",
+          "runtime_database_access": [
+            "application_db"
+          ],
+          "migration_database_access": [
+            "application_db"
+          ]
+        },
+        "knowledge": {
+          "database_name": "knowledge_db",
+          "cluster_binding_id": "synthetic-shared-domain-cluster",
+          "owner_role": "knowledge_owner",
+          "runtime_role": "knowledge_runtime",
+          "migration_role": "knowledge_migration",
+          "pool_limit": 10,
+          "migration_ledger": "knowledge_alembic_version",
+          "object_namespace": "knowledge-artifacts",
+          "runtime_secret_ref": "knowledge-runtime-secret",
+          "migration_secret_ref": "knowledge-migration-secret",
+          "runtime_database_access": [
+            "knowledge_db"
+          ],
+          "migration_database_access": [
+            "knowledge_db"
+          ]
+        },
+        "memory": {
+          "database_name": "memory_db",
+          "cluster_binding_id": "synthetic-shared-domain-cluster",
+          "owner_role": "memory_owner",
+          "runtime_role": "memory_runtime",
+          "migration_role": "memory_migration",
+          "pool_limit": 10,
+          "migration_ledger": "memory_alembic_version",
+          "object_namespace": "memory-artifacts",
+          "runtime_secret_ref": "memory-runtime-secret",
+          "migration_secret_ref": "memory-migration-secret",
+          "runtime_database_access": [
+            "memory_db"
+          ],
+          "migration_database_access": [
+            "memory_db"
+          ]
+        }
+      },
+      "expected_valid": true
+    },
+    {
+      "name": "memory-models",
+      "definition": "MemoryModelConfiguration",
+      "value": {
+        "ingestion_model_profile_id": "memory-extraction",
+        "document_embedding_profile_id": "memory-embedding",
+        "query_embedding_profile_id": "memory-embedding",
+        "query_rewrite_model_profile_id": null,
+        "reranker_model_profile_id": null,
+        "query_rewriting_enabled": false,
+        "reranking_enabled": false,
+        "embedding_space_id": "memory-qwen-1024-v1"
+      },
+      "expected_valid": true
+    },
+    {
+      "name": "context-budget",
+      "definition": "ContextAssemblyBudget",
+      "value": {
+        "deadline_ms": 3000,
+        "token_limit": 1500
+      },
+      "expected_valid": true
+    },
+    {
+      "name": "resource-id",
+      "definition": "MemoryResourceRequest",
+      "value": {
+        "id": "memory-a"
+      },
+      "expected_valid": true
+    },
+    {
+      "name": "owner-request",
+      "definition": "EvidenceAuthorizationRequest",
+      "value": {
+        "scope_binding_id": "binding-a",
+        "purpose": "context",
+        "output_audience_id": "audience-a",
+        "references": [
+          {
+            "issuer_id": "knowledge-authority",
+            "domain": "knowledge",
+            "tenant_id": "tenant-a",
+            "object_id": "object-a",
+            "revision_id": "revision-a",
+            "content_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "authorization_dependency_id": "closure-a",
+            "authorization_epoch": 4,
+            "recorded_from_seq": 10,
+            "recovery_generation": "generation-a",
+            "application_project_id": "project-example"
+          }
+        ]
+      },
+      "expected_valid": true
+    },
+    {
+      "name": "owner-decision",
+      "definition": "EvidenceAuthorizationDecision",
+      "value": {
+        "decision_id": "decision-a",
+        "issuer_id": "knowledge-authority",
+        "domain": "knowledge",
+        "tenant_id": "tenant-a",
+        "principal_id": "principal-a",
+        "scope_binding_id": "binding-a",
+        "purpose": "context",
+        "output_audience_id": "audience-a",
+        "request_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "decided_at": "2026-10-25T00:00:00Z",
+        "authorization_epoch": 4,
+        "recovery_generation": "generation-a",
+        "outcome": "authorized",
+        "dependency_closure_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "reusable": false,
+        "application_project_id": "project-example"
+      },
+      "expected_valid": true
+    },
+    {
+      "name": "context-empty-unavailable",
+      "definition": "ContextBundle",
+      "value": {
+        "schema_version": 1,
+        "scope_digest": "scope-a",
+        "packs": [],
+        "budget": {
+          "deadline_ms": 3000,
+          "token_limit": 1500
+        },
+        "elapsed_ms": 30,
+        "outcome": "unavailable",
+        "limitations": [
+          "Memory unavailable"
+        ],
+        "tokens_used": 0
+      },
+      "expected_valid": true
+    },
+    {
+      "name": "read-resource-audience",
+      "definition": "MemoryAccessBinding",
+      "value": {
+        "principal_id": "principal-a",
+        "tenant_id": "tenant-a",
+        "server_id": "support-memory-read",
+        "audience": "https://memory-read.example.com/mcp",
+        "scope_ids": [
+          "scope-a"
+        ],
+        "capabilities": [
+          "memory:read"
+        ],
+        "authorization_epoch": 1,
+        "expires_at": "2026-10-25T12:00:00Z",
+        "application_project_id": "project-example"
+      },
+      "expected_valid": true
+    },
+    {
+      "name": "server-name-is-not-resource-audience",
+      "definition": "MemoryAccessBinding",
+      "value": {
+        "principal_id": "principal-a",
+        "tenant_id": "tenant-a",
+        "server_id": "support-memory-read",
+        "audience": "support-memory-read",
+        "scope_ids": [
+          "scope-a"
+        ],
+        "capabilities": [
+          "memory:read"
+        ],
+        "authorization_epoch": 1,
+        "expires_at": "2026-10-25T12:00:00Z",
+        "application_project_id": "project-example"
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "read-surface-cannot-grant-submit",
+      "definition": "MemoryAccessBinding",
+      "value": {
+        "principal_id": "principal-a",
+        "tenant_id": "tenant-a",
+        "server_id": "support-memory-read",
+        "audience": "https://memory-read.example.com/mcp",
+        "scope_ids": [
+          "scope-a"
+        ],
+        "capabilities": [
+          "memory:submit"
+        ],
+        "authorization_epoch": 1,
+        "expires_at": "2026-10-25T12:00:00Z",
+        "application_project_id": "project-example"
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "fetch-exact-memory-revision",
+      "definition": "MemoryFetchRequest",
+      "value": {
+        "id": "memory-a",
+        "revision_id": "revision-a"
+      },
+      "expected_valid": true
+    }
+  ],
+  "cases": [
+    {
+      "name": "authorized-complete",
+      "patches": [],
+      "expected_errors": []
+    },
+    {
+      "name": "wrong-audience",
+      "patches": [
+        {
+          "path": [
+            "access",
+            "token_audience"
+          ],
+          "value": "https://memory-submit.example.com/mcp"
+        }
+      ],
+      "expected_errors": [
+        "ACCESS_DENIED"
+      ]
+    },
+    {
+      "name": "read-credential-submits",
+      "patches": [
+        {
+          "path": [
+            "access",
+            "surface_audience"
+          ],
+          "value": "https://memory-submit.example.com/mcp"
+        },
+        {
+          "path": [
+            "access",
+            "required_capability"
+          ],
+          "value": "memory:submit"
+        }
+      ],
+      "expected_errors": [
+        "ACCESS_DENIED"
+      ]
+    },
+    {
+      "name": "direct-hidden-tool-call",
+      "patches": [
+        {
+          "path": [
+            "access",
+            "execution_authorized"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "ACCESS_DENIED"
+      ]
+    },
+    {
+      "name": "cross-tenant-resource",
+      "patches": [
+        {
+          "path": [
+            "access",
+            "resource_tenant"
+          ],
+          "value": "tenant-b"
+        }
+      ],
+      "expected_errors": [
+        "TENANT_DENIED"
+      ]
+    },
+    {
+      "name": "duplicate-reuses-receipt",
+      "patches": [],
+      "expected_errors": []
+    },
+    {
+      "name": "duplicate-created-new-receipt",
+      "patches": [
+        {
+          "path": [
+            "admission",
+            "receipt_id"
+          ],
+          "value": "receipt-b"
+        }
+      ],
+      "expected_errors": [
+        "DUPLICATE_ADMISSION"
+      ]
+    },
+    {
+      "name": "conflicting-idempotency",
+      "patches": [
+        {
+          "path": [
+            "admission",
+            "input_digest"
+          ],
+          "value": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        }
+      ],
+      "expected_errors": [
+        "IDEMPOTENCY_CONFLICT"
+      ]
+    },
+    {
+      "name": "conflict-rejected",
+      "patches": [
+        {
+          "path": [
+            "admission",
+            "input_digest"
+          ],
+          "value": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        },
+        {
+          "path": [
+            "admission",
+            "outcome"
+          ],
+          "value": "conflict"
+        }
+      ],
+      "expected_errors": []
+    },
+    {
+      "name": "previous-summary-omitted",
+      "patches": [
+        {
+          "path": [
+            "lineage",
+            "recorded_dependencies"
+          ],
+          "value": [
+            "source-a"
+          ]
+        }
+      ],
+      "expected_errors": [
+        "INCOMPLETE_LINEAGE"
+      ]
+    },
+    {
+      "name": "private-reasoning-retained",
+      "patches": [
+        {
+          "path": [
+            "lineage",
+            "private_reasoning_retained"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": [
+        "PRIVATE_REASONING"
+      ]
+    },
+    {
+      "name": "forged-issuer_id",
+      "patches": [
+        {
+          "path": [
+            "reference",
+            "issuer_id"
+          ],
+          "value": "forged"
+        }
+      ],
+      "expected_errors": [
+        "FORGED_REFERENCE"
+      ]
+    },
+    {
+      "name": "forged-content_digest",
+      "patches": [
+        {
+          "path": [
+            "reference",
+            "content_digest"
+          ],
+          "value": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+        }
+      ],
+      "expected_errors": [
+        "FORGED_REFERENCE"
+      ]
+    },
+    {
+      "name": "forged-revision_id",
+      "patches": [
+        {
+          "path": [
+            "reference",
+            "revision_id"
+          ],
+          "value": "forged"
+        }
+      ],
+      "expected_errors": [
+        "FORGED_REFERENCE"
+      ]
+    },
+    {
+      "name": "cut-domain",
+      "patches": [
+        {
+          "path": [
+            "cut",
+            "domain"
+          ],
+          "value": "memory"
+        }
+      ],
+      "expected_errors": [
+        "INCOMPATIBLE_CUT"
+      ]
+    },
+    {
+      "name": "cut-tenant_id",
+      "patches": [
+        {
+          "path": [
+            "cut",
+            "tenant_id"
+          ],
+          "value": "tenant-b"
+        }
+      ],
+      "expected_errors": [
+        "INCOMPATIBLE_CUT"
+      ]
+    },
+    {
+      "name": "cut-publication_seq",
+      "patches": [
+        {
+          "path": [
+            "cut",
+            "publication_seq"
+          ],
+          "value": 9
+        }
+      ],
+      "expected_errors": [
+        "INCOMPATIBLE_CUT"
+      ]
+    },
+    {
+      "name": "cut-recovery_generation",
+      "patches": [
+        {
+          "path": [
+            "cut",
+            "recovery_generation"
+          ],
+          "value": "stale"
+        }
+      ],
+      "expected_errors": [
+        "INCOMPATIBLE_CUT"
+      ]
+    },
+    {
+      "name": "revision-ended-before-cut",
+      "patches": [
+        {
+          "path": [
+            "owner",
+            "recorded_to_seq"
+          ],
+          "value": 11
+        }
+      ],
+      "expected_errors": [
+        "INCOMPATIBLE_CUT"
+      ]
+    },
+    {
+      "name": "dependency-authority-unavailable",
+      "patches": [
+        {
+          "path": [
+            "owner",
+            "decision"
+          ],
+          "value": "unavailable"
+        }
+      ],
+      "expected_errors": [
+        "DEPENDENCY_UNAVAILABLE"
+      ]
+    },
+    {
+      "name": "independent-memory-remains-usable",
+      "patches": [
+        {
+          "path": [
+            "owner",
+            "decision"
+          ],
+          "value": "unavailable"
+        },
+        {
+          "path": [
+            "dependent_content_served"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": []
+    },
+    {
+      "name": "stale-positive-authority",
+      "patches": [
+        {
+          "path": [
+            "owner",
+            "current_decision"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "DEPENDENCY_UNAVAILABLE"
+      ]
+    },
+    {
+      "name": "proposed-cause-visible",
+      "patches": [
+        {
+          "path": [
+            "claim",
+            "verification_status"
+          ],
+          "value": "unverified"
+        },
+        {
+          "path": [
+            "claim",
+            "independent_assessment_id"
+          ],
+          "value": null
+        },
+        {
+          "path": [
+            "claim",
+            "basis"
+          ],
+          "value": "similarity"
+        }
+      ],
+      "expected_errors": []
+    },
+    {
+      "name": "similarity-is-not-causality",
+      "patches": [
+        {
+          "path": [
+            "claim",
+            "basis"
+          ],
+          "value": "similarity"
+        }
+      ],
+      "expected_errors": [
+        "UNSUPPORTED_CAUSALITY"
+      ]
+    },
+    {
+      "name": "temporal_order-is-not-causality",
+      "patches": [
+        {
+          "path": [
+            "claim",
+            "basis"
+          ],
+          "value": "temporal_order"
+        }
+      ],
+      "expected_errors": [
+        "UNSUPPORTED_CAUSALITY"
+      ]
+    },
+    {
+      "name": "connectivity-is-not-causality",
+      "patches": [
+        {
+          "path": [
+            "claim",
+            "basis"
+          ],
+          "value": "connectivity"
+        }
+      ],
+      "expected_errors": [
+        "UNSUPPORTED_CAUSALITY"
+      ]
+    },
+    {
+      "name": "self_report-is-not-causality",
+      "patches": [
+        {
+          "path": [
+            "claim",
+            "basis"
+          ],
+          "value": "self_report"
+        }
+      ],
+      "expected_errors": [
+        "UNSUPPORTED_CAUSALITY"
+      ]
+    },
+    {
+      "name": "missing-independent-verifier",
+      "patches": [
+        {
+          "path": [
+            "claim",
+            "independent_assessment_id"
+          ],
+          "value": null
+        }
+      ],
+      "expected_errors": [
+        "UNSUPPORTED_CAUSALITY"
+      ]
+    },
+    {
+      "name": "contradictory-conclusion",
+      "patches": [
+        {
+          "path": [
+            "claim",
+            "unresolved_conflict"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "claim",
+            "consequential_conclusion"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": [
+        "UNRESOLVED_CONFLICT"
+      ]
+    },
+    {
+      "name": "contradiction-retained-without-conclusion",
+      "patches": [
+        {
+          "path": [
+            "claim",
+            "unresolved_conflict"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": []
+    },
+    {
+      "name": "late-publication-after-denial",
+      "patches": [
+        {
+          "path": [
+            "publication",
+            "denied"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": [
+        "STALE_PUBLICATION",
+        "STALE_PROJECTION"
+      ]
+    },
+    {
+      "name": "late-revision",
+      "patches": [
+        {
+          "path": [
+            "publication",
+            "revision"
+          ],
+          "value": "r0"
+        }
+      ],
+      "expected_errors": [
+        "STALE_PUBLICATION"
+      ]
+    },
+    {
+      "name": "late-generation",
+      "patches": [
+        {
+          "path": [
+            "publication",
+            "expected_generation"
+          ],
+          "value": "g2"
+        }
+      ],
+      "expected_errors": [
+        "STALE_PUBLICATION"
+      ]
+    },
+    {
+      "name": "stale-vector-projection",
+      "patches": [
+        {
+          "path": [
+            "publication",
+            "projection_generation"
+          ],
+          "value": "g0"
+        }
+      ],
+      "expected_errors": [
+        "STALE_PROJECTION"
+      ]
+    },
+    {
+      "name": "post-denial-decision",
+      "patches": [
+        {
+          "path": [
+            "revocation",
+            "effective"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "revocation",
+            "decision_after_denial"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "revocation",
+            "content_served"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": [
+        "REVOCATION_VIOLATION"
+      ]
+    },
+    {
+      "name": "delivered-context-not-invalidated",
+      "patches": [
+        {
+          "path": [
+            "revocation",
+            "effective"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "revocation",
+            "delivered_manifest"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": [
+        "UNSAFE_RESUME"
+      ]
+    },
+    {
+      "name": "safe-resume-fenced",
+      "patches": [
+        {
+          "path": [
+            "revocation",
+            "effective"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "revocation",
+            "delivered_manifest"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "revocation",
+            "invalidated_and_quiesced"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": []
+    },
+    {
+      "name": "restore-journal_complete",
+      "patches": [
+        {
+          "path": [
+            "recovery",
+            "restored"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "recovery",
+            "journal_complete"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "RESTORE_QUARANTINE"
+      ]
+    },
+    {
+      "name": "restore-journal_replayed",
+      "patches": [
+        {
+          "path": [
+            "recovery",
+            "restored"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "recovery",
+            "journal_replayed"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "RESTORE_QUARANTINE"
+      ]
+    },
+    {
+      "name": "restore-dependencies_reconciled",
+      "patches": [
+        {
+          "path": [
+            "recovery",
+            "restored"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "recovery",
+            "dependencies_reconciled"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "RESTORE_QUARANTINE"
+      ]
+    },
+    {
+      "name": "restore-quarantined",
+      "patches": [
+        {
+          "path": [
+            "recovery",
+            "restored"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "recovery",
+            "journal_complete"
+          ],
+          "value": false
+        },
+        {
+          "path": [
+            "recovery",
+            "serving"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": []
+    },
+    {
+      "name": "combined-token-overrun",
+      "patches": [
+        {
+          "path": [
+            "context",
+            "pack_tokens"
+          ],
+          "value": [
+            1000,
+            1000
+          ]
+        }
+      ],
+      "expected_errors": [
+        "CONTEXT_BUDGET"
+      ]
+    },
+    {
+      "name": "combined-deadline-overrun",
+      "patches": [
+        {
+          "path": [
+            "context",
+            "elapsed_ms"
+          ],
+          "value": 3100
+        }
+      ],
+      "expected_errors": [
+        "CONTEXT_BUDGET"
+      ]
+    },
+    {
+      "name": "fallback-reset-deadline",
+      "patches": [
+        {
+          "path": [
+            "context",
+            "deadline_reset"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": [
+        "CONTEXT_BUDGET"
+      ]
+    },
+    {
+      "name": "hard-token-overrun",
+      "patches": [
+        {
+          "path": [
+            "context",
+            "token_limit"
+          ],
+          "value": 3001
+        }
+      ],
+      "expected_errors": [
+        "CONTEXT_BUDGET"
+      ]
+    },
+    {
+      "name": "forged-authorization-closure",
+      "patches": [
+        {
+          "path": [
+            "reference",
+            "authorization_dependency_id"
+          ],
+          "value": "different-closure"
+        }
+      ],
+      "expected_errors": [
+        "FORGED_REFERENCE"
+      ]
+    },
+    {
+      "name": "forged-recorded-start-before-owner-exists",
+      "patches": [
+        {
+          "path": [
+            "reference",
+            "recorded_from_seq"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "cut",
+            "publication_seq"
+          ],
+          "value": 5
+        }
+      ],
+      "expected_errors": [
+        "FORGED_REFERENCE",
+        "INCOMPATIBLE_CUT"
+      ]
+    },
+    {
+      "name": "late-correction-not-known-at-old-cut",
+      "patches": [],
+      "expected_errors": []
+    },
+    {
+      "name": "late-correction-current-cut",
+      "patches": [
+        {
+          "path": [
+            "temporal",
+            "resolved_cut_seq"
+          ],
+          "value": 25
+        },
+        {
+          "path": [
+            "temporal",
+            "returned_revision_ids"
+          ],
+          "value": [
+            "correction"
+          ]
+        }
+      ],
+      "expected_errors": []
+    },
+    {
+      "name": "late-correction-leaked-to-old-cut",
+      "patches": [
+        {
+          "path": [
+            "temporal",
+            "returned_revision_ids"
+          ],
+          "value": [
+            "correction"
+          ]
+        }
+      ],
+      "expected_errors": [
+        "TEMPORAL_CORRECTION"
+      ]
+    },
+    {
+      "name": "late-correction-current-stale-original",
+      "patches": [
+        {
+          "path": [
+            "temporal",
+            "resolved_cut_seq"
+          ],
+          "value": 25
+        }
+      ],
+      "expected_errors": [
+        "TEMPORAL_CORRECTION"
+      ]
+    },
+    {
+      "name": "correction-not-yet-valid",
+      "patches": [
+        {
+          "path": [
+            "temporal",
+            "resolved_cut_seq"
+          ],
+          "value": 25
+        },
+        {
+          "path": [
+            "temporal",
+            "valid_at"
+          ],
+          "value": 8
+        },
+        {
+          "path": [
+            "temporal",
+            "returned_revision_ids"
+          ],
+          "value": [
+            "original-before-correction"
+          ]
+        }
+      ],
+      "expected_errors": []
+    },
+    {
+      "name": "planned-action-not-completed",
+      "patches": [
+        {
+          "path": [
+            "action_claim",
+            "reported_state"
+          ],
+          "value": "completed"
+        }
+      ],
+      "expected_errors": [
+        "INTENT_NOT_OUTCOME"
+      ]
+    },
+    {
+      "name": "observed-completion-with-receipt",
+      "patches": [
+        {
+          "path": [
+            "action_claim",
+            "reported_state"
+          ],
+          "value": "completed"
+        },
+        {
+          "path": [
+            "action_claim",
+            "evidence_kind"
+          ],
+          "value": "observation"
+        },
+        {
+          "path": [
+            "action_claim",
+            "independent_receipt"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": []
+    },
+    {
+      "name": "uncited-parent-note-revoked",
+      "patches": [
+        {
+          "path": [
+            "derived_note",
+            "revoked_inputs"
+          ],
+          "value": [
+            "previous-summary-a"
+          ]
+        }
+      ],
+      "expected_errors": [
+        "UNCITED_DEPENDENCY_REVOKED"
+      ]
+    },
+    {
+      "name": "revoked-note-excluded",
+      "patches": [
+        {
+          "path": [
+            "derived_note",
+            "revoked_inputs"
+          ],
+          "value": [
+            "previous-summary-a"
+          ]
+        },
+        {
+          "path": [
+            "derived_note",
+            "served"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": []
+    },
+    {
+      "name": "correction-commit-cut-inclusive",
+      "patches": [
+        {
+          "path": [
+            "temporal",
+            "resolved_cut_seq"
+          ],
+          "value": 20
+        },
+        {
+          "path": [
+            "temporal",
+            "returned_revision_ids"
+          ],
+          "value": [
+            "correction"
+          ]
+        }
+      ],
+      "expected_errors": []
+    },
+    {
+      "name": "old-recorded-end-exclusive",
+      "patches": [
+        {
+          "path": [
+            "temporal",
+            "resolved_cut_seq"
+          ],
+          "value": 20
+        }
+      ],
+      "expected_errors": [
+        "TEMPORAL_CORRECTION"
+      ]
+    },
+    {
+      "name": "valid-end-exclusive",
+      "patches": [
+        {
+          "path": [
+            "temporal",
+            "resolved_cut_seq"
+          ],
+          "value": 20
+        },
+        {
+          "path": [
+            "temporal",
+            "valid_at"
+          ],
+          "value": 10
+        },
+        {
+          "path": [
+            "temporal",
+            "returned_revision_ids"
+          ],
+          "value": [
+            "correction"
+          ]
+        }
+      ],
+      "expected_errors": []
+    },
+    {
+      "name": "delayed-commit-not-visible-despite-earlier-clock",
+      "patches": [
+        {
+          "path": [
+            "temporal",
+            "assertions"
+          ],
+          "value": [
+            {
+              "revision": "original",
+              "valid_from": 0,
+              "valid_to": null,
+              "recorded_from_seq": 5,
+              "recorded_to_seq": 30,
+              "observed_timestamp": 100
+            },
+            {
+              "revision": "correction",
+              "valid_from": 10,
+              "valid_to": null,
+              "recorded_from_seq": 30,
+              "recorded_to_seq": null,
+              "observed_timestamp": 100
+            },
+            {
+              "revision": "original-before-correction",
+              "valid_from": 0,
+              "valid_to": 10,
+              "recorded_from_seq": 30,
+              "recorded_to_seq": null,
+              "observed_timestamp": 99
+            }
+          ]
+        },
+        {
+          "path": [
+            "temporal",
+            "resolved_cut_seq"
+          ],
+          "value": 25
+        }
+      ],
+      "expected_errors": []
+    },
+    {
+      "name": "delayed-commit-clock-is-not-authority",
+      "patches": [
+        {
+          "path": [
+            "temporal",
+            "assertions"
+          ],
+          "value": [
+            {
+              "revision": "original",
+              "valid_from": 0,
+              "valid_to": null,
+              "recorded_from_seq": 5,
+              "recorded_to_seq": 30,
+              "observed_timestamp": 100
+            },
+            {
+              "revision": "correction",
+              "valid_from": 10,
+              "valid_to": null,
+              "recorded_from_seq": 30,
+              "recorded_to_seq": null,
+              "observed_timestamp": 100
+            },
+            {
+              "revision": "original-before-correction",
+              "valid_from": 0,
+              "valid_to": 10,
+              "recorded_from_seq": 30,
+              "recorded_to_seq": null,
+              "observed_timestamp": 99
+            }
+          ]
+        },
+        {
+          "path": [
+            "temporal",
+            "resolved_cut_seq"
+          ],
+          "value": 25
+        },
+        {
+          "path": [
+            "temporal",
+            "returned_revision_ids"
+          ],
+          "value": [
+            "correction"
+          ]
+        }
+      ],
+      "expected_errors": [
+        "TEMPORAL_CORRECTION"
+      ]
+    },
+    {
+      "name": "equal-time-conflicts-retained",
+      "patches": [
+        {
+          "path": [
+            "temporal",
+            "assertions"
+          ],
+          "value": [
+            {
+              "revision": "original",
+              "valid_from": 0,
+              "valid_to": null,
+              "recorded_from_seq": 5,
+              "recorded_to_seq": 20,
+              "observed_timestamp": 100
+            },
+            {
+              "revision": "correction",
+              "valid_from": 10,
+              "valid_to": null,
+              "recorded_from_seq": 20,
+              "recorded_to_seq": null,
+              "observed_timestamp": 100
+            },
+            {
+              "revision": "original-before-correction",
+              "valid_from": 0,
+              "valid_to": 10,
+              "recorded_from_seq": 20,
+              "recorded_to_seq": null,
+              "observed_timestamp": 99
+            },
+            {
+              "revision": "z-conflict",
+              "valid_from": 10,
+              "valid_to": null,
+              "recorded_from_seq": 20,
+              "recorded_to_seq": null,
+              "observed_timestamp": 100
+            }
+          ]
+        },
+        {
+          "path": [
+            "temporal",
+            "resolved_cut_seq"
+          ],
+          "value": 25
+        },
+        {
+          "path": [
+            "temporal",
+            "returned_revision_ids"
+          ],
+          "value": [
+            "correction",
+            "z-conflict"
+          ]
+        }
+      ],
+      "expected_errors": []
+    },
+    {
+      "name": "max-id-cannot-resolve-conflict",
+      "patches": [
+        {
+          "path": [
+            "temporal",
+            "assertions"
+          ],
+          "value": [
+            {
+              "revision": "original",
+              "valid_from": 0,
+              "valid_to": null,
+              "recorded_from_seq": 5,
+              "recorded_to_seq": 20,
+              "observed_timestamp": 100
+            },
+            {
+              "revision": "correction",
+              "valid_from": 10,
+              "valid_to": null,
+              "recorded_from_seq": 20,
+              "recorded_to_seq": null,
+              "observed_timestamp": 100
+            },
+            {
+              "revision": "original-before-correction",
+              "valid_from": 0,
+              "valid_to": 10,
+              "recorded_from_seq": 20,
+              "recorded_to_seq": null,
+              "observed_timestamp": 99
+            },
+            {
+              "revision": "z-conflict",
+              "valid_from": 10,
+              "valid_to": null,
+              "recorded_from_seq": 20,
+              "recorded_to_seq": null,
+              "observed_timestamp": 100
+            }
+          ]
+        },
+        {
+          "path": [
+            "temporal",
+            "resolved_cut_seq"
+          ],
+          "value": 25
+        },
+        {
+          "path": [
+            "temporal",
+            "returned_revision_ids"
+          ],
+          "value": [
+            "z-conflict"
+          ]
+        }
+      ],
+      "expected_errors": [
+        "TEMPORAL_CORRECTION"
+      ]
+    },
+    {
+      "name": "foreign-project-resource",
+      "patches": [
+        {
+          "path": [
+            "access",
+            "resource_project"
+          ],
+          "value": "p-b"
+        }
+      ],
+      "expected_errors": [
+        "PROJECT_DENIED"
+      ]
+    },
+    {
+      "name": "foreign-project-reference",
+      "patches": [
+        {
+          "path": [
+            "reference",
+            "application_project_id"
+          ],
+          "value": "p-b"
+        }
+      ],
+      "expected_errors": [
+        "FORGED_REFERENCE"
+      ]
+    },
+    {
+      "name": "same-key-other-project-new-receipt",
+      "patches": [
+        {
+          "path": [
+            "admission",
+            "idempotency_scope"
+          ],
+          "value": [
+            "tenant-a",
+            "p-b",
+            "producer-a",
+            "submit",
+            "key-a"
+          ]
+        },
+        {
+          "path": [
+            "admission",
+            "receipt_id"
+          ],
+          "value": "receipt-b"
+        }
+      ],
+      "expected_errors": []
+    },
+    {
+      "name": "same-key-other-project-replayed-receipt",
+      "patches": [
+        {
+          "path": [
+            "admission",
+            "idempotency_scope"
+          ],
+          "value": [
+            "tenant-a",
+            "p-b",
+            "producer-a",
+            "submit",
+            "key-a"
+          ]
+        }
+      ],
+      "expected_errors": [
+        "CROSS_PROJECT_IDEMPOTENCY"
+      ]
+    },
+    {
+      "name": "same-key-other-project-false-conflict",
+      "patches": [
+        {
+          "path": [
+            "admission",
+            "idempotency_scope"
+          ],
+          "value": [
+            "tenant-a",
+            "p-b",
+            "producer-a",
+            "submit",
+            "key-a"
+          ]
+        },
+        {
+          "path": [
+            "admission",
+            "receipt_id"
+          ],
+          "value": "receipt-b"
+        },
+        {
+          "path": [
+            "admission",
+            "outcome"
+          ],
+          "value": "conflict"
+        }
+      ],
+      "expected_errors": [
+        "CROSS_PROJECT_IDEMPOTENCY"
+      ]
+    }
+  ],
+  "configuration_cases": [
+    {
+      "name": "independent-defaults",
+      "patches": [],
+      "expected_errors": []
+    },
+    {
+      "name": "shared-owner_role",
+      "patches": [
+        {
+          "path": [
+            "domain_databases",
+            "memory",
+            "owner_role"
+          ],
+          "value": "knowledge_owner"
+        }
+      ],
+      "expected_errors": [
+        "DATABASE_ISOLATION"
+      ]
+    },
+    {
+      "name": "shared-runtime_role",
+      "patches": [
+        {
+          "path": [
+            "domain_databases",
+            "memory",
+            "runtime_role"
+          ],
+          "value": "knowledge_runtime"
+        }
+      ],
+      "expected_errors": [
+        "DATABASE_ISOLATION"
+      ]
+    },
+    {
+      "name": "shared-migration_role",
+      "patches": [
+        {
+          "path": [
+            "domain_databases",
+            "memory",
+            "migration_role"
+          ],
+          "value": "knowledge_migration"
+        }
+      ],
+      "expected_errors": [
+        "DATABASE_ISOLATION"
+      ]
+    },
+    {
+      "name": "shared-runtime_secret_ref",
+      "patches": [
+        {
+          "path": [
+            "domain_databases",
+            "memory",
+            "runtime_secret_ref"
+          ],
+          "value": "knowledge-runtime-secret"
+        }
+      ],
+      "expected_errors": [
+        "DATABASE_ISOLATION"
+      ]
+    },
+    {
+      "name": "shared-migration_secret_ref",
+      "patches": [
+        {
+          "path": [
+            "domain_databases",
+            "memory",
+            "migration_secret_ref"
+          ],
+          "value": "knowledge-migration-secret"
+        }
+      ],
+      "expected_errors": [
+        "DATABASE_ISOLATION"
+      ]
+    },
+    {
+      "name": "shared-migration_ledger",
+      "patches": [
+        {
+          "path": [
+            "domain_databases",
+            "memory",
+            "migration_ledger"
+          ],
+          "value": "knowledge_alembic_version"
+        }
+      ],
+      "expected_errors": [
+        "DATABASE_ISOLATION"
+      ]
+    },
+    {
+      "name": "shared-object_namespace",
+      "patches": [
+        {
+          "path": [
+            "domain_databases",
+            "memory",
+            "object_namespace"
+          ],
+          "value": "knowledge-artifacts"
+        }
+      ],
+      "expected_errors": [
+        "DATABASE_ISOLATION"
+      ]
+    },
+    {
+      "name": "cross-db-runtime-grant",
+      "patches": [
+        {
+          "path": [
+            "domain_databases",
+            "memory",
+            "runtime_database_access"
+          ],
+          "value": [
+            "knowledge_db"
+          ]
+        }
+      ],
+      "expected_errors": [
+        "DATABASE_ACCESS"
+      ]
+    },
+    {
+      "name": "cross-db-migration-grant",
+      "patches": [
+        {
+          "path": [
+            "domain_databases",
+            "memory",
+            "migration_database_access"
+          ],
+          "value": [
+            "knowledge_db"
+          ]
+        }
+      ],
+      "expected_errors": [
+        "DATABASE_ACCESS"
+      ]
+    },
+    {
+      "name": "query-document-model-mismatch",
+      "patches": [
+        {
+          "path": [
+            "memory_models",
+            "query_embedding_profile_id"
+          ],
+          "value": "knowledge-embedding"
+        }
+      ],
+      "expected_errors": [
+        "EMBEDDING_SPACE"
+      ]
+    },
+    {
+      "name": "extractor-is-main-agent",
+      "patches": [
+        {
+          "path": [
+            "memory_models",
+            "ingestion_model_profile_id"
+          ],
+          "value": "main-agent"
+        }
+      ],
+      "expected_errors": [
+        "MODEL_OWNERSHIP"
+      ]
+    },
+    {
+      "name": "truncation-not-normalized",
+      "patches": [
+        {
+          "path": [
+            "embedding_profiles",
+            1,
+            "normalization"
+          ],
+          "value": "none"
+        }
+      ],
+      "expected_errors": [
+        "EMBEDDING_REPRESENTATION"
+      ]
+    },
+    {
+      "name": "shared-physical-vector-table",
+      "patches": [
+        {
+          "path": [
+            "embedding_profiles",
+            1,
+            "physical_relation"
+          ],
+          "value": "knowledge.embeddings_1024"
+        }
+      ],
+      "expected_errors": [
+        "EMBEDDING_DOMAIN"
+      ]
+    },
+    {
+      "name": "unqualified-rewrite",
+      "patches": [
+        {
+          "path": [
+            "memory_models",
+            "query_rewriting_enabled"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": [
+        "UNQUALIFIED_MODEL_STAGE"
+      ]
+    },
+    {
+      "name": "domain-pools-exceed-cluster-budget",
+      "patches": [
+        {
+          "path": [
+            "capacity",
+            "application_pool_limit"
+          ],
+          "value": 32
+        }
+      ],
+      "expected_errors": [
+        "DATABASE_POOL_BUDGET"
+      ]
+    },
+    {
+      "name": "runtime-uses-migration-secret",
+      "patches": [
+        {
+          "path": [
+            "domain_databases",
+            "memory",
+            "runtime_secret_ref"
+          ],
+          "value": "memory-migration-secret"
+        }
+      ],
+      "expected_errors": [
+        "DATABASE_ISOLATION"
+      ]
+    }
+  ]
+}

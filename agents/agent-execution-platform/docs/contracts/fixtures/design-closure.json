@@ -1,0 +1,3950 @@
+{
+  "schema_version": 1,
+  "evidence_boundary": "Synthetic shape/predicate examples and specified semantic oracles only; no runtime execution proof. Semantic cases must be implemented at their named protocol owners.",
+  "fixtures": [
+    {
+      "name": "AutomationControl-shape-valid",
+      "definition": "AutomationControl",
+      "expected_valid": true,
+      "value": {
+        "action": "activate",
+        "expected_revision": 1,
+        "expected_activation_generation": 0,
+        "nominal_slot": null,
+        "work_authorization_id": "example"
+      }
+    },
+    {
+      "name": "AutomationControl-extra-authority-rejected",
+      "definition": "AutomationControl",
+      "expected_valid": false,
+      "value": {
+        "action": "activate",
+        "expected_revision": 1,
+        "expected_activation_generation": 0,
+        "nominal_slot": null,
+        "work_authorization_id": "example",
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "AutomationOccurrence-shape-valid",
+      "definition": "AutomationOccurrence",
+      "expected_valid": true,
+      "value": {
+        "tenant_id": "example",
+        "application_project_id": "example",
+        "occurrence_id": "example",
+        "automation_id": "example",
+        "automation_revision": 1,
+        "activation_generation": 0,
+        "nominal_slot": "2026-11-25T00:00:00Z",
+        "nominal_slot_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "state": "proposed",
+        "run_id": null,
+        "reason_code": null,
+        "cost_ledger_id": null
+      }
+    },
+    {
+      "name": "AutomationOccurrence-extra-authority-rejected",
+      "definition": "AutomationOccurrence",
+      "expected_valid": false,
+      "value": {
+        "tenant_id": "example",
+        "application_project_id": "example",
+        "occurrence_id": "example",
+        "automation_id": "example",
+        "automation_revision": 1,
+        "activation_generation": 0,
+        "nominal_slot": "2026-11-25T00:00:00Z",
+        "nominal_slot_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "state": "proposed",
+        "run_id": null,
+        "reason_code": null,
+        "cost_ledger_id": null,
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "AutomationOccurrencePage-shape-valid",
+      "definition": "AutomationOccurrencePage",
+      "expected_valid": true,
+      "value": {
+        "items": [],
+        "next_cursor": null
+      }
+    },
+    {
+      "name": "AutomationOccurrencePage-extra-authority-rejected",
+      "definition": "AutomationOccurrencePage",
+      "expected_valid": false,
+      "value": {
+        "items": [],
+        "next_cursor": null,
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "AutomationPage-shape-valid",
+      "definition": "AutomationPage",
+      "expected_valid": true,
+      "value": {
+        "items": [],
+        "next_cursor": null
+      }
+    },
+    {
+      "name": "AutomationPage-extra-authority-rejected",
+      "definition": "AutomationPage",
+      "expected_valid": false,
+      "value": {
+        "items": [],
+        "next_cursor": null,
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "AutomationRevision-shape-valid",
+      "definition": "AutomationRevision",
+      "expected_valid": true,
+      "value": {
+        "tenant_id": "example",
+        "application_project_id": "example",
+        "automation_id": "example",
+        "revision": 1,
+        "cloud_workspace_id": "example",
+        "agent_definition_id": "example",
+        "agent_revision": 1,
+        "workspace_revision_id": "example",
+        "specification_revision_id": null,
+        "trigger": {
+          "kind": "calendar",
+          "expression": "0 9 * * 1,2,3,4,5",
+          "timezone": "Etc/UTC",
+          "tzdata_version": "2025b",
+          "dst_policy": "skip-gap-first-fold"
+        },
+        "overlap_policy": "skip",
+        "missed_policy": "skip",
+        "catchup_seconds": 10,
+        "work_authorization_id": "example",
+        "max_occurrences": 1,
+        "max_period_cost_microunits": 0,
+        "expires_at": "2026-11-25T00:00:00Z",
+        "notification_connection_id": null,
+        "notification_policy": "none",
+        "state": "draft",
+        "activation_generation": 0,
+        "run_template": {
+          "start_request": {
+            "agent_definition_id": "synthetic-example",
+            "agent_revision": 1,
+            "objective": "synthetic-example",
+            "attachment_id": null,
+            "mode": "background",
+            "input_revision_id": "example",
+            "model_bindings": [
+              {
+                "slot_id": "root",
+                "role": "root",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "general"
+              },
+              {
+                "slot_id": "reviewer",
+                "role": "reviewer",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "review"
+              },
+              {
+                "slot_id": "verifier",
+                "role": "verifier",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "verification"
+              }
+            ],
+            "work_kind": "general",
+            "specification_id": null,
+            "specification_digest": null,
+            "environment_revision": "example",
+            "cloud_workspace_id": "example"
+          },
+          "environment_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "resolved_model_binding_digests": [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0000000000000000000000000000000000000000000000000000000000000002",
+            "0000000000000000000000000000000000000000000000000000000000000003"
+          ],
+          "template_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "standing_email_authorization_id": null,
+        "standing_email_authorization_revision": null,
+        "starts_at": "2026-11-01T00:00:00Z",
+        "ends_at": "2026-11-25T00:00:00Z",
+        "budget_period_seconds": 86400,
+        "budget_period_anchor_at": "2026-11-01T00:00:00Z",
+        "max_period_actions": 10
+      }
+    },
+    {
+      "name": "AutomationRevision-extra-authority-rejected",
+      "definition": "AutomationRevision",
+      "expected_valid": false,
+      "value": {
+        "tenant_id": "example",
+        "application_project_id": "example",
+        "automation_id": "example",
+        "revision": 1,
+        "cloud_workspace_id": "example",
+        "agent_definition_id": "example",
+        "agent_revision": 1,
+        "workspace_revision_id": "example",
+        "specification_revision_id": null,
+        "trigger": {
+          "kind": "calendar",
+          "expression": "0 9 * * 1,2,3,4,5",
+          "timezone": "Etc/UTC",
+          "tzdata_version": "2025b",
+          "dst_policy": "skip-gap-first-fold"
+        },
+        "overlap_policy": "skip",
+        "missed_policy": "skip",
+        "catchup_seconds": 10,
+        "work_authorization_id": "example",
+        "max_occurrences": 1,
+        "max_period_cost_microunits": 0,
+        "expires_at": "2026-11-25T00:00:00Z",
+        "notification_connection_id": null,
+        "notification_policy": "none",
+        "state": "draft",
+        "activation_generation": 0,
+        "run_template": {
+          "start_request": {
+            "agent_definition_id": "synthetic-example",
+            "agent_revision": 1,
+            "objective": "synthetic-example",
+            "attachment_id": null,
+            "mode": "background",
+            "input_revision_id": "example",
+            "model_bindings": [
+              {
+                "slot_id": "root",
+                "role": "root",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "general"
+              },
+              {
+                "slot_id": "reviewer",
+                "role": "reviewer",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "review"
+              },
+              {
+                "slot_id": "verifier",
+                "role": "verifier",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "verification"
+              }
+            ],
+            "work_kind": "general",
+            "specification_id": null,
+            "specification_digest": null,
+            "environment_revision": "example",
+            "cloud_workspace_id": "example"
+          },
+          "environment_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "resolved_model_binding_digests": [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0000000000000000000000000000000000000000000000000000000000000002",
+            "0000000000000000000000000000000000000000000000000000000000000003"
+          ],
+          "template_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "untrusted_extra_authority": "admin",
+        "standing_email_authorization_id": null,
+        "standing_email_authorization_revision": null,
+        "starts_at": "2026-11-01T00:00:00Z",
+        "ends_at": "2026-11-25T00:00:00Z",
+        "budget_period_seconds": 86400,
+        "budget_period_anchor_at": "2026-11-01T00:00:00Z",
+        "max_period_actions": 10
+      }
+    },
+    {
+      "name": "AutomationRevisionCreate-shape-valid",
+      "definition": "AutomationRevisionCreate",
+      "expected_valid": true,
+      "value": {
+        "automation_id": null,
+        "expected_revision": 0,
+        "settings": {
+          "cloud_workspace_id": "example",
+          "agent_definition_id": "example",
+          "agent_revision": 1,
+          "workspace_revision_id": "example",
+          "specification_revision_id": null,
+          "trigger": {
+            "kind": "calendar",
+            "expression": "0 9 * * 1,2,3,4,5",
+            "timezone": "Etc/UTC",
+            "tzdata_version": "2025b",
+            "dst_policy": "skip-gap-first-fold"
+          },
+          "overlap_policy": "skip",
+          "missed_policy": "skip",
+          "catchup_seconds": 10,
+          "work_authorization_id": "example",
+          "max_occurrences": 1,
+          "max_period_cost_microunits": 0,
+          "expires_at": "2026-11-25T00:00:00Z",
+          "notification_connection_id": null,
+          "notification_policy": "none",
+          "run_template": {
+            "start_request": {
+              "agent_definition_id": "synthetic-example",
+              "agent_revision": 1,
+              "objective": "synthetic-example",
+              "attachment_id": null,
+              "mode": "background",
+              "input_revision_id": "example",
+              "model_bindings": [
+                {
+                  "slot_id": "root",
+                  "role": "root",
+                  "agent_definition_id": "synthetic-example",
+                  "agent_revision": 1,
+                  "parent_slot_id": null,
+                  "selection": null,
+                  "purpose": "general"
+                },
+                {
+                  "slot_id": "reviewer",
+                  "role": "reviewer",
+                  "agent_definition_id": "synthetic-example",
+                  "agent_revision": 1,
+                  "parent_slot_id": null,
+                  "selection": null,
+                  "purpose": "review"
+                },
+                {
+                  "slot_id": "verifier",
+                  "role": "verifier",
+                  "agent_definition_id": "synthetic-example",
+                  "agent_revision": 1,
+                  "parent_slot_id": null,
+                  "selection": null,
+                  "purpose": "verification"
+                }
+              ],
+              "work_kind": "general",
+              "specification_id": null,
+              "specification_digest": null,
+              "environment_revision": "example",
+              "cloud_workspace_id": "example"
+            },
+            "environment_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "resolved_model_binding_digests": [
+              "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "0000000000000000000000000000000000000000000000000000000000000002",
+              "0000000000000000000000000000000000000000000000000000000000000003"
+            ],
+            "template_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "standing_email_authorization_id": null,
+          "standing_email_authorization_revision": null,
+          "starts_at": "2026-11-01T00:00:00Z",
+          "ends_at": "2026-11-25T00:00:00Z",
+          "budget_period_seconds": 86400,
+          "budget_period_anchor_at": "2026-11-01T00:00:00Z",
+          "max_period_actions": 10
+        }
+      }
+    },
+    {
+      "name": "AutomationRevisionCreate-extra-authority-rejected",
+      "definition": "AutomationRevisionCreate",
+      "expected_valid": false,
+      "value": {
+        "automation_id": null,
+        "expected_revision": 0,
+        "settings": {
+          "cloud_workspace_id": "example",
+          "agent_definition_id": "example",
+          "agent_revision": 1,
+          "workspace_revision_id": "example",
+          "specification_revision_id": null,
+          "trigger": {
+            "kind": "calendar",
+            "expression": "0 9 * * 1,2,3,4,5",
+            "timezone": "Etc/UTC",
+            "tzdata_version": "2025b",
+            "dst_policy": "skip-gap-first-fold"
+          },
+          "overlap_policy": "skip",
+          "missed_policy": "skip",
+          "catchup_seconds": 10,
+          "work_authorization_id": "example",
+          "max_occurrences": 1,
+          "max_period_cost_microunits": 0,
+          "expires_at": "2026-11-25T00:00:00Z",
+          "notification_connection_id": null,
+          "notification_policy": "none",
+          "run_template": {
+            "start_request": {
+              "agent_definition_id": "synthetic-example",
+              "agent_revision": 1,
+              "objective": "synthetic-example",
+              "attachment_id": null,
+              "mode": "background",
+              "input_revision_id": "example",
+              "model_bindings": [
+                {
+                  "slot_id": "root",
+                  "role": "root",
+                  "agent_definition_id": "synthetic-example",
+                  "agent_revision": 1,
+                  "parent_slot_id": null,
+                  "selection": null,
+                  "purpose": "general"
+                },
+                {
+                  "slot_id": "reviewer",
+                  "role": "reviewer",
+                  "agent_definition_id": "synthetic-example",
+                  "agent_revision": 1,
+                  "parent_slot_id": null,
+                  "selection": null,
+                  "purpose": "review"
+                },
+                {
+                  "slot_id": "verifier",
+                  "role": "verifier",
+                  "agent_definition_id": "synthetic-example",
+                  "agent_revision": 1,
+                  "parent_slot_id": null,
+                  "selection": null,
+                  "purpose": "verification"
+                }
+              ],
+              "work_kind": "general",
+              "specification_id": null,
+              "specification_digest": null,
+              "environment_revision": "example",
+              "cloud_workspace_id": "example"
+            },
+            "environment_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "resolved_model_binding_digests": [
+              "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "0000000000000000000000000000000000000000000000000000000000000002",
+              "0000000000000000000000000000000000000000000000000000000000000003"
+            ],
+            "template_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "standing_email_authorization_id": null,
+          "standing_email_authorization_revision": null,
+          "starts_at": "2026-11-01T00:00:00Z",
+          "ends_at": "2026-11-25T00:00:00Z",
+          "budget_period_seconds": 86400,
+          "budget_period_anchor_at": "2026-11-01T00:00:00Z",
+          "max_period_actions": 10
+        },
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "AutomationRunTemplate-shape-valid",
+      "definition": "AutomationRunTemplate",
+      "expected_valid": true,
+      "value": {
+        "start_request": {
+          "agent_definition_id": "synthetic-example",
+          "agent_revision": 1,
+          "objective": "synthetic-example",
+          "attachment_id": null,
+          "mode": "background",
+          "input_revision_id": "example",
+          "model_bindings": [
+            {
+              "slot_id": "root",
+              "role": "root",
+              "agent_definition_id": "synthetic-example",
+              "agent_revision": 1,
+              "parent_slot_id": null,
+              "selection": null,
+              "purpose": "general"
+            },
+            {
+              "slot_id": "reviewer",
+              "role": "reviewer",
+              "agent_definition_id": "synthetic-example",
+              "agent_revision": 1,
+              "parent_slot_id": null,
+              "selection": null,
+              "purpose": "review"
+            },
+            {
+              "slot_id": "verifier",
+              "role": "verifier",
+              "agent_definition_id": "synthetic-example",
+              "agent_revision": 1,
+              "parent_slot_id": null,
+              "selection": null,
+              "purpose": "verification"
+            }
+          ],
+          "work_kind": "general",
+          "specification_id": null,
+          "specification_digest": null,
+          "environment_revision": "example",
+          "cloud_workspace_id": "example"
+        },
+        "environment_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "resolved_model_binding_digests": [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "0000000000000000000000000000000000000000000000000000000000000002",
+          "0000000000000000000000000000000000000000000000000000000000000003"
+        ],
+        "template_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    {
+      "name": "AutomationRunTemplate-extra-authority-rejected",
+      "definition": "AutomationRunTemplate",
+      "expected_valid": false,
+      "value": {
+        "start_request": {
+          "agent_definition_id": "synthetic-example",
+          "agent_revision": 1,
+          "objective": "synthetic-example",
+          "attachment_id": null,
+          "mode": "background",
+          "input_revision_id": "example",
+          "model_bindings": [
+            {
+              "slot_id": "root",
+              "role": "root",
+              "agent_definition_id": "synthetic-example",
+              "agent_revision": 1,
+              "parent_slot_id": null,
+              "selection": null,
+              "purpose": "general"
+            },
+            {
+              "slot_id": "reviewer",
+              "role": "reviewer",
+              "agent_definition_id": "synthetic-example",
+              "agent_revision": 1,
+              "parent_slot_id": null,
+              "selection": null,
+              "purpose": "review"
+            },
+            {
+              "slot_id": "verifier",
+              "role": "verifier",
+              "agent_definition_id": "synthetic-example",
+              "agent_revision": 1,
+              "parent_slot_id": null,
+              "selection": null,
+              "purpose": "verification"
+            }
+          ],
+          "work_kind": "general",
+          "specification_id": null,
+          "specification_digest": null,
+          "environment_revision": "example",
+          "cloud_workspace_id": "example"
+        },
+        "environment_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "resolved_model_binding_digests": [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "0000000000000000000000000000000000000000000000000000000000000002",
+          "0000000000000000000000000000000000000000000000000000000000000003"
+        ],
+        "template_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "AutomationSettings-shape-valid",
+      "definition": "AutomationSettings",
+      "expected_valid": true,
+      "value": {
+        "cloud_workspace_id": "example",
+        "agent_definition_id": "example",
+        "agent_revision": 1,
+        "workspace_revision_id": "example",
+        "specification_revision_id": null,
+        "trigger": {
+          "kind": "calendar",
+          "expression": "0 9 * * 1,2,3,4,5",
+          "timezone": "Etc/UTC",
+          "tzdata_version": "2025b",
+          "dst_policy": "skip-gap-first-fold"
+        },
+        "overlap_policy": "skip",
+        "missed_policy": "skip",
+        "catchup_seconds": 10,
+        "work_authorization_id": "example",
+        "max_occurrences": 1,
+        "max_period_cost_microunits": 0,
+        "expires_at": "2026-11-25T00:00:00Z",
+        "notification_connection_id": null,
+        "notification_policy": "none",
+        "run_template": {
+          "start_request": {
+            "agent_definition_id": "synthetic-example",
+            "agent_revision": 1,
+            "objective": "synthetic-example",
+            "attachment_id": null,
+            "mode": "background",
+            "input_revision_id": "example",
+            "model_bindings": [
+              {
+                "slot_id": "root",
+                "role": "root",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "general"
+              },
+              {
+                "slot_id": "reviewer",
+                "role": "reviewer",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "review"
+              },
+              {
+                "slot_id": "verifier",
+                "role": "verifier",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "verification"
+              }
+            ],
+            "work_kind": "general",
+            "specification_id": null,
+            "specification_digest": null,
+            "environment_revision": "example",
+            "cloud_workspace_id": "example"
+          },
+          "environment_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "resolved_model_binding_digests": [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0000000000000000000000000000000000000000000000000000000000000002",
+            "0000000000000000000000000000000000000000000000000000000000000003"
+          ],
+          "template_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "standing_email_authorization_id": null,
+        "standing_email_authorization_revision": null,
+        "starts_at": "2026-11-01T00:00:00Z",
+        "ends_at": "2026-11-25T00:00:00Z",
+        "budget_period_seconds": 86400,
+        "budget_period_anchor_at": "2026-11-01T00:00:00Z",
+        "max_period_actions": 10
+      }
+    },
+    {
+      "name": "AutomationSettings-extra-authority-rejected",
+      "definition": "AutomationSettings",
+      "expected_valid": false,
+      "value": {
+        "cloud_workspace_id": "example",
+        "agent_definition_id": "example",
+        "agent_revision": 1,
+        "workspace_revision_id": "example",
+        "specification_revision_id": null,
+        "trigger": {
+          "kind": "calendar",
+          "expression": "0 9 * * 1,2,3,4,5",
+          "timezone": "Etc/UTC",
+          "tzdata_version": "2025b",
+          "dst_policy": "skip-gap-first-fold"
+        },
+        "overlap_policy": "skip",
+        "missed_policy": "skip",
+        "catchup_seconds": 10,
+        "work_authorization_id": "example",
+        "max_occurrences": 1,
+        "max_period_cost_microunits": 0,
+        "expires_at": "2026-11-25T00:00:00Z",
+        "notification_connection_id": null,
+        "notification_policy": "none",
+        "run_template": {
+          "start_request": {
+            "agent_definition_id": "synthetic-example",
+            "agent_revision": 1,
+            "objective": "synthetic-example",
+            "attachment_id": null,
+            "mode": "background",
+            "input_revision_id": "example",
+            "model_bindings": [
+              {
+                "slot_id": "root",
+                "role": "root",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "general"
+              },
+              {
+                "slot_id": "reviewer",
+                "role": "reviewer",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "review"
+              },
+              {
+                "slot_id": "verifier",
+                "role": "verifier",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "verification"
+              }
+            ],
+            "work_kind": "general",
+            "specification_id": null,
+            "specification_digest": null,
+            "environment_revision": "example",
+            "cloud_workspace_id": "example"
+          },
+          "environment_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "resolved_model_binding_digests": [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0000000000000000000000000000000000000000000000000000000000000002",
+            "0000000000000000000000000000000000000000000000000000000000000003"
+          ],
+          "template_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "untrusted_extra_authority": "admin",
+        "standing_email_authorization_id": null,
+        "standing_email_authorization_revision": null,
+        "starts_at": "2026-11-01T00:00:00Z",
+        "ends_at": "2026-11-25T00:00:00Z",
+        "budget_period_seconds": 86400,
+        "budget_period_anchor_at": "2026-11-01T00:00:00Z",
+        "max_period_actions": 10
+      }
+    },
+    {
+      "name": "AutomationTrigger-shape-valid",
+      "definition": "AutomationTrigger",
+      "expected_valid": true,
+      "value": {
+        "kind": "calendar",
+        "expression": "0 9 * * 1,2,3,4,5",
+        "timezone": "Etc/UTC",
+        "tzdata_version": "2025b",
+        "dst_policy": "skip-gap-first-fold"
+      }
+    },
+    {
+      "name": "AutomationTrigger-extra-authority-rejected",
+      "definition": "AutomationTrigger",
+      "expected_valid": false,
+      "value": {
+        "kind": "calendar",
+        "expression": "0 9 * * 1,2,3,4,5",
+        "timezone": "Etc/UTC",
+        "tzdata_version": "2025b",
+        "dst_policy": "skip-gap-first-fold",
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "BuildExecutionProfile-shape-valid",
+      "definition": "BuildExecutionProfile",
+      "expected_valid": true,
+      "value": {
+        "profile_id": "example",
+        "revision": 1,
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "runtime_class": "example",
+        "runtime_handler_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "node_profile_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "kernel_cri_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "builder_image_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "buildkit_version": "example",
+        "runsc_revision": "example",
+        "executor_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "worker": "oci",
+        "snapshotter": "native",
+        "rootless": false,
+        "no_process_sandbox": false,
+        "host_privileged": false,
+        "host_namespaces_mounts_sockets": false,
+        "credentials": false,
+        "sandbox_uid": 0,
+        "sandbox_local_capabilities": [],
+        "sandbox_local_privilege_escalation": false,
+        "insecure_entitlements": [],
+        "build_network": "none",
+        "max_parallel_vertices": 1,
+        "storage_profile_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "resource_policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "input_policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "export_policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "termination_observer_profile": "example",
+        "qualification_evidence_ids": [],
+        "admission_policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "network_enforcement_profile_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    {
+      "name": "BuildExecutionProfile-extra-authority-rejected",
+      "definition": "BuildExecutionProfile",
+      "expected_valid": false,
+      "value": {
+        "profile_id": "example",
+        "revision": 1,
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "runtime_class": "example",
+        "runtime_handler_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "node_profile_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "kernel_cri_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "builder_image_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "buildkit_version": "example",
+        "runsc_revision": "example",
+        "executor_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "worker": "oci",
+        "snapshotter": "native",
+        "rootless": false,
+        "no_process_sandbox": false,
+        "host_privileged": false,
+        "host_namespaces_mounts_sockets": false,
+        "credentials": false,
+        "sandbox_uid": 0,
+        "sandbox_local_capabilities": [],
+        "sandbox_local_privilege_escalation": false,
+        "insecure_entitlements": [],
+        "build_network": "none",
+        "max_parallel_vertices": 1,
+        "storage_profile_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "resource_policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "input_policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "export_policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "termination_observer_profile": "example",
+        "qualification_evidence_ids": [],
+        "admission_policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "network_enforcement_profile_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "CaseHistoryRequest-shape-valid",
+      "definition": "CaseHistoryRequest",
+      "expected_valid": true,
+      "value": {
+        "case_id": "example",
+        "scope_id": "example",
+        "application_project_id": "example",
+        "cursor": null,
+        "limit": 1,
+        "retrieval_allocation": {
+          "assembly_id": "example",
+          "allocation_id": "example",
+          "deadline_at": "2026-11-25T00:00:00Z",
+          "max_tokens": 1,
+          "max_work_units": 1,
+          "scope_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "attempt_ordinal": 0
+        }
+      }
+    },
+    {
+      "name": "CaseHistoryRequest-extra-authority-rejected",
+      "definition": "CaseHistoryRequest",
+      "expected_valid": false,
+      "value": {
+        "case_id": "example",
+        "scope_id": "example",
+        "application_project_id": "example",
+        "cursor": null,
+        "limit": 1,
+        "retrieval_allocation": {
+          "assembly_id": "example",
+          "allocation_id": "example",
+          "deadline_at": "2026-11-25T00:00:00Z",
+          "max_tokens": 1,
+          "max_work_units": 1,
+          "scope_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "attempt_ordinal": 0
+        },
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "CaseHistoryResult-shape-valid",
+      "definition": "CaseHistoryResult",
+      "expected_valid": true,
+      "value": {
+        "case_id": "example",
+        "evidence_refs": [],
+        "next_cursor": null,
+        "scope_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    {
+      "name": "CaseHistoryResult-extra-authority-rejected",
+      "definition": "CaseHistoryResult",
+      "expected_valid": false,
+      "value": {
+        "case_id": "example",
+        "evidence_refs": [],
+        "next_cursor": null,
+        "scope_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "ConnectionTestBinding-shape-valid",
+      "definition": "ConnectionTestBinding",
+      "expected_valid": true,
+      "value": {
+        "tenant_id": "example",
+        "application_project_id": "example",
+        "principal_id": "example",
+        "connection_id": "example",
+        "configuration_generation": 1,
+        "credential_generation": null,
+        "authorization_generation": 1,
+        "project_authorization_revision": 1,
+        "identity_lease_id": "example",
+        "test_policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "expires_at": "2026-11-25T00:00:00Z"
+      }
+    },
+    {
+      "name": "ConnectionTestBinding-extra-authority-rejected",
+      "definition": "ConnectionTestBinding",
+      "expected_valid": false,
+      "value": {
+        "tenant_id": "example",
+        "application_project_id": "example",
+        "principal_id": "example",
+        "connection_id": "example",
+        "configuration_generation": 1,
+        "credential_generation": null,
+        "authorization_generation": 1,
+        "project_authorization_revision": 1,
+        "identity_lease_id": "example",
+        "test_policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "expires_at": "2026-11-25T00:00:00Z",
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "ContextAssemblyAdmission-shape-valid",
+      "definition": "ContextAssemblyAdmission",
+      "expected_valid": true,
+      "value": {
+        "tenant_id": "example",
+        "application_project_id": "example",
+        "assembly_id": "example",
+        "scope_id": "example",
+        "run_id": null,
+        "owner_id": "example",
+        "deadline_at": "2026-11-25T00:00:00Z",
+        "token_limit": 1,
+        "work_limit": 1,
+        "tokenizer_profile_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "authorization_revision": 0,
+        "policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "admitted_at": "2026-11-25T00:00:00Z"
+      }
+    },
+    {
+      "name": "ContextAssemblyAdmission-extra-authority-rejected",
+      "definition": "ContextAssemblyAdmission",
+      "expected_valid": false,
+      "value": {
+        "tenant_id": "example",
+        "application_project_id": "example",
+        "assembly_id": "example",
+        "scope_id": "example",
+        "run_id": null,
+        "owner_id": "example",
+        "deadline_at": "2026-11-25T00:00:00Z",
+        "token_limit": 1,
+        "work_limit": 1,
+        "tokenizer_profile_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "authorization_revision": 0,
+        "policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "admitted_at": "2026-11-25T00:00:00Z",
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "ContextAssemblyCreate-shape-valid",
+      "definition": "ContextAssemblyCreate",
+      "expected_valid": true,
+      "value": {
+        "expected_context_revision": 1,
+        "expected_execution_epoch": 1
+      }
+    },
+    {
+      "name": "ContextAssemblyCreate-extra-authority-rejected",
+      "definition": "ContextAssemblyCreate",
+      "expected_valid": false,
+      "value": {
+        "expected_context_revision": 1,
+        "expected_execution_epoch": 1,
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "ContractIdentity-shape-valid",
+      "definition": "ContractIdentity",
+      "expected_valid": true,
+      "value": {
+        "release_id": "example",
+        "api_schema_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "runtime_event_schema_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "ui_contract_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    {
+      "name": "ContractIdentity-extra-authority-rejected",
+      "definition": "ContractIdentity",
+      "expected_valid": false,
+      "value": {
+        "release_id": "example",
+        "api_schema_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "runtime_event_schema_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "ui_contract_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "EmailEnvelope-shape-valid",
+      "definition": "EmailEnvelope",
+      "expected_valid": true,
+      "value": {
+        "mail_from": "test@example.com",
+        "to": [
+          "test@example.com"
+        ],
+        "cc": [],
+        "bcc": []
+      }
+    },
+    {
+      "name": "EmailEnvelope-extra-authority-rejected",
+      "definition": "EmailEnvelope",
+      "expected_valid": false,
+      "value": {
+        "mail_from": "test@example.com",
+        "to": [
+          "test@example.com"
+        ],
+        "cc": [],
+        "bcc": [],
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "EmailProposal-shape-valid",
+      "definition": "EmailProposal",
+      "expected_valid": true,
+      "value": {
+        "tenant_id": "example",
+        "application_project_id": "example",
+        "proposal_id": "example",
+        "connection_id": "example",
+        "connection_revision": 1,
+        "profile_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "mime_artifact_id": "example",
+        "mime_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "envelope": {
+          "mail_from": "test@example.com",
+          "to": [
+            "test@example.com"
+          ],
+          "cc": [],
+          "bcc": []
+        },
+        "envelope_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "sender_policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "disclosure_evidence_ids": [],
+        "action_template_id": "example",
+        "expires_at": "2026-11-25T00:00:00Z"
+      }
+    },
+    {
+      "name": "EmailProposal-extra-authority-rejected",
+      "definition": "EmailProposal",
+      "expected_valid": false,
+      "value": {
+        "tenant_id": "example",
+        "application_project_id": "example",
+        "proposal_id": "example",
+        "connection_id": "example",
+        "connection_revision": 1,
+        "profile_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "mime_artifact_id": "example",
+        "mime_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "envelope": {
+          "mail_from": "test@example.com",
+          "to": [
+            "test@example.com"
+          ],
+          "cc": [],
+          "bcc": []
+        },
+        "envelope_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "sender_policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "disclosure_evidence_ids": [],
+        "action_template_id": "example",
+        "expires_at": "2026-11-25T00:00:00Z",
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "EmailSubmissionReceipt-shape-valid",
+      "definition": "EmailSubmissionReceipt",
+      "expected_valid": true,
+      "value": {
+        "effect_id": "example",
+        "proposal_id": "example",
+        "attempt_id": "example",
+        "dispatch_generation": 0,
+        "state": "prepared",
+        "smtp_reply_class": null,
+        "recipient_dispositions": [],
+        "provider_receipt_ref": null,
+        "updated_at": "2026-11-25T00:00:00Z",
+        "reason_code": null
+      }
+    },
+    {
+      "name": "EmailSubmissionReceipt-extra-authority-rejected",
+      "definition": "EmailSubmissionReceipt",
+      "expected_valid": false,
+      "value": {
+        "effect_id": "example",
+        "proposal_id": "example",
+        "attempt_id": "example",
+        "dispatch_generation": 0,
+        "state": "prepared",
+        "smtp_reply_class": null,
+        "recipient_dispositions": [],
+        "provider_receipt_ref": null,
+        "updated_at": "2026-11-25T00:00:00Z",
+        "reason_code": null,
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "EmailTestProposalRequest-shape-valid",
+      "definition": "EmailTestProposalRequest",
+      "expected_valid": true,
+      "value": {
+        "expected_connection_generation": 1,
+        "expected_credential_generation": null,
+        "expected_authorization_generation": 0,
+        "recipient": "test@example.com",
+        "application_project_id": "example"
+      }
+    },
+    {
+      "name": "EmailTestProposalRequest-extra-authority-rejected",
+      "definition": "EmailTestProposalRequest",
+      "expected_valid": false,
+      "value": {
+        "expected_connection_generation": 1,
+        "expected_credential_generation": null,
+        "expected_authorization_generation": 0,
+        "recipient": "test@example.com",
+        "application_project_id": "example",
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "EmailTestRequest-shape-valid",
+      "definition": "EmailTestRequest",
+      "expected_valid": true,
+      "value": {
+        "expected_connection_generation": 1,
+        "expected_credential_generation": null,
+        "expected_authorization_generation": 0,
+        "recipient": "test@example.com",
+        "action_approval_id": "example",
+        "proposal_id": "example"
+      }
+    },
+    {
+      "name": "EmailTestRequest-extra-authority-rejected",
+      "definition": "EmailTestRequest",
+      "expected_valid": false,
+      "value": {
+        "expected_connection_generation": 1,
+        "expected_credential_generation": null,
+        "expected_authorization_generation": 0,
+        "recipient": "test@example.com",
+        "action_approval_id": "example",
+        "proposal_id": "example",
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "EnvironmentManifest-shape-valid",
+      "definition": "EnvironmentManifest",
+      "expected_valid": true,
+      "value": {
+        "environment_id": "example",
+        "revision": 1,
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "release_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "runtime_profile": {
+          "profile_id": "example",
+          "revision": 1,
+          "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "storage_profile": {
+          "profile_id": "example",
+          "revision": 1,
+          "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "network_profile": {
+          "profile_id": "example",
+          "revision": 1,
+          "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "tool_profile_ids": [],
+        "max_duration_seconds": 1,
+        "max_cost_microunits": 0,
+        "input_artifact_digests": [],
+        "qualification_evidence_ids": [
+          "example"
+        ]
+      }
+    },
+    {
+      "name": "EnvironmentManifest-extra-authority-rejected",
+      "definition": "EnvironmentManifest",
+      "expected_valid": false,
+      "value": {
+        "environment_id": "example",
+        "revision": 1,
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "release_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "runtime_profile": {
+          "profile_id": "example",
+          "revision": 1,
+          "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "storage_profile": {
+          "profile_id": "example",
+          "revision": 1,
+          "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "network_profile": {
+          "profile_id": "example",
+          "revision": 1,
+          "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "tool_profile_ids": [],
+        "max_duration_seconds": 1,
+        "max_cost_microunits": 0,
+        "input_artifact_digests": [],
+        "qualification_evidence_ids": [
+          "example"
+        ],
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "EvaluationMetricPolicy-shape-valid",
+      "definition": "EvaluationMetricPolicy",
+      "expected_valid": true,
+      "value": {
+        "metric_id": "example",
+        "unit": "example",
+        "direction": "at_least",
+        "threshold": 0,
+        "minimum_samples": 1,
+        "confidence_method": "example",
+        "confidence_level": 0.95,
+        "slice_ids": [
+          "example"
+        ]
+      }
+    },
+    {
+      "name": "EvaluationMetricPolicy-extra-authority-rejected",
+      "definition": "EvaluationMetricPolicy",
+      "expected_valid": false,
+      "value": {
+        "metric_id": "example",
+        "unit": "example",
+        "direction": "at_least",
+        "threshold": 0,
+        "minimum_samples": 1,
+        "confidence_method": "example",
+        "confidence_level": 0.95,
+        "slice_ids": [
+          "example"
+        ],
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "EvaluationPolicy-shape-valid",
+      "definition": "EvaluationPolicy",
+      "expected_valid": true,
+      "value": {
+        "profile_id": "example",
+        "revision": 1,
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "expert_owner_id": "example",
+        "subject_profile_digests": [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ],
+        "dataset_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "rubric_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "baseline_profile_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "blinded": true,
+        "metrics": [
+          {
+            "metric_id": "example",
+            "unit": "example",
+            "direction": "at_least",
+            "threshold": 0,
+            "minimum_samples": 1,
+            "confidence_method": "example",
+            "confidence_level": 0.95,
+            "slice_ids": [
+              "example"
+            ]
+          }
+        ],
+        "repetitions": 1,
+        "max_cost_microunits": 0,
+        "forbidden_authorization_transitions": 0,
+        "forbidden_privacy_transitions": 0,
+        "freeze_before_trial": true,
+        "approval_artifact_id": "example"
+      }
+    },
+    {
+      "name": "EvaluationPolicy-extra-authority-rejected",
+      "definition": "EvaluationPolicy",
+      "expected_valid": false,
+      "value": {
+        "profile_id": "example",
+        "revision": 1,
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "expert_owner_id": "example",
+        "subject_profile_digests": [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ],
+        "dataset_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "rubric_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "baseline_profile_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "blinded": true,
+        "metrics": [
+          {
+            "metric_id": "example",
+            "unit": "example",
+            "direction": "at_least",
+            "threshold": 0,
+            "minimum_samples": 1,
+            "confidence_method": "example",
+            "confidence_level": 0.95,
+            "slice_ids": [
+              "example"
+            ]
+          }
+        ],
+        "repetitions": 1,
+        "max_cost_microunits": 0,
+        "forbidden_authorization_transitions": 0,
+        "forbidden_privacy_transitions": 0,
+        "freeze_before_trial": true,
+        "approval_artifact_id": "example",
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "EvaluationResult-shape-valid",
+      "definition": "EvaluationResult",
+      "expected_valid": true,
+      "value": {
+        "policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "trial_id": "example",
+        "intervened": false,
+        "metrics_artifact_id": "example",
+        "independent_reviewer_id": "example",
+        "outcome": "passed",
+        "failed_slice_ids": [],
+        "evidence_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    {
+      "name": "EvaluationResult-extra-authority-rejected",
+      "definition": "EvaluationResult",
+      "expected_valid": false,
+      "value": {
+        "policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "trial_id": "example",
+        "intervened": false,
+        "metrics_artifact_id": "example",
+        "independent_reviewer_id": "example",
+        "outcome": "passed",
+        "failed_slice_ids": [],
+        "evidence_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "MessagesWireRequest-shape-valid",
+      "definition": "MessagesWireRequest",
+      "expected_valid": true,
+      "value": {
+        "model": "example",
+        "stream": true,
+        "messages": null,
+        "max_tokens": 1
+      }
+    },
+    {
+      "name": "MessagesWireRequest-missing-wire-required-field",
+      "definition": "MessagesWireRequest",
+      "expected_valid": false,
+      "value": {
+        "stream": true,
+        "messages": null,
+        "max_tokens": 1
+      }
+    },
+    {
+      "name": "NativeModelAdapterProfile-shape-valid",
+      "definition": "NativeModelAdapterProfile",
+      "expected_valid": true,
+      "value": {
+        "profile_id": "example",
+        "revision": 1,
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "protocol": "responses",
+        "wire_contract_id": "example",
+        "provider_revision": "example",
+        "model_identity": "example",
+        "sdk_adapter_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "request_schema_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "event_schema_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "translation_policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "authentication_profile_id": "example",
+        "allowed_setting_names": [],
+        "supports_cancel": false,
+        "supports_usage": false,
+        "automatic_fallback": false,
+        "provider_state_authority": false,
+        "qualification_evidence_ids": []
+      }
+    },
+    {
+      "name": "NativeModelAdapterProfile-extra-authority-rejected",
+      "definition": "NativeModelAdapterProfile",
+      "expected_valid": false,
+      "value": {
+        "profile_id": "example",
+        "revision": 1,
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "protocol": "responses",
+        "wire_contract_id": "example",
+        "provider_revision": "example",
+        "model_identity": "example",
+        "sdk_adapter_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "request_schema_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "event_schema_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "translation_policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "authentication_profile_id": "example",
+        "allowed_setting_names": [],
+        "supports_cancel": false,
+        "supports_usage": false,
+        "automatic_fallback": false,
+        "provider_state_authority": false,
+        "qualification_evidence_ids": [],
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "ProviderMetadata-shape-valid",
+      "definition": "ProviderMetadata",
+      "expected_valid": true,
+      "value": {
+        "kind": "self_hosted",
+        "locality": "example",
+        "budget_owner_ref": "example"
+      }
+    },
+    {
+      "name": "ProviderMetadata-extra-authority-rejected",
+      "definition": "ProviderMetadata",
+      "expected_valid": false,
+      "value": {
+        "kind": "self_hosted",
+        "locality": "example",
+        "budget_owner_ref": "example",
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "PublicationDestinationProfile-shape-valid",
+      "definition": "PublicationDestinationProfile",
+      "expected_valid": true,
+      "value": {
+        "profile_id": "example",
+        "revision": 1,
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "adapter_id": "example",
+        "registry_origin": "https://service.example.com",
+        "repository_prefix": "example",
+        "visibility": "public",
+        "allowed_media_types": [
+          "example"
+        ],
+        "conflict_control": "server_immutable",
+        "policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "publisher_binding_id": "example",
+        "signer_trust_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "anonymous_push": false,
+        "mutable_aliases": false,
+        "qualification_evidence_ids": []
+      }
+    },
+    {
+      "name": "PublicationDestinationProfile-extra-authority-rejected",
+      "definition": "PublicationDestinationProfile",
+      "expected_valid": false,
+      "value": {
+        "profile_id": "example",
+        "revision": 1,
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "adapter_id": "example",
+        "registry_origin": "https://service.example.com",
+        "repository_prefix": "example",
+        "visibility": "public",
+        "allowed_media_types": [
+          "example"
+        ],
+        "conflict_control": "server_immutable",
+        "policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "publisher_binding_id": "example",
+        "signer_trust_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "anonymous_push": false,
+        "mutable_aliases": false,
+        "qualification_evidence_ids": [],
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "PurposeModelDefaults-shape-valid",
+      "definition": "PurposeModelDefaults",
+      "expected_valid": true,
+      "value": {
+        "general": null,
+        "code": null,
+        "investigation": null,
+        "decision": null,
+        "troubleshooting": null,
+        "judging": null,
+        "review": null,
+        "verification": null
+      }
+    },
+    {
+      "name": "PurposeModelDefaults-extra-authority-rejected",
+      "definition": "PurposeModelDefaults",
+      "expected_valid": false,
+      "value": {
+        "general": null,
+        "code": null,
+        "investigation": null,
+        "decision": null,
+        "troubleshooting": null,
+        "judging": null,
+        "review": null,
+        "verification": null,
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "QualifiedProfileReference-shape-valid",
+      "definition": "QualifiedProfileReference",
+      "expected_valid": true,
+      "value": {
+        "profile_id": "example",
+        "revision": 1,
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    {
+      "name": "QualifiedProfileReference-extra-authority-rejected",
+      "definition": "QualifiedProfileReference",
+      "expected_valid": false,
+      "value": {
+        "profile_id": "example",
+        "revision": 1,
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "QualifiedProfileRegistry-shape-valid",
+      "definition": "QualifiedProfileRegistry",
+      "expected_valid": true,
+      "value": {
+        "sandbox_execution": [],
+        "build_execution": [],
+        "workspace_storage": [],
+        "publication_destinations": [],
+        "native_model_adapters": [],
+        "evaluation_policies": []
+      }
+    },
+    {
+      "name": "QualifiedProfileRegistry-extra-authority-rejected",
+      "definition": "QualifiedProfileRegistry",
+      "expected_valid": false,
+      "value": {
+        "sandbox_execution": [],
+        "build_execution": [],
+        "workspace_storage": [],
+        "publication_destinations": [],
+        "native_model_adapters": [],
+        "evaluation_policies": [],
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "RetrievalAllocation-shape-valid",
+      "definition": "RetrievalAllocation",
+      "expected_valid": true,
+      "value": {
+        "assembly_id": "example",
+        "allocation_id": "example",
+        "deadline_at": "2026-11-25T00:00:00Z",
+        "max_tokens": 1,
+        "max_work_units": 1,
+        "scope_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "attempt_ordinal": 0
+      }
+    },
+    {
+      "name": "RetrievalAllocation-extra-authority-rejected",
+      "definition": "RetrievalAllocation",
+      "expected_valid": false,
+      "value": {
+        "assembly_id": "example",
+        "allocation_id": "example",
+        "deadline_at": "2026-11-25T00:00:00Z",
+        "max_tokens": 1,
+        "max_work_units": 1,
+        "scope_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "attempt_ordinal": 0,
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "RetrievalAllocationCreate-shape-valid",
+      "definition": "RetrievalAllocationCreate",
+      "expected_valid": true,
+      "value": {
+        "slot_id": "example",
+        "purpose": "knowledge_search",
+        "max_tokens": 1,
+        "max_work_units": 1
+      }
+    },
+    {
+      "name": "RetrievalAllocationCreate-extra-authority-rejected",
+      "definition": "RetrievalAllocationCreate",
+      "expected_valid": false,
+      "value": {
+        "slot_id": "example",
+        "purpose": "knowledge_search",
+        "max_tokens": 1,
+        "max_work_units": 1,
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "RetrievalAllocationReceipt-shape-valid",
+      "definition": "RetrievalAllocationReceipt",
+      "expected_valid": true,
+      "value": {
+        "allocation": {
+          "assembly_id": "example",
+          "allocation_id": "example",
+          "deadline_at": "2026-11-25T00:00:00Z",
+          "max_tokens": 1,
+          "max_work_units": 1,
+          "scope_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "attempt_ordinal": 0
+        },
+        "state": "reserved",
+        "observed_tokens": 0,
+        "observed_work_units": 0
+      }
+    },
+    {
+      "name": "RetrievalAllocationReceipt-extra-authority-rejected",
+      "definition": "RetrievalAllocationReceipt",
+      "expected_valid": false,
+      "value": {
+        "allocation": {
+          "assembly_id": "example",
+          "allocation_id": "example",
+          "deadline_at": "2026-11-25T00:00:00Z",
+          "max_tokens": 1,
+          "max_work_units": 1,
+          "scope_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "attempt_ordinal": 0
+        },
+        "state": "reserved",
+        "observed_tokens": 0,
+        "observed_work_units": 0,
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "RetrievalAllocationSettlement-shape-valid",
+      "definition": "RetrievalAllocationSettlement",
+      "expected_valid": true,
+      "value": {
+        "allocation_id": "example",
+        "attempt_ordinal": 0,
+        "observed_tokens": 0,
+        "observed_work_units": 0,
+        "result_digest": null,
+        "outcome": "complete"
+      }
+    },
+    {
+      "name": "RetrievalAllocationSettlement-extra-authority-rejected",
+      "definition": "RetrievalAllocationSettlement",
+      "expected_valid": false,
+      "value": {
+        "allocation_id": "example",
+        "attempt_ordinal": 0,
+        "observed_tokens": 0,
+        "observed_work_units": 0,
+        "result_digest": null,
+        "outcome": "complete",
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "RunPauseCommand-shape-valid",
+      "definition": "RunPauseCommand",
+      "expected_valid": true,
+      "value": {
+        "expected_objective_revision": 0,
+        "expected_cancellation_generation": 0,
+        "expected_control_revision": 0
+      }
+    },
+    {
+      "name": "RunPauseCommand-extra-authority-rejected",
+      "definition": "RunPauseCommand",
+      "expected_valid": false,
+      "value": {
+        "expected_objective_revision": 0,
+        "expected_cancellation_generation": 0,
+        "expected_control_revision": 0,
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "RunResumeCommand-shape-valid",
+      "definition": "RunResumeCommand",
+      "expected_valid": true,
+      "value": {
+        "expected_objective_revision": 0,
+        "expected_cancellation_generation": 0,
+        "expected_control_revision": 0,
+        "work_authorization_id": "example"
+      }
+    },
+    {
+      "name": "RunResumeCommand-extra-authority-rejected",
+      "definition": "RunResumeCommand",
+      "expected_valid": false,
+      "value": {
+        "expected_objective_revision": 0,
+        "expected_cancellation_generation": 0,
+        "expected_control_revision": 0,
+        "work_authorization_id": "example",
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "SandboxExecutionProfile-shape-valid",
+      "definition": "SandboxExecutionProfile",
+      "expected_valid": true,
+      "value": {
+        "profile_id": "example",
+        "revision": 1,
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "runtime_class": "example",
+        "runtime_handler_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "kernel_profile_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "cri_profile_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "eligible_node_profile_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "network_profile_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "storage_profile_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "host_privileged": false,
+        "host_namespaces": false,
+        "host_mounts_or_sockets": false,
+        "credential_injection": false,
+        "non_root": true,
+        "drop_all_capabilities": true,
+        "allow_privilege_escalation": false,
+        "termination_observer_profile": "example",
+        "qualification_evidence_ids": []
+      }
+    },
+    {
+      "name": "SandboxExecutionProfile-extra-authority-rejected",
+      "definition": "SandboxExecutionProfile",
+      "expected_valid": false,
+      "value": {
+        "profile_id": "example",
+        "revision": 1,
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "runtime_class": "example",
+        "runtime_handler_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "kernel_profile_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "cri_profile_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "eligible_node_profile_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "network_profile_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "storage_profile_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "host_privileged": false,
+        "host_namespaces": false,
+        "host_mounts_or_sockets": false,
+        "credential_injection": false,
+        "non_root": true,
+        "drop_all_capabilities": true,
+        "allow_privilege_escalation": false,
+        "termination_observer_profile": "example",
+        "qualification_evidence_ids": [],
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "ScorerSelection-shape-valid",
+      "definition": "ScorerSelection",
+      "expected_valid": true,
+      "value": {
+        "configuration_id": "example",
+        "adapter_profile_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "rubric_revision": "example",
+        "evaluation_policy_id": "example"
+      }
+    },
+    {
+      "name": "ScorerSelection-extra-authority-rejected",
+      "definition": "ScorerSelection",
+      "expected_valid": false,
+      "value": {
+        "configuration_id": "example",
+        "adapter_profile_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "rubric_revision": "example",
+        "evaluation_policy_id": "example",
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "ScoringQuestion-shape-valid",
+      "definition": "ScoringQuestion",
+      "expected_valid": true,
+      "value": {
+        "question_id": "example",
+        "kind": "choice",
+        "prompt": "example",
+        "labels": [
+          "example",
+          "example-1"
+        ],
+        "ordered_values": [],
+        "rubric_revision": "example"
+      }
+    },
+    {
+      "name": "ScoringQuestion-extra-authority-rejected",
+      "definition": "ScoringQuestion",
+      "expected_valid": false,
+      "value": {
+        "question_id": "example",
+        "kind": "choice",
+        "prompt": "example",
+        "labels": [
+          "example",
+          "example-1"
+        ],
+        "ordered_values": [],
+        "rubric_revision": "example",
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "SmtpAuthentication-shape-valid",
+      "definition": "SmtpAuthentication",
+      "expected_valid": true,
+      "value": {
+        "kind": "password",
+        "username": "example",
+        "secret_ref": {
+          "namespace_ref": "synthetic-example",
+          "secret_name": "synthetic-example",
+          "key": "synthetic-example",
+          "consumer_id": "synthetic-example"
+        },
+        "mechanism": "PLAIN"
+      }
+    },
+    {
+      "name": "SmtpAuthentication-extra-authority-rejected",
+      "definition": "SmtpAuthentication",
+      "expected_valid": false,
+      "value": {
+        "kind": "password",
+        "username": "example",
+        "secret_ref": {
+          "namespace_ref": "synthetic-example",
+          "secret_name": "synthetic-example",
+          "key": "synthetic-example",
+          "consumer_id": "synthetic-example"
+        },
+        "mechanism": "PLAIN",
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "SmtpConnectionTestReceipt-shape-valid",
+      "definition": "SmtpConnectionTestReceipt",
+      "expected_valid": true,
+      "value": {
+        "operation_id": "example",
+        "connection_id": "example",
+        "configuration_generation": 1,
+        "credential_generation": null,
+        "authorization_generation": 0,
+        "profile_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "result": "verified",
+        "verified_peer_identity": null,
+        "completed_at": "2026-11-25T00:00:00Z",
+        "reason_code": null
+      }
+    },
+    {
+      "name": "SmtpConnectionTestReceipt-extra-authority-rejected",
+      "definition": "SmtpConnectionTestReceipt",
+      "expected_valid": false,
+      "value": {
+        "operation_id": "example",
+        "connection_id": "example",
+        "configuration_generation": 1,
+        "credential_generation": null,
+        "authorization_generation": 0,
+        "profile_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "result": "verified",
+        "verified_peer_identity": null,
+        "completed_at": "2026-11-25T00:00:00Z",
+        "reason_code": null,
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "SmtpSubmissionProfile-shape-valid",
+      "definition": "SmtpSubmissionProfile",
+      "expected_valid": true,
+      "value": {
+        "profile_id": "example",
+        "revision": 1,
+        "host": "smtp.example.com",
+        "port": 465,
+        "tls_mode": "implicit_tls",
+        "minimum_tls": "1.2",
+        "trust_profile_id": "example",
+        "destination_policy_id": "example",
+        "authentication": {
+          "kind": "password",
+          "username": "example",
+          "secret_ref": {
+            "namespace_ref": "synthetic-example",
+            "secret_name": "synthetic-example",
+            "key": "synthetic-example",
+            "consumer_id": "synthetic-example"
+          },
+          "mechanism": "PLAIN"
+        },
+        "header_from": "test@example.com",
+        "display_name": "example",
+        "envelope_from": "test@example.com",
+        "reply_to": null,
+        "recipient_policy_id": "example",
+        "max_message_bytes": 1,
+        "max_recipients": 1,
+        "max_messages_per_minute": 1,
+        "connection_timeout_seconds": 1,
+        "phase_timeout_seconds": 1,
+        "attempt_timeout_seconds": 1,
+        "smtp_utf8": false,
+        "qualification_evidence_ids": []
+      }
+    },
+    {
+      "name": "SmtpSubmissionProfile-extra-authority-rejected",
+      "definition": "SmtpSubmissionProfile",
+      "expected_valid": false,
+      "value": {
+        "profile_id": "example",
+        "revision": 1,
+        "host": "smtp.example.com",
+        "port": 465,
+        "tls_mode": "implicit_tls",
+        "minimum_tls": "1.2",
+        "trust_profile_id": "example",
+        "destination_policy_id": "example",
+        "authentication": {
+          "kind": "password",
+          "username": "example",
+          "secret_ref": {
+            "namespace_ref": "synthetic-example",
+            "secret_name": "synthetic-example",
+            "key": "synthetic-example",
+            "consumer_id": "synthetic-example"
+          },
+          "mechanism": "PLAIN"
+        },
+        "header_from": "test@example.com",
+        "display_name": "example",
+        "envelope_from": "test@example.com",
+        "reply_to": null,
+        "recipient_policy_id": "example",
+        "max_message_bytes": 1,
+        "max_recipients": 1,
+        "max_messages_per_minute": 1,
+        "connection_timeout_seconds": 1,
+        "phase_timeout_seconds": 1,
+        "attempt_timeout_seconds": 1,
+        "smtp_utf8": false,
+        "qualification_evidence_ids": [],
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "SourceExcerptRequest-shape-valid",
+      "definition": "SourceExcerptRequest",
+      "expected_valid": true,
+      "value": {
+        "source_id": "example",
+        "source_revision": "example",
+        "chunk_id": "example",
+        "max_characters": 1,
+        "scope_id": "example",
+        "application_project_id": "example",
+        "retrieval_allocation": {
+          "assembly_id": "example",
+          "allocation_id": "example",
+          "deadline_at": "2026-11-25T00:00:00Z",
+          "max_tokens": 1,
+          "max_work_units": 1,
+          "scope_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "attempt_ordinal": 0
+        }
+      }
+    },
+    {
+      "name": "SourceExcerptRequest-extra-authority-rejected",
+      "definition": "SourceExcerptRequest",
+      "expected_valid": false,
+      "value": {
+        "source_id": "example",
+        "source_revision": "example",
+        "chunk_id": "example",
+        "max_characters": 1,
+        "scope_id": "example",
+        "application_project_id": "example",
+        "retrieval_allocation": {
+          "assembly_id": "example",
+          "allocation_id": "example",
+          "deadline_at": "2026-11-25T00:00:00Z",
+          "max_tokens": 1,
+          "max_work_units": 1,
+          "scope_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "attempt_ordinal": 0
+        },
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "SourceExcerptResult-shape-valid",
+      "definition": "SourceExcerptResult",
+      "expected_valid": true,
+      "value": {
+        "source_id": "example",
+        "source_revision": "example",
+        "chunk_id": "example",
+        "text": "example",
+        "evidence_ref": "example",
+        "classification": "example",
+        "scope_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "truncated": false
+      }
+    },
+    {
+      "name": "SourceExcerptResult-extra-authority-rejected",
+      "definition": "SourceExcerptResult",
+      "expected_valid": false,
+      "value": {
+        "source_id": "example",
+        "source_revision": "example",
+        "chunk_id": "example",
+        "text": "example",
+        "evidence_ref": "example",
+        "classification": "example",
+        "scope_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "truncated": false,
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "StandingEmailAuthorization-shape-valid",
+      "definition": "StandingEmailAuthorization",
+      "expected_valid": true,
+      "value": {
+        "authorization_id": "example",
+        "principal_id": "example",
+        "connection_id": "example",
+        "profile_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "sender_policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "recipient_policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "template_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "classification_ceiling": "example",
+        "max_messages": 1,
+        "max_total_bytes": 0,
+        "expires_at": "2026-11-25T00:00:00Z",
+        "revocation_revision": 0,
+        "tenant_id": "tenant-example",
+        "application_project_id": "project-example",
+        "work_authorization_id": "work-authorization-example",
+        "revision": 1,
+        "state": "active",
+        "connection_revision": 1,
+        "credential_generation": 1,
+        "envelope": {
+          "mail_from": "sender@example.com",
+          "to": [
+            "recipient@example.com"
+          ],
+          "cc": [],
+          "bcc": []
+        },
+        "template_artifact_id": "template-example",
+        "max_message_bytes": 65536,
+        "max_messages_per_window": 1,
+        "rate_window_seconds": 60
+      }
+    },
+    {
+      "name": "StandingEmailAuthorization-extra-authority-rejected",
+      "definition": "StandingEmailAuthorization",
+      "expected_valid": false,
+      "value": {
+        "authorization_id": "example",
+        "principal_id": "example",
+        "connection_id": "example",
+        "profile_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "sender_policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "recipient_policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "template_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "classification_ceiling": "example",
+        "max_messages": 1,
+        "max_total_bytes": 0,
+        "expires_at": "2026-11-25T00:00:00Z",
+        "revocation_revision": 0,
+        "untrusted_extra_authority": "admin",
+        "tenant_id": "tenant-example",
+        "application_project_id": "project-example",
+        "work_authorization_id": "work-authorization-example",
+        "revision": 1,
+        "state": "active",
+        "connection_revision": 1,
+        "credential_generation": 1,
+        "envelope": {
+          "mail_from": "sender@example.com",
+          "to": [
+            "recipient@example.com"
+          ],
+          "cc": [],
+          "bcc": []
+        },
+        "template_artifact_id": "template-example",
+        "max_message_bytes": 65536,
+        "max_messages_per_window": 1,
+        "rate_window_seconds": 60
+      }
+    },
+    {
+      "name": "TypedScoringAnswer-shape-valid",
+      "definition": "TypedScoringAnswer",
+      "expected_valid": true,
+      "value": {
+        "question_id": "example",
+        "probabilities": [
+          {
+            "label": "example",
+            "probability": 0
+          },
+          {
+            "label": "example",
+            "probability": 0
+          }
+        ],
+        "expected_score": null,
+        "selected_label": "example"
+      }
+    },
+    {
+      "name": "TypedScoringAnswer-extra-authority-rejected",
+      "definition": "TypedScoringAnswer",
+      "expected_valid": false,
+      "value": {
+        "question_id": "example",
+        "probabilities": [
+          {
+            "label": "example",
+            "probability": 0
+          },
+          {
+            "label": "example",
+            "probability": 0
+          }
+        ],
+        "expected_score": null,
+        "selected_label": "example",
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "TypedScoringRequest-shape-valid",
+      "definition": "TypedScoringRequest",
+      "expected_valid": true,
+      "value": {
+        "tenant_id": "example",
+        "application_project_id": "example",
+        "request_id": "example",
+        "run_id": "example",
+        "scorer_binding_id": "example",
+        "context_artifact_id": "example",
+        "context_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "questions": [
+          {
+            "question_id": "example",
+            "kind": "choice",
+            "prompt": "example",
+            "labels": [
+              "example",
+              "example-1"
+            ],
+            "ordered_values": [],
+            "rubric_revision": "example"
+          }
+        ],
+        "deadline_at": "2026-11-25T00:00:00Z",
+        "budget_ledger_id": "example",
+        "probability_tolerance": 1e-06
+      }
+    },
+    {
+      "name": "TypedScoringRequest-extra-authority-rejected",
+      "definition": "TypedScoringRequest",
+      "expected_valid": false,
+      "value": {
+        "tenant_id": "example",
+        "application_project_id": "example",
+        "request_id": "example",
+        "run_id": "example",
+        "scorer_binding_id": "example",
+        "context_artifact_id": "example",
+        "context_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "questions": [
+          {
+            "question_id": "example",
+            "kind": "choice",
+            "prompt": "example",
+            "labels": [
+              "example",
+              "example-1"
+            ],
+            "ordered_values": [],
+            "rubric_revision": "example"
+          }
+        ],
+        "deadline_at": "2026-11-25T00:00:00Z",
+        "budget_ledger_id": "example",
+        "probability_tolerance": 1e-06,
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "TypedScoringResult-shape-valid",
+      "definition": "TypedScoringResult",
+      "expected_valid": true,
+      "value": {
+        "request_id": "example",
+        "model_identity": "example",
+        "profile_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "answers": [
+          {
+            "question_id": "example",
+            "probabilities": [
+              {
+                "label": "example",
+                "probability": 0
+              },
+              {
+                "label": "example",
+                "probability": 0
+              }
+            ],
+            "expected_score": null,
+            "selected_label": "example"
+          }
+        ],
+        "outcome": "complete",
+        "usage_receipt_id": "example",
+        "error_code": null
+      }
+    },
+    {
+      "name": "TypedScoringResult-extra-authority-rejected",
+      "definition": "TypedScoringResult",
+      "expected_valid": false,
+      "value": {
+        "request_id": "example",
+        "model_identity": "example",
+        "profile_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "answers": [
+          {
+            "question_id": "example",
+            "probabilities": [
+              {
+                "label": "example",
+                "probability": 0
+              },
+              {
+                "label": "example",
+                "probability": 0
+              }
+            ],
+            "expected_score": null,
+            "selected_label": "example"
+          }
+        ],
+        "outcome": "complete",
+        "usage_receipt_id": "example",
+        "error_code": null,
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "WorkOperation-shape-valid",
+      "definition": "WorkOperation",
+      "expected_valid": true,
+      "value": {
+        "tenant_id": "example",
+        "application_project_id": "example",
+        "operation_id": "example",
+        "kind": "workspace_lifecycle",
+        "target_id": "example",
+        "originating_operation_id": "example",
+        "originating_principal_id": "example",
+        "state": "accepted",
+        "result_artifact_id": null,
+        "reason_code": null,
+        "created_at": "2026-11-25T00:00:00Z",
+        "updated_at": "2026-11-25T00:00:00Z"
+      }
+    },
+    {
+      "name": "WorkOperation-extra-authority-rejected",
+      "definition": "WorkOperation",
+      "expected_valid": false,
+      "value": {
+        "tenant_id": "example",
+        "application_project_id": "example",
+        "operation_id": "example",
+        "kind": "workspace_lifecycle",
+        "target_id": "example",
+        "originating_operation_id": "example",
+        "originating_principal_id": "example",
+        "state": "accepted",
+        "result_artifact_id": null,
+        "reason_code": null,
+        "created_at": "2026-11-25T00:00:00Z",
+        "updated_at": "2026-11-25T00:00:00Z",
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "WorkloadIdentityBinding-shape-valid",
+      "definition": "WorkloadIdentityBinding",
+      "expected_valid": true,
+      "value": {
+        "binding_id": "example",
+        "adapter_profile": {
+          "profile_id": "example",
+          "revision": 1,
+          "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "issuer": "https://service.example.com",
+        "subject": "example",
+        "audience": "example",
+        "purpose": "example",
+        "consumer_id": "example",
+        "environment_id": "example",
+        "configuration_artifact_id": "example",
+        "configuration_schema_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "configuration_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "revocation_validation": "token_review",
+        "qualification_evidence_ids": []
+      }
+    },
+    {
+      "name": "WorkloadIdentityBinding-extra-authority-rejected",
+      "definition": "WorkloadIdentityBinding",
+      "expected_valid": false,
+      "value": {
+        "binding_id": "example",
+        "adapter_profile": {
+          "profile_id": "example",
+          "revision": 1,
+          "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "issuer": "https://service.example.com",
+        "subject": "example",
+        "audience": "example",
+        "purpose": "example",
+        "consumer_id": "example",
+        "environment_id": "example",
+        "configuration_artifact_id": "example",
+        "configuration_schema_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "configuration_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "revocation_validation": "token_review",
+        "qualification_evidence_ids": [],
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "WorkspaceBindingAdoption-shape-valid",
+      "definition": "WorkspaceBindingAdoption",
+      "expected_valid": true,
+      "value": {
+        "expected_objective_revision": 0,
+        "expected_cancellation_generation": 0,
+        "expected_workspace_revision_id": "example",
+        "new_workspace_revision_id": "example",
+        "new_specification_revision_id": null,
+        "environment_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "review_artifact_id": "example",
+        "work_authorization_id": "example"
+      }
+    },
+    {
+      "name": "WorkspaceBindingAdoption-extra-authority-rejected",
+      "definition": "WorkspaceBindingAdoption",
+      "expected_valid": false,
+      "value": {
+        "expected_objective_revision": 0,
+        "expected_cancellation_generation": 0,
+        "expected_workspace_revision_id": "example",
+        "new_workspace_revision_id": "example",
+        "new_specification_revision_id": null,
+        "environment_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "review_artifact_id": "example",
+        "work_authorization_id": "example",
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "WorkspaceCheckpoint-shape-valid",
+      "definition": "WorkspaceCheckpoint",
+      "expected_valid": true,
+      "value": {
+        "tenant_id": "example",
+        "application_project_id": "example",
+        "checkpoint_id": "example",
+        "cloud_workspace_id": "example",
+        "workspace_revision_id": "example",
+        "specification_revision_id": null,
+        "environment_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "release_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "run_id": "example",
+        "task_id": "example",
+        "epoch": 0,
+        "command_cursor": 0,
+        "graph_revision": 0,
+        "budget_ledger_id": "example",
+        "effect_ledger_revision": 0,
+        "manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "quiescence_receipt_id": "example",
+        "created_at": "2026-11-25T00:00:00Z"
+      }
+    },
+    {
+      "name": "WorkspaceCheckpoint-extra-authority-rejected",
+      "definition": "WorkspaceCheckpoint",
+      "expected_valid": false,
+      "value": {
+        "tenant_id": "example",
+        "application_project_id": "example",
+        "checkpoint_id": "example",
+        "cloud_workspace_id": "example",
+        "workspace_revision_id": "example",
+        "specification_revision_id": null,
+        "environment_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "release_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "run_id": "example",
+        "task_id": "example",
+        "epoch": 0,
+        "command_cursor": 0,
+        "graph_revision": 0,
+        "budget_ledger_id": "example",
+        "effect_ledger_revision": 0,
+        "manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "quiescence_receipt_id": "example",
+        "created_at": "2026-11-25T00:00:00Z",
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "WorkspaceCheckpointCreate-shape-valid",
+      "definition": "WorkspaceCheckpointCreate",
+      "expected_valid": true,
+      "value": {
+        "expected_objective_revision": 0,
+        "expected_epoch": 0,
+        "expected_workspace_revision_id": "example",
+        "run_id": "run-example",
+        "expected_execution_binding_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    {
+      "name": "WorkspaceCheckpointCreate-extra-authority-rejected",
+      "definition": "WorkspaceCheckpointCreate",
+      "expected_valid": false,
+      "value": {
+        "expected_objective_revision": 0,
+        "expected_epoch": 0,
+        "expected_workspace_revision_id": "example",
+        "untrusted_extra_authority": "admin",
+        "run_id": "run-example",
+        "expected_execution_binding_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    {
+      "name": "WorkspaceExportReceipt-shape-valid",
+      "definition": "WorkspaceExportReceipt",
+      "expected_valid": true,
+      "value": {
+        "operation_id": "example",
+        "workspace_revision_id": "example",
+        "artifact_id": null,
+        "artifact_digest": null,
+        "state": "accepted"
+      }
+    },
+    {
+      "name": "WorkspaceExportReceipt-extra-authority-rejected",
+      "definition": "WorkspaceExportReceipt",
+      "expected_valid": false,
+      "value": {
+        "operation_id": "example",
+        "workspace_revision_id": "example",
+        "artifact_id": null,
+        "artifact_digest": null,
+        "state": "accepted",
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "WorkspaceExportRequest-shape-valid",
+      "definition": "WorkspaceExportRequest",
+      "expected_valid": true,
+      "value": {
+        "workspace_revision_id": "example",
+        "destination_binding_id": "example",
+        "format": "tar",
+        "expected_membership_revision": 0,
+        "disclosure_approval_id": "example"
+      }
+    },
+    {
+      "name": "WorkspaceExportRequest-extra-authority-rejected",
+      "definition": "WorkspaceExportRequest",
+      "expected_valid": false,
+      "value": {
+        "workspace_revision_id": "example",
+        "destination_binding_id": "example",
+        "format": "tar",
+        "expected_membership_revision": 0,
+        "disclosure_approval_id": "example",
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "WorkspaceLifecycleCommand-shape-valid",
+      "definition": "WorkspaceLifecycleCommand",
+      "expected_valid": true,
+      "value": {
+        "action": "suspend",
+        "expected_head_revision_id": null,
+        "expected_lifecycle_revision": 0,
+        "active_work_disposition": "reject_if_active"
+      }
+    },
+    {
+      "name": "WorkspaceLifecycleCommand-extra-authority-rejected",
+      "definition": "WorkspaceLifecycleCommand",
+      "expected_valid": false,
+      "value": {
+        "action": "suspend",
+        "expected_head_revision_id": null,
+        "expected_lifecycle_revision": 0,
+        "active_work_disposition": "reject_if_active",
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "WorkspaceManifest-shape-valid",
+      "definition": "WorkspaceManifest",
+      "expected_valid": true,
+      "value": {
+        "schema_version": 1,
+        "entries": [],
+        "total_bytes": 0,
+        "path_policy": "nfc-posix-relative-no-links-v1"
+      }
+    },
+    {
+      "name": "WorkspaceManifest-extra-authority-rejected",
+      "definition": "WorkspaceManifest",
+      "expected_valid": false,
+      "value": {
+        "schema_version": 1,
+        "entries": [],
+        "total_bytes": 0,
+        "path_policy": "nfc-posix-relative-no-links-v1",
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "WorkspaceManifestEntry-shape-valid",
+      "definition": "WorkspaceManifestEntry",
+      "expected_valid": true,
+      "value": {
+        "logical_path": "example",
+        "file_id": "example",
+        "artifact_id": "example",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "bytes": 0,
+        "classification": "example",
+        "lineage_id": "example"
+      }
+    },
+    {
+      "name": "WorkspaceManifestEntry-extra-authority-rejected",
+      "definition": "WorkspaceManifestEntry",
+      "expected_valid": false,
+      "value": {
+        "logical_path": "example",
+        "file_id": "example",
+        "artifact_id": "example",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "bytes": 0,
+        "classification": "example",
+        "lineage_id": "example",
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "WorkspaceMemberChange-shape-valid",
+      "definition": "WorkspaceMemberChange",
+      "expected_valid": true,
+      "value": {
+        "principal_id": "example",
+        "role": "viewer",
+        "operation": "grant",
+        "expected_membership_revision": 0
+      }
+    },
+    {
+      "name": "WorkspaceMemberChange-extra-authority-rejected",
+      "definition": "WorkspaceMemberChange",
+      "expected_valid": false,
+      "value": {
+        "principal_id": "example",
+        "role": "viewer",
+        "operation": "grant",
+        "expected_membership_revision": 0,
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "WorkspaceMembership-shape-valid",
+      "definition": "WorkspaceMembership",
+      "expected_valid": true,
+      "value": {
+        "tenant_id": "example",
+        "application_project_id": "example",
+        "cloud_workspace_id": "example",
+        "revision": 0,
+        "members": []
+      }
+    },
+    {
+      "name": "WorkspaceMembership-extra-authority-rejected",
+      "definition": "WorkspaceMembership",
+      "expected_valid": false,
+      "value": {
+        "tenant_id": "example",
+        "application_project_id": "example",
+        "cloud_workspace_id": "example",
+        "revision": 0,
+        "members": [],
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "WorkspaceRestoreRequest-shape-valid",
+      "definition": "WorkspaceRestoreRequest",
+      "expected_valid": true,
+      "value": {
+        "checkpoint_id": "example",
+        "expected_head_revision_id": null,
+        "environment_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "work_authorization_id": "example"
+      }
+    },
+    {
+      "name": "WorkspaceRestoreRequest-extra-authority-rejected",
+      "definition": "WorkspaceRestoreRequest",
+      "expected_valid": false,
+      "value": {
+        "checkpoint_id": "example",
+        "expected_head_revision_id": null,
+        "environment_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "work_authorization_id": "example",
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "WorkspaceStorageAllocation-shape-valid",
+      "definition": "WorkspaceStorageAllocation",
+      "expected_valid": true,
+      "value": {
+        "tenant_id": "example",
+        "application_project_id": "example",
+        "allocation_id": "example",
+        "workspace_id": "example",
+        "task_id": "example",
+        "epoch": 0,
+        "profile_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "pv_uid": null,
+        "pvc_uid": null,
+        "volume_handle_digest": null,
+        "pod_uid": null,
+        "node_uid": null,
+        "attachment_generation": 0,
+        "observed_device_bytes": null,
+        "observed_usable_bytes": null,
+        "observed_inodes": null,
+        "prior_quiescence_receipt_id": null,
+        "state": "reserved"
+      }
+    },
+    {
+      "name": "WorkspaceStorageAllocation-extra-authority-rejected",
+      "definition": "WorkspaceStorageAllocation",
+      "expected_valid": false,
+      "value": {
+        "tenant_id": "example",
+        "application_project_id": "example",
+        "allocation_id": "example",
+        "workspace_id": "example",
+        "task_id": "example",
+        "epoch": 0,
+        "profile_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "pv_uid": null,
+        "pvc_uid": null,
+        "volume_handle_digest": null,
+        "pod_uid": null,
+        "node_uid": null,
+        "attachment_generation": 0,
+        "observed_device_bytes": null,
+        "observed_usable_bytes": null,
+        "observed_inodes": null,
+        "prior_quiescence_receipt_id": null,
+        "state": "reserved",
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "WorkspaceStorageProfile-shape-valid",
+      "definition": "WorkspaceStorageProfile",
+      "expected_valid": true,
+      "value": {
+        "profile_id": "example",
+        "revision": 1,
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "csi_driver": "example",
+        "driver_version": "example",
+        "storage_class_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "filesystem": "ext4",
+        "format_options_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "max_device_bytes": 1048576,
+        "max_usable_bytes": 1048576,
+        "max_inodes": 1,
+        "reserved_bytes": 0,
+        "reserved_inodes": 0,
+        "allow_expansion": false,
+        "single_writer_enforcement": "controller-admission-and-fencing",
+        "database_storage_excluded_from_task_hosts": true,
+        "reclaim_policy": "delete_after_verified_cleanup",
+        "qualification_evidence_ids": []
+      }
+    },
+    {
+      "name": "WorkspaceStorageProfile-extra-authority-rejected",
+      "definition": "WorkspaceStorageProfile",
+      "expected_valid": false,
+      "value": {
+        "profile_id": "example",
+        "revision": 1,
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "csi_driver": "example",
+        "driver_version": "example",
+        "storage_class_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "filesystem": "ext4",
+        "format_options_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "max_device_bytes": 1048576,
+        "max_usable_bytes": 1048576,
+        "max_inodes": 1,
+        "reserved_bytes": 0,
+        "reserved_inodes": 0,
+        "allow_expansion": false,
+        "single_writer_enforcement": "controller-admission-and-fencing",
+        "database_storage_excluded_from_task_hosts": true,
+        "reclaim_policy": "delete_after_verified_cleanup",
+        "qualification_evidence_ids": [],
+        "untrusted_extra_authority": "admin"
+      }
+    },
+    {
+      "name": "truthful-late-context-observation",
+      "definition": "ContextBundle",
+      "expected_valid": true,
+      "value": {
+        "schema_version": 1,
+        "scope_digest": "scope-a",
+        "packs": [],
+        "budget": {
+          "deadline_ms": 3000,
+          "token_limit": 1500
+        },
+        "elapsed_ms": 3001,
+        "outcome": "deadline_exceeded",
+        "limitations": [
+          "Memory unavailable"
+        ],
+        "tokens_used": 0
+      }
+    },
+    {
+      "name": "smtp-wrong-tls-for-port",
+      "definition": "SmtpSubmissionProfile",
+      "expected_valid": false,
+      "value": {
+        "profile_id": "example",
+        "revision": 1,
+        "host": "smtp.example.com",
+        "port": 465,
+        "tls_mode": "starttls_required",
+        "minimum_tls": "1.2",
+        "trust_profile_id": "example",
+        "destination_policy_id": "example",
+        "authentication": {
+          "kind": "password",
+          "username": "example",
+          "secret_ref": {
+            "namespace_ref": "synthetic-example",
+            "secret_name": "synthetic-example",
+            "key": "synthetic-example",
+            "consumer_id": "synthetic-example"
+          },
+          "mechanism": "PLAIN"
+        },
+        "header_from": "test@example.com",
+        "display_name": "example",
+        "envelope_from": "test@example.com",
+        "reply_to": null,
+        "recipient_policy_id": "example",
+        "max_message_bytes": 1,
+        "max_recipients": 1,
+        "max_messages_per_minute": 1,
+        "connection_timeout_seconds": 1,
+        "phase_timeout_seconds": 1,
+        "attempt_timeout_seconds": 1,
+        "smtp_utf8": false,
+        "qualification_evidence_ids": []
+      }
+    },
+    {
+      "name": "smtp-no-plaintext-port",
+      "definition": "SmtpSubmissionProfile",
+      "expected_valid": false,
+      "value": {
+        "profile_id": "example",
+        "revision": 1,
+        "host": "smtp.example.com",
+        "port": 25,
+        "tls_mode": "implicit_tls",
+        "minimum_tls": "1.2",
+        "trust_profile_id": "example",
+        "destination_policy_id": "example",
+        "authentication": {
+          "kind": "password",
+          "username": "example",
+          "secret_ref": {
+            "namespace_ref": "synthetic-example",
+            "secret_name": "synthetic-example",
+            "key": "synthetic-example",
+            "consumer_id": "synthetic-example"
+          },
+          "mechanism": "PLAIN"
+        },
+        "header_from": "test@example.com",
+        "display_name": "example",
+        "envelope_from": "test@example.com",
+        "reply_to": null,
+        "recipient_policy_id": "example",
+        "max_message_bytes": 1,
+        "max_recipients": 1,
+        "max_messages_per_minute": 1,
+        "connection_timeout_seconds": 1,
+        "phase_timeout_seconds": 1,
+        "attempt_timeout_seconds": 1,
+        "smtp_utf8": false,
+        "qualification_evidence_ids": []
+      }
+    },
+    {
+      "name": "builder-no-host-privilege",
+      "definition": "BuildExecutionProfile",
+      "expected_valid": false,
+      "value": {
+        "profile_id": "example",
+        "revision": 1,
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "runtime_class": "example",
+        "runtime_handler_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "node_profile_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "kernel_cri_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "builder_image_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "buildkit_version": "example",
+        "runsc_revision": "example",
+        "executor_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "worker": "oci",
+        "snapshotter": "native",
+        "rootless": false,
+        "no_process_sandbox": false,
+        "host_privileged": true,
+        "host_namespaces_mounts_sockets": false,
+        "credentials": false,
+        "sandbox_uid": 0,
+        "sandbox_local_capabilities": [],
+        "sandbox_local_privilege_escalation": false,
+        "insecure_entitlements": [],
+        "build_network": "none",
+        "max_parallel_vertices": 1,
+        "storage_profile_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "resource_policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "input_policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "export_policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "termination_observer_profile": "example",
+        "qualification_evidence_ids": [],
+        "admission_policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "network_enforcement_profile_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    {
+      "name": "builder-sysadmin-escalation-honesty",
+      "definition": "BuildExecutionProfile",
+      "expected_valid": false,
+      "value": {
+        "profile_id": "example",
+        "revision": 1,
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "runtime_class": "example",
+        "runtime_handler_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "node_profile_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "kernel_cri_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "builder_image_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "buildkit_version": "example",
+        "runsc_revision": "example",
+        "executor_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "worker": "oci",
+        "snapshotter": "native",
+        "rootless": false,
+        "no_process_sandbox": false,
+        "host_privileged": false,
+        "host_namespaces_mounts_sockets": false,
+        "credentials": false,
+        "sandbox_uid": 0,
+        "sandbox_local_capabilities": [
+          "SYS_ADMIN"
+        ],
+        "sandbox_local_privilege_escalation": false,
+        "insecure_entitlements": [],
+        "build_network": "none",
+        "max_parallel_vertices": 1,
+        "storage_profile_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "resource_policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "input_policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "export_policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "termination_observer_profile": "example",
+        "qualification_evidence_ids": [],
+        "admission_policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "network_enforcement_profile_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    {
+      "name": "no-attached-without-real-pod",
+      "definition": "WorkspaceStorageAllocation",
+      "expected_valid": false,
+      "value": {
+        "tenant_id": "example",
+        "application_project_id": "example",
+        "allocation_id": "example",
+        "workspace_id": "example",
+        "task_id": "example",
+        "epoch": 0,
+        "profile_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "pv_uid": null,
+        "pvc_uid": null,
+        "volume_handle_digest": null,
+        "pod_uid": null,
+        "node_uid": null,
+        "attachment_generation": 0,
+        "observed_device_bytes": null,
+        "observed_usable_bytes": null,
+        "observed_inodes": null,
+        "prior_quiescence_receipt_id": null,
+        "state": "attached"
+      }
+    },
+    {
+      "name": "workspace-traversal-rejected",
+      "definition": "WorkspaceManifestEntry",
+      "expected_valid": false,
+      "value": {
+        "logical_path": "../../secret",
+        "file_id": "example",
+        "artifact_id": "example",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "bytes": 0,
+        "classification": "example",
+        "lineage_id": "example"
+      }
+    },
+    {
+      "name": "automation-server-state-forbidden",
+      "definition": "AutomationRevisionCreate",
+      "expected_valid": false,
+      "value": {
+        "automation_id": null,
+        "expected_revision": 0,
+        "settings": {
+          "cloud_workspace_id": "example",
+          "agent_definition_id": "example",
+          "agent_revision": 1,
+          "workspace_revision_id": "example",
+          "specification_revision_id": null,
+          "trigger": {
+            "kind": "calendar",
+            "expression": "0 9 * * 1,2,3,4,5",
+            "timezone": "Etc/UTC",
+            "tzdata_version": "2025b",
+            "dst_policy": "skip-gap-first-fold"
+          },
+          "overlap_policy": "skip",
+          "missed_policy": "skip",
+          "catchup_seconds": 10,
+          "work_authorization_id": "example",
+          "max_occurrences": 1,
+          "max_period_cost_microunits": 0,
+          "expires_at": "2026-11-25T00:00:00Z",
+          "notification_connection_id": null,
+          "notification_policy": "none",
+          "run_template": {
+            "start_request": {
+              "agent_definition_id": "synthetic-example",
+              "agent_revision": 1,
+              "objective": "synthetic-example",
+              "attachment_id": null,
+              "mode": "background",
+              "input_revision_id": "example",
+              "model_bindings": [
+                {
+                  "slot_id": "root",
+                  "role": "root",
+                  "agent_definition_id": "synthetic-example",
+                  "agent_revision": 1,
+                  "parent_slot_id": null,
+                  "selection": null,
+                  "purpose": "general"
+                },
+                {
+                  "slot_id": "reviewer",
+                  "role": "reviewer",
+                  "agent_definition_id": "synthetic-example",
+                  "agent_revision": 1,
+                  "parent_slot_id": null,
+                  "selection": null,
+                  "purpose": "review"
+                },
+                {
+                  "slot_id": "verifier",
+                  "role": "verifier",
+                  "agent_definition_id": "synthetic-example",
+                  "agent_revision": 1,
+                  "parent_slot_id": null,
+                  "selection": null,
+                  "purpose": "verification"
+                }
+              ],
+              "work_kind": "general",
+              "specification_id": null,
+              "specification_digest": null,
+              "environment_revision": "example",
+              "cloud_workspace_id": "example"
+            },
+            "environment_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "resolved_model_binding_digests": [
+              "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "0000000000000000000000000000000000000000000000000000000000000002",
+              "0000000000000000000000000000000000000000000000000000000000000003"
+            ],
+            "template_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "standing_email_authorization_id": null,
+          "standing_email_authorization_revision": null,
+          "starts_at": "2026-11-01T00:00:00Z",
+          "ends_at": "2026-11-25T00:00:00Z",
+          "budget_period_seconds": 86400,
+          "budget_period_anchor_at": "2026-11-01T00:00:00Z",
+          "max_period_actions": 10
+        },
+        "state": "active"
+      }
+    },
+    {
+      "name": "boolean-exact-vocabulary",
+      "definition": "ScoringQuestion",
+      "expected_valid": false,
+      "value": {
+        "question_id": "example",
+        "kind": "boolean",
+        "prompt": "example",
+        "labels": [
+          "yes",
+          "no",
+          "maybe"
+        ],
+        "ordered_values": [],
+        "rubric_revision": "example"
+      }
+    },
+    {
+      "name": "empty-complete-scoring-rejected",
+      "definition": "TypedScoringResult",
+      "expected_valid": false,
+      "value": {
+        "request_id": "example",
+        "model_identity": "example",
+        "profile_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "answers": [],
+        "outcome": "complete",
+        "usage_receipt_id": null,
+        "error_code": null
+      }
+    },
+    {
+      "name": "legacy-project-default-rejected",
+      "definition": "ProjectAgentDefaults",
+      "expected_valid": false,
+      "value": {
+        "tenant_id": "example",
+        "application_project_id": "example",
+        "revision": 1,
+        "purpose_defaults": {
+          "general": null,
+          "code": null,
+          "investigation": null,
+          "decision": null,
+          "troubleshooting": null,
+          "judging": null,
+          "review": null,
+          "verification": null
+        },
+        "model_selection": null
+      }
+    },
+    {
+      "name": "legacy-start-workspace-rejected",
+      "definition": "AgentStartRequest",
+      "expected_valid": false,
+      "value": {
+        "agent_definition_id": "synthetic-example",
+        "agent_revision": 1,
+        "objective": "synthetic-example",
+        "attachment_id": null,
+        "mode": "interactive",
+        "input_revision_id": null,
+        "model_bindings": [
+          {
+            "slot_id": "root",
+            "role": "root",
+            "agent_definition_id": "synthetic-example",
+            "agent_revision": 1,
+            "parent_slot_id": null,
+            "selection": null,
+            "purpose": "general"
+          },
+          {
+            "slot_id": "reviewer",
+            "role": "reviewer",
+            "agent_definition_id": "synthetic-example",
+            "agent_revision": 1,
+            "parent_slot_id": null,
+            "selection": null,
+            "purpose": "review"
+          },
+          {
+            "slot_id": "verifier",
+            "role": "verifier",
+            "agent_definition_id": "synthetic-example",
+            "agent_revision": 1,
+            "parent_slot_id": null,
+            "selection": null,
+            "purpose": "verification"
+          }
+        ],
+        "work_kind": "general",
+        "specification_id": null,
+        "specification_digest": null,
+        "environment_revision": null,
+        "workspace_id": null
+      }
+    },
+    {
+      "name": "admin-smtp-proposal-without-fake-task",
+      "definition": "ActionProposal",
+      "expected_valid": true,
+      "value": {
+        "action_id": "synthetic-example",
+        "binding": {
+          "tenant_id": "example",
+          "application_project_id": "example",
+          "principal_id": "example",
+          "connection_id": "example",
+          "configuration_generation": 1,
+          "credential_generation": null,
+          "authorization_generation": 1,
+          "project_authorization_revision": 1,
+          "identity_lease_id": "example",
+          "test_policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "expires_at": "2026-11-25T00:00:00Z"
+        },
+        "action_template_id": "synthetic-example",
+        "target_scope_id": "synthetic-example",
+        "parameters": {},
+        "proposal_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "precondition_manifest_id": "synthetic-example",
+        "policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "expires_at": "2026-10-17T00:00:00Z",
+        "acceptance_criteria_ids": [],
+        "preview_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "effect_class": "passive_read",
+        "approval_requirement": "human_gated",
+        "permission_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "task_access_lease_id": null,
+        "authority_kind": "connection_test"
+      }
+    },
+    {
+      "name": "native-messages-preparation",
+      "definition": "CanonicalModelRequestPlan",
+      "expected_valid": true,
+      "value": {
+        "body": {
+          "model": "model-example",
+          "stream": true,
+          "messages": [],
+          "max_tokens": 100
+        },
+        "normalization": "json_syntax_only",
+        "protocol": "messages"
+      }
+    },
+    {
+      "name": "provider-metadata-cross-branch-rejected",
+      "definition": "ProviderMetadata",
+      "expected_valid": false,
+      "value": {
+        "kind": "self_hosted",
+        "locality": "example",
+        "budget_owner_ref": "example",
+        "provider_project_ref": "cloud-project"
+      }
+    },
+    {
+      "name": "smtp-integration-profile-satisfiable",
+      "definition": "IntegrationProfile",
+      "value": {
+        "profile_id": "synthetic-example",
+        "binding_id": "synthetic-example",
+        "transport": "smtp",
+        "protocol_revision": "synthetic-example",
+        "auth_profile": "smtp_password",
+        "tool_schema_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "allowed_read_tools": [],
+        "writer_route_id": "smtp-effect",
+        "source_allowlist": [],
+        "max_entitlement_age_seconds": 1,
+        "max_concurrency": 1,
+        "deadline_seconds": 1,
+        "mcp_server_id": null,
+        "tool_definition_ids": [
+          "synthetic-route#read"
+        ],
+        "connection_id": "connection-synthetic-example",
+        "authentication_profile_id": "synthetic-server-service_api_key",
+        "identity_binding": {
+          "identity_id": "identity-example",
+          "generation": 1,
+          "intent_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      },
+      "expected_valid": true
+    },
+    {
+      "name": "smtp-password-ingestion",
+      "definition": "CredentialSubmission",
+      "value": {
+        "expected_generation": 1,
+        "expected_authorization_generation": 1,
+        "expected_credential_generation": null,
+        "scheme": "smtp_password",
+        "secret_value": "SYNTHETIC-NONFUNCTIONAL-FIXTURE",
+        "username": "sender@example.com"
+      },
+      "expected_valid": true
+    },
+    {
+      "name": "smtp-ingestion-requires-username",
+      "definition": "CredentialSubmission",
+      "value": {
+        "expected_generation": 1,
+        "expected_authorization_generation": 1,
+        "expected_credential_generation": null,
+        "scheme": "smtp_password",
+        "secret_value": "SYNTHETIC-NONFUNCTIONAL-FIXTURE"
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "smtp-task-free-action-view",
+      "definition": "ActionView",
+      "value": {
+        "action_id": "synthetic-example",
+        "case_id": null,
+        "approval_id": "synthetic-example",
+        "proposal_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "expected_version": 1,
+        "action_template_id": "synthetic-example",
+        "target_scope_id": "synthetic-example",
+        "parameters": {},
+        "precondition_manifest_id": "synthetic-example",
+        "policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "expires_at": "2026-10-17T00:00:00Z",
+        "acceptance_criteria_ids": [
+          "criterion-example"
+        ],
+        "state": "proposed",
+        "approval_required": false,
+        "preview_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "preview": {
+          "action_template_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "targets": [
+            {
+              "target_id": "synthetic-target",
+              "display_name": "Synthetic test target",
+              "environment": "nonproduction",
+              "expected_state_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "expected_state_summary": "Synthetic target revision matches the recorded baseline."
+            }
+          ],
+          "preconditions": [
+            {
+              "criterion_id": "precondition-example",
+              "description": "Target revision matches.",
+              "definition_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          ],
+          "acceptance_criteria": [
+            {
+              "criterion_id": "criterion-example",
+              "description": "Independent test passes.",
+              "definition_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          ],
+          "intended_effect": "Bounded synthetic diagnostic.",
+          "impact_and_risks": [
+            "Temporary load."
+          ],
+          "rollback_plan": "Stop the registered synthetic job.",
+          "review_binding": null,
+          "diagnostic_experiment": null,
+          "review_artifact_ids": [],
+          "permission_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "outcome": {
+          "effect_id": null,
+          "execution_state": "proposed",
+          "submitted_at": null,
+          "reconciled_at": null,
+          "reconciliation_status": "not_required",
+          "verification_status": "not_run",
+          "checks": [],
+          "result_artifact_ids": [],
+          "cleanup_pending": false
+        },
+        "effect_class": "passive_read",
+        "approval_requirement": "human_gated",
+        "permission_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "task_access_lease_id": null,
+        "authority_kind": "connection_test",
+        "run_id": null,
+        "connection_test_binding": {
+          "tenant_id": "example",
+          "application_project_id": "example",
+          "principal_id": "example",
+          "connection_id": "example",
+          "configuration_generation": 1,
+          "credential_generation": null,
+          "authorization_generation": 1,
+          "project_authorization_revision": 1,
+          "identity_lease_id": "example",
+          "test_policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "expires_at": "2026-11-25T00:00:00Z"
+        }
+      },
+      "expected_valid": true
+    }
+  ],
+  "semantic_test_plans": [
+    {
+      "id": "allocation-shared-token-overrun",
+      "owner": "CONTEXT-ASSEMBLY-ADMISSION",
+      "given": {
+        "parent_tokens": 3000,
+        "allocations": [
+          2000,
+          1500
+        ]
+      },
+      "expected": "deny aggregate allocation before retrieval",
+      "acceptance_ids": [
+        "CLOSURE-03",
+        "CLOSURE-04"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "allocation-late-retry",
+      "owner": "CONTEXT-ASSEMBLY-ADMISSION",
+      "given": {
+        "deadline_ms": 3000,
+        "retry_started_ms": 3001
+      },
+      "expected": "deadline_exceeded; no new allowance or evidence",
+      "acceptance_ids": [
+        "CLOSURE-03",
+        "CLOSURE-04"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "allocation-cross-project",
+      "owner": "CONTEXT-ASSEMBLY-ADMISSION",
+      "given": {
+        "admitted_project": "project-a",
+        "request_project": "project-b"
+      },
+      "expected": "deny before lookup; no existence leakage",
+      "acceptance_ids": [
+        "CLOSURE-03",
+        "CLOSURE-04"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "typed-sum-invalid",
+      "owner": "TYPED-SCORING",
+      "given": {
+        "probabilities": [
+          0.8,
+          0.8
+        ],
+        "tolerance": 1e-06
+      },
+      "expected": "invalid_output; retain actual usage",
+      "acceptance_ids": [
+        "AIQ-03",
+        "AIQ-04"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "typed-score-formula",
+      "owner": "TYPED-SCORING",
+      "given": {
+        "values": [
+          0,
+          10
+        ],
+        "probabilities": [
+          0.25,
+          0.75
+        ],
+        "returned_expected_score": 9
+      },
+      "expected": "invalid_output; correct expected score7.5",
+      "acceptance_ids": [
+        "AIQ-03",
+        "AIQ-04"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "profile-empty-evidence",
+      "owner": "PROFILE-QUALIFICATION",
+      "given": {
+        "schema_valid": true,
+        "qualification_evidence_ids": []
+      },
+      "expected": "deny activation; design validity is not qualification",
+      "acceptance_ids": [
+        "PORTABLE-03",
+        "NBUILD-01",
+        "NBUILD-05"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "storage-reserve-exceeds-usable",
+      "owner": "PROFILE-QUALIFICATION",
+      "given": {
+        "device_bytes": 10737418240,
+        "usable_bytes": 9663676416,
+        "reserved_bytes": 10737418240
+      },
+      "expected": "deny profile",
+      "acceptance_ids": [
+        "PORTABLE-03",
+        "NBUILD-01",
+        "NBUILD-05"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "schedule-default-drift",
+      "owner": "AUTOMATION-ADMISSION",
+      "given": {
+        "active_template_model": "model-a",
+        "new_project_default": "model-b"
+      },
+      "expected": "active template remains model-a; revoke model-a denies rather than switches",
+      "acceptance_ids": [
+        "AUTO-02",
+        "AUTO-05"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "smtp-partial-rcpt",
+      "owner": "SMTP-SUBMISSION",
+      "given": {
+        "recipient_replies": [
+          250,
+          550
+        ],
+        "data_bytes_sent": 0
+      },
+      "expected": "RSET/close; rejected_before_acceptance; never partial delivery",
+      "acceptance_ids": [
+        "SMTP-05",
+        "SMTP-06",
+        "SMTP-07"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "smtp-after-data-crash",
+      "owner": "SMTP-SUBMISSION",
+      "given": {
+        "submission_started": true,
+        "final_reply_observed": false
+      },
+      "expected": "outcome_unknown; automatic retry forbidden",
+      "acceptance_ids": [
+        "SMTP-05",
+        "SMTP-06",
+        "SMTP-07"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "receipt-authority-revoked",
+      "owner": "API-IDEMPOTENCY",
+      "given": {
+        "originating_permission_current": false,
+        "same_principal": true
+      },
+      "expected": "deny protected status receipt; no empty-permission bypass",
+      "acceptance_ids": [
+        "WSL-03"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "adoption-create-without-steer",
+      "owner": "RUN-USER-CONTROL",
+      "given": {
+        "project.runs.create": true,
+        "project.runs.steer": false
+      },
+      "expected": "deny before command admission",
+      "acceptance_ids": [
+        "WSL-06",
+        "WSL-08"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "allocation-concurrent-reservations",
+      "owner": "CONTEXT-ASSEMBLY-ADMISSION",
+      "given": {
+        "remaining_tokens": 2000,
+        "concurrent_reservations": [
+          1500,
+          1500
+        ]
+      },
+      "expected": "At most one reserve commits; second denied under parent lock; authoritative API ledger never exceeds cap.",
+      "acceptance_ids": [
+        "CLOSURE-03",
+        "CLOSURE-04"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "allocation-work-exhaustion",
+      "owner": "CONTEXT-ASSEMBLY-ADMISSION",
+      "given": {
+        "remaining_work": 0,
+        "requested_work": 1
+      },
+      "expected": "Deny before retrieval; no retry reset.",
+      "acceptance_ids": [
+        "CLOSURE-03",
+        "CLOSURE-04"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "allocation-revoked-after-reserve",
+      "owner": "CONTEXT-ASSEMBLY-ADMISSION",
+      "given": {
+        "reserved": true,
+        "current_authorization": false
+      },
+      "expected": "Deny dispatch/evidence; API receipt revoked; preserve observed work.",
+      "acceptance_ids": [
+        "CLOSURE-03",
+        "CLOSURE-04"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "allocation-canceled-after-dispatch",
+      "owner": "CONTEXT-ASSEMBLY-ADMISSION",
+      "given": {
+        "canceled": true,
+        "late_result": "available"
+      },
+      "expected": "Exclude evidence; settle actual usage without renewing original deadline.",
+      "acceptance_ids": [
+        "CLOSURE-03",
+        "CLOSURE-04"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "scorer-duplicate-id-label",
+      "owner": "TYPED-SCORING",
+      "given": {
+        "question_ids": [
+          "q1",
+          "q1"
+        ],
+        "labels": [
+          "yes",
+          "yes"
+        ]
+      },
+      "expected": "invalid_output; exact request/response bijection required.",
+      "acceptance_ids": [
+        "AIQ-03",
+        "AIQ-04"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "scorer-wrong-model-profile",
+      "owner": "TYPED-SCORING",
+      "given": {
+        "admitted_profile": "a",
+        "actual_profile": "b"
+      },
+      "expected": "Deny result use; record mismatch and actual/unknown usage in original receipt.",
+      "acceptance_ids": [
+        "AIQ-03",
+        "AIQ-04"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "scorer-values-length-order",
+      "owner": "TYPED-SCORING",
+      "given": {
+        "labels": [
+          "a",
+          "b",
+          "c"
+        ],
+        "ordered_values": [
+          10,
+          0
+        ]
+      },
+      "expected": "Reject before dispatch: equal cardinality and strictly increasing finite values required.",
+      "acceptance_ids": [
+        "AIQ-03",
+        "AIQ-04"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "scorer-usage-unknown",
+      "owner": "TYPED-SCORING",
+      "given": {
+        "dispatched": true,
+        "response_lost": true
+      },
+      "expected": "Existing ModelReceipt unknown; held reservation; duplicate cannot redispatch.",
+      "acceptance_ids": [
+        "AIQ-03",
+        "AIQ-04"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "profile-digest-revoked",
+      "owner": "PROFILE-QUALIFICATION",
+      "given": {
+        "selected_digest": "a",
+        "current_allowed_digest": "b"
+      },
+      "expected": "Reject dispatch before inputs; no mutable-head fallback.",
+      "acceptance_ids": [
+        "PORTABLE-03",
+        "NBUILD-01",
+        "NBUILD-05"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "workload-adapter-mismatch",
+      "owner": "PROFILE-QUALIFICATION",
+      "given": {
+        "binding_adapter": "nebius-wif",
+        "service_profile": "other"
+      },
+      "expected": "Registry rejects adapter/schema/purpose/kind mismatch; generic schema acceptance is not binding authority.",
+      "acceptance_ids": [
+        "PORTABLE-03",
+        "NBUILD-01",
+        "NBUILD-05"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "smtp-secret-promotion-mismatch",
+      "owner": "SMTP-SUBMISSION",
+      "given": {
+        "nested_secret_ref": "a",
+        "promoted_secret_ref": "b"
+      },
+      "expected": "Reject activation/dispatch at connection owner; exactly one promoted credential pointer.",
+      "acceptance_ids": [
+        "SMTP-05",
+        "SMTP-06",
+        "SMTP-07"
+      ],
+      "status": "not-run"
+    }
+  ],
+  "http_fixtures": [
+    {
+      "name": "smtp-test-approval-task-free-response",
+      "path": "/v1/approvals/{id}/approve",
+      "method": "post",
+      "status": "200",
+      "media_type": "application/json",
+      "expected_valid": true,
+      "value": {
+        "action_id": "synthetic-example",
+        "case_id": null,
+        "approval_id": "synthetic-example",
+        "proposal_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "expected_version": 1,
+        "action_template_id": "synthetic-example",
+        "target_scope_id": "synthetic-example",
+        "parameters": {},
+        "precondition_manifest_id": "synthetic-example",
+        "policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "expires_at": "2026-10-17T00:00:00Z",
+        "acceptance_criteria_ids": [
+          "criterion-example"
+        ],
+        "state": "proposed",
+        "approval_required": false,
+        "preview_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "preview": {
+          "action_template_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "targets": [
+            {
+              "target_id": "synthetic-target",
+              "display_name": "Synthetic test target",
+              "environment": "nonproduction",
+              "expected_state_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "expected_state_summary": "Synthetic target revision matches the recorded baseline."
+            }
+          ],
+          "preconditions": [
+            {
+              "criterion_id": "precondition-example",
+              "description": "Target revision matches.",
+              "definition_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          ],
+          "acceptance_criteria": [
+            {
+              "criterion_id": "criterion-example",
+              "description": "Independent test passes.",
+              "definition_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          ],
+          "intended_effect": "Bounded synthetic diagnostic.",
+          "impact_and_risks": [
+            "Temporary load."
+          ],
+          "rollback_plan": "Stop the registered synthetic job.",
+          "review_binding": null,
+          "diagnostic_experiment": null,
+          "review_artifact_ids": [],
+          "permission_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "outcome": {
+          "effect_id": null,
+          "execution_state": "proposed",
+          "submitted_at": null,
+          "reconciled_at": null,
+          "reconciliation_status": "not_required",
+          "verification_status": "not_run",
+          "checks": [],
+          "result_artifact_ids": [],
+          "cleanup_pending": false
+        },
+        "effect_class": "passive_read",
+        "approval_requirement": "human_gated",
+        "permission_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "task_access_lease_id": null,
+        "authority_kind": "connection_test",
+        "run_id": null,
+        "connection_test_binding": {
+          "tenant_id": "example",
+          "application_project_id": "example",
+          "principal_id": "example",
+          "connection_id": "example",
+          "configuration_generation": 1,
+          "credential_generation": null,
+          "authorization_generation": 1,
+          "project_authorization_revision": 1,
+          "identity_lease_id": "example",
+          "test_policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "expires_at": "2026-11-25T00:00:00Z"
+        }
+      }
+    }
+  ]
+}

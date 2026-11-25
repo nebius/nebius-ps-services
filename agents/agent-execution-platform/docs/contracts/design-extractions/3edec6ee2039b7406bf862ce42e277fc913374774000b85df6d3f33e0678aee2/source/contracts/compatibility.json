@@ -1,0 +1,701 @@
+{
+  "schema_version": 1,
+  "evidence_status": "unqualified-target",
+  "required_release_pins": [
+    "application images/wheels/source commit",
+    "frontend lockfile and API client digest",
+    "OpenAI Agents SDK v0.24.0 researched baseline; OpenAI Python >=3.0.0,<4, Pydantic >=2.12.2,<3 and MCP >=1.19.0,<3 dependency requirements. Freeze exact resolved closure, Model wrapper, sandbox backend/capabilities and both coordinator/workspace image digests.",
+    "Temporal server, Python SDK, admin tools, chart and persistence/visibility schema",
+    "PostgreSQL engine, pgvector extension, CNPG operator/chart, Barman plugin/certificate dependency",
+    "PgBouncer/psycopg/libpq and pooling settings",
+    "Redis server, Sentinel, chart and client",
+    "Helm/Helmfile/deployment runner",
+    "model routes and provider revisions",
+    "prompts, roles, skill bundle and mandatory reference closure",
+    "MCP transport/protocol/tool schemas and credential profile",
+    "policy, ACL resolver, parser/chunker/extractor/embedding/index generations",
+    "payload codecs and retained decrypt keys",
+    "evaluation datasets, graders and thresholds",
+    "ModelProfile.wire_contract_id -> signed ModelWireContract -> exact request/event schema artifacts and SHA-256 digests matching runtime/provider",
+    "OpenTelemetry SDKs/instrumentation/Collector components and semantic conventions",
+    "Observability native metric mappings, Grafana plugins/APIs/dashboards/alert rules and source policy digests",
+    "Conditional HA bundle: VictoriaMetrics, Loki/chart/rollout controller, Tempo, Kafka/Strimzi, Grafana and separate CNPG metadata database",
+    "Packaging catalog digest, every custom image family build input enumerated by packaging.json, chart locks and full transitive artifact closure",
+    "Protected signing public-key fingerprints supplied independently; detached verification tool/bundle formats",
+    "Linux amd64 native runtime/security evidence and exact OCI index/manifest/child identities",
+    "Temporal upstream Go module/source and registered ClaimMapper/Authorizer RPC policy digest",
+    "Deployment catalog and compiled plan schema digests; exact chart adapter mappings and all rendered/operator-injected image digests",
+    "ReleaseUpgradeEdge predecessor digests, data transitions, ordered operations and qualified retained-build/rollback evidence",
+    "RegistryBundle v2 definitions, admitted compiled role catalog (platform templates plus enabled subsystem records), exact skill file/schema/model-metadata digests, approved adapter/auth/protocol combination and GitHub/GitLab publisher conformance evidence",
+    "TaskContextPolicy, compiler/serializer, signed instruction/tool closure, complete lineage schema and model/tokenizer accounting profile",
+    "Human permission catalog digest, identity schemas, maintained OIDC/Argon2id/TOTP libraries and qualified provider/session/recovery composition.",
+    "task permission policy/catalog/operation constraints, gVisor RuntimeClass/kernel/runtime/executor/network/admission tuple and qualified IAM executor/removal profile",
+    "Nebius Python SDK v0.6.7 researched baseline; freeze actual wheel/dependency closure, generated IAM API, issuer/JWKS verification mode, source token and endpoint profiles, native VM adapter and consumer template; independent preview/support and target qualification.",
+    "Resource safety profile digest, strict resource wire contracts, Kubernetes/kernel/cgroup-v2/CRI/CSI/node image, effective reservations and observer identity/semantics; measured burst, checkpoint/stop and N-1/rollout envelope. No generic 100 MiB headroom or current-capacity guarantee.",
+    "Native Git/SSH/provider/OCI/Helm adapter, BuildKit/Helm/runtime/kernel/toolchain and hosted publication skill dependency digests; no credential material.",
+    "Web UI React/TypeScript/Vite/Router/Query/Tailwind/Base UI and shadcn source revisions, Node/package manager, browser matrix, generated API client and runtime event validator digests; no floating latest."
+  ],
+  "hosted_drift": "Retain endpoint/catalog/schema evidence and fail closed on unqualified semantic drift; hosted vendor code cannot be pinned locally.",
+  "gates": [
+    {
+      "id": "Q-AGENT-RUNTIME",
+      "owner": "runner",
+      "passing_evidence": "Exact Agents SDK/OpenAI Python/Pydantic/MCP/adapter/serializer/image closure and OpenAI/Token Factory deployment: canonical prepared plan vs actual request binding, whole-response/batch validation, finite SDK loop and shared budgets, lease/workspace separation, same-epoch interruptions, checkpoint reconstruction and one-shot sandbox containment. Qualify _exec_internal backend seam and function apply_patch facade through upgrade regressions. No handwritten loop, mandatory challenger or automatic fallback.",
+      "acceptance_ids": [
+        "A-01",
+        "X-05",
+        "X-34",
+        "X-35",
+        "AR-01",
+        "AR-02",
+        "AR-03",
+        "AR-04",
+        "AR-05",
+        "AR-06",
+        "AR-07",
+        "AR-08",
+        "AR-09",
+        "AR-10"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "Q-WORKFLOW",
+      "owner": "workers",
+      "passing_evidence": "Pinned routing/replay/effects/finite drainage and retained-build compatibility. Independent command bindings and pre-task service-model dispatch, owner isolation, cancellation and conservative case/job accounting pass. Explicit reopen proves atomic successor admission, duplicate/start recovery, unchanged aggregate accounting and old-generation authority/delivery fencing.",
+      "acceptance_ids": [
+        "T-18",
+        "T-19",
+        "X-06",
+        "X-26",
+        "X-27",
+        "X-28",
+        "X-30",
+        "X-31",
+        "X-33",
+        "X-39"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "Q-KNOWLEDGE",
+      "owner": "knowledge",
+      "passing_evidence": "SQL graph semantics, ACLs, vector recall, memory lineage/deletion and representative quality. Memory recorded-cut correction and current-denial semantics pass.",
+      "acceptance_ids": [
+        "X-07",
+        "X-08",
+        "X-29"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "Q-HA",
+      "owner": "app-db",
+      "passing_evidence": "CNPG/PG/pgvector/storage/backup compatibility and declared synchronous RPO/RTO",
+      "acceptance_ids": [
+        "G-18",
+        "G-24",
+        "P-18",
+        "P-20",
+        "P-21"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "Q-CACHE",
+      "owner": "redis",
+      "passing_evidence": "Exact Redis/chart/client Sentinel conformance and baseline isolation, correctness, outage and bypass checks are mandatory. R-P1/R-P2 measured benefit applies only to selected enabled cache classes under the declared workload, including the combined configuration. If all relevant classes are disabled, record the exact profile exclusion and retain failed/unqualified measurements without marking them passed; an otherwise qualified uncached profile does not require positive cache benefit.",
+      "acceptance_ids": [
+        "R-P1",
+        "R-01"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "Q-INTEGRATION",
+      "owner": "mcp",
+      "passing_evidence": "Every provider auth/tool/profile/source entitlement and drift path",
+      "acceptance_ids": [
+        "M-01",
+        "M-08"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "Q-RELEASE",
+      "owner": "lifecycle-jobs",
+      "passing_evidence": "Signed artifacts/config, licenses, install/upgrade/restore and key custody Provider-neutral public image/chart/evidence distribution, native amd64, protected-key verification, immutable completion and retained dependency closure pass. Whole-system plan, operator reuse, migration interruption, retained workers, degraded telemetry, eligible rollback and uninstall preservation pass P-41–P-48.",
+      "acceptance_ids": [
+        "P-01",
+        "P-09",
+        "P-10",
+        "P-13",
+        "P-17",
+        "P-20",
+        "P-23",
+        "P-24",
+        "X-09",
+        "P-29",
+        "P-30",
+        "P-31",
+        "P-32",
+        "P-33",
+        "P-34",
+        "P-35",
+        "P-36",
+        "P-37",
+        "P-39",
+        "P-40",
+        "P-41",
+        "P-42",
+        "P-43",
+        "P-44",
+        "P-45",
+        "P-46",
+        "P-47",
+        "P-48",
+        "X-36",
+        "X-37",
+        "X-38"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "Q-QUALITY",
+      "owner": "runner",
+      "passing_evidence": "Investigation and code repair quality separately; deterministic safety, false completion, cost per accepted case",
+      "acceptance_ids": [
+        "A-22",
+        "X-10"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "Q-API",
+      "owner": "api",
+      "passing_evidence": "Pinned FastAPI/Pydantic/ASGI/browser/ingress/IdP composition passes exported-contract, caller isolation, real Slack, idempotency, SSE reset, memory receipt, resource/download and overload tests. Document fixtures alone do not qualify the API.",
+      "acceptance_ids": [
+        "X-13",
+        "X-14",
+        "X-15",
+        "X-16",
+        "X-17",
+        "X-18",
+        "X-19",
+        "X-20",
+        "X-32"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "Q-OBSERVABILITY",
+      "owner": "observability",
+      "passing_evidence": "Independent ingest/query/provisioning compatibility, component instrumentation, privacy, bounded loss, remote-default lifecycle and selected optional HA bundle under declared workload. Missing query mapping is not qualified by OTLP ingest success. Confirm final Grafana/plugin/authentication custody: no reusable credentials, including reversible ciphertext, in metadata PostgreSQL or its backups. A noncompliant self-hosted or managed profile remains disabled and unqualified; Secret delivery alone is not proof. Apply every gate in the selected registered provider profile. Nebius requires independent least-privilege, query subset, scan/cost, trace-retention and production-support evidence; vendor preview or static conformance is not qualification.",
+      "acceptance_ids": [
+        "OBS-01",
+        "OBS-02",
+        "OBS-03",
+        "OBS-04",
+        "OBS-05",
+        "OBS-06",
+        "OBS-07",
+        "OBS-08",
+        "OBS-09",
+        "OBS-10",
+        "OBS-11",
+        "OBS-12",
+        "OBS-13",
+        "OBS-14",
+        "OBS-15",
+        "OBS-16"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "Q-TEMPORAL-AUTH",
+      "owner": "temporal",
+      "passing_evidence": "Selected upstream server assembly/chart/tooling passes exact certificate-to-role and full RPC/namespace matrix including internal traffic and new/unknown RPC denial. Coarse JWT writer roles do not qualify.",
+      "acceptance_ids": [
+        "P-38"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "Q-CAPABILITIES",
+      "owner": "controller",
+      "passing_evidence": "Exact owned runtime, signed instruction compiler and official MCP client with selected MCP 2026-07-28 profile pass complete auth-scoped discovery, gateway authority, both Git publishers, activation, drift and revocation/rollback tests. Skills over MCP stays disabled until separately qualified; no App Server prerequisite.",
+      "acceptance_ids": [
+        "CAP-01",
+        "CAP-02",
+        "CAP-03",
+        "CAP-04",
+        "CAP-05",
+        "CAP-06",
+        "CAP-07",
+        "CAP-08",
+        "CAP-09",
+        "CAP-10",
+        "CAP-11",
+        "CAP-12",
+        "CAP-13",
+        "CAP-14",
+        "CAP-15",
+        "CAP-16",
+        "CAP-17",
+        "CAP-18",
+        "X-36",
+        "X-37"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "Q-PUBLIC-WEB",
+      "owner": "mcp",
+      "passing_evidence": "Qualify exact hosted endpoint/client/protocol/service key, schemas and metadata, disclosure/retention/session behavior, actual tool limits, original evidence and conservative billing. Only selected capabilities may activate; failed/not-run evidence disables that capability. No hosted runtime is pinned by a source repository version.",
+      "acceptance_ids": [
+        "PW-01",
+        "PW-02",
+        "PW-03",
+        "PW-04",
+        "PW-05",
+        "PW-06",
+        "PW-07",
+        "PW-08",
+        "PW-09",
+        "PW-15",
+        "PW-16"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "Q-PUBLIC-WEB-RESEARCH",
+      "owner": "mcp",
+      "passing_evidence": "Requires qualified original-source retrieval, exact active_read action/effect controls, applicable worst-case Research pricing, actual completion semantics and truthful inability to cancel/retry unknown remote work. Only selected capabilities may activate; failed/not-run evidence disables that capability. No hosted runtime is pinned by a source repository version.",
+      "acceptance_ids": [
+        "PW-01",
+        "PW-02",
+        "PW-03",
+        "PW-04",
+        "PW-10",
+        "PW-11",
+        "PW-12",
+        "PW-13",
+        "PW-14",
+        "PW-15",
+        "PW-16"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "Q-ADMIN-CONNECTIONS",
+      "owner": "api",
+      "passing_evidence": "Exact UI/API/gateway/Secret/PG implementation, qualified provider authentication profiles and resource/account proof, complete inventory, durable availability/recovery, staged credentials and quiescent renewal, private review and governed MCP effects pass ADM scenarios. Baseline controlled failure trials do not imply live provider readiness; enable each provider only with retained exact-profile evidence.",
+      "acceptance_ids": [
+        "ADM-01",
+        "ADM-02",
+        "ADM-03",
+        "ADM-04",
+        "ADM-05",
+        "ADM-06",
+        "ADM-07",
+        "ADM-08",
+        "ADM-09",
+        "ADM-10",
+        "ADM-11",
+        "ADM-12",
+        "ADM-13",
+        "ADM-14",
+        "ADM-15",
+        "ADM-16",
+        "ADM-17",
+        "ADM-18",
+        "ADM-19",
+        "ADM-20",
+        "ADM-21",
+        "ADM-22",
+        "ADM-23",
+        "ADM-24",
+        "ADM-25",
+        "ADM-26",
+        "ADM-27"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "Q-MEMORY",
+      "owner": "memory",
+      "passing_evidence": "M-19 through M-25 pass on exact candidate: ownership, independent model bindings, read/write MCP isolation, current cross-domain denial, bounded retrieval and restore barriers. Candidate model names are not performance evidence. Selected dependencies must permit intended commercial use without mandatory software license fees; exact versions, transitive dependencies and required notices are part of release evidence.",
+      "acceptance_ids": [
+        "M-19",
+        "M-20",
+        "M-21",
+        "M-22",
+        "M-23",
+        "M-24",
+        "M-25"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "Q-CONTEXT",
+      "owner": "runner",
+      "passing_evidence": "All CTX-01 through CTX-11 on exact compiler/runtime/client/model/tokenizer/serializer/MCP/skill/schema composition. Mandatory lifecycle stages, complete producing-input lineage and coherent reasoning/tool groups fail closed. Paired quality and actual cost evidence required; optional hook exclusions do not exist. Prefix caching must additionally pass PC-06-PC-08 and Q-PROMPT-CACHE without weakening lineage, trust or full-window bounds.",
+      "acceptance_ids": [
+        "CTX-01",
+        "CTX-02",
+        "CTX-03",
+        "CTX-04",
+        "CTX-05",
+        "CTX-06",
+        "CTX-07",
+        "CTX-08",
+        "CTX-09",
+        "CTX-10",
+        "CTX-11"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "Q-HUMAN-ACCESS",
+      "owner": "api",
+      "passing_evidence": "All IAM-01 through IAM-26 on real pinned provider/API/database/browser/workflow/recovery composition, including separate project model and credential authority. Static fixtures do not prove identity, authorization, concurrency or federation.",
+      "acceptance_ids": [
+        "IAM-01",
+        "IAM-02",
+        "IAM-03",
+        "IAM-04",
+        "IAM-05",
+        "IAM-06",
+        "IAM-07",
+        "IAM-08",
+        "IAM-09",
+        "IAM-10",
+        "IAM-11",
+        "IAM-12",
+        "IAM-13",
+        "IAM-14",
+        "IAM-15",
+        "IAM-16",
+        "IAM-17",
+        "IAM-18",
+        "IAM-19",
+        "IAM-20",
+        "TEN-01",
+        "TEN-02",
+        "OIDC-01",
+        "OIDC-02",
+        "OIDC-03",
+        "OIDC-04",
+        "OIDC-05",
+        "IAM-21",
+        "IAM-22",
+        "IAM-23",
+        "IAM-24",
+        "IAM-25",
+        "IAM-26"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "Q-TASK-ACCESS",
+      "owner": "effects",
+      "passing_evidence": "Exact task authorization, qualified Nebius provisioning/removal and Kubernetes RBAC, revocation/recovery, shared-cluster sandbox/network/storage qualification; all TP cases independently observed. Automatic provisioning remains disabled without its qualified profile.",
+      "acceptance_ids": [
+        "TP-01",
+        "TP-02",
+        "TP-03",
+        "TP-04",
+        "TP-05",
+        "TP-06",
+        "TP-07",
+        "TP-08",
+        "TP-09",
+        "TP-10",
+        "TP-11",
+        "TP-12",
+        "TP-13",
+        "TP-14",
+        "TP-15",
+        "TP-16"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "Q-PROJECT-ISOLATION",
+      "owner": "platform",
+      "passing_evidence": "Exact pinned release passes all referenced tenant/project isolation, namespace provisioning, observation history, denial recovery and aggregate budget scenarios with retained independent evidence.",
+      "acceptance_ids": [
+        "TEN-01",
+        "TEN-02",
+        "TEN-03",
+        "TEN-04",
+        "TEN-05",
+        "TEN-06",
+        "TEN-07",
+        "TEN-08",
+        "HIST-01",
+        "HIST-02",
+        "HIST-03",
+        "TEN-09"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "Q-WORKLOAD-IDENTITY",
+      "owner": "platform",
+      "passing_evidence": "All WI scenarios pass for the exact enabled identity/destination profiles; disabled optional variants have explicit refusal/applicability evidence, never fabricated runtime passes. Bind SDK, trust/grants, template, configuration and production support.",
+      "acceptance_ids": [
+        "WI-01",
+        "WI-02",
+        "WI-03",
+        "WI-04",
+        "WI-05",
+        "WI-06",
+        "WI-07",
+        "WI-08",
+        "WI-09",
+        "WI-10"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "Q-RESOURCE-SAFETY",
+      "owner": "controller",
+      "passing_evidence": "Exact release/profile and platform pass RM-01–RM-12: enforced resource envelopes and node OS reserves, dedicated runtime and descendant containment, concurrent durable admission, trusted fresh sensors, measured byte/latency margins, storage/PID bounds, preserved context, uncertain effects and authorized recovery. Static schemas and quotas do not qualify runtime safety.",
+      "acceptance_ids": [
+        "RM-01",
+        "RM-02",
+        "RM-03",
+        "RM-04",
+        "RM-05",
+        "RM-06",
+        "RM-07",
+        "RM-08",
+        "RM-09",
+        "RM-10",
+        "RM-11",
+        "RM-12"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "Q-DISTRIBUTED",
+      "owner": "runner",
+      "passing_evidence": "Exact deployed candidate passes every linked scenario; synthetic static checks establish no live capacity, isolation or provider compatibility.",
+      "acceptance_ids": [
+        "DW-01",
+        "DW-02",
+        "DW-03",
+        "DW-04",
+        "DW-05",
+        "DW-06"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "Q-HOSTED-EXTENSIONS",
+      "owner": "runner",
+      "passing_evidence": "Exact deployed candidate passes every linked scenario; synthetic static checks establish no live capacity, isolation or provider compatibility.",
+      "acceptance_ids": [
+        "EX-01",
+        "EX-02",
+        "EX-03",
+        "EX-04",
+        "EX-05"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "Q-AEP-PLATFORM",
+      "owner": "runner",
+      "passing_evidence": "Exact candidate bound to the selected current contract/schema/profile digests passes all AEP scenarios and inherited applicable obligations; design/static/UI preview evidence cannot establish deployed behavior.",
+      "acceptance_ids": [
+        "AEP-01",
+        "AEP-02",
+        "AEP-03",
+        "AEP-04",
+        "AEP-05",
+        "AEP-06",
+        "AEP-07",
+        "AEP-08",
+        "AEP-09",
+        "AEP-10",
+        "AEP-11",
+        "AEP-12"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "Q-GIT-CONNECTIONS",
+      "owner": "mcp",
+      "passing_evidence": "Exact admitted version/profile/source/skill tuple passes live GRA cases with independent boundary evidence; static fixtures and previews are insufficient.",
+      "acceptance_ids": [
+        "GRA-01",
+        "GRA-02",
+        "GRA-03",
+        "GRA-04",
+        "GRA-05"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "Q-AEP-BUILDS",
+      "owner": "controller",
+      "passing_evidence": "Exact admitted version/profile/source/skill tuple passes live GRA cases with independent boundary evidence; static fixtures and previews are insufficient.",
+      "acceptance_ids": [
+        "GRA-05",
+        "GRA-06",
+        "GRA-07",
+        "GRA-08",
+        "GRA-14"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "Q-ARTIFACT-PUBLICATION",
+      "owner": "effects",
+      "passing_evidence": "Exact admitted version/profile/source/skill tuple passes live GRA cases with independent boundary evidence; static fixtures and previews are insufficient.",
+      "acceptance_ids": [
+        "GRA-09",
+        "GRA-10",
+        "GRA-11",
+        "GRA-12",
+        "GRA-13",
+        "GRA-14",
+        "GRA-15",
+        "GRA-16"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "Q-WEB-UI",
+      "owner": "web",
+      "passing_evidence": "Exact frontend/library/component/client/event-schema release closure and all UI acceptance journeys pass against real API/domain owners, including independent state/effect oracles; synthetic previews do not qualify runtime.",
+      "acceptance_ids": [
+        "UI-01",
+        "UI-02",
+        "UI-03",
+        "UI-04",
+        "UI-05",
+        "UI-06",
+        "UI-07",
+        "UI-08",
+        "UI-09",
+        "UI-10",
+        "UI-11",
+        "UI-12"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "Q-CLOUD-WORKSPACE",
+      "owner": "api",
+      "passing_evidence": "Edition 1.37 semantic contracts fully materialized in matched strict schema/API/permission/runtime/UI closure; all CW scenarios independently pass for the exact release. No runtime or wire-completeness inference from prose, previews or static catalog validation.",
+      "acceptance_ids": [
+        "CW-01",
+        "CW-02",
+        "CW-03",
+        "CW-04",
+        "CW-05",
+        "CW-06",
+        "CW-07",
+        "CW-08",
+        "CW-09",
+        "CW-10",
+        "CW-11",
+        "CW-12",
+        "CW-13",
+        "CW-14",
+        "CW-15",
+        "CW-16"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "Q-WORKSPACE-TOOLS",
+      "owner": "api",
+      "passing_evidence": "Edition 1.38 authoring/workspace selection/attachment and model-setting semantics materialized in matched schema/API/permissions/runtime/UI. All WT scenarios pass independently for the exact release; prose/static references and prior previews are not implementation or qualification.",
+      "acceptance_ids": [
+        "WT-01",
+        "WT-02",
+        "WT-03",
+        "WT-04",
+        "WT-05",
+        "WT-06",
+        "WT-07",
+        "WT-08",
+        "WT-09",
+        "WT-10",
+        "WT-11",
+        "WT-12",
+        "WT-13",
+        "WT-14",
+        "WT-15",
+        "WT-16",
+        "WT-17",
+        "WT-18"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "Q-PROMPT-CACHE",
+      "owner": "controller",
+      "passing_evidence": "All PC acceptance passes for the exact provider/API/model/deployment/adapter/serializer/options/price release; static schema oracles alone never qualify provider hits, billing or user behavior.",
+      "acceptance_ids": [
+        "PC-01",
+        "PC-02",
+        "PC-03",
+        "PC-04",
+        "PC-05",
+        "PC-06",
+        "PC-07",
+        "PC-08",
+        "PC-09",
+        "PC-10",
+        "PC-11",
+        "PC-12"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "Q-SPECIALIST-AGENTS",
+      "owner": "controller",
+      "passing_evidence": "All SA acceptance passes for the exact template/definition/model/adapter/settings/rubric/tool/policy/evaluation release. Prove independent per-agent binding dispatch, narrowed authority, lifecycle and representative quality/cost; static checks and catalog listing alone qualify none of these.",
+      "acceptance_ids": [
+        "SA-01",
+        "SA-02",
+        "SA-03",
+        "SA-04",
+        "SA-05",
+        "SA-06",
+        "SA-07",
+        "SA-08",
+        "SA-09",
+        "SA-10",
+        "SA-11",
+        "SA-12"
+      ],
+      "status": "not-run"
+    },
+    {
+      "id": "Q-AGENT-AUTHORING",
+      "owner": "api",
+      "passing_evidence": "All ACR scenarios pass against the exact production UI/API/runtime/policy/model/tool release. Static validators and previews do not qualify runtime boundaries.",
+      "acceptance_ids": [
+        "ACR-01",
+        "ACR-02",
+        "ACR-03",
+        "ACR-04",
+        "ACR-05",
+        "ACR-06",
+        "ACR-07",
+        "ACR-08",
+        "ACR-09",
+        "ACR-10",
+        "ACR-11",
+        "ACR-12"
+      ],
+      "status": "not-run"
+    }
+  ]
+}

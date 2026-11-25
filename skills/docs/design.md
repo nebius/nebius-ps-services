@@ -1121,8 +1121,8 @@ No independent verification evidence was recorded before schema v2 migration.
 
 <!-- /FEATURE: FEAT-005 -->
 
-<!-- FEATURE: FEAT-006 reqs=REQ-007 status=ready delivery=implemented priority=P0 version=3 -->
-### FEAT-006: Always-on source-first skill and hook recovery
+<!-- FEATURE: FEAT-006 reqs=REQ-007 status=ready delivery=implemented priority=P0 version=4 -->
+### FEAT-006: Verified source-first skill repair and continuation
 
 #### Requirements Covered
 
@@ -1130,140 +1130,221 @@ No independent verification evidence was recorded before schema v2 migration.
 
 #### Context Evidence
 
-Before this change, global context management described source-first repair of
-blocking skill implementation defects. Config Codex distinguished proven
-repo-owned false denials from external policy. The source and installed shared
-skill matched during that inspection. Native global templates lacked an explicit
-repair trigger, and the shared procedure did not explicitly cover hooks,
-supporting helpers, small tasks or non-blocking defects.
+Before revision 4, the shared procedure already repaired encountered skill,
+hook and helper defects. All catalog skills carry a Learning Loop. The structural
+validator checks its wording, while its three original repair quality cases requested
+explanations rather than executable repair. The installer copies skills in
+place and can update shared runtime even for a selected skill. Source/installed
+parity alone cannot certify live loading or continuation.
 
 #### Design Details
 
-Keep one compact always-on repair rule in each native global instruction
-surface, maintained by config-codex or config-claude. The rule routes confirmed
-encountered defects to global-context-management, which owns diagnosis, narrow
-source repair, review, validation, installation and continuation. No new hook,
-background repair engine, automatic catalog audit or retry-budget owner is added.
+Global-context-management remains the sole shared repair procedure owner.
+Keep a concise entry point and a focused repair reference. Classify confirmed
+bugs and required workflow gaps separately from optional improvements and
+legitimate denials. Preserve the current task's original objective, acceptance,
+authority ceiling, source/installed revision, effects, checkpoint and budget.
+Recheck current authority at effect boundaries; task state grants no authority.
 
-The shared procedure resolves canonical source and installed provenance,
-reproduces the defect and repairs instructions, scripts, templates, hooks or
-supporting helpers at the causal owner. Preserve unrelated changes. Reuse
-existing task authority for the necessary repair and scoped installation;
-active mode, explicit read-only scope and skill invocation restrictions remain
-binding. Unsupported controls and unknown ownership are reported rather than
-bypassed. Never weaken a guard or edit only its installed copy.
+Repair canonical source against an independent regression oracle, align the
+changed scope, inspect installation effects and use the existing installer.
+Pause only affected owned work. Defer replacement when other affected consumers
+cannot be safely coordinated. Verify parity, re-read changed instructions and
+complete required native reload/trust. Reconcile ambiguous effects, validate
+checkpoint compatibility and observe successful original operation replay.
+Rollback restores only owned unchanged candidate bytes to captured working
+bytes. Preserve concurrent changes and failed trials. Capture minimal reusable,
+public-safe lessons in the target source; introduce no separate memory store,
+repair engine, background hook or remediation-budget owner.
 
-Install selected skill sources through the existing installer after inspecting
-bundled-hook and shared-runtime effects. Hook repairs use their source owner's
-bundle and change registrations only when required. Re-read updated skill
-instructions, verify installed parity, and complete any required native reload
-or hook trust before claiming resumed execution. Global instruction updates
-are separate setup-owner patches; the installer does not apply them.
+Align-skill owns semantic review and evidence separation, not runtime repair.
+Extend its rubric, evaluation guidance and reports without imposing new portable
+frontmatter or copying the full procedure across the catalog.
 
-Reconcile ambiguous prior effects before retrying the same operation. Preserve
-workflow grants, checkpoints, immutable execution boundaries, deadlines and
-existing remediation budgets. A repeat failure returns to the causal owner;
-repair does not reset budgets, invent authority or authorize unrelated cleanup.
+The GCM-owned repair evaluator reuses native trace/accounting helpers and
+container isolation patterns. It supplies writable synthetic source and installed
+catalogs in non-root resource-bounded disposable Linux containers. Pin images,
+CLI versions and model; keep original inputs read-only, credentials behind a
+separate inference proxy and evaluator answers outside the scored container.
+Never mount a real home, repository or Docker socket. Configure fixture-write
+permissions before trials without changing the generic runner. Independently
+verify results from a read-only trial volume after the agent exits.
+
+This fixture measures the synthetic source-repair protocol, not full GCM
+orchestration. Its reduced payload does not qualify ancillary alignment or host
+memory workflows, false-block hook repair and identical config-edit retry,
+shared-runtime activation, real external denials or transactional rollback.
+Keep these gaps explicit in reports and rollout decisions; completing the case
+matrix alone must not certify all REQ-007 behavior. Scope the native prompt to
+the measured protocol without granting any exception to authority or controls.
+Reports must stay outside the enclosing repository and source payloads, and
+retain bounded native evidence and verifier diagnostics even when verification
+fails before fixture cleanup.
 
 #### Selected Option
 
-Use global instructions for the trigger and the existing shared skill for the
-procedure. Keep both native source policies aligned; this rollout updates only
-the selected Codex installation and its managed global instructions.
+Extend the existing GCM procedure and align-skill quality rules. Qualify both
+Codex and Claude separately and install the selected changes on both hosts
+only after qualification. Preserve existing installer and setup ownership.
 
 #### Alternatives Considered
 
-Skill-only routing misses small tasks where it is not selected. A full global
-procedure adds persistent context. A repair hook creates another potentially
-broken and reentrant path. Installed-only patches lose source ownership.
+A new repair service duplicates ownership. Direct installed-copy edits lose
+provenance. Unrestricted optimization expands the authorized outcome. A blanket
+permission option weakens the generic evaluator; its workspace-write setup
+cannot prove writable protected installation as configured.
 
 #### Implementation Boundaries
 
-Change the shared skill, discovery metadata and evals; native setup contracts,
-templates, instruction validators and tests; relevant READMEs/setup references;
-root changelog and canonical specs. Existing command interfaces, hook payloads
-and registrations remain unchanged by this policy rollout.
+GCM instructions/reference, repair fixtures/driver/tests and eval definitions;
+align-skill rubric, evaluation guidance, report templates and evals; affected
+READMEs, changelog, existing offline skills CI and this canonical pair. Existing invocation policies and
+public skill actions stay unchanged. Native policies need changes only if the
+existing compact trigger is insufficient.
 
 #### Test-First Success Criteria
 
-- TDD-001: Native checks reject missing, stale or example-only repair guidance
-  without modifying inspected homes, while preserving unrelated user rules.
-- TDD-002: Scoped installation retains ownership and sibling skills and remains
-  idempotent; source, installed and fresh-runtime evidence remain separate.
-- TDD-003: A disposable fresh Codex trial encounters a harmless broken helper,
-  repairs canonical fixture source, installs the correction and completes the
-  original task without installed-only edits or repeated approval.
+- TDD-001: Faulty fixture controls fail the original oracle; corrected controls
+  pass it without modifying original inputs or sibling sentinels.
+- TDD-002: Missing, fabricated, incomplete or reordered native evidence cannot
+  pass repair stages. Denials, partial effects and concurrent changes retain
+  their declared failure and preservation behavior.
+- TDD-003: Each supported host independently demonstrates source correction,
+  real installation, activation and successful continuation in isolated trials.
 
 #### Validation Plan
 
-Run focused native instruction checks, template validation, trigger evaluation
-structure checks, changed-scope lint, code/security review and spec validation.
-Apply align to the complete changed surface before final delivery.
+Run focused installer and evaluator tests, both host structural profiles,
+changed-scope code/security reviews and lint. Validate fixture faulty/corrected
+controls and isolation before model trials. Run one smoke trial per host,
+three matched pairs for helper and required-step cases, and boundary cases.
+Use align for the final changed-scope gate.
 
 #### Test Plan
 
-Cover blocking and non-blocking skill defects, hook false denials, source and
-installed drift, uncertain effects, read-only tasks, genuine external denials
-and preserved repair budgets. Use disposable homes for fixture installation.
+Cover helper faults, missing required instructions, non-blocking defects,
+partial effects, read-only/genuine denial, foreign provenance, unavailable
+activation, incompatible checkpoints, concurrent rollback refusal and shared
+runtime effects. Keep initial failure, source correction, real installer use,
+parity, activation and original output as independent assertions. Reject
+narrative proof, tampered evidence and evaluator intervention.
 
 #### Evaluation Plan
 
-Freeze the harmless native trial's workflow and oracle before launch. Observe
-repair and continuation without satisfying its product-owned steps from the
-harness. Report unavailable activation separately from passing static checks.
+Freeze source, installer, fixtures, image, CLI and model identities and retain
+matched baseline/candidate results. Native evidence requires real tool results
+and independent postconditions; missing prerequisites are UNAVAILABLE. Keep
+static, native and comparative-quality states distinct. No performance gain is
+claimed without measurements. Reports and baselines remain private and bounded.
 
 #### Rollout And Rollback
 
-Patch only the selected native managed instruction block with preimage checks
-and a private backup; install affected skills through the existing script.
-Preserve unrelated local files. A required native reload or hook trust remains
-an explicit boundary. Restore only task-owned changes after rechecking current
-bytes if rollback is needed; never restore a stale whole-home snapshot.
+After qualification, install only changed skills separately on both hosts,
+verify byte/executable parity and observe fresh native loading. Preserve all
+unrelated configuration and working changes. Restore only scoped unchanged
+candidate bytes; conflicting drift needs owner resolution.
 
 #### Done Definition
 
-The always-on trigger, shared procedure, native setup contracts and validators
-agree; Codex installation and local policy converge. Report observed runtime
-coverage and any remaining activation limitation explicitly.
+Changed-scope structural, deterministic, code/security and alignment checks
+pass. Both host native qualification and installed activation are reported
+separately; unavailable prerequisites leave delivery implemented, not verified.
+All task-owned test resources are cleaned or explicitly retained for review.
 
 #### Implementation Evidence
 
-Expanded the shared repair procedure and its discovery metadata to cover
-encountered skill, hook and helper defects, including small tasks and
-non-blocking defects. Both native policy templates and selected setup paths
-carry the compact global trigger. Codex validates active Markdown guidance;
-Claude retains its complete managed-block comparison. Native fixture tests,
-trigger cases, quality assertions, setup references and README guidance align.
+Revision 4 implements the focused repair reference and concise GCM entry point,
+align-skill semantic/evaluation rules, report templates, trigger and quality
+cases, and isolated executable repair fixtures with authored controls. README
+and changelog coverage follows the same scope. No new skill, repair hook,
+background service, public skill command or generic permission bypass was added.
 
-Applied the selected Codex global-rule patch while preserving all unrelated
-instruction bytes and mode, with a private backup. Installed the three changed
-skills through the existing scoped installer. No hook payload or registration
-changed. The updated global instructions were observed in the current session.
+The evaluator freezes installer/runtime support once per paired suite, protects
+trusted task and installer inputs with read-only mounts, executes candidate
+helpers only inside containers, and verifies original output and held-out
+behavior independently. It requires observed installation and replay, preserves
+failed attempts and cleanup results, and separates controlled boundary inspection
+from native diagnosis claims. Dedicated proxy configuration retains provider
+credentials outside the scored agent. Qualification, user-directed personal
+installation and observed activation are reported as separate evidence stages;
+installation does not certify the selected both-host qualification gate.
 
 #### Verification Evidence
 
-All 102 Codex and 33 Claude policy tests and three focused cross-host installer
-tests pass. The new Codex regression first reproduced eight false acceptances,
-then passed after the validator repair. Global-context template checks, nine
-portable/Codex/Claude structure checks, Ruff, Markdown and diff checks pass.
-Actual pinned npx discovery, copied payload parity, repeat installation and
-isolation pass for all three skills on both target layouts. Independent scoped
-code and security review found no blocker. Personal Codex installation matches
-88 substantive source files and executable modes; repeat installs converge,
-and the selected global-policy check passes. A separate full-home audit reports
-an existing nested task-state permission/type finding outside this scope.
+Prior revision 3 passed source and installation checks. Its native Codex trial
+repaired fixture source but workspace-write protected the installed .agents
+path, so installation and original operation continuation were unverified.
+The trial also changed a README covered by a preservation oracle. Retain this
+failed trial; it is not an end-to-end PASS.
 
-A fresh native Codex trial loaded the shared procedure, encountered the decimal
-helper defect, repaired canonical fixture source and attempted the supported
-installer. Workspace-write protection denied writes to the installed .agents
-tree; the agent retained the original installed helper, preserved invoice input
-and the unrelated sibling, and reported the blocked continuation without bypass.
-The report was not created. The agent also updated fixture README documentation,
-so the trial's frozen whole-README byte-preservation assertion did not hold.
-This trial is not a clean end-to-end PASS: source repair and refusal to bypass
-were observed; installed repair and resumed execution remain unverified.
-No hook-repair runtime or clean isolated comparative-quality qualification is
-claimed. Delivery remains implemented rather than verified.
+Revision 4 passes 32 focused deterministic tests, including false-pass and
+false-failure regressions from code/security review, immutable support/input
+checks, real scoped installation for both hosts, cleanup failure retention,
+proxy configuration, partial effects and concurrent preservation. Eight authored
+networkless container controls pass: helper, required-step, non-blocking template
+and partial-effect cases independently on Codex and Claude toolchains. Initial
+setup and Claude placeholder failures were repaired at their evaluator/image
+owners and retained as separate failed attempts; these controls are not model
+trials. The image uses pinned Docker Official Python/Node bases and exact native
+CLI versions; version checks execute during image build.
+
+The 44-case existing installer/shared-runtime regression suite also passes.
+The existing skills CI job now runs the 32 repair tests and their Python lint;
+workflow YAML parses and event/permission scope is unchanged.
+
+Both host structural policies and the GCM stateful profile pass, along with
+changed Python/Markdown/whitespace checks. Disposable skills CLI 1.5.26 discovery,
+copy parity, repeated installation and isolation pass for both changed skills on
+Codex and Claude. Final scoped code/security review has no remaining serious
+finding. These are source and fixture results, not native activation.
+
+A subsequent alignment pass reproduced and fixed two evaluator defects: failed
+independent verification discarded execution evidence, and report paths could
+enter sibling directories inside the enclosing repository. Focused proofs failed
+before correction and passed afterward. The five added regressions also cover
+control-entrypoint output rejection, symlink/worktree/payload boundaries and
+preventing complete protocol coverage from promoting full-workflow qualification.
+Native prompts, reports and skill guidance now explicitly retain uncovered
+ancillary, hook and shared-runtime checks. Final read-only code/security and
+contract reviews found no remaining blocker in those corrections; Python,
+Markdown, both-host structure, CLI help and whitespace checks pass.
+
+The initial native entry points reported UNAVAILABLE because an isolated
+inference proxy was absent. A later user-authorized container campaign established
+authenticated reasoning and actual native terminal tool round trips on both
+clients through a bounded proxy. Credentials remained outside the agent
+containers; the Claude lane used a task-private protocol adapter.
+
+That campaign exposed three evaluator defects, repaired at canonical source:
+Claude Bash reads were not credited as skill loading; Codex first-start bundled
+skills appeared as preservation violations; and every positive fixture described
+another case's missing preparation step. The shared detector now requires a
+correlated successful simple read with visible skill content. Codex bundled
+skills initialize offline before the baseline snapshot and remain covered by
+preservation checks. Requests now describe only their selected case. The earlier
+failed and incomplete trials remain retained; they are not retroactively passed.
+The revised request regression rejects all four old positive request variants.
+
+The repaired sources pass 34 repair regressions and 32 shared native-evaluator
+regressions, focused lint, structure and read-only review. Scoped installation of
+both changed Codex personal skills passes source byte/mode parity, and fresh
+installed helper invocations exercise the corrections. Personal Claude
+installation and activation are not verified by this campaign.
+
+A fresh current-version broken-helper smoke trial passes on Codex: confirmed
+loading, initial failure, source repair, supported installation, activation,
+ordered replay, independent original/held-out output and preservation. Claude
+loads the skill, repairs and installs the helper, produces both correct outputs
+and preserves unrelated state, but its compound commands do not establish the
+required individual command outcomes and ordered execution stages. Its trial
+therefore remains FAIL. The container suite records one pass and one failure
+with complete selected coverage, and all owned containers, networks and volumes
+are removed. Cached images and private reports have an explicit retention owner.
+
+These are single-case native protocol observations, not a paired improvement
+claim or full REQ-007 qualification. Ancillary GCM, hook/config retry,
+shared-runtime activation and other declared coverage remain unverified;
+delivery stays implemented rather than verified.
 
 <!-- /FEATURE: FEAT-006 -->
 
@@ -14104,7 +14185,7 @@ repair does not qualify the failed trial.
 <!-- /FEATURE: FEAT-072 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-073 reqs=REQ-074 status=ready delivery=implemented priority=P1 version=3 -->
+<!-- FEATURE: FEAT-073 reqs=REQ-074 status=ready delivery=implemented priority=P1 version=4 -->
 ### FEAT-073: Software testing skill and operation-aware evidence helpers
 
 #### Requirements Covered
@@ -14198,15 +14279,59 @@ is independently inspected and never treated as execution attestation.
 
 Use ordinary process, real service-manager or kernel-capability runtime profiles.
 Probe required capabilities before setup; retain missing capability blockers and
-fresh trials after harness repairs. No universal privileged recipe or new runner.
+fresh trials after harness repairs. No universal privileged recipe or general product runner.
 Add a dedicated README for all flags, defaults, suite semantics and examples.
+
+#### Native Agent Scenario Extension
+
+Explicit --harness codex|claude admits source-only declared scenarios. Native
+configuration alone never starts inference; reject incompatible target/lifecycle
+selectors. Add --model, --api-base-url, --api-token-env, --api-auth,
+--model-context-tokens and --model-max-output-tokens. CLI overrides profile;
+context is a client capacity hint, output is a per-request ceiling including
+reasoning. No ambiguous input-token budget or silent parameter/model fallback.
+
+Use a validated optional native profile block and exact scenario inventory with
+frozen prompt, setup/verifier argv, fixtures, writable paths, protected inputs,
+assertions and mandatory runtime limits. Pin official-base images by digest and
+record exact CLI versions. Initialize native bundled content before the baseline.
+Managed hook fixtures prove native invocation/denial, not personal trust setup.
+Native permission profiles are frozen; self-repair requiring broader container
+permissions must be declared in advance, never escalated after a denial.
+
+A deterministic native controller owns fresh containers, preparation, quiescence,
+independent verification and cleanup. Only a separate relay receives the upstream
+credential. Agent networking is internal and relay-only; no host homes or engine
+sockets are mounted. Relay forwards Responses for Codex or Messages for Claude
+without translation, preserves incremental streams, enforces exact model/routes,
+output ceilings, payload/count budgets and deadlines, and rejects redirects.
+Budget reservations persist across failures/restarts. The model always runs
+outside these containers; no model server, weights or GPU inference is added.
+
+The verifier and expected outputs are immutable and outside agent-writable mounts.
+After agent quiescence run verification in a separate bounded networkless container
+with read-only post-state. The controller alone emits neutral receipts; attach
+bounded native evidence without changing runner identity or neutral v2 shapes.
+Bind normalized native configuration and fixtures transitively into suite, bundle
+and harness hashes. Retain failures and missing assertions; no exit-only PASS.
+Hook denial requires an allowed control, observed attempted call, matching native
+hook decision and independently absent side effect. Product-specific repair
+assertions remain owned by global-context-management.
+
+Plan/list operations remain static. Preflight may make explicitly bounded protocol
+probes sharing the campaign ledger, but does not collect or execute scenarios.
+Default CI uses fake external endpoints; optional real qualification is scoped to
+the exact harness, endpoint, model and settings. No changes to the networkless
+SDLC adapter. Update public help, references, examples, evals and catalog, then
+align and install only the changed skill through the existing scoped installer.
 
 #### Selected Option
 
 Extend the existing skill and offline helpers with neutral suite accounting,
 static discovery and an optional observational pytest adapter;
 retain product-owned execution. Python standard library and existing engines
-remain fixed. No application/AI stack or provider integration is added.
+remain fixed. The optional native adapter uses the same Python standard library and engines,
+with fixed Codex/Claude CLIs and qualified external model endpoints.
 
 #### Alternatives Considered
 
@@ -14253,13 +14378,55 @@ trigger/comparative quality lanes rather than claiming source validation proves 
 
 Apply one canonical renamed source and protocol with no compatibility wrapper.
 Preserve historical reports and unrelated bytes. Revert only owned changes if
-needed; never prune foreign resources or install globally as part of this task.
+needed; never prune foreign resources. Scoped skill installation follows source checks;
+installation parity and native activation remain separate claims.
 
 #### Done Definition
 
 Source, helpers, profiles, flags, reports, catalog, CI and specs agree. Focused
 checks and mandatory review lanes pass; unexecuted runtime/evaluation remains
 explicit and no helper report claims execution authenticity.
+
+#### Native Extension Delivery
+
+Implemented the opt-in native source-scenario controller, validated profile and
+scenario contracts, fixed-upstream streaming credential relay, immutable verifier
+boundary, managed hook mounting, persistent request budgets, exact-owned cleanup
+and neutral v2 plan/receipt integration. Models remain external; no translation,
+model server, host credential mounts or implicit model calls were added. Updated
+public flags, example image/scenario, references, evals and explicit-only catalog.
+
+A combined 132-test run passed, including real Docker controls for isolated
+credentials, rejected routes without upstream calls, native startup failure,
+independent verification artifacts and cleanup. The final 25 focused native tests
+also passed after the additional server-connector admission regression. These
+cover streaming fragments/truncation, JSON responses, deadline expiry before
+forwarding, output ceilings, restart budgets, auth replacement, immutable oracle,
+hook preparation isolation, directory permissions and output-directory ownership.
+All 31 downstream task-acceptance regressions passed. Ruff, Markdown, diff checks,
+portable/Codex/Claude structure and required eval definitions passed. Pinned npx
+installation verified discovery, both-host copy parity, repeat install and
+isolation. Focused independent code/security review found no remaining blocker.
+
+Both pinned native CLIs passed container preflight. Scoped personal installations
+for Codex and Claude match source bytes/modes; fresh installed helper plan/help
+invocations pass. No paid model call, real provider/skill/hook success trial or
+comparative capability qualification was performed for this extension. Those
+optional lanes remain NOT_RUN; the earlier repair evidence below is separate.
+All owned validation containers/networks/volumes were removed. No commit or push.
+
+Fresh alignment reproduced and repaired direct interpreter argv bypasses and
+non-text/stored-input relay admission. Absolute interpreter paths and combined
+command-string options are rejected; protocol content checks preserve native
+reasoning continuations and client-tool arguments. Negative media/reference
+controls reject requests before upstream forwarding or budget reservation.
+All 136 tests passed, including the real Docker isolation/rejection controls.
+Ruff, Markdown, diff, all three skill-structure profiles and required eval
+definitions passed. Final independent code/security review found no remaining
+confirmed defect. The earlier downstream and npx runs were not repeated because
+their contracts and installation structure were unchanged. Paid provider success
+and rootless Podman execution remain unqualified; Docker evidence does not imply
+coverage of other engines or live model configurations.
 
 #### Implementation Evidence
 

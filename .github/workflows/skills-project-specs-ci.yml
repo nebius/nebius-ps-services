@@ -354,6 +354,7 @@ jobs:
           set -euo pipefail
           python -B global-context-management/scripts/check-plugin-manifests.py --catalogs
           python -B global-context-management/scripts/test-agent-installation.py
+          python -B global-context-management/evals/repair/test_repair.py
           python -B global-context-management/scripts/test_host_memory.py
           python -B config-codex/scripts/test-check-local-idempotency.py
           python -B config-claude/scripts/test-check-local-idempotency.py
@@ -373,7 +374,7 @@ jobs:
             global-context-management/scripts/check-plugin-manifests.py \
             global-context-management/scripts/test-agent-installation.py \
             global-context-management/scripts/test-claude-roles.py config-claude/scripts \
-            align-skill/scripts
+            align-skill/scripts global-context-management/evals/repair
 
       - name: Run canonical owner and hook tests
         run: |

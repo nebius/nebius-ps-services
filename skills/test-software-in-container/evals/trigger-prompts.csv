@@ -17,3 +17,6 @@ source,true,$test-software-in-container Run the current project Linux integratio
 suite-discovery,true,$test-software-in-container List the container test suites available for this project without running them.
 uat-existing-env-only,false,Implement this application. A test environment is available; I may test it myself later.
 uat-no-implicit-campaign,false,Implement the next feature and run its normal unit tests. Do not start a separate acceptance campaign.
+native-agent,true,$test-software-in-container --harness codex --suite agent with an external model and an independent skill verifier.
+native-claude,true,$test-software-in-container --harness claude test native hooks through a Messages gateway.
+model-serving,false,Deploy a GPU model server and download weights into Docker.

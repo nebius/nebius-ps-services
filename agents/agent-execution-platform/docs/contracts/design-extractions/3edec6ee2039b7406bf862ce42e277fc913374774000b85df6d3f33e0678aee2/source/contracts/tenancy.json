@@ -1,0 +1,117 @@
+{
+  "schema_version": 1,
+  "status": "specification-not-deployed",
+  "owner": "api",
+  "behavior": "behavior/tenancy-and-projects.md",
+  "project_scoped_definitions": [
+    "Artifact",
+    "Binding",
+    "Command",
+    "Event",
+    "GraphAssertion",
+    "Memory",
+    "CacheEnvelope",
+    "RoutingInput",
+    "ServiceModelBinding",
+    "ServiceEffectIntent",
+    "ExternalEvidenceReference",
+    "MemoryIngestionReceipt",
+    "MemoryAccessBinding",
+    "MemoryInputManifest",
+    "EvidenceAuthorizationDecision",
+    "TaskAccessCleanupIntent",
+    "IntegrationIdentity",
+    "CredentialConnection",
+    "OAuthAttempt",
+    "Case",
+    "CaseCreate",
+    "IntegrationIdentityRequest",
+    "ConnectionCreate",
+    "GraphQuery",
+    "SourceProfile",
+    "ConfigurationChangeCreate",
+    "ConfigurationChange",
+    "CapabilityProbeEvidence",
+    "ConfigurationPublicationReceipt",
+    "CapabilityAvailability",
+    "CapabilityAvailabilityCommand",
+    "AdminInventoryEntry",
+    "AdminOperation",
+    "AdminActivityEntry",
+    "CapabilityOperation"
+  ],
+  "tenant_only_definitions": [
+    "AccessTenant",
+    "AccessUser",
+    "HumanIdentityLease",
+    "FederationConnection",
+    "ExternalIdentityLink",
+    "DomainPublicationCut",
+    "TenantBudgetPolicy"
+  ],
+  "project_execution_defaults": {
+    "namespace_prefix": "aep-project",
+    "max_projects_per_tenant": 20,
+    "owner": "project-lifecycle",
+    "cloud_iam_creation": false
+  },
+  "federation_fetch_limits": {
+    "timeout_ms": 3000,
+    "max_response_bytes": 262144,
+    "max_jwks_keys": 32,
+    "max_redirects": 0
+  },
+  "observation_limits": {
+    "default_page_size": 20,
+    "max_page_size": 50,
+    "max_output_tokens": 2000,
+    "max_output_bytes": 16384,
+    "max_scan_bytes": 1048576,
+    "max_scan_ms": 3000,
+    "cursor_ttl_seconds": 300
+  },
+  "scope_rule": "No project default, cloud-IAM synchronization, cross-project sharing or identity linking. Tenant governance is a distinct scope; DomainPublicationCut remains a domain/tenant committed prefix, with project authorization enforced on referenced data.",
+  "evidence_boundary": "Schema and synthetic invariant checks only; OIDC, RLS, confinement, concurrency and restore gates remain not-run.",
+  "project_execution_policy_digest_source": "Required digest of the actual compiled signed baseline policy; no placeholder or implicit production default.",
+  "project_administration_operation_ids": [
+    "tenant_list_admin_inventory",
+    "tenant_set_capability_availability",
+    "tenant_list_configuration_changes",
+    "tenant_create_configuration_change",
+    "tenant_get_configuration_change",
+    "tenant_revise_configuration_change",
+    "tenant_validate_configuration_change",
+    "tenant_probe_configuration_change",
+    "tenant_submit_review_configuration_change",
+    "tenant_get_capability_operation",
+    "tenant_get_configuration_publication",
+    "tenant_get_capability_probe",
+    "tenant_get_admin_inventory_entry",
+    "tenant_get_capability_preview",
+    "tenant_list_admin_activity"
+  ],
+  "budget_policy": {
+    "schema": "TenantBudgetPolicy",
+    "authority": "Reviewed signed configuration; application_db owns tenant/global allocation reservations, each domain owns its imported ceiling and admissions.",
+    "dimensions": [
+      "tokens",
+      "tool_calls",
+      "cost_microunits",
+      "execution_cpu_millicores",
+      "execution_memory_bytes",
+      "execution_pods"
+    ],
+    "domains": [
+      "application_db",
+      "knowledge_db",
+      "memory_db"
+    ],
+    "project_states_consuming_slot": [
+      "provisioning",
+      "active",
+      "suspended",
+      "provisioning_failed"
+    ],
+    "transfer": "Fence donor, reconcile settled+held+unknown, durable signed reduction acknowledgment, then activate unique recipient increase. Never concurrent old/new allocation authority."
+  }
+}

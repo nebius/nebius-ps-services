@@ -1,0 +1,7 @@
+id,should_trigger,prompt
+true-01,true,CPU throttling increased while host CPU usage remained low.
+true-02,true,Investigate NUMA memory locality and runnable delay in this admitted process.
+true-03,true,A single worker thread is saturated while the VM looks idle.
+false-01,false,Profile a localized CUDA kernel memory bottleneck.
+false-02,false,Investigate object-store service latency after client timing is ruled out.
+false-03,false,Find a packet-drop cause on a fabric path.

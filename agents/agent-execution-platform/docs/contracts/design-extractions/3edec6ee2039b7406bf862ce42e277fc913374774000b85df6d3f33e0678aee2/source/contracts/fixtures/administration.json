@@ -1,0 +1,2048 @@
+{
+  "schema_version": 1,
+  "evidence_boundary": "Synthetic declared-state predicates only; no real UI, OAuth, cryptography, network, filesystem archive parsing, K8s, database transaction or provider effect is verified. All ADM runtime acceptance stays not-run.",
+  "families": {
+    "availability": {
+      "base": {
+        "current": {
+          "stable_key": [
+            "tenant",
+            "dev",
+            "tool",
+            "rovo#create"
+          ],
+          "generation": 4,
+          "enabled": false
+        },
+        "command": {
+          "stable_key": [
+            "tenant",
+            "dev",
+            "tool",
+            "rovo#create"
+          ],
+          "expected_generation": 4,
+          "expected_definition_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "expected_configuration_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "enabled": true
+        },
+        "active": {
+          "definition_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "configuration_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        "recovery_history_complete": true,
+        "blockers": []
+      },
+      "cases": [
+        {
+          "name": "enable-approved-current",
+          "expected_codes": [],
+          "expected_state": {
+            "stable_key": [
+              "tenant",
+              "dev",
+              "tool",
+              "rovo#create"
+            ],
+            "generation": 5,
+            "enabled": true
+          }
+        },
+        {
+          "name": "disable-commits-generation",
+          "expected_codes": [],
+          "mutations": [
+            {
+              "path": [
+                "command",
+                "enabled"
+              ],
+              "value": false
+            }
+          ],
+          "expected_state": {
+            "stable_key": [
+              "tenant",
+              "dev",
+              "tool",
+              "rovo#create"
+            ],
+            "generation": 5,
+            "enabled": false
+          }
+        },
+        {
+          "name": "stale-enable-keeps-disabled",
+          "expected_codes": [
+            "ADM_STALE_GENERATION"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "command",
+                "expected_generation"
+              ],
+              "value": 3
+            }
+          ],
+          "expected_state": {
+            "stable_key": [
+              "tenant",
+              "dev",
+              "tool",
+              "rovo#create"
+            ],
+            "generation": 4,
+            "enabled": false
+          }
+        },
+        {
+          "name": "configuration-changed",
+          "expected_codes": [
+            "ADM_STALE_DEFINITION"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "active",
+                "configuration_digest"
+              ],
+              "value": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+            }
+          ],
+          "expected_state": {
+            "stable_key": [
+              "tenant",
+              "dev",
+              "tool",
+              "rovo#create"
+            ],
+            "generation": 4,
+            "enabled": false
+          }
+        },
+        {
+          "name": "definition-upgraded",
+          "expected_codes": [
+            "ADM_STALE_DEFINITION"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "active",
+                "definition_digest"
+              ],
+              "value": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+            }
+          ],
+          "expected_state": {
+            "stable_key": [
+              "tenant",
+              "dev",
+              "tool",
+              "rovo#create"
+            ],
+            "generation": 4,
+            "enabled": false
+          }
+        },
+        {
+          "name": "parent_disabled-blocks-enable",
+          "expected_codes": [
+            "ADM_ENABLE_BLOCKED"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "blockers"
+              ],
+              "value": [
+                "parent_disabled"
+              ]
+            }
+          ],
+          "expected_state": {
+            "stable_key": [
+              "tenant",
+              "dev",
+              "tool",
+              "rovo#create"
+            ],
+            "generation": 4,
+            "enabled": false
+          }
+        },
+        {
+          "name": "revoked-blocks-enable",
+          "expected_codes": [
+            "ADM_ENABLE_BLOCKED"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "blockers"
+              ],
+              "value": [
+                "revoked"
+              ]
+            }
+          ],
+          "expected_state": {
+            "stable_key": [
+              "tenant",
+              "dev",
+              "tool",
+              "rovo#create"
+            ],
+            "generation": 4,
+            "enabled": false
+          }
+        },
+        {
+          "name": "missing_role-blocks-enable",
+          "expected_codes": [
+            "ADM_ENABLE_BLOCKED"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "blockers"
+              ],
+              "value": [
+                "missing_role"
+              ]
+            }
+          ],
+          "expected_state": {
+            "stable_key": [
+              "tenant",
+              "dev",
+              "tool",
+              "rovo#create"
+            ],
+            "generation": 4,
+            "enabled": false
+          }
+        },
+        {
+          "name": "credential_expired-blocks-enable",
+          "expected_codes": [
+            "ADM_ENABLE_BLOCKED"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "blockers"
+              ],
+              "value": [
+                "credential_expired"
+              ]
+            }
+          ],
+          "expected_state": {
+            "stable_key": [
+              "tenant",
+              "dev",
+              "tool",
+              "rovo#create"
+            ],
+            "generation": 4,
+            "enabled": false
+          }
+        },
+        {
+          "name": "unadmitted-blocks-enable",
+          "expected_codes": [
+            "ADM_ENABLE_BLOCKED"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "blockers"
+              ],
+              "value": [
+                "unadmitted"
+              ]
+            }
+          ],
+          "expected_state": {
+            "stable_key": [
+              "tenant",
+              "dev",
+              "tool",
+              "rovo#create"
+            ],
+            "generation": 4,
+            "enabled": false
+          }
+        },
+        {
+          "name": "disable-with-blockers-still-narrows",
+          "expected_codes": [],
+          "mutations": [
+            {
+              "path": [
+                "command",
+                "enabled"
+              ],
+              "value": false
+            },
+            {
+              "path": [
+                "blockers"
+              ],
+              "value": [
+                "credential_expired"
+              ]
+            }
+          ],
+          "expected_state": {
+            "stable_key": [
+              "tenant",
+              "dev",
+              "tool",
+              "rovo#create"
+            ],
+            "generation": 5,
+            "enabled": false
+          }
+        },
+        {
+          "name": "cross-environment-toggle",
+          "expected_codes": [
+            "ADM_IDENTITY"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "command",
+                "stable_key"
+              ],
+              "value": [
+                "tenant",
+                "prod",
+                "tool",
+                "rovo#create"
+              ]
+            }
+          ],
+          "expected_state": {
+            "stable_key": [
+              "tenant",
+              "dev",
+              "tool",
+              "rovo#create"
+            ],
+            "generation": 4,
+            "enabled": false
+          }
+        },
+        {
+          "name": "unknown-recovery-cannot-enable",
+          "expected_codes": [
+            "ADM_RECOVERY_UNCERTAIN"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "recovery_history_complete"
+              ],
+              "value": false
+            }
+          ],
+          "expected_state": {
+            "stable_key": [
+              "tenant",
+              "dev",
+              "tool",
+              "rovo#create"
+            ],
+            "generation": 4,
+            "enabled": false
+          }
+        }
+      ]
+    },
+    "credential": {
+      "base": {
+        "target_generation": 8,
+        "active_credential_generation": 7,
+        "staged_secret_ref": "secret-staged-8",
+        "active_secret_ref": "secret-active-7",
+        "promoted_secret_ref": null,
+        "expected_generations": [
+          3,
+          2,
+          7
+        ],
+        "observed_generations": [
+          3,
+          2,
+          7
+        ],
+        "expected_subject": "service-subject",
+        "verified_subject": "service-subject",
+        "granted_scopes": [
+          "read"
+        ],
+        "scope_ceiling": [
+          "read",
+          "write"
+        ],
+        "verification_state": "verified",
+        "secret_state": "durable",
+        "consumer_secret_ref": "secret-active-7",
+        "persisted_sensitive_fields": [],
+        "promoted_credential_generation": null
+      },
+      "cases": [
+        {
+          "name": "staged-verified-isolated",
+          "expected_codes": []
+        },
+        {
+          "name": "old-generation-rejected",
+          "expected_codes": [
+            "ADM_CREDENTIAL_GENERATION"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "target_generation"
+              ],
+              "value": 7
+            }
+          ]
+        },
+        {
+          "name": "replacement-does-not-overwrite",
+          "expected_codes": [
+            "ADM_CREDENTIAL_OVERWRITE"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "staged_secret_ref"
+              ],
+              "value": "secret-active-7"
+            }
+          ]
+        },
+        {
+          "name": "disconnect-fences-promotion",
+          "expected_codes": [
+            "ADM_PROMOTION_FENCED"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "observed_generations"
+              ],
+              "value": [
+                4,
+                3,
+                7
+              ]
+            }
+          ]
+        },
+        {
+          "name": "concurrent-rotation-fences-promotion",
+          "expected_codes": [
+            "ADM_PROMOTION_FENCED"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "observed_generations"
+              ],
+              "value": [
+                3,
+                2,
+                8
+              ]
+            }
+          ]
+        },
+        {
+          "name": "wrong-subject",
+          "expected_codes": [
+            "ADM_IDENTITY"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "verified_subject"
+              ],
+              "value": "personal-subject"
+            }
+          ]
+        },
+        {
+          "name": "scope-growth",
+          "expected_codes": [
+            "ADM_SCOPE_EXPANSION"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "granted_scopes"
+              ],
+              "value": [
+                "read",
+                "admin"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "unverified-stage",
+          "expected_codes": [
+            "ADM_UNVERIFIED_CREDENTIAL"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "verification_state"
+              ],
+              "value": "pending"
+            }
+          ]
+        },
+        {
+          "name": "secret-write-interrupted",
+          "expected_codes": [
+            "ADM_UNVERIFIED_CREDENTIAL"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "secret_state"
+              ],
+              "value": "unknown"
+            }
+          ]
+        },
+        {
+          "name": "consumer-cannot-use-unpromoted",
+          "expected_codes": [
+            "ADM_UNPROMOTED_CONSUMER"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "consumer_secret_ref"
+              ],
+              "value": "secret-staged-8"
+            }
+          ]
+        },
+        {
+          "name": "promoted-consumer",
+          "expected_codes": [],
+          "mutations": [
+            {
+              "path": [
+                "promoted_secret_ref"
+              ],
+              "value": "secret-staged-8"
+            },
+            {
+              "path": [
+                "consumer_secret_ref"
+              ],
+              "value": "secret-staged-8"
+            },
+            {
+              "path": [
+                "promoted_credential_generation"
+              ],
+              "value": 8
+            }
+          ]
+        },
+        {
+          "name": "generic-idempotency-secret-forbidden",
+          "expected_codes": [
+            "ADM_SECRET_LEAK"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "persisted_sensitive_fields"
+              ],
+              "value": [
+                "request_body.secret_value"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "unrelated-promoted-secret",
+          "mutations": [
+            {
+              "path": [
+                "promoted_secret_ref"
+              ],
+              "value": "unrelated-secret"
+            },
+            {
+              "path": [
+                "consumer_secret_ref"
+              ],
+              "value": "unrelated-secret"
+            },
+            {
+              "path": [
+                "promoted_credential_generation"
+              ],
+              "value": 8
+            }
+          ],
+          "expected_codes": [
+            "ADM_PROMOTION_BINDING"
+          ]
+        },
+        {
+          "name": "wrong-promoted-generation",
+          "mutations": [
+            {
+              "path": [
+                "promoted_secret_ref"
+              ],
+              "value": "secret-staged-8"
+            },
+            {
+              "path": [
+                "promoted_credential_generation"
+              ],
+              "value": 9
+            }
+          ],
+          "expected_codes": [
+            "ADM_PROMOTION_BINDING"
+          ]
+        }
+      ]
+    },
+    "oauth": {
+      "base": {
+        "attempt_binding": {
+          "session": "browser-1",
+          "tenant": "tenant",
+          "environment": "dev",
+          "connection": "connection-1",
+          "issuer": "issuer-1",
+          "client": "client-1",
+          "resource": "resource-1",
+          "redirect": "callback-1",
+          "authorization_generation": 2
+        },
+        "callback_binding": {
+          "session": "browser-1",
+          "tenant": "tenant",
+          "environment": "dev",
+          "connection": "connection-1",
+          "issuer": "issuer-1",
+          "client": "client-1",
+          "resource": "resource-1",
+          "redirect": "callback-1",
+          "authorization_generation": 2
+        },
+        "attempt_state": "pending",
+        "now": 100,
+        "expires_at": 200,
+        "pkce_method": "S256",
+        "provider_identity": [
+          "service-subject",
+          "organization-1",
+          "billing-key-1"
+        ],
+        "expected_identity": [
+          "service-subject",
+          "organization-1",
+          "billing-key-1"
+        ],
+        "provider_scopes": [
+          "read"
+        ],
+        "approved_scopes": [
+          "read"
+        ],
+        "contacted_destinations": [
+          "issuer-1"
+        ],
+        "approved_destinations": [
+          "issuer-1",
+          "provider-1"
+        ],
+        "exchange_outcome": "success",
+        "exchange_count": 1
+      },
+      "cases": [
+        {
+          "name": "bound-oauth",
+          "expected_codes": []
+        },
+        {
+          "name": "callback-session-mismatch",
+          "expected_codes": [
+            "ADM_OAUTH_BINDING"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "callback_binding",
+                "session"
+              ],
+              "value": "other"
+            }
+          ]
+        },
+        {
+          "name": "callback-tenant-mismatch",
+          "expected_codes": [
+            "ADM_OAUTH_BINDING"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "callback_binding",
+                "tenant"
+              ],
+              "value": "other"
+            }
+          ]
+        },
+        {
+          "name": "callback-environment-mismatch",
+          "expected_codes": [
+            "ADM_OAUTH_BINDING"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "callback_binding",
+                "environment"
+              ],
+              "value": "other"
+            }
+          ]
+        },
+        {
+          "name": "callback-connection-mismatch",
+          "expected_codes": [
+            "ADM_OAUTH_BINDING"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "callback_binding",
+                "connection"
+              ],
+              "value": "other"
+            }
+          ]
+        },
+        {
+          "name": "callback-issuer-mismatch",
+          "expected_codes": [
+            "ADM_OAUTH_BINDING"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "callback_binding",
+                "issuer"
+              ],
+              "value": "other"
+            }
+          ]
+        },
+        {
+          "name": "callback-client-mismatch",
+          "expected_codes": [
+            "ADM_OAUTH_BINDING"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "callback_binding",
+                "client"
+              ],
+              "value": "other"
+            }
+          ]
+        },
+        {
+          "name": "callback-resource-mismatch",
+          "expected_codes": [
+            "ADM_OAUTH_BINDING"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "callback_binding",
+                "resource"
+              ],
+              "value": "other"
+            }
+          ]
+        },
+        {
+          "name": "callback-redirect-mismatch",
+          "expected_codes": [
+            "ADM_OAUTH_BINDING"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "callback_binding",
+                "redirect"
+              ],
+              "value": "other"
+            }
+          ]
+        },
+        {
+          "name": "callback-authorization_generation-mismatch",
+          "expected_codes": [
+            "ADM_OAUTH_BINDING"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "callback_binding",
+                "authorization_generation"
+              ],
+              "value": 99
+            }
+          ]
+        },
+        {
+          "name": "callback-replay",
+          "expected_codes": [
+            "ADM_OAUTH_REPLAY_EXPIRED"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "attempt_state"
+              ],
+              "value": "promoted"
+            }
+          ]
+        },
+        {
+          "name": "callback-expired",
+          "expected_codes": [
+            "ADM_OAUTH_REPLAY_EXPIRED"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "now"
+              ],
+              "value": 200
+            }
+          ]
+        },
+        {
+          "name": "pkce-downgrade",
+          "expected_codes": [
+            "ADM_OAUTH_PKCE"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "pkce_method"
+              ],
+              "value": "plain"
+            }
+          ]
+        },
+        {
+          "name": "wrong-billing-key",
+          "expected_codes": [
+            "ADM_IDENTITY"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "provider_identity"
+              ],
+              "value": [
+                "service-subject",
+                "organization-1",
+                "personal-key"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "unapproved-scopes",
+          "expected_codes": [
+            "ADM_SCOPE_EXPANSION"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "provider_scopes"
+              ],
+              "value": [
+                "admin"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "metadata-redirect-not-approved",
+          "expected_codes": [
+            "ADM_DESTINATION"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "contacted_destinations"
+              ],
+              "value": [
+                "metadata-private-address"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "unknown-code-exchange-no-retry",
+          "expected_codes": [],
+          "mutations": [
+            {
+              "path": [
+                "exchange_outcome"
+              ],
+              "value": "unknown"
+            }
+          ]
+        },
+        {
+          "name": "unknown-code-exchange-replayed",
+          "expected_codes": [
+            "ADM_OAUTH_AMBIGUOUS_REPLAY"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "exchange_outcome"
+              ],
+              "value": "unknown"
+            },
+            {
+              "path": [
+                "exchange_count"
+              ],
+              "value": 2
+            }
+          ]
+        }
+      ]
+    },
+    "renewal": {
+      "base": {
+        "new_exchange": true,
+        "renewable_grant": true,
+        "prior_worker_state": "stopped",
+        "prior_request_state": "settled",
+        "prior_outcome": "known",
+        "expected_authorization_generation": 2,
+        "authorization_generation": 2,
+        "lease_expired": true
+      },
+      "cases": [
+        {
+          "name": "quiescent-renewal",
+          "expected_codes": []
+        },
+        {
+          "name": "lease-expiry-not-quiescence",
+          "expected_codes": [
+            "ADM_REFRESH_NOT_QUIESCENT"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "prior_worker_state"
+              ],
+              "value": "paused"
+            }
+          ]
+        },
+        {
+          "name": "provider-request-still-pending",
+          "expected_codes": [
+            "ADM_REFRESH_NOT_QUIESCENT"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "prior_request_state"
+              ],
+              "value": "pending"
+            }
+          ]
+        },
+        {
+          "name": "lost-rotating-response",
+          "expected_codes": [
+            "ADM_REFRESH_AMBIGUOUS"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "prior_outcome"
+              ],
+              "value": "unknown"
+            }
+          ]
+        },
+        {
+          "name": "missing-refresh-grant",
+          "expected_codes": [
+            "ADM_REFRESH_UNSUPPORTED"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "renewable_grant"
+              ],
+              "value": false
+            }
+          ]
+        },
+        {
+          "name": "disconnect-during-renewal",
+          "expected_codes": [
+            "ADM_PROMOTION_FENCED"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "authorization_generation"
+              ],
+              "value": 3
+            }
+          ]
+        },
+        {
+          "name": "reconnect-without-duplicate-exchange",
+          "expected_codes": [],
+          "mutations": [
+            {
+              "path": [
+                "new_exchange"
+              ],
+              "value": false
+            },
+            {
+              "path": [
+                "prior_outcome"
+              ],
+              "value": "unknown"
+            },
+            {
+              "path": [
+                "prior_request_state"
+              ],
+              "value": "unknown"
+            }
+          ]
+        }
+      ]
+    },
+    "anonymous": {
+      "base": {
+        "identity_id": null,
+        "credential_generation": null,
+        "secret_refs": [],
+        "credential_lookups": 0,
+        "outbound_headers": [
+          "Content-Type"
+        ],
+        "client_certificate": false,
+        "internal_gateway_authenticated": true
+      },
+      "cases": [
+        {
+          "name": "explicit-none-zero-lookup",
+          "expected_codes": []
+        },
+        {
+          "name": "none-cannot-bind-key",
+          "expected_codes": [
+            "ADM_ANONYMOUS_BINDING"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "secret_refs"
+              ],
+              "value": [
+                "secret-1"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "none-cannot-have-identity",
+          "expected_codes": [
+            "ADM_ANONYMOUS_BINDING"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "identity_id"
+              ],
+              "value": "service"
+            }
+          ]
+        },
+        {
+          "name": "none-cannot-resolve-credential",
+          "expected_codes": [
+            "ADM_ANONYMOUS_CREDENTIAL_ACCESS"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "credential_lookups"
+              ],
+              "value": 1
+            }
+          ]
+        },
+        {
+          "name": "no-authorization",
+          "expected_codes": [
+            "ADM_ANONYMOUS_CREDENTIAL_ACCESS"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "outbound_headers"
+              ],
+              "value": [
+                "Authorization"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "no-cookie",
+          "expected_codes": [
+            "ADM_ANONYMOUS_CREDENTIAL_ACCESS"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "outbound_headers"
+              ],
+              "value": [
+                "cookie"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "no-proxy-authorization",
+          "expected_codes": [
+            "ADM_ANONYMOUS_CREDENTIAL_ACCESS"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "outbound_headers"
+              ],
+              "value": [
+                "Proxy-Authorization"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "no-client-certificate",
+          "expected_codes": [
+            "ADM_ANONYMOUS_CREDENTIAL_ACCESS"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "client_certificate"
+              ],
+              "value": true
+            }
+          ]
+        },
+        {
+          "name": "gateway-still-authenticated",
+          "expected_codes": [
+            "ADM_INTERNAL_AUTH"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "internal_gateway_authenticated"
+              ],
+              "value": false
+            }
+          ]
+        }
+      ]
+    },
+    "inventory": {
+      "base": {
+        "release_ids": [
+          "admitted"
+        ],
+        "submission_ids": [
+          "pending"
+        ],
+        "retained_ids": [
+          "revoked"
+        ],
+        "observed_ids": [
+          "unknown"
+        ],
+        "rows": [
+          {
+            "id": "admitted",
+            "admission": "admitted",
+            "available": true
+          },
+          {
+            "id": "pending",
+            "admission": "pending",
+            "available": false
+          },
+          {
+            "id": "revoked",
+            "admission": "revoked",
+            "available": false
+          },
+          {
+            "id": "unknown",
+            "admission": "unapproved",
+            "available": false
+          }
+        ],
+        "discovery_state": "incomplete",
+        "incomplete_reason": "provider requires reviewed login",
+        "requested_extra_scope": false
+      },
+      "cases": [
+        {
+          "name": "all-known-items-with-honest-gap",
+          "expected_codes": []
+        },
+        {
+          "name": "hidden-disabled-rows",
+          "expected_codes": [
+            "ADM_INVENTORY_COVERAGE"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "rows"
+              ],
+              "value": [
+                {
+                  "id": "admitted",
+                  "admission": "admitted",
+                  "available": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "unknown-inventory-hidden",
+          "expected_codes": [
+            "ADM_INVENTORY_INCOMPLETE"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "incomplete_reason"
+              ],
+              "value": null
+            }
+          ]
+        },
+        {
+          "name": "no-discovery-scope-growth",
+          "expected_codes": [
+            "ADM_DISCOVERY_ESCALATION"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "requested_extra_scope"
+              ],
+              "value": true
+            }
+          ]
+        },
+        {
+          "name": "unadmitted-tool-cannot-execute",
+          "expected_codes": [
+            "ADM_UNADMITTED_EXECUTION"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "rows"
+              ],
+              "value": [
+                {
+                  "id": "admitted",
+                  "admission": "admitted",
+                  "available": true
+                },
+                {
+                  "id": "pending",
+                  "admission": "pending",
+                  "available": false
+                },
+                {
+                  "id": "revoked",
+                  "admission": "revoked",
+                  "available": false
+                },
+                {
+                  "id": "unknown",
+                  "admission": "unapproved",
+                  "available": true
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "recovery": {
+      "base": {
+        "journal_start": 3,
+        "high_water": 4,
+        "journal": [
+          {
+            "generation": 3,
+            "enabled": true
+          },
+          {
+            "generation": 4,
+            "enabled": false
+          }
+        ],
+        "original_stable_key": [
+          "tenant",
+          "dev",
+          "tool",
+          "rovo#create"
+        ],
+        "restored": {
+          "stable_key": [
+            "tenant",
+            "dev",
+            "tool",
+            "rovo#create"
+          ],
+          "generation": 4,
+          "enabled": false
+        },
+        "old_definition_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "new_definition_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      },
+      "cases": [
+        {
+          "name": "latest-disable-survives-digest-upgrade",
+          "expected_codes": []
+        },
+        {
+          "name": "old-backup-not-authoritative",
+          "expected_codes": [
+            "ADM_RECOVERY_STALE"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "restored"
+              ],
+              "value": {
+                "stable_key": [
+                  "tenant",
+                  "dev",
+                  "tool",
+                  "rovo#create"
+                ],
+                "generation": 3,
+                "enabled": true
+              }
+            }
+          ]
+        },
+        {
+          "name": "journal-gap-fails-closed",
+          "expected_codes": [
+            "ADM_RECOVERY_UNCERTAIN"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "journal"
+              ],
+              "value": [
+                {
+                  "generation": 4,
+                  "enabled": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "disable-lost",
+          "expected_codes": [
+            "ADM_DISABLE_LOST"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "restored",
+                "enabled"
+              ],
+              "value": true
+            }
+          ]
+        },
+        {
+          "name": "digest-cannot-be-availability-key",
+          "expected_codes": [
+            "ADM_IDENTITY"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "restored",
+                "stable_key"
+              ],
+              "value": [
+                "tenant",
+                "dev",
+                "tool",
+                "rovo#create",
+                "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "effect": {
+      "base": {
+        "transport": "mcp",
+        "dispatch_binding": {
+          "tool": "rovo#updateConfluenceContent",
+          "schema_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "target": "page-1",
+          "principal": "service-subject",
+          "arguments_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "audience": "audience-1"
+        },
+        "approved_binding": {
+          "tool": "rovo#updateConfluenceContent",
+          "schema_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "target": "page-1",
+          "principal": "service-subject",
+          "arguments_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "audience": "audience-1"
+        },
+        "requester_entitled": true,
+        "audience_entitled": true,
+        "operation": "confluence_update",
+        "expected_version": 7,
+        "upstream_conditional_version": 7,
+        "outcome": "unknown",
+        "dispatch_attempts": 1,
+        "resolved_as": "reconciliation_required"
+      },
+      "cases": [
+        {
+          "name": "guarded-mcp-unknown-write",
+          "expected_codes": []
+        },
+        {
+          "name": "no-rest-fallback",
+          "expected_codes": [
+            "ADM_EFFECT_TRANSPORT"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "transport"
+              ],
+              "value": "rest"
+            }
+          ]
+        },
+        {
+          "name": "wrapper-inner-tool-substitution",
+          "expected_codes": [
+            "ADM_EFFECT_BINDING"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "dispatch_binding",
+                "tool"
+              ],
+              "value": "rovo#deleteContent"
+            }
+          ]
+        },
+        {
+          "name": "shared-account-is-not-requester-entitlement",
+          "expected_codes": [
+            "ADM_EFFECT_ENTITLEMENT"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "requester_entitled"
+              ],
+              "value": false
+            }
+          ]
+        },
+        {
+          "name": "audience-denied",
+          "expected_codes": [
+            "ADM_EFFECT_ENTITLEMENT"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "audience_entitled"
+              ],
+              "value": false
+            }
+          ]
+        },
+        {
+          "name": "no-unconditional-page-update",
+          "expected_codes": [
+            "ADM_PAGE_VERSION"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "upstream_conditional_version"
+              ],
+              "value": null
+            }
+          ]
+        },
+        {
+          "name": "no-stale-page-overwrite",
+          "expected_codes": [
+            "ADM_PAGE_VERSION"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "upstream_conditional_version"
+              ],
+              "value": 8
+            }
+          ]
+        },
+        {
+          "name": "no-retry-unknown-create",
+          "expected_codes": [
+            "ADM_EFFECT_DUPLICATE"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "operation"
+              ],
+              "value": "jira_create"
+            },
+            {
+              "path": [
+                "dispatch_attempts"
+              ],
+              "value": 2
+            }
+          ]
+        },
+        {
+          "name": "search-absence-is-not-proof",
+          "expected_codes": [
+            "ADM_EFFECT_UNPROVEN"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "resolved_as"
+              ],
+              "value": "not_committed"
+            }
+          ]
+        }
+      ]
+    },
+    "submission": {
+      "base": {
+        "entries": [
+          {
+            "path": "SKILL.md",
+            "kind": "regular",
+            "executable": false,
+            "content_type": "text",
+            "bytes": 100
+          }
+        ],
+        "max_file_bytes": 1024,
+        "max_expanded_bytes": 4096,
+        "max_files": 10,
+        "max_depth": 4,
+        "upload_owner": "admin-1",
+        "requester": "admin-1",
+        "upload_state": "unclaimed",
+        "publication": "private",
+        "explicit_publication_approval": false,
+        "executed": false,
+        "credentials_sent": false
+      },
+      "cases": [
+        {
+          "name": "private-instruction-only",
+          "expected_codes": []
+        },
+        {
+          "name": "traversal",
+          "expected_codes": [
+            "ADM_PACKAGE_PATH"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "entries"
+              ],
+              "value": [
+                {
+                  "path": "SKILL.md",
+                  "kind": "regular",
+                  "executable": false,
+                  "content_type": "text",
+                  "bytes": 100
+                },
+                {
+                  "path": "../reference.md",
+                  "kind": "regular",
+                  "executable": false,
+                  "content_type": "text",
+                  "bytes": 100
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "absolute",
+          "expected_codes": [
+            "ADM_PACKAGE_PATH"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "entries"
+              ],
+              "value": [
+                {
+                  "path": "SKILL.md",
+                  "kind": "regular",
+                  "executable": false,
+                  "content_type": "text",
+                  "bytes": 100
+                },
+                {
+                  "path": "/tmp/reference.md",
+                  "kind": "regular",
+                  "executable": false,
+                  "content_type": "text",
+                  "bytes": 100
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "escaped",
+          "expected_codes": [
+            "ADM_PACKAGE_PATH"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "entries"
+              ],
+              "value": [
+                {
+                  "path": "SKILL.md",
+                  "kind": "regular",
+                  "executable": false,
+                  "content_type": "text",
+                  "bytes": 100
+                },
+                {
+                  "path": "%2e%2e/reference.md",
+                  "kind": "regular",
+                  "executable": false,
+                  "content_type": "text",
+                  "bytes": 100
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "windows",
+          "expected_codes": [
+            "ADM_PACKAGE_PATH"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "entries"
+              ],
+              "value": [
+                {
+                  "path": "SKILL.md",
+                  "kind": "regular",
+                  "executable": false,
+                  "content_type": "text",
+                  "bytes": 100
+                },
+                {
+                  "path": "..\\reference.md",
+                  "kind": "regular",
+                  "executable": false,
+                  "content_type": "text",
+                  "bytes": 100
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "symlink",
+          "expected_codes": [
+            "ADM_PACKAGE_EXECUTABLE"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "entries"
+              ],
+              "value": [
+                {
+                  "path": "SKILL.md",
+                  "kind": "symlink",
+                  "executable": false,
+                  "content_type": "text",
+                  "bytes": 100
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "executable-mode",
+          "expected_codes": [
+            "ADM_PACKAGE_EXECUTABLE"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "entries"
+              ],
+              "value": [
+                {
+                  "path": "SKILL.md",
+                  "kind": "regular",
+                  "executable": true,
+                  "content_type": "text",
+                  "bytes": 100
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "nested-archive",
+          "expected_codes": [
+            "ADM_PACKAGE_EXECUTABLE"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "entries"
+              ],
+              "value": [
+                {
+                  "path": "SKILL.md",
+                  "kind": "regular",
+                  "executable": false,
+                  "content_type": "text",
+                  "bytes": 100
+                },
+                {
+                  "path": "nested.zip",
+                  "kind": "regular",
+                  "executable": false,
+                  "content_type": "archive",
+                  "bytes": 100
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "oversized-expanded-content",
+          "expected_codes": [
+            "ADM_PACKAGE_LIMIT"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "entries"
+              ],
+              "value": [
+                {
+                  "path": "SKILL.md",
+                  "kind": "regular",
+                  "executable": false,
+                  "content_type": "text",
+                  "bytes": 5000
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "cross-owner-upload",
+          "expected_codes": [
+            "ADM_UPLOAD_SCOPE"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "requester"
+              ],
+              "value": "admin-2"
+            }
+          ]
+        },
+        {
+          "name": "reclaimed-upload",
+          "expected_codes": [
+            "ADM_UPLOAD_SCOPE"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "upload_state"
+              ],
+              "value": "claimed"
+            }
+          ]
+        },
+        {
+          "name": "no-public-leak",
+          "expected_codes": [
+            "ADM_PRIVATE_PUBLICATION"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "publication"
+              ],
+              "value": "public"
+            }
+          ]
+        },
+        {
+          "name": "no-quarantine-execution",
+          "expected_codes": [
+            "ADM_QUARANTINE_BYPASS"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "executed"
+              ],
+              "value": true
+            }
+          ]
+        },
+        {
+          "name": "no-unapproved-endpoint-secrets",
+          "expected_codes": [
+            "ADM_QUARANTINE_BYPASS"
+          ],
+          "mutations": [
+            {
+              "path": [
+                "credentials_sent"
+              ],
+              "value": true
+            }
+          ]
+        }
+      ]
+    },
+    "enrollment": {
+      "base": {
+        "initial_connection_id": null,
+        "reserved_connection_id": "new-connection",
+        "reserved_secret_ref": null,
+        "reservation_network_calls": 0,
+        "reviewed_connection_id": "new-connection",
+        "reserved_identity_binding": [
+          "identity",
+          1,
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ],
+        "reviewed_identity_binding": [
+          "identity",
+          1,
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ],
+        "review_state": "approved",
+        "review_generation": 2,
+        "current_desired_generation": 2,
+        "enrollment_before_authentication": true,
+        "activated_configuration_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "reviewed_configuration_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      },
+      "cases": [
+        {
+          "name": "new-connection-reserve-review-authenticate-activate",
+          "expected_codes": []
+        },
+        {
+          "name": "no-reservation-secret-access",
+          "mutations": [
+            {
+              "path": [
+                "reserved_secret_ref"
+              ],
+              "value": "secret"
+            }
+          ],
+          "expected_codes": [
+            "ADM_RESERVATION_AUTHORITY"
+          ]
+        },
+        {
+          "name": "no-reservation-network",
+          "mutations": [
+            {
+              "path": [
+                "reservation_network_calls"
+              ],
+              "value": 1
+            }
+          ],
+          "expected_codes": [
+            "ADM_RESERVATION_AUTHORITY"
+          ]
+        },
+        {
+          "name": "review-cannot-rebind-connection",
+          "mutations": [
+            {
+              "path": [
+                "reviewed_connection_id"
+              ],
+              "value": "another"
+            }
+          ],
+          "expected_codes": [
+            "ADM_ENROLLMENT_BINDING"
+          ]
+        },
+        {
+          "name": "review-pins-identity-generation",
+          "mutations": [
+            {
+              "path": [
+                "reviewed_identity_binding"
+              ],
+              "value": [
+                "identity",
+                2,
+                "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+              ]
+            }
+          ],
+          "expected_codes": [
+            "ADM_ENROLLMENT_BINDING"
+          ]
+        },
+        {
+          "name": "superseded-review-fails",
+          "mutations": [
+            {
+              "path": [
+                "current_desired_generation"
+              ],
+              "value": 3
+            }
+          ],
+          "expected_codes": [
+            "ADM_ENROLLMENT_REVIEW"
+          ]
+        },
+        {
+          "name": "cannot-authenticate-before-enrollment",
+          "mutations": [
+            {
+              "path": [
+                "enrollment_before_authentication"
+              ],
+              "value": false
+            }
+          ],
+          "expected_codes": [
+            "ADM_ENROLLMENT_REVIEW"
+          ]
+        },
+        {
+          "name": "verified-connection-needs-matching-active-config",
+          "mutations": [
+            {
+              "path": [
+                "activated_configuration_digest"
+              ],
+              "value": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+            }
+          ],
+          "expected_codes": [
+            "ADM_ENROLLMENT_ACTIVATION"
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,5 @@
+interface:
+  display_name: "Support Triage"
+  short_description: "Scope cases and recommend the next specialist"
+policy:
+  allow_implicit_invocation: true

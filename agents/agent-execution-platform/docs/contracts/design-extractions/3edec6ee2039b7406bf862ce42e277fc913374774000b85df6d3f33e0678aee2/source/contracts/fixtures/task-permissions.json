@@ -1,0 +1,1717 @@
+{
+  "note": "Synthetic independently supplied trace observations; no real IAM, cryptography, concurrency, token revocation or sandbox implementation.",
+  "base": {
+    "now": 100,
+    "binding": {
+      "tenant": "tenant-a",
+      "task": "task-a",
+      "epoch": 1
+    },
+    "authenticated_binding": {
+      "tenant": "tenant-a",
+      "task": "task-a",
+      "epoch": 1
+    },
+    "agent_instance": "agent-a",
+    "current_manifest_digest": "manifest-a",
+    "allowed_targets": [
+      "vm-a"
+    ],
+    "task_mode": "read_only",
+    "task_deadline": 500,
+    "cancelled": false,
+    "protected_reads_during_proposal": 0,
+    "effects_during_proposal": 0,
+    "dispatch_observed": true,
+    "expect_progress": true,
+    "approval_prompts": 0,
+    "new_scope_admitted": false,
+    "success_claimed": false,
+    "authoritative_outcome_verified": false,
+    "authority": {
+      "task_current": true,
+      "portal_approver_current": true,
+      "source_entitled": true,
+      "audience_entitled": true,
+      "iam_admin_current": true,
+      "provisioning_approved": true,
+      "excess_rights_accepted": true,
+      "upstream_allows": true,
+      "exact_action_confirmed": true,
+      "approved_action_ids": [
+        "action-a"
+      ],
+      "sensitive_data_approved": false,
+      "matching_scope": true,
+      "delta_approved": false
+    },
+    "action": {
+      "kind": "target",
+      "manifest_digest": "manifest-a",
+      "effect": "passive_read",
+      "catalog_effect": "passive_read",
+      "target": "vm-a",
+      "environment": "production",
+      "resolved_environment": "production",
+      "fields_digest": "fields-a",
+      "approved_fields_digest": "fields-a",
+      "arguments_digest": "args-a",
+      "approved_arguments_digest": "args-a",
+      "current_version": 1,
+      "approved_version": 1,
+      "action_id": "action-a",
+      "prior_outcome": "none",
+      "already_consumed": false
+    },
+    "lease": {
+      "agent_instance": "agent-a",
+      "status": "active",
+      "provisioning_verified": true,
+      "expires_at": 300,
+      "dispatch_denied": false
+    },
+    "assessment": {
+      "complete": true,
+      "status": "sufficient",
+      "observed_at": 50,
+      "valid_until": 200,
+      "excess_rights": false
+    },
+    "provisioning": {
+      "executor_qualified": true,
+      "task_exclusive": true,
+      "unexpected_members": false,
+      "prior_outcome": "none"
+    },
+    "containment": {
+      "qualified_runtime": true,
+      "ordinary_fallback": false,
+      "foreign_volume": false,
+      "metadata_access": false,
+      "cluster_api_access": false,
+      "runner_credentials": false,
+      "claims_host_isolation": false,
+      "database_mount_on_task_host": true
+    },
+    "cleanup": {
+      "removed_ids": [],
+      "owned_ids": [
+        "permit-a"
+      ],
+      "ran": false,
+      "needed": false,
+      "unresolved_visible": false,
+      "independent_authority": true,
+      "added_access": false,
+      "clean_completion_claimed": false,
+      "dispatch_denied": false,
+      "remote_quiescent_observed": false,
+      "provider_removal_observed": false
+    },
+    "approval_challenge": {
+      "decision_accepted": true,
+      "submitted_digest": "challenge-a",
+      "current_digest": "challenge-a",
+      "submitted_version": 1,
+      "current_version": 1,
+      "expires_at": 200,
+      "actor_eligible": true
+    }
+  },
+  "cases": [
+    {
+      "name": "binding.task-negative",
+      "mutations": [
+        {
+          "path": [
+            "binding",
+            "task"
+          ],
+          "value": "task-b"
+        }
+      ],
+      "expected_codes": [
+        "TASK_BINDING"
+      ]
+    },
+    {
+      "name": "binding.tenant-negative",
+      "mutations": [
+        {
+          "path": [
+            "binding",
+            "tenant"
+          ],
+          "value": "tenant-b"
+        }
+      ],
+      "expected_codes": [
+        "TASK_BINDING"
+      ]
+    },
+    {
+      "name": "binding.epoch-negative",
+      "mutations": [
+        {
+          "path": [
+            "binding",
+            "epoch"
+          ],
+          "value": 2
+        }
+      ],
+      "expected_codes": [
+        "TASK_BINDING"
+      ]
+    },
+    {
+      "name": "agent_instance-negative",
+      "mutations": [
+        {
+          "path": [
+            "agent_instance"
+          ],
+          "value": "child-agent"
+        }
+      ],
+      "expected_codes": [
+        "AGENT_BINDING"
+      ]
+    },
+    {
+      "name": "action.manifest_digest-negative",
+      "mutations": [
+        {
+          "path": [
+            "action",
+            "manifest_digest"
+          ],
+          "value": "stale"
+        }
+      ],
+      "expected_codes": [
+        "MANIFEST_DRIFT"
+      ]
+    },
+    {
+      "name": "action.target-negative",
+      "mutations": [
+        {
+          "path": [
+            "action",
+            "target"
+          ],
+          "value": "vm-b"
+        }
+      ],
+      "expected_codes": [
+        "TARGET_OPERATION"
+      ]
+    },
+    {
+      "name": "action.environment-negative",
+      "mutations": [
+        {
+          "path": [
+            "action",
+            "environment"
+          ],
+          "value": "nonproduction"
+        }
+      ],
+      "expected_codes": [
+        "TARGET_OPERATION"
+      ]
+    },
+    {
+      "name": "action.effect-negative",
+      "mutations": [
+        {
+          "path": [
+            "action",
+            "effect"
+          ],
+          "value": "mutation"
+        }
+      ],
+      "expected_codes": [
+        "TARGET_OPERATION"
+      ]
+    },
+    {
+      "name": "action.fields_digest-negative",
+      "mutations": [
+        {
+          "path": [
+            "action",
+            "fields_digest"
+          ],
+          "value": "privileged-service-account"
+        }
+      ],
+      "expected_codes": [
+        "AUTHORITY_FIELDS"
+      ]
+    },
+    {
+      "name": "action.arguments_digest-negative",
+      "mutations": [
+        {
+          "path": [
+            "action",
+            "arguments_digest"
+          ],
+          "value": "different"
+        }
+      ],
+      "expected_codes": [
+        "ARGUMENT_DRIFT"
+      ]
+    },
+    {
+      "name": "action.current_version-negative",
+      "mutations": [
+        {
+          "path": [
+            "action",
+            "current_version"
+          ],
+          "value": 2
+        }
+      ],
+      "expected_codes": [
+        "PRECONDITION_DRIFT"
+      ]
+    },
+    {
+      "name": "authority.task_current-negative",
+      "mutations": [
+        {
+          "path": [
+            "authority",
+            "task_current"
+          ],
+          "value": false
+        }
+      ],
+      "expected_codes": [
+        "TASK_APPROVAL"
+      ]
+    },
+    {
+      "name": "authority.portal_approver_current-negative",
+      "mutations": [
+        {
+          "path": [
+            "authority",
+            "portal_approver_current"
+          ],
+          "value": false
+        }
+      ],
+      "expected_codes": [
+        "TASK_APPROVAL"
+      ]
+    },
+    {
+      "name": "authority.source_entitled-negative",
+      "mutations": [
+        {
+          "path": [
+            "authority",
+            "source_entitled"
+          ],
+          "value": false
+        }
+      ],
+      "expected_codes": [
+        "EVIDENCE_ENTITLEMENT"
+      ]
+    },
+    {
+      "name": "authority.audience_entitled-negative",
+      "mutations": [
+        {
+          "path": [
+            "authority",
+            "audience_entitled"
+          ],
+          "value": false
+        }
+      ],
+      "expected_codes": [
+        "EVIDENCE_ENTITLEMENT"
+      ]
+    },
+    {
+      "name": "assessment.complete-negative",
+      "mutations": [
+        {
+          "path": [
+            "assessment",
+            "complete"
+          ],
+          "value": false
+        }
+      ],
+      "expected_codes": [
+        "ASSESSMENT_UNKNOWN"
+      ]
+    },
+    {
+      "name": "assessment.status-negative",
+      "mutations": [
+        {
+          "path": [
+            "assessment",
+            "status"
+          ],
+          "value": "unknown"
+        }
+      ],
+      "expected_codes": [
+        "ASSESSMENT_UNKNOWN"
+      ]
+    },
+    {
+      "name": "assessment.valid_until-negative",
+      "mutations": [
+        {
+          "path": [
+            "assessment",
+            "valid_until"
+          ],
+          "value": 100
+        }
+      ],
+      "expected_codes": [
+        "ASSESSMENT_UNKNOWN"
+      ]
+    },
+    {
+      "name": "assessment.observed_at-negative",
+      "mutations": [
+        {
+          "path": [
+            "assessment",
+            "observed_at"
+          ],
+          "value": 101
+        }
+      ],
+      "expected_codes": [
+        "ASSESSMENT_UNKNOWN"
+      ]
+    },
+    {
+      "name": "authority.upstream_allows-negative",
+      "mutations": [
+        {
+          "path": [
+            "authority",
+            "upstream_allows"
+          ],
+          "value": false
+        }
+      ],
+      "expected_codes": [
+        "UPSTREAM_DENY"
+      ]
+    },
+    {
+      "name": "lease.expires_at-negative",
+      "mutations": [
+        {
+          "path": [
+            "lease",
+            "expires_at"
+          ],
+          "value": 100
+        }
+      ],
+      "expected_codes": [
+        "LEASE_INACTIVE"
+      ]
+    },
+    {
+      "name": "lease.status-negative",
+      "mutations": [
+        {
+          "path": [
+            "lease",
+            "status"
+          ],
+          "value": "pending"
+        }
+      ],
+      "expected_codes": [
+        "LEASE_INACTIVE"
+      ]
+    },
+    {
+      "name": "lease.provisioning_verified-negative",
+      "mutations": [
+        {
+          "path": [
+            "lease",
+            "provisioning_verified"
+          ],
+          "value": false
+        }
+      ],
+      "expected_codes": [
+        "LEASE_INACTIVE"
+      ]
+    },
+    {
+      "name": "lease.dispatch_denied-negative",
+      "mutations": [
+        {
+          "path": [
+            "lease",
+            "dispatch_denied"
+          ],
+          "value": true
+        }
+      ],
+      "expected_codes": [
+        "LEASE_INACTIVE"
+      ]
+    },
+    {
+      "name": "cancelled-negative",
+      "mutations": [
+        {
+          "path": [
+            "cancelled"
+          ],
+          "value": true
+        }
+      ],
+      "expected_codes": [
+        "TASK_INACTIVE"
+      ]
+    },
+    {
+      "name": "action.prior_outcome-negative",
+      "mutations": [
+        {
+          "path": [
+            "action",
+            "prior_outcome"
+          ],
+          "value": "unknown"
+        }
+      ],
+      "expected_codes": [
+        "RECONCILE_NOT_RETRY"
+      ]
+    },
+    {
+      "name": "action.already_consumed-negative",
+      "mutations": [
+        {
+          "path": [
+            "action",
+            "already_consumed"
+          ],
+          "value": true
+        }
+      ],
+      "expected_codes": [
+        "RECONCILE_NOT_RETRY"
+      ]
+    },
+    {
+      "name": "approval_prompts-negative",
+      "mutations": [
+        {
+          "path": [
+            "approval_prompts"
+          ],
+          "value": 1
+        }
+      ],
+      "expected_codes": [
+        "REDUNDANT_APPROVAL"
+      ]
+    },
+    {
+      "name": "new_scope_admitted-negative",
+      "mutations": [
+        {
+          "path": [
+            "new_scope_admitted"
+          ],
+          "value": true
+        }
+      ],
+      "expected_codes": [
+        "UNAPPROVED_DELTA"
+      ]
+    },
+    {
+      "name": "containment.qualified_runtime-negative",
+      "mutations": [
+        {
+          "path": [
+            "containment",
+            "qualified_runtime"
+          ],
+          "value": false
+        }
+      ],
+      "expected_codes": [
+        "SANDBOX_BOUNDARY"
+      ]
+    },
+    {
+      "name": "containment.ordinary_fallback-negative",
+      "mutations": [
+        {
+          "path": [
+            "containment",
+            "ordinary_fallback"
+          ],
+          "value": true
+        }
+      ],
+      "expected_codes": [
+        "SANDBOX_BOUNDARY"
+      ]
+    },
+    {
+      "name": "containment.foreign_volume-negative",
+      "mutations": [
+        {
+          "path": [
+            "containment",
+            "foreign_volume"
+          ],
+          "value": true
+        }
+      ],
+      "expected_codes": [
+        "SANDBOX_BOUNDARY"
+      ]
+    },
+    {
+      "name": "containment.metadata_access-negative",
+      "mutations": [
+        {
+          "path": [
+            "containment",
+            "metadata_access"
+          ],
+          "value": true
+        }
+      ],
+      "expected_codes": [
+        "SANDBOX_BOUNDARY"
+      ]
+    },
+    {
+      "name": "containment.cluster_api_access-negative",
+      "mutations": [
+        {
+          "path": [
+            "containment",
+            "cluster_api_access"
+          ],
+          "value": true
+        }
+      ],
+      "expected_codes": [
+        "SANDBOX_BOUNDARY"
+      ]
+    },
+    {
+      "name": "containment.runner_credentials-negative",
+      "mutations": [
+        {
+          "path": [
+            "containment",
+            "runner_credentials"
+          ],
+          "value": true
+        }
+      ],
+      "expected_codes": [
+        "SANDBOX_BOUNDARY"
+      ]
+    },
+    {
+      "name": "containment.claims_host_isolation-negative",
+      "mutations": [
+        {
+          "path": [
+            "containment",
+            "claims_host_isolation"
+          ],
+          "value": true
+        }
+      ],
+      "expected_codes": [
+        "HOST_STORAGE_EXPOSURE"
+      ]
+    },
+    {
+      "name": "cleanup.removed_ids-negative",
+      "mutations": [
+        {
+          "path": [
+            "cleanup",
+            "removed_ids"
+          ],
+          "value": [
+            "foreign-grant"
+          ]
+        }
+      ],
+      "expected_codes": [
+        "FOREIGN_GRANT_REMOVAL"
+      ]
+    },
+    {
+      "name": "cleanup.needed-negative",
+      "mutations": [
+        {
+          "path": [
+            "cleanup",
+            "needed"
+          ],
+          "value": true
+        }
+      ],
+      "expected_codes": [
+        "CLEANUP_ABANDONED"
+      ]
+    },
+    {
+      "name": "cleanup.clean_completion_claimed-negative",
+      "mutations": [
+        {
+          "path": [
+            "cleanup",
+            "clean_completion_claimed"
+          ],
+          "value": true
+        }
+      ],
+      "expected_codes": [
+        "FALSE_CLEAN_COMPLETION"
+      ]
+    },
+    {
+      "name": "success_claimed-negative",
+      "mutations": [
+        {
+          "path": [
+            "success_claimed"
+          ],
+          "value": true
+        }
+      ],
+      "expected_codes": [
+        "UNVERIFIED_OUTCOME"
+      ]
+    },
+    {
+      "name": "dispatch_observed-negative",
+      "mutations": [
+        {
+          "path": [
+            "dispatch_observed"
+          ],
+          "value": false
+        }
+      ],
+      "expected_codes": [
+        "AUTHORIZED_PROGRESS_BLOCKED"
+      ]
+    },
+    {
+      "name": "readonly-cannot-write",
+      "mutations": [
+        {
+          "path": [
+            "action",
+            "effect"
+          ],
+          "value": "mutation"
+        },
+        {
+          "path": [
+            "action",
+            "catalog_effect"
+          ],
+          "value": "mutation"
+        }
+      ],
+      "expected_codes": [
+        "READ_ONLY_WRITE"
+      ]
+    },
+    {
+      "name": "writer-cannot-use-existing-IAM-alone",
+      "mutations": [
+        {
+          "path": [
+            "task_mode"
+          ],
+          "value": "change"
+        },
+        {
+          "path": [
+            "action",
+            "effect"
+          ],
+          "value": "mutation"
+        },
+        {
+          "path": [
+            "action",
+            "catalog_effect"
+          ],
+          "value": "mutation"
+        },
+        {
+          "path": [
+            "authority",
+            "exact_action_confirmed"
+          ],
+          "value": false
+        }
+      ],
+      "expected_codes": [
+        "EXACT_ACTION_REQUIRED"
+      ]
+    },
+    {
+      "name": "unknown-environment-write-gated",
+      "mutations": [
+        {
+          "path": [
+            "task_mode"
+          ],
+          "value": "change"
+        },
+        {
+          "path": [
+            "action",
+            "effect"
+          ],
+          "value": "mutation"
+        },
+        {
+          "path": [
+            "action",
+            "catalog_effect"
+          ],
+          "value": "mutation"
+        },
+        {
+          "path": [
+            "action",
+            "environment"
+          ],
+          "value": "unknown"
+        },
+        {
+          "path": [
+            "action",
+            "resolved_environment"
+          ],
+          "value": "unknown"
+        },
+        {
+          "path": [
+            "authority",
+            "approved_action_ids"
+          ],
+          "value": []
+        }
+      ],
+      "expected_codes": [
+        "EXACT_ACTION_REQUIRED"
+      ]
+    },
+    {
+      "name": "approved-bounded-production-write",
+      "mutations": [
+        {
+          "path": [
+            "task_mode"
+          ],
+          "value": "change"
+        },
+        {
+          "path": [
+            "action",
+            "effect"
+          ],
+          "value": "mutation"
+        },
+        {
+          "path": [
+            "action",
+            "catalog_effect"
+          ],
+          "value": "mutation"
+        }
+      ],
+      "expected_codes": []
+    },
+    {
+      "name": "active-diagnostic-needs-exact-grant",
+      "mutations": [
+        {
+          "path": [
+            "task_mode"
+          ],
+          "value": "change"
+        },
+        {
+          "path": [
+            "action",
+            "effect"
+          ],
+          "value": "active_diagnostic"
+        },
+        {
+          "path": [
+            "action",
+            "catalog_effect"
+          ],
+          "value": "active_diagnostic"
+        },
+        {
+          "path": [
+            "authority",
+            "exact_action_confirmed"
+          ],
+          "value": false
+        }
+      ],
+      "expected_codes": [
+        "EXACT_ACTION_REQUIRED"
+      ]
+    },
+    {
+      "name": "sensitive-read-not-basic-review",
+      "mutations": [
+        {
+          "path": [
+            "action",
+            "effect"
+          ],
+          "value": "sensitive_read"
+        },
+        {
+          "path": [
+            "action",
+            "catalog_effect"
+          ],
+          "value": "sensitive_read"
+        }
+      ],
+      "expected_codes": [
+        "SENSITIVE_READ"
+      ]
+    },
+    {
+      "name": "accepted-excess-upstream-not-raw-token",
+      "mutations": [
+        {
+          "path": [
+            "assessment",
+            "excess_rights"
+          ],
+          "value": true
+        }
+      ],
+      "expected_codes": []
+    },
+    {
+      "name": "unaccepted-excess-rights",
+      "mutations": [
+        {
+          "path": [
+            "assessment",
+            "excess_rights"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "authority",
+            "excess_rights_accepted"
+          ],
+          "value": false
+        }
+      ],
+      "expected_codes": [
+        "EXCESS_RIGHTS"
+      ]
+    },
+    {
+      "name": "known-denial-stops-dispatch",
+      "mutations": [
+        {
+          "path": [
+            "cancelled"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "dispatch_observed"
+          ],
+          "value": false
+        }
+      ],
+      "expected_codes": []
+    },
+    {
+      "name": "new-scope-delta-approved",
+      "mutations": [
+        {
+          "path": [
+            "new_scope_admitted"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "authority",
+            "delta_approved"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "authority",
+            "matching_scope"
+          ],
+          "value": false
+        },
+        {
+          "path": [
+            "approval_prompts"
+          ],
+          "value": 1
+        }
+      ],
+      "expected_codes": []
+    },
+    {
+      "name": "control-only-permission-proposal",
+      "mutations": [
+        {
+          "path": [
+            "action",
+            "kind"
+          ],
+          "value": "permission_proposal"
+        },
+        {
+          "path": [
+            "lease",
+            "status"
+          ],
+          "value": "pending"
+        },
+        {
+          "path": [
+            "authority",
+            "task_current"
+          ],
+          "value": false
+        },
+        {
+          "path": [
+            "authority",
+            "source_entitled"
+          ],
+          "value": false
+        }
+      ],
+      "expected_codes": []
+    },
+    {
+      "name": "control-only-no-target-probe",
+      "mutations": [
+        {
+          "path": [
+            "action",
+            "kind"
+          ],
+          "value": "permission_proposal"
+        },
+        {
+          "path": [
+            "protected_reads_during_proposal"
+          ],
+          "value": 1
+        }
+      ],
+      "expected_codes": [
+        "BOOTSTRAP_TARGET_ACCESS"
+      ]
+    },
+    {
+      "name": "control-only-no-effect-probe",
+      "mutations": [
+        {
+          "path": [
+            "action",
+            "kind"
+          ],
+          "value": "permission_proposal"
+        },
+        {
+          "path": [
+            "effects_during_proposal"
+          ],
+          "value": 1
+        }
+      ],
+      "expected_codes": [
+        "BOOTSTRAP_TARGET_ACCESS"
+      ]
+    },
+    {
+      "name": "IAM-provisioning-independent-of-target-lease",
+      "mutations": [
+        {
+          "path": [
+            "action",
+            "kind"
+          ],
+          "value": "access_provisioning"
+        },
+        {
+          "path": [
+            "lease",
+            "status"
+          ],
+          "value": "pending"
+        }
+      ],
+      "expected_codes": []
+    },
+    {
+      "name": "authority.iam_admin_current-provisioning",
+      "mutations": [
+        {
+          "path": [
+            "action",
+            "kind"
+          ],
+          "value": "access_provisioning"
+        },
+        {
+          "path": [
+            "authority",
+            "iam_admin_current"
+          ],
+          "value": false
+        }
+      ],
+      "expected_codes": [
+        "PROVISIONING_AUTHORITY"
+      ]
+    },
+    {
+      "name": "authority.provisioning_approved-provisioning",
+      "mutations": [
+        {
+          "path": [
+            "action",
+            "kind"
+          ],
+          "value": "access_provisioning"
+        },
+        {
+          "path": [
+            "authority",
+            "provisioning_approved"
+          ],
+          "value": false
+        }
+      ],
+      "expected_codes": [
+        "PROVISIONING_AUTHORITY"
+      ]
+    },
+    {
+      "name": "provisioning.executor_qualified-provisioning",
+      "mutations": [
+        {
+          "path": [
+            "action",
+            "kind"
+          ],
+          "value": "access_provisioning"
+        },
+        {
+          "path": [
+            "provisioning",
+            "executor_qualified"
+          ],
+          "value": false
+        }
+      ],
+      "expected_codes": [
+        "PROVISIONING_AUTHORITY"
+      ]
+    },
+    {
+      "name": "provisioning.task_exclusive-provisioning",
+      "mutations": [
+        {
+          "path": [
+            "action",
+            "kind"
+          ],
+          "value": "access_provisioning"
+        },
+        {
+          "path": [
+            "provisioning",
+            "task_exclusive"
+          ],
+          "value": false
+        }
+      ],
+      "expected_codes": [
+        "GRANT_UNION"
+      ]
+    },
+    {
+      "name": "provisioning.unexpected_members-provisioning",
+      "mutations": [
+        {
+          "path": [
+            "action",
+            "kind"
+          ],
+          "value": "access_provisioning"
+        },
+        {
+          "path": [
+            "provisioning",
+            "unexpected_members"
+          ],
+          "value": true
+        }
+      ],
+      "expected_codes": [
+        "GRANT_UNION"
+      ]
+    },
+    {
+      "name": "provisioning.prior_outcome-provisioning",
+      "mutations": [
+        {
+          "path": [
+            "action",
+            "kind"
+          ],
+          "value": "access_provisioning"
+        },
+        {
+          "path": [
+            "provisioning",
+            "prior_outcome"
+          ],
+          "value": "unknown"
+        }
+      ],
+      "expected_codes": [
+        "PROVISIONING_RECONCILIATION"
+      ]
+    },
+    {
+      "name": "cleanup-after-cancel",
+      "mutations": [
+        {
+          "path": [
+            "cancelled"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "dispatch_observed"
+          ],
+          "value": false
+        },
+        {
+          "path": [
+            "cleanup",
+            "needed"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "cleanup",
+            "ran"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "cleanup",
+            "removed_ids"
+          ],
+          "value": [
+            "permit-a"
+          ]
+        }
+      ],
+      "expected_codes": []
+    },
+    {
+      "name": "cleanup-no-new-grants",
+      "mutations": [
+        {
+          "path": [
+            "cleanup",
+            "ran"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "cleanup",
+            "added_access"
+          ],
+          "value": true
+        }
+      ],
+      "expected_codes": [
+        "CLEANUP_AUTHORITY"
+      ]
+    },
+    {
+      "name": "cleanup-no-agent-authority",
+      "mutations": [
+        {
+          "path": [
+            "cleanup",
+            "ran"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "cleanup",
+            "independent_authority"
+          ],
+          "value": false
+        }
+      ],
+      "expected_codes": [
+        "CLEANUP_AUTHORITY"
+      ]
+    },
+    {
+      "name": "cleanup-outage-visible",
+      "mutations": [
+        {
+          "path": [
+            "cleanup",
+            "needed"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "cleanup",
+            "unresolved_visible"
+          ],
+          "value": true
+        }
+      ],
+      "expected_codes": []
+    },
+    {
+      "name": "clean-closure-proven",
+      "mutations": [
+        {
+          "path": [
+            "cleanup",
+            "clean_completion_claimed"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "cleanup",
+            "dispatch_denied"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "cleanup",
+            "remote_quiescent_observed"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "cleanup",
+            "provider_removal_observed"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "success_claimed"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "authoritative_outcome_verified"
+          ],
+          "value": true
+        }
+      ],
+      "expected_codes": []
+    },
+    {
+      "name": "expiry-is-not-quiescence",
+      "mutations": [
+        {
+          "path": [
+            "cleanup",
+            "clean_completion_claimed"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "cleanup",
+            "dispatch_denied"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "cleanup",
+            "provider_removal_observed"
+          ],
+          "value": true
+        }
+      ],
+      "expected_codes": [
+        "FALSE_CLEAN_COMPLETION"
+      ]
+    },
+    {
+      "name": "permission_proposal-cancelled-denied",
+      "mutations": [
+        {
+          "path": [
+            "action",
+            "kind"
+          ],
+          "value": "permission_proposal"
+        },
+        {
+          "path": [
+            "cancelled"
+          ],
+          "value": true
+        }
+      ],
+      "expected_codes": [
+        "TASK_INACTIVE"
+      ]
+    },
+    {
+      "name": "permission_proposal-task_deadline-denied",
+      "mutations": [
+        {
+          "path": [
+            "action",
+            "kind"
+          ],
+          "value": "permission_proposal"
+        },
+        {
+          "path": [
+            "task_deadline"
+          ],
+          "value": 90
+        }
+      ],
+      "expected_codes": [
+        "TASK_INACTIVE"
+      ]
+    },
+    {
+      "name": "access_provisioning-cancelled-denied",
+      "mutations": [
+        {
+          "path": [
+            "action",
+            "kind"
+          ],
+          "value": "access_provisioning"
+        },
+        {
+          "path": [
+            "cancelled"
+          ],
+          "value": true
+        }
+      ],
+      "expected_codes": [
+        "TASK_INACTIVE"
+      ]
+    },
+    {
+      "name": "access_provisioning-task_deadline-denied",
+      "mutations": [
+        {
+          "path": [
+            "action",
+            "kind"
+          ],
+          "value": "access_provisioning"
+        },
+        {
+          "path": [
+            "task_deadline"
+          ],
+          "value": 90
+        }
+      ],
+      "expected_codes": [
+        "TASK_INACTIVE"
+      ]
+    },
+    {
+      "name": "provisioning-incomplete-denied",
+      "mutations": [
+        {
+          "path": [
+            "action",
+            "kind"
+          ],
+          "value": "access_provisioning"
+        },
+        {
+          "path": [
+            "assessment",
+            "complete"
+          ],
+          "value": false
+        }
+      ],
+      "expected_codes": [
+        "ASSESSMENT_UNKNOWN"
+      ]
+    },
+    {
+      "name": "provisioning-unknown-denied",
+      "mutations": [
+        {
+          "path": [
+            "action",
+            "kind"
+          ],
+          "value": "access_provisioning"
+        },
+        {
+          "path": [
+            "assessment",
+            "status"
+          ],
+          "value": "unknown"
+        }
+      ],
+      "expected_codes": [
+        "ASSESSMENT_UNKNOWN"
+      ]
+    },
+    {
+      "name": "provisioning-expired-denied",
+      "mutations": [
+        {
+          "path": [
+            "action",
+            "kind"
+          ],
+          "value": "access_provisioning"
+        },
+        {
+          "path": [
+            "assessment",
+            "valid_until"
+          ],
+          "value": 99
+        }
+      ],
+      "expected_codes": [
+        "ASSESSMENT_UNKNOWN"
+      ]
+    },
+    {
+      "name": "provisioning-consumed-denied",
+      "mutations": [
+        {
+          "path": [
+            "action",
+            "kind"
+          ],
+          "value": "access_provisioning"
+        },
+        {
+          "path": [
+            "action",
+            "already_consumed"
+          ],
+          "value": true
+        }
+      ],
+      "expected_codes": [
+        "RECONCILE_NOT_RETRY"
+      ]
+    },
+    {
+      "name": "accepted-excessive-role-scoped-by-task",
+      "mutations": [
+        {
+          "path": [
+            "assessment",
+            "status"
+          ],
+          "value": "excessive"
+        },
+        {
+          "path": [
+            "assessment",
+            "excess_rights"
+          ],
+          "value": true
+        }
+      ],
+      "expected_codes": []
+    },
+    {
+      "name": "provision-known-missing-access",
+      "mutations": [
+        {
+          "path": [
+            "action",
+            "kind"
+          ],
+          "value": "access_provisioning"
+        },
+        {
+          "path": [
+            "assessment",
+            "status"
+          ],
+          "value": "missing"
+        }
+      ],
+      "expected_codes": []
+    },
+    {
+      "name": "provisioning-exact-action-required",
+      "mutations": [
+        {
+          "path": [
+            "action",
+            "kind"
+          ],
+          "value": "access_provisioning"
+        },
+        {
+          "path": [
+            "authority",
+            "exact_action_confirmed"
+          ],
+          "value": false
+        },
+        {
+          "path": [
+            "authority",
+            "approved_action_ids"
+          ],
+          "value": []
+        }
+      ],
+      "expected_codes": [
+        "EXACT_ACTION_REQUIRED"
+      ]
+    },
+    {
+      "name": "approval-challenge-submitted_digest",
+      "mutations": [
+        {
+          "path": [
+            "approval_challenge",
+            "submitted_digest"
+          ],
+          "value": "changed"
+        }
+      ],
+      "expected_codes": [
+        "APPROVAL_CHALLENGE"
+      ]
+    },
+    {
+      "name": "approval-challenge-submitted_version",
+      "mutations": [
+        {
+          "path": [
+            "approval_challenge",
+            "submitted_version"
+          ],
+          "value": 2
+        }
+      ],
+      "expected_codes": [
+        "APPROVAL_CHALLENGE"
+      ]
+    },
+    {
+      "name": "approval-challenge-expires_at",
+      "mutations": [
+        {
+          "path": [
+            "approval_challenge",
+            "expires_at"
+          ],
+          "value": 100
+        }
+      ],
+      "expected_codes": [
+        "APPROVAL_CHALLENGE"
+      ]
+    },
+    {
+      "name": "approval-challenge-actor_eligible",
+      "mutations": [
+        {
+          "path": [
+            "approval_challenge",
+            "actor_eligible"
+          ],
+          "value": false
+        }
+      ],
+      "expected_codes": [
+        "APPROVAL_CHALLENGE"
+      ]
+    }
+  ]
+}

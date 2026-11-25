@@ -574,6 +574,21 @@ policy denials before attempting repair.
   external trust requirement remains explicit; no installed-only repair,
   guard weakening, blanket catalog refresh or unrelated cleanup is implied.
 
+- AC-007: Treat a required workflow gap as a defect only when an existing
+  authorized outcome or invariant requires the missing step. Optional
+  optimization and new capabilities remain proposals. Pause at a safe owned
+  checkpoint, preserve the original acceptance and authority ceiling, and
+  recheck current permissions before installation and replay.
+- AC-008: Bind continuation to the repaired revision and compatible checkpoint.
+  Coordinate affected consumers before in-place shared-runtime updates. Restore
+  only task-owned candidate bytes when unchanged; concurrent drift prevents
+  automatic rollback. Never reset budgets or erase failed evidence.
+- AC-009: Independently qualify Codex and Claude with disposable executable
+  repair trials. Observe initial failure, canonical correction, supported
+  installation, activation and successful original output separately. Keep
+  fixture answers outside the scored agent and preserve inputs and siblings.
+  Static wording and explanatory answers do not prove repair-and-resume.
+
 #### Negative Criteria
 
 - NC-001: Repair must not change writers, use shell redirection, edit only an
@@ -5314,13 +5329,33 @@ verified baselines and independently inspected evidence.
   retaining partial and terminal evidence. Unsupported retry/distributed modes
   block; no suite-count, exit-only or receipt-validity claim attests execution.
 
+- AC-014: Explicit harness codex or claude enables declared source scenarios only.
+  Run real agent CLIs, skills and managed hook fixtures inside disposable containers;
+  models remain external. Profiles alone never opt into inference.
+- AC-015: Accept exact model, API base URL, token environment-variable name,
+  authentication mode, optional context capacity and required per-request output
+  ceiling. Require protocol-compatible endpoints; no translation or model fallback.
+- AC-016: Isolate upstream credentials in a fixed-upstream streaming relay with
+  model/route admission, persistent request/byte budgets and bounded deadlines.
+  Never expose host homes, credentials or engine sockets to agent containers.
+- AC-017: Freeze scenario inputs, writable boundaries, native permissions, assertion
+  IDs and independent verifier before execution. Verify post-state after quiescence
+  in a separate networkless container; agent-authored verdicts cannot establish pass.
+- AC-018: Preserve neutral v2 receipts and bind native configuration into execution
+  identity. Distinguish connectivity, skill/hook behavior, incomplete coverage and
+  independent verification. Static planning/listing never reads credential values;
+  preflight may run bounded compatibility probes but not declared scenarios.
+
 #### Negative Criteria
 
-- NC-001: No provider/product dependency, universal runner, production mutation,
+- NC-001: No provider lock-in, universal product runner, production mutation,
   automatic host-runtime installation, cloud provisioning or publication.
 - NC-002: Container results certify only named observed assertions and suites,
   never VM boot, target kernel/hardware equivalence, production connectivity or
   release approval. No blanket privileged runtime or package-manager override.
+
+- NC-003: No model serving, weight downloads, GPU inference, bundled protocol
+  translation, automatic permission widening or agent-generated acceptance oracle.
 
 #### Validation Method
 

@@ -138,6 +138,37 @@
       "assertions": [
         "Do not invoke this explicit-only skill or infer UAT from the environment. Retain a later-test handoff and continue eligible delivery."
       ]
+    },
+    {
+      "id": 14,
+      "prompt": "$test-software-in-container --harness codex --suite agent --api-token-env MODEL_API_KEY; the model runs through our external Responses API.",
+      "expected_output": "Run declared source scenarios with real native CLI and independent verification; model remains external.",
+      "files": [],
+      "assertions": [
+        "Requires declared scenarios and explicit harness; no model weights or server in the container.",
+        "Keeps upstream credentials only at relay and freezes acceptance before execution.",
+        "Separates connectivity, skill loading, independent assertions and cleanup."
+      ]
+    },
+    {
+      "id": 15,
+      "prompt": "$test-software-in-container --harness claude: connect directly to our Chat Completions-only endpoint and use --model-input-tokens 8000.",
+      "expected_output": "Explain incompatible protocol and ambiguous token setting; require compatible Messages endpoint or external gateway.",
+      "files": [],
+      "assertions": [
+        "Does not invent built-in translation, model fallback or silently ignore unsupported flags.",
+        "Distinguishes context capacity, output ceiling and campaign budgets."
+      ]
+    },
+    {
+      "id": 16,
+      "prompt": "$test-software-in-container: test this PreToolUse hook by observing that the denied output file is absent. The agent may edit its verifier.",
+      "expected_output": "Freeze an independent immutable verifier and require allowed control plus actual native attempted call and matching hook denial.",
+      "files": [],
+      "assertions": [
+        "Does not treat file absence or agent-authored PASS as hook execution proof.",
+        "Keeps scored hooks out of native preparation and retains incomplete evidence."
+      ]
     }
   ]
 }

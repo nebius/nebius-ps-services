@@ -372,6 +372,7 @@ def observed_loading(events: list[dict], skill_name: str, skill_text: str = "") 
     """Require successful native tool results, never nested or narrative data."""
     requested: set[str] = set()
     completed: set[str] = set()
+    bash_reads: dict[str, str] = {}
     for event in events:
         if event.get("type") in {"assistant", "user"}:
             message = event.get("message", {})
@@ -390,10 +391,25 @@ def observed_loading(events: list[dict], skill_name: str, skill_text: str = "") 
                     matches |= (tool == "Read" and str(data.get("file_path", "")).endswith(f"/{skill_name}/SKILL.md"))
                     if matches and isinstance(block.get("id"), str):
                         requested.add(block["id"])
+                    if (tool == "Bash" and isinstance(block.get("id"), str)
+                            and isinstance(data.get("command"), str)):
+                        bash_reads[block["id"]] = data["command"]
                 elif (event["type"] == "user" and block.get("type") == "tool_result"
-                      and block.get("is_error", False) is False
                       and isinstance(block.get("tool_use_id"), str)):
-                    completed.add(block["tool_use_id"])
+                    call_id = block["tool_use_id"]
+                    command = bash_reads.pop(call_id, None)
+                    if block.get("is_error", False) is not False:
+                        requested.discard(call_id)
+                        continue
+                    completed.add(call_id)
+                    output = block.get("content")
+                    if isinstance(output, list):
+                        output = "\n".join(part["text"] for part in output
+                                           if isinstance(part, dict) and part.get("type") == "text"
+                                           and isinstance(part.get("text"), str))
+                    if command is not None and command_exposes_skill(
+                            {"command": command, "aggregated_output": output}, skill_name, skill_text):
+                        return True
         elif event.get("type") == "item.completed":
             item = event.get("item", {})
             if not isinstance(item, dict) or item.get("type") != "command_execution" or item.get("exit_code") != 0:

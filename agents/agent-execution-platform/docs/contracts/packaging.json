@@ -1,0 +1,1765 @@
+{
+  "schema_version": 2,
+  "status": "design-only",
+  "platforms": [
+    "linux/amd64"
+  ],
+  "pin_authority": "ReleaseManifest",
+  "artifacts": [
+    {
+      "id": "image:aep-backend",
+      "name": "aep-backend",
+      "kind": "image",
+      "origin": "first_party",
+      "qualification": "Exact version, digest, license, dependency closure and native amd64 runtime require qualification.",
+      "status": "not-run"
+    },
+    {
+      "id": "image:aep-frontend",
+      "name": "aep-frontend",
+      "kind": "image",
+      "origin": "first_party",
+      "qualification": "Exact version, digest, license, dependency closure and native amd64 runtime require qualification.",
+      "status": "not-run"
+    },
+    {
+      "id": "image:aep-agent-runner",
+      "name": "aep-agent-runner",
+      "kind": "image",
+      "origin": "first_party",
+      "qualification": "Exact version, digest, license, dependency closure and native amd64 runtime require qualification.",
+      "status": "not-run"
+    },
+    {
+      "id": "image:aep-integrations",
+      "name": "aep-integrations",
+      "kind": "image",
+      "origin": "first_party",
+      "qualification": "Exact version, digest, license, dependency closure and native amd64 runtime require qualification.",
+      "status": "not-run"
+    },
+    {
+      "id": "image:aep-site-connector",
+      "name": "aep-site-connector",
+      "kind": "image",
+      "origin": "first_party",
+      "qualification": "Exact version, digest, license, dependency closure and native amd64 runtime require qualification.",
+      "status": "not-run"
+    },
+    {
+      "id": "image:aep-installer",
+      "name": "aep-installer",
+      "kind": "image",
+      "origin": "first_party",
+      "qualification": "Exact version, digest, license, dependency closure and native amd64 runtime require qualification.",
+      "status": "not-run"
+    },
+    {
+      "id": "image:aep-temporal-server",
+      "name": "aep-temporal-server",
+      "kind": "image",
+      "origin": "upstream_assembly",
+      "qualification": "Pinned upstream engine plus registered ClaimMapper/Authorizer; method/namespace/certificate isolation and internal service operation must pass P-38.",
+      "status": "not-run"
+    },
+    {
+      "id": "chart:aep-foundation",
+      "name": "aep-foundation",
+      "kind": "chart",
+      "origin": "first_party",
+      "qualification": "Chart v2, values schema, stable ownership, locked dependencies, render/install/upgrade tests.",
+      "status": "not-run"
+    },
+    {
+      "id": "chart:aep-core",
+      "name": "aep-core",
+      "kind": "chart",
+      "origin": "first_party",
+      "qualification": "Chart v2, values schema, stable ownership, locked dependencies, render/install/upgrade tests.",
+      "status": "not-run"
+    },
+    {
+      "id": "chart:aep-integrations",
+      "name": "aep-integrations",
+      "kind": "chart",
+      "origin": "first_party",
+      "qualification": "Chart v2, values schema, stable ownership, locked dependencies, render/install/upgrade tests.",
+      "status": "not-run"
+    },
+    {
+      "id": "chart:aep-workers",
+      "name": "aep-workers",
+      "kind": "chart",
+      "origin": "first_party",
+      "qualification": "Chart v2, values schema, stable ownership, locked dependencies, render/install/upgrade tests.",
+      "status": "not-run"
+    },
+    {
+      "id": "chart:aep-lifecycle-jobs",
+      "name": "aep-lifecycle-jobs",
+      "kind": "chart",
+      "origin": "first_party",
+      "qualification": "Chart v2, values schema, stable ownership, locked dependencies, render/install/upgrade tests.",
+      "status": "not-run"
+    },
+    {
+      "id": "chart:aep-site-connector",
+      "name": "aep-site-connector",
+      "kind": "chart",
+      "origin": "first_party",
+      "qualification": "Chart v2, values schema, stable ownership, locked dependencies, render/install/upgrade tests.",
+      "status": "not-run"
+    },
+    {
+      "id": "chart:aep-observability-resources",
+      "name": "aep-observability-resources",
+      "kind": "chart",
+      "origin": "first_party",
+      "qualification": "Chart v2, values schema, stable ownership, locked dependencies, render/install/upgrade tests.",
+      "status": "not-run"
+    },
+    {
+      "id": "chart:aep-cnpg-resources",
+      "name": "aep-cnpg-resources",
+      "kind": "chart",
+      "origin": "first_party",
+      "qualification": "Conditional CNPG field-gap exception only; qualify complete required CR fields.",
+      "status": "not-run"
+    },
+    {
+      "id": "image:cnpg-operator",
+      "name": "cnpg-operator",
+      "kind": "image",
+      "origin": "upstream_vendor",
+      "qualification": "Exact version, digest, license, dependency closure and native amd64 runtime require qualification.",
+      "status": "not-run"
+    },
+    {
+      "id": "image:postgresql-pgvector",
+      "name": "postgresql-pgvector",
+      "kind": "image",
+      "origin": "upstream_vendor",
+      "qualification": "Exact version, digest, license, dependency closure and native amd64 runtime require qualification. PostgreSQL and pgvector use SPDX PostgreSQL; no software license fee for commercial use. Retain notices and verify the full pinned image/transitive licenses.",
+      "status": "not-run"
+    },
+    {
+      "id": "image:pgbouncer",
+      "name": "pgbouncer",
+      "kind": "image",
+      "origin": "upstream_vendor",
+      "qualification": "Exact version, digest, license, dependency closure and native amd64 runtime require qualification.",
+      "status": "not-run"
+    },
+    {
+      "id": "image:barman-cloud",
+      "name": "barman-cloud",
+      "kind": "image",
+      "origin": "upstream_vendor",
+      "qualification": "Exact version, digest, license, dependency closure and native amd64 runtime require qualification.",
+      "status": "not-run"
+    },
+    {
+      "id": "image:cert-manager",
+      "name": "cert-manager",
+      "kind": "image",
+      "origin": "upstream_vendor",
+      "qualification": "Exact version, digest, license, dependency closure and native amd64 runtime require qualification.",
+      "status": "not-run"
+    },
+    {
+      "id": "image:temporal-ui",
+      "name": "temporal-ui",
+      "kind": "image",
+      "origin": "upstream_vendor",
+      "qualification": "Exact version, digest, license, dependency closure and native amd64 runtime require qualification.",
+      "status": "not-run"
+    },
+    {
+      "id": "image:temporal-admin-tools",
+      "name": "temporal-admin-tools",
+      "kind": "image",
+      "origin": "upstream_vendor",
+      "qualification": "Exact version, digest, license, dependency closure and native amd64 runtime require qualification.",
+      "status": "not-run"
+    },
+    {
+      "id": "image:redis",
+      "name": "redis",
+      "kind": "image",
+      "origin": "upstream_vendor",
+      "qualification": "Exact version, digest, license, dependency closure and native amd64 runtime require qualification.",
+      "status": "not-run"
+    },
+    {
+      "id": "image:otel-contrib",
+      "name": "otel-contrib",
+      "kind": "image",
+      "origin": "upstream_vendor",
+      "qualification": "Exact version, digest, license, dependency closure and native amd64 runtime require qualification.",
+      "status": "not-run"
+    },
+    {
+      "id": "image:grafana-mcp",
+      "name": "grafana-mcp",
+      "kind": "image",
+      "origin": "upstream_vendor",
+      "qualification": "Exact version, digest, license, dependency closure and native amd64 runtime require qualification.",
+      "status": "not-run"
+    },
+    {
+      "id": "image:victoriametrics-mcp",
+      "name": "victoriametrics-mcp",
+      "kind": "image",
+      "origin": "upstream_vendor",
+      "qualification": "Exact version, digest, license, dependency closure and native amd64 runtime require qualification.",
+      "status": "not-run"
+    },
+    {
+      "id": "image:victoriametrics",
+      "name": "victoriametrics",
+      "kind": "image",
+      "origin": "upstream_vendor",
+      "qualification": "Exact version, digest, license, dependency closure and native amd64 runtime require qualification.",
+      "status": "not-run"
+    },
+    {
+      "id": "image:loki",
+      "name": "loki",
+      "kind": "image",
+      "origin": "upstream_vendor",
+      "qualification": "Exact version, digest, license, dependency closure and native amd64 runtime require qualification.",
+      "status": "not-run"
+    },
+    {
+      "id": "image:tempo",
+      "name": "tempo",
+      "kind": "image",
+      "origin": "upstream_vendor",
+      "qualification": "Exact version, digest, license, dependency closure and native amd64 runtime require qualification.",
+      "status": "not-run"
+    },
+    {
+      "id": "image:kafka",
+      "name": "kafka",
+      "kind": "image",
+      "origin": "upstream_vendor",
+      "qualification": "Exact version, digest, license, dependency closure and native amd64 runtime require qualification.",
+      "status": "not-run"
+    },
+    {
+      "id": "image:strimzi",
+      "name": "strimzi",
+      "kind": "image",
+      "origin": "upstream_vendor",
+      "qualification": "Exact version, digest, license, dependency closure and native amd64 runtime require qualification.",
+      "status": "not-run"
+    },
+    {
+      "id": "image:grafana",
+      "name": "grafana",
+      "kind": "image",
+      "origin": "upstream_vendor",
+      "qualification": "Exact version, digest, license, dependency closure and native amd64 runtime require qualification.",
+      "status": "not-run"
+    },
+    {
+      "id": "chart:cloudnative-pg",
+      "name": "cloudnative-pg",
+      "kind": "chart",
+      "origin": "upstream_vendor",
+      "qualification": "Exact version, digest, license, dependency closure and native amd64 runtime require qualification.",
+      "status": "not-run"
+    },
+    {
+      "id": "chart:cnpg-cluster",
+      "name": "cnpg-cluster",
+      "kind": "chart",
+      "origin": "upstream_vendor",
+      "qualification": "Exact version, digest, license, dependency closure and native amd64 runtime require qualification.",
+      "status": "not-run"
+    },
+    {
+      "id": "chart:barman-cloud",
+      "name": "barman-cloud",
+      "kind": "chart",
+      "origin": "upstream_vendor",
+      "qualification": "Exact version, digest, license, dependency closure and native amd64 runtime require qualification.",
+      "status": "not-run"
+    },
+    {
+      "id": "chart:cert-manager",
+      "name": "cert-manager",
+      "kind": "chart",
+      "origin": "upstream_vendor",
+      "qualification": "Exact version, digest, license, dependency closure and native amd64 runtime require qualification.",
+      "status": "not-run"
+    },
+    {
+      "id": "chart:temporal",
+      "name": "temporal",
+      "kind": "chart",
+      "origin": "upstream_vendor",
+      "qualification": "Exact version, digest, license, dependency closure and native amd64 runtime require qualification.",
+      "status": "not-run"
+    },
+    {
+      "id": "chart:opentelemetry-collector",
+      "name": "opentelemetry-collector",
+      "kind": "chart",
+      "origin": "upstream_vendor",
+      "qualification": "Exact version, digest, license, dependency closure and native amd64 runtime require qualification.",
+      "status": "not-run"
+    },
+    {
+      "id": "chart:grafana-mcp",
+      "name": "grafana-mcp",
+      "kind": "chart",
+      "origin": "upstream_vendor",
+      "qualification": "Exact version, digest, license, dependency closure and native amd64 runtime require qualification.",
+      "status": "not-run"
+    },
+    {
+      "id": "chart:victoriametrics-mcp",
+      "name": "victoriametrics-mcp",
+      "kind": "chart",
+      "origin": "upstream_vendor",
+      "qualification": "Exact version, digest, license, dependency closure and native amd64 runtime require qualification.",
+      "status": "not-run"
+    },
+    {
+      "id": "chart:victoriametrics-cluster",
+      "name": "victoriametrics-cluster",
+      "kind": "chart",
+      "origin": "upstream_vendor",
+      "qualification": "Exact version, digest, license, dependency closure and native amd64 runtime require qualification.",
+      "status": "not-run"
+    },
+    {
+      "id": "chart:strimzi-kafka-operator",
+      "name": "strimzi-kafka-operator",
+      "kind": "chart",
+      "origin": "upstream_vendor",
+      "qualification": "Exact version, digest, license, dependency closure and native amd64 runtime require qualification.",
+      "status": "not-run"
+    },
+    {
+      "id": "chart:redis-ha",
+      "name": "redis-ha",
+      "kind": "chart",
+      "origin": "upstream_community",
+      "qualification": "Maintainer/community distribution; official image preference does not establish vendor ownership or production conformance.",
+      "status": "not-run"
+    },
+    {
+      "id": "chart:loki",
+      "name": "loki",
+      "kind": "chart",
+      "origin": "upstream_community",
+      "qualification": "Maintainer/community distribution; official image preference does not establish vendor ownership or production conformance.",
+      "status": "not-run"
+    },
+    {
+      "id": "chart:tempo-distributed",
+      "name": "tempo-distributed",
+      "kind": "chart",
+      "origin": "upstream_community",
+      "qualification": "Maintainer/community distribution; official image preference does not establish vendor ownership or production conformance.",
+      "status": "not-run"
+    },
+    {
+      "id": "chart:grafana",
+      "name": "grafana",
+      "kind": "chart",
+      "origin": "upstream_community",
+      "qualification": "Maintainer/community distribution; official image preference does not establish vendor ownership or production conformance.",
+      "status": "not-run"
+    },
+    {
+      "id": "skill_bundle:aep-skills",
+      "name": "aep-skills",
+      "kind": "skill_bundle",
+      "origin": "first_party",
+      "qualification": "Exact version, digest, license, dependency closure and native amd64 runtime require qualification.",
+      "status": "not-run"
+    },
+    {
+      "id": "schema:aep-schema",
+      "name": "aep-schema",
+      "kind": "schema",
+      "origin": "first_party",
+      "qualification": "Exact version, digest, license, dependency closure and native amd64 runtime require qualification. Contains independently targeted Application, Knowledge and Memory migration sets, checksums and ledgers.",
+      "status": "not-run"
+    },
+    {
+      "id": "policy:aep-policy",
+      "name": "aep-policy",
+      "kind": "policy",
+      "origin": "first_party",
+      "qualification": "Exact version, digest, license, dependency closure and native amd64 runtime require qualification.",
+      "status": "not-run"
+    },
+    {
+      "id": "wheel:aep-python",
+      "name": "aep-python",
+      "kind": "wheel",
+      "origin": "first_party",
+      "qualification": "Exact version, digest, license, dependency closure and native amd64 runtime require qualification.",
+      "status": "not-run"
+    },
+    {
+      "id": "tool:github-mcp",
+      "name": "github-mcp",
+      "kind": "tool",
+      "origin": "upstream_vendor",
+      "qualification": "Exact version, digest, license, dependency closure and native amd64 runtime require qualification.",
+      "status": "not-run"
+    },
+    {
+      "id": "tool:aep-installer-toolchain",
+      "name": "aep-installer-toolchain",
+      "kind": "tool",
+      "origin": "first_party",
+      "qualification": "Exact version, digest, license, dependency closure and native amd64 runtime require qualification.",
+      "status": "not-run"
+    },
+    {
+      "id": "codec:aep-payload-codec",
+      "name": "aep-payload-codec",
+      "kind": "codec",
+      "origin": "first_party",
+      "qualification": "Signed content/library artifact; exact source, digest and compatibility/retention evidence, no new service.",
+      "status": "not-run"
+    },
+    {
+      "id": "dataset:aep-evaluation",
+      "name": "aep-evaluation",
+      "kind": "dataset",
+      "origin": "first_party",
+      "qualification": "Signed content/library artifact; exact source, digest and compatibility/retention evidence, no new service.",
+      "status": "not-run"
+    },
+    {
+      "id": "image:aep-task-sandbox",
+      "name": "aep-task-sandbox",
+      "kind": "image",
+      "origin": "first_party",
+      "qualification": "Exact release/SDK backend template, tool closure, native amd64 containment and bounded one-shot execution require qualification.",
+      "status": "not-run"
+    }
+  ],
+  "runtime_profiles": [
+    {
+      "id": "service",
+      "identity": "Distinct service account per entrypoint and authority; automount disabled unless explicitly required.",
+      "configuration": "Validated immutable nonsecret config; selected release and policy digests.",
+      "secret_interface": "Read-only files or narrow SecretRef consumers; no Helm Secret values.",
+      "health": "Local liveness; readiness reflects admission capability; optional telemetry failures do not restart service.",
+      "shutdown": "SIGTERM stops admission and drains within declared finite grace; ambiguous effects reconcile.",
+      "writable_paths": "Bounded /tmp only unless entrypoint declares another mount.",
+      "storage": "Ephemeral scratch; durable state through owned database/object interfaces.",
+      "network": "Default deny plus exact listener/egress allowlists; internal TLS/auth.",
+      "resource_qualification": "Measured requests/limits, N-1 capacity, bounded pools/queues; no universal production values."
+    },
+    {
+      "id": "worker",
+      "identity": "Separate service account per worker role/build; exact Temporal namespace/API identity.",
+      "configuration": "Immutable worker registry, queues, codec and build identity.",
+      "secret_interface": "Read-only SecretRefs per Activity role; retained codec key references.",
+      "health": "Local process liveness; readiness requires authorized polling for every required queue.",
+      "shutdown": "Stop polling; drain or cancel/heartbeat Activities within grace; preserve routing to retained builds.",
+      "writable_paths": "Bounded /tmp and declared task scratch.",
+      "storage": "No durable authority in local filesystem.",
+      "network": "Temporal, database, gateways and explicitly bound sources only.",
+      "resource_qualification": "Native amd64, replay, concurrency/memory, queue saturation and N-1 tests per retained build."
+    },
+    {
+      "id": "runner",
+      "identity": "One run/task/epoch/Pod UID-bound coordinator lease; no cross-Run process pooling.",
+      "configuration": "Signed role subset, TaskLaunch and pinned SDK/runtime/tool schemas.",
+      "secret_interface": "Per-task control/model/MCP capabilities held only by trusted coordinator; no provider key or workspace exposure.",
+      "health": "Controller-created Pod readiness and current lease; heartbeat never establishes business success.",
+      "shutdown": "Reconcile tools/effects, prove quiescence, checkpoint and fence before releasing or admitting a successor.",
+      "writable_paths": "Bounded /tmp only; no repository workspace or host execution mount.",
+      "storage": "Transient SDK state only; canonical history/checkpoints in existing application stores.",
+      "network": "Only trusted context/model/tool/controller interfaces; no direct provider access or arbitrary code execution.",
+      "resource_qualification": "Dedicated run and concurrent/independent task Pods require measured requests/limits, startup/churn, recovery overlap and separate workspace capacity. 10000 active agents remains unqualified."
+    },
+    {
+      "id": "frontend",
+      "identity": "Unprivileged static server identity; no application secret or service token.",
+      "configuration": "Built assets plus validated nonsecret runtime origin/config.",
+      "secret_interface": "TLS terminates at qualified ingress; UI receives no server-side secret.",
+      "health": "Local static serving startup/liveness/readiness, no database probe.",
+      "shutdown": "Stop accepting connections and drain within declared grace.",
+      "writable_paths": "Bounded /tmp or explicit web-server cache directory.",
+      "storage": "Immutable assets; ephemeral server cache only.",
+      "network": "Public ingress via supplied TLS/auth boundary; browser calls governed API.",
+      "resource_qualification": "Native amd64 server; asset/cache behavior and connection/load tests."
+    },
+    {
+      "id": "integration",
+      "identity": "Dedicated trusted adapter identity; never shared with runner.",
+      "configuration": "Pinned GitHub stdio executable and governed tool/target allowlists.",
+      "secret_interface": "Separate GitHub App key read-only mount; stdio child inherits only required credentials.",
+      "health": "Adapter local health plus supervised child readiness; provider outage is bounded degradation.",
+      "shutdown": "Stop tool admission, reconcile effects, terminate/reap child process group.",
+      "writable_paths": "Bounded /tmp; no code-task workspace mount.",
+      "storage": "No durable credentials on writable disk.",
+      "network": "Governed gateway ingress and approved vendor HTTPS endpoints only.",
+      "resource_qualification": "Native amd64 adapter/stdio lifecycle, concurrency and malicious-output tests."
+    },
+    {
+      "id": "connector",
+      "identity": "Per-site mTLS identity and target allowlist, no second control plane.",
+      "configuration": "Site binding, supported diagnostics and bounded local task config.",
+      "secret_interface": "Narrow site credential refs; no central publisher key.",
+      "health": "Local process liveness; capability/fencing heartbeat readiness.",
+      "shutdown": "Stop dispatch on lost fence; cancel/drain outstanding diagnostics.",
+      "writable_paths": "Bounded /tmp; explicitly granted read-only target mounts only.",
+      "storage": "Ephemeral cache only; target data ownership unchanged.",
+      "network": "Outbound site gateway and approved local diagnostic targets.",
+      "resource_qualification": "Native amd64 per site; latency, disconnection, timeout and local capacity tests."
+    },
+    {
+      "id": "job",
+      "identity": "Separate bootstrap/migration/verification identity per operation.",
+      "configuration": "Explicit immutable operation ID, release/config digests and migration checksums.",
+      "secret_interface": "Narrow job SecretRefs; credentials never enter Job arguments or values.",
+      "health": "No fake service readiness; completion checked against authoritative ledger/postconditions.",
+      "shutdown": "Bounded deadline/retries; acquire database locks and prove old writers quiescent on resume.",
+      "writable_paths": "Bounded /tmp and explicit work directory.",
+      "storage": "Durable progress in deployment/migration ledger, not Pod state.",
+      "network": "Only the operation target and required artifact/evidence endpoints.",
+      "resource_qualification": "Native amd64, idempotence, interrupted-run reconciliation and backup/restore tests."
+    },
+    {
+      "id": "installer",
+      "identity": "Operator/CI release identity; not a resident business service.",
+      "configuration": "Pinned compiler, Helm/Helmfile/plugin tools and validated plan.",
+      "secret_interface": "Protected CI mounts/handles; publisher credentials separate from cluster pull secrets.",
+      "health": "Finite command exit/status and phase postconditions; no service probe.",
+      "shutdown": "Stop new mutations on lost deployment lock; reconcile already submitted work.",
+      "writable_paths": "Task-private /work and /tmp, protected temporary registry login stores.",
+      "storage": "Persist only nonsecret receipts and protected operator state.",
+      "network": "Declared registry/evidence and Kubernetes targets only.",
+      "resource_qualification": "Native amd64 execution, offline tool closure and deterministic rerun tests."
+    },
+    {
+      "id": "temporal",
+      "identity": "Verified mTLS chain and exact SAN -> role/namespace; separate internal-server identities.",
+      "configuration": "Pinned upstream config plus compiled explicit RPC/namespace policy.",
+      "secret_interface": "Distinct server/client certificate refs; no caller-header identity override.",
+      "health": "Upstream service health plus authorized application canary; private endpoints.",
+      "shutdown": "Use pinned upstream drain semantics with measured bounded grace.",
+      "writable_paths": "Only upstream-required bounded temporary paths.",
+      "storage": "Durability in separate Temporal database; no writable root requirement assumed.",
+      "network": "Private Temporal topology and database; ingress only from allowed client identities.",
+      "resource_qualification": "Native amd64 auth matrix, unknown RPC default deny, internal calls, failover and load tests."
+    },
+    {
+      "id": "upstream",
+      "identity": "Vendor workload identity constrained to qualified role; never shared with agents.",
+      "configuration": "Exact upstream chart/API fields and manifest-controlled image digests.",
+      "secret_interface": "Qualified existingSecret/file interfaces only.",
+      "health": "Exact vendor probes plus dependency-specific postconditions; never assume a probe proves HA.",
+      "shutdown": "Pinned vendor/operator shutdown and rolling-upgrade behavior.",
+      "writable_paths": "Explicit vendor data/WAL/Sentinel/queue paths; inspect actual image before selecting UID.",
+      "storage": "Qualified PVC/topology/backup policy for stateful roles; explicit collector queue storage.",
+      "network": "Private services and least-privilege API/egress; node collector read mounts are scoped exceptions.",
+      "resource_qualification": "Native amd64, storage permissions, security context, HA/N-1 and measured sizing per upstream role."
+    },
+    {
+      "id": "sandbox",
+      "identity": "Controller-owned workspace identity, no workload or provider credentials.",
+      "configuration": "Signed role subset, TaskLaunch and pinned SDK/runtime/tool schemas.",
+      "secret_interface": "None: no coordinator/model/MCP tokens, reusable secrets or control sockets.",
+      "health": "Platform observation plus registered phase lifecycle; readiness is not completion.",
+      "shutdown": "Controller stop/drain/reconcile proves all descendants quiescent; unknown stays reserved.",
+      "writable_paths": "Quota-bounded /workspace and /tmp only; path/mount isolation.",
+      "storage": "Workspace checkpoints and artifacts published through controller-owned custody.",
+      "network": "Default deny; only separately admitted target egress; never model/control APIs.",
+      "resource_qualification": "gVisor RuntimeClass/kernel/platform adapter, CPU/memory/disk/PIDs/output/deadlines, no PTY and native amd64 qualify under AR-07."
+    }
+  ],
+  "workloads": [
+    {
+      "id": "foundation",
+      "component_ids": [
+        "C-02"
+      ],
+      "artifact_ids": [
+        "chart:aep-foundation"
+      ],
+      "chart_id": "chart:aep-foundation",
+      "owner": "foundation",
+      "release_instances": "one per deployment",
+      "kind": "Resources",
+      "condition": "baseline",
+      "runtime_profile": null,
+      "entrypoint": "Namespaces, quotas and default-deny policies; no workload RBAC",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ]
+    },
+    {
+      "id": "cnpg",
+      "component_ids": [
+        "C-03"
+      ],
+      "artifact_ids": [
+        "image:cnpg-operator",
+        "chart:cloudnative-pg"
+      ],
+      "chart_id": "chart:cloudnative-pg",
+      "owner": "cnpg",
+      "release_instances": "install or bind one compatible operator",
+      "kind": "Operator",
+      "condition": "baseline",
+      "runtime_profile": "upstream",
+      "entrypoint": "Selected entrypoint from the pinned upstream distribution",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ]
+    },
+    {
+      "id": "barman",
+      "component_ids": [
+        "C-04",
+        "C-28"
+      ],
+      "artifact_ids": [
+        "image:barman-cloud",
+        "chart:barman-cloud"
+      ],
+      "chart_id": "chart:barman-cloud",
+      "owner": "barman",
+      "release_instances": "one per owned CNPG operator",
+      "kind": "Operator",
+      "condition": "baseline",
+      "runtime_profile": "upstream",
+      "entrypoint": "Selected entrypoint from the pinned upstream distribution",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ]
+    },
+    {
+      "id": "certificates",
+      "component_ids": [
+        "C-04"
+      ],
+      "artifact_ids": [
+        "image:cert-manager",
+        "chart:cert-manager"
+      ],
+      "chart_id": "chart:cert-manager",
+      "owner": "platform",
+      "release_instances": "install or bind qualified existing certificate prerequisite",
+      "kind": "Operator",
+      "condition": "baseline",
+      "runtime_profile": "upstream",
+      "entrypoint": "Selected entrypoint from the pinned upstream distribution",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ]
+    },
+    {
+      "id": "app-db",
+      "component_ids": [
+        "C-05"
+      ],
+      "artifact_ids": [
+        "image:postgresql-pgvector",
+        "chart:cnpg-cluster"
+      ],
+      "chart_id": "chart:cnpg-cluster",
+      "owner": "app-db",
+      "release_instances": "One shared physical HA cluster permitted; three separately owned logical domain databases, no independent physical PITR promise.",
+      "kind": "OperatorResources",
+      "condition": "baseline",
+      "runtime_profile": "upstream",
+      "entrypoint": "CNPG PostgreSQL with required schema/extensions; no new database image",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ]
+    },
+    {
+      "id": "temporal-db",
+      "component_ids": [
+        "C-07"
+      ],
+      "artifact_ids": [
+        "image:postgresql-pgvector",
+        "chart:cnpg-cluster"
+      ],
+      "chart_id": "chart:cnpg-cluster",
+      "owner": "temporal-db",
+      "release_instances": "one separately owned cluster",
+      "kind": "OperatorResources",
+      "condition": "baseline",
+      "runtime_profile": "upstream",
+      "entrypoint": "CNPG PostgreSQL with required schema/extensions; no new database image",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ]
+    },
+    {
+      "id": "app-pooler",
+      "component_ids": [
+        "C-06"
+      ],
+      "artifact_ids": [
+        "image:pgbouncer",
+        "chart:cnpg-cluster"
+      ],
+      "chart_id": "chart:cnpg-cluster",
+      "owner": "app-db",
+      "release_instances": "Separate authenticated domain pools and limits within the shared cluster connection budget.",
+      "kind": "OperatorResources",
+      "condition": "baseline",
+      "runtime_profile": "upstream",
+      "entrypoint": "Selected entrypoint from the pinned upstream distribution",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ]
+    },
+    {
+      "id": "cnpg-field-gap",
+      "component_ids": [
+        "C-05",
+        "C-06",
+        "C-07"
+      ],
+      "artifact_ids": [
+        "chart:aep-cnpg-resources"
+      ],
+      "chart_id": "chart:aep-cnpg-resources",
+      "owner": "lifecycle-jobs",
+      "release_instances": "replace only unsupported cluster/Pooler declarations after recorded field-gap proof",
+      "kind": "Resources",
+      "condition": "cnpg_field_gap",
+      "runtime_profile": null,
+      "entrypoint": "Mutually exclusive ownership with upstream cluster resources; no operator fork",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ]
+    },
+    {
+      "id": "temporal",
+      "component_ids": [
+        "C-08"
+      ],
+      "artifact_ids": [
+        "image:aep-temporal-server",
+        "chart:temporal"
+      ],
+      "chart_id": "chart:temporal",
+      "owner": "temporal",
+      "release_instances": "one release, separate frontend/history/matching/internal worker workloads",
+      "kind": "Deployment",
+      "condition": "baseline",
+      "runtime_profile": "temporal",
+      "entrypoint": "Upstream server assembly registering ClaimMapper and Authorizer",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ]
+    },
+    {
+      "id": "temporal-ui",
+      "component_ids": [
+        "C-09"
+      ],
+      "artifact_ids": [
+        "image:temporal-ui",
+        "chart:temporal"
+      ],
+      "chart_id": "chart:temporal",
+      "owner": "temporal",
+      "release_instances": "optional part of Temporal release",
+      "kind": "Deployment",
+      "condition": "temporal_ui",
+      "runtime_profile": "upstream",
+      "entrypoint": "Selected entrypoint from the pinned upstream distribution",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ]
+    },
+    {
+      "id": "codec-decoder",
+      "component_ids": [
+        "C-09"
+      ],
+      "artifact_ids": [
+        "image:aep-backend",
+        "chart:aep-integrations"
+      ],
+      "chart_id": "chart:aep-integrations",
+      "owner": "effects",
+      "release_instances": "optional authenticated decoder in integrations release",
+      "kind": "Deployment",
+      "condition": "temporal_ui",
+      "runtime_profile": "service",
+      "entrypoint": "decoder; worker codec remains a library in aep-backend",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ]
+    },
+    {
+      "id": "temporal-bootstrap",
+      "component_ids": [
+        "C-10"
+      ],
+      "artifact_ids": [
+        "image:temporal-admin-tools",
+        "image:aep-backend",
+        "chart:aep-lifecycle-jobs"
+      ],
+      "chart_id": "chart:aep-lifecycle-jobs",
+      "owner": "lifecycle-jobs",
+      "release_instances": "one explicit operation per namespace/schema/attribute/schedule revision",
+      "kind": "Job",
+      "condition": "baseline",
+      "runtime_profile": "job",
+      "entrypoint": "Supported admin-tools/schema commands plus bootstrap adapter",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ]
+    },
+    {
+      "id": "redis",
+      "component_ids": [
+        "C-11"
+      ],
+      "artifact_ids": [
+        "image:redis",
+        "chart:redis-ha"
+      ],
+      "chart_id": "chart:redis-ha",
+      "owner": "redis",
+      "release_instances": "one Redis/Sentinel release; HAProxy disabled",
+      "kind": "StatefulSet",
+      "condition": "baseline",
+      "runtime_profile": "upstream",
+      "entrypoint": "Redis and Sentinel processes; persisted writable Sentinel identity",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ]
+    },
+    {
+      "id": "frontend",
+      "component_ids": [
+        "C-12"
+      ],
+      "artifact_ids": [
+        "image:aep-frontend",
+        "chart:aep-core"
+      ],
+      "chart_id": "chart:aep-core",
+      "owner": "web",
+      "release_instances": "one frontend Deployment",
+      "kind": "Deployment",
+      "condition": "baseline",
+      "runtime_profile": "frontend",
+      "entrypoint": "Unprivileged static server",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ]
+    },
+    {
+      "id": "api",
+      "component_ids": [
+        "C-13"
+      ],
+      "artifact_ids": [
+        "image:aep-backend",
+        "chart:aep-core"
+      ],
+      "chart_id": "chart:aep-core",
+      "owner": "api",
+      "release_instances": "one distinct Deployment per authority",
+      "kind": "Deployment",
+      "condition": "baseline",
+      "runtime_profile": "service",
+      "entrypoint": "api",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ]
+    },
+    {
+      "id": "slack",
+      "component_ids": [
+        "C-13"
+      ],
+      "artifact_ids": [
+        "image:aep-backend",
+        "chart:aep-core"
+      ],
+      "chart_id": "chart:aep-core",
+      "owner": "api",
+      "release_instances": "one distinct Deployment per authority",
+      "kind": "Deployment",
+      "condition": "baseline",
+      "runtime_profile": "service",
+      "entrypoint": "slack-ingress",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ]
+    },
+    {
+      "id": "relay",
+      "component_ids": [
+        "C-14"
+      ],
+      "artifact_ids": [
+        "image:aep-backend",
+        "chart:aep-core"
+      ],
+      "chart_id": "chart:aep-core",
+      "owner": "relay",
+      "release_instances": "one distinct Deployment per authority",
+      "kind": "Deployment",
+      "condition": "baseline",
+      "runtime_profile": "service",
+      "entrypoint": "outbox-relay",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ]
+    },
+    {
+      "id": "knowledge",
+      "component_ids": [
+        "C-17"
+      ],
+      "artifact_ids": [
+        "image:aep-backend",
+        "chart:aep-core"
+      ],
+      "chart_id": "chart:aep-core",
+      "owner": "knowledge",
+      "release_instances": "one distinct Deployment per authority",
+      "kind": "Deployment",
+      "condition": "baseline",
+      "runtime_profile": "service",
+      "entrypoint": "knowledge-api",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ]
+    },
+    {
+      "id": "controller",
+      "component_ids": [
+        "C-20"
+      ],
+      "artifact_ids": [
+        "image:aep-backend",
+        "chart:aep-core"
+      ],
+      "chart_id": "chart:aep-core",
+      "owner": "controller",
+      "release_instances": "one distinct Deployment per authority",
+      "kind": "Deployment",
+      "condition": "baseline",
+      "runtime_profile": "service",
+      "entrypoint": "session-controller",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ]
+    },
+    {
+      "id": "model-gateway",
+      "component_ids": [
+        "C-20"
+      ],
+      "artifact_ids": [
+        "image:aep-backend",
+        "chart:aep-core"
+      ],
+      "chart_id": "chart:aep-core",
+      "owner": "controller",
+      "release_instances": "one distinct Deployment per authority",
+      "kind": "Deployment",
+      "condition": "baseline",
+      "runtime_profile": "service",
+      "entrypoint": "model-gateway",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ]
+    },
+    {
+      "id": "effect-services",
+      "component_ids": [
+        "C-15"
+      ],
+      "artifact_ids": [
+        "image:aep-backend",
+        "chart:aep-integrations"
+      ],
+      "chart_id": "chart:aep-integrations",
+      "owner": "effects",
+      "release_instances": "distinct Deployment/identity per policy, action, Jira writer, GitHub writer and notifier",
+      "kind": "Deployment",
+      "condition": "baseline",
+      "runtime_profile": "service",
+      "entrypoint": "One explicit service entrypoint per authority; no all-services mode",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ]
+    },
+    {
+      "id": "workers",
+      "component_ids": [
+        "C-16",
+        "C-18"
+      ],
+      "artifact_ids": [
+        "image:aep-backend",
+        "chart:aep-workers",
+        "codec:aep-payload-codec"
+      ],
+      "chart_id": "chart:aep-workers",
+      "owner": "workers",
+      "release_instances": "one release per retained build; separate process/identity per queue role",
+      "kind": "Deployment",
+      "condition": "baseline",
+      "runtime_profile": "worker",
+      "entrypoint": "workflow-worker or bounded Activity-worker role; ingestion/curation stages share code",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ]
+    },
+    {
+      "id": "runner",
+      "component_ids": [
+        "C-21"
+      ],
+      "artifact_ids": [
+        "image:aep-agent-runner"
+      ],
+      "chart_id": null,
+      "owner": "controller",
+      "release_instances": "Controller-created root runtime per Run epoch; separately admitted concurrent child and independent reviewer/verifier runtime Pods.",
+      "kind": "Pod",
+      "condition": "baseline",
+      "runtime_profile": "runner",
+      "entrypoint": "agent-coordinator; standard SDK Runner and task-scoped adapters",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ],
+      "node_pool": "core-services",
+      "sizing_basis": "per-run-runtime-unqualified",
+      "max_runs_per_pod": 1,
+      "restart_policy": "Never"
+    },
+    {
+      "id": "github",
+      "component_ids": [
+        "C-22"
+      ],
+      "artifact_ids": [
+        "image:aep-integrations",
+        "tool:github-mcp",
+        "chart:aep-integrations"
+      ],
+      "chart_id": "chart:aep-integrations",
+      "owner": "github-mcp",
+      "release_instances": "one trusted adapter Deployment",
+      "kind": "Deployment",
+      "condition": "baseline",
+      "runtime_profile": "integration",
+      "entrypoint": "Trusted adapter supervises pinned GitHub MCP stdio child",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ]
+    },
+    {
+      "id": "mcp-adapters",
+      "component_ids": [
+        "C-24"
+      ],
+      "artifact_ids": [
+        "image:aep-backend",
+        "chart:aep-integrations"
+      ],
+      "chart_id": "chart:aep-integrations",
+      "owner": "mcp",
+      "release_instances": "separate governed adapter identities per source",
+      "kind": "Deployment",
+      "condition": "baseline",
+      "runtime_profile": "service",
+      "entrypoint": "Governed MCP facade; hosted Rovo/Slack endpoints remain external",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ]
+    },
+    {
+      "id": "grafana-mcp",
+      "component_ids": [
+        "C-24"
+      ],
+      "artifact_ids": [
+        "image:grafana-mcp",
+        "chart:grafana-mcp"
+      ],
+      "chart_id": "chart:grafana-mcp",
+      "owner": "mcp",
+      "release_instances": "one separately owned vendor server release per enabled target",
+      "kind": "Deployment",
+      "condition": "diagnostic_mcp",
+      "runtime_profile": "upstream",
+      "entrypoint": "Selected entrypoint from the pinned upstream distribution",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ]
+    },
+    {
+      "id": "victoriametrics-mcp",
+      "component_ids": [
+        "C-24"
+      ],
+      "artifact_ids": [
+        "image:victoriametrics-mcp",
+        "chart:victoriametrics-mcp"
+      ],
+      "chart_id": "chart:victoriametrics-mcp",
+      "owner": "mcp",
+      "release_instances": "one separately owned vendor server release per enabled target",
+      "kind": "Deployment",
+      "condition": "diagnostic_mcp",
+      "runtime_profile": "upstream",
+      "entrypoint": "Selected entrypoint from the pinned upstream distribution",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ]
+    },
+    {
+      "id": "site-gateway",
+      "component_ids": [
+        "C-25"
+      ],
+      "artifact_ids": [
+        "image:aep-backend",
+        "chart:aep-integrations"
+      ],
+      "chart_id": "chart:aep-integrations",
+      "owner": "sites",
+      "release_instances": "one gateway Deployment",
+      "kind": "Deployment",
+      "condition": "sites",
+      "runtime_profile": "service",
+      "entrypoint": "site-gateway",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ]
+    },
+    {
+      "id": "site-connector",
+      "component_ids": [
+        "C-25"
+      ],
+      "artifact_ids": [
+        "image:aep-site-connector",
+        "chart:aep-site-connector"
+      ],
+      "chart_id": "chart:aep-site-connector",
+      "owner": "sites",
+      "release_instances": "one release per enabled Kubernetes site; other sites use equivalent supervised process",
+      "kind": "Deployment",
+      "condition": "sites",
+      "runtime_profile": "connector",
+      "entrypoint": "site-connector",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ]
+    },
+    {
+      "id": "otel-node",
+      "component_ids": [
+        "C-26"
+      ],
+      "artifact_ids": [
+        "image:otel-contrib",
+        "chart:opentelemetry-collector"
+      ],
+      "chart_id": "chart:opentelemetry-collector",
+      "owner": "observability",
+      "release_instances": "one release per collector role",
+      "kind": "DaemonSet",
+      "condition": "baseline",
+      "runtime_profile": "upstream",
+      "entrypoint": "Pinned Contrib Collector with role-specific config; no OTel Operator baseline",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ]
+    },
+    {
+      "id": "otel-cluster",
+      "component_ids": [
+        "C-26"
+      ],
+      "artifact_ids": [
+        "image:otel-contrib",
+        "chart:opentelemetry-collector"
+      ],
+      "chart_id": "chart:opentelemetry-collector",
+      "owner": "observability",
+      "release_instances": "one release per collector role",
+      "kind": "Deployment",
+      "condition": "baseline",
+      "runtime_profile": "upstream",
+      "entrypoint": "Pinned Contrib Collector with role-specific config; no OTel Operator baseline",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ]
+    },
+    {
+      "id": "otel-export",
+      "component_ids": [
+        "C-26"
+      ],
+      "artifact_ids": [
+        "image:otel-contrib",
+        "chart:opentelemetry-collector"
+      ],
+      "chart_id": "chart:opentelemetry-collector",
+      "owner": "observability",
+      "release_instances": "one release per collector role",
+      "kind": "StatefulSet",
+      "condition": "baseline",
+      "runtime_profile": "upstream",
+      "entrypoint": "Pinned Contrib Collector with role-specific config; no OTel Operator baseline",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ]
+    },
+    {
+      "id": "metrics",
+      "component_ids": [
+        "C-26"
+      ],
+      "artifact_ids": [
+        "image:victoriametrics",
+        "chart:victoriametrics-cluster"
+      ],
+      "chart_id": "chart:victoriametrics-cluster",
+      "owner": "observability",
+      "release_instances": "separate owned VictoriaMetrics cluster and tenant-gateway release; self-hosted only",
+      "kind": "StatefulSet",
+      "condition": "self_hosted",
+      "runtime_profile": "upstream",
+      "entrypoint": "Selected entrypoint from the pinned upstream distribution",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ]
+    },
+    {
+      "id": "logs",
+      "component_ids": [
+        "C-26"
+      ],
+      "artifact_ids": [
+        "image:loki",
+        "chart:loki"
+      ],
+      "chart_id": "chart:loki",
+      "owner": "observability",
+      "release_instances": "separate owned Loki distributed release with supplied object storage; self-hosted only",
+      "kind": "StatefulSet",
+      "condition": "self_hosted",
+      "runtime_profile": "upstream",
+      "entrypoint": "Selected entrypoint from the pinned upstream distribution",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ]
+    },
+    {
+      "id": "traces",
+      "component_ids": [
+        "C-26"
+      ],
+      "artifact_ids": [
+        "image:tempo",
+        "chart:tempo-distributed"
+      ],
+      "chart_id": "chart:tempo-distributed",
+      "owner": "observability",
+      "release_instances": "separate owned Tempo distributed release; dedicated Kafka resources supplied independently; self-hosted only",
+      "kind": "StatefulSet",
+      "condition": "self_hosted",
+      "runtime_profile": "upstream",
+      "entrypoint": "Selected entrypoint from the pinned upstream distribution",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ]
+    },
+    {
+      "id": "kafka-operator",
+      "component_ids": [
+        "C-26"
+      ],
+      "artifact_ids": [
+        "image:strimzi",
+        "chart:strimzi-kafka-operator"
+      ],
+      "chart_id": "chart:strimzi-kafka-operator",
+      "owner": "observability",
+      "release_instances": "separate owned Strimzi operator release for the optional Tempo dependency",
+      "kind": "Operator",
+      "condition": "self_hosted",
+      "runtime_profile": "upstream",
+      "entrypoint": "Selected entrypoint from the pinned upstream distribution",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ]
+    },
+    {
+      "id": "kafka",
+      "component_ids": [
+        "C-26"
+      ],
+      "artifact_ids": [
+        "image:kafka",
+        "chart:aep-observability-resources"
+      ],
+      "chart_id": "chart:aep-observability-resources",
+      "owner": "observability",
+      "release_instances": "separate owned Kafka resources governed by Strimzi; dedicated Tempo dependency",
+      "kind": "OperatorResources",
+      "condition": "self_hosted",
+      "runtime_profile": "upstream",
+      "entrypoint": "Selected entrypoint from the pinned upstream distribution",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ]
+    },
+    {
+      "id": "grafana",
+      "component_ids": [
+        "C-26"
+      ],
+      "artifact_ids": [
+        "image:grafana",
+        "chart:grafana"
+      ],
+      "chart_id": "chart:grafana",
+      "owner": "observability",
+      "release_instances": "separate owned Grafana release using the independent metadata database; self-hosted only",
+      "kind": "Deployment",
+      "condition": "self_hosted",
+      "runtime_profile": "upstream",
+      "entrypoint": "Selected entrypoint from the pinned upstream distribution",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ]
+    },
+    {
+      "id": "grafana-db",
+      "component_ids": [
+        "C-26"
+      ],
+      "artifact_ids": [
+        "image:postgresql-pgvector",
+        "image:pgbouncer",
+        "chart:cnpg-cluster"
+      ],
+      "chart_id": "chart:cnpg-cluster",
+      "owner": "observability",
+      "release_instances": "separate owned CloudNativePG metadata cluster and pooler for Grafana; self-hosted only",
+      "kind": "OperatorResources",
+      "condition": "self_hosted",
+      "runtime_profile": "upstream",
+      "entrypoint": "Selected entrypoint from the pinned upstream distribution",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ]
+    },
+    {
+      "id": "observability-resources",
+      "component_ids": [
+        "C-26"
+      ],
+      "artifact_ids": [
+        "chart:aep-observability-resources"
+      ],
+      "chart_id": "chart:aep-observability-resources",
+      "owner": "observability",
+      "release_instances": "one explicitly selected provisioning/CR resources release",
+      "kind": "Resources",
+      "condition": "observability_provisioning",
+      "runtime_profile": null,
+      "entrypoint": "Only owned provisioning declarations; external mode forbids local backend/CR resources",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ]
+    },
+    {
+      "id": "lifecycle",
+      "component_ids": [
+        "C-19",
+        "C-27",
+        "C-28",
+        "C-30"
+      ],
+      "artifact_ids": [
+        "image:aep-backend",
+        "schema:aep-schema",
+        "policy:aep-policy",
+        "chart:aep-lifecycle-jobs"
+      ],
+      "chart_id": "chart:aep-lifecycle-jobs",
+      "owner": "lifecycle-jobs",
+      "release_instances": "explicit migration/import/verify/restore operation Jobs",
+      "kind": "Job",
+      "condition": "baseline",
+      "runtime_profile": "job",
+      "entrypoint": "Migrations and graph SQL, policy/config import, verify and controlled recovery; no startup migration",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ]
+    },
+    {
+      "id": "installer",
+      "component_ids": [
+        "C-27"
+      ],
+      "artifact_ids": [
+        "image:aep-installer",
+        "tool:aep-installer-toolchain",
+        "wheel:aep-python",
+        "dataset:aep-evaluation"
+      ],
+      "chart_id": null,
+      "owner": "lifecycle-jobs",
+      "release_instances": "operator/CI tool invocation, no resident release",
+      "kind": "Tool",
+      "condition": "baseline",
+      "runtime_profile": "installer",
+      "entrypoint": "Deterministic compiler and phase runner",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ]
+    },
+    {
+      "id": "skills",
+      "component_ids": [
+        "C-23"
+      ],
+      "artifact_ids": [
+        "skill_bundle:aep-skills"
+      ],
+      "chart_id": null,
+      "owner": "skills",
+      "release_instances": "signed bundle, no service or Helm release",
+      "kind": "Content",
+      "condition": "baseline",
+      "runtime_profile": null,
+      "entrypoint": "Role compiler resolves mandatory content closure",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ]
+    },
+    {
+      "id": "platform",
+      "component_ids": [
+        "C-01"
+      ],
+      "artifact_ids": [],
+      "chart_id": null,
+      "owner": "platform",
+      "release_instances": "supplied existing cluster/CNI/CSI/ingress/DNS",
+      "kind": "External",
+      "condition": "baseline",
+      "runtime_profile": null,
+      "entrypoint": "Platform binding only",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ]
+    },
+    {
+      "id": "external",
+      "component_ids": [
+        "C-29"
+      ],
+      "artifact_ids": [],
+      "chart_id": null,
+      "owner": "external",
+      "release_instances": "supplied object storage, IdP, models and SaaS",
+      "kind": "External",
+      "condition": "baseline",
+      "runtime_profile": null,
+      "entrypoint": "Validated service bindings; no implicit model-serving stack",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ]
+    },
+    {
+      "id": "memory",
+      "component_ids": [
+        "C-30"
+      ],
+      "artifact_ids": [
+        "image:aep-backend",
+        "chart:aep-core"
+      ],
+      "chart_id": "chart:aep-core",
+      "owner": "memory",
+      "release_instances": "one distinct Deployment per authority",
+      "kind": "Deployment",
+      "condition": "baseline",
+      "runtime_profile": "service",
+      "entrypoint": "memory-api",
+      "acceptance_ids": [
+        "P-29",
+        "M-19",
+        "M-22"
+      ]
+    },
+    {
+      "id": "memory-read-mcp",
+      "component_ids": [
+        "C-31"
+      ],
+      "artifact_ids": [
+        "image:aep-backend",
+        "chart:aep-core"
+      ],
+      "chart_id": "chart:aep-core",
+      "owner": "memory-read-mcp",
+      "release_instances": "one distinct Deployment per authority",
+      "kind": "Deployment",
+      "condition": "baseline",
+      "runtime_profile": "service",
+      "entrypoint": "memory-mcp --profile retrieval",
+      "acceptance_ids": [
+        "P-29",
+        "M-19",
+        "M-22"
+      ]
+    },
+    {
+      "id": "memory-submit-mcp",
+      "component_ids": [
+        "C-32"
+      ],
+      "artifact_ids": [
+        "image:aep-backend",
+        "chart:aep-core"
+      ],
+      "chart_id": "chart:aep-core",
+      "owner": "memory-submit-mcp",
+      "release_instances": "one distinct Deployment per authority",
+      "kind": "Deployment",
+      "condition": "baseline",
+      "runtime_profile": "service",
+      "entrypoint": "memory-mcp --profile submission",
+      "acceptance_ids": [
+        "P-29",
+        "M-19",
+        "M-22"
+      ]
+    },
+    {
+      "id": "sandbox",
+      "component_ids": [
+        "C-33"
+      ],
+      "artifact_ids": [
+        "image:aep-task-sandbox"
+      ],
+      "chart_id": null,
+      "owner": "controller",
+      "release_instances": "Controller-created isolated workspace per admitted task/epoch; no Helm release",
+      "kind": "Pod",
+      "condition": "baseline",
+      "runtime_profile": "sandbox",
+      "entrypoint": "bounded workspace execution only; no agent SDK coordinator",
+      "acceptance_ids": [
+        "AR-07",
+        "AR-08",
+        "AR-09"
+      ],
+      "node_pool": "task-runners"
+    },
+    {
+      "id": "knowledge-read-mcp",
+      "component_ids": [
+        "C-17"
+      ],
+      "artifact_ids": [
+        "image:aep-backend",
+        "chart:aep-core"
+      ],
+      "chart_id": "chart:aep-core",
+      "owner": "knowledge",
+      "release_instances": "distinct retrieval facade Deployment with its own least-privilege knowledge read identity; no ingestion/publication role, application database or provider credential",
+      "kind": "Deployment",
+      "condition": "baseline",
+      "runtime_profile": "service",
+      "entrypoint": "knowledge-mcp --profile retrieval",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ]
+    },
+    {
+      "id": "project-lifecycle",
+      "component_ids": [
+        "C-02"
+      ],
+      "artifact_ids": [
+        "image:aep-backend",
+        "chart:aep-core"
+      ],
+      "chart_id": "chart:aep-core",
+      "owner": "foundation",
+      "release_instances": "one distinct Deployment per authority",
+      "kind": "Deployment",
+      "condition": "baseline",
+      "runtime_profile": "service",
+      "entrypoint": "project-lifecycle-controller",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31",
+        "TEN-03",
+        "TEN-06"
+      ]
+    }
+  ],
+  "resource_ownership": [
+    {
+      "scope": "static-service-namespaces-quotas-default-deny",
+      "chart_id": "chart:aep-foundation",
+      "lifecycle_owner": "chart"
+    },
+    {
+      "scope": "core-workload-identity-network",
+      "chart_id": "chart:aep-core",
+      "lifecycle_owner": "chart"
+    },
+    {
+      "scope": "integration-workload-identity-network",
+      "chart_id": "chart:aep-integrations",
+      "lifecycle_owner": "chart"
+    },
+    {
+      "scope": "worker-build-workload-identity-network",
+      "chart_id": "chart:aep-workers",
+      "lifecycle_owner": "chart"
+    },
+    {
+      "scope": "lifecycle-job-identity-network",
+      "chart_id": "chart:aep-lifecycle-jobs",
+      "lifecycle_owner": "chart"
+    },
+    {
+      "scope": "site-connector-identity-network",
+      "chart_id": "chart:aep-site-connector",
+      "lifecycle_owner": "chart"
+    },
+    {
+      "scope": "owned-observability-crs-provisioning",
+      "chart_id": "chart:aep-observability-resources",
+      "lifecycle_owner": "chart"
+    },
+    {
+      "scope": "qualified-cnpg-field-gap-only",
+      "chart_id": "chart:aep-cnpg-resources",
+      "lifecycle_owner": "chart"
+    },
+    {
+      "scope": "project-execution-namespaces-baseline-policy-quotas",
+      "chart_id": null,
+      "lifecycle_owner": "project-lifecycle"
+    }
+  ]
+}

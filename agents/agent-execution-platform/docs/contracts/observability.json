@@ -1,0 +1,4302 @@
+{
+  "schema_version": 2,
+  "status": "specification-not-runtime-assets",
+  "runtime_status": "not-run",
+  "defaults": {
+    "mode": "external",
+    "protocol": "otlp_http_protobuf",
+    "metric_interval_seconds": 30,
+    "trace_sample_ratio": 0.1,
+    "self_hosted_retention_days": {
+      "metrics": 30,
+      "logs": 14,
+      "traces": 7
+    }
+  },
+  "query_contract": {
+    "template_rule": "Parameters are typed, escaped and substituted by the trusted dashboard/rule compiler. Grafana alert rules cannot use dashboard variables; compile fixed selectors or bounded label-grouped rules before provisioning. Burn rules instantiate separately for every declared journey with its own target/windows/thresholds. Expected canary identities are enumerated from each signal destination, with missing-series checks; freshness rules have one owner in the telemetry dashboard. Gauges sum independent quantities, take minima for required health/time remaining and maxima for worst delay/utilization; native duplicate collection is forbidden.",
+    "bounds": "Time range, resolution, log/trace row and byte limits, query concurrency/cost and allowed service values come from qualified binding; no free-text endpoints or tenant selectors.",
+    "mapping_rule": "aep_* names are proposed normalized metrics. No native mapping, dashboard, or alert is enabled before actual-version ingestion/query qualification. Every row lists measures applicable to that component or its observing client/supervisor, not a claim each native component emits every signal. Operation is a bounded registry value (journey/stage/route) preserved in aggregation."
+  },
+  "backend_profiles": [
+    {
+      "id": "metrics-reference",
+      "signal": "metrics",
+      "query_dialect": "promql",
+      "grafana_plugin_id": "prometheus",
+      "mapping_profile_id": "metrics-canonical-v1",
+      "backend": "Prometheus-compatible; optional VictoriaMetrics",
+      "qualification": "not-run",
+      "requirements": "Cumulative streams and explicit histogram buckets; signed source-to-aep metric/unit/label mapping; no lossy sum of replicas."
+    },
+    {
+      "id": "logs-reference",
+      "signal": "logs",
+      "query_dialect": "logql",
+      "grafana_plugin_id": "loki",
+      "mapping_profile_id": "logs-canonical-v1",
+      "backend": "Loki",
+      "qualification": "not-run",
+      "requirements": "Native OTLP log field mapping, structured metadata, severity_text, trace_id and allowed service labels; no high-cardinality index labels."
+    },
+    {
+      "id": "traces-reference",
+      "signal": "traces",
+      "query_dialect": "traceql",
+      "grafana_plugin_id": "tempo",
+      "mapping_profile_id": "traces-canonical-v1",
+      "backend": "Tempo",
+      "qualification": "not-run",
+      "requirements": "Resource field and trace_id mapping, sampled-span completeness, supported log/trace/exemplar navigation."
+    },
+    {
+      "id": "nebius-metrics-user-read-v1",
+      "signal": "metrics",
+      "query_dialect": "promql",
+      "grafana_plugin_id": "prometheus",
+      "mapping_profile_id": "nebius-metrics-user-mapping-v1",
+      "backend": "Nebius Observability",
+      "qualification": "not-run",
+      "requirements": "Pin and qualify the actual plugin/MCP methods, names, units, filters, scope and completeness. A catalog entry or successful ingestion does not authorize or qualify reads.",
+      "provider_profile_id": "nebius-managed-v1",
+      "endpoint_template": "https://read.monitoring.api.nebius.cloud/projects/{project_id}/prometheus",
+      "authorization_scheme": "raw-static-key",
+      "query_constraints": {
+        "supported_features": [
+          "instant",
+          "range",
+          "scoped-metadata"
+        ],
+        "unsupported_features": [],
+        "required_bucket_label": null,
+        "scope_qualification_required": true
+      }
+    },
+    {
+      "id": "nebius-metrics-provider-read-v1",
+      "signal": "metrics",
+      "query_dialect": "promql",
+      "grafana_plugin_id": "prometheus",
+      "mapping_profile_id": "nebius-metrics-provider-mapping-v1",
+      "backend": "Nebius Observability",
+      "qualification": "not-run",
+      "requirements": "Pin and qualify the actual plugin/MCP methods, names, units, filters, scope and completeness. A catalog entry or successful ingestion does not authorize or qualify reads.",
+      "provider_profile_id": "nebius-managed-v1",
+      "endpoint_template": "https://read.monitoring.api.nebius.cloud/projects/{project_id}/service-provider/prometheus",
+      "authorization_scheme": "raw-static-key",
+      "query_constraints": {
+        "supported_features": [
+          "instant",
+          "range",
+          "scoped-metadata"
+        ],
+        "unsupported_features": [],
+        "required_bucket_label": null,
+        "scope_qualification_required": true
+      }
+    },
+    {
+      "id": "nebius-logs-read-v1",
+      "signal": "logs",
+      "query_dialect": "registered",
+      "grafana_plugin_id": "loki",
+      "mapping_profile_id": "nebius-logs-mapping-v1",
+      "backend": "Nebius Observability",
+      "qualification": "not-run",
+      "requirements": "Pin and qualify the actual plugin/MCP methods, names, units, filters, scope and completeness. A catalog entry or successful ingestion does not authorize or qualify reads.",
+      "provider_profile_id": "nebius-managed-v1",
+      "endpoint_template": "https://read.logging.api.nebius.cloud/projects/{project_id}",
+      "authorization_scheme": "raw-static-key",
+      "query_constraints": {
+        "supported_features": [
+          "bucket-selector",
+          "qualified-field-filter",
+          "line-filter"
+        ],
+        "unsupported_features": [
+          "bytes_rate",
+          "bytes_over_time",
+          "absent_over_time",
+          "sort",
+          "sort_desc",
+          "without",
+          "vector",
+          "approx_topk"
+        ],
+        "required_bucket_label": "__bucket__",
+        "scope_qualification_required": true
+      }
+    },
+    {
+      "id": "nebius-traces-read-v1",
+      "signal": "traces",
+      "query_dialect": "registered",
+      "grafana_plugin_id": "tempo",
+      "mapping_profile_id": "nebius-traces-mapping-v1",
+      "backend": "Nebius Observability",
+      "qualification": "not-run",
+      "requirements": "Pin and qualify the actual plugin/MCP methods, names, units, filters, scope and completeness. A catalog entry or successful ingestion does not authorize or qualify reads.",
+      "provider_profile_id": "nebius-managed-v1",
+      "endpoint_template": "https://read.tracing.api.nebius.cloud/projects/{project_id}/tempo",
+      "authorization_scheme": "bearer",
+      "query_constraints": {
+        "supported_features": [
+          "basic-attribute-filter",
+          "duration-filter",
+          "regex-filter",
+          "trace-id-lookup"
+        ],
+        "unsupported_features": [
+          "pseudo-filters",
+          "pipeline-functions",
+          "structural-operators",
+          "trace-derived-metrics"
+        ],
+        "required_bucket_label": null,
+        "scope_qualification_required": true
+      }
+    }
+  ],
+  "signals": [
+    {
+      "id": "aep_journey_duration_seconds",
+      "kind": "histogram",
+      "unit": "seconds",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Admission through durable progress/completion/cancellation or delivery, partitioned by journey; incomplete journeys are separate state-age gauges.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_journey_outcomes_total",
+      "kind": "counter",
+      "unit": "events",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Exactly one terminal measurement per operation/journey and attempt-independent logical ID. Eligible outcomes are success or failure; cancelled/excluded outcomes are separate and excluded from the SLO denominator. The release profile defines failure and latency-objective breach per journey. Failed and total eligible events must be emitted for each active operation, including zero failures, so no error series is not silently dropped.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_dependency_available",
+      "kind": "gauge",
+      "unit": "ratio",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "1 or 0 from an authorized probe; absent series means unknown, not healthy.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_http_request_duration_seconds",
+      "kind": "histogram",
+      "unit": "seconds",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "One request per server boundary; route templates only.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_http_requests_total",
+      "kind": "counter",
+      "unit": "requests",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Completed requests by bounded route and outcome, including admission rejection.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_sse_connections",
+      "kind": "gauge",
+      "unit": "connections",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Current admitted SSE connections.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_sse_delivery_lag_seconds",
+      "kind": "gauge",
+      "unit": "seconds",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Oldest undelivered durable event age; zero only after a confirmed caught-up read.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_workflow_queue_delay_seconds",
+      "kind": "histogram",
+      "unit": "seconds",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Schedule-to-start delay by bounded queue/build profile.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_outbox_oldest_age_seconds",
+      "kind": "gauge",
+      "unit": "seconds",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Age of oldest unacknowledged durable dispatch.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_workflow_attempts_total",
+      "kind": "counter",
+      "unit": "attempts",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Activity retry/timeout/failure attempts from replay-safe instrumentation.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_workflow_history_events",
+      "kind": "gauge",
+      "unit": "events",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Per-build bounded maximum open history count; no workflow ID label.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_workflow_gate_age_seconds",
+      "kind": "gauge",
+      "unit": "seconds",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Oldest waiting approval/cancellation/recovery gate by bounded state.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_task_startup_seconds",
+      "kind": "histogram",
+      "unit": "seconds",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Supervisor-observed pod admission to ready.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_task_outcomes_total",
+      "kind": "counter",
+      "unit": "tasks",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Supervisor-owned terminal task state by bounded outcome, including lost/interrupted/recovered.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_model_request_duration_seconds",
+      "kind": "histogram",
+      "unit": "seconds",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Model gateway request duration; no prompt attributes.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_model_first_token_seconds",
+      "kind": "histogram",
+      "unit": "seconds",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Time to first token for successful streaming responses; absent for nonstreaming calls.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_model_usage_tokens_total",
+      "kind": "counter",
+      "unit": "tokens",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome",
+        "accounting_kind",
+        "usage_class"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Reported and estimated accounting_kind remain separate. usage_class is total_input, uncached_input, cache_read_input, cache_write_input or output; component classes partition input. Never sum total_input with its components. Unknown usage emits no token sample, never a zero.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_budget_reserved_microunits",
+      "kind": "gauge",
+      "unit": "microUSD",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Aggregate reserved spend by configured model profile; no case/account identifier.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_knowledge_stage_duration_seconds",
+      "kind": "histogram",
+      "unit": "seconds",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Ingestion/parser/embedding/retrieval/graph/memory stage latency by bounded stage.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_knowledge_outcomes_total",
+      "kind": "counter",
+      "unit": "operations",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Stage outcomes including no-answer, denial, partial, truncation and exact fallback.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_knowledge_freshness_lag_seconds",
+      "kind": "gauge",
+      "unit": "seconds",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Oldest inventory/ACL/index/embedding coverage age by stage and configured source class.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_knowledge_pending_operations",
+      "kind": "gauge",
+      "unit": "operations",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Pending correction/deletion/publication/embedding/backfill work by stage; separate clocks from freshness.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_db_request_duration_seconds",
+      "kind": "histogram",
+      "unit": "seconds",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Client operation duration from exactly one driver instrumentation; no SQL values.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_db_pool_utilization_ratio",
+      "kind": "gauge",
+      "unit": "ratio",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Active divided by configured pool capacity; missing capacity is unknown.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_db_replication_lag_seconds",
+      "kind": "gauge",
+      "unit": "seconds",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Qualified native replication lag; missing standby signal is unknown.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_backup_age_seconds",
+      "kind": "gauge",
+      "unit": "seconds",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Age of last successful native backup completion, not restore proof.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_restore_trial_success",
+      "kind": "gauge",
+      "unit": "ratio",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Last independently recorded restore qualification result 1/0 with separate age.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_restore_trial_age_seconds",
+      "kind": "gauge",
+      "unit": "seconds",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Age of last completed restore trial.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_db_wal_archive_failures_total",
+      "kind": "counter",
+      "unit": "failures",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Native archive failures after per-instance identity normalization.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_db_lock_wait_seconds",
+      "kind": "histogram",
+      "unit": "seconds",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Client/native measured lock wait under a qualified mapping; no fabricated distribution from a scalar.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_cache_requests_total",
+      "kind": "counter",
+      "unit": "requests",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Eligible usable-hit/miss/bypass/invalid outcomes by cache class, mutually exclusive.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_cache_lookup_duration_seconds",
+      "kind": "histogram",
+      "unit": "seconds",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Lookup including pool wait; direct DB fallback counted separately.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_redis_memory_utilization_ratio",
+      "kind": "gauge",
+      "unit": "ratio",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Native used memory against configured bounded usable budget; account for non-eviction buffers separately in mapping.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_redis_replication_lag_seconds",
+      "kind": "gauge",
+      "unit": "seconds",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Qualified native replication age per instance.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_sentinel_healthy_votes",
+      "kind": "gauge",
+      "unit": "votes",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Reachable agreeing Sentinels for the monitored primary; does not itself prove safe promotion.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_integration_request_duration_seconds",
+      "kind": "histogram",
+      "unit": "seconds",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Gateway observed bounded tool/query/client operation latency.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_integration_outcomes_total",
+      "kind": "counter",
+      "unit": "operations",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Bounded outcomes: success, denied, rate_limited, schema_drift, cancelled, unavailable, partial, unknown_effect.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_site_heartbeat_age_seconds",
+      "kind": "gauge",
+      "unit": "seconds",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Age of last authenticated connector heartbeat, aggregated under a bounded connector-class profile.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_notification_oldest_age_seconds",
+      "kind": "gauge",
+      "unit": "seconds",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Oldest durable unconfirmed notification; unknown effects remain pending.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_workload_unready",
+      "kind": "gauge",
+      "unit": "pods",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Count of unready scoped workload replicas by deployment profile.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_container_restarts_total",
+      "kind": "counter",
+      "unit": "restarts",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Native container restart counters preserving instance identity before aggregation.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_certificate_expiry_seconds",
+      "kind": "gauge",
+      "unit": "seconds",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Remaining approved certificate lifetime; never export certificate/private-key content.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_configuration_activation_total",
+      "kind": "counter",
+      "unit": "activations",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Verified activation success/rejection by bounded artifact class.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_artifact_validation_failures_total",
+      "kind": "counter",
+      "unit": "failures",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Signature/schema/skill compilation failures by bounded reason.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_telemetry_export_failures_total",
+      "kind": "counter",
+      "unit": "failures",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome",
+        "signal",
+        "destination_id"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Per-signal exporter failures; no remote URL labels.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_telemetry_queue_age_seconds",
+      "kind": "gauge",
+      "unit": "seconds",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome",
+        "signal",
+        "destination_id"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Oldest record age per bounded signal/destination binding.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_telemetry_queue_utilization_ratio",
+      "kind": "gauge",
+      "unit": "ratio",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome",
+        "signal",
+        "destination_id"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Used bytes divided by configured finite queue capacity.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_telemetry_dropped_records_total",
+      "kind": "counter",
+      "unit": "records",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome",
+        "signal",
+        "destination_id"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Rejected, expired, partial-success rejection and overflow records by bounded reason.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_telemetry_visibility_lag_seconds",
+      "kind": "gauge",
+      "unit": "seconds",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome",
+        "signal",
+        "destination_id"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Synthetic ingestion-to-query lag from independent canary; missing canary is an alert.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_backend_storage_utilization_ratio",
+      "kind": "gauge",
+      "unit": "ratio",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Optional bundle capacity from native metrics or authorized external status; unavailable internals are unsupported, not zero.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_kafka_consumer_lag_seconds",
+      "kind": "gauge",
+      "unit": "seconds",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Optional Tempo partition consumption age from native mapping; must fit retention minus catch-up margin.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "sanitized-events",
+      "kind": "log",
+      "unit": "event",
+      "labels": [
+        "installation",
+        "environment",
+        "service_name"
+      ],
+      "origin": "allowlisted_structured_logs",
+      "semantics": "Sanitized severity, bounded event code, authenticated workload and permitted trace correlation; never arbitrary tool output.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "operation-spans",
+      "kind": "trace",
+      "unit": "span",
+      "labels": [
+        "aep.installation",
+        "deployment.environment.name",
+        "service.name"
+      ],
+      "origin": "otel_sdk_or_qualified_interceptor",
+      "semantics": "Short operations and span links for durable work; sampled and explicitly incomplete.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_capability_operations_total",
+      "kind": "counter",
+      "unit": "events",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Logical capability operations by fixed operation/outcome codes: validation, dependency/load failure, probe/credential denial, drift, publication, activation conflict/failure and revocation fencing. No IDs, digests, endpoints or free-form descriptions as labels.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_capability_operation_age_seconds",
+      "kind": "gauge",
+      "unit": "seconds",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Oldest unfinished capability operation by bounded operation code; zero when no pending work, missing is unknown.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_capability_revocation_cleanup_lag_seconds",
+      "kind": "gauge",
+      "unit": "seconds",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Oldest committed denial awaiting authoritative cleanup/reconciliation; zero when complete. Admission fencing occurs before async cleanup and is monitored separately as operation outcomes.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_memory_stage_duration_seconds",
+      "kind": "histogram",
+      "unit": "seconds",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Ingestion/parser/embedding/retrieval/graph/memory stage latency by bounded stage.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_memory_outcomes_total",
+      "kind": "counter",
+      "unit": "operations",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Stage outcomes including no-answer, denial, partial, truncation and exact fallback.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_memory_freshness_lag_seconds",
+      "kind": "gauge",
+      "unit": "seconds",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Oldest inventory/ACL/index/embedding coverage age by stage and configured source class.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_memory_pending_operations",
+      "kind": "gauge",
+      "unit": "operations",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Pending correction/deletion/publication/embedding/backfill work by stage; separate clocks from freshness.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_context_preparations_total",
+      "kind": "counter",
+      "unit": "operations",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Trusted API compiler alone counts prepare outcomes: ready, stale, denied, overflow, unavailable; operation=prepare. No runner success assertions.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_model_steps_total",
+      "kind": "counter",
+      "unit": "steps",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Trusted gateway/controller alone counts committed dispatch or settlement with bounded operation=dispatch|settle and outcome=started|completed|failed|unknown. One event per committed transition, including recovery; no per-task label.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_local_execution_outcomes_total",
+      "kind": "counter",
+      "unit": "operations",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Controller alone counts local lifecycle transitions with operation=start|stop|reconcile and outcome=registered|running|settled|unknown|denied; runner exit status never determines outcome.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_local_execution_unsettled_seconds",
+      "kind": "gauge",
+      "unit": "seconds",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Controller computes maximum age of unresolved local executions per bounded operation=starting|running|stopping|unknown from durable lifecycle timestamps; emits zero only after authoritative reconciliation establishes none.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_coordinator_sessions",
+      "kind": "gauge",
+      "unit": "sessions",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Controller-authoritative admitted task sessions, operation=active|waiting|recovering|draining|unknown. Instance is the bounded controller shard identity, never Run/task/Pod IDs. Count unresolved leases separately from live runtime Pods and model calls.",
+      "mapping_status": "not-run"
+    },
+    {
+      "id": "aep_workspace_occupancy",
+      "kind": "gauge",
+      "unit": "workspaces",
+      "labels": [
+        "installation",
+        "environment",
+        "service",
+        "instance",
+        "operation",
+        "outcome"
+      ],
+      "origin": "product_or_qualified_native_mapping",
+      "semantics": "Controller-authoritative workspace occupancy, operation=allocated|running|draining|unknown. No task IDs in labels; include uncertain containment until settled.",
+      "mapping_status": "not-run"
+    }
+  ],
+  "dashboards": [
+    {
+      "uid": "aep-overview",
+      "title": "System Overview and SLOs",
+      "owner": "observability",
+      "variables": [
+        "installation",
+        "environment",
+        "service"
+      ],
+      "panels": [
+        {
+          "id": "journey_duration_seconds",
+          "title": "Journey duration seconds",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "histogram_quantile(0.95, sum by (le, service, operation) (rate(aep_journey_duration_seconds_bucket{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"}[$__rate_interval])))",
+          "signal_ids": [
+            "aep_journey_duration_seconds"
+          ],
+          "unit": "seconds",
+          "threshold_parameter": "overview.journey_duration_seconds",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "journey_outcomes_total",
+          "title": "Journey outcomes total",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "sum by (service, operation, outcome) (rate(aep_journey_outcomes_total{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"}[$__rate_interval]))",
+          "signal_ids": [
+            "aep_journey_outcomes_total"
+          ],
+          "unit": "events/second",
+          "threshold_parameter": "overview.journey_outcomes_total",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "dependency_available",
+          "title": "Dependency available",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "min by (service, operation) (aep_dependency_available{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"})",
+          "signal_ids": [
+            "aep_dependency_available"
+          ],
+          "unit": "ratio",
+          "threshold_parameter": "overview.dependency_available",
+          "threshold_direction": "below",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "errors",
+          "title": "Sanitized errors",
+          "signal": "logs",
+          "query_profile": "logs-reference",
+          "query": "{installation=\"$installation\",environment=\"$environment\",service_name=~\"${service:regex}\"} | severity_text=~\"ERROR|FATAL\"",
+          "signal_ids": [
+            "sanitized-events"
+          ],
+          "unit": "log rows",
+          "threshold_parameter": "none",
+          "threshold_direction": "none",
+          "no_data": "No matching rows; completeness requires healthy ingestion and coverage",
+          "drilldown": "trace_id derived-field link only when authorized and present"
+        },
+        {
+          "id": "traces",
+          "title": "Sampled operation traces",
+          "signal": "traces",
+          "query_profile": "traces-reference",
+          "query": "{ resource.aep.installation = \"$installation\" && resource.deployment.environment.name = \"$environment\" && resource.service.name =~ \"${service:regex}\" }",
+          "signal_ids": [
+            "operation-spans"
+          ],
+          "unit": "sampled spans",
+          "threshold_parameter": "none",
+          "threshold_direction": "none",
+          "no_data": "No sampled matches; never infer no execution",
+          "drilldown": "Correlated logs only when source scope and trace_id mapping qualify"
+        }
+      ],
+      "alerts": [
+        {
+          "id": "aep-overview-symptom",
+          "signal_ids": [
+            "aep_journey_duration_seconds"
+          ],
+          "expression": "histogram_quantile(0.95, sum by (le, service, operation) (rate(aep_journey_duration_seconds_bucket{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"}[$evaluation_window]))) > $symptom_limit",
+          "threshold_parameters": [
+            "symptom_limit",
+            "symptom_for_seconds",
+            "evaluation_window"
+          ],
+          "for_parameter": "symptom_for_seconds",
+          "no_data": "alert",
+          "execution_error": "alert",
+          "runbook": "behavior/observability-runbooks.md#overview"
+        },
+        {
+          "id": "aep-overview-burn",
+          "signal_ids": [
+            "aep_journey_outcomes_total"
+          ],
+          "expression": "(sum by (operation) (rate(aep_journey_outcomes_total{installation=\"$installation\",environment=\"$environment\",operation=\"$journey\",outcome=~\"failure\"}[$short_window])) / sum by (operation) (rate(aep_journey_outcomes_total{installation=\"$installation\",environment=\"$environment\",operation=\"$journey\",outcome=~\"success|failure\"}[$short_window])) > $burn_rate * (1 - $slo_target)) and (sum by (operation) (rate(aep_journey_outcomes_total{installation=\"$installation\",environment=\"$environment\",operation=\"$journey\",outcome=~\"failure\"}[$long_window])) / sum by (operation) (rate(aep_journey_outcomes_total{installation=\"$installation\",environment=\"$environment\",operation=\"$journey\",outcome=~\"success|failure\"}[$long_window])) > $burn_rate * (1 - $slo_target))",
+          "threshold_parameters": [
+            "short_window",
+            "long_window",
+            "burn_rate",
+            "slo_target",
+            "burn_for_seconds",
+            "journey"
+          ],
+          "for_parameter": "burn_for_seconds",
+          "no_data": "separate freshness alert; zero traffic is insufficient SLO evidence",
+          "execution_error": "alert",
+          "runbook": "behavior/observability-runbooks.md#overview"
+        }
+      ],
+      "runbook": "behavior/observability-runbooks.md#overview"
+    },
+    {
+      "uid": "aep-api",
+      "title": "User Experience and API",
+      "owner": "web",
+      "variables": [
+        "installation",
+        "environment",
+        "service"
+      ],
+      "panels": [
+        {
+          "id": "http_request_duration_seconds",
+          "title": "Http request duration seconds",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "histogram_quantile(0.95, sum by (le, service, operation) (rate(aep_http_request_duration_seconds_bucket{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"}[$__rate_interval])))",
+          "signal_ids": [
+            "aep_http_request_duration_seconds"
+          ],
+          "unit": "seconds",
+          "threshold_parameter": "api.http_request_duration_seconds",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "http_requests_total",
+          "title": "Http requests total",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "sum by (service, operation, outcome) (rate(aep_http_requests_total{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"}[$__rate_interval]))",
+          "signal_ids": [
+            "aep_http_requests_total"
+          ],
+          "unit": "requests/second",
+          "threshold_parameter": "api.http_requests_total",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "sse_connections",
+          "title": "Sse connections",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "sum by (service, operation) (aep_sse_connections{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"})",
+          "signal_ids": [
+            "aep_sse_connections"
+          ],
+          "unit": "connections",
+          "threshold_parameter": "api.sse_connections",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "sse_delivery_lag_seconds",
+          "title": "Sse delivery lag seconds",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "max by (service, operation) (aep_sse_delivery_lag_seconds{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"})",
+          "signal_ids": [
+            "aep_sse_delivery_lag_seconds"
+          ],
+          "unit": "seconds",
+          "threshold_parameter": "api.sse_delivery_lag_seconds",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "capability_operations_total",
+          "title": "Capability operations total",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "sum by (service, operation, outcome) (rate(aep_capability_operations_total{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"}[$__rate_interval]))",
+          "signal_ids": [
+            "aep_capability_operations_total"
+          ],
+          "unit": "events/second",
+          "threshold_parameter": "capabilities.capability_operations_total",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "capability_operation_age_seconds",
+          "title": "Capability operation age seconds",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "max by (service, operation) (aep_capability_operation_age_seconds{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"})",
+          "signal_ids": [
+            "aep_capability_operation_age_seconds"
+          ],
+          "unit": "seconds",
+          "threshold_parameter": "capabilities.capability_operation_age_seconds",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "errors",
+          "title": "Sanitized errors",
+          "signal": "logs",
+          "query_profile": "logs-reference",
+          "query": "{installation=\"$installation\",environment=\"$environment\",service_name=~\"${service:regex}\"} | severity_text=~\"ERROR|FATAL\"",
+          "signal_ids": [
+            "sanitized-events"
+          ],
+          "unit": "log rows",
+          "threshold_parameter": "none",
+          "threshold_direction": "none",
+          "no_data": "No matching rows; completeness requires healthy ingestion and coverage",
+          "drilldown": "trace_id derived-field link only when authorized and present"
+        },
+        {
+          "id": "traces",
+          "title": "Sampled operation traces",
+          "signal": "traces",
+          "query_profile": "traces-reference",
+          "query": "{ resource.aep.installation = \"$installation\" && resource.deployment.environment.name = \"$environment\" && resource.service.name =~ \"${service:regex}\" }",
+          "signal_ids": [
+            "operation-spans"
+          ],
+          "unit": "sampled spans",
+          "threshold_parameter": "none",
+          "threshold_direction": "none",
+          "no_data": "No sampled matches; never infer no execution",
+          "drilldown": "Correlated logs only when source scope and trace_id mapping qualify"
+        }
+      ],
+      "alerts": [
+        {
+          "id": "aep-api-symptom",
+          "signal_ids": [
+            "aep_http_request_duration_seconds"
+          ],
+          "expression": "histogram_quantile(0.95, sum by (le, service, operation) (rate(aep_http_request_duration_seconds_bucket{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"}[$evaluation_window]))) > $symptom_limit",
+          "threshold_parameters": [
+            "symptom_limit",
+            "symptom_for_seconds",
+            "evaluation_window"
+          ],
+          "for_parameter": "symptom_for_seconds",
+          "no_data": "alert",
+          "execution_error": "alert",
+          "runbook": "behavior/observability-runbooks.md#api"
+        },
+        {
+          "id": "aep-capability-operation-stuck",
+          "signal_ids": [
+            "aep_capability_operation_age_seconds"
+          ],
+          "expression": "max by (service, operation) (aep_capability_operation_age_seconds{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"}) > $symptom_limit",
+          "threshold_parameters": [
+            "symptom_limit",
+            "symptom_for_seconds",
+            "evaluation_window"
+          ],
+          "for_parameter": "symptom_for_seconds",
+          "no_data": "alert",
+          "execution_error": "alert",
+          "runbook": "behavior/observability-runbooks.md#capabilities"
+        },
+        {
+          "id": "aep-capability-fence-failure",
+          "signal_ids": [
+            "aep_capability_operations_total"
+          ],
+          "expression": "sum by (service, operation) (rate(aep_capability_operations_total{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\",outcome=\"fence_failure\"}[$__rate_interval])) > 0",
+          "threshold_parameters": [],
+          "no_data": "alert",
+          "execution_error": "alert",
+          "runbook": "behavior/observability-runbooks.md#capabilities",
+          "fixed_for_seconds": 0
+        }
+      ],
+      "runbook": "behavior/observability-runbooks.md#api"
+    },
+    {
+      "uid": "aep-workflows",
+      "title": "Workflows and Delivery",
+      "owner": "temporal",
+      "variables": [
+        "installation",
+        "environment",
+        "service"
+      ],
+      "panels": [
+        {
+          "id": "workflow_queue_delay_seconds",
+          "title": "Workflow queue delay seconds",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "histogram_quantile(0.95, sum by (le, service, operation) (rate(aep_workflow_queue_delay_seconds_bucket{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"}[$__rate_interval])))",
+          "signal_ids": [
+            "aep_workflow_queue_delay_seconds"
+          ],
+          "unit": "seconds",
+          "threshold_parameter": "workflows.workflow_queue_delay_seconds",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "outbox_oldest_age_seconds",
+          "title": "Outbox oldest age seconds",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "max by (service, operation) (aep_outbox_oldest_age_seconds{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"})",
+          "signal_ids": [
+            "aep_outbox_oldest_age_seconds"
+          ],
+          "unit": "seconds",
+          "threshold_parameter": "workflows.outbox_oldest_age_seconds",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "workflow_attempts_total",
+          "title": "Workflow attempts total",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "sum by (service, operation, outcome) (rate(aep_workflow_attempts_total{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"}[$__rate_interval]))",
+          "signal_ids": [
+            "aep_workflow_attempts_total"
+          ],
+          "unit": "attempts/second",
+          "threshold_parameter": "workflows.workflow_attempts_total",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "workflow_history_events",
+          "title": "Workflow history events",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "max by (service, operation) (aep_workflow_history_events{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"})",
+          "signal_ids": [
+            "aep_workflow_history_events"
+          ],
+          "unit": "events",
+          "threshold_parameter": "workflows.workflow_history_events",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "workflow_gate_age_seconds",
+          "title": "Workflow gate age seconds",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "max by (service, operation) (aep_workflow_gate_age_seconds{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"})",
+          "signal_ids": [
+            "aep_workflow_gate_age_seconds"
+          ],
+          "unit": "seconds",
+          "threshold_parameter": "workflows.workflow_gate_age_seconds",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "errors",
+          "title": "Sanitized errors",
+          "signal": "logs",
+          "query_profile": "logs-reference",
+          "query": "{installation=\"$installation\",environment=\"$environment\",service_name=~\"${service:regex}\"} | severity_text=~\"ERROR|FATAL\"",
+          "signal_ids": [
+            "sanitized-events"
+          ],
+          "unit": "log rows",
+          "threshold_parameter": "none",
+          "threshold_direction": "none",
+          "no_data": "No matching rows; completeness requires healthy ingestion and coverage",
+          "drilldown": "trace_id derived-field link only when authorized and present"
+        },
+        {
+          "id": "traces",
+          "title": "Sampled operation traces",
+          "signal": "traces",
+          "query_profile": "traces-reference",
+          "query": "{ resource.aep.installation = \"$installation\" && resource.deployment.environment.name = \"$environment\" && resource.service.name =~ \"${service:regex}\" }",
+          "signal_ids": [
+            "operation-spans"
+          ],
+          "unit": "sampled spans",
+          "threshold_parameter": "none",
+          "threshold_direction": "none",
+          "no_data": "No sampled matches; never infer no execution",
+          "drilldown": "Correlated logs only when source scope and trace_id mapping qualify"
+        }
+      ],
+      "alerts": [
+        {
+          "id": "aep-workflows-symptom",
+          "signal_ids": [
+            "aep_workflow_queue_delay_seconds"
+          ],
+          "expression": "histogram_quantile(0.95, sum by (le, service, operation) (rate(aep_workflow_queue_delay_seconds_bucket{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"}[$evaluation_window]))) > $symptom_limit",
+          "threshold_parameters": [
+            "symptom_limit",
+            "symptom_for_seconds",
+            "evaluation_window"
+          ],
+          "for_parameter": "symptom_for_seconds",
+          "no_data": "alert",
+          "execution_error": "alert",
+          "runbook": "behavior/observability-runbooks.md#workflows"
+        }
+      ],
+      "runbook": "behavior/observability-runbooks.md#workflows"
+    },
+    {
+      "uid": "aep-agents",
+      "title": "Agents and Model Gateway",
+      "owner": "controller",
+      "variables": [
+        "installation",
+        "environment",
+        "service"
+      ],
+      "panels": [
+        {
+          "id": "task_startup_seconds",
+          "title": "Task startup seconds",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "histogram_quantile(0.95, sum by (le, service, operation) (rate(aep_task_startup_seconds_bucket{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"}[$__rate_interval])))",
+          "signal_ids": [
+            "aep_task_startup_seconds"
+          ],
+          "unit": "seconds",
+          "threshold_parameter": "agents.task_startup_seconds",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "task_outcomes_total",
+          "title": "Task outcomes total",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "sum by (service, operation, outcome) (rate(aep_task_outcomes_total{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"}[$__rate_interval]))",
+          "signal_ids": [
+            "aep_task_outcomes_total"
+          ],
+          "unit": "tasks/second",
+          "threshold_parameter": "agents.task_outcomes_total",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "model_request_duration_seconds",
+          "title": "Model request duration seconds",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "histogram_quantile(0.95, sum by (le, service, operation) (rate(aep_model_request_duration_seconds_bucket{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"}[$__rate_interval])))",
+          "signal_ids": [
+            "aep_model_request_duration_seconds"
+          ],
+          "unit": "seconds",
+          "threshold_parameter": "agents.model_request_duration_seconds",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "model_first_token_seconds",
+          "title": "Model first token seconds",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "histogram_quantile(0.95, sum by (le, service, operation) (rate(aep_model_first_token_seconds_bucket{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"}[$__rate_interval])))",
+          "signal_ids": [
+            "aep_model_first_token_seconds"
+          ],
+          "unit": "seconds",
+          "threshold_parameter": "agents.model_first_token_seconds",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "model_usage_tokens_total",
+          "title": "Model usage tokens total",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "sum by (service, operation, accounting_kind, usage_class) (rate(aep_model_usage_tokens_total{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"}[$__rate_interval]))",
+          "signal_ids": [
+            "aep_model_usage_tokens_total"
+          ],
+          "unit": "tokens/second",
+          "threshold_parameter": "agents.model_usage_tokens_total",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "budget_reserved_microunits",
+          "title": "Budget reserved microunits",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "sum by (service, operation) (aep_budget_reserved_microunits{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"})",
+          "signal_ids": [
+            "aep_budget_reserved_microunits"
+          ],
+          "unit": "microUSD",
+          "threshold_parameter": "agents.budget_reserved_microunits",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "errors",
+          "title": "Sanitized errors",
+          "signal": "logs",
+          "query_profile": "logs-reference",
+          "query": "{installation=\"$installation\",environment=\"$environment\",service_name=~\"${service:regex}\"} | severity_text=~\"ERROR|FATAL\"",
+          "signal_ids": [
+            "sanitized-events"
+          ],
+          "unit": "log rows",
+          "threshold_parameter": "none",
+          "threshold_direction": "none",
+          "no_data": "No matching rows; completeness requires healthy ingestion and coverage",
+          "drilldown": "trace_id derived-field link only when authorized and present"
+        },
+        {
+          "id": "traces",
+          "title": "Sampled operation traces",
+          "signal": "traces",
+          "query_profile": "traces-reference",
+          "query": "{ resource.aep.installation = \"$installation\" && resource.deployment.environment.name = \"$environment\" && resource.service.name =~ \"${service:regex}\" }",
+          "signal_ids": [
+            "operation-spans"
+          ],
+          "unit": "sampled spans",
+          "threshold_parameter": "none",
+          "threshold_direction": "none",
+          "no_data": "No sampled matches; never infer no execution",
+          "drilldown": "Correlated logs only when source scope and trace_id mapping qualify"
+        },
+        {
+          "id": "context_preparations_total",
+          "title": "Context preparations total",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "sum by (service, operation, outcome) (rate(aep_context_preparations_total{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"}[$__rate_interval]))",
+          "signal_ids": [
+            "aep_context_preparations_total"
+          ],
+          "unit": "operations/second",
+          "threshold_parameter": "agents.context_preparations_total",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "model_steps_total",
+          "title": "Model steps total",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "sum by (service, operation, outcome) (rate(aep_model_steps_total{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"}[$__rate_interval]))",
+          "signal_ids": [
+            "aep_model_steps_total"
+          ],
+          "unit": "steps/second",
+          "threshold_parameter": "agents.model_steps_total",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "local_execution_outcomes_total",
+          "title": "Local execution outcomes total",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "sum by (service, operation, outcome) (rate(aep_local_execution_outcomes_total{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"}[$__rate_interval]))",
+          "signal_ids": [
+            "aep_local_execution_outcomes_total"
+          ],
+          "unit": "operations/second",
+          "threshold_parameter": "agents.local_execution_outcomes_total",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "local_execution_unsettled_seconds",
+          "title": "Local execution unsettled seconds",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "max by (service, operation) (aep_local_execution_unsettled_seconds{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"})",
+          "signal_ids": [
+            "aep_local_execution_unsettled_seconds"
+          ],
+          "unit": "seconds",
+          "threshold_parameter": "agents.local_execution_unsettled_seconds",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "coordinator_sessions",
+          "title": "Sessions occupancy",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "sum by (service, operation) (aep_coordinator_sessions{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"})",
+          "signal_ids": [
+            "aep_coordinator_sessions"
+          ],
+          "unit": "sessions",
+          "threshold_parameter": "agents.coordinator_sessions",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "workspace_occupancy",
+          "title": "Workspaces occupancy",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "sum by (service, operation) (aep_workspace_occupancy{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"})",
+          "signal_ids": [
+            "aep_workspace_occupancy"
+          ],
+          "unit": "workspaces",
+          "threshold_parameter": "agents.workspace_occupancy",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        }
+      ],
+      "alerts": [
+        {
+          "id": "aep-agents-symptom",
+          "signal_ids": [
+            "aep_task_startup_seconds"
+          ],
+          "expression": "histogram_quantile(0.95, sum by (le, service, operation) (rate(aep_task_startup_seconds_bucket{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"}[$evaluation_window]))) > $symptom_limit",
+          "threshold_parameters": [
+            "symptom_limit",
+            "symptom_for_seconds",
+            "evaluation_window"
+          ],
+          "for_parameter": "symptom_for_seconds",
+          "no_data": "alert",
+          "execution_error": "alert",
+          "runbook": "behavior/observability-runbooks.md#agents"
+        },
+        {
+          "id": "aep-runtime-unsettled",
+          "signal_ids": [
+            "aep_local_execution_unsettled_seconds"
+          ],
+          "expression": "max by (service, operation) (aep_local_execution_unsettled_seconds{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\",operation=~\"stopping|unknown\"}) > $cleanup_limit_seconds",
+          "threshold_parameters": [
+            "cleanup_limit_seconds",
+            "cleanup_for_seconds"
+          ],
+          "for_parameter": "cleanup_for_seconds",
+          "no_data": "alert",
+          "execution_error": "alert",
+          "runbook": "behavior/observability-runbooks.md#agents"
+        },
+        {
+          "id": "aep-coordinator-sessions-capacity",
+          "signal_ids": [
+            "aep_coordinator_sessions"
+          ],
+          "expression": "sum (aep_coordinator_sessions{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"}) >= $capacity_limit",
+          "threshold_parameters": [
+            "capacity_limit",
+            "capacity_for_seconds"
+          ],
+          "for_parameter": "capacity_for_seconds",
+          "no_data": "alert",
+          "execution_error": "alert",
+          "runbook": "behavior/observability-runbooks.md#agents"
+        },
+        {
+          "id": "aep-workspace-occupancy-capacity",
+          "signal_ids": [
+            "aep_workspace_occupancy"
+          ],
+          "expression": "sum (aep_workspace_occupancy{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"}) >= $capacity_limit",
+          "threshold_parameters": [
+            "capacity_limit",
+            "capacity_for_seconds"
+          ],
+          "for_parameter": "capacity_for_seconds",
+          "no_data": "alert",
+          "execution_error": "alert",
+          "runbook": "behavior/observability-runbooks.md#agents"
+        }
+      ],
+      "runbook": "behavior/observability-runbooks.md#agents"
+    },
+    {
+      "uid": "aep-knowledge",
+      "title": "Knowledge and Retrieval",
+      "owner": "knowledge",
+      "variables": [
+        "installation",
+        "environment",
+        "service"
+      ],
+      "panels": [
+        {
+          "id": "knowledge_stage_duration_seconds",
+          "title": "Knowledge stage duration seconds",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "histogram_quantile(0.95, sum by (le, service, operation) (rate(aep_knowledge_stage_duration_seconds_bucket{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"}[$__rate_interval])))",
+          "signal_ids": [
+            "aep_knowledge_stage_duration_seconds"
+          ],
+          "unit": "seconds",
+          "threshold_parameter": "knowledge.knowledge_stage_duration_seconds",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "knowledge_outcomes_total",
+          "title": "Knowledge outcomes total",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "sum by (service, operation, outcome) (rate(aep_knowledge_outcomes_total{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"}[$__rate_interval]))",
+          "signal_ids": [
+            "aep_knowledge_outcomes_total"
+          ],
+          "unit": "operations/second",
+          "threshold_parameter": "knowledge.knowledge_outcomes_total",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "knowledge_freshness_lag_seconds",
+          "title": "Knowledge freshness lag seconds",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "max by (service, operation) (aep_knowledge_freshness_lag_seconds{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"})",
+          "signal_ids": [
+            "aep_knowledge_freshness_lag_seconds"
+          ],
+          "unit": "seconds",
+          "threshold_parameter": "knowledge.knowledge_freshness_lag_seconds",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "knowledge_pending_operations",
+          "title": "Knowledge pending operations",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "sum by (service, operation) (aep_knowledge_pending_operations{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"})",
+          "signal_ids": [
+            "aep_knowledge_pending_operations"
+          ],
+          "unit": "operations",
+          "threshold_parameter": "knowledge.knowledge_pending_operations",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "errors",
+          "title": "Sanitized errors",
+          "signal": "logs",
+          "query_profile": "logs-reference",
+          "query": "{installation=\"$installation\",environment=\"$environment\",service_name=~\"${service:regex}\"} | severity_text=~\"ERROR|FATAL\"",
+          "signal_ids": [
+            "sanitized-events"
+          ],
+          "unit": "log rows",
+          "threshold_parameter": "none",
+          "threshold_direction": "none",
+          "no_data": "No matching rows; completeness requires healthy ingestion and coverage",
+          "drilldown": "trace_id derived-field link only when authorized and present"
+        },
+        {
+          "id": "traces",
+          "title": "Sampled operation traces",
+          "signal": "traces",
+          "query_profile": "traces-reference",
+          "query": "{ resource.aep.installation = \"$installation\" && resource.deployment.environment.name = \"$environment\" && resource.service.name =~ \"${service:regex}\" }",
+          "signal_ids": [
+            "operation-spans"
+          ],
+          "unit": "sampled spans",
+          "threshold_parameter": "none",
+          "threshold_direction": "none",
+          "no_data": "No sampled matches; never infer no execution",
+          "drilldown": "Correlated logs only when source scope and trace_id mapping qualify"
+        }
+      ],
+      "alerts": [
+        {
+          "id": "aep-knowledge-symptom",
+          "signal_ids": [
+            "aep_knowledge_stage_duration_seconds"
+          ],
+          "expression": "histogram_quantile(0.95, sum by (le, service, operation) (rate(aep_knowledge_stage_duration_seconds_bucket{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"}[$evaluation_window]))) > $symptom_limit",
+          "threshold_parameters": [
+            "symptom_limit",
+            "symptom_for_seconds",
+            "evaluation_window"
+          ],
+          "for_parameter": "symptom_for_seconds",
+          "no_data": "alert",
+          "execution_error": "alert",
+          "runbook": "behavior/observability-runbooks.md#knowledge"
+        }
+      ],
+      "runbook": "behavior/observability-runbooks.md#knowledge"
+    },
+    {
+      "uid": "aep-databases",
+      "title": "Databases and Recovery",
+      "owner": "cnpg",
+      "variables": [
+        "installation",
+        "environment",
+        "service"
+      ],
+      "panels": [
+        {
+          "id": "db_request_duration_seconds",
+          "title": "Db request duration seconds",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "histogram_quantile(0.95, sum by (le, service, operation) (rate(aep_db_request_duration_seconds_bucket{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"}[$__rate_interval])))",
+          "signal_ids": [
+            "aep_db_request_duration_seconds"
+          ],
+          "unit": "seconds",
+          "threshold_parameter": "databases.db_request_duration_seconds",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "db_pool_utilization_ratio",
+          "title": "Db pool utilization ratio",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "max by (service, operation) (aep_db_pool_utilization_ratio{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"})",
+          "signal_ids": [
+            "aep_db_pool_utilization_ratio"
+          ],
+          "unit": "ratio",
+          "threshold_parameter": "databases.db_pool_utilization_ratio",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "db_replication_lag_seconds",
+          "title": "Db replication lag seconds",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "max by (service, operation) (aep_db_replication_lag_seconds{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"})",
+          "signal_ids": [
+            "aep_db_replication_lag_seconds"
+          ],
+          "unit": "seconds",
+          "threshold_parameter": "databases.db_replication_lag_seconds",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "backup_age_seconds",
+          "title": "Backup age seconds",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "max by (service, operation) (aep_backup_age_seconds{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"})",
+          "signal_ids": [
+            "aep_backup_age_seconds"
+          ],
+          "unit": "seconds",
+          "threshold_parameter": "databases.backup_age_seconds",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "restore_trial_success",
+          "title": "Restore trial success",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "min by (service, operation) (aep_restore_trial_success{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"})",
+          "signal_ids": [
+            "aep_restore_trial_success"
+          ],
+          "unit": "ratio",
+          "threshold_parameter": "databases.restore_trial_success",
+          "threshold_direction": "below",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "restore_trial_age_seconds",
+          "title": "Restore trial age seconds",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "max by (service, operation) (aep_restore_trial_age_seconds{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"})",
+          "signal_ids": [
+            "aep_restore_trial_age_seconds"
+          ],
+          "unit": "seconds",
+          "threshold_parameter": "databases.restore_trial_age_seconds",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "db_wal_archive_failures_total",
+          "title": "Db wal archive failures total",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "sum by (service, operation, outcome) (rate(aep_db_wal_archive_failures_total{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"}[$__rate_interval]))",
+          "signal_ids": [
+            "aep_db_wal_archive_failures_total"
+          ],
+          "unit": "failures/second",
+          "threshold_parameter": "databases.db_wal_archive_failures_total",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "db_lock_wait_seconds",
+          "title": "Db lock wait seconds",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "histogram_quantile(0.95, sum by (le, service, operation) (rate(aep_db_lock_wait_seconds_bucket{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"}[$__rate_interval])))",
+          "signal_ids": [
+            "aep_db_lock_wait_seconds"
+          ],
+          "unit": "seconds",
+          "threshold_parameter": "databases.db_lock_wait_seconds",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "errors",
+          "title": "Sanitized errors",
+          "signal": "logs",
+          "query_profile": "logs-reference",
+          "query": "{installation=\"$installation\",environment=\"$environment\",service_name=~\"${service:regex}\"} | severity_text=~\"ERROR|FATAL\"",
+          "signal_ids": [
+            "sanitized-events"
+          ],
+          "unit": "log rows",
+          "threshold_parameter": "none",
+          "threshold_direction": "none",
+          "no_data": "No matching rows; completeness requires healthy ingestion and coverage",
+          "drilldown": "trace_id derived-field link only when authorized and present"
+        },
+        {
+          "id": "traces",
+          "title": "Sampled operation traces",
+          "signal": "traces",
+          "query_profile": "traces-reference",
+          "query": "{ resource.aep.installation = \"$installation\" && resource.deployment.environment.name = \"$environment\" && resource.service.name =~ \"${service:regex}\" }",
+          "signal_ids": [
+            "operation-spans"
+          ],
+          "unit": "sampled spans",
+          "threshold_parameter": "none",
+          "threshold_direction": "none",
+          "no_data": "No sampled matches; never infer no execution",
+          "drilldown": "Correlated logs only when source scope and trace_id mapping qualify"
+        }
+      ],
+      "alerts": [
+        {
+          "id": "aep-databases-symptom",
+          "signal_ids": [
+            "aep_db_request_duration_seconds"
+          ],
+          "expression": "histogram_quantile(0.95, sum by (le, service, operation) (rate(aep_db_request_duration_seconds_bucket{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"}[$evaluation_window]))) > $symptom_limit",
+          "threshold_parameters": [
+            "symptom_limit",
+            "symptom_for_seconds",
+            "evaluation_window"
+          ],
+          "for_parameter": "symptom_for_seconds",
+          "no_data": "alert",
+          "execution_error": "alert",
+          "runbook": "behavior/observability-runbooks.md#databases"
+        }
+      ],
+      "runbook": "behavior/observability-runbooks.md#databases"
+    },
+    {
+      "uid": "aep-cache",
+      "title": "Cache and Sentinel",
+      "owner": "redis",
+      "variables": [
+        "installation",
+        "environment",
+        "service"
+      ],
+      "panels": [
+        {
+          "id": "cache_requests_total",
+          "title": "Cache requests total",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "sum by (service, operation, outcome) (rate(aep_cache_requests_total{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"}[$__rate_interval]))",
+          "signal_ids": [
+            "aep_cache_requests_total"
+          ],
+          "unit": "requests/second",
+          "threshold_parameter": "cache.cache_requests_total",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "cache_lookup_duration_seconds",
+          "title": "Cache lookup duration seconds",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "histogram_quantile(0.95, sum by (le, service, operation) (rate(aep_cache_lookup_duration_seconds_bucket{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"}[$__rate_interval])))",
+          "signal_ids": [
+            "aep_cache_lookup_duration_seconds"
+          ],
+          "unit": "seconds",
+          "threshold_parameter": "cache.cache_lookup_duration_seconds",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "redis_memory_utilization_ratio",
+          "title": "Redis memory utilization ratio",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "max by (service, operation) (aep_redis_memory_utilization_ratio{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"})",
+          "signal_ids": [
+            "aep_redis_memory_utilization_ratio"
+          ],
+          "unit": "ratio",
+          "threshold_parameter": "cache.redis_memory_utilization_ratio",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "redis_replication_lag_seconds",
+          "title": "Redis replication lag seconds",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "max by (service, operation) (aep_redis_replication_lag_seconds{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"})",
+          "signal_ids": [
+            "aep_redis_replication_lag_seconds"
+          ],
+          "unit": "seconds",
+          "threshold_parameter": "cache.redis_replication_lag_seconds",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "sentinel_healthy_votes",
+          "title": "Sentinel healthy votes",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "min by (service, operation) (aep_sentinel_healthy_votes{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"})",
+          "signal_ids": [
+            "aep_sentinel_healthy_votes"
+          ],
+          "unit": "votes",
+          "threshold_parameter": "cache.sentinel_healthy_votes",
+          "threshold_direction": "below",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "errors",
+          "title": "Sanitized errors",
+          "signal": "logs",
+          "query_profile": "logs-reference",
+          "query": "{installation=\"$installation\",environment=\"$environment\",service_name=~\"${service:regex}\"} | severity_text=~\"ERROR|FATAL\"",
+          "signal_ids": [
+            "sanitized-events"
+          ],
+          "unit": "log rows",
+          "threshold_parameter": "none",
+          "threshold_direction": "none",
+          "no_data": "No matching rows; completeness requires healthy ingestion and coverage",
+          "drilldown": "trace_id derived-field link only when authorized and present"
+        },
+        {
+          "id": "traces",
+          "title": "Sampled operation traces",
+          "signal": "traces",
+          "query_profile": "traces-reference",
+          "query": "{ resource.aep.installation = \"$installation\" && resource.deployment.environment.name = \"$environment\" && resource.service.name =~ \"${service:regex}\" }",
+          "signal_ids": [
+            "operation-spans"
+          ],
+          "unit": "sampled spans",
+          "threshold_parameter": "none",
+          "threshold_direction": "none",
+          "no_data": "No sampled matches; never infer no execution",
+          "drilldown": "Correlated logs only when source scope and trace_id mapping qualify"
+        }
+      ],
+      "alerts": [
+        {
+          "id": "aep-cache-symptom",
+          "signal_ids": [
+            "aep_cache_requests_total"
+          ],
+          "expression": "sum by (service, operation, outcome) (rate(aep_cache_requests_total{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"}[$evaluation_window])) > $symptom_limit",
+          "threshold_parameters": [
+            "symptom_limit",
+            "symptom_for_seconds",
+            "evaluation_window"
+          ],
+          "for_parameter": "symptom_for_seconds",
+          "no_data": "alert",
+          "execution_error": "alert",
+          "runbook": "behavior/observability-runbooks.md#cache"
+        }
+      ],
+      "runbook": "behavior/observability-runbooks.md#cache"
+    },
+    {
+      "uid": "aep-integrations",
+      "title": "Integrations and Sites",
+      "owner": "effects",
+      "variables": [
+        "installation",
+        "environment",
+        "service"
+      ],
+      "panels": [
+        {
+          "id": "integration_request_duration_seconds",
+          "title": "Integration request duration seconds",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "histogram_quantile(0.95, sum by (le, service, operation) (rate(aep_integration_request_duration_seconds_bucket{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"}[$__rate_interval])))",
+          "signal_ids": [
+            "aep_integration_request_duration_seconds"
+          ],
+          "unit": "seconds",
+          "threshold_parameter": "integrations.integration_request_duration_seconds",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "integration_outcomes_total",
+          "title": "Integration outcomes total",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "sum by (service, operation, outcome) (rate(aep_integration_outcomes_total{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"}[$__rate_interval]))",
+          "signal_ids": [
+            "aep_integration_outcomes_total"
+          ],
+          "unit": "operations/second",
+          "threshold_parameter": "integrations.integration_outcomes_total",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "site_heartbeat_age_seconds",
+          "title": "Site heartbeat age seconds",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "max by (service, operation) (aep_site_heartbeat_age_seconds{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"})",
+          "signal_ids": [
+            "aep_site_heartbeat_age_seconds"
+          ],
+          "unit": "seconds",
+          "threshold_parameter": "integrations.site_heartbeat_age_seconds",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "notification_oldest_age_seconds",
+          "title": "Notification oldest age seconds",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "max by (service, operation) (aep_notification_oldest_age_seconds{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"})",
+          "signal_ids": [
+            "aep_notification_oldest_age_seconds"
+          ],
+          "unit": "seconds",
+          "threshold_parameter": "integrations.notification_oldest_age_seconds",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "errors",
+          "title": "Sanitized errors",
+          "signal": "logs",
+          "query_profile": "logs-reference",
+          "query": "{installation=\"$installation\",environment=\"$environment\",service_name=~\"${service:regex}\"} | severity_text=~\"ERROR|FATAL\"",
+          "signal_ids": [
+            "sanitized-events"
+          ],
+          "unit": "log rows",
+          "threshold_parameter": "none",
+          "threshold_direction": "none",
+          "no_data": "No matching rows; completeness requires healthy ingestion and coverage",
+          "drilldown": "trace_id derived-field link only when authorized and present"
+        },
+        {
+          "id": "traces",
+          "title": "Sampled operation traces",
+          "signal": "traces",
+          "query_profile": "traces-reference",
+          "query": "{ resource.aep.installation = \"$installation\" && resource.deployment.environment.name = \"$environment\" && resource.service.name =~ \"${service:regex}\" }",
+          "signal_ids": [
+            "operation-spans"
+          ],
+          "unit": "sampled spans",
+          "threshold_parameter": "none",
+          "threshold_direction": "none",
+          "no_data": "No sampled matches; never infer no execution",
+          "drilldown": "Correlated logs only when source scope and trace_id mapping qualify"
+        }
+      ],
+      "alerts": [
+        {
+          "id": "aep-integrations-symptom",
+          "signal_ids": [
+            "aep_integration_request_duration_seconds"
+          ],
+          "expression": "histogram_quantile(0.95, sum by (le, service, operation) (rate(aep_integration_request_duration_seconds_bucket{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"}[$evaluation_window]))) > $symptom_limit",
+          "threshold_parameters": [
+            "symptom_limit",
+            "symptom_for_seconds",
+            "evaluation_window"
+          ],
+          "for_parameter": "symptom_for_seconds",
+          "no_data": "alert",
+          "execution_error": "alert",
+          "runbook": "behavior/observability-runbooks.md#integrations"
+        }
+      ],
+      "runbook": "behavior/observability-runbooks.md#integrations"
+    },
+    {
+      "uid": "aep-platform",
+      "title": "Platform and Releases",
+      "owner": "platform",
+      "variables": [
+        "installation",
+        "environment",
+        "service"
+      ],
+      "panels": [
+        {
+          "id": "workload_unready",
+          "title": "Workload unready",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "sum by (service, operation) (aep_workload_unready{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"})",
+          "signal_ids": [
+            "aep_workload_unready"
+          ],
+          "unit": "pods",
+          "threshold_parameter": "platform.workload_unready",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "container_restarts_total",
+          "title": "Container restarts total",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "sum by (service, operation, outcome) (rate(aep_container_restarts_total{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"}[$__rate_interval]))",
+          "signal_ids": [
+            "aep_container_restarts_total"
+          ],
+          "unit": "restarts/second",
+          "threshold_parameter": "platform.container_restarts_total",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "certificate_expiry_seconds",
+          "title": "Certificate expiry seconds",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "min by (service, operation) (aep_certificate_expiry_seconds{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"})",
+          "signal_ids": [
+            "aep_certificate_expiry_seconds"
+          ],
+          "unit": "seconds",
+          "threshold_parameter": "platform.certificate_expiry_seconds",
+          "threshold_direction": "below",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "configuration_activation_total",
+          "title": "Configuration activation total",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "sum by (service, operation, outcome) (rate(aep_configuration_activation_total{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"}[$__rate_interval]))",
+          "signal_ids": [
+            "aep_configuration_activation_total"
+          ],
+          "unit": "activations/second",
+          "threshold_parameter": "platform.configuration_activation_total",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "artifact_validation_failures_total",
+          "title": "Artifact validation failures total",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "sum by (service, operation, outcome) (rate(aep_artifact_validation_failures_total{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"}[$__rate_interval]))",
+          "signal_ids": [
+            "aep_artifact_validation_failures_total"
+          ],
+          "unit": "failures/second",
+          "threshold_parameter": "platform.artifact_validation_failures_total",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "capability_revocation_cleanup_lag_seconds",
+          "title": "Capability revocation cleanup lag seconds",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "max by (service, operation) (aep_capability_revocation_cleanup_lag_seconds{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"})",
+          "signal_ids": [
+            "aep_capability_revocation_cleanup_lag_seconds"
+          ],
+          "unit": "seconds",
+          "threshold_parameter": "capabilities.capability_revocation_cleanup_lag_seconds",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "errors",
+          "title": "Sanitized errors",
+          "signal": "logs",
+          "query_profile": "logs-reference",
+          "query": "{installation=\"$installation\",environment=\"$environment\",service_name=~\"${service:regex}\"} | severity_text=~\"ERROR|FATAL\"",
+          "signal_ids": [
+            "sanitized-events"
+          ],
+          "unit": "log rows",
+          "threshold_parameter": "none",
+          "threshold_direction": "none",
+          "no_data": "No matching rows; completeness requires healthy ingestion and coverage",
+          "drilldown": "trace_id derived-field link only when authorized and present"
+        },
+        {
+          "id": "traces",
+          "title": "Sampled operation traces",
+          "signal": "traces",
+          "query_profile": "traces-reference",
+          "query": "{ resource.aep.installation = \"$installation\" && resource.deployment.environment.name = \"$environment\" && resource.service.name =~ \"${service:regex}\" }",
+          "signal_ids": [
+            "operation-spans"
+          ],
+          "unit": "sampled spans",
+          "threshold_parameter": "none",
+          "threshold_direction": "none",
+          "no_data": "No sampled matches; never infer no execution",
+          "drilldown": "Correlated logs only when source scope and trace_id mapping qualify"
+        }
+      ],
+      "alerts": [
+        {
+          "id": "aep-platform-symptom",
+          "signal_ids": [
+            "aep_workload_unready"
+          ],
+          "expression": "max by (service, operation) (aep_workload_unready{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"}) > $symptom_limit",
+          "threshold_parameters": [
+            "symptom_limit",
+            "symptom_for_seconds"
+          ],
+          "for_parameter": "symptom_for_seconds",
+          "no_data": "alert",
+          "execution_error": "alert",
+          "runbook": "behavior/observability-runbooks.md#platform"
+        },
+        {
+          "id": "aep-capability-revocation-cleanup",
+          "signal_ids": [
+            "aep_capability_revocation_cleanup_lag_seconds"
+          ],
+          "expression": "max by (service, operation) (aep_capability_revocation_cleanup_lag_seconds{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"}) > $symptom_limit",
+          "threshold_parameters": [
+            "symptom_limit",
+            "symptom_for_seconds"
+          ],
+          "for_parameter": "symptom_for_seconds",
+          "no_data": "alert",
+          "execution_error": "alert",
+          "runbook": "behavior/observability-runbooks.md#capabilities"
+        }
+      ],
+      "runbook": "behavior/observability-runbooks.md#platform"
+    },
+    {
+      "uid": "aep-telemetry",
+      "title": "Telemetry Pipeline and Storage",
+      "owner": "observability",
+      "variables": [
+        "installation",
+        "environment",
+        "service"
+      ],
+      "panels": [
+        {
+          "id": "telemetry_export_failures_total",
+          "title": "Telemetry export failures total",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "sum by (service, operation, outcome) (rate(aep_telemetry_export_failures_total{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"}[$__rate_interval]))",
+          "signal_ids": [
+            "aep_telemetry_export_failures_total"
+          ],
+          "unit": "failures/second",
+          "threshold_parameter": "telemetry.telemetry_export_failures_total",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "telemetry_queue_age_seconds",
+          "title": "Telemetry queue age seconds",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "max by (service, operation) (aep_telemetry_queue_age_seconds{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"})",
+          "signal_ids": [
+            "aep_telemetry_queue_age_seconds"
+          ],
+          "unit": "seconds",
+          "threshold_parameter": "telemetry.telemetry_queue_age_seconds",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "telemetry_queue_utilization_ratio",
+          "title": "Telemetry queue utilization ratio",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "max by (service, operation) (aep_telemetry_queue_utilization_ratio{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"})",
+          "signal_ids": [
+            "aep_telemetry_queue_utilization_ratio"
+          ],
+          "unit": "ratio",
+          "threshold_parameter": "telemetry.telemetry_queue_utilization_ratio",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "telemetry_dropped_records_total",
+          "title": "Telemetry dropped records total",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "sum by (service, operation, outcome) (rate(aep_telemetry_dropped_records_total{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"}[$__rate_interval]))",
+          "signal_ids": [
+            "aep_telemetry_dropped_records_total"
+          ],
+          "unit": "records/second",
+          "threshold_parameter": "telemetry.telemetry_dropped_records_total",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "telemetry_visibility_lag_seconds",
+          "title": "Telemetry visibility lag seconds",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "max by (service, operation) (aep_telemetry_visibility_lag_seconds{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"})",
+          "signal_ids": [
+            "aep_telemetry_visibility_lag_seconds"
+          ],
+          "unit": "seconds",
+          "threshold_parameter": "telemetry.telemetry_visibility_lag_seconds",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "backend_storage_utilization_ratio",
+          "title": "Backend storage utilization ratio",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "max by (service, operation) (aep_backend_storage_utilization_ratio{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"})",
+          "signal_ids": [
+            "aep_backend_storage_utilization_ratio"
+          ],
+          "unit": "ratio",
+          "threshold_parameter": "telemetry.backend_storage_utilization_ratio",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "kafka_consumer_lag_seconds",
+          "title": "Kafka consumer lag seconds",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "max by (service, operation) (aep_kafka_consumer_lag_seconds{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"})",
+          "signal_ids": [
+            "aep_kafka_consumer_lag_seconds"
+          ],
+          "unit": "seconds",
+          "threshold_parameter": "telemetry.kafka_consumer_lag_seconds",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "errors",
+          "title": "Sanitized errors",
+          "signal": "logs",
+          "query_profile": "logs-reference",
+          "query": "{installation=\"$installation\",environment=\"$environment\",service_name=~\"${service:regex}\"} | severity_text=~\"ERROR|FATAL\"",
+          "signal_ids": [
+            "sanitized-events"
+          ],
+          "unit": "log rows",
+          "threshold_parameter": "none",
+          "threshold_direction": "none",
+          "no_data": "No matching rows; completeness requires healthy ingestion and coverage",
+          "drilldown": "trace_id derived-field link only when authorized and present"
+        },
+        {
+          "id": "traces",
+          "title": "Sampled operation traces",
+          "signal": "traces",
+          "query_profile": "traces-reference",
+          "query": "{ resource.aep.installation = \"$installation\" && resource.deployment.environment.name = \"$environment\" && resource.service.name =~ \"${service:regex}\" }",
+          "signal_ids": [
+            "operation-spans"
+          ],
+          "unit": "sampled spans",
+          "threshold_parameter": "none",
+          "threshold_direction": "none",
+          "no_data": "No sampled matches; never infer no execution",
+          "drilldown": "Correlated logs only when source scope and trace_id mapping qualify"
+        }
+      ],
+      "alerts": [
+        {
+          "id": "aep-telemetry-symptom",
+          "signal_ids": [
+            "aep_telemetry_export_failures_total"
+          ],
+          "expression": "sum by (service, operation, outcome) (rate(aep_telemetry_export_failures_total{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"}[$evaluation_window])) > $symptom_limit",
+          "threshold_parameters": [
+            "symptom_limit",
+            "symptom_for_seconds",
+            "evaluation_window"
+          ],
+          "for_parameter": "symptom_for_seconds",
+          "no_data": "alert",
+          "execution_error": "alert",
+          "runbook": "behavior/observability-runbooks.md#telemetry"
+        },
+        {
+          "id": "aep-telemetry-metrics-freshness",
+          "signal_ids": [
+            "aep_telemetry_visibility_lag_seconds"
+          ],
+          "expression": "(max(aep_telemetry_visibility_lag_seconds{installation=\"$installation\",environment=\"$environment\",signal=\"metrics\",destination_id=\"$metrics_destination\"}) > $max_visibility_lag_seconds) or absent_over_time(aep_telemetry_visibility_lag_seconds{installation=\"$installation\",environment=\"$environment\",signal=\"metrics\",destination_id=\"$metrics_destination\"}[$freshness_window])",
+          "threshold_parameters": [
+            "metrics_destination",
+            "max_visibility_lag_seconds",
+            "freshness_window",
+            "freshness_for_seconds"
+          ],
+          "for_parameter": "freshness_for_seconds",
+          "no_data": "alert; independent watchdog covers loss of the entire metrics/evaluator path",
+          "execution_error": "alert",
+          "runbook": "behavior/observability-runbooks.md#telemetry"
+        },
+        {
+          "id": "aep-telemetry-logs-freshness",
+          "signal_ids": [
+            "aep_telemetry_visibility_lag_seconds"
+          ],
+          "expression": "(max(aep_telemetry_visibility_lag_seconds{installation=\"$installation\",environment=\"$environment\",signal=\"logs\",destination_id=\"$logs_destination\"}) > $max_visibility_lag_seconds) or absent_over_time(aep_telemetry_visibility_lag_seconds{installation=\"$installation\",environment=\"$environment\",signal=\"logs\",destination_id=\"$logs_destination\"}[$freshness_window])",
+          "threshold_parameters": [
+            "logs_destination",
+            "max_visibility_lag_seconds",
+            "freshness_window",
+            "freshness_for_seconds"
+          ],
+          "for_parameter": "freshness_for_seconds",
+          "no_data": "alert; independent watchdog covers loss of the entire metrics/evaluator path",
+          "execution_error": "alert",
+          "runbook": "behavior/observability-runbooks.md#telemetry"
+        },
+        {
+          "id": "aep-telemetry-traces-freshness",
+          "signal_ids": [
+            "aep_telemetry_visibility_lag_seconds"
+          ],
+          "expression": "(max(aep_telemetry_visibility_lag_seconds{installation=\"$installation\",environment=\"$environment\",signal=\"traces\",destination_id=\"$traces_destination\"}) > $max_visibility_lag_seconds) or absent_over_time(aep_telemetry_visibility_lag_seconds{installation=\"$installation\",environment=\"$environment\",signal=\"traces\",destination_id=\"$traces_destination\"}[$freshness_window])",
+          "threshold_parameters": [
+            "traces_destination",
+            "max_visibility_lag_seconds",
+            "freshness_window",
+            "freshness_for_seconds"
+          ],
+          "for_parameter": "freshness_for_seconds",
+          "no_data": "alert; independent watchdog covers loss of the entire metrics/evaluator path",
+          "execution_error": "alert",
+          "runbook": "behavior/observability-runbooks.md#telemetry"
+        }
+      ],
+      "runbook": "behavior/observability-runbooks.md#telemetry"
+    },
+    {
+      "uid": "aep-memory",
+      "title": "Memory and Retrieval",
+      "owner": "memory",
+      "variables": [
+        "installation",
+        "environment",
+        "service"
+      ],
+      "panels": [
+        {
+          "id": "memory_stage_duration_seconds",
+          "title": "Memory stage duration seconds",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "histogram_quantile(0.95, sum by (le, service, operation) (rate(aep_memory_stage_duration_seconds_bucket{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"}[$__rate_interval])))",
+          "signal_ids": [
+            "aep_memory_stage_duration_seconds"
+          ],
+          "unit": "seconds",
+          "threshold_parameter": "memory.memory_stage_duration_seconds",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "memory_outcomes_total",
+          "title": "Memory outcomes total",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "sum by (service, operation, outcome) (rate(aep_memory_outcomes_total{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"}[$__rate_interval]))",
+          "signal_ids": [
+            "aep_memory_outcomes_total"
+          ],
+          "unit": "operations/second",
+          "threshold_parameter": "memory.memory_outcomes_total",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "memory_freshness_lag_seconds",
+          "title": "Memory freshness lag seconds",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "max by (service, operation) (aep_memory_freshness_lag_seconds{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"})",
+          "signal_ids": [
+            "aep_memory_freshness_lag_seconds"
+          ],
+          "unit": "seconds",
+          "threshold_parameter": "memory.memory_freshness_lag_seconds",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "memory_pending_operations",
+          "title": "Memory pending operations",
+          "signal": "metrics",
+          "query_profile": "metrics-reference",
+          "query": "sum by (service, operation) (aep_memory_pending_operations{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"})",
+          "signal_ids": [
+            "aep_memory_pending_operations"
+          ],
+          "unit": "operations",
+          "threshold_parameter": "memory.memory_pending_operations",
+          "threshold_direction": "above",
+          "no_data": "unknown; show missingness and evaluate separate freshness alert",
+          "drilldown": "Authorized same-service logs and sampled traces in the selected time window"
+        },
+        {
+          "id": "errors",
+          "title": "Sanitized errors",
+          "signal": "logs",
+          "query_profile": "logs-reference",
+          "query": "{installation=\"$installation\",environment=\"$environment\",service_name=~\"${service:regex}\"} | severity_text=~\"ERROR|FATAL\"",
+          "signal_ids": [
+            "sanitized-events"
+          ],
+          "unit": "log rows",
+          "threshold_parameter": "none",
+          "threshold_direction": "none",
+          "no_data": "No matching rows; completeness requires healthy ingestion and coverage",
+          "drilldown": "trace_id derived-field link only when authorized and present"
+        },
+        {
+          "id": "traces",
+          "title": "Sampled operation traces",
+          "signal": "traces",
+          "query_profile": "traces-reference",
+          "query": "{ resource.aep.installation = \"$installation\" && resource.deployment.environment.name = \"$environment\" && resource.service.name =~ \"${service:regex}\" }",
+          "signal_ids": [
+            "operation-spans"
+          ],
+          "unit": "sampled spans",
+          "threshold_parameter": "none",
+          "threshold_direction": "none",
+          "no_data": "No sampled matches; never infer no execution",
+          "drilldown": "Correlated logs only when source scope and trace_id mapping qualify"
+        }
+      ],
+      "alerts": [
+        {
+          "id": "aep-memory-symptom",
+          "signal_ids": [
+            "aep_memory_stage_duration_seconds"
+          ],
+          "expression": "histogram_quantile(0.95, sum by (le, service, operation) (rate(aep_memory_stage_duration_seconds_bucket{installation=\"$installation\",environment=\"$environment\",service=~\"${service:regex}\"}[$evaluation_window]))) > $symptom_limit",
+          "threshold_parameters": [
+            "symptom_limit",
+            "symptom_for_seconds",
+            "evaluation_window"
+          ],
+          "for_parameter": "symptom_for_seconds",
+          "no_data": "alert",
+          "execution_error": "alert",
+          "runbook": "behavior/observability-runbooks.md#memory"
+        }
+      ],
+      "runbook": "behavior/observability-runbooks.md#memory"
+    }
+  ],
+  "coverage": [
+    {
+      "component_id": "C-01",
+      "component_key": "platform",
+      "owner": "platform",
+      "mode": "instrumented",
+      "instrumentation": "Owned OpenTelemetry client/server/domain instrumentation or version-qualified native exporters; approved structured logs; exactly one reader/scrape/span owner.",
+      "signal_ids": [
+        "aep_workload_unready",
+        "aep_container_restarts_total",
+        "aep_certificate_expiry_seconds",
+        "sanitized-events",
+        "operation-spans"
+      ],
+      "dashboard_uids": [
+        "aep-platform",
+        "aep-overview"
+      ],
+      "alert_ids": [
+        "aep-platform-symptom",
+        "aep-telemetry-metrics-freshness",
+        "aep-telemetry-logs-freshness",
+        "aep-telemetry-traces-freshness"
+      ],
+      "runbook": "behavior/observability-runbooks.md#platform",
+      "acceptance_ids": [
+        "OBS-03",
+        "OBS-07",
+        "OBS-08"
+      ]
+    },
+    {
+      "component_id": "C-02",
+      "component_key": "foundation",
+      "owner": "foundation",
+      "mode": "artifact_lifecycle",
+      "instrumentation": "Lifecycle job/controller spans, structured validation/recovery events and state metrics; no invented always-running process.",
+      "signal_ids": [
+        "aep_configuration_activation_total",
+        "aep_certificate_expiry_seconds",
+        "sanitized-events",
+        "operation-spans"
+      ],
+      "dashboard_uids": [
+        "aep-platform",
+        "aep-overview"
+      ],
+      "alert_ids": [
+        "aep-platform-symptom",
+        "aep-telemetry-metrics-freshness",
+        "aep-telemetry-logs-freshness",
+        "aep-telemetry-traces-freshness"
+      ],
+      "runbook": "behavior/observability-runbooks.md#platform",
+      "acceptance_ids": [
+        "OBS-03",
+        "OBS-07",
+        "OBS-08"
+      ]
+    },
+    {
+      "component_id": "C-03",
+      "component_key": "cnpg",
+      "owner": "cnpg",
+      "mode": "instrumented",
+      "instrumentation": "Native version-qualified exporters and structured logs own server state; traces observe authorized application clients, not invented internal server spans. One DB driver span and one scrape/log owner; Barman plugin metrics and every Sentinel are separate mappings.",
+      "signal_ids": [
+        "aep_db_replication_lag_seconds",
+        "aep_db_wal_archive_failures_total",
+        "sanitized-events",
+        "operation-spans"
+      ],
+      "dashboard_uids": [
+        "aep-databases",
+        "aep-overview"
+      ],
+      "alert_ids": [
+        "aep-databases-symptom",
+        "aep-telemetry-metrics-freshness",
+        "aep-telemetry-logs-freshness",
+        "aep-telemetry-traces-freshness"
+      ],
+      "runbook": "behavior/observability-runbooks.md#databases",
+      "acceptance_ids": [
+        "OBS-03",
+        "OBS-07",
+        "OBS-08"
+      ]
+    },
+    {
+      "component_id": "C-04",
+      "component_key": "barman",
+      "owner": "barman",
+      "mode": "instrumented",
+      "instrumentation": "Native version-qualified exporters and structured logs own server state; traces observe authorized application clients, not invented internal server spans. One DB driver span and one scrape/log owner; Barman plugin metrics and every Sentinel are separate mappings.",
+      "signal_ids": [
+        "aep_backup_age_seconds",
+        "aep_db_wal_archive_failures_total",
+        "sanitized-events",
+        "operation-spans"
+      ],
+      "dashboard_uids": [
+        "aep-databases",
+        "aep-overview"
+      ],
+      "alert_ids": [
+        "aep-databases-symptom",
+        "aep-telemetry-metrics-freshness",
+        "aep-telemetry-logs-freshness",
+        "aep-telemetry-traces-freshness"
+      ],
+      "runbook": "behavior/observability-runbooks.md#databases",
+      "acceptance_ids": [
+        "OBS-03",
+        "OBS-07",
+        "OBS-08"
+      ]
+    },
+    {
+      "component_id": "C-05",
+      "component_key": "app-db",
+      "owner": "app-db",
+      "mode": "instrumented",
+      "instrumentation": "Native version-qualified exporters and structured logs own server state; traces observe authorized application clients, not invented internal server spans. One DB driver span and one scrape/log owner; Barman plugin metrics and every Sentinel are separate mappings.",
+      "signal_ids": [
+        "aep_db_pool_utilization_ratio",
+        "aep_db_replication_lag_seconds",
+        "aep_db_wal_archive_failures_total",
+        "aep_db_lock_wait_seconds",
+        "sanitized-events",
+        "operation-spans"
+      ],
+      "dashboard_uids": [
+        "aep-databases",
+        "aep-overview"
+      ],
+      "alert_ids": [
+        "aep-databases-symptom",
+        "aep-telemetry-metrics-freshness",
+        "aep-telemetry-logs-freshness",
+        "aep-telemetry-traces-freshness"
+      ],
+      "runbook": "behavior/observability-runbooks.md#databases",
+      "acceptance_ids": [
+        "OBS-03",
+        "OBS-07",
+        "OBS-08"
+      ]
+    },
+    {
+      "component_id": "C-06",
+      "component_key": "pooler",
+      "owner": "pooler",
+      "mode": "instrumented",
+      "instrumentation": "Native version-qualified exporters and structured logs own server state; traces observe authorized application clients, not invented internal server spans. One DB driver span and one scrape/log owner; Barman plugin metrics and every Sentinel are separate mappings.",
+      "signal_ids": [
+        "aep_db_pool_utilization_ratio",
+        "aep_db_request_duration_seconds",
+        "sanitized-events",
+        "operation-spans"
+      ],
+      "dashboard_uids": [
+        "aep-databases",
+        "aep-overview"
+      ],
+      "alert_ids": [
+        "aep-databases-symptom",
+        "aep-telemetry-metrics-freshness",
+        "aep-telemetry-logs-freshness",
+        "aep-telemetry-traces-freshness"
+      ],
+      "runbook": "behavior/observability-runbooks.md#databases",
+      "acceptance_ids": [
+        "OBS-03",
+        "OBS-07",
+        "OBS-08"
+      ]
+    },
+    {
+      "component_id": "C-07",
+      "component_key": "temporal-db",
+      "owner": "temporal-db",
+      "mode": "instrumented",
+      "instrumentation": "Native version-qualified exporters and structured logs own server state; traces observe authorized application clients, not invented internal server spans. One DB driver span and one scrape/log owner; Barman plugin metrics and every Sentinel are separate mappings.",
+      "signal_ids": [
+        "aep_db_pool_utilization_ratio",
+        "aep_db_replication_lag_seconds",
+        "aep_db_wal_archive_failures_total",
+        "aep_backup_age_seconds",
+        "sanitized-events",
+        "operation-spans"
+      ],
+      "dashboard_uids": [
+        "aep-databases",
+        "aep-overview"
+      ],
+      "alert_ids": [
+        "aep-databases-symptom",
+        "aep-telemetry-metrics-freshness",
+        "aep-telemetry-logs-freshness",
+        "aep-telemetry-traces-freshness"
+      ],
+      "runbook": "behavior/observability-runbooks.md#databases",
+      "acceptance_ids": [
+        "OBS-03",
+        "OBS-07",
+        "OBS-08"
+      ]
+    },
+    {
+      "component_id": "C-08",
+      "component_key": "temporal",
+      "owner": "temporal",
+      "mode": "instrumented",
+      "instrumentation": "Owned OpenTelemetry client/server/domain instrumentation or version-qualified native exporters; approved structured logs; exactly one reader/scrape/span owner.",
+      "signal_ids": [
+        "aep_workflow_queue_delay_seconds",
+        "aep_workflow_history_events",
+        "aep_workflow_attempts_total",
+        "sanitized-events",
+        "operation-spans"
+      ],
+      "dashboard_uids": [
+        "aep-workflows",
+        "aep-overview"
+      ],
+      "alert_ids": [
+        "aep-workflows-symptom",
+        "aep-telemetry-metrics-freshness",
+        "aep-telemetry-logs-freshness",
+        "aep-telemetry-traces-freshness"
+      ],
+      "runbook": "behavior/observability-runbooks.md#workflows",
+      "acceptance_ids": [
+        "OBS-03",
+        "OBS-07",
+        "OBS-08",
+        "OBS-09"
+      ]
+    },
+    {
+      "component_id": "C-09",
+      "component_key": "temporal-ui",
+      "owner": "temporal-ui",
+      "mode": "observed_dependency",
+      "instrumentation": "Ingress/client measurements and sanitized proxy logs are baseline; browser spans are optional, separately qualified. No assertion of server/runtime instrumentation where unsupported.",
+      "signal_ids": [
+        "aep_workflow_queue_delay_seconds",
+        "sanitized-events",
+        "operation-spans"
+      ],
+      "dashboard_uids": [
+        "aep-workflows",
+        "aep-overview"
+      ],
+      "alert_ids": [
+        "aep-workflows-symptom",
+        "aep-telemetry-metrics-freshness",
+        "aep-telemetry-logs-freshness",
+        "aep-telemetry-traces-freshness"
+      ],
+      "runbook": "behavior/observability-runbooks.md#workflows",
+      "acceptance_ids": [
+        "OBS-03",
+        "OBS-07",
+        "OBS-08"
+      ]
+    },
+    {
+      "component_id": "C-10",
+      "component_key": "temporal-bootstrap",
+      "owner": "temporal-bootstrap",
+      "mode": "artifact_lifecycle",
+      "instrumentation": "Lifecycle job emits replay-independent bootstrap operation spans/logs and attempt outcomes normalized into the workflows dashboard; no always-running process.",
+      "signal_ids": [
+        "aep_workflow_attempts_total",
+        "sanitized-events",
+        "operation-spans"
+      ],
+      "dashboard_uids": [
+        "aep-workflows",
+        "aep-overview"
+      ],
+      "alert_ids": [
+        "aep-workflows-symptom",
+        "aep-telemetry-metrics-freshness",
+        "aep-telemetry-logs-freshness",
+        "aep-telemetry-traces-freshness"
+      ],
+      "runbook": "behavior/observability-runbooks.md#workflows",
+      "acceptance_ids": [
+        "OBS-03",
+        "OBS-07",
+        "OBS-08"
+      ]
+    },
+    {
+      "component_id": "C-11",
+      "component_key": "redis",
+      "owner": "redis",
+      "mode": "instrumented",
+      "instrumentation": "Native version-qualified exporters and structured logs own server state; traces observe authorized application clients, not invented internal server spans. One DB driver span and one scrape/log owner; Barman plugin metrics and every Sentinel are separate mappings.",
+      "signal_ids": [
+        "aep_cache_requests_total",
+        "aep_cache_lookup_duration_seconds",
+        "aep_redis_memory_utilization_ratio",
+        "aep_redis_replication_lag_seconds",
+        "aep_sentinel_healthy_votes",
+        "sanitized-events",
+        "operation-spans"
+      ],
+      "dashboard_uids": [
+        "aep-cache",
+        "aep-overview"
+      ],
+      "alert_ids": [
+        "aep-cache-symptom",
+        "aep-telemetry-metrics-freshness",
+        "aep-telemetry-logs-freshness",
+        "aep-telemetry-traces-freshness"
+      ],
+      "runbook": "behavior/observability-runbooks.md#cache",
+      "acceptance_ids": [
+        "OBS-03",
+        "OBS-07",
+        "OBS-08"
+      ]
+    },
+    {
+      "component_id": "C-12",
+      "component_key": "web",
+      "owner": "web",
+      "mode": "instrumented",
+      "instrumentation": "Ingress/client measurements and sanitized proxy logs are baseline; browser spans are optional, separately qualified. No assertion of server/runtime instrumentation where unsupported.",
+      "signal_ids": [
+        "aep_http_requests_total",
+        "aep_sse_delivery_lag_seconds",
+        "sanitized-events",
+        "operation-spans"
+      ],
+      "dashboard_uids": [
+        "aep-api",
+        "aep-overview"
+      ],
+      "alert_ids": [
+        "aep-api-symptom",
+        "aep-telemetry-metrics-freshness",
+        "aep-telemetry-logs-freshness",
+        "aep-telemetry-traces-freshness"
+      ],
+      "runbook": "behavior/observability-runbooks.md#api",
+      "acceptance_ids": [
+        "OBS-03",
+        "OBS-07",
+        "OBS-08"
+      ]
+    },
+    {
+      "component_id": "C-13",
+      "component_key": "api",
+      "owner": "api",
+      "mode": "instrumented",
+      "instrumentation": "Owned OpenTelemetry client/server/domain instrumentation or version-qualified native exporters; approved structured logs; exactly one reader/scrape/span owner.",
+      "signal_ids": [
+        "aep_http_request_duration_seconds",
+        "aep_http_requests_total",
+        "aep_sse_connections",
+        "aep_sse_delivery_lag_seconds",
+        "sanitized-events",
+        "operation-spans",
+        "aep_capability_operations_total",
+        "aep_capability_operation_age_seconds",
+        "aep_capability_revocation_cleanup_lag_seconds",
+        "aep_context_preparations_total"
+      ],
+      "dashboard_uids": [
+        "aep-api",
+        "aep-overview",
+        "aep-platform",
+        "aep-agents"
+      ],
+      "alert_ids": [
+        "aep-api-symptom",
+        "aep-telemetry-metrics-freshness",
+        "aep-telemetry-logs-freshness",
+        "aep-telemetry-traces-freshness",
+        "aep-capability-operation-stuck",
+        "aep-capability-revocation-cleanup",
+        "aep-capability-fence-failure"
+      ],
+      "runbook": "behavior/observability-runbooks.md#api",
+      "acceptance_ids": [
+        "OBS-03",
+        "OBS-07",
+        "OBS-08",
+        "CAP-18"
+      ]
+    },
+    {
+      "component_id": "C-14",
+      "component_key": "relay",
+      "owner": "relay",
+      "mode": "instrumented",
+      "instrumentation": "Owned OpenTelemetry client/server/domain instrumentation or version-qualified native exporters; approved structured logs; exactly one reader/scrape/span owner.",
+      "signal_ids": [
+        "aep_outbox_oldest_age_seconds",
+        "aep_workflow_attempts_total",
+        "sanitized-events",
+        "operation-spans"
+      ],
+      "dashboard_uids": [
+        "aep-workflows",
+        "aep-overview"
+      ],
+      "alert_ids": [
+        "aep-workflows-symptom",
+        "aep-telemetry-metrics-freshness",
+        "aep-telemetry-logs-freshness",
+        "aep-telemetry-traces-freshness"
+      ],
+      "runbook": "behavior/observability-runbooks.md#workflows",
+      "acceptance_ids": [
+        "OBS-03",
+        "OBS-07",
+        "OBS-08"
+      ]
+    },
+    {
+      "component_id": "C-15",
+      "component_key": "effects",
+      "owner": "effects",
+      "mode": "instrumented",
+      "instrumentation": "Owned OpenTelemetry client/server/domain instrumentation or version-qualified native exporters; approved structured logs; exactly one reader/scrape/span owner.",
+      "signal_ids": [
+        "aep_integration_request_duration_seconds",
+        "aep_integration_outcomes_total",
+        "aep_notification_oldest_age_seconds",
+        "sanitized-events",
+        "operation-spans",
+        "aep_capability_operations_total",
+        "aep_capability_operation_age_seconds",
+        "aep_capability_revocation_cleanup_lag_seconds"
+      ],
+      "dashboard_uids": [
+        "aep-integrations",
+        "aep-overview",
+        "aep-api",
+        "aep-platform"
+      ],
+      "alert_ids": [
+        "aep-integrations-symptom",
+        "aep-telemetry-metrics-freshness",
+        "aep-telemetry-logs-freshness",
+        "aep-telemetry-traces-freshness",
+        "aep-capability-operation-stuck",
+        "aep-capability-revocation-cleanup",
+        "aep-capability-fence-failure"
+      ],
+      "runbook": "behavior/observability-runbooks.md#integrations",
+      "acceptance_ids": [
+        "OBS-03",
+        "OBS-07",
+        "OBS-08",
+        "CAP-18"
+      ]
+    },
+    {
+      "component_id": "C-16",
+      "component_key": "workers",
+      "owner": "workers",
+      "mode": "instrumented",
+      "instrumentation": "Owned OpenTelemetry client/server/domain instrumentation or version-qualified native exporters; approved structured logs; exactly one reader/scrape/span owner.",
+      "signal_ids": [
+        "aep_workflow_queue_delay_seconds",
+        "aep_outbox_oldest_age_seconds",
+        "aep_workflow_attempts_total",
+        "aep_workflow_history_events",
+        "aep_workflow_gate_age_seconds",
+        "sanitized-events",
+        "operation-spans",
+        "aep_capability_operations_total",
+        "aep_capability_operation_age_seconds",
+        "aep_capability_revocation_cleanup_lag_seconds"
+      ],
+      "dashboard_uids": [
+        "aep-workflows",
+        "aep-overview",
+        "aep-api",
+        "aep-platform"
+      ],
+      "alert_ids": [
+        "aep-workflows-symptom",
+        "aep-telemetry-metrics-freshness",
+        "aep-telemetry-logs-freshness",
+        "aep-telemetry-traces-freshness",
+        "aep-capability-operation-stuck",
+        "aep-capability-revocation-cleanup",
+        "aep-capability-fence-failure"
+      ],
+      "runbook": "behavior/observability-runbooks.md#workflows",
+      "acceptance_ids": [
+        "OBS-03",
+        "OBS-07",
+        "OBS-08",
+        "OBS-09",
+        "CAP-18"
+      ]
+    },
+    {
+      "component_id": "C-17",
+      "component_key": "knowledge",
+      "owner": "knowledge",
+      "mode": "instrumented",
+      "instrumentation": "Owned OpenTelemetry client/server/domain instrumentation or version-qualified native exporters; approved structured logs; exactly one reader/scrape/span owner.",
+      "signal_ids": [
+        "aep_knowledge_stage_duration_seconds",
+        "aep_knowledge_outcomes_total",
+        "aep_knowledge_freshness_lag_seconds",
+        "aep_knowledge_pending_operations",
+        "sanitized-events",
+        "operation-spans"
+      ],
+      "dashboard_uids": [
+        "aep-knowledge",
+        "aep-overview"
+      ],
+      "alert_ids": [
+        "aep-knowledge-symptom",
+        "aep-telemetry-metrics-freshness",
+        "aep-telemetry-logs-freshness",
+        "aep-telemetry-traces-freshness"
+      ],
+      "runbook": "behavior/observability-runbooks.md#knowledge",
+      "acceptance_ids": [
+        "OBS-03",
+        "OBS-07",
+        "OBS-08"
+      ]
+    },
+    {
+      "component_id": "C-18",
+      "component_key": "ingestion",
+      "owner": "ingestion",
+      "mode": "instrumented",
+      "instrumentation": "Owned OpenTelemetry client/server/domain instrumentation or version-qualified native exporters; approved structured logs; exactly one reader/scrape/span owner.",
+      "signal_ids": [
+        "aep_knowledge_stage_duration_seconds",
+        "aep_knowledge_outcomes_total",
+        "aep_knowledge_freshness_lag_seconds",
+        "aep_knowledge_pending_operations",
+        "sanitized-events",
+        "operation-spans"
+      ],
+      "dashboard_uids": [
+        "aep-knowledge",
+        "aep-overview"
+      ],
+      "alert_ids": [
+        "aep-knowledge-symptom",
+        "aep-telemetry-metrics-freshness",
+        "aep-telemetry-logs-freshness",
+        "aep-telemetry-traces-freshness"
+      ],
+      "runbook": "behavior/observability-runbooks.md#knowledge",
+      "acceptance_ids": [
+        "OBS-03",
+        "OBS-07",
+        "OBS-08"
+      ]
+    },
+    {
+      "component_id": "C-19",
+      "component_key": "graph",
+      "owner": "graph",
+      "mode": "instrumented",
+      "instrumentation": "Owned OpenTelemetry client/server/domain instrumentation or version-qualified native exporters; approved structured logs; exactly one reader/scrape/span owner.",
+      "signal_ids": [
+        "aep_knowledge_stage_duration_seconds",
+        "aep_knowledge_outcomes_total",
+        "aep_knowledge_freshness_lag_seconds",
+        "aep_knowledge_pending_operations",
+        "sanitized-events",
+        "operation-spans"
+      ],
+      "dashboard_uids": [
+        "aep-knowledge",
+        "aep-overview"
+      ],
+      "alert_ids": [
+        "aep-knowledge-symptom",
+        "aep-telemetry-metrics-freshness",
+        "aep-telemetry-logs-freshness",
+        "aep-telemetry-traces-freshness"
+      ],
+      "runbook": "behavior/observability-runbooks.md#knowledge",
+      "acceptance_ids": [
+        "OBS-03",
+        "OBS-07",
+        "OBS-08"
+      ]
+    },
+    {
+      "component_id": "C-20",
+      "component_key": "controller",
+      "owner": "controller",
+      "mode": "instrumented",
+      "instrumentation": "Owned OpenTelemetry client/server/domain instrumentation or version-qualified native exporters; approved structured logs; exactly one reader/scrape/span owner. Runtime signals are emitted once by trusted API/compiler or controller/gateway owners, never duplicated from runner claims.",
+      "signal_ids": [
+        "aep_task_startup_seconds",
+        "aep_task_outcomes_total",
+        "aep_model_request_duration_seconds",
+        "aep_model_first_token_seconds",
+        "aep_model_usage_tokens_total",
+        "aep_budget_reserved_microunits",
+        "sanitized-events",
+        "operation-spans",
+        "aep_capability_operations_total",
+        "aep_capability_operation_age_seconds",
+        "aep_capability_revocation_cleanup_lag_seconds",
+        "aep_context_preparations_total",
+        "aep_model_steps_total",
+        "aep_local_execution_outcomes_total",
+        "aep_local_execution_unsettled_seconds",
+        "aep_coordinator_sessions",
+        "aep_workspace_occupancy"
+      ],
+      "dashboard_uids": [
+        "aep-agents",
+        "aep-overview",
+        "aep-api",
+        "aep-platform"
+      ],
+      "alert_ids": [
+        "aep-agents-symptom",
+        "aep-telemetry-metrics-freshness",
+        "aep-telemetry-logs-freshness",
+        "aep-telemetry-traces-freshness",
+        "aep-capability-operation-stuck",
+        "aep-capability-revocation-cleanup",
+        "aep-capability-fence-failure",
+        "aep-runtime-unsettled",
+        "aep-coordinator-sessions-capacity",
+        "aep-workspace-occupancy-capacity"
+      ],
+      "runbook": "behavior/observability-runbooks.md#agents",
+      "acceptance_ids": [
+        "OBS-03",
+        "OBS-07",
+        "OBS-08",
+        "OBS-09",
+        "CAP-18"
+      ]
+    },
+    {
+      "component_id": "C-21",
+      "component_key": "runner",
+      "owner": "runner",
+      "mode": "instrumented",
+      "instrumentation": "Trusted SDK coordinator emits bounded per-task SDK spans through approved telemetry. Session occupancy and lease/capacity signals in this coverage row are controller-emitted observations, not duplicate coordinator emissions; C-20 is the sole authoritative aep_coordinator_sessions emitter. Gateway/compiler and controller remain authoritative for model/tool outcomes. SDK default tracing export is disabled.",
+      "signal_ids": [
+        "aep_task_startup_seconds",
+        "aep_task_outcomes_total",
+        "aep_model_request_duration_seconds",
+        "aep_model_first_token_seconds",
+        "aep_model_usage_tokens_total",
+        "aep_budget_reserved_microunits",
+        "sanitized-events",
+        "operation-spans",
+        "aep_capability_operations_total",
+        "aep_capability_operation_age_seconds",
+        "aep_capability_revocation_cleanup_lag_seconds",
+        "aep_context_preparations_total",
+        "aep_model_steps_total",
+        "aep_local_execution_outcomes_total",
+        "aep_local_execution_unsettled_seconds",
+        "aep_coordinator_sessions"
+      ],
+      "dashboard_uids": [
+        "aep-agents",
+        "aep-overview",
+        "aep-api",
+        "aep-platform"
+      ],
+      "alert_ids": [
+        "aep-agents-symptom",
+        "aep-telemetry-metrics-freshness",
+        "aep-telemetry-logs-freshness",
+        "aep-telemetry-traces-freshness",
+        "aep-capability-operation-stuck",
+        "aep-capability-revocation-cleanup",
+        "aep-capability-fence-failure",
+        "aep-runtime-unsettled",
+        "aep-coordinator-sessions-capacity"
+      ],
+      "runbook": "behavior/observability-runbooks.md#agents",
+      "acceptance_ids": [
+        "OBS-03",
+        "OBS-07",
+        "OBS-08",
+        "OBS-09",
+        "CAP-18"
+      ]
+    },
+    {
+      "component_id": "C-22",
+      "component_key": "github-mcp",
+      "owner": "github-mcp",
+      "mode": "observed_dependency",
+      "instrumentation": "Authorized client interactions and supported scoped status/exporter interfaces; no assumed internal access.",
+      "signal_ids": [
+        "aep_integration_request_duration_seconds",
+        "aep_integration_outcomes_total",
+        "sanitized-events",
+        "operation-spans"
+      ],
+      "dashboard_uids": [
+        "aep-integrations",
+        "aep-overview"
+      ],
+      "alert_ids": [
+        "aep-integrations-symptom",
+        "aep-telemetry-metrics-freshness",
+        "aep-telemetry-logs-freshness",
+        "aep-telemetry-traces-freshness"
+      ],
+      "runbook": "behavior/observability-runbooks.md#integrations",
+      "acceptance_ids": [
+        "OBS-03",
+        "OBS-07",
+        "OBS-08"
+      ]
+    },
+    {
+      "component_id": "C-23",
+      "component_key": "skills",
+      "owner": "skills",
+      "mode": "artifact_lifecycle",
+      "instrumentation": "Lifecycle job/controller spans, structured validation/recovery events and state metrics; no invented always-running process.",
+      "signal_ids": [
+        "aep_artifact_validation_failures_total",
+        "aep_configuration_activation_total",
+        "sanitized-events",
+        "operation-spans"
+      ],
+      "dashboard_uids": [
+        "aep-platform",
+        "aep-overview"
+      ],
+      "alert_ids": [
+        "aep-platform-symptom",
+        "aep-telemetry-metrics-freshness",
+        "aep-telemetry-logs-freshness",
+        "aep-telemetry-traces-freshness"
+      ],
+      "runbook": "behavior/observability-runbooks.md#platform",
+      "acceptance_ids": [
+        "OBS-03",
+        "OBS-07",
+        "OBS-08"
+      ]
+    },
+    {
+      "component_id": "C-24",
+      "component_key": "mcp",
+      "owner": "mcp",
+      "mode": "observed_dependency",
+      "instrumentation": "Authorized client interactions and supported scoped status/exporter interfaces; no assumed internal access. Tavily uses existing integration latency/outcomes, sanitized events/spans and linked budget/effect records for semantic tool/model, route reason, schema drift, source failures and reserved/known/unknown spend; no query/URL/user/brief metric labels.",
+      "signal_ids": [
+        "aep_integration_request_duration_seconds",
+        "aep_integration_outcomes_total",
+        "sanitized-events",
+        "operation-spans",
+        "aep_capability_operations_total",
+        "aep_capability_operation_age_seconds",
+        "aep_capability_revocation_cleanup_lag_seconds"
+      ],
+      "dashboard_uids": [
+        "aep-integrations",
+        "aep-overview",
+        "aep-api",
+        "aep-platform"
+      ],
+      "alert_ids": [
+        "aep-integrations-symptom",
+        "aep-telemetry-metrics-freshness",
+        "aep-telemetry-logs-freshness",
+        "aep-telemetry-traces-freshness",
+        "aep-capability-operation-stuck",
+        "aep-capability-revocation-cleanup",
+        "aep-capability-fence-failure"
+      ],
+      "runbook": "behavior/observability-runbooks.md#integrations",
+      "acceptance_ids": [
+        "OBS-03",
+        "OBS-07",
+        "OBS-08",
+        "CAP-18",
+        "PW-15",
+        "PW-16"
+      ]
+    },
+    {
+      "component_id": "C-25",
+      "component_key": "sites",
+      "owner": "sites",
+      "mode": "instrumented",
+      "instrumentation": "Owned OpenTelemetry client/server/domain instrumentation or version-qualified native exporters; approved structured logs; exactly one reader/scrape/span owner.",
+      "signal_ids": [
+        "aep_site_heartbeat_age_seconds",
+        "aep_integration_request_duration_seconds",
+        "aep_integration_outcomes_total",
+        "sanitized-events",
+        "operation-spans"
+      ],
+      "dashboard_uids": [
+        "aep-integrations",
+        "aep-overview"
+      ],
+      "alert_ids": [
+        "aep-integrations-symptom",
+        "aep-telemetry-metrics-freshness",
+        "aep-telemetry-logs-freshness",
+        "aep-telemetry-traces-freshness"
+      ],
+      "runbook": "behavior/observability-runbooks.md#integrations",
+      "acceptance_ids": [
+        "OBS-03",
+        "OBS-07",
+        "OBS-08"
+      ]
+    },
+    {
+      "component_id": "C-26",
+      "component_key": "observability",
+      "owner": "observability",
+      "mode": "instrumented",
+      "instrumentation": "Owned OpenTelemetry client/server/domain instrumentation or version-qualified native exporters; approved structured logs; exactly one reader/scrape/span owner.",
+      "signal_ids": [
+        "aep_telemetry_export_failures_total",
+        "aep_telemetry_queue_age_seconds",
+        "aep_telemetry_queue_utilization_ratio",
+        "aep_telemetry_dropped_records_total",
+        "aep_telemetry_visibility_lag_seconds",
+        "aep_backend_storage_utilization_ratio",
+        "aep_kafka_consumer_lag_seconds",
+        "sanitized-events",
+        "operation-spans"
+      ],
+      "dashboard_uids": [
+        "aep-telemetry",
+        "aep-overview"
+      ],
+      "alert_ids": [
+        "aep-telemetry-symptom",
+        "aep-telemetry-metrics-freshness",
+        "aep-telemetry-logs-freshness",
+        "aep-telemetry-traces-freshness"
+      ],
+      "runbook": "behavior/observability-runbooks.md#telemetry",
+      "acceptance_ids": [
+        "OBS-03",
+        "OBS-07",
+        "OBS-08"
+      ]
+    },
+    {
+      "component_id": "C-27",
+      "component_key": "lifecycle-jobs",
+      "owner": "lifecycle-jobs",
+      "mode": "artifact_lifecycle",
+      "instrumentation": "Lifecycle job/controller spans, structured validation/recovery events and state metrics; no invented always-running process.",
+      "signal_ids": [
+        "aep_configuration_activation_total",
+        "aep_artifact_validation_failures_total",
+        "sanitized-events",
+        "operation-spans",
+        "aep_capability_operations_total",
+        "aep_capability_operation_age_seconds",
+        "aep_capability_revocation_cleanup_lag_seconds"
+      ],
+      "dashboard_uids": [
+        "aep-platform",
+        "aep-overview",
+        "aep-api"
+      ],
+      "alert_ids": [
+        "aep-platform-symptom",
+        "aep-telemetry-metrics-freshness",
+        "aep-telemetry-logs-freshness",
+        "aep-telemetry-traces-freshness",
+        "aep-capability-operation-stuck",
+        "aep-capability-revocation-cleanup",
+        "aep-capability-fence-failure"
+      ],
+      "runbook": "behavior/observability-runbooks.md#platform",
+      "acceptance_ids": [
+        "OBS-03",
+        "OBS-07",
+        "OBS-08",
+        "CAP-18"
+      ]
+    },
+    {
+      "component_id": "C-28",
+      "component_key": "recovery",
+      "owner": "recovery",
+      "mode": "artifact_lifecycle",
+      "instrumentation": "Lifecycle job/controller spans, structured validation/recovery events and state metrics; no invented always-running process.",
+      "signal_ids": [
+        "aep_restore_trial_success",
+        "aep_restore_trial_age_seconds",
+        "aep_backup_age_seconds",
+        "sanitized-events",
+        "operation-spans"
+      ],
+      "dashboard_uids": [
+        "aep-databases",
+        "aep-overview"
+      ],
+      "alert_ids": [
+        "aep-databases-symptom",
+        "aep-telemetry-metrics-freshness",
+        "aep-telemetry-logs-freshness",
+        "aep-telemetry-traces-freshness"
+      ],
+      "runbook": "behavior/observability-runbooks.md#databases",
+      "acceptance_ids": [
+        "OBS-03",
+        "OBS-07",
+        "OBS-08"
+      ]
+    },
+    {
+      "component_id": "C-29",
+      "component_key": "external",
+      "owner": "external",
+      "mode": "observed_dependency",
+      "instrumentation": "Authorized client interactions and supported scoped status/exporter interfaces; no assumed internal access.",
+      "signal_ids": [
+        "aep_integration_request_duration_seconds",
+        "aep_integration_outcomes_total",
+        "sanitized-events",
+        "operation-spans"
+      ],
+      "dashboard_uids": [
+        "aep-integrations",
+        "aep-overview"
+      ],
+      "alert_ids": [
+        "aep-integrations-symptom",
+        "aep-telemetry-metrics-freshness",
+        "aep-telemetry-logs-freshness",
+        "aep-telemetry-traces-freshness"
+      ],
+      "runbook": "behavior/observability-runbooks.md#integrations",
+      "acceptance_ids": [
+        "OBS-03",
+        "OBS-07",
+        "OBS-08"
+      ]
+    },
+    {
+      "component_id": "C-30",
+      "component_key": "memory",
+      "owner": "memory",
+      "mode": "instrumented",
+      "instrumentation": "Owned OpenTelemetry client/server/domain instrumentation or version-qualified native exporters; approved structured logs; exactly one reader/scrape/span owner.",
+      "signal_ids": [
+        "aep_memory_stage_duration_seconds",
+        "aep_memory_outcomes_total",
+        "aep_memory_freshness_lag_seconds",
+        "aep_memory_pending_operations",
+        "sanitized-events",
+        "operation-spans"
+      ],
+      "dashboard_uids": [
+        "aep-memory",
+        "aep-overview"
+      ],
+      "alert_ids": [
+        "aep-memory-symptom",
+        "aep-telemetry-metrics-freshness",
+        "aep-telemetry-logs-freshness",
+        "aep-telemetry-traces-freshness"
+      ],
+      "runbook": "behavior/observability-runbooks.md#memory",
+      "acceptance_ids": [
+        "OBS-03",
+        "OBS-07",
+        "OBS-08"
+      ]
+    },
+    {
+      "component_id": "C-31",
+      "component_key": "memory-read-mcp",
+      "owner": "memory-read-mcp",
+      "mode": "instrumented",
+      "instrumentation": "Owned OpenTelemetry client/server/domain instrumentation or version-qualified native exporters; approved structured logs; exactly one reader/scrape/span owner.",
+      "signal_ids": [
+        "aep_memory_stage_duration_seconds",
+        "aep_memory_outcomes_total",
+        "aep_memory_freshness_lag_seconds",
+        "aep_memory_pending_operations",
+        "sanitized-events",
+        "operation-spans"
+      ],
+      "dashboard_uids": [
+        "aep-memory",
+        "aep-overview"
+      ],
+      "alert_ids": [
+        "aep-memory-symptom",
+        "aep-telemetry-metrics-freshness",
+        "aep-telemetry-logs-freshness",
+        "aep-telemetry-traces-freshness"
+      ],
+      "runbook": "behavior/observability-runbooks.md#memory",
+      "acceptance_ids": [
+        "OBS-03",
+        "OBS-07",
+        "OBS-08"
+      ]
+    },
+    {
+      "component_id": "C-32",
+      "component_key": "memory-submit-mcp",
+      "owner": "memory-submit-mcp",
+      "mode": "instrumented",
+      "instrumentation": "Owned OpenTelemetry client/server/domain instrumentation or version-qualified native exporters; approved structured logs; exactly one reader/scrape/span owner.",
+      "signal_ids": [
+        "aep_memory_stage_duration_seconds",
+        "aep_memory_outcomes_total",
+        "aep_memory_freshness_lag_seconds",
+        "aep_memory_pending_operations",
+        "sanitized-events",
+        "operation-spans"
+      ],
+      "dashboard_uids": [
+        "aep-memory",
+        "aep-overview"
+      ],
+      "alert_ids": [
+        "aep-memory-symptom",
+        "aep-telemetry-metrics-freshness",
+        "aep-telemetry-logs-freshness",
+        "aep-telemetry-traces-freshness"
+      ],
+      "runbook": "behavior/observability-runbooks.md#memory",
+      "acceptance_ids": [
+        "OBS-03",
+        "OBS-07",
+        "OBS-08"
+      ]
+    },
+    {
+      "component_id": "C-33",
+      "component_key": "sandbox",
+      "owner": "controller",
+      "mode": "instrumented",
+      "instrumentation": "Controller platform observations only; workspace output is untrusted. Separate live/draining/unknown workspace occupancy and containment outcomes from coordinator sessions.",
+      "signal_ids": [
+        "aep_task_startup_seconds",
+        "aep_task_outcomes_total",
+        "sanitized-events",
+        "operation-spans",
+        "aep_capability_operations_total",
+        "aep_capability_operation_age_seconds",
+        "aep_capability_revocation_cleanup_lag_seconds",
+        "aep_local_execution_outcomes_total",
+        "aep_local_execution_unsettled_seconds",
+        "aep_workspace_occupancy"
+      ],
+      "dashboard_uids": [
+        "aep-agents",
+        "aep-overview",
+        "aep-api",
+        "aep-platform"
+      ],
+      "alert_ids": [
+        "aep-agents-symptom",
+        "aep-telemetry-metrics-freshness",
+        "aep-telemetry-logs-freshness",
+        "aep-telemetry-traces-freshness",
+        "aep-capability-operation-stuck",
+        "aep-capability-revocation-cleanup",
+        "aep-capability-fence-failure",
+        "aep-runtime-unsettled",
+        "aep-workspace-occupancy-capacity"
+      ],
+      "runbook": "behavior/observability-runbooks.md#agents",
+      "acceptance_ids": [
+        "OBS-03",
+        "OBS-07",
+        "OBS-08",
+        "OBS-09",
+        "CAP-18"
+      ]
+    }
+  ],
+  "diagnostic_profiles": [
+    {
+      "id": "grafana-read-v1",
+      "route": "grafana_mcp",
+      "allowed_read_tools": [
+        "query_prometheus",
+        "query_loki_logs",
+        "search_tempo_traces",
+        "get_tempo_trace"
+      ],
+      "signals": [
+        "metrics",
+        "logs",
+        "traces"
+      ],
+      "qualification": "not-run"
+    },
+    {
+      "id": "nebius-grafana-read-v1",
+      "route": "grafana_mcp",
+      "allowed_read_tools": [
+        "query_prometheus",
+        "query_loki_logs",
+        "search_tempo_traces",
+        "get_tempo_trace"
+      ],
+      "signals": [
+        "metrics",
+        "logs",
+        "traces"
+      ],
+      "qualification": "not-run",
+      "provider_profile_id": "nebius-managed-v1",
+      "backend_profile_ids": [
+        "nebius-metrics-user-read-v1",
+        "nebius-metrics-provider-read-v1",
+        "nebius-logs-read-v1",
+        "nebius-traces-read-v1"
+      ]
+    }
+  ],
+  "exporter_profiles": [
+    {
+      "id": "metrics-otlp",
+      "signal": "metrics",
+      "protocol": "otlp_http_protobuf",
+      "provider_profile_id": null,
+      "endpoint_template": null,
+      "authorization_scheme": "qualified-binding",
+      "project_header": null,
+      "qualification": "not-run"
+    },
+    {
+      "id": "logs-otlp",
+      "signal": "logs",
+      "protocol": "otlp_http_protobuf",
+      "provider_profile_id": null,
+      "endpoint_template": null,
+      "authorization_scheme": "qualified-binding",
+      "project_header": null,
+      "qualification": "not-run"
+    },
+    {
+      "id": "traces-otlp",
+      "signal": "traces",
+      "protocol": "otlp_http_protobuf",
+      "provider_profile_id": null,
+      "endpoint_template": null,
+      "authorization_scheme": "qualified-binding",
+      "project_header": null,
+      "qualification": "not-run"
+    },
+    {
+      "id": "nebius-metrics-write-v1",
+      "signal": "metrics",
+      "protocol": "prometheus_remote_write",
+      "provider_profile_id": "nebius-managed-v1",
+      "endpoint_template": "https://write.monitoring.{region_id}.nebius.cloud/projects/{project_id}/prometheus/api/v1/write",
+      "authorization_scheme": "bearer",
+      "project_header": null,
+      "qualification": "not-run"
+    },
+    {
+      "id": "nebius-logs-write-v1",
+      "signal": "logs",
+      "protocol": "otlp_grpc",
+      "provider_profile_id": "nebius-managed-v1",
+      "endpoint_template": "https://write.logging.{region_id}.nebius.cloud:443",
+      "authorization_scheme": "raw-static-key",
+      "project_header": "project-id",
+      "qualification": "not-run"
+    },
+    {
+      "id": "nebius-traces-write-v1",
+      "signal": "traces",
+      "protocol": "otlp_grpc",
+      "provider_profile_id": "nebius-managed-v1",
+      "endpoint_template": "https://write.tracing.{region_id}.nebius.cloud:443",
+      "authorization_scheme": "bearer",
+      "project_header": "iam-container",
+      "qualification": "not-run"
+    },
+    {
+      "id": "metrics-otlp-grpc",
+      "signal": "metrics",
+      "protocol": "otlp_grpc",
+      "provider_profile_id": null,
+      "endpoint_template": null,
+      "authorization_scheme": "qualified-binding",
+      "project_header": null,
+      "qualification": "not-run"
+    },
+    {
+      "id": "logs-otlp-grpc",
+      "signal": "logs",
+      "protocol": "otlp_grpc",
+      "provider_profile_id": null,
+      "endpoint_template": null,
+      "authorization_scheme": "qualified-binding",
+      "project_header": null,
+      "qualification": "not-run"
+    },
+    {
+      "id": "traces-otlp-grpc",
+      "signal": "traces",
+      "protocol": "otlp_grpc",
+      "provider_profile_id": null,
+      "endpoint_template": null,
+      "authorization_scheme": "qualified-binding",
+      "project_header": null,
+      "qualification": "not-run"
+    },
+    {
+      "id": "metrics-remote-write",
+      "signal": "metrics",
+      "protocol": "prometheus_remote_write",
+      "provider_profile_id": null,
+      "endpoint_template": null,
+      "authorization_scheme": "qualified-binding",
+      "project_header": null,
+      "qualification": "not-run"
+    }
+  ],
+  "provider_profiles": [
+    {
+      "id": "nebius-managed-v1",
+      "provider": "nebius",
+      "mode": "external",
+      "grafana_hosting": "externally-operated",
+      "initial_history_days": 14,
+      "documented_retention_days": {
+        "metrics": null,
+        "logs": 14,
+        "traces": null
+      },
+      "exporter_profile_ids": [
+        "nebius-metrics-write-v1",
+        "nebius-logs-write-v1",
+        "nebius-traces-write-v1"
+      ],
+      "product_query_profile_ids": [
+        "nebius-metrics-user-read-v1",
+        "nebius-logs-read-v1",
+        "nebius-traces-read-v1"
+      ],
+      "diagnostic_profile_id": "nebius-grafana-read-v1",
+      "required_qualification_gates": [
+        "three-signal-delivery",
+        "read-only-custom-metrics",
+        "project-isolation",
+        "restricted-query-semantics",
+        "query-budget-enforcement",
+        "trace-retention",
+        "grafana-credential-custody",
+        "production-support"
+      ],
+      "acceptance_ids": [
+        "OBS-01",
+        "OBS-02",
+        "OBS-10",
+        "OBS-11",
+        "OBS-12",
+        "OBS-15",
+        "OBS-16"
+      ],
+      "qualification": "not-run",
+      "evidence_rule": "Documentation-backed candidate only. Runtime evidence is held in the release compatibility ledger, not declared by deployment values. Unknown trace retention blocks activation; a concrete fixture retention is synthetic. No editor escalation, tenant-wide fallback or automatic backend fallback. Metric retention is also unqualified: the service limits and monitoring-agent pages describe different dataset/resolution windows. Null is unknown, not zero; qualify the exact selected metrics dataset against initial_history_days."
+    }
+  ]
+}

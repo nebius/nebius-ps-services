@@ -1,0 +1,2090 @@
+{
+  "schema_version": 1,
+  "evidence_boundary": "Synthetic full-catalog metadata and representative resource identities. Fixture builder is not an installer/renderer. No signature, artifact bytes, cluster, qualification, retention or migration is verified.",
+  "cases": [
+    {
+      "name": "external-whole-system",
+      "profile": "external",
+      "patches": [],
+      "expected_shape_valid": true,
+      "expected_codes": []
+    },
+    {
+      "name": "self_hosted-whole-system",
+      "profile": "self_hosted",
+      "patches": [],
+      "expected_shape_valid": true,
+      "expected_codes": []
+    },
+    {
+      "name": "optional-whole-system",
+      "profile": "optional",
+      "patches": [],
+      "expected_shape_valid": true,
+      "expected_codes": []
+    },
+    {
+      "name": "reuse-shared-cnpg",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "plan",
+            "instances",
+            "cnpg",
+            "mode"
+          ],
+          "value": "reuse"
+        },
+        {
+          "op": "replace",
+          "path": [
+            "plan",
+            "instances",
+            "cnpg",
+            "ownership_evidence_ref"
+          ],
+          "value": "synthetic-owner-and-scope"
+        },
+        {
+          "op": "replace",
+          "path": [
+            "selection",
+            "installation",
+            "operators",
+            "cnpg",
+            "mode"
+          ],
+          "value": "reuse"
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": []
+    },
+    {
+      "name": "missing-baseline-unit",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "remove",
+          "path": [
+            "plan",
+            "instances",
+            "app-db"
+          ]
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_UNIT_SELECTION",
+        "DEP_PLAN_MISSING"
+      ]
+    },
+    {
+      "name": "omitted-dependency",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "plan",
+            "instances",
+            "temporal",
+            "needs"
+          ],
+          "value": []
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_PREREQUISITE_MISSING"
+      ]
+    },
+    {
+      "name": "dependency-cycle",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "append",
+          "path": [
+            "plan",
+            "instances",
+            "foundation",
+            "needs"
+          ],
+          "value": "core"
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_PLAN_CYCLE"
+      ]
+    },
+    {
+      "name": "reuse-without-owner",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "plan",
+            "instances",
+            "cnpg",
+            "mode"
+          ],
+          "value": "reuse"
+        },
+        {
+          "op": "replace",
+          "path": [
+            "selection",
+            "installation",
+            "operators",
+            "cnpg",
+            "mode"
+          ],
+          "value": "reuse"
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_REUSE_OWNERSHIP"
+      ]
+    },
+    {
+      "name": "reuse-application",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "plan",
+            "instances",
+            "core",
+            "mode"
+          ],
+          "value": "reuse"
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_REUSE_OWNERSHIP",
+        "DEP_RESOURCE_OWNER"
+      ]
+    },
+    {
+      "name": "wrong-cluster",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "plan",
+            "instances",
+            "cnpg",
+            "cluster_binding"
+          ],
+          "value": "other-cluster"
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_CLUSTER_IDENTITY"
+      ]
+    },
+    {
+      "name": "barman-wrong-namespace",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "plan",
+            "instances",
+            "barman",
+            "namespace"
+          ],
+          "value": "wrong"
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_BARMAN_NAMESPACE",
+        "DEP_OPERATOR_BINDING"
+      ]
+    },
+    {
+      "name": "missing-values-identity",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "plan",
+            "instances",
+            "core",
+            "values_digest"
+          ],
+          "value": null
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_VALUES_IDENTITY"
+      ]
+    },
+    {
+      "name": "missing-postcondition",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "plan",
+            "instances",
+            "temporal",
+            "postcondition_ids"
+          ],
+          "value": [
+            "schema-compatible-server"
+          ]
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_POSTCONDITION_MISSING"
+      ]
+    },
+    {
+      "name": "wrong-artifact-family",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "plan",
+            "instances",
+            "core",
+            "artifact_bindings",
+            "image:aep-frontend"
+          ],
+          "value": "image:aep-backend"
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_EXACT_ARTIFACT_BINDING"
+      ]
+    },
+    {
+      "name": "missing-artifact-map",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "remove",
+          "path": [
+            "plan",
+            "instances",
+            "core",
+            "artifact_bindings",
+            "image:aep-frontend"
+          ]
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_ARTIFACT_BINDING_SET"
+      ]
+    },
+    {
+      "name": "missing-build-closure",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "manifests",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "artifacts",
+            "image:aep-backend",
+            "dependencies"
+          ],
+          "value": []
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_BUILD_CLOSURE"
+      ]
+    },
+    {
+      "name": "missing-manifest",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "plan",
+            "instances",
+            "core",
+            "release_manifest_digest"
+          ],
+          "value": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_MANIFEST_MISSING"
+      ]
+    },
+    {
+      "name": "configuration-drift",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "plan",
+            "configuration_digest"
+          ],
+          "value": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_CONFIGURATION_IDENTITY",
+        "DEP_INSTANCE_CONFIGURATION"
+      ]
+    },
+    {
+      "name": "catalog-drift",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "plan",
+            "deployment_catalog_digest"
+          ],
+          "value": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_RECIPE_IDENTITY"
+      ]
+    },
+    {
+      "name": "external-has-backends",
+      "profile": "self_hosted",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "selection",
+            "observability_mode"
+          ],
+          "value": "external"
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_OBSERVABILITY_SELECTION",
+        "DEP_SELECTION_MISMATCH",
+        "DEP_OPERATOR_SELECTION"
+      ]
+    },
+    {
+      "name": "self-hosted-missing-bundle",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "selection",
+            "observability_mode"
+          ],
+          "value": "self_hosted"
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_OBSERVABILITY_SELECTION",
+        "DEP_SELECTION_MISMATCH",
+        "DEP_OPERATOR_SELECTION"
+      ]
+    },
+    {
+      "name": "unrequested-enabled-feature",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "append",
+          "path": [
+            "plan",
+            "enabled_workload_ids"
+          ],
+          "value": "grafana"
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_SELECTION_MISMATCH",
+        "DEP_OBSERVABILITY_SELECTION",
+        "DEP_UNIT_SELECTION"
+      ]
+    },
+    {
+      "name": "rendered-resource-collision",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "append",
+          "path": [
+            "plan",
+            "rendered_resources"
+          ],
+          "value": {
+            "cluster_binding": "synthetic-cluster",
+            "api_group": "apps",
+            "kind": "Deployment",
+            "namespace": "control",
+            "name": "synthetic-api",
+            "owner_instance_id": "integrations"
+          }
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_RESOURCE_COLLISION",
+        "DEP_RESOURCE_NAMESPACE"
+      ]
+    },
+    {
+      "name": "live-owner-collision",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "append",
+          "path": [
+            "observed_resources"
+          ],
+          "value": {
+            "cluster_binding": "synthetic-cluster",
+            "api_group": "apps",
+            "kind": "Deployment",
+            "namespace": "control",
+            "name": "synthetic-api",
+            "owner_instance_id": "external-owner",
+            "owner_deployment_id": "foreign",
+            "owner_id": "foreign",
+            "owner_release_name": "foreign",
+            "owner_release_namespace": "control",
+            "resource_uid": "synthetic-observed-uid"
+          }
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_EXISTING_OWNER_COLLISION"
+      ]
+    },
+    {
+      "name": "unknown-plan-field",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "plan",
+            "unsafe_override"
+          ],
+          "value": true
+        }
+      ],
+      "expected_shape_valid": false,
+      "expected_codes": []
+    },
+    {
+      "name": "invalid-namespace",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "plan",
+            "instances",
+            "cnpg",
+            "namespace"
+          ],
+          "value": "Bad/Namespace"
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_NAMESPACE",
+        "DEP_BARMAN_NAMESPACE",
+        "DEP_OPERATOR_BINDING"
+      ]
+    },
+    {
+      "name": "supported-upgrade",
+      "profile": "coexist",
+      "patches": [],
+      "expected_shape_valid": true,
+      "expected_codes": []
+    },
+    {
+      "name": "unsupported-upgrade",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "plan",
+            "upgrade_from"
+          ],
+          "value": {
+            "release_manifest_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "data_version": 1,
+            "active_build_manifest_digests": [],
+            "rollback_requested": false,
+            "retained_worker_instances": []
+          }
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_UNSUPPORTED_UPGRADE"
+      ]
+    },
+    {
+      "name": "incompatible-active-build",
+      "profile": "coexist",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "manifests",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "upgrade_edges",
+            0,
+            "compatible_build_manifest_digests"
+          ],
+          "value": []
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_ACTIVE_BUILD_INCOMPATIBLE"
+      ]
+    },
+    {
+      "name": "drain-required",
+      "profile": "coexist",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "manifests",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "upgrade_edges",
+            0,
+            "retained_build_policy"
+          ],
+          "value": "drain"
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_ACTIVE_BUILD_INCOMPATIBLE"
+      ]
+    },
+    {
+      "name": "unsafe-rollback",
+      "profile": "coexist",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "plan",
+            "upgrade_from",
+            "rollback_requested"
+          ],
+          "value": true
+        },
+        {
+          "op": "replace",
+          "path": [
+            "manifests",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "upgrade_edges",
+            0,
+            "rollback_policy"
+          ],
+          "value": "forward_only"
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_ROLLBACK_INELIGIBLE"
+      ]
+    },
+    {
+      "name": "duplicate-upgrade-edge",
+      "profile": "coexist",
+      "patches": [
+        {
+          "op": "append",
+          "path": [
+            "manifests",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "upgrade_edges"
+          ],
+          "value": {
+            "from_release_manifest_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "from_data_version": 1,
+            "to_data_version": 1,
+            "ordered_unit_ids": [
+              "core",
+              "workers"
+            ],
+            "migration_checksums": [],
+            "retained_build_policy": "coexist",
+            "compatible_build_manifest_digests": [
+              "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+            ],
+            "rollback_policy": "binary_only",
+            "qualification_ref": "second-synthetic-ref"
+          }
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_UPGRADE_AMBIGUOUS",
+        "DEP_UNSUPPORTED_UPGRADE"
+      ]
+    },
+    {
+      "name": "missing-migration",
+      "profile": "coexist",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "manifests",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "maximum_supported_data_version"
+          ],
+          "value": 2
+        },
+        {
+          "op": "replace",
+          "path": [
+            "manifests",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "upgrade_edges",
+            0,
+            "to_data_version"
+          ],
+          "value": 2
+        },
+        {
+          "op": "replace",
+          "path": [
+            "manifests",
+            "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "maximum_supported_data_version"
+          ],
+          "value": 2
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_MIGRATION_REQUIRED"
+      ]
+    },
+    {
+      "name": "temporal-upgrade-order",
+      "profile": "coexist",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "manifests",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "upgrade_edges",
+            0,
+            "ordered_unit_ids"
+          ],
+          "value": [
+            "temporal",
+            "temporal-schema"
+          ]
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_UPGRADE_ORDER"
+      ]
+    },
+    {
+      "name": "retained-worker-missing",
+      "profile": "coexist",
+      "patches": [
+        {
+          "op": "remove",
+          "path": [
+            "plan",
+            "instances",
+            "workers-old"
+          ]
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_PLAN_MISSING",
+        "DEP_RETAINED_WORKER_MISSING",
+        "DEP_RETAINED_IDENTITY",
+        "DEP_RETAINED_INVENTORY"
+      ]
+    },
+    {
+      "name": "operator-config-mismatch",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "selection",
+            "installation",
+            "operators",
+            "cnpg",
+            "mode"
+          ],
+          "value": "reuse"
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_OPERATOR_BINDING"
+      ]
+    },
+    {
+      "name": "operator-watch-gap",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "selection",
+            "installation",
+            "operators",
+            "cnpg",
+            "watch_namespace_refs"
+          ],
+          "value": [
+            "data"
+          ]
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_OPERATOR_WATCH_SCOPE"
+      ]
+    },
+    {
+      "name": "optional-setting-disconnected",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "append",
+          "path": [
+            "selection",
+            "installation",
+            "enabled_optional_workload_ids"
+          ],
+          "value": "grafana-mcp"
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_SELECTION_MISMATCH"
+      ]
+    },
+    {
+      "name": "retained-worker-values-drift",
+      "profile": "coexist",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "plan",
+            "instances",
+            "workers-old",
+            "values_digest"
+          ],
+          "value": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_RETAINED_IDENTITY"
+      ]
+    },
+    {
+      "name": "retained-worker-namespace-drift",
+      "profile": "coexist",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "plan",
+            "instances",
+            "workers-old",
+            "namespace"
+          ],
+          "value": "different"
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_RETAINED_IDENTITY",
+        "DEP_NAMESPACE_BINDING"
+      ]
+    },
+    {
+      "name": "retained-worker-config-drift",
+      "profile": "coexist",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "plan",
+            "instances",
+            "workers-old",
+            "configuration_digest"
+          ],
+          "value": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_RETAINED_IDENTITY"
+      ]
+    },
+    {
+      "name": "site-undeclared-cluster",
+      "profile": "optional",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "plan",
+            "instances",
+            "site-connector",
+            "cluster_binding"
+          ],
+          "value": "undeclared"
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_SITE_BINDING"
+      ]
+    },
+    {
+      "name": "configured-site-missing",
+      "profile": "optional",
+      "patches": [
+        {
+          "op": "append",
+          "path": [
+            "selection",
+            "installation",
+            "kubernetes_sites"
+          ],
+          "value": {
+            "site_binding_id": "second",
+            "cluster_binding": "second-cluster",
+            "namespace": "site",
+            "release_name": "second-site"
+          }
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_SITE_BINDING"
+      ]
+    },
+    {
+      "name": "qualified-remote-site",
+      "profile": "optional",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "plan",
+            "instances",
+            "site-connector",
+            "cluster_binding"
+          ],
+          "value": "declared-remote"
+        },
+        {
+          "op": "replace",
+          "path": [
+            "selection",
+            "installation",
+            "kubernetes_sites",
+            0,
+            "cluster_binding"
+          ],
+          "value": "declared-remote"
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": []
+    },
+    {
+      "name": "same-local-id-foreign-owner",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "append",
+          "path": [
+            "observed_resources"
+          ],
+          "value": {
+            "cluster_binding": "synthetic-cluster",
+            "api_group": "apps",
+            "kind": "Deployment",
+            "namespace": "control",
+            "name": "synthetic-api",
+            "owner_instance_id": "core",
+            "owner_deployment_id": "another-deployment",
+            "owner_id": "synthetic-owner",
+            "owner_release_name": "synthetic-core",
+            "owner_release_namespace": "control",
+            "resource_uid": "synthetic-object-uid"
+          }
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_EXISTING_OWNER_COLLISION"
+      ]
+    },
+    {
+      "name": "same-owner-object",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "append",
+          "path": [
+            "observed_resources"
+          ],
+          "value": {
+            "cluster_binding": "synthetic-cluster",
+            "api_group": "apps",
+            "kind": "Deployment",
+            "namespace": "control",
+            "name": "synthetic-api",
+            "owner_instance_id": "core",
+            "owner_deployment_id": "synthetic",
+            "owner_id": "synthetic-owner",
+            "owner_release_name": "synthetic-core",
+            "owner_release_namespace": "control",
+            "resource_uid": "synthetic-object-uid"
+          }
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": []
+    },
+    {
+      "name": "active-and-rollback-data-conflict",
+      "profile": "coexist",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "manifests",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "minimum_supported_data_version"
+          ],
+          "value": 2
+        },
+        {
+          "op": "replace",
+          "path": [
+            "manifests",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "maximum_supported_data_version"
+          ],
+          "value": 2
+        },
+        {
+          "op": "replace",
+          "path": [
+            "manifests",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "upgrade_edges",
+            0,
+            "to_data_version"
+          ],
+          "value": 2
+        },
+        {
+          "op": "replace",
+          "path": [
+            "manifests",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "upgrade_edges",
+            0,
+            "ordered_unit_ids"
+          ],
+          "value": [
+            "application-schema",
+            "knowledge-schema",
+            "memory-schema",
+            "core",
+            "workers"
+          ]
+        },
+        {
+          "op": "replace",
+          "path": [
+            "manifests",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "upgrade_edges",
+            0,
+            "migration_checksums"
+          ],
+          "value": [
+            "1111111111111111111111111111111111111111111111111111111111111111"
+          ]
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_ACTIVE_BUILD_DATA",
+        "DEP_ROLLBACK_DATA"
+      ]
+    },
+    {
+      "name": "compatible-data-transition",
+      "profile": "coexist",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "manifests",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "minimum_supported_data_version"
+          ],
+          "value": 2
+        },
+        {
+          "op": "replace",
+          "path": [
+            "manifests",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "maximum_supported_data_version"
+          ],
+          "value": 2
+        },
+        {
+          "op": "replace",
+          "path": [
+            "manifests",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "upgrade_edges",
+            0,
+            "to_data_version"
+          ],
+          "value": 2
+        },
+        {
+          "op": "replace",
+          "path": [
+            "manifests",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "upgrade_edges",
+            0,
+            "ordered_unit_ids"
+          ],
+          "value": [
+            "application-schema",
+            "knowledge-schema",
+            "memory-schema",
+            "core",
+            "workers"
+          ]
+        },
+        {
+          "op": "replace",
+          "path": [
+            "manifests",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "upgrade_edges",
+            0,
+            "migration_checksums"
+          ],
+          "value": [
+            "1111111111111111111111111111111111111111111111111111111111111111"
+          ]
+        },
+        {
+          "op": "replace",
+          "path": [
+            "manifests",
+            "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "maximum_supported_data_version"
+          ],
+          "value": 2
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": []
+    },
+    {
+      "name": "extra-retained-worker",
+      "profile": "coexist",
+      "patches": [
+        {
+          "op": "append",
+          "path": [
+            "plan",
+            "instances"
+          ],
+          "value": {
+            "instance_id": "workers-extra",
+            "unit_id": "workers",
+            "mode": "install",
+            "cluster_binding": "synthetic-cluster",
+            "namespace": "control",
+            "release_name": "synthetic-extra",
+            "owner_id": "synthetic-owner",
+            "ownership_evidence_ref": null,
+            "site_binding_id": null,
+            "configuration_digest": "9999999999999999999999999999999999999999999999999999999999999999",
+            "build_id": "unobserved-build",
+            "release_manifest_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "artifact_bindings": {
+              "chart:aep-workers": "chart:aep-workers",
+              "codec:aep-payload-codec": "codec:aep-payload-codec",
+              "image:aep-backend": "image:aep-backend"
+            },
+            "values_digest": "8888888888888888888888888888888888888888888888888888888888888888",
+            "needs": [
+              "configuration-import"
+            ],
+            "postcondition_ids": [
+              "all-required-queues-polling",
+              "build-routing-qualified",
+              "runtime-controller-ready"
+            ]
+          }
+        },
+        {
+          "op": "append",
+          "path": [
+            "plan",
+            "instances",
+            "runtime-content",
+            "needs"
+          ],
+          "value": "workers-extra"
+        },
+        {
+          "op": "append",
+          "path": [
+            "plan",
+            "instances",
+            "verification",
+            "needs"
+          ],
+          "value": "workers-extra"
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_RETAINED_INVENTORY"
+      ]
+    },
+    {
+      "name": "same-owner-non-helm-resource",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "append",
+          "path": [
+            "plan",
+            "rendered_resources"
+          ],
+          "value": {
+            "cluster_binding": "synthetic-cluster",
+            "api_group": "",
+            "kind": "Secret",
+            "namespace": "data",
+            "name": "synthetic-credential",
+            "owner_instance_id": "credentials"
+          }
+        },
+        {
+          "op": "append",
+          "path": [
+            "observed_resources"
+          ],
+          "value": {
+            "cluster_binding": "synthetic-cluster",
+            "api_group": "",
+            "kind": "Secret",
+            "namespace": "data",
+            "name": "synthetic-credential",
+            "owner_instance_id": "credentials",
+            "owner_deployment_id": "synthetic",
+            "owner_id": "synthetic-owner",
+            "owner_release_name": "",
+            "owner_release_namespace": "",
+            "resource_uid": "synthetic-secret-uid"
+          }
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": []
+    },
+    {
+      "name": "two-family-versions-explicit-binding",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "append",
+          "path": [
+            "manifests",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "artifacts"
+          ],
+          "value": {
+            "name": "aep-frontend",
+            "version": "1.0.1",
+            "digest": "2222222222222222222222222222222222222222222222222222222222222222",
+            "kind": "image",
+            "source_commit": "0123456789abcdef0123456789abcdef01234567",
+            "license_manifest_digest": "de34d7c2c6755757ac79d04b1b7aad4b52553cd18c22e7644513cc23f8191b92",
+            "artifact_id": "image:aep-frontend-second",
+            "catalog_id": "image:aep-frontend",
+            "origin": "first_party",
+            "transport": "oci",
+            "repository": "registry.example.invalid/synthetic/aep-frontend",
+            "digest_kind": "oci_manifest",
+            "platforms": [
+              "linux/amd64"
+            ],
+            "dependencies": [],
+            "evidence": [
+              {
+                "kind": "signature",
+                "url": "https://evidence.example.invalid/1.0.0/aep-foundation/signature.json",
+                "digest": "8b632fdee14879865df1a22867b9de71ed2a4172a581e9d211c06c89a2863ec7",
+                "subject_digest": "2222222222222222222222222222222222222222222222222222222222222222",
+                "issuer": "release"
+              },
+              {
+                "kind": "sbom",
+                "url": "https://evidence.example.invalid/1.0.0/aep-foundation/sbom.json",
+                "digest": "2dee69059b9a1a341a6f29b9fe00b65836344866c96b99a4d89870555e99cc4d",
+                "subject_digest": "2222222222222222222222222222222222222222222222222222222222222222",
+                "issuer": "release"
+              },
+              {
+                "kind": "provenance",
+                "url": "https://evidence.example.invalid/1.0.0/aep-foundation/provenance.json",
+                "digest": "24f60941912338a2e79ff5790ef33ee559f50223208f9d15efbdec679151f975",
+                "subject_digest": "2222222222222222222222222222222222222222222222222222222222222222",
+                "issuer": "release"
+              },
+              {
+                "kind": "license",
+                "url": "https://evidence.example.invalid/1.0.0/aep-foundation/license.json",
+                "digest": "de34d7c2c6755757ac79d04b1b7aad4b52553cd18c22e7644513cc23f8191b92",
+                "subject_digest": "2222222222222222222222222222222222222222222222222222222222222222",
+                "issuer": "release"
+              },
+              {
+                "kind": "vulnerability",
+                "url": "https://evidence.example.invalid/1.0.0/aep-foundation/vulnerability.json",
+                "digest": "418f4f51d86fa4e4ea821e489f0918fdf6b5de4ee3b253efc9bce06ed34d8ec1",
+                "subject_digest": "2222222222222222222222222222222222222222222222222222222222222222",
+                "issuer": "release"
+              },
+              {
+                "kind": "qualification",
+                "url": "https://evidence.example.invalid/1.0.0/aep-foundation/qualification.json",
+                "digest": "015d1e3f6dfe859b2cdc4978351b74d64c5fdc8f242c83fb49c600e32490367c",
+                "subject_digest": "2222222222222222222222222222222222222222222222222222222222222222",
+                "issuer": "release"
+              }
+            ]
+          }
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": []
+    },
+    {
+      "name": "second-family-version-selected",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "append",
+          "path": [
+            "manifests",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "artifacts"
+          ],
+          "value": {
+            "name": "aep-frontend",
+            "version": "1.0.1",
+            "digest": "2222222222222222222222222222222222222222222222222222222222222222",
+            "kind": "image",
+            "source_commit": "0123456789abcdef0123456789abcdef01234567",
+            "license_manifest_digest": "de34d7c2c6755757ac79d04b1b7aad4b52553cd18c22e7644513cc23f8191b92",
+            "artifact_id": "image:aep-frontend-second",
+            "catalog_id": "image:aep-frontend",
+            "origin": "first_party",
+            "transport": "oci",
+            "repository": "registry.example.invalid/synthetic/aep-frontend",
+            "digest_kind": "oci_manifest",
+            "platforms": [
+              "linux/amd64"
+            ],
+            "dependencies": [],
+            "evidence": [
+              {
+                "kind": "signature",
+                "url": "https://evidence.example.invalid/1.0.0/aep-foundation/signature.json",
+                "digest": "8b632fdee14879865df1a22867b9de71ed2a4172a581e9d211c06c89a2863ec7",
+                "subject_digest": "2222222222222222222222222222222222222222222222222222222222222222",
+                "issuer": "release"
+              },
+              {
+                "kind": "sbom",
+                "url": "https://evidence.example.invalid/1.0.0/aep-foundation/sbom.json",
+                "digest": "2dee69059b9a1a341a6f29b9fe00b65836344866c96b99a4d89870555e99cc4d",
+                "subject_digest": "2222222222222222222222222222222222222222222222222222222222222222",
+                "issuer": "release"
+              },
+              {
+                "kind": "provenance",
+                "url": "https://evidence.example.invalid/1.0.0/aep-foundation/provenance.json",
+                "digest": "24f60941912338a2e79ff5790ef33ee559f50223208f9d15efbdec679151f975",
+                "subject_digest": "2222222222222222222222222222222222222222222222222222222222222222",
+                "issuer": "release"
+              },
+              {
+                "kind": "license",
+                "url": "https://evidence.example.invalid/1.0.0/aep-foundation/license.json",
+                "digest": "de34d7c2c6755757ac79d04b1b7aad4b52553cd18c22e7644513cc23f8191b92",
+                "subject_digest": "2222222222222222222222222222222222222222222222222222222222222222",
+                "issuer": "release"
+              },
+              {
+                "kind": "vulnerability",
+                "url": "https://evidence.example.invalid/1.0.0/aep-foundation/vulnerability.json",
+                "digest": "418f4f51d86fa4e4ea821e489f0918fdf6b5de4ee3b253efc9bce06ed34d8ec1",
+                "subject_digest": "2222222222222222222222222222222222222222222222222222222222222222",
+                "issuer": "release"
+              },
+              {
+                "kind": "qualification",
+                "url": "https://evidence.example.invalid/1.0.0/aep-foundation/qualification.json",
+                "digest": "015d1e3f6dfe859b2cdc4978351b74d64c5fdc8f242c83fb49c600e32490367c",
+                "subject_digest": "2222222222222222222222222222222222222222222222222222222222222222",
+                "issuer": "release"
+              }
+            ]
+          }
+        },
+        {
+          "op": "replace",
+          "path": [
+            "plan",
+            "instances",
+            "core",
+            "artifact_bindings",
+            "image:aep-frontend"
+          ],
+          "value": "image:aep-frontend-second"
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": []
+    },
+    {
+      "name": "operator-missing-pull-bootstrap",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "plan",
+            "instances",
+            "cnpg",
+            "needs"
+          ],
+          "value": [
+            "foundation"
+          ]
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_PREREQUISITE_MISSING"
+      ]
+    },
+    {
+      "name": "export-queue-postconditions-omitted",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "plan",
+            "instances",
+            "otel-export",
+            "postcondition_ids"
+          ],
+          "value": [
+            "collector-local-ready",
+            "bounded-queue-policy",
+            "remote-outage-degraded"
+          ]
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_POSTCONDITION_MISSING"
+      ]
+    },
+    {
+      "name": "coordinator-cannot-use-project-execution-namespace",
+      "profile": "external",
+      "patches": [
+        {
+          "path": [
+            "plan",
+            "instances",
+            "workers",
+            "namespace"
+          ],
+          "op": "replace",
+          "value": "aep-project-other"
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_NAMESPACE_BINDING"
+      ]
+    },
+    {
+      "name": "workspace-registration-cannot-use-data",
+      "profile": "external",
+      "patches": [
+        {
+          "path": [
+            "plan",
+            "instances",
+            "runtime-content",
+            "namespace"
+          ],
+          "op": "replace",
+          "value": "data"
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_NAMESPACE_BINDING"
+      ]
+    },
+    {
+      "name": "namespace-trust-zones-cannot-merge",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "selection",
+            "namespace_bindings",
+            "integrations"
+          ],
+          "value": "control"
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_NAMESPACE_BINDING",
+        "DEP_NAMESPACE_ISOLATION"
+      ]
+    },
+    {
+      "name": "explicit-custom-control-namespace",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "selection",
+            "namespace_bindings",
+            "control"
+          ],
+          "value": "custom-control"
+        },
+        {
+          "op": "replace",
+          "path": [
+            "plan",
+            "instances",
+            "bootstrap-pull-credentials",
+            "namespace"
+          ],
+          "value": "custom-control"
+        },
+        {
+          "op": "replace",
+          "path": [
+            "plan",
+            "instances",
+            "foundation",
+            "namespace"
+          ],
+          "value": "custom-control"
+        },
+        {
+          "op": "replace",
+          "path": [
+            "plan",
+            "instances",
+            "credentials",
+            "namespace"
+          ],
+          "value": "custom-control"
+        },
+        {
+          "op": "replace",
+          "path": [
+            "plan",
+            "instances",
+            "core",
+            "namespace"
+          ],
+          "value": "custom-control"
+        },
+        {
+          "op": "replace",
+          "path": [
+            "plan",
+            "instances",
+            "configuration-import",
+            "namespace"
+          ],
+          "value": "custom-control"
+        },
+        {
+          "op": "replace",
+          "path": [
+            "plan",
+            "instances",
+            "workers",
+            "namespace"
+          ],
+          "value": "custom-control"
+        },
+        {
+          "op": "replace",
+          "path": [
+            "plan",
+            "instances",
+            "verification",
+            "namespace"
+          ],
+          "value": "custom-control"
+        },
+        {
+          "op": "replace",
+          "path": [
+            "plan",
+            "instances",
+            "activation",
+            "namespace"
+          ],
+          "value": "custom-control"
+        },
+        {
+          "op": "replace",
+          "path": [
+            "plan",
+            "rendered_resources",
+            0,
+            "namespace"
+          ],
+          "value": "custom-control"
+        },
+        {
+          "op": "replace",
+          "path": [
+            "plan",
+            "instances",
+            "runtime-content",
+            "namespace"
+          ],
+          "value": "custom-control"
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": []
+    },
+    {
+      "name": "core-foreign-namespace",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "append",
+          "path": [
+            "plan",
+            "rendered_resources"
+          ],
+          "value": {
+            "cluster_binding": "synthetic-cluster",
+            "api_group": "apps",
+            "kind": "Deployment",
+            "namespace": "foreign-customer",
+            "name": "synthetic-scope-check",
+            "owner_instance_id": "core"
+          }
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_RESOURCE_NAMESPACE"
+      ]
+    },
+    {
+      "name": "worker-foreign-namespace",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "append",
+          "path": [
+            "plan",
+            "rendered_resources"
+          ],
+          "value": {
+            "cluster_binding": "synthetic-cluster",
+            "api_group": "apps",
+            "kind": "Deployment",
+            "namespace": "agents",
+            "name": "synthetic-scope-check",
+            "owner_instance_id": "workers"
+          }
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_RESOURCE_NAMESPACE"
+      ]
+    },
+    {
+      "name": "foundation-data-namespace",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "append",
+          "path": [
+            "plan",
+            "rendered_resources"
+          ],
+          "value": {
+            "cluster_binding": "synthetic-cluster",
+            "api_group": "",
+            "kind": "ResourceQuota",
+            "namespace": "data",
+            "name": "synthetic-scope-check",
+            "owner_instance_id": "foundation"
+          }
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": []
+    },
+    {
+      "name": "foundation-foreign-namespace",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "append",
+          "path": [
+            "plan",
+            "rendered_resources"
+          ],
+          "value": {
+            "cluster_binding": "synthetic-cluster",
+            "api_group": "",
+            "kind": "ResourceQuota",
+            "namespace": "foreign-customer",
+            "name": "synthetic-scope-check",
+            "owner_instance_id": "foundation"
+          }
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_RESOURCE_NAMESPACE"
+      ]
+    },
+    {
+      "name": "bootstrap-operator-namespace",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "append",
+          "path": [
+            "plan",
+            "rendered_resources"
+          ],
+          "value": {
+            "cluster_binding": "synthetic-cluster",
+            "api_group": "",
+            "kind": "Secret",
+            "namespace": "cnpg-operator",
+            "name": "synthetic-scope-check",
+            "owner_instance_id": "bootstrap-pull-credentials"
+          }
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": []
+    },
+    {
+      "name": "bootstrap-application-namespace-denied",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "append",
+          "path": [
+            "plan",
+            "rendered_resources"
+          ],
+          "value": {
+            "cluster_binding": "synthetic-cluster",
+            "api_group": "",
+            "kind": "Secret",
+            "namespace": "data",
+            "name": "synthetic-scope-check",
+            "owner_instance_id": "bootstrap-pull-credentials"
+          }
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_RESOURCE_NAMESPACE"
+      ]
+    },
+    {
+      "name": "operator-own-namespace",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "append",
+          "path": [
+            "plan",
+            "rendered_resources"
+          ],
+          "value": {
+            "cluster_binding": "synthetic-cluster",
+            "api_group": "",
+            "kind": "ConfigMap",
+            "namespace": "cnpg-operator",
+            "name": "synthetic-scope-check",
+            "owner_instance_id": "cnpg"
+          }
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": []
+    },
+    {
+      "name": "operator-watch-namespace-upper-bound",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "append",
+          "path": [
+            "plan",
+            "rendered_resources"
+          ],
+          "value": {
+            "cluster_binding": "synthetic-cluster",
+            "api_group": "",
+            "kind": "ConfigMap",
+            "namespace": "data",
+            "name": "synthetic-scope-check",
+            "owner_instance_id": "cnpg"
+          }
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": []
+    },
+    {
+      "name": "site-own-namespace",
+      "profile": "optional",
+      "patches": [
+        {
+          "op": "append",
+          "path": [
+            "plan",
+            "rendered_resources"
+          ],
+          "value": {
+            "cluster_binding": "synthetic-cluster",
+            "api_group": "apps",
+            "kind": "Deployment",
+            "namespace": "site",
+            "name": "synthetic-scope-check",
+            "owner_instance_id": "site-connector"
+          }
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": []
+    },
+    {
+      "name": "site-foreign-namespace",
+      "profile": "optional",
+      "patches": [
+        {
+          "op": "append",
+          "path": [
+            "plan",
+            "rendered_resources"
+          ],
+          "value": {
+            "cluster_binding": "synthetic-cluster",
+            "api_group": "apps",
+            "kind": "Deployment",
+            "namespace": "foreign-customer",
+            "name": "synthetic-scope-check",
+            "owner_instance_id": "site-connector"
+          }
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_RESOURCE_NAMESPACE"
+      ]
+    },
+    {
+      "name": "cluster-scope-awaits-discovery",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "append",
+          "path": [
+            "plan",
+            "rendered_resources"
+          ],
+          "value": {
+            "cluster_binding": "synthetic-cluster",
+            "api_group": "apiextensions.k8s.io",
+            "kind": "CustomResourceDefinition",
+            "namespace": "",
+            "name": "synthetic-scope-check",
+            "owner_instance_id": "cnpg"
+          }
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": []
+    },
+    {
+      "name": "operator-unknown-watch-ref",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "append",
+          "path": [
+            "selection",
+            "installation",
+            "operators",
+            "cnpg",
+            "watch_namespace_refs"
+          ],
+          "value": "foreign"
+        },
+        {
+          "op": "append",
+          "path": [
+            "plan",
+            "rendered_resources"
+          ],
+          "value": {
+            "cluster_binding": "synthetic-cluster",
+            "api_group": "",
+            "kind": "ConfigMap",
+            "namespace": "data",
+            "name": "synthetic-scope-check",
+            "owner_instance_id": "cnpg"
+          }
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_OPERATOR_WATCH_SCOPE"
+      ]
+    },
+    {
+      "name": "operator-unknown-watch-without-rendered-objects",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "append",
+          "path": [
+            "selection",
+            "installation",
+            "operators",
+            "cnpg",
+            "watch_namespace_refs"
+          ],
+          "value": "foreign"
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_OPERATOR_WATCH_SCOPE"
+      ]
+    },
+    {
+      "name": "reused-operator-unknown-watch-ref",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "plan",
+            "instances",
+            "cnpg",
+            "mode"
+          ],
+          "value": "reuse"
+        },
+        {
+          "op": "replace",
+          "path": [
+            "plan",
+            "instances",
+            "cnpg",
+            "ownership_evidence_ref"
+          ],
+          "value": "synthetic-owner-and-scope"
+        },
+        {
+          "op": "replace",
+          "path": [
+            "selection",
+            "installation",
+            "operators",
+            "cnpg",
+            "mode"
+          ],
+          "value": "reuse"
+        },
+        {
+          "op": "append",
+          "path": [
+            "selection",
+            "installation",
+            "operators",
+            "cnpg",
+            "watch_namespace_refs"
+          ],
+          "value": "foreign"
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_OPERATOR_WATCH_SCOPE"
+      ]
+    }
+  ],
+  "catalog_cases": [
+    {
+      "name": "sandbox-cannot-be-a-worker-release-member",
+      "patches": [
+        {
+          "path": [
+            "catalog",
+            "units",
+            "workers",
+            "workload_ids"
+          ],
+          "op": "append",
+          "value": "sandbox"
+        }
+      ],
+      "expected_codes": [
+        "DEP_RUNTIME_OWNER"
+      ]
+    },
+    {
+      "name": "coordinator-cannot-use-agents-role",
+      "patches": [
+        {
+          "path": [
+            "catalog",
+            "units",
+            "workers",
+            "namespace_role"
+          ],
+          "op": "replace",
+          "value": "agents"
+        }
+      ],
+      "expected_codes": [
+        "DEP_RUNTIME_NAMESPACE_ROLE"
+      ]
+    },
+    {
+      "name": "knowledge-facade-owner-missing",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "catalog",
+            "units",
+            "core",
+            "workload_ids"
+          ],
+          "value": [
+            "frontend",
+            "api",
+            "slack",
+            "relay",
+            "knowledge",
+            "controller",
+            "model-gateway",
+            "memory",
+            "memory-read-mcp",
+            "memory-submit-mcp"
+          ]
+        }
+      ],
+      "expected_codes": [
+        "DEP_KNOWLEDGE_READER_OWNER",
+        "DEP_WORKLOAD_COVERAGE"
+      ]
+    }
+  ]
+}

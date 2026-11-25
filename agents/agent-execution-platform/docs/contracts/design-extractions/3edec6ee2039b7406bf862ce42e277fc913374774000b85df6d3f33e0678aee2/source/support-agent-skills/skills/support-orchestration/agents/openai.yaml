@@ -1,0 +1,5 @@
+interface:
+  display_name: "Support Orchestration"
+  short_description: "Delegate bounded questions and reconcile results"
+policy:
+  allow_implicit_invocation: true

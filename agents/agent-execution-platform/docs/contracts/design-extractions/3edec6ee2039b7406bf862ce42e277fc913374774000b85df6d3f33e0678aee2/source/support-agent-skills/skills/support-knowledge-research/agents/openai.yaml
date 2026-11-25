@@ -1,0 +1,5 @@
+interface:
+  display_name: "Support Knowledge Research"
+  short_description: "Resolve support questions with cited sources"
+policy:
+  allow_implicit_invocation: true

@@ -142,6 +142,37 @@ class EvalTests(unittest.TestCase):
         self.assertFalse(runner.observed_loading(trace, "align-skill", skill_text))
         self.assertFalse(runner.observed_loading([{"item": trace[0]}], "align-skill"))
 
+    def test_claude_bash_loading_requires_correlated_visible_skill_body(self):
+        body = "---\nname: align-skill\n---\n# Alignment\nRead and apply the full contract.\n"
+        for command in ("cat /x/align-skill/SKILL.md", "bash -lc \"sed -n '1,90p' /x/align-skill/SKILL.md\""):
+            for output in (body, [{"type": "text", "text": body}]):
+                use = {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "bash-read", "name": "Bash", "input": {"command": command}}]}}
+                result = {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "bash-read", "content": output}]}}
+                with self.subTest(command=command, output_type=type(output).__name__):
+                    self.assertTrue(runner.observed_loading([use, result], "align-skill", body))
+
+    def test_claude_bash_loading_rejects_unproven_reads(self):
+        body = "---\nname: align-skill\n---\n# Alignment\nRead and apply the full contract.\n"
+        cases = [
+            ("cat /x/align-skill/SKILL.md", body, "other-id", False),
+            ("cat /x/align-skill/SKILL.md", body, "bash-read", True),
+            ("cat /x/other/SKILL.md", body, "bash-read", False),
+            ("cat /x/align-skill/SKILL.md", "wrong body", "bash-read", False),
+            ("cat /x/align-skill/SKILL.md >/dev/null", body, "bash-read", False),
+            ("head -n 3 /x/align-skill/SKILL.md", "---\nname: align-skill\n---\n", "bash-read", False),
+            ("echo /x/align-skill/SKILL.md", body, "bash-read", False),
+        ]
+        for command, output, identity, failed in cases:
+            use = {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "bash-read", "name": "Bash", "input": {"command": command}}]}}
+            result = {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": identity, "is_error": failed, "content": output}]}}
+            with self.subTest(command=command, identity=identity, failed=failed):
+                self.assertFalse(runner.observed_loading([use, result], "align-skill", body))
+        use["message"]["content"][0]["input"]["command"] = "cat /x/align-skill/SKILL.md"
+        self.assertFalse(runner.observed_loading([use], "align-skill", body))
+        self.assertFalse(runner.observed_loading([result, use], "align-skill", body))
+        self.assertFalse(runner.observed_loading([{"type": "result", "result": [use, result]}], "align-skill", body))
+        self.assertFalse(runner.observed_loading([{"item": use}, {"item": result}], "align-skill", body))
+
     def test_quality_cannot_pass_without_candidate_and_baseline_loading(self):
         current = {"state": "RUNTIME_PASS", "response": "result", "loaded": True, "models": ["fixture"]}
         for outcomes in ([{**current, "loaded": False}, dict(current)], [dict(current), {**current, "loaded": False}]):

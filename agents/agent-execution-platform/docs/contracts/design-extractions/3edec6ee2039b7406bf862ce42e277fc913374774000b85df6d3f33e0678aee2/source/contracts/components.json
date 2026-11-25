@@ -1,0 +1,1717 @@
+{
+  "schema_version": 1,
+  "count": 33,
+  "catalog": "../support-agent-skills/catalog.json",
+  "components": [
+    {
+      "id": "C-01",
+      "key": "platform",
+      "name": "Existing Kubernetes foundations",
+      "layer": "platform",
+      "owner": "Platform owner",
+      "deployment_unit": "External binding",
+      "technology": "Kubernetes, CNI, CSI, ingress, DNS and TLS",
+      "module": "none",
+      "responsibility": "platform capacity and disaster boundary. Resource admission, measurements and containment use behavior/agent-resource-management.md and RESOURCE-CONTROL under this existing owner.",
+      "depends_on": [],
+      "identity": "Distinct workload identity and least-privilege service role; no shared reader/writer identity.",
+      "configuration": "DeploymentProfile plus immutable component settings and release manifest; secrets by SecretRef only.",
+      "failure_behavior": "Fail closed for authority/durability; expose degraded state and reconcile under the owning protocol. Redis is bypassed; external ambiguity is not repeated.",
+      "observability": [
+        "health/readiness",
+        "request latency and errors",
+        "queue/pool admission",
+        "correlation and immutable evidence IDs"
+      ],
+      "acceptance_ids": [
+        "P-01",
+        "P-04",
+        "RM-01",
+        "RM-12"
+      ],
+      "observability_contract": {
+        "catalog": "observability.json",
+        "component_id": "C-01"
+      },
+      "packaging_contract": {
+        "catalog": "packaging.json",
+        "component_id": "C-01"
+      },
+      "status": "Required",
+      "status_condition": "Required logical component of the selected baseline; supplied platform/external services remain prerequisite bindings, not product provisioning.",
+      "evidence_state": "Assumed",
+      "evidence_scope": "Application integration fitness is unmeasured; component acceptance_ids and compatibility gates must pass. Documented upstream features do not establish this system's runtime behavior."
+    },
+    {
+      "id": "C-02",
+      "key": "foundation",
+      "name": "Namespaces, RBAC, network policy and quotas",
+      "layer": "platform",
+      "owner": "Platform/security",
+      "deployment_unit": "aep-foundation static resources; project-lifecycle Deployment in aep-core after schema readiness",
+      "technology": "Kubernetes static resources; deterministic Python project-lifecycle controller",
+      "module": "deploy/foundation; src/ai_support/project_lifecycle",
+      "responsibility": "Static service trust zones plus deterministic project execution namespace lifecycle. Separate project-lifecycle identity reconciles registered project namespaces/policies/quotas; C-20 only manages admitted task resources within ready bindings. Distributed Runs and hosted extensions: behavior/distributed-agent-runs.md and behavior/hosted-extensions.md define scoped APIs, durable ownership, task-local SDK execution, MCP admission and isolated scripts/workspaces under this existing component. Resource admission, measurements and containment use behavior/agent-resource-management.md and RESOURCE-CONTROL under this existing owner.",
+      "depends_on": [
+        "platform"
+      ],
+      "identity": "Distinct workload identity and least-privilege service role; no shared reader/writer identity.",
+      "configuration": "DeploymentProfile plus immutable component settings and release manifest; secrets by SecretRef only.",
+      "failure_behavior": "Fail closed for authority/durability; expose degraded state and reconcile under the owning protocol. Redis is bypassed; external ambiguity is not repeated.",
+      "observability": [
+        "health/readiness",
+        "request latency and errors",
+        "queue/pool admission",
+        "correlation and immutable evidence IDs"
+      ],
+      "acceptance_ids": [
+        "P-01",
+        "P-04",
+        "ADM-24",
+        "TEN-03",
+        "TEN-06",
+        "RM-01",
+        "RM-07"
+      ],
+      "observability_contract": {
+        "catalog": "observability.json",
+        "component_id": "C-02"
+      },
+      "packaging_contract": {
+        "catalog": "packaging.json",
+        "component_id": "C-02"
+      },
+      "status": "Required",
+      "status_condition": "Required logical component of the selected baseline; supplied platform/external services remain prerequisite bindings, not product provisioning.",
+      "evidence_state": "Assumed",
+      "evidence_scope": "Application integration fitness is unmeasured; component acceptance_ids and compatibility gates must pass. Documented upstream features do not establish this system's runtime behavior."
+    },
+    {
+      "id": "C-03",
+      "key": "cnpg",
+      "name": "CloudNativePG operator",
+      "layer": "data",
+      "owner": "Data/platform",
+      "deployment_unit": "Dependency release",
+      "technology": "CloudNativePG supported exact patch",
+      "module": "deploy/dependencies",
+      "responsibility": "PostgreSQL reconciliation",
+      "depends_on": [
+        "foundation"
+      ],
+      "identity": "Distinct workload identity and least-privilege service role; no shared reader/writer identity.",
+      "configuration": "DeploymentProfile plus immutable component settings and release manifest; secrets by SecretRef only.",
+      "failure_behavior": "Fail closed for authority/durability; expose degraded state and reconcile under the owning protocol. Redis is bypassed; external ambiguity is not repeated.",
+      "observability": [
+        "health/readiness",
+        "request latency and errors",
+        "queue/pool admission",
+        "correlation and immutable evidence IDs"
+      ],
+      "acceptance_ids": [
+        "X-02",
+        "G-18"
+      ],
+      "observability_contract": {
+        "catalog": "observability.json",
+        "component_id": "C-03"
+      },
+      "packaging_contract": {
+        "catalog": "packaging.json",
+        "component_id": "C-03"
+      },
+      "status": "Required",
+      "status_condition": "Required logical component of the selected baseline; supplied platform/external services remain prerequisite bindings, not product provisioning.",
+      "evidence_state": "Assumed",
+      "evidence_scope": "Application integration fitness is unmeasured; component acceptance_ids and compatibility gates must pass. Documented upstream features do not establish this system's runtime behavior."
+    },
+    {
+      "id": "C-04",
+      "key": "barman",
+      "name": "Backup plugin and certificate prerequisites",
+      "layer": "data",
+      "owner": "Data/platform",
+      "deployment_unit": "Dependency release",
+      "technology": "Barman Cloud plugin and qualified certificate dependency",
+      "module": "deploy/dependencies",
+      "responsibility": "backup execution",
+      "depends_on": [
+        "cnpg"
+      ],
+      "identity": "Distinct workload identity and least-privilege service role; no shared reader/writer identity.",
+      "configuration": "DeploymentProfile plus immutable component settings and release manifest; secrets by SecretRef only.",
+      "failure_behavior": "Fail closed for authority/durability; expose degraded state and reconcile under the owning protocol. Redis is bypassed; external ambiguity is not repeated.",
+      "observability": [
+        "health/readiness",
+        "request latency and errors",
+        "queue/pool admission",
+        "correlation and immutable evidence IDs"
+      ],
+      "acceptance_ids": [
+        "X-02",
+        "G-18"
+      ],
+      "observability_contract": {
+        "catalog": "observability.json",
+        "component_id": "C-04"
+      },
+      "packaging_contract": {
+        "catalog": "packaging.json",
+        "component_id": "C-04"
+      },
+      "status": "Required",
+      "status_condition": "Required logical component of the selected baseline; supplied platform/external services remain prerequisite bindings, not product provisioning.",
+      "evidence_state": "Assumed",
+      "evidence_scope": "Application integration fitness is unmeasured; component acceptance_ids and compatibility gates must pass. Documented upstream features do not establish this system's runtime behavior."
+    },
+    {
+      "id": "C-05",
+      "key": "app-db",
+      "name": "Domain PostgreSQL HA cluster",
+      "layer": "data",
+      "owner": "Application/data",
+      "deployment_unit": "Stateful release",
+      "technology": "PostgreSQL with pgvector, three instances, required synchronous durability",
+      "module": "migrations/{application,knowledge,memory}",
+      "responsibility": "Host separate application_db, knowledge_db and memory_db; distinct owners, runtime/migration roles, pool quotas and migration ledgers. Physical WAL, PITR, resources, upgrades and failure boundary are shared.",
+      "depends_on": [
+        "cnpg",
+        "barman"
+      ],
+      "identity": "Distinct workload identity and least-privilege service role; no shared reader/writer identity.",
+      "configuration": "DeploymentProfile plus immutable component settings and release manifest; secrets by SecretRef only.",
+      "failure_behavior": "Fail closed for authority/durability; expose degraded state and reconcile under the owning protocol. Redis is bypassed; external ambiguity is not repeated.",
+      "observability": [
+        "health/readiness",
+        "request latency and errors",
+        "queue/pool admission",
+        "correlation and immutable evidence IDs"
+      ],
+      "acceptance_ids": [
+        "X-02",
+        "G-18"
+      ],
+      "observability_contract": {
+        "catalog": "observability.json",
+        "component_id": "C-05"
+      },
+      "packaging_contract": {
+        "catalog": "packaging.json",
+        "component_id": "C-05"
+      },
+      "capability_contract": "behavior/capability-registration-and-configuration.md",
+      "status": "Required",
+      "status_condition": "Required logical component of the selected baseline; supplied platform/external services remain prerequisite bindings, not product provisioning.",
+      "evidence_state": "Assumed",
+      "evidence_scope": "Application integration fitness is unmeasured; component acceptance_ids and compatibility gates must pass. Documented upstream features do not establish this system's runtime behavior."
+    },
+    {
+      "id": "C-06",
+      "key": "pooler",
+      "name": "Domain PgBouncer pools",
+      "layer": "data",
+      "owner": "Application/data",
+      "deployment_unit": "Pooler resources",
+      "technology": "CNPG Pooler, transaction pooling",
+      "module": "deploy/data",
+      "responsibility": "Separate domain identities and quotas; total cluster connection budget with critical reserve, never identity authority",
+      "depends_on": [
+        "app-db"
+      ],
+      "identity": "Distinct workload identity and least-privilege service role; no shared reader/writer identity.",
+      "configuration": "DeploymentProfile plus immutable component settings and release manifest; secrets by SecretRef only.",
+      "failure_behavior": "Fail closed for authority/durability; expose degraded state and reconcile under the owning protocol. Redis is bypassed; external ambiguity is not repeated.",
+      "observability": [
+        "health/readiness",
+        "request latency and errors",
+        "queue/pool admission",
+        "correlation and immutable evidence IDs"
+      ],
+      "acceptance_ids": [
+        "X-02",
+        "G-18"
+      ],
+      "observability_contract": {
+        "catalog": "observability.json",
+        "component_id": "C-06"
+      },
+      "packaging_contract": {
+        "catalog": "packaging.json",
+        "component_id": "C-06"
+      },
+      "status": "Required",
+      "status_condition": "Required logical component of the selected baseline; supplied platform/external services remain prerequisite bindings, not product provisioning.",
+      "evidence_state": "Assumed",
+      "evidence_scope": "Application integration fitness is unmeasured; component acceptance_ids and compatibility gates must pass. Documented upstream features do not establish this system's runtime behavior."
+    },
+    {
+      "id": "C-07",
+      "key": "temporal-db",
+      "name": "Temporal PostgreSQL",
+      "layer": "data",
+      "owner": "Workflow/data",
+      "deployment_unit": "Separate stateful release",
+      "technology": "PostgreSQL, separate persistence and visibility databases",
+      "module": "migrations/temporal",
+      "responsibility": "Temporal history and visibility",
+      "depends_on": [
+        "cnpg",
+        "barman"
+      ],
+      "identity": "Distinct workload identity and least-privilege service role; no shared reader/writer identity.",
+      "configuration": "DeploymentProfile plus immutable component settings and release manifest; secrets by SecretRef only.",
+      "failure_behavior": "Fail closed for authority/durability; expose degraded state and reconcile under the owning protocol. Redis is bypassed; external ambiguity is not repeated.",
+      "observability": [
+        "health/readiness",
+        "request latency and errors",
+        "queue/pool admission",
+        "correlation and immutable evidence IDs"
+      ],
+      "acceptance_ids": [
+        "X-02",
+        "G-18"
+      ],
+      "observability_contract": {
+        "catalog": "observability.json",
+        "component_id": "C-07"
+      },
+      "packaging_contract": {
+        "catalog": "packaging.json",
+        "component_id": "C-07"
+      },
+      "status": "Required",
+      "status_condition": "Required logical component of the selected baseline; supplied platform/external services remain prerequisite bindings, not product provisioning.",
+      "evidence_state": "Assumed",
+      "evidence_scope": "Application integration fitness is unmeasured; component acceptance_ids and compatibility gates must pass. Documented upstream features do not establish this system's runtime behavior."
+    },
+    {
+      "id": "C-08",
+      "key": "temporal",
+      "name": "Temporal services",
+      "layer": "orchestration",
+      "owner": "Workflow/platform",
+      "deployment_unit": "Dependency release",
+      "technology": "Temporal frontend, history, matching and internal worker; pinned upstream Go assembly with mTLS ClaimMapper and explicit RPC/namespace Authorizer",
+      "module": "deploy/temporal",
+      "responsibility": "workflow scheduling and history",
+      "depends_on": [
+        "temporal-db",
+        "foundation"
+      ],
+      "identity": "Distinct workload identity and least-privilege service role; no shared reader/writer identity.",
+      "configuration": "DeploymentProfile plus immutable component settings and release manifest; secrets by SecretRef only.",
+      "failure_behavior": "Fail closed for authority/durability; expose degraded state and reconcile under the owning protocol. Redis is bypassed; external ambiguity is not repeated.",
+      "observability": [
+        "health/readiness",
+        "request latency and errors",
+        "queue/pool admission",
+        "correlation and immutable evidence IDs"
+      ],
+      "acceptance_ids": [
+        "T-01",
+        "T-04",
+        "T-18",
+        "X-06",
+        "P-38"
+      ],
+      "observability_contract": {
+        "catalog": "observability.json",
+        "component_id": "C-08"
+      },
+      "packaging_contract": {
+        "catalog": "packaging.json",
+        "component_id": "C-08"
+      },
+      "status": "Required",
+      "status_condition": "Required logical component of the selected baseline; supplied platform/external services remain prerequisite bindings, not product provisioning.",
+      "evidence_state": "Assumed",
+      "evidence_scope": "Application integration fitness is unmeasured; component acceptance_ids and compatibility gates must pass. Documented upstream features do not establish this system's runtime behavior."
+    },
+    {
+      "id": "C-09",
+      "key": "temporal-ui",
+      "name": "Temporal UI and codec support",
+      "layer": "operations",
+      "owner": "Workflow/security",
+      "deployment_unit": "Conditional authenticated workload",
+      "technology": "Temporal UI, approved decoder and worker codec library",
+      "module": "src/ai_support/workflow/codec",
+      "responsibility": "authorized operational inspection",
+      "depends_on": [
+        "temporal"
+      ],
+      "identity": "Distinct workload identity and least-privilege service role; no shared reader/writer identity.",
+      "configuration": "DeploymentProfile plus immutable component settings and release manifest; secrets by SecretRef only.",
+      "failure_behavior": "Fail closed for authority/durability; expose degraded state and reconcile under the owning protocol. Redis is bypassed; external ambiguity is not repeated.",
+      "observability": [
+        "health/readiness",
+        "request latency and errors",
+        "queue/pool admission",
+        "correlation and immutable evidence IDs"
+      ],
+      "acceptance_ids": [
+        "P-23",
+        "X-08"
+      ],
+      "observability_contract": {
+        "catalog": "observability.json",
+        "component_id": "C-09"
+      },
+      "packaging_contract": {
+        "catalog": "packaging.json",
+        "component_id": "C-09"
+      },
+      "status": "Conditional",
+      "status_condition": "Enable only with authenticated operator UI/codec requirements and qualified access.",
+      "evidence_state": "Assumed",
+      "evidence_scope": "Application integration fitness is unmeasured; component acceptance_ids and compatibility gates must pass. Documented upstream features do not establish this system's runtime behavior."
+    },
+    {
+      "id": "C-10",
+      "key": "temporal-bootstrap",
+      "name": "Namespace, Search Attributes and Schedules",
+      "layer": "orchestration",
+      "owner": "Workflow/release",
+      "deployment_unit": "Controlled bootstrap job",
+      "technology": "Supported Temporal APIs",
+      "module": "src/ai_support/deployment",
+      "responsibility": "registered namespaces and paused schedules",
+      "depends_on": [
+        "temporal"
+      ],
+      "identity": "Distinct workload identity and least-privilege service role; no shared reader/writer identity.",
+      "configuration": "DeploymentProfile plus immutable component settings and release manifest; secrets by SecretRef only.",
+      "failure_behavior": "Fail closed for authority/durability; expose degraded state and reconcile under the owning protocol. Redis is bypassed; external ambiguity is not repeated.",
+      "observability": [
+        "health/readiness",
+        "request latency and errors",
+        "queue/pool admission",
+        "correlation and immutable evidence IDs"
+      ],
+      "acceptance_ids": [
+        "T-01",
+        "T-04",
+        "T-18",
+        "X-06"
+      ],
+      "observability_contract": {
+        "catalog": "observability.json",
+        "component_id": "C-10"
+      },
+      "packaging_contract": {
+        "catalog": "packaging.json",
+        "component_id": "C-10"
+      },
+      "status": "Required",
+      "status_condition": "Required logical component of the selected baseline; supplied platform/external services remain prerequisite bindings, not product provisioning.",
+      "evidence_state": "Assumed",
+      "evidence_scope": "Application integration fitness is unmeasured; component acceptance_ids and compatibility gates must pass. Documented upstream features do not establish this system's runtime behavior."
+    },
+    {
+      "id": "C-11",
+      "key": "redis",
+      "name": "Redis and Sentinel",
+      "layer": "cache",
+      "owner": "Cache/platform",
+      "deployment_unit": "Stateful release",
+      "technology": "Redis primary + two replicas, three Sentinels quorum two",
+      "module": "deploy/redis",
+      "responsibility": "disposable caches and refresh hints",
+      "depends_on": [
+        "foundation"
+      ],
+      "identity": "Distinct workload identity and least-privilege service role; no shared reader/writer identity.",
+      "configuration": "DeploymentProfile plus immutable component settings and release manifest; secrets by SecretRef only.",
+      "failure_behavior": "Fail closed for authority/durability; expose degraded state and reconcile under the owning protocol. Redis is bypassed; external ambiguity is not repeated.",
+      "observability": [
+        "health/readiness",
+        "request latency and errors",
+        "queue/pool admission",
+        "correlation and immutable evidence IDs"
+      ],
+      "acceptance_ids": [
+        "R-01",
+        "R-04",
+        "R-P1"
+      ],
+      "observability_contract": {
+        "catalog": "observability.json",
+        "component_id": "C-11"
+      },
+      "packaging_contract": {
+        "catalog": "packaging.json",
+        "component_id": "C-11"
+      },
+      "status": "Required",
+      "status_condition": "Required logical component of the selected baseline; supplied platform/external services remain prerequisite bindings, not product provisioning.",
+      "evidence_state": "Assumed",
+      "evidence_scope": "Application integration fitness is unmeasured; component acceptance_ids and compatibility gates must pass. Documented upstream features do not establish this system's runtime behavior."
+    },
+    {
+      "id": "C-12",
+      "key": "web",
+      "name": "Web frontend",
+      "layer": "experience",
+      "owner": "Experience",
+      "deployment_unit": "Stateless deployment",
+      "technology": "React, strict TypeScript, Vite, React Router Data mode, TanStack Query, Tailwind CSS, source-owned shadcn/ui with Base UI",
+      "module": "frontend",
+      "responsibility": "render authorized state and submit commands; capability registration/configuration responsibilities follow behavior/capability-registration-and-configuration.md; administrator identity/connection/inventory/availability duties follow behavior/administration-and-connections.md Present organization login, awaiting-access state, Identity and Access administration and explicit authorization resume; UI permission hints never authorize. Edition 1.30: AEP navigation, configured Agents, Models and support agent subsystem; synthetic UI is not authority. Edition 1.35: behavior/web-ui.md owns the shared shell, Run workspace, attention, visual system and accessible journeys; current server projections and receipts remain authoritative.",
+      "depends_on": [
+        "api"
+      ],
+      "identity": "Browser uses same-origin opaque backend session and CSRF; frontend workload has no business data/effect authority.",
+      "configuration": "DeploymentProfile plus immutable component settings and release manifest; secrets by SecretRef only.",
+      "failure_behavior": "Fail closed for authority/durability; expose degraded state and reconcile under the owning protocol. Redis is bypassed; external ambiguity is not repeated.",
+      "observability": [
+        "health/readiness",
+        "request latency and errors",
+        "queue/pool admission",
+        "correlation and immutable evidence IDs"
+      ],
+      "acceptance_ids": [
+        "T-01",
+        "X-01",
+        "X-14",
+        "X-16",
+        "X-18",
+        "X-21",
+        "X-22",
+        "X-23",
+        "X-24",
+        "CAP-18",
+        "ADM-01",
+        "ADM-23",
+        "IAM-18",
+        "GRA-15",
+        "UI-01",
+        "UI-02",
+        "UI-03",
+        "UI-04",
+        "UI-05",
+        "UI-06",
+        "UI-07",
+        "UI-08",
+        "UI-09",
+        "UI-10",
+        "UI-11",
+        "UI-12",
+        "CW-01",
+        "CW-04",
+        "WT-01",
+        "WT-14",
+        "WT-15",
+        "WT-17",
+        "WT-18",
+        "WT-02",
+        "WT-04",
+        "WT-16",
+        "PC-04",
+        "SA-11"
+      ],
+      "observability_contract": {
+        "catalog": "observability.json",
+        "component_id": "C-12"
+      },
+      "packaging_contract": {
+        "catalog": "packaging.json",
+        "component_id": "C-12"
+      },
+      "capability_contract": "behavior/capability-registration-and-configuration.md",
+      "status": "Required",
+      "status_condition": "Required logical component of the selected baseline; supplied platform/external services remain prerequisite bindings, not product provisioning.",
+      "evidence_state": "Assumed",
+      "evidence_scope": "Application integration fitness is unmeasured; component acceptance_ids and compatibility gates must pass. Documented upstream features do not establish this system's runtime behavior."
+    },
+    {
+      "id": "C-13",
+      "key": "api",
+      "name": "API/SSE and Slack ingress",
+      "layer": "experience",
+      "owner": "Application/security",
+      "deployment_unit": "Separate stateless deployments",
+      "technology": "FastAPI, Pydantic, Slack signature verification",
+      "module": "src/ai_support/api; src/ai_support/slack",
+      "responsibility": "Strict HTTP/authentication boundary, scoped durable admission, authorized resource projections/SSE/downloads; dispatch to existing domain owners.; capability registration/configuration responsibilities follow behavior/capability-registration-and-configuration.md; administrator identity/connection/inventory/availability duties follow behavior/administration-and-connections.md Own TASK-CONTEXT admissions, canonical task projections and current authorization; proposals cannot commit checkpoints. Own deterministic human tenant/RBAC, local operator login, JIT Entra federation, lease and audit APIs; no separate identity service. TASK-ACCESS: serve entitlement-filtered reviews and admit purpose-specific decisions through the effects owner. Existing trusted task-context owner compiles complete model requests outside task Pods and persists PreparedModelInput plus registered continuation references. Own workload-only model-tool admission/observation custody and canonical call deduplication; domain database isolation remains unchanged. Edition 1.30: immutable AgentDefinition lifecycle, model connection metadata/grants, run selection and snapshots; support case correlation is optional.",
+      "depends_on": [
+        "pooler",
+        "foundation"
+      ],
+      "identity": "Distinct workload identity and least-privilege service role; no shared reader/writer identity.",
+      "configuration": "DeploymentProfile plus immutable component settings and release manifest; secrets by SecretRef only.",
+      "failure_behavior": "Fail closed for authority/durability; expose degraded state and reconcile under the owning protocol. Redis is bypassed; external ambiguity is not repeated.",
+      "observability": [
+        "health/readiness",
+        "request latency and errors",
+        "queue/pool admission",
+        "correlation and immutable evidence IDs"
+      ],
+      "acceptance_ids": [
+        "T-01",
+        "X-01",
+        "X-13",
+        "X-14",
+        "X-15",
+        "X-16",
+        "X-17",
+        "X-18",
+        "X-19",
+        "X-20",
+        "X-21",
+        "X-22",
+        "X-23",
+        "X-24",
+        "CAP-08",
+        "CAP-09",
+        "X-32",
+        "X-36",
+        "ADM-03",
+        "ADM-04",
+        "ADM-06",
+        "ADM-11",
+        "ADM-20",
+        "ADM-25",
+        "ADM-26",
+        "CTX-01",
+        "CTX-02",
+        "CTX-03",
+        "IAM-01",
+        "IAM-02",
+        "IAM-03",
+        "IAM-04",
+        "IAM-05",
+        "IAM-06",
+        "IAM-07",
+        "IAM-08",
+        "IAM-09",
+        "IAM-10",
+        "IAM-11",
+        "IAM-12",
+        "IAM-16",
+        "IAM-19",
+        "X-39",
+        "GRA-01",
+        "GRA-15",
+        "UI-02",
+        "UI-03",
+        "UI-04",
+        "UI-05",
+        "UI-06",
+        "UI-07",
+        "CW-03",
+        "CW-05",
+        "CW-08",
+        "CW-15",
+        "WT-02",
+        "WT-03",
+        "WT-04",
+        "WT-06",
+        "WT-10",
+        "WT-16",
+        "PC-01",
+        "PC-02",
+        "PC-03",
+        "SA-02",
+        "SA-03"
+      ],
+      "capability_dependencies": {
+        "action_and_approval_routes": [
+          "effects"
+        ],
+        "artifact_content_route": [
+          "external"
+        ],
+        "knowledge_routes": [
+          "knowledge"
+        ],
+        "memory_routes": [
+          "memory"
+        ]
+      },
+      "observability_contract": {
+        "catalog": "observability.json",
+        "component_id": "C-13"
+      },
+      "packaging_contract": {
+        "catalog": "packaging.json",
+        "component_id": "C-13"
+      },
+      "capability_contract": "behavior/capability-registration-and-configuration.md",
+      "status": "Required",
+      "status_condition": "Required logical component of the selected baseline; supplied platform/external services remain prerequisite bindings, not product provisioning.",
+      "evidence_state": "Assumed",
+      "evidence_scope": "Application integration fitness is unmeasured; component acceptance_ids and compatibility gates must pass. Documented upstream features do not establish this system's runtime behavior."
+    },
+    {
+      "id": "C-14",
+      "key": "relay",
+      "name": "Outbox relay",
+      "layer": "orchestration",
+      "owner": "Workflow",
+      "deployment_unit": "Stateless deployment",
+      "technology": "Python bounded database claims and Temporal client",
+      "module": "src/ai_support/outbox",
+      "responsibility": "deliver committed start/signal intents",
+      "depends_on": [
+        "pooler",
+        "temporal"
+      ],
+      "identity": "Distinct workload identity and least-privilege service role; no shared reader/writer identity.",
+      "configuration": "DeploymentProfile plus immutable component settings and release manifest; secrets by SecretRef only.",
+      "failure_behavior": "Fail closed for authority/durability; expose degraded state and reconcile under the owning protocol. Redis is bypassed; external ambiguity is not repeated.",
+      "observability": [
+        "health/readiness",
+        "request latency and errors",
+        "queue/pool admission",
+        "correlation and immutable evidence IDs"
+      ],
+      "acceptance_ids": [
+        "T-01",
+        "T-04",
+        "T-18",
+        "X-06",
+        "X-39"
+      ],
+      "observability_contract": {
+        "catalog": "observability.json",
+        "component_id": "C-14"
+      },
+      "packaging_contract": {
+        "catalog": "packaging.json",
+        "component_id": "C-14"
+      },
+      "status": "Required",
+      "status_condition": "Required logical component of the selected baseline; supplied platform/external services remain prerequisite bindings, not product provisioning.",
+      "evidence_state": "Assumed",
+      "evidence_scope": "Application integration fitness is unmeasured; component acceptance_ids and compatibility gates must pass. Documented upstream features do not establish this system's runtime behavior."
+    },
+    {
+      "id": "C-15",
+      "key": "effects",
+      "name": "Policy, action, Jira/GitHub writers and notifier",
+      "layer": "integrations",
+      "owner": "Domain/security",
+      "deployment_unit": "Separately permissioned deployments",
+      "technology": "Python typed gateways and qualified MCP effect clients and provider-specific API clients",
+      "module": "src/ai_support/policy; src/ai_support/actions; src/ai_support/notifications",
+      "responsibility": "sole external effect admission and reconciliation; capability registration/configuration responsibilities follow behavior/capability-registration-and-configuration.md; administrator identity/connection/inventory/availability duties follow behavior/administration-and-connections.md. TASK-ACCESS: own normalization, assessment, task leases, exact action admission and protected provisioning/cleanup; credentials remain in separately permissioned trusted executors. Agent-origin tool invocations claim correlation and publish bounded observations through the application owner API; no application database access or model-history reads.",
+      "depends_on": [
+        "pooler",
+        "external",
+        "api"
+      ],
+      "identity": "Distinct workload identity and least-privilege service role; no shared reader/writer identity.",
+      "configuration": "DeploymentProfile plus immutable component settings and release manifest; secrets by SecretRef only.",
+      "failure_behavior": "Fail closed for authority/durability; expose degraded state and reconcile under the owning protocol. Redis is bypassed; external ambiguity is not repeated.",
+      "observability": [
+        "health/readiness",
+        "request latency and errors",
+        "queue/pool admission",
+        "correlation and immutable evidence IDs"
+      ],
+      "acceptance_ids": [
+        "M-01",
+        "M-08",
+        "X-03",
+        "X-19",
+        "X-20",
+        "CAP-10",
+        "CAP-11",
+        "CAP-15",
+        "X-30",
+        "X-33",
+        "PW-10",
+        "PW-11",
+        "PW-12",
+        "PW-13",
+        "ADM-17",
+        "ADM-18",
+        "ADM-19",
+        "IAM-15",
+        "X-39",
+        "GRA-09",
+        "GRA-10",
+        "GRA-11",
+        "GRA-12",
+        "GRA-13",
+        "GRA-14",
+        "CW-11",
+        "CW-12"
+      ],
+      "observability_contract": {
+        "catalog": "observability.json",
+        "component_id": "C-15"
+      },
+      "packaging_contract": {
+        "catalog": "packaging.json",
+        "component_id": "C-15"
+      },
+      "capability_contract": "behavior/capability-registration-and-configuration.md",
+      "status": "Required",
+      "status_condition": "Required logical component of the selected baseline; supplied platform/external services remain prerequisite bindings, not product provisioning.",
+      "evidence_state": "Assumed",
+      "evidence_scope": "Application integration fitness is unmeasured; component acceptance_ids and compatibility gates must pass. Documented upstream features do not establish this system's runtime behavior."
+    },
+    {
+      "id": "C-16",
+      "key": "workers",
+      "name": "Application Temporal workers",
+      "layer": "orchestration",
+      "owner": "Workflow/domain",
+      "deployment_unit": "One deployment per active build",
+      "technology": "Python Temporal SDK, pinned Worker Deployment Version",
+      "module": "src/ai_support/workflow; src/ai_support/activities",
+      "responsibility": "business progression and retry timers; capability registration/configuration responsibilities follow behavior/capability-registration-and-configuration.md. TASK-ACCESS: persist approval waits, task progress and independent cleanup/reconciliation scheduling without renewing authority.",
+      "depends_on": [
+        "temporal",
+        "pooler",
+        "controller",
+        "knowledge",
+        "effects",
+        "memory"
+      ],
+      "identity": "Distinct workload identity and least-privilege service role; no shared reader/writer identity.",
+      "configuration": "DeploymentProfile plus immutable component settings and release manifest; secrets by SecretRef only.",
+      "failure_behavior": "Fail closed for authority/durability; expose degraded state and reconcile under the owning protocol. Redis is bypassed; external ambiguity is not repeated.",
+      "observability": [
+        "health/readiness",
+        "request latency and errors",
+        "queue/pool admission",
+        "correlation and immutable evidence IDs"
+      ],
+      "acceptance_ids": [
+        "T-01",
+        "T-04",
+        "T-18",
+        "X-06",
+        "X-26",
+        "X-27",
+        "X-28",
+        "X-31",
+        "IAM-14",
+        "X-39",
+        "CW-09",
+        "CW-10"
+      ],
+      "observability_contract": {
+        "catalog": "observability.json",
+        "component_id": "C-16"
+      },
+      "packaging_contract": {
+        "catalog": "packaging.json",
+        "component_id": "C-16"
+      },
+      "capability_contract": "behavior/capability-registration-and-configuration.md",
+      "status": "Required",
+      "status_condition": "Required logical component of the selected baseline; supplied platform/external services remain prerequisite bindings, not product provisioning.",
+      "evidence_state": "Assumed",
+      "evidence_scope": "Application integration fitness is unmeasured; component acceptance_ids and compatibility gates must pass. Documented upstream features do not establish this system's runtime behavior."
+    },
+    {
+      "id": "C-17",
+      "key": "knowledge",
+      "name": "Knowledge Service",
+      "layer": "knowledge",
+      "owner": "Knowledge/security",
+      "deployment_unit": "Separate knowledge API and Knowledge read MCP Deployments in the existing backend image/core chart",
+      "technology": "Python domain service with governed MCP facade",
+      "module": "src/ai_support/knowledge",
+      "responsibility": "Own knowledge_db source capture, source permissions, knowledge assertions, publication and retrieval; memory is owned by C-30. Expose registered bounded evidence artifact search/excerpts through existing adapters and protected artifact storage. Agent-origin tool invocations claim correlation and publish bounded observations through the application owner API; no application database access or model-history reads.",
+      "depends_on": [
+        "pooler",
+        "external",
+        "controller",
+        "api"
+      ],
+      "identity": "Distinct workload identity and least-privilege service role; no shared reader/writer identity. External dependency retains protected artifact/object storage access; paid provider calls go only through the model gateway. The retrieval facade has its own knowledge read identity and bounded manifest-bookkeeping permissions, never the ingestion/publication/migration role.",
+      "configuration": "DeploymentProfile plus immutable component settings and release manifest; secrets by SecretRef only.",
+      "failure_behavior": "Fail closed for authority/durability; expose degraded state and reconcile under the owning protocol. Redis is bypassed; external ambiguity is not repeated.",
+      "observability": [
+        "health/readiness",
+        "request latency and errors",
+        "queue/pool admission",
+        "correlation and immutable evidence IDs"
+      ],
+      "acceptance_ids": [
+        "G-25",
+        "G-26",
+        "X-07",
+        "X-18",
+        "X-27",
+        "PW-08",
+        "PW-14",
+        "CTX-04",
+        "CW-04",
+        "CW-13",
+        "WT-11",
+        "SA-10"
+      ],
+      "observability_contract": {
+        "catalog": "observability.json",
+        "component_id": "C-17"
+      },
+      "packaging_contract": {
+        "catalog": "packaging.json",
+        "component_id": "C-17"
+      },
+      "status": "Required",
+      "status_condition": "Required logical component of the selected baseline; supplied platform/external services remain prerequisite bindings, not product provisioning.",
+      "evidence_state": "Assumed",
+      "evidence_scope": "Application integration fitness is unmeasured; component acceptance_ids and compatibility gates must pass. Documented upstream features do not establish this system's runtime behavior."
+    },
+    {
+      "id": "C-18",
+      "key": "ingestion",
+      "name": "Capture, parsing, embedding, indexing and curation",
+      "layer": "knowledge",
+      "owner": "Knowledge",
+      "deployment_unit": "Activity worker entrypoints",
+      "technology": "Python deterministic pipeline and bounded model calls",
+      "module": "src/ai_support/knowledge/pipeline",
+      "responsibility": "source capture and derived-record staging",
+      "depends_on": [
+        "knowledge",
+        "workers",
+        "external"
+      ],
+      "identity": "Distinct workload identity and least-privilege service role; no shared reader/writer identity.",
+      "configuration": "DeploymentProfile plus immutable component settings and release manifest; secrets by SecretRef only.",
+      "failure_behavior": "Fail closed for authority/durability; expose degraded state and reconcile under the owning protocol. Redis is bypassed; external ambiguity is not repeated.",
+      "observability": [
+        "health/readiness",
+        "request latency and errors",
+        "queue/pool admission",
+        "correlation and immutable evidence IDs"
+      ],
+      "acceptance_ids": [
+        "G-25",
+        "G-26",
+        "X-07"
+      ],
+      "observability_contract": {
+        "catalog": "observability.json",
+        "component_id": "C-18"
+      },
+      "packaging_contract": {
+        "catalog": "packaging.json",
+        "component_id": "C-18"
+      },
+      "status": "Required",
+      "status_condition": "Required logical component of the selected baseline; supplied platform/external services remain prerequisite bindings, not product provisioning.",
+      "evidence_state": "Assumed",
+      "evidence_scope": "Application integration fitness is unmeasured; component acceptance_ids and compatibility gates must pass. Documented upstream features do not establish this system's runtime behavior."
+    },
+    {
+      "id": "C-19",
+      "key": "graph",
+      "name": "Temporal knowledge graph",
+      "layer": "knowledge",
+      "owner": "Knowledge/data",
+      "deployment_unit": "SQL schema and templates",
+      "technology": "Typed PostgreSQL relations and bounded SQL",
+      "module": "src/ai_support/knowledge/graph",
+      "responsibility": "Knowledge-owned entity/assertion history and bounded traversal in knowledge_db; memory graph belongs to C-30.",
+      "depends_on": [
+        "app-db",
+        "knowledge"
+      ],
+      "identity": "Distinct workload identity and least-privilege service role; no shared reader/writer identity.",
+      "configuration": "DeploymentProfile plus immutable component settings and release manifest; secrets by SecretRef only.",
+      "failure_behavior": "Fail closed for authority/durability; expose degraded state and reconcile under the owning protocol. Redis is bypassed; external ambiguity is not repeated.",
+      "observability": [
+        "health/readiness",
+        "request latency and errors",
+        "queue/pool admission",
+        "correlation and immutable evidence IDs"
+      ],
+      "acceptance_ids": [
+        "G-25",
+        "G-26",
+        "X-07"
+      ],
+      "observability_contract": {
+        "catalog": "observability.json",
+        "component_id": "C-19"
+      },
+      "packaging_contract": {
+        "catalog": "packaging.json",
+        "component_id": "C-19"
+      },
+      "status": "Required",
+      "status_condition": "Required logical component of the selected baseline; supplied platform/external services remain prerequisite bindings, not product provisioning.",
+      "evidence_state": "Assumed",
+      "evidence_scope": "Application integration fitness is unmeasured; component acceptance_ids and compatibility gates must pass. Documented upstream features do not establish this system's runtime behavior."
+    },
+    {
+      "id": "C-20",
+      "key": "controller",
+      "name": "Session controller and model gateway",
+      "layer": "agents",
+      "owner": "Agent/security",
+      "deployment_unit": "Separate trusted deployments",
+      "technology": "Kubernetes controller and narrow model gateway",
+      "module": "src/ai_support/agent_runtime/controller; src/ai_support/model_gateway",
+      "responsibility": "exclusive coordinator leases and separate restricted workspace lifecycle, task or admitted case/job identity and model reservations; capability registration/configuration responsibilities follow behavior/capability-registration-and-configuration.md; administrator identity/connection/inventory/availability duties follow behavior/administration-and-connections.md. TASK-ACCESS: bind control-only or target-enabled launches to current task/agent/epoch, qualify RuntimeClass and issue internal capabilities without provider credentials. Existing model gateway compares actual final request semantics with the approved plan and records actual upstream bytes, complete lineage and reservation against trusted preparation; persists accepted model continuation records. Own short-lived task-control identity issuance and platform-supervised local execution lifecycle/containment evidence; supervisor remains outside the C-33 execution trust boundary, with no new business scheduler. Distributed Runs and hosted extensions: behavior/distributed-agent-runs.md and behavior/hosted-extensions.md define scoped APIs, durable ownership, task-local SDK execution, MCP admission and isolated scripts/workspaces under this existing component. Edition 1.30: dedicated root/child runtime Pods and separate executable workspaces; aggregate tenant/project/provider connection budgets and current grant checks. Resource admission, measurements and containment use behavior/agent-resource-management.md and RESOURCE-CONTROL under this existing owner.",
+      "depends_on": [
+        "pooler",
+        "foundation",
+        "external"
+      ],
+      "identity": "Controller owns task/coordinator-lease-bound opaque capability issuance and revocation; separate trusted model gateway deployment terminates TLS, hashes task tokens and holds provider credentials. No proxy process is introduced in C-33 workspaces. Workload-only service operations reuse this gateway for pre-launch routing and background extraction/embeddings; no task is fabricated.",
+      "configuration": "DeploymentProfile plus immutable component settings and release manifest; secrets by SecretRef only.",
+      "failure_behavior": "Fail closed for authority/durability; expose degraded state and reconcile under the owning protocol. Redis is bypassed; external ambiguity is not repeated.",
+      "observability": [
+        "health/readiness",
+        "request latency and errors",
+        "queue/pool admission",
+        "correlation and immutable evidence IDs"
+      ],
+      "acceptance_ids": [
+        "A-02",
+        "A-03",
+        "A-20",
+        "X-03",
+        "X-04",
+        "X-05",
+        "X-19",
+        "X-20",
+        "X-25",
+        "X-27",
+        "X-28",
+        "CAP-03",
+        "CAP-13",
+        "X-34",
+        "X-35",
+        "X-37",
+        "PW-01",
+        "PW-05",
+        "ADM-07",
+        "IAM-13",
+        "RM-03",
+        "RM-04",
+        "RM-07",
+        "RM-08",
+        "RM-10",
+        "RM-11",
+        "GRA-04",
+        "GRA-06",
+        "GRA-07",
+        "GRA-08",
+        "CW-02",
+        "CW-07",
+        "CW-06",
+        "CW-08",
+        "CW-14",
+        "WT-09",
+        "WT-12",
+        "WT-08",
+        "WT-10",
+        "WT-16",
+        "PC-05",
+        "PC-08",
+        "PC-09",
+        "PC-10",
+        "PC-12",
+        "SA-04",
+        "SA-05",
+        "SA-06"
+      ],
+      "observability_contract": {
+        "catalog": "observability.json",
+        "component_id": "C-20"
+      },
+      "packaging_contract": {
+        "catalog": "packaging.json",
+        "component_id": "C-20"
+      },
+      "capability_contract": "behavior/capability-registration-and-configuration.md",
+      "status": "Required",
+      "status_condition": "Required logical component of the selected baseline; supplied platform/external services remain prerequisite bindings, not product provisioning.",
+      "evidence_state": "Assumed",
+      "evidence_scope": "Application integration fitness is unmeasured; component acceptance_ids and compatibility gates must pass. Documented upstream features do not establish this system's runtime behavior.",
+      "capability_dependencies": {
+        "resource_admission": [
+          "observability"
+        ]
+      }
+    },
+    {
+      "id": "C-21",
+      "key": "runner",
+      "name": "Dedicated trusted agent runtime",
+      "layer": "agents",
+      "owner": "Agent runtime",
+      "deployment_unit": "C-20-created per-run runtime Pod on core-services in the project execution namespace",
+      "technology": "OpenAI Agents SDK, official OpenAI Python SDK, Pydantic and official MCP client",
+      "module": "src/ai_support/agent_runtime",
+      "responsibility": "OpenAI Agents SDK Runner with governed Model/tool/sandbox adapters. One root runtime Pod per Run epoch; distinct concurrent child and independent review/verification Pods. No unrelated Run pooling or tenant executable code. C-20 owns lease, Pod and credential boundaries; state and outcomes remain with existing owners. Resource admission, measurements and containment use behavior/agent-resource-management.md and RESOURCE-CONTROL under this existing owner.",
+      "depends_on": [
+        "controller",
+        "skills",
+        "knowledge",
+        "mcp"
+      ],
+      "identity": "Distinct coordinator workload identity and task lease/instance/incarnation; credentials never enter execution workspaces. No general Kubernetes or provider credentials.",
+      "configuration": "DeploymentProfile plus immutable component settings and release manifest; secrets by SecretRef only.",
+      "failure_behavior": "Fail closed for authority/durability; expose degraded state and reconcile under the owning protocol. Redis is bypassed; external ambiguity is not repeated.",
+      "observability": [
+        "health/readiness",
+        "request latency and errors",
+        "queue/pool admission",
+        "correlation and immutable evidence IDs",
+        "model step and context revision",
+        "request preparation rejection/overflow",
+        "local process deadline, output loss and cleanup"
+      ],
+      "acceptance_ids": [
+        "A-01",
+        "A-04",
+        "A-07",
+        "X-03",
+        "X-04",
+        "CAP-02",
+        "CAP-14",
+        "CTX-05",
+        "CTX-06",
+        "CTX-07",
+        "CTX-08",
+        "CTX-09",
+        "RM-02",
+        "RM-04",
+        "RM-09",
+        "RM-10",
+        "RM-11",
+        "GRA-05",
+        "CW-06",
+        "CW-13",
+        "CW-14",
+        "PC-06",
+        "PC-07",
+        "SA-07",
+        "SA-08",
+        "SA-09"
+      ],
+      "observability_contract": {
+        "catalog": "observability.json",
+        "component_id": "C-21"
+      },
+      "packaging_contract": {
+        "catalog": "packaging.json",
+        "component_id": "C-21"
+      },
+      "capability_contract": "behavior/capability-registration-and-configuration.md",
+      "status": "Required",
+      "status_condition": "Required logical component of the selected baseline; supplied platform/external services remain prerequisite bindings, not product provisioning.",
+      "evidence_state": "Assumed",
+      "evidence_scope": "Application integration fitness is unmeasured; component acceptance_ids and compatibility gates must pass. Documented upstream features do not establish this system's runtime behavior."
+    },
+    {
+      "id": "C-22",
+      "key": "github-mcp",
+      "name": "Trusted GitHub stdio MCP",
+      "layer": "integrations",
+      "owner": "Integration/security",
+      "deployment_unit": "aep-integrations image: trusted adapter and vendor stdio MCP child",
+      "technology": "Pinned vendor GitHub MCP server",
+      "module": "src/ai_support/integrations/github",
+      "responsibility": "governed repository reads without exposing App key",
+      "depends_on": [
+        "external",
+        "foundation"
+      ],
+      "identity": "Distinct workload identity and least-privilege service role; no shared reader/writer identity.",
+      "configuration": "DeploymentProfile plus immutable component settings and release manifest; secrets by SecretRef only.",
+      "failure_behavior": "Fail closed for authority/durability; expose degraded state and reconcile under the owning protocol. Redis is bypassed; external ambiguity is not repeated.",
+      "observability": [
+        "health/readiness",
+        "request latency and errors",
+        "queue/pool admission",
+        "correlation and immutable evidence IDs"
+      ],
+      "acceptance_ids": [
+        "M-01",
+        "M-08",
+        "X-03"
+      ],
+      "observability_contract": {
+        "catalog": "observability.json",
+        "component_id": "C-22"
+      },
+      "packaging_contract": {
+        "catalog": "packaging.json",
+        "component_id": "C-22"
+      },
+      "status": "Conditional",
+      "status_condition": "Enable only for a configured qualified GitHub read source.",
+      "evidence_state": "Assumed",
+      "evidence_scope": "Application integration fitness is unmeasured; component acceptance_ids and compatibility gates must pass. Documented upstream features do not establish this system's runtime behavior."
+    },
+    {
+      "id": "C-23",
+      "key": "skills",
+      "name": "Compiled roles and skill content",
+      "layer": "agents",
+      "owner": "Agent/release",
+      "deployment_unit": "Signed content artifact",
+      "technology": "First-party instructions and effective hosted-extension compiler; executable uploads run in isolated workloads.",
+      "module": "src/ai_support/agent_runtime role compiler; contracts/agent-templates.json; optional support-agent-skills source bundle",
+      "responsibility": "Compile one admitted role catalog from platform templates and enabled subsystem records; resolve mandatory skill/reference closure and effective hosted extensions. General agents require no support source bundle. Registration/configuration follows behavior/capability-registration-and-configuration.md.",
+      "depends_on": [],
+      "identity": "Distinct workload identity and least-privilege service role; no shared reader/writer identity.",
+      "configuration": "DeploymentProfile plus immutable component settings and release manifest; secrets by SecretRef only.",
+      "failure_behavior": "Fail closed for authority/durability; expose degraded state and reconcile under the owning protocol. Redis is bypassed; external ambiguity is not repeated.",
+      "observability": [
+        "health/readiness",
+        "request latency and errors",
+        "queue/pool admission",
+        "correlation and immutable evidence IDs"
+      ],
+      "acceptance_ids": [
+        "A-01",
+        "A-04",
+        "A-07",
+        "X-03",
+        "X-04",
+        "CAP-01",
+        "AEP-01",
+        "WT-03",
+        "WT-06",
+        "WT-08",
+        "SA-01"
+      ],
+      "observability_contract": {
+        "catalog": "observability.json",
+        "component_id": "C-23"
+      },
+      "packaging_contract": {
+        "catalog": "packaging.json",
+        "component_id": "C-23"
+      },
+      "capability_contract": "behavior/capability-registration-and-configuration.md",
+      "status": "Required",
+      "status_condition": "Required logical component of the selected baseline; supplied platform/external services remain prerequisite bindings, not product provisioning.",
+      "evidence_state": "Assumed",
+      "evidence_scope": "Application integration fitness is unmeasured; component acceptance_ids and compatibility gates must pass. Documented upstream features do not establish this system's runtime behavior."
+    },
+    {
+      "id": "C-24",
+      "key": "mcp",
+      "name": "Other governed MCP adapters",
+      "layer": "integrations",
+      "owner": "Integration/security",
+      "deployment_unit": "Adapter/server workloads",
+      "technology": "Vendor-maintained servers where qualified",
+      "module": "src/ai_support/integrations",
+      "responsibility": "read tools, entitlement checks and protocol conformance; capability registration/configuration responsibilities follow behavior/capability-registration-and-configuration.md; governed Tavily public retrieval and qualified external Research via the existing effects owner; administrator identity/connection/inventory/availability duties follow behavior/administration-and-connections.md Agent-origin tool invocations claim correlation and publish bounded observations through the application owner API; no application database access or model-history reads. Distributed Runs and hosted extensions: behavior/distributed-agent-runs.md and behavior/hosted-extensions.md define scoped APIs, durable ownership, task-local SDK execution, MCP admission and isolated scripts/workspaces under this existing component.",
+      "depends_on": [
+        "external",
+        "github-mcp",
+        "knowledge",
+        "api"
+      ],
+      "identity": "Distinct workload identity and least-privilege service role; no shared reader/writer identity.",
+      "configuration": "DeploymentProfile plus immutable component settings and release manifest; secrets by SecretRef only.",
+      "failure_behavior": "Fail closed for authority/durability; expose degraded state and reconcile under the owning protocol. Redis is bypassed; external ambiguity is not repeated.",
+      "observability": [
+        "health/readiness",
+        "request latency and errors",
+        "queue/pool admission",
+        "correlation and immutable evidence IDs"
+      ],
+      "acceptance_ids": [
+        "M-01",
+        "M-08",
+        "X-03",
+        "CAP-04",
+        "CAP-05",
+        "CAP-06",
+        "CAP-17",
+        "PW-02",
+        "PW-03",
+        "PW-04",
+        "PW-06",
+        "PW-07",
+        "PW-09",
+        "PW-15",
+        "PW-16",
+        "ADM-02",
+        "ADM-08",
+        "ADM-09",
+        "ADM-10",
+        "ADM-12",
+        "ADM-13",
+        "ADM-14",
+        "ADM-15",
+        "ADM-16",
+        "ADM-22",
+        "GRA-02",
+        "GRA-03",
+        "WT-05",
+        "WT-07"
+      ],
+      "observability_contract": {
+        "catalog": "observability.json",
+        "component_id": "C-24"
+      },
+      "packaging_contract": {
+        "catalog": "packaging.json",
+        "component_id": "C-24"
+      },
+      "capability_contract": "behavior/capability-registration-and-configuration.md",
+      "status": "Conditional",
+      "status_condition": "Enable only configured qualified sources and tool profiles; Tavily Research additionally requires the governed active-read/effect and pricing gates.",
+      "evidence_state": "Assumed",
+      "evidence_scope": "Application integration fitness is unmeasured; component acceptance_ids and compatibility gates must pass. Documented upstream features do not establish this system's runtime behavior."
+    },
+    {
+      "id": "C-25",
+      "key": "sites",
+      "name": "Site gateway and Site Connectors",
+      "layer": "integrations",
+      "owner": "Site/security",
+      "deployment_unit": "Gateway plus per-site connector",
+      "technology": "Typed authenticated outbound site protocol",
+      "module": "src/ai_support/sites",
+      "responsibility": "target identity, bounded diagnostics and registered actions. TASK-ACCESS: enforce exact target, field, lease and approved effect scope with minimum local Kubernetes/provider identity; independently verify outcomes.",
+      "depends_on": [
+        "effects",
+        "external"
+      ],
+      "identity": "Distinct workload identity and least-privilege service role; no shared reader/writer identity.",
+      "configuration": "DeploymentProfile plus immutable component settings and release manifest; secrets by SecretRef only.",
+      "failure_behavior": "Fail closed for authority/durability; expose degraded state and reconcile under the owning protocol. Redis is bypassed; external ambiguity is not repeated.",
+      "observability": [
+        "health/readiness",
+        "request latency and errors",
+        "queue/pool admission",
+        "correlation and immutable evidence IDs"
+      ],
+      "acceptance_ids": [
+        "M-01",
+        "M-08",
+        "X-03"
+      ],
+      "observability_contract": {
+        "catalog": "observability.json",
+        "component_id": "C-25"
+      },
+      "packaging_contract": {
+        "catalog": "packaging.json",
+        "component_id": "C-25"
+      },
+      "status": "Conditional",
+      "status_condition": "Enable only for configured authorized site targets.",
+      "evidence_state": "Assumed",
+      "evidence_scope": "Application integration fitness is unmeasured; component acceptance_ids and compatibility gates must pass. Documented upstream features do not establish this system's runtime behavior."
+    },
+    {
+      "id": "C-26",
+      "key": "observability",
+      "name": "Application observability",
+      "layer": "operations",
+      "owner": "Operations",
+      "deployment_unit": "Collector releases; optional separately owned backend releases",
+      "technology": "OpenTelemetry SDKs/Collector; selected Nebius-managed storage and external Grafana; optional VictoriaMetrics/Loki/Tempo/Kafka/Grafana HA bundle",
+      "module": "deploy/observability",
+      "responsibility": "Sanitized product metrics/logs/traces, qualified dashboard/query profiles and bounded export; never diagnostic-source authority. Resource admission, measurements and containment use behavior/agent-resource-management.md and RESOURCE-CONTROL under this existing owner. The qualified local observer supplies authenticated scoped node/ancestor/volume measurements to C-20 independently of export/Grafana. It cannot grant capacity, release reservations or authorize diagnostic-source access.",
+      "depends_on": [
+        "foundation"
+      ],
+      "identity": "Distinct workload identity and least-privilege service role; no shared reader/writer identity.",
+      "configuration": "DeploymentProfile.spec.observability and explicit provider_binding; registered exporter/query profiles; ServiceBinding/SecretRef; independent ingest/query/provisioning identities; see behavior/observability.md and behavior/observability-nebius.md. External Grafana/watchdog placement, credential custody and provider qualification are prerequisites, not product-installed resources.",
+      "failure_behavior": "Optional metrics/log/trace export loss follows bounded-loss policy without blocking ordinary work. Missing mandatory local resource observations instead make affected execution health unknown and trigger RESOURCE-CONTROL admission/containment; export success cannot substitute. Immutable audit/effect records remain authoritative. No automatic backend or observer fallback.",
+      "observability": [
+        "health/readiness",
+        "request latency and errors",
+        "queue/pool admission",
+        "correlation and immutable evidence IDs"
+      ],
+      "acceptance_ids": [
+        "P-25",
+        "OBS-01",
+        "OBS-02",
+        "OBS-03",
+        "OBS-04",
+        "OBS-05",
+        "OBS-06",
+        "OBS-07",
+        "OBS-08",
+        "OBS-09",
+        "OBS-10",
+        "OBS-11",
+        "OBS-12",
+        "OBS-13",
+        "OBS-14",
+        "OBS-15",
+        "OBS-16",
+        "X-38",
+        "RM-07",
+        "RM-11",
+        "CW-16",
+        "PC-11",
+        "SA-12"
+      ],
+      "conditional_deployment_units": [
+        "VictoriaMetrics cluster and tenant gateway",
+        "Loki distributed and object-storage binding",
+        "Tempo distributed and object-storage binding",
+        "Kafka/Strimzi operator and dedicated topic",
+        "Grafana replicas and independent CNPG metadata cluster",
+        "Grafana managed provisioning job"
+      ],
+      "observability_contract": {
+        "catalog": "observability.json",
+        "component_id": "C-26"
+      },
+      "capability_dependencies": {
+        "external": [
+          "external"
+        ],
+        "self_hosted": [
+          "platform",
+          "cnpg",
+          "barman",
+          "external"
+        ]
+      },
+      "packaging_contract": {
+        "catalog": "packaging.json",
+        "component_id": "C-26"
+      },
+      "status": "Required",
+      "status_condition": "Required logical component of the selected baseline; supplied platform/external services remain prerequisite bindings, not product provisioning.",
+      "evidence_state": "Assumed",
+      "evidence_scope": "Application integration fitness is unmeasured; component acceptance_ids and compatibility gates must pass. Documented upstream features do not establish this system's runtime behavior."
+    },
+    {
+      "id": "C-27",
+      "key": "lifecycle-jobs",
+      "name": "Migrations, configuration import and verification",
+      "layer": "deployment",
+      "owner": "Release/data/security",
+      "deployment_unit": "Controlled jobs",
+      "technology": "Alembic, typed config compiler and synthetic probes",
+      "module": "src/ai_support/deployment; migrations",
+      "responsibility": "exclusive schema/config activation ledger; capability registration/configuration responsibilities follow behavior/capability-registration-and-configuration.md; administrator identity/connection/inventory/availability duties follow behavior/administration-and-connections.md",
+      "depends_on": [
+        "app-db",
+        "temporal-bootstrap"
+      ],
+      "identity": "Distinct workload identity and least-privilege service role; no shared reader/writer identity.",
+      "configuration": "DeploymentProfile plus immutable component settings and release manifest; secrets by SecretRef only.",
+      "failure_behavior": "Fail closed for authority/durability; expose degraded state and reconcile under the owning protocol. Redis is bypassed; external ambiguity is not repeated.",
+      "observability": [
+        "health/readiness",
+        "request latency and errors",
+        "queue/pool admission",
+        "correlation and immutable evidence IDs"
+      ],
+      "acceptance_ids": [
+        "P-09",
+        "P-10",
+        "P-13",
+        "P-17",
+        "X-09",
+        "X-19",
+        "X-20",
+        "P-29",
+        "P-32",
+        "P-34",
+        "P-36",
+        "P-39",
+        "CAP-07",
+        "CAP-12",
+        "X-36",
+        "X-37",
+        "X-38",
+        "ADM-21",
+        "CW-15",
+        "WT-13"
+      ],
+      "observability_contract": {
+        "catalog": "observability.json",
+        "component_id": "C-27"
+      },
+      "packaging_contract": {
+        "catalog": "packaging.json",
+        "component_id": "C-27"
+      },
+      "capability_contract": "behavior/capability-registration-and-configuration.md",
+      "status": "Required",
+      "status_condition": "Required logical component of the selected baseline; supplied platform/external services remain prerequisite bindings, not product provisioning.",
+      "evidence_state": "Assumed",
+      "evidence_scope": "Application integration fitness is unmeasured; component acceptance_ids and compatibility gates must pass. Documented upstream features do not establish this system's runtime behavior."
+    },
+    {
+      "id": "C-28",
+      "key": "recovery",
+      "name": "Backup/WAL and restore procedures",
+      "layer": "operations",
+      "owner": "Data/security",
+      "deployment_unit": "Controlled jobs and runbooks",
+      "technology": "Operator/plugin resources and independently protected recovery journal",
+      "module": "runbooks/recovery",
+      "responsibility": "recovery authority, quarantine and verified restoration; capability registration/configuration responsibilities follow behavior/capability-registration-and-configuration.md; administrator identity/connection/inventory/availability duties follow behavior/administration-and-connections.md",
+      "depends_on": [
+        "barman",
+        "external",
+        "app-db",
+        "temporal-db"
+      ],
+      "identity": "Distinct workload identity and least-privilege service role; no shared reader/writer identity.",
+      "configuration": "DeploymentProfile plus immutable component settings and release manifest; secrets by SecretRef only.",
+      "failure_behavior": "Fail closed for authority/durability; expose degraded state and reconcile under the owning protocol. Redis is bypassed; external ambiguity is not repeated.",
+      "observability": [
+        "health/readiness",
+        "request latency and errors",
+        "queue/pool admission",
+        "correlation and immutable evidence IDs"
+      ],
+      "acceptance_ids": [
+        "G-24",
+        "G-50",
+        "P-20",
+        "P-21",
+        "X-08",
+        "CAP-16",
+        "ADM-05",
+        "IAM-17",
+        "GRA-16"
+      ],
+      "observability_contract": {
+        "catalog": "observability.json",
+        "component_id": "C-28"
+      },
+      "packaging_contract": {
+        "catalog": "packaging.json",
+        "component_id": "C-28"
+      },
+      "capability_contract": "behavior/capability-registration-and-configuration.md",
+      "status": "Required",
+      "status_condition": "Required logical component of the selected baseline; supplied platform/external services remain prerequisite bindings, not product provisioning.",
+      "evidence_state": "Assumed",
+      "evidence_scope": "Application integration fitness is unmeasured; component acceptance_ids and compatibility gates must pass. Documented upstream features do not establish this system's runtime behavior."
+    },
+    {
+      "id": "C-29",
+      "key": "external",
+      "name": "External service bindings",
+      "layer": "external",
+      "owner": "Deployment owners",
+      "deployment_unit": "Supplied external services",
+      "technology": "Object storage, IdP, model endpoints, SaaS and telemetry",
+      "module": "private declarative configuration",
+      "responsibility": "vendor truth, supplied identity and storage interfaces",
+      "depends_on": [],
+      "identity": "Distinct workload identity and least-privilege service role; no shared reader/writer identity.",
+      "configuration": "DeploymentProfile plus immutable component settings and release manifest; secrets by SecretRef only.",
+      "failure_behavior": "Fail closed for authority/durability; expose degraded state and reconcile under the owning protocol. Redis is bypassed; external ambiguity is not repeated.",
+      "observability": [
+        "health/readiness",
+        "request latency and errors",
+        "queue/pool admission",
+        "correlation and immutable evidence IDs"
+      ],
+      "acceptance_ids": [
+        "M-01",
+        "P-01",
+        "IAM-20"
+      ],
+      "observability_contract": {
+        "catalog": "observability.json",
+        "component_id": "C-29"
+      },
+      "packaging_contract": {
+        "catalog": "packaging.json",
+        "component_id": "C-29"
+      },
+      "status": "Required",
+      "status_condition": "Required logical component of the selected baseline; supplied platform/external services remain prerequisite bindings, not product provisioning.",
+      "evidence_state": "Assumed",
+      "evidence_scope": "Application integration fitness is unmeasured; component acceptance_ids and compatibility gates must pass. Documented upstream features do not establish this system's runtime behavior."
+    },
+    {
+      "id": "C-30",
+      "key": "memory",
+      "name": "Memory Service",
+      "layer": "memory",
+      "owner": "Memory/security",
+      "deployment_unit": "Distinct Deployment and workload identity",
+      "technology": "Python domain service with governed MCP facade",
+      "module": "src/ai_support/memory",
+      "responsibility": "Own memory_db ingestion admission, selected episodes/preferences/decisions, typed temporal memory graph, lineage, model-job reservations, publication, retrieval and governance. External source dependencies are validated through owner APIs.",
+      "depends_on": [
+        "pooler",
+        "external",
+        "controller"
+      ],
+      "identity": "Distinct workload identity and least-privilege service role; no shared reader/writer identity. External dependency retains protected artifact/object storage access; paid provider calls go only through the model gateway.",
+      "configuration": "DeploymentProfile plus immutable component settings and release manifest; secrets by SecretRef only.",
+      "failure_behavior": "Fail closed for authority/durability; expose degraded state and reconcile under the owning protocol. Redis is bypassed; external ambiguity is not repeated.",
+      "observability": [
+        "health/readiness",
+        "request latency and errors",
+        "queue/pool admission",
+        "correlation and immutable evidence IDs"
+      ],
+      "acceptance_ids": [
+        "M-19",
+        "M-20",
+        "M-21",
+        "M-22",
+        "M-23",
+        "M-24",
+        "M-25",
+        "X-15",
+        "X-29",
+        "CTX-10",
+        "CTX-11",
+        "CW-13",
+        "CW-15"
+      ],
+      "observability_contract": {
+        "catalog": "observability.json",
+        "component_id": "C-30"
+      },
+      "packaging_contract": {
+        "catalog": "packaging.json",
+        "component_id": "C-30"
+      },
+      "status": "Required",
+      "status_condition": "Required logical component of the selected baseline; supplied platform/external services remain prerequisite bindings, not product provisioning.",
+      "evidence_state": "Assumed",
+      "evidence_scope": "Application integration fitness is unmeasured; component acceptance_ids and compatibility gates must pass. Documented upstream features do not establish this system's runtime behavior."
+    },
+    {
+      "id": "C-31",
+      "key": "memory-read-mcp",
+      "name": "Memory retrieval MCP",
+      "layer": "memory",
+      "owner": "Memory/security",
+      "deployment_unit": "Distinct Deployment and workload identity",
+      "technology": "Python domain service with governed MCP facade",
+      "module": "src/ai_support/memory/mcp/read",
+      "responsibility": "Expose only authorized memory search, fetch and bounded relationship queries; memory:read audience and read-only downstream routes. Agent-origin tool invocations claim correlation and publish bounded observations through the application owner API; no application database access or model-history reads.",
+      "depends_on": [
+        "memory",
+        "api"
+      ],
+      "identity": "Separate workload identity, credential SecretRef, resource audience and quota; no database or model-provider access. Retrieval data uses only Memory Service allowed routes. Narrow workload permission to application model-tool admission/observation only; no application database or ordinary task-control authority.",
+      "configuration": "DeploymentProfile plus immutable component settings and release manifest; secrets by SecretRef only.",
+      "failure_behavior": "Fail closed for authority/durability; expose degraded state and reconcile under the owning protocol. Redis is bypassed; external ambiguity is not repeated.",
+      "observability": [
+        "health/readiness",
+        "request latency and errors",
+        "queue/pool admission",
+        "correlation and immutable evidence IDs"
+      ],
+      "acceptance_ids": [
+        "M-22"
+      ],
+      "observability_contract": {
+        "catalog": "observability.json",
+        "component_id": "C-31"
+      },
+      "packaging_contract": {
+        "catalog": "packaging.json",
+        "component_id": "C-31"
+      },
+      "status": "Required",
+      "status_condition": "Required logical component of the selected baseline; supplied platform/external services remain prerequisite bindings, not product provisioning.",
+      "evidence_state": "Assumed",
+      "evidence_scope": "Application integration fitness is unmeasured; component acceptance_ids and compatibility gates must pass. Documented upstream features do not establish this system's runtime behavior."
+    },
+    {
+      "id": "C-32",
+      "key": "memory-submit-mcp",
+      "name": "Memory submission MCP",
+      "layer": "memory",
+      "owner": "Memory/security",
+      "deployment_unit": "Distinct Deployment and workload identity",
+      "technology": "Python domain service with governed MCP facade",
+      "module": "src/ai_support/memory/mcp/submit",
+      "responsibility": "Expose candidate submission and owner-scoped ingestion receipt reads to explicitly authorized contributors; no direct publication, verification, correction or deletion.",
+      "depends_on": [
+        "memory"
+      ],
+      "identity": "Separate workload identity, credential SecretRef, resource audience and quota; no database or model-provider access. Calls only Memory Service allowed routes.",
+      "configuration": "DeploymentProfile plus immutable component settings and release manifest; secrets by SecretRef only.",
+      "failure_behavior": "Fail closed for authority/durability; expose degraded state and reconcile under the owning protocol. Redis is bypassed; external ambiguity is not repeated.",
+      "observability": [
+        "health/readiness",
+        "request latency and errors",
+        "queue/pool admission",
+        "correlation and immutable evidence IDs"
+      ],
+      "acceptance_ids": [
+        "M-22"
+      ],
+      "observability_contract": {
+        "catalog": "observability.json",
+        "component_id": "C-32"
+      },
+      "packaging_contract": {
+        "catalog": "packaging.json",
+        "component_id": "C-32"
+      },
+      "status": "Required",
+      "status_condition": "Required logical component of the selected baseline; supplied platform/external services remain prerequisite bindings, not product provisioning.",
+      "evidence_state": "Assumed",
+      "evidence_scope": "Application integration fitness is unmeasured; component acceptance_ids and compatibility gates must pass. Documented upstream features do not establish this system's runtime behavior."
+    },
+    {
+      "id": "C-33",
+      "key": "sandbox",
+      "name": "Isolated execution workspace",
+      "layer": "agents",
+      "owner": "Controller/platform",
+      "deployment_unit": "Controller-created workspace Pod on task-runners",
+      "technology": "Qualified gVisor execution scope and bounded SDK backend operations",
+      "module": "src/ai_support/agent_runtime/sandbox",
+      "responsibility": "Execute admitted filesystem/patch/one-shot shell phases in a separate workspace under C-20 containment; publish bounded observations, never authorize tools or run the agent loop. Distributed Runs and hosted extensions: behavior/distributed-agent-runs.md and behavior/hosted-extensions.md define scoped APIs, durable ownership, task-local SDK execution, MCP admission and isolated scripts/workspaces under this existing component. Resource admission, measurements and containment use behavior/agent-resource-management.md and RESOURCE-CONTROL under this existing owner.",
+      "depends_on": [
+        "controller",
+        "foundation"
+      ],
+      "identity": "Workspace/sandbox Pod/containment generation bound to task epoch; no coordinator, model, MCP, provider or Kubernetes credential.",
+      "configuration": "DeploymentProfile plus immutable component settings and release manifest; secrets by SecretRef only.",
+      "failure_behavior": "Fail closed for authority/durability; expose degraded state and reconcile under the owning protocol. Redis is bypassed; external ambiguity is not repeated.",
+      "observability": [
+        "workspace occupancy and admission",
+        "phase outcomes",
+        "bounded capture and storage failure",
+        "process deadline and containment settlement"
+      ],
+      "acceptance_ids": [
+        "AR-07",
+        "AR-08",
+        "AR-09",
+        "RM-05",
+        "RM-06",
+        "GRA-06",
+        "GRA-07",
+        "CW-02",
+        "CW-03",
+        "CW-07",
+        "CW-14",
+        "WT-08",
+        "WT-09",
+        "WT-12",
+        "WT-16"
+      ],
+      "observability_contract": {
+        "catalog": "observability.json",
+        "component_id": "C-33"
+      },
+      "packaging_contract": {
+        "catalog": "packaging.json",
+        "component_id": "C-33"
+      },
+      "status": "Required",
+      "status_condition": "Required logical component of the selected baseline; supplied platform/external services remain prerequisite bindings, not product provisioning.",
+      "evidence_state": "Assumed",
+      "evidence_scope": "Application integration fitness is unmeasured; component acceptance_ids and compatibility gates must pass. Documented upstream features do not establish this system's runtime behavior."
+    }
+  ],
+  "agent_template_catalog": "agent-templates.json"
+}

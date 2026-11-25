@@ -151,6 +151,12 @@ instructions, scripts, templates and installation helpers; it does not start an
 unrelated catalog-wide audit. Reuse existing task authority for an in-scope
 repair and its necessary installation without requesting repeated approval.
 
+Before repair, read [skill repair and continuation](references/skill-repair.md).
+A missing workflow step qualifies only when an existing authorized outcome or
+invariant requires it. Keep optional improvements as proposals. Pause affected
+owned work at a safe checkpoint; preserve original acceptance, authority ceiling,
+revision, effects and remaining budget, then recheck current permissions.
+
 1. Identify the causal source owner and verify installed provenance. Distinguish
    an implementation defect from a legitimate denial or requested policy change.
    Reproduce the failure or establish a concrete regression oracle before editing.
@@ -169,9 +175,16 @@ repair and its necessary installation without requesting repeated approval.
    Preserve task state when activation requires a new session; installation
    success alone does not prove that an already-running session loaded the fix.
 5. Reconcile uncertain prior effects before retrying the interrupted operation;
-   observe the corrected path and continue toward the original objective. For a
+   verify checkpoint compatibility with the repaired revision, observe the
+   corrected path and continue toward the original objective. For a
    non-blocking defect, verify the affected behavior and continue remaining work.
    A repeat failure returns to its causal owner without resetting repair budgets.
+
+Coordinate affected consumers before in-place installation, including shared
+runtime changes. Defer activation when safe coordination cannot be established.
+Rollback only owned candidate bytes that still match the reviewed change;
+preserve concurrent edits and failed evidence. The reference owns detailed
+checkpoint, activation, rollback and executable qualification rules.
 
 Preserve active mode, explicit read-only scope, invocation restrictions,
 permissions, workflow ownership, frozen execution boundaries, checkpoints,

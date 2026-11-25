@@ -55,6 +55,9 @@ Source basis:
 | Help interface | After the selected `SKILL.md` loads, `$skill-name --help` and `$skill-name -h` stop before additional tools or mutation; state concise purpose and invocation policy; show exact usage for every public action; describe every public action, positional argument, and flag in one concise line; include `-h, --help`; say when no additional public flags exist; and exclude private helper actions or flags. |
 | Learning loop coverage | Each target `SKILL.md` has a `## Learning Loop` section containing the validator-required public-safe source-learning text. |
 | Learning capture | Durable, reusable knowledge discovered during execution is captured in the local skill source materials when evidence-backed and in scope. |
+| Repair classification | Confirmed defects and required existing-outcome gaps route to global-context-management; speculative optimization stays a proposal. |
+| Repair preservation | Original acceptance, current authority, source provenance, checkpoint compatibility, budgets, concurrent work and rollback boundaries remain intact. |
+| Repair evidence | Source correction, supported installation, activation and resumed-operation evidence remain distinct; text snippets or explanations never certify execution. |
 | Maintainability | Instructions are concise, non-duplicative, and easy to update. |
 | Repository conventions | Skill follows local folder, README, metadata, lint, and changelog conventions. |
 

@@ -85,6 +85,10 @@ Root ignore rules -> gitignore; root CI -> github-workflows
 
 ## Source Validation
 
+Build and development requirements must both support the generated nested SCM
+configuration. The qualified setuptools-scm floor is 10.3.4; the contract test
+parses that configuration using the declared source-test toolchain.
+
 Install the declared `scripts/requirements-test.txt` into a disposable environment,
 then run both `scripts/test_python_project_contract.py` and
 `scripts/test_testing_templates.py`. The latter renders disposable projects and

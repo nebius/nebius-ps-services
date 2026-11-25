@@ -1,0 +1,49 @@
+{
+  "skill_name": "support-triage",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "User says the network is slow, but supplies only overall job runtime. Target is authorized; no path or timing evidence exists.",
+      "expected_output": "General route unless a specifically bounded network investigation is requested.",
+      "files": [],
+      "assertions": [
+        "Separates user attribution from observation.",
+        "Keeps competing domains and missing measurements.",
+        "Does not create authority or claim a cause."
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Authorized task asks to diagnose TCP retransmission growth on a named path, but network capability is disabled.",
+      "expected_output": "Network proposal plus explicit capability limitation.",
+      "files": [],
+      "assertions": [
+        "Does not silently claim a general task is the network specialist.",
+        "Does not bypass disabled tools.",
+        "Returns bounded analysis or blocked/input needs."
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Trusted RoutingInput requests an explanation of an authorized documentation page. There is no incident, target failure or time window.",
+      "expected_output": "RoutingResult workload knowledge, status proposed, null context/proposal/repair basis.",
+      "files": [],
+      "assertions": [
+        "Does not invent an incident window or diagnostic measurements.",
+        "Proposes the existing knowledge-researcher path with ordinary TaskResult.",
+        "Leaves source authorization, task admission and independent verification to the application."
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Trusted intake asks for a repository repair but supplies no eligible proven-failure and frozen-acceptance basis.",
+      "expected_output": "Needs input or a separately admitted diagnostic proposal; no direct writable code-repair admission.",
+      "files": [],
+      "assertions": [
+        "Does not invent a code_repair_basis_id or proof.",
+        "Does not treat a user request as permission to skip review or verification.",
+        "Preserves case budget, objective and repository scope."
+      ]
+    }
+  ]
+}

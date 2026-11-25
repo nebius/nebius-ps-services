@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "status": "specification-not-deployed",
+  "owner": "api",
+  "effective_order": [
+    "platform",
+    "tenant_mandatory",
+    "project"
+  ],
+  "supported_types": [
+    "mcp",
+    "skill",
+    "hook",
+    "plugin"
+  ],
+  "mcp_revision": "2026-07-28",
+  "installation_states": [
+    "uploaded",
+    "validating",
+    "building",
+    "testing",
+    "ready_to_activate",
+    "validation_failed",
+    "configuration_required",
+    "policy_denied",
+    "deployment_failed",
+    "installed_unavailable",
+    "ready",
+    "disabled",
+    "revoked",
+    "removing",
+    "removed"
+  ],
+  "install_permission": "project.tools.install",
+  "lifecycle_permission": "project.tools.manage",
+  "foundation_permission": "tenant.tools.manage",
+  "human_install_approval_required": false,
+  "git_review_required": false,
+  "limits": {
+    "compressed_bytes": 52428800,
+    "expanded_bytes": 209715200,
+    "files": 5000,
+    "path_depth": 16,
+    "single_file_bytes": 20971520,
+    "build_seconds": 600,
+    "test_seconds": 300,
+    "hook_timeout_ms": 30000,
+    "hook_output_bytes": 65536,
+    "hook_retries": 3,
+    "hook_recursion_depth": 0
+  },
+  "custody": {
+    "metadata": "application_db",
+    "artifacts": "protected_object_storage",
+    "credentials": "kubernetes_secrets"
+  },
+  "updates": "checkpoint_and_rebuild",
+  "revocation": "immediate_dispatch_fence",
+  "rollback": "new_activation_revision",
+  "execution": "qualified fixed images and isolated immutable dependency bundles; never coordinator package installation",
+  "hook_delivery": {
+    "retry_identity": "event_id + installation_revision + hook_id; immutable input_digest bound to this key",
+    "overlap": "forbidden; independently prove previous attempt quiescent before retry",
+    "unknown_effect": "reconcile through domain owner; never blind retry",
+    "authority": "immutable binding/input and current authorization rechecked before dispatch",
+    "network": "mediated-only",
+    "external_effects": "domain-owner-only"
+  },
+  "workspace_contract": "behavior/workspace-tools-and-sandboxes.md",
+  "workspace_selection": "Restricting configuration over project installations: explicit agent/workspace/attachment intersection, reviewed complete dependency closure, current principal eligibility and immutable WorkspaceCapabilityBinding. Edition 1.41 minimum authoring/start wires are materialized; runtime qualification remains not-run. Agent creation uses AgentToolSetupContext and existing project installation receipts without creating a workspace."
+}

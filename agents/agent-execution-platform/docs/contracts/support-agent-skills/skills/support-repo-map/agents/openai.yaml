@@ -1,0 +1,5 @@
+interface:
+  display_name: "Support Repository Map"
+  short_description: "Locate causal paths and ownership in source"
+policy:
+  allow_implicit_invocation: true
