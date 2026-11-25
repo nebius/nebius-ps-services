@@ -8,6 +8,12 @@ reset. Ordinary public Worktree actions and Implement behavior are unchanged.
 Handoff regression checks also exercise standalone CLI processes so sibling
 loading does not depend on prior intake imports in the same interpreter.
 
+Between executions, the bound coordinator can seal an already authorized,
+reviewed support-source repair through the private Worktree owner. The
+[support repair contract](references/workflow-contract.md#support-source-repair-commits)
+binds accepted authority, installed local provenance, exact source bytes and
+review evidence. It preserves product state and root-commit receipt rules.
+
 Document-driven SDLC uses [reviewed phase planning](references/phase-planning.md)
 to preserve supplied milestones or derive missing ones. Program admission and
 revalidation compare exact phase definitions with the accepted source manifest;

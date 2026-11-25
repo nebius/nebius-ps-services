@@ -1121,7 +1121,7 @@ No independent verification evidence was recorded before schema v2 migration.
 
 <!-- /FEATURE: FEAT-005 -->
 
-<!-- FEATURE: FEAT-006 reqs=REQ-007 status=ready delivery=implemented priority=P0 version=4 -->
+<!-- FEATURE: FEAT-006 reqs=REQ-007 status=ready delivery=implemented priority=P0 version=5 -->
 ### FEAT-006: Verified source-first skill repair and continuation
 
 #### Requirements Covered
@@ -1156,6 +1156,20 @@ Rollback restores only owned unchanged candidate bytes to captured working
 bytes. Preserve concurrent changes and failed trials. Capture minimal reusable,
 public-safe lessons in the target source; introduce no separate memory store,
 repair engine, background hook or remediation-budget owner.
+
+For automatic-workflow support repairs whose local commits are already
+authorized, Worktree owns a private transaction between executions. The bound
+native coordinator supplies a current accepted constraint reference after
+checking its semantic authority; a digest alone is never permission. Restrict
+changes to the installed owner's physical local source catalog in the original
+repository, outside the product scope. Bind exact branch/head, complete file
+hashes/modes, code/security review and executed checks. Require quiescent writers,
+released resources, no frozen execution and no competing branch/path claim.
+Use the existing source lock, Git safety checks and normal hooks; stage from
+the repository root, verify the staged tree and journal immutable intent.
+Reconciliation admits only the clean exact direct child with matching
+parent/tree/message/files. The operation changes no objective, product
+checkpoint, repair counter or standalone root-commit receipt rule.
 
 Align-skill owns semantic review and evidence separation, not runtime repair.
 Extend its rubric, evaluation guidance and reports without imposing new portable
@@ -11787,7 +11801,7 @@ migration, preserved existing plans and retired only the old managed package.
 
 <!-- /FEATURE: FEAT-053 -->
 
-<!-- FEATURE: FEAT-054 reqs=REQ-055 status=ready delivery=implemented priority=P0 version=6 -->
+<!-- FEATURE: FEAT-054 reqs=REQ-055 status=ready delivery=implemented priority=P0 version=7 -->
 ### FEAT-054: Complete document-package intake and phased delivery
 
 #### Requirements Covered
@@ -11811,6 +11825,15 @@ Pointers must resolve to containers; no partial selection, source rewriting or
 normative-to-informative reclassification substitutes for complete coverage.
 The reviewed selector and namespaces participate in the manifest digest and
 accepted revision; the source owner still cannot certify semantic completeness.
+
+Mixed definition catalogs use disjoint explicit collection selectors. Object-key
+selection inventories named definitions such as schema $defs; row-field selection
+requires the named direct field on every array member and does not reinterpret
+reference fields elsewhere. Local nonnegative integer IDs retain decimal spelling
+under a namespace. Invalid types, empty collections, missing fields, duplicate
+JSON members and effective string/integer identity collisions fail. Complete
+selected-collection extraction is deterministic; selecting every definition
+collection and distinguishing non-catalog contracts remain root-reviewed.
 
 Source-bundle-v2 adds a reviewed planning record: supplied or derived mode,
 source-path references, rationale and normalized phases with dependencies and
@@ -11905,6 +11928,16 @@ No application implementation or native multi-slice delivery is claimed.
 Implemented source_bundle.py, workflow_program.py and accepted objective v2. Portable contract snapshots carry digests, original IDs, explicit dispositions and canonical REQ/FEAT mappings. Programs declare phases, slices and regression criteria; exact input admission rejects unrelated changes. Completed slice definitions and order remain immutable, and full completion requires current obligation evidence beyond phase exit subsets.
 
 #### Verification Evidence
+
+Mixed-definition extraction: 53 source/program/bootstrap tests pass, including
+object-key schemas, mixed direct fields, integer IDs, omissions, wrong collection
+types, duplicate JSON members and identity collisions. Three focused tests pass
+from the installed helper; real source probes retain 576 schema definitions,
+14 template/profile definitions and numeric evaluation identities. Byte/mode
+parity and unchanged shared hooks/registration were independently checked.
+Core, Codex and Claude structural/eval checks and disposable npx discovery,
+copy, repeat-install and isolation pass for both affected skills. Native
+trigger quality and full application acceptance were not tested by this repair.
 
 Focused extension validation passed: 19 native evidence tests, 11 source/scoped-history observer tests, 14 classifier identity tests, 25 source/program tests and 14 delivery tests. Python lint, Markdown lint and diff whitespace checks passed. The earlier target regression run was interrupted before completion when the source snapshot was superseded; it supplies no PASS claim. Full frozen-catalog preflight and both fresh native planning-mode trials remain pending.
 

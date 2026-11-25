@@ -589,6 +589,16 @@ policy denials before attempting repair.
   fixture answers outside the scored agent and preserve inputs and siblings.
   Static wording and explanatory answers do not prove repair-and-resume.
 
+- AC-010: When accepted user authority already includes necessary workflow
+  support repairs and local commits, the bound automatic-workflow coordinator
+  can seal a reviewed repair in its original source catalog between executions.
+  Bind the accepted authority reference, local installed provenance, exact
+  source branch/head, complete changed-file hashes/modes and validation/review
+  evidence. Reject unrelated/product changes, foreign or fenced ownership,
+  frozen executions and active leases/claims. Recover only the journaled exact
+  clean direct child without advancing product state, resetting budgets,
+  fabricating root-turn receipts or reusing closed grants.
+
 #### Negative Criteria
 
 - NC-001: Repair must not change writers, use shell redirection, edit only an
@@ -4356,6 +4366,9 @@ Workflow users need complete document-package intake and phased delivery for saf
 #### Acceptance Criteria
 
 - AC-001: Inventory portable normative sources with relative paths, content digests, authority and stable source IDs. Reject missing references, duplicate IDs within their declared scope, unresolved conflicts and source drift before dispatch. Preserve accepted architecture and original IDs while mapping all obligations to canonical requirements/features; do not flatten source catalogs into bounded prompt lists.
+  Preserve named object definitions, mixed identifier fields and integer case IDs
+  through complete declared collections; distinguish definitions from references.
+  Reject empty selections, missing row IDs and duplicate JSON members.
 - AC-002: Represent phase/package dependencies and exit criteria separately from private delivery slices and task plans. Track scoped checks, full acceptance and release gates independently; partial slices cannot certify whole features or phases.
 - AC-003: Use one semantic spec publisher. Publish concise canonical specs and referenced portable contract assets; workers report gaps. Keep private paths, secrets, raw prompts and runtime state out of reusable artifacts.
 - AC-004: Identify authoritative supplied phases before decomposition. Preserve

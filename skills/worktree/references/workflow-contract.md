@@ -20,6 +20,40 @@ After sealing and reviewed replanning, fresh wave preparation automatically
 [archives and retires superseded candidates](revision-retirement.md) before
 reserving replacement capacity. Original failure evidence remains immutable.
 
+## Support-Source Repair Commits
+
+When existing user authority covers necessary support-source repairs and their
+local commits, the bound coordinator may use private `seal-support-repair`
+between executions. First establish that authority from the accepted objective
+and conversation; a matching constraint digest binds evidence but never creates
+permission. Do not fabricate a root-turn receipt or reuse a closed root grant.
+This is Worktree's local transaction owner within GCM's existing source-first
+repair procedure, not a new repair, permission or budget workflow.
+
+Pass a `workflow/support-repair-candidate-v1` with operation ID, current objective
+digest, accepted constraint index/digest, exact original source branch/head,
+reviewed file hashes/modes, a private `context/` review path/digest and commit
+message. The `workflow/support-repair-review-v1` binds the same head and file map,
+passed code/security reviews and a nonempty list of executed validation checks.
+Review scope includes every changed file. Unobserved qualification stays explicit
+in the checks; it cannot be represented as passing evidence.
+
+The installed local-source marker constrains paths to the physical skill
+catalog in the allocated workflow's original repository. Product paths,
+default branches, symlinks, deletes, unrelated dirt, stale evidence, foreign
+coordinators, active/frozen executions, resource leases and competing claims
+block the operation. Reserve exact catalog paths in the project registry and
+use the shared repository lock and normal Git hooks. Stage with root `git add -A`
+only after exact reviewed bytes and executable modes match. Journal the candidate
+tree, stage and recheck the index, then commit through the transaction owner.
+
+Interrupted operations recover only the journaled clean direct child, with the
+exact parent, tree, message and committed file hashes/modes; replay never creates
+a second commit. Product checkpoints, objective history, repair counters and
+standalone root-commit receipt rules remain unchanged. Preserve ambiguous or
+failed evidence and reconcile before retry. After the scoped installer runs,
+observe a fresh installed invocation before relying on the repair.
+
 ## Accepted objectives and bindings
 
 Canonical public entry is `$implement [request]` or `$sdlc-start [objective]`.

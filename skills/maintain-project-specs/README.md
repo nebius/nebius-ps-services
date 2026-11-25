@@ -94,6 +94,14 @@ coverage uses qualified identities while source IDs stay unchanged. Missing,
 overlapping or duplicate definitions fail before admission. See the
 [source inventory contract](../worktree/references/document-delivery.md).
 
+Mixed catalogs can declare disjoint definition collections: object keys for
+named schemas and direct row fields for roles, profiles or evaluation cases.
+Integer case IDs retain their decimal identity under an explicit namespace.
+Each selected collection is complete; semantic definition/reference classification
+remains root-reviewed. Empty collections, omitted members, invalid types,
+duplicate JSON keys and qualified identity collisions fail. No source rewriting
+or informative reclassification is needed.
+
 The skill understands canonical managed regions in:
 
 - `docs/requirements.md`

@@ -91,6 +91,39 @@ revision and impact review. Choose the actual semantic identifier field, such
 as `operationId` for API operations; a schema property named `id` is not
 automatically an identifier definition. Scope interpretation remains reviewed.
 
+For mixed definition catalogs, use explicit collection selectors. `keys`
+extracts every immediate object member name; `field` extracts the named direct
+field from every row of an array. This distinguishes definitions from references
+that happen to use the same field name elsewhere:
+
+```json
+"id_field": {
+  "catalogs": [
+    {"pointer": "/$defs", "namespace": "Schema", "kind": "keys", "field": null},
+    {"pointer": "/roles", "namespace": "Role", "kind": "field", "field": "role_id"},
+    {"pointer": "/evals", "namespace": "Eval", "kind": "field", "field": "id"}
+  ]
+}
+```
+
+Catalog pointers must be disjoint and resolve to nonempty collections of the
+declared type. Every row must have the selected field. Local names may start
+with a letter, digit or underscore and otherwise use letters, digits, `.`, `_`,
+`:` or `-`; nonnegative integer IDs become their exact decimal spelling in the
+qualified coverage key. Booleans, floats, negative numbers and invalid names
+fail. A string and integer with the same spelling collide; never renumber the
+source. Namespaces and final qualified IDs retain the 128-character bound.
+Duplicate JSON members, namespaces, local identities and coverage omissions fail.
+
+The root must inventory every actual definition collection and review references
+and non-catalog sections; selecting a collection proves its complete extraction,
+not completeness of the root's semantic inventory. A schema's property named
+`id` is a field contract, not an identifier value. Use its definition keys (for
+example, [JSON Schema `$defs`](https://json-schema.org/draft/2020-12/json-schema-core.html#section-8.2.4))
+or other actual named contract sections. Never select an absent field to obtain
+empty coverage, relabel normative content as informative, or omit a catalog
+merely because it uses a different identifier field.
+
 Explicitly inspect links, schema references, normative contradictions and
 duplicate definitions; unresolved conflicts or missing references block intake.
 Per-file limit is 8 MiB; the package limit is 64 MiB. The objective stays small.

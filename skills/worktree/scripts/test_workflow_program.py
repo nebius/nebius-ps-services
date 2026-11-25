@@ -114,6 +114,106 @@ class SourceTests(unittest.TestCase):
                                        "Profile:runner": ["profiles"], "Workload:runner": ["workloads"]})
         self.assertEqual(validate_definition(value, result["coverage"], self.planning(value)), value)
 
+    def definition_catalogs(self, body=None):
+        body = body or {
+            "$defs": {"Request": {"properties": {"id": {"type": "string"}}}},
+            "roles": [{"role_id": "reader"}],
+            "profiles": [{"profile_id": "reader", "role_id": "reader"}],
+            "evals": [{"id": 1}, {"id": 2}],
+        }
+        raw = json.dumps(body).encode()
+        (self.project / "docs/contracts/acceptance.json").write_bytes(raw)
+        self.manifest["sources"][0].update(
+            sha256=hashlib.sha256(raw).hexdigest(),
+            ids=["Schema:Request", "Role:reader", "Profile:reader", "Eval:1", "Eval:2"],
+            id_field={"catalogs": [
+                {"pointer": "/$defs", "namespace": "Schema", "kind": "keys", "field": None},
+                {"pointer": "/roles", "namespace": "Role", "kind": "field", "field": "role_id"},
+                {"pointer": "/profiles", "namespace": "Profile", "kind": "field", "field": "profile_id"},
+                {"pointer": "/evals", "namespace": "Eval", "kind": "field", "field": "id"},
+            ]},
+        )
+        self.manifest["coverage"] = [
+            {**self.coverage[0], "source_id": identity}
+            for identity in self.manifest["sources"][0]["ids"]
+        ]
+
+    def test_definition_catalogs_preserve_keys_fields_and_integer_ids(self):
+        self.definition_catalogs()
+        result = self.validate()
+        self.assertEqual(result["obligation_count"], 5)
+        self.assertEqual(set(result["obligation_basis"]),
+                         {"Schema:Request", "Role:reader", "Profile:reader", "Eval:1", "Eval:2"})
+
+    def test_definition_catalog_selection_cannot_omit_a_member(self):
+        for missing in ("Schema:Request", "Role:reader", "Profile:reader", "Eval:2"):
+            with self.subTest(missing=missing):
+                self.definition_catalogs()
+                self.manifest["sources"][0]["ids"].remove(missing)
+                with self.assertRaises(ProjectSpecError):
+                    self.validate()
+
+    def test_definition_catalogs_reject_invalid_selection(self):
+        for mutation in ("empty", "unused", "overlap", "namespace", "kind", "field",
+                         "key_field", "array_keys", "object_field", "missing_pointer"):
+            with self.subTest(mutation=mutation):
+                self.definition_catalogs()
+                catalogs = self.manifest["sources"][0]["id_field"]["catalogs"]
+                if mutation == "empty":
+                    catalogs.clear()
+                elif mutation == "unused":
+                    catalogs.append({"pointer": "/$defs/Request/properties/id", "namespace": "Empty",
+                                     "kind": "field", "field": "absent"})
+                elif mutation == "overlap":
+                    catalogs.append({"pointer": "", "namespace": "Root", "kind": "keys", "field": None})
+                elif mutation == "namespace":
+                    catalogs[1]["namespace"] = "Schema"
+                elif mutation == "kind":
+                    catalogs[1]["kind"] = "recursive"
+                elif mutation == "field":
+                    catalogs[1]["field"] = "absent"
+                elif mutation == "key_field":
+                    catalogs[0]["field"] = "id"
+                elif mutation == "array_keys":
+                    catalogs[1].update(kind="keys", field=None)
+                elif mutation == "object_field":
+                    catalogs[0].update(kind="field", field="id")
+                else:
+                    catalogs[0]["pointer"] = "/missing"
+                with self.assertRaises(ProjectSpecError):
+                    self.validate()
+
+    def test_definition_catalog_rows_and_identifiers_fail_closed(self):
+        for bad in (True, False, None, 1.0, -1, {}, [], "bad value", "", "1" * 129, 10 ** 128):
+            with self.subTest(bad=bad):
+                self.definition_catalogs({"$defs": {"Request": {}}, "roles": [{"role_id": "reader"}],
+                                          "profiles": [{"profile_id": "reader"}], "evals": [{"id": bad}]})
+                with self.assertRaises(ProjectSpecError):
+                    self.validate()
+        for rows in ([], [{"missing": 1}], [1], [{"id": 1}, {"id": "1"}],
+                     [{"id": 1}, {"id": 1}]):
+            with self.subTest(rows=rows):
+                self.definition_catalogs({"$defs": {"Request": {}}, "roles": [{"role_id": "reader"}],
+                                          "profiles": [{"profile_id": "reader"}], "evals": rows})
+                with self.assertRaises(ProjectSpecError):
+                    self.validate()
+
+    def test_definition_catalog_key_names_and_pointer_escapes(self):
+        self.definition_catalogs({"a/b": {"~key": {"Request": {}}}, "roles": [{"role_id": "reader"}],
+                                  "profiles": [{"profile_id": "reader"}], "evals": [{"id": 1}, {"id": 2}]})
+        self.manifest["sources"][0]["id_field"]["catalogs"][0]["pointer"] = "/a~1b/~0key"
+        self.assertEqual(self.validate()["obligation_count"], 5)
+
+    def test_duplicate_json_members_cannot_hide_definitions(self):
+        self.definition_catalogs()
+        source = self.manifest["sources"][0]
+        path = self.project / source["path"]
+        raw = path.read_bytes().replace(b'"Request":', b'"Request": {}, "Request":')
+        path.write_bytes(raw)
+        source["sha256"] = hashlib.sha256(raw).hexdigest()
+        with self.assertRaisesRegex(ProjectSpecError, "duplicate object member"):
+            self.validate()
+
     def test_scopes_cannot_omit_overlap_or_collapse_identifiers(self):
         for mutation in ("omitted", "overlap", "duplicate_namespace", "missing_id", "missing_coverage"):
             with self.subTest(mutation=mutation):

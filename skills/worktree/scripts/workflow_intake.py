@@ -142,6 +142,9 @@ def main(argv=None):
     command = sub.add_parser('admit-program', allow_abbrev=False)
     command.add_argument('--run-dir', type=Path, required=True)
     command.add_argument('--candidate', type=Path, required=True)
+    command = sub.add_parser('seal-support-repair', allow_abbrev=False)
+    command.add_argument('--run-dir', type=Path, required=True)
+    command.add_argument('--candidate', type=Path, required=True)
     command = sub.add_parser('aggregate-correct', allow_abbrev=False)
     command.add_argument('--run-dir', type=Path, required=True)
     command.add_argument('--execution', required=True)
@@ -185,6 +188,9 @@ def main(argv=None):
         elif args.action == 'status':
             from workflow_automatic import status
             value = status(args.project_root.absolute(), home)
+        elif args.action == 'seal-support-repair':
+            from workflow_support_repair import seal
+            value = seal(args.run_dir, session, read(args.candidate))
         elif args.action == 'aggregate-correct':
             from workflow_automatic import begin_correction
             value = begin_correction(args.run_dir, session, args.execution)

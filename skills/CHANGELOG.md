@@ -4,6 +4,15 @@ All notable changes to the reusable Agent Skills are tracked here.
 
 ## [Unreleased]
 
+- Seal already authorized support-source repairs through the bound workflow
+  coordinator between executions. Bind local installed provenance, accepted
+  authority, exact source and review evidence; preserve product state and
+  recover interrupted commits without reusing root-turn grants.
+
+- Preserve mixed JSON definition catalogs through explicit object-key and row-field
+  selectors, including namespaced integer evaluation IDs. Reject empty or partial
+  collections, malformed selectors, duplicate JSON members and identity collisions.
+
 - Admit locally scoped JSON catalog IDs through explicit disjoint pointer scopes
   and namespaces. Preserve original IDs and normative authority; reject omitted,
   overlapping or duplicate definitions and keep exact source/program coverage.
