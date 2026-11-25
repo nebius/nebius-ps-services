@@ -74,6 +74,44 @@ class SourceTests(unittest.TestCase):
     def test_large_package_has_complete_canonical_coverage(self):
         self.assertEqual(self.validate()["obligation_count"], 601)
 
+    def report_source(self, path="docs/reports/provenance.json"):
+        report = self.project / path
+        report.parent.mkdir(parents=True, exist_ok=True)
+        report.write_text('{"design_sha256": "reviewed-source-digest"}\n')
+        entry = {
+            "path": path,
+            "sha256": hashlib.sha256(report.read_bytes()).hexdigest(),
+            "authority": "informative", "role": "context", "ids": [],
+            "references": [], "id_field": None,
+        }
+        self.manifest["sources"].append(entry)
+        return report, entry
+
+    def test_public_document_report_is_digest_bound_without_obligations(self):
+        report, entry = self.report_source()
+        bundle = self.validate()
+        self.assertIn(entry["path"], bundle["paths"])
+        self.assertEqual(bundle["obligation_count"], 601)
+        report.write_text('{"design_sha256": "changed"}\n')
+        with self.assertRaises(ProjectSpecError):
+            self.validate()
+
+    def test_report_exception_cannot_admit_normative_or_other_sources(self):
+        _, entry = self.report_source()
+        for update in ({"authority": "normative"}, {"role": "contract"},
+                       {"ids": ["AC-0000"]}, {"id_field": "id"}):
+            with self.subTest(update=update):
+                original = entry.copy()
+                entry.update(update)
+                with self.assertRaises(ProjectSpecError):
+                    self.validate()
+                entry.clear()
+                entry.update(original)
+        self.manifest["sources"].pop()
+        self.report_source("src/provenance.json")
+        with self.assertRaises(ProjectSpecError):
+            self.validate()
+
     def test_missing_catalog_id_is_not_compressed_away(self):
         self.manifest["sources"][0]["ids"] = self.ids[:-1]
         with self.assertRaises(ProjectSpecError):

@@ -18,6 +18,14 @@ Keep requirements/design concise and preserve original source identifiers.
 Never commit private source material merely because intake can read it. Use an
 authorized portable snapshot; local paths and credentials are not portable.
 
+An exact public documentation report under `docs/reports/` may join the snapshot
+as `authority: informative`, `role: context`, with empty `ids` and null `id_field`.
+This admits derived provenance needed by contract validation without moving it
+or inventing acceptance obligations. Bind its bytes in the accepted manifest;
+changes require a new accepted revision. Normative assets remain confined to
+`docs/contracts/`. The exception grants no other project write scope and never
+permits confidential reports or credentials.
+
 The accepted objective uses `workflow/accepted-objective-v3` and binds:
 
 ```json

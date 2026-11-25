@@ -83,6 +83,10 @@ controls.
 ## Canonical Documents
 
 Document-driven SDLC uses source-bundle-v2 with a reviewed phase-planning record.
+Digest-bound public reports under `docs/reports/` may be included only as
+identifier-free informative context. This supports derived provenance alongside
+the canonical pair; normative sources remain under `docs/contracts/`, and all
+other path, byte, ownership and coverage checks still apply.
 The source owner validates references and structure; the program owner requires
 exact phase agreement before admission and on revalidation. See
 [phase planning](../worktree/references/phase-planning.md) for supplied versus

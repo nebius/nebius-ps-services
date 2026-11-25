@@ -4,6 +4,10 @@ All notable changes to the reusable Agent Skills are tracked here.
 
 ## [Unreleased]
 
+- Admit digest-bound public documentation reports as identifier-free informative
+  context in source snapshots. Preserve the normative contract boundary and
+  reject report obligations, changed bytes and paths outside the allowed docs.
+
 - Seal already authorized support-source repairs through the bound workflow
   coordinator between executions. Bind local installed provenance, accepted
   authority, exact source and review evidence; preserve product state and

@@ -254,8 +254,15 @@ def validate_bundle(project: Path, manifest_path: str, expected_sha256: str, *, 
                 or SHA.fullmatch(str(source["sha256"])) is None):
             fail("source inventory entry is invalid")
         relative_path(source["path"])
-        if not source["path"].startswith("docs/contracts/"):
-            fail("portable source snapshots must live under docs/contracts")
+        report_context = (
+            source["path"].startswith("docs/reports/")
+            and source["authority"] == "informative"
+            and source["role"] == "context"
+            and not source["ids"]
+            and source["id_field"] is None
+        )
+        if not source["path"].startswith("docs/contracts/") and not report_context:
+            fail("sources require docs/contracts or identifier-free informative context under docs/reports")
         if source["path"] in paths or source["path"] == manifest_path:
             fail("duplicate or self-referencing source path")
         paths.add(source["path"])

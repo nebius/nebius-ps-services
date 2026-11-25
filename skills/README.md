@@ -17,6 +17,8 @@ missing milestones through [phase planning](worktree/references/phase-planning.m
 A reviewed plan in the source manifest binds phase identity, dependencies and
 exits before slice admission. Source-bundle-v2 rejects old manifests without
 conversion; synthetic planning tests remain separate from native delivery proof.
+Public reports under `docs/reports/` can join the digest-bound input snapshot as
+identifier-free informative context; normative sources stay in `docs/contracts/`.
 
 SDLC worker runtime verification also supports counted same-assignment validation
 recovery through the shared owner's read-only authority check. Exact worker,
