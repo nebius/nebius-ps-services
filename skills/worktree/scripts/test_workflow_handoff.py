@@ -7,6 +7,7 @@ import importlib.util
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest import mock
@@ -89,6 +90,22 @@ class HandoffTests(unittest.TestCase):
         with self.assertRaises(WorkflowError):
             self.resume("session-a")
         self.assertEqual(len(list((self.run / "session-handoffs").iterdir())), 1)
+
+    def test_standalone_cli_processes_transfer_an_existing_run(self):
+        candidate = self.root / "candidate.json"
+        write(candidate, self.candidate)
+        cli = Path(__file__).with_name("workflow_intake.py")
+        for action in (
+            ["handoff-prepare", "--run-dir", str(self.run), "--candidate", str(candidate)],
+            ["handoff-arm", "--run-dir", str(self.run), "--adapter", "codex-create-thread"],
+            ["handoff-bind", "--run-dir", str(self.run), "--target-session", "session-b"],
+            ["continue", "--project-root", str(self.repo)],
+        ):
+            env = {**os.environ, "CODEX_THREAD_ID": "session-b" if action[0] == "continue" else "session-a"}
+            result = subprocess.run([sys.executable, "-B", str(cli), "--owner", "agentic-sdlc", *action],
+                                    env=env, text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(handoff.status(self.run)["status"], "CLAIMED")
 
     def test_successor_preserves_checkpoint_objective_lease_and_counters(self):
         frozen = {path: (self.run / path).read_bytes() for path in

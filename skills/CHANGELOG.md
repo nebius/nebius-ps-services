@@ -4,6 +4,9 @@ All notable changes to the reusable Agent Skills are tracked here.
 
 ## [Unreleased]
 
+- Load the session-handoff source reader explicitly in standalone owner commands;
+  verify prepare, arm, binding and continuation in independent CLI processes.
+
 - Add explicitly authorized SDLC coordinator renewal at clean checkpoints between
   executions. Preserve run, source, objective, lease and evidence identities;
   release the predecessor before one native fresh-session launch, bind the

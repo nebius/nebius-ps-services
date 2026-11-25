@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import re
 import stat
+import sys
 
 from workflow_state import WorkflowError, _load_skill_support, digest, directory, lock, read, stable, write
 import workflow_objectives as objectives
@@ -90,6 +91,9 @@ def _immutable(path, value):
 
 
 def _bytes(root, relative):
+    scripts = Path(__file__).resolve().parents[2] / "maintain-project-specs/scripts"
+    if str(scripts) not in sys.path:
+        sys.path.insert(0, str(scripts))
     from project_specs_lib.source_bundle import read_source
     return read_source(root, relative)
 

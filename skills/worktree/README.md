@@ -5,6 +5,8 @@ when the user explicitly authorizes renewal. A complete clean checkpoint freezes
 continuation facts, releases the predecessor and admits one observed native
 successor. Launch ambiguity stays pending; no objective, budget or worktree is
 reset. Ordinary public Worktree actions and Implement behavior are unchanged.
+Handoff regression checks also exercise standalone CLI processes so sibling
+loading does not depend on prior intake imports in the same interpreter.
 
 Document-driven SDLC uses [reviewed phase planning](references/phase-planning.md)
 to preserve supplied milestones or derive missing ones. Program admission and

@@ -122,7 +122,9 @@ use existing retry/recovery owners and ceilings. Sleep prevention, when already
 configured, is a separate owner and must remain unchanged.
 
 Deterministic real-Git tests prove ownership, digest, replay and preservation
-rules. Installed parity proves shipped bytes. A native trial must independently
+rules. Exercise the installed private CLI in independent processes too: an
+in-process fixture can mask missing sibling import setup. Installed parity proves
+shipped bytes. A native trial must independently
 observe a distinct fresh session, exact successful ownership claim, unchanged
 durable state, denied predecessor operations and resumed workflow progress.
 None of these alone certifies weeks of uninterrupted operation.
