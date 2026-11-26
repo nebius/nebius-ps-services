@@ -7,17 +7,29 @@ A platform for governed, durable AI agent runs. The application design is in
 
 ## Development status
 
-The repository contains the initial project scaffold. Product services,
-authorization, durable execution and deployment behavior follow the phased
-[implementation plan](docs/implementation-plan.md). Passing scaffold checks
-establishes packaging and development tooling only; W-01 and product runtime
-acceptance remain incomplete.
+The first local foundation implements signed OIDC login, current authorization,
+tenant/project isolation and an atomic project provisioning request. An authorized
+user can submit a request and view its durable pending receipt in the scoped web
+interface. Matching retries return the same receipt. Model connections remain
+inactive drafts; this slice does not provision projects or run agents.
+
+Local checks exercise actual HTTP and PostgreSQL behavior, including independent
+database observations, rejected-request effects and row-level security. They also
+cover scoped pagination, contract-identity rejection, explicit client reload and
+response cancellation. See the [foundation guide](docs/development/foundation.md)
+for supported routes, dependency setup, test boundaries and limitations.
+
+The broader W-01 milestone and subsequent phases in the
+[implementation plan](docs/implementation-plan.md) remain incomplete. Kubernetes
+deployment, live external identity-provider activation, durable agent execution,
+high availability and production qualification have not been demonstrated.
 
 ## Project structure
 
 - `src/ai_support/`: the modular Python application distribution.
 - `frontend/`: the React, TypeScript and Vite application with its own npm lock.
 - `deployment/`: independently installable Python deployment tooling.
+- `tools/foundation-validation/`: local foundation conformance harness.
 - `tools/design-validation/`: executable design-contract validation.
 - `docs/`: canonical requirements, architecture and behavior contracts.
 
