@@ -285,7 +285,7 @@ class DomainServices:
             access, secret = self.object_credentials[domain]
             # External administrator adapter is explicitly part of the declared
             # deployment workflow; policy is not authored by the test fixture.
-            self.mc("admin", "user", "add", "admin", access, secret)
+            self.mc("admin", "user", "add", "--", "admin", access, secret)
             self.mc("admin", "policy", "create", "admin", domain, "/fixture/" + domain + ".json")
             self.mc("admin", "policy", "attach", "admin", domain, "--user", access)
         protected_file(folder / "payload", b"independent-domain-object\n")
