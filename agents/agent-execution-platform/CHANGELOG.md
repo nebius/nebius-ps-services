@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Document local TEN-01 tenant/project isolation checks, supported scoped routes,
+  the complete conformance command and pending wider tenancy/runtime obligations;
+  retain the distinction between local evidence and production qualification.
 - Fix the local PgBouncer 1.18 renderer by omitting the unsupported
   `max_prepared_statements` directive; retain bounded transaction pools,
   protected runtime identities, session reset and disabled client prepares.
