@@ -96,12 +96,61 @@ def inventory():
     )
 
 
-def run(root, name, command, *, json_output=False):
+def read_web_report(path):
+    """Read only this invocation's bounded, stable regular report file."""
+    limit = 8 * 1024 * 1024
+    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(descriptor, "rb") as report:
+        before = os.fstat(report.fileno())
+        if not stat.S_ISREG(before.st_mode) or before.st_nlink != 1 or before.st_size > limit:
+            raise ValueError("Invalid report file")
+        contents = report.read(limit + 1)
+        after = os.fstat(report.fileno())
+    current = path.lstat()
+    fields = ("st_dev", "st_ino", "st_mode", "st_nlink", "st_size", "st_mtime_ns", "st_ctime_ns")
+    if len(contents) > limit or any(
+        getattr(before, key) != getattr(after, key) or getattr(after, key) != getattr(current, key)
+        for key in fields
+    ):
+        raise ValueError("Report changed during reading")
+
+    def unique_keys(pairs):
+        value = {}
+        for key, item in pairs:
+            if key in value:
+                raise ValueError("Duplicate report key")
+            value[key] = item
+        return value
+
+    decoded = json.loads(contents, object_pairs_hook=unique_keys)
+    counts = (
+        "numTotalTests",
+        "numPassedTests",
+        "numFailedTests",
+        "numPendingTests",
+        "numTodoTests",
+    )
+    if not isinstance(decoded, dict) or type(decoded.get("success")) is not bool:
+        raise ValueError("Invalid report summary")
+    if any(type(decoded.get(key)) is not int or decoded[key] < 0 for key in counts):
+        raise ValueError("Invalid report counts")
+    # Project only typed summary fields; assertion messages can contain private data.
+    return {key: decoded[key] for key in (*counts, "success")}
+
+
+def run(root, name, command, *, json_output=False, json_report=None):
+    if json_report is not None and os.path.lexists(json_report):
+        print(json.dumps({"stage": name, "exit_code": 1, "result": {"status": "stale-report"}}))
+        raise SystemExit(1)
     result = subprocess.run(command, cwd=root, capture_output=True, check=False)
     record = {"stage": name, "exit_code": result.returncode}
     if json_output:
         try:
-            decoded = json.loads(result.stdout)
+            decoded = (
+                read_web_report(json_report)
+                if json_report is not None
+                else json.loads(result.stdout)
+            )
             if name == "web-independent-oracle":
                 record["result"] = {
                     key: decoded.get(key)
@@ -118,13 +167,14 @@ def run(root, name, command, *, json_output=False):
                     not decoded.get("success")
                     or decoded.get("numTotalTests", 0) < 1
                     or decoded.get("numPassedTests") != decoded.get("numTotalTests")
+                    or decoded.get("numFailedTests", 0)
                     or decoded.get("numPendingTests", 0)
                     or decoded.get("numTodoTests", 0)
                 ):
-                    record["exit_code"] = 1
+                    record["exit_code"] = result.returncode or 1
             else:
                 record["result"] = decoded
-        except (UnicodeError, json.JSONDecodeError):
+        except (OSError, ValueError, RecursionError):
             record["result"] = {"status": "unreadable-safe-report"}
             print(json.dumps(record))
             raise SystemExit(1) from None
@@ -217,20 +267,27 @@ def validate(root, mode):
         for operation in ("lint", "format", "typecheck"):
             run(web, "web-" + operation, ["npm", "run", operation])
         # The explicit assertion file cannot be omitted through a changed script.
-        run(
-            web,
-            "web-independent-oracle",
-            [
-                "npm",
-                "exec",
-                "--",
-                "vitest",
-                "run",
-                "src/test/foundation.test.ts",
-                "--reporter=json",
-            ],
-            json_output=True,
-        )
+        # Vitest's JSON reporter writes a file by default, not JSON on stdout.
+        # A fresh private directory prevents a prior report from supplying proof.
+        with tempfile.TemporaryDirectory(prefix="aep-vitest-report-") as report_dir:
+            report = Path(report_dir) / "result.json"
+            run(
+                web,
+                "web-independent-oracle",
+                [
+                    "npm",
+                    "exec",
+                    "--",
+                    "vitest",
+                    "run",
+                    "src/test/foundation.test.ts",
+                    "--reporter=json",
+                    "--outputFile",
+                    str(report),
+                ],
+                json_output=True,
+                json_report=report,
+            )
         run(web, "web-build", ["npm", "run", "build"])
     if mode in ("all", "deployment"):
         deployment = root / "deployment"
