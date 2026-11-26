@@ -44,12 +44,8 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
             raise pytest.UsageError(f"Conflicting test layer: {item.nodeid}")
         if not declared:
             item.add_marker(getattr(pytest.mark, layer))
-        if any(
-            item.get_closest_marker(name) for name in ("enable_socket", "allow_hosts")
-        ):
-            raise pytest.UsageError(
-                "Use project network markers, not pytest-socket escape markers"
-            )
+        if any(item.get_closest_marker(name) for name in ("enable_socket", "allow_hosts")):
+            raise pytest.UsageError("Use project network markers, not pytest-socket escape markers")
         if "socket_enabled" in getattr(item, "fixturenames", ()):
             raise pytest.UsageError("socket_enabled bypasses project network policy")
         local = item.get_closest_marker("local_network") is not None
@@ -62,18 +58,14 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
 
 @pytest.hookimpl(tryfirst=True)
 def pytest_runtest_setup(item: pytest.Item) -> None:
-    if item.get_closest_marker("external") and not item.config.getoption(
-        "run_external"
-    ):
+    if item.get_closest_marker("external") and not item.config.getoption("run_external"):
         raise pytest.UsageError("Selected external test requires --run-external")
 
 
 @pytest.fixture
 def external_target() -> str:
     """Override beside external tests with a side-effect-free target preflight."""
-    pytest.fail(
-        "Define external_target to validate an explicitly configured non-production target"
-    )
+    pytest.fail("Define external_target to validate an explicitly configured non-production target")
 
 
 @pytest.fixture(autouse=True)
@@ -84,9 +76,7 @@ def external_network(request: pytest.FixtureRequest):
         return
     target = request.getfixturevalue("external_target")
     if not isinstance(target, str) or not target.strip():
-        pytest.fail(
-            "external_target must validate and return the selected target identity"
-        )
+        pytest.fail("external_target must validate and return the selected target identity")
     pytest_socket.enable_socket()
     try:
         yield

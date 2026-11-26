@@ -1,22 +1,79 @@
+/* Semantic tokens are presentation only; authorization comes from the API. */
 :root {
-  color: #172033;
-  font-family:
-    Inter,
-    ui-sans-serif,
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    sans-serif;
+  --surface: #f4f6f9;
+  --panel: #ffffff;
+  --text: #172033;
+  --muted: #46536a;
+  --border: #c9d2df;
+  --accent: #164ca4;
+  --focus: #9e3a00;
+  --pending-surface: #fff4d8;
+  color: var(--text);
+  background: var(--surface);
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
   line-height: 1.5;
 }
-
+* {
+  box-sizing: border-box;
+}
 body {
   margin: 0;
 }
-
 main {
   margin: 0 auto;
   max-width: 64rem;
-  padding: 4rem 1.5rem;
+  padding: 3rem 1.5rem;
+}
+h1 {
+  font-size: clamp(1.8rem, 4vw, 2.6rem);
+}
+.eyebrow {
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 0.8rem;
+  padding: 1.5rem;
+  margin-block: 1rem;
+}
+label {
+  display: block;
+  font-weight: 600;
+  margin-top: 1rem;
+}
+input,
+select,
+button {
+  font: inherit;
+  padding: 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 0.4rem;
+}
+input,
+select {
+  width: 100%;
+  max-width: 32rem;
+}
+button {
+  background: var(--accent);
+  color: white;
+  cursor: pointer;
+  margin: 1rem 0.5rem 0 0;
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+.receipt {
+  background: var(--pending-surface);
+  padding: 1rem;
+  margin-top: 1.5rem;
+  overflow-wrap: anywhere;
 }
