@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+- Fix the local PgBouncer 1.18 renderer by omitting the unsupported
+  `max_prepared_statements` directive; retain bounded transaction pools,
+  protected runtime identities, session reset and disabled client prepares.
+- Add separate domain owners, scoped migration and runtime logins, fail-closed
+  provisioning replay, distinct migration ledgers and bounded transaction pools.
+- Restrict application credential custody to its own domain; generate S3 object
+  and listing policies scoped to each domain namespace and expose shared
+  PostgreSQL connection, memory and recovery limits without independent PITR claims.
+- Document the unchanged local conformance oracle, isolated TCP fixture relays
+  and exact structured S3 authorization-denial decoding boundaries.
+
 - Add the local authenticated foundation: signed OIDC login, current permissions,
   forced PostgreSQL row-level security and atomic pending project receipts with
   scoped idempotent replay.

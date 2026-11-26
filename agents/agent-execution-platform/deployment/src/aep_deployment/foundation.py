@@ -22,6 +22,8 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError
 from psycopg.types.json import Jsonb
 
+from aep_deployment.domain_storage import validate_bindings
+
 DATA = Path(__file__).parent / "data"
 
 
@@ -35,7 +37,14 @@ def compile_profile(profile):
     except (ValidationError, ValueError, TypeError) as exc:
         raise ValueError("Invalid deployment profile") from exc
     spec = profile["spec"]
-    databases = spec["domain_databases"]
+    databases = validate_bindings(spec["domain_databases"])
+    capacity = spec["capacity"]
+    if (
+        sum(row["pool_limit"] for row in databases.values())
+        + capacity["reserved_critical_connections"]
+        > capacity["application_pool_limit"]
+    ):
+        raise ValueError("Domain pools exceed the shared cluster connection budget")
     if set(databases) != {"application", "knowledge", "memory"}:
         raise ValueError("Three domains required")
     for field in (
@@ -101,6 +110,7 @@ def _credential(path):
         before = os.fstat(stream.fileno())
         if (
             not stat.S_ISREG(before.st_mode)
+            or before.st_nlink != 1
             or before.st_mode & 0o077
             or before.st_uid != os.getuid()
             or before.st_size > 8192
@@ -125,7 +135,7 @@ def _encrypt(key, value):
     return base64.urlsafe_b64encode(nonce + data).decode()
 
 
-def seed_identity_fixture(database_urls, records, *, session_secret):
+def seed_identity_fixture(database_urls, records, *, session_secret, bindings):
     allowed = {
         "schema_version",
         "tenants",
@@ -137,20 +147,25 @@ def seed_identity_fixture(database_urls, records, *, session_secret):
     }
     if set(records) != allowed or records["schema_version"] != 1 or len(session_secret) != 32:
         raise ValueError("Only explicit identity fixture preconditions are supported")
+    bindings = validate_bindings(bindings)
     if set(database_urls) != {"application_db", "knowledge_db", "memory_db"}:
-        raise ValueError("Three owner bindings required")
+        raise ValueError("Three scoped migration bindings required")
+    binding = bindings["application"]
     with psycopg.connect(database_urls["application_db"]) as db:
         row = db.execute(
             "SELECT current_user,current_database(),rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user"
         ).fetchone()
         if (
             row is None
-            or not row[0].endswith("_owner")
+            or row[0] != binding["migration_role"]
             or row[1] != "application_db"
             or row[2]
             or row[3]
         ):
-            raise ValueError("Fixture setup requires the scoped database owner")
+            raise ValueError("Fixture setup requires the scoped migration identity")
+        from psycopg import sql
+
+        db.execute(sql.SQL("SET LOCAL ROLE {}").format(sql.Identifier(binding["owner_role"])))
 
         def scope(tenant):
             db.execute("SELECT set_config('aep.tenant_id',%s,true)", (tenant,))

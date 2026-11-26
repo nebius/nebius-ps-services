@@ -9,8 +9,11 @@ operations separately in its exported schema.
 
 ## Authority and storage
 
-The API uses three distinct finite runtime pools. Owner-only migrations create
-tenant-qualified tables, composite project foreign keys and forced RLS.
+The API holds only its application-domain runtime credential and one bounded
+`DomainPool`. Knowledge and memory have separate runtime pools and credentials;
+their credentials are rejected by application settings. Dedicated migration
+logins explicitly assume non-login owners to create tenant-qualified tables,
+composite project foreign keys, separate migration ledgers and forced RLS.
 Transaction-local tenant, principal and project settings fail closed when absent
 and cannot change through a nested savepoint. API authority uses current stored
 group membership and the canonical role catalog; UI projections grant nothing.
@@ -97,9 +100,18 @@ The independent `tools/foundation-validation/check.py all` driver copies the
 exact candidate into a private clean checkout and runs the frozen acceptance.
 Its PostgreSQL fixture creates only labelled, bounded loopback resources and
 protected runtime credential files; it verifies cleanup. The deployment seed
-adapter writes only declared identity preconditions. It cannot create sessions,
+adapter uses a scoped migration login and writes only declared identity
+preconditions. It cannot create sessions,
 projects, transactions, receipts or retry rows. Test setup and product behavior
 remain separate evidence.
+
+The complete domain-storage driver composes that unchanged foundation oracle
+with the SQL, PgBouncer and S3 checks described in the
+[domain storage guide](domain-storage.md). Its internal-only service network is
+reached through credential-free TCP relays with loopback publication. Those
+relays provide transport only. S3 negative checks decode the pinned client's
+structured `AccessDenied` or exact `PathInsufficientPermission` translation;
+an arbitrary command, transport or parsing failure is not authorization proof.
 
 Focused resolver and response-body ownership tests supplement full acceptance.
 Contract-identity regressions add real database no-effect observations for
