@@ -29,6 +29,37 @@ spec.loader.exec_module(foundation)
 docker, protected_file = foundation.docker, foundation.protected_file
 
 
+def object_access_denied(result, target):
+    """Decode the pinned mc JSON error without accepting transport failures."""
+    if result.returncode == 0:
+        return False
+    try:
+        rows = [json.loads(line) for line in (result.stdout + result.stderr).splitlines() if line]
+    except ValueError:
+        return False
+    if not rows or any(not isinstance(row, dict) for row in rows):
+        return False
+    errors = [row for row in rows if row.get("status") == "error"]
+    if not errors:
+        return False
+    expected_path = "http://127.0.0.1:9000/" + target.split("/", 1)[1]
+    for row in errors:
+        error = row.get("error")
+        cause = error.get("cause") if isinstance(error, dict) else None
+        detail = cause.get("error") if isinstance(cause, dict) else None
+        if not isinstance(detail, dict):
+            return False
+        if detail.get("Code") == "AccessDenied" and detail.get("BucketName") == BUCKET:
+            continue
+        # mc converts S3 object AccessDenied into PathInsufficientPermission;
+        # listing retains the original S3 error. Match that exact translation.
+        if detail != {"Path": expected_path} or cause.get("message") != (
+            "Insufficient permissions to access this path `" + expected_path + "`"
+        ):
+            return False
+    return True
+
+
 class DomainServices:
     def __init__(self, database):
         self.database = database
@@ -269,9 +300,7 @@ class DomainServices:
 
     def assert_object_denied(self, *arguments):
         result = self.mc(*arguments, check=False)
-        assert result.returncode != 0
-        # A transport/server failure cannot stand in for authorization denial.
-        assert "AccessDenied" in result.stdout + result.stderr
+        assert object_access_denied(result, arguments[-1])
 
     def close(self):
         for container in reversed(self.containers):
