@@ -51,7 +51,7 @@ def services(database):
         yield value
 
 
-def read_admin(database, query, parameters=(), *, domain=None):
+def read_admin(database, query, parameters=None, *, domain=None):
     import psycopg
     from psycopg.conninfo import make_conninfo
 
