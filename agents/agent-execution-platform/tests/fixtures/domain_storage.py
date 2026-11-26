@@ -18,7 +18,7 @@ import time
 import uuid
 from pathlib import Path
 
-FIXTURE_IMAGE = "sha256:04bc09172ded9e587120c1bda93a035c6dcd133d3b262e45261cb56426a20930"
+FIXTURE_IMAGE = "sha256:15e4c39289c47c977f827f80f55af4fd7a38ef217874021a764cd25929ad9b57"
 BUCKET = "aep-domain-fixture"
 spec = importlib.util.spec_from_file_location(
     "aep_domain_foundation", Path(__file__).with_name("foundation.py")
@@ -34,6 +34,7 @@ class DomainServices:
         self.database = database
         self.owner = "aep-domains-" + uuid.uuid4().hex
         self.network = None
+        self.proxy_network = None
         self.containers = []
         self.pooled_urls = {}
         self.configurations = {}
@@ -73,9 +74,7 @@ class DomainServices:
         ]
         if environment:
             options += ["--env-file", str(environment)]
-        if suffix != "s3":
-            options += ["--publish", "127.0.0.1::6432"]
-        else:
+        if suffix == "s3":
             data = directory / "data"
             data.mkdir(mode=0o700)
             options += ["--mount", f"type=bind,src={data},dst=/data"]
@@ -83,6 +82,48 @@ class DomainServices:
         # resolved by the exact owner label during cleanup.
         self.containers.append(name)
         docker(*options, FIXTURE_IMAGE, *arguments)
+        return name
+
+    def launch_proxy(self, suffix, target):
+        """Expose one TCP stream without giving service containers a gateway.
+
+        Docker does not initially publish ports on internal-only endpoints.
+        This fixture relay has no credential mounts or payload logging and
+        cannot replace any product authentication, pool reset or SQL checks.
+        """
+        name = self.owner + "-" + suffix + "-proxy"
+        self.containers.append(name)
+        docker(
+            "create",
+            "--pull=never",
+            "--name",
+            name,
+            "--label",
+            "aep.domain.owner=" + self.owner,
+            "--network",
+            self.proxy_network,
+            "--user",
+            f"{os.getuid()}:{os.getgid()}",
+            "--memory",
+            "64m",
+            "--cpus",
+            "0.5",
+            "--pids-limit",
+            "64",
+            "--read-only",
+            "--cap-drop",
+            "ALL",
+            "--security-opt",
+            "no-new-privileges",
+            "--publish",
+            "127.0.0.1::6432",
+            FIXTURE_IMAGE,
+            "socat",
+            "TCP-LISTEN:6432,bind=0.0.0.0,reuseaddr,fork",
+            "TCP:" + target + ":6432",
+        )
+        docker("network", "connect", self.network, name)
+        docker("start", name)
         return name
 
     def __enter__(self):
@@ -107,6 +148,16 @@ class DomainServices:
                 self.network,
                 self.database.container_id,
             )
+            self.proxy_network = self.owner + "-proxies"
+            docker(
+                "network",
+                "create",
+                "--label",
+                "aep.domain.owner=" + self.owner,
+                "--opt",
+                "com.docker.network.bridge.host_binding_ipv4=127.0.0.1",
+                self.proxy_network,
+            )
             for domain, binding in self.database.bindings.items():
                 folder = self.directory / domain
                 folder.mkdir(mode=0o700)
@@ -125,12 +176,13 @@ class DomainServices:
                     folder / "users.txt", f'"{binding["runtime_role"]}" "{credential}"\n'.encode()
                 )
                 container = self.launch(domain, folder, "pgbouncer", "/fixture/pgbouncer.ini")
+                proxy = self.launch_proxy(domain, container)
                 ports = json.loads(
                     docker(
                         "inspect",
                         "--format",
                         '{{json (index .NetworkSettings.Ports "6432/tcp")}}',
-                        container,
+                        proxy,
                     ).stdout
                 )
                 assert len(ports) == 1 and ports[0]["HostIp"] == "127.0.0.1"
@@ -238,23 +290,33 @@ class DomainServices:
             docker("rm", "--volumes", container)
             assert not docker("ps", "-aq", "--filter", "name=^/" + container + "$").stdout.strip()
         self.containers.clear()
-        if self.network:
+        for network in (self.proxy_network, self.network):
+            if not network:
+                continue
             found = docker(
                 "network",
                 "ls",
                 "-q",
                 "--filter",
-                "name=^" + self.network + "$",
+                "name=^" + network + "$",
                 "--filter",
                 "label=aep.domain.owner=" + self.owner,
             ).stdout.strip()
             if found:
-                docker("network", "disconnect", self.network, self.database.container_id)
-                docker("network", "rm", self.network)
+                if network == self.network:
+                    attached = json.loads(
+                        docker(
+                            "network", "inspect", "--format", "{{json .Containers}}", network
+                        ).stdout
+                    )
+                    if self.database.container_id in (attached or {}):
+                        docker("network", "disconnect", network, self.database.container_id)
+                docker("network", "rm", network)
                 assert not docker(
-                    "network", "ls", "-q", "--filter", "name=^" + self.network + "$"
+                    "network", "ls", "-q", "--filter", "name=^" + network + "$"
                 ).stdout.strip()
-            self.network = None
+        self.proxy_network = None
+        self.network = None
         self.pooled_urls.clear()
         if hasattr(self, "object_credentials"):
             self.object_credentials.clear()
