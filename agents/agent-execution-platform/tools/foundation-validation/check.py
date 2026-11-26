@@ -49,14 +49,14 @@ def pytest_report(arguments):
                 self.errors.append({"test": report.nodeid, "outcome": report.outcome})
 
     report = Report()
-    # Pytest captures test output. Disable its raw terminal reporter as well;
+    # Keep terminal option registration while discarding its raw output;
     # print only names/outcomes, never exception reprs or request credentials.
     with (
         open(os.devnull, "w") as sink,
         contextlib.redirect_stdout(sink),
         contextlib.redirect_stderr(sink),
     ):
-        status = pytest.main(["-p", "no:terminal", *arguments], plugins=[report])
+        status = pytest.main(arguments, plugins=[report])
     passed = sum(x["phase"] == "call" and x["outcome"] == "passed" for x in report.items)
     bad = report.errors + [x for x in report.items if x["outcome"] != "passed"]
     valid = status == 0 and passed > 0 and not bad
