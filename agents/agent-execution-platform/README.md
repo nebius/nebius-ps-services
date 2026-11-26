@@ -26,6 +26,13 @@ namespace policies. The API accepts only its application credential. The
 conformance command and its shared-cluster recovery limits. Implementation is
 subject to the workflow's independent acceptance; this text is not a receipt.
 
+The local TEN-01 checks cover two tenants with two projects each, non-owner
+forced RLS, transaction-pool reuse and retries, scoped API routes and separation
+of tenant governance from project content permissions. The
+[tenancy isolation guide](docs/development/tenancy-isolation.md) lists the current
+routes, conformance command and evidence limits. Wider tenancy and execution
+isolation remain pending.
+
 The broader W-01 milestone and subsequent phases in the
 [implementation plan](docs/implementation-plan.md) remain incomplete. Kubernetes
 deployment, live external identity-provider activation, durable agent execution,
