@@ -19,6 +19,13 @@ cover scoped pagination, contract-identity rejection, explicit client reload and
 response cancellation. See the [foundation guide](docs/development/foundation.md)
 for supported routes, dependency setup, test boundaries and limitations.
 
+Domain storage has distinct non-login owners, migration logins and runtime
+credentials; bounded transaction pools; separate ledgers; and generated S3
+namespace policies. The API accepts only its application credential. The
+[domain storage guide](docs/development/domain-storage.md) defines the local
+conformance command and its shared-cluster recovery limits. Implementation is
+subject to the workflow's independent acceptance; this text is not a receipt.
+
 The broader W-01 milestone and subsequent phases in the
 [implementation plan](docs/implementation-plan.md) remain incomplete. Kubernetes
 deployment, live external identity-provider activation, durable agent execution,

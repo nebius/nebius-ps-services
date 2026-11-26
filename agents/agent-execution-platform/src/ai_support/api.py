@@ -15,13 +15,13 @@ from urllib.parse import urlsplit
 import httpx
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
-from psycopg_pool import ConnectionPool
 from pydantic import BaseModel, ConfigDict, StrictBytes, StrictStr
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import JSONResponse, RedirectResponse
 
 from ai_support.auth import Authentication
 from ai_support.contracts import ContractRegistry, strict_json
+from ai_support.db.pool import DomainPool
 from ai_support.domain import COOKIE, Domain, fail
 from ai_support.pagination import Page
 from ai_support.security import IssuerHTTP, digest
@@ -33,6 +33,7 @@ class Settings(BaseModel):
     public_origin: StrictStr
     contracts_dir: StrictStr
     database_urls: dict[str, str]
+    database_binding: dict
     session_secret: StrictBytes
 
 
@@ -87,9 +88,11 @@ def create_app(settings, *, oidc_http=None, resolve_host=None):
         or len(config.session_secret) != 32
     ):
         raise ValueError("Invalid protected runtime settings")
-    domains = {"application_db", "knowledge_db", "memory_db"}
-    if set(config.database_urls) != domains:
-        raise ValueError("All three domain runtime bindings are required")
+    if (
+        set(config.database_urls) != {"application_db"}
+        or config.database_binding.get("database_name") != "application_db"
+    ):
+        raise ValueError("The API accepts only its application-domain runtime credential")
     contracts = Path(config.contracts_dir)
     registry = ContractRegistry(contracts)
     identity = {
@@ -102,37 +105,15 @@ def create_app(settings, *, oidc_http=None, resolve_host=None):
             (contracts / "behavior/web-ui.md").read_bytes()
         ).hexdigest(),
     }
-    pools = {
-        name: ConnectionPool(
-            url, min_size=0, max_size=8, timeout=10, open=False, kwargs={"autocommit": True}
-        )
-        for name, url in config.database_urls.items()
-    }
-    domain = Domain(pools["application_db"], registry, config.session_secret, identity)
+    pool = DomainPool(config.database_binding, config.database_urls["application_db"])
+    domain = Domain(pool, registry, config.session_secret, identity)
     issuer = IssuerHTTP(oidc_http, resolve_host)
     authentication = Authentication(domain, issuer)
 
     @asynccontextmanager
     async def lifespan(_app):
         try:
-            identities = set()
-            for name, pool in pools.items():
-                pool.open()
-                with pool.connection() as db:
-                    row = db.execute(
-                        "SELECT current_user,current_database(),rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user"
-                    ).fetchone()
-                    if (
-                        row is None
-                        or row[1] != name
-                        or row[2]
-                        or row[3]
-                        or not row[0].endswith("_runtime")
-                    ):
-                        raise ValueError("Unsafe runtime database identity")
-                    identities.add(row[0])
-            if len(identities) != 3:
-                raise ValueError("Shared domain runtime identity")
+            pool.open()
             yield
         finally:
             pending = issuer.close()
@@ -141,8 +122,7 @@ def create_app(settings, *, oidc_http=None, resolve_host=None):
                     "Issuer shutdown retains %d running DNS jobs; threads cannot be cancelled",
                     pending,
                 )
-            for pool in pools.values():
-                pool.close()
+            pool.close()
 
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 
