@@ -1,0 +1,828 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "AccessProject": {
+      "type": "object",
+      "properties": {
+        "tenant_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "application_project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "display_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "status": {
+          "enum": ["provisioning", "active", "suspended", "provisioning_failed"]
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "authorization_revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "creation_receipt_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "execution_binding_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "blocking_codes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "maxItems": 32
+        }
+      },
+      "required": [
+        "tenant_id",
+        "application_project_id",
+        "display_name",
+        "status",
+        "revision",
+        "authorization_revision",
+        "creation_receipt_id",
+        "execution_binding_id",
+        "blocking_codes"
+      ],
+      "additionalProperties": false
+    },
+    "AccessProjectPage": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AccessProject"
+          },
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": ["items", "next_cursor"],
+      "additionalProperties": false
+    },
+    "ContractIdentity": {
+      "type": "object",
+      "properties": {
+        "release_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "api_schema_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "runtime_event_schema_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "ui_contract_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "release_id",
+        "api_schema_digest",
+        "runtime_event_schema_digest",
+        "ui_contract_digest"
+      ],
+      "additionalProperties": false
+    },
+    "ModelConnection": {
+      "type": "object",
+      "properties": {
+        "connection_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "tenant_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "application_project_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "owner_scope": {
+          "type": "string",
+          "enum": ["tenant", "project"]
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "candidate_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "settings": {
+          "$ref": "#/$defs/ModelConnectionSettings"
+        },
+        "credential_connection_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "credential_generation": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "active_revision": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "draft",
+            "validated",
+            "qualification_required",
+            "active",
+            "disabled",
+            "revoked",
+            "reconciliation_required"
+          ]
+        },
+        "blocking_codes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "maxItems": 100,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "connection_id",
+        "tenant_id",
+        "application_project_id",
+        "owner_scope",
+        "revision",
+        "candidate_digest",
+        "settings",
+        "credential_connection_id",
+        "credential_generation",
+        "active_revision",
+        "state",
+        "blocking_codes"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "owner_scope": {
+                "const": "tenant"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "application_project_id": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "application_project_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              }
+            }
+          }
+        }
+      ]
+    },
+    "ModelConnectionSettings": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "environment_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "provider_profile_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "provider_metadata": {
+          "$ref": "#/$defs/ProviderMetadata"
+        }
+      },
+      "required": [
+        "name",
+        "environment_id",
+        "provider_profile_id",
+        "provider_metadata"
+      ],
+      "additionalProperties": false
+    },
+    "ProjectProvisioningReceipt": {
+      "type": "object",
+      "properties": {
+        "tenant_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "application_project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "receipt_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "request_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "requester_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "expected_project_revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "expected_authorization_revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "state": {
+          "enum": [
+            "accepted",
+            "provisioning",
+            "active",
+            "failed",
+            "fenced",
+            "suspended"
+          ]
+        },
+        "bootstrap_assignment_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "maxItems": 2
+        },
+        "blocking_codes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "maxItems": 32
+        },
+        "operation": {
+          "enum": ["create", "enable", "retry_provisioning", "suspend"]
+        }
+      },
+      "required": [
+        "tenant_id",
+        "application_project_id",
+        "receipt_id",
+        "request_digest",
+        "requester_id",
+        "expected_project_revision",
+        "expected_authorization_revision",
+        "state",
+        "bootstrap_assignment_ids",
+        "blocking_codes",
+        "operation"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "suspend"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "state": {
+                "enum": ["suspended", "failed", "fenced"]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "ProviderMetadata": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "self_hosted"
+            },
+            "locality": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "budget_owner_ref": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          "required": ["kind", "locality", "budget_owner_ref"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "managed"
+            },
+            "provider_project_ref": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "region": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "billing_owner_ref": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          "required": [
+            "kind",
+            "provider_project_ref",
+            "region",
+            "billing_owner_ref"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "RunEvent": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "event_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "tenant_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "case_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "event_type": {
+          "enum": [
+            "run_created",
+            "run_changed",
+            "conversation_changed",
+            "input_changed",
+            "task_changed",
+            "action_changed",
+            "resource_changed",
+            "authorization_changed",
+            "cleanup_changed"
+          ]
+        },
+        "observed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "committed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "actor_kind": {
+          "type": "string",
+          "enum": ["human", "workflow", "agent", "gateway", "system"]
+        },
+        "correlation_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "causation_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "projection_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16000
+        },
+        "resource_refs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "maxItems": 30
+        },
+        "application_project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "run_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      },
+      "required": [
+        "schema_version",
+        "event_id",
+        "tenant_id",
+        "case_id",
+        "sequence",
+        "event_type",
+        "observed_at",
+        "committed_at",
+        "actor_kind",
+        "correlation_id",
+        "causation_id",
+        "projection_version",
+        "summary",
+        "resource_refs",
+        "application_project_id",
+        "run_id"
+      ],
+      "additionalProperties": false,
+      "description": "Run-scoped durable invalidation/progress event with commit-ordered sequence. Optional case association is not stream ownership; current authorization filters every delivery."
+    },
+    "SessionView": {
+      "type": "object",
+      "properties": {
+        "principal_display_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "tenant_display_name": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "csrf_token": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "principal_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "tenant_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "principal_type": {
+          "enum": ["tenant_user", "local_operator"]
+        },
+        "authentication_method": {
+          "enum": ["oidc", "local_password_mfa"]
+        },
+        "authorization_revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "identity_validated_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "reauthentication_due_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "access_state": {
+          "enum": ["awaiting_assignment", "active", "suspended", "platform"]
+        },
+        "identity_provider_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "governance_permissions": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "platform.tenants.manage",
+              "platform.recovery.manage",
+              "platform.environment.manage",
+              "tenant.access.manage",
+              "tenant.federation.manage",
+              "tenant.agent.manage",
+              "tenant.audit.read",
+              "tenant.projects.create",
+              "tenant.projects.manage",
+              "tenant.tools.manage",
+              "tenant.models.manage",
+              "tenant.credentials.manage"
+            ]
+          },
+          "maxItems": 50
+        },
+        "project_permissions": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "application_project_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                },
+                "authorization_revision": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "permissions": {
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "chat.use",
+                      "task.start",
+                      "case.read",
+                      "case.contribute",
+                      "task.cancel",
+                      "approval.decide",
+                      "project.access.manage",
+                      "project.lifecycle.manage",
+                      "project.agents.read",
+                      "project.agents.manage",
+                      "project.models.read",
+                      "project.models.manage",
+                      "project.integrations.read",
+                      "project.integrations.manage",
+                      "project.credentials.manage",
+                      "project.audit.read",
+                      "project.view",
+                      "project.tools.install",
+                      "project.tools.manage",
+                      "project.runs.read",
+                      "project.runs.create",
+                      "project.runs.steer",
+                      "project.runs.cancel",
+                      "project.tools.read",
+                      "project.models.use",
+                      "project.repositories.read",
+                      "project.repositories.write",
+                      "project.repositories.merge",
+                      "project.builds.execute",
+                      "project.artifacts.read",
+                      "project.artifacts.publish",
+                      "project.releases.publish",
+                      "project.workspaces.read",
+                      "project.workspaces.create",
+                      "project.workspaces.write",
+                      "project.workspaces.tools.configure",
+                      "project.workspaces.agents.configure",
+                      "project.workspaces.authorize",
+                      "project.specifications.read",
+                      "project.specifications.write",
+                      "project.specifications.accept",
+                      "project.workspaces.share",
+                      "project.workspaces.manage",
+                      "project.workspaces.export",
+                      "project.automations.read",
+                      "project.automations.manage",
+                      "project.runs.pause",
+                      "project.runs.resume"
+                    ]
+                  },
+                  "maxItems": 41
+                }
+              },
+              "required": [
+                "application_project_id",
+                "authorization_revision",
+                "permissions"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "contract_identity": {
+          "$ref": "#/$defs/ContractIdentity"
+        }
+      },
+      "required": [
+        "principal_display_name",
+        "tenant_display_name",
+        "csrf_token",
+        "expires_at",
+        "principal_id",
+        "tenant_id",
+        "principal_type",
+        "authentication_method",
+        "authorization_revision",
+        "identity_validated_at",
+        "reauthentication_due_at",
+        "access_state",
+        "identity_provider_id",
+        "governance_permissions",
+        "project_permissions",
+        "contract_identity"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "principal_type": {
+                "const": "local_operator"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "tenant_id": {
+                "type": "null"
+              },
+              "tenant_display_name": {
+                "type": "null"
+              },
+              "authentication_method": {
+                "const": "local_password_mfa"
+              },
+              "access_state": {
+                "const": "platform"
+              },
+              "identity_provider_id": {
+                "type": "null"
+              },
+              "project_permissions": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "tenant_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "tenant_display_name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "authentication_method": {
+                "const": "oidc"
+              },
+              "access_state": {
+                "enum": ["awaiting_assignment", "active", "suspended"]
+              },
+              "identity_provider_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}
