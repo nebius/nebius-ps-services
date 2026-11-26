@@ -1,8 +1,8 @@
 """Parent-owned local foundation fixture and independent SQL observation.
 
 Fixture setup is outside the product trial. It creates a disposable PostgreSQL
-server, separate database owners and runtime identities, then invokes the real
-migration entrypoint. No session, request, project or receipt is pre-created.
+server, independent observation access, then invokes product provisioning and scoped
+migration entrypoints. No session, request, project or receipt is pre-created.
 The caller must hold any workflow-required runtime lease before entering it.
 """
 
@@ -61,7 +61,10 @@ class DatabaseFixture:
         self.container_id = None
         self.volume_ids = []
         self.temporary = None
-        self.owner_urls = {}
+        self.migration_urls = {}
+        self.bindings = {}
+        self.credential_files = {}
+        self.admin_url = None
         self.runtime_urls = {}
         self.observer_urls = {}
         self.identity = {}
@@ -76,7 +79,11 @@ class DatabaseFixture:
     def _start(self):
         # Missing implementation is expected initial TDD feedback. Resolve it
         # before allocating a container or importing its future dependencies.
+        sys.path.insert(0, str(PROJECT / "deployment/src"))
         migrate = importlib.import_module("ai_support.db.migrate").migrate
+        provision = importlib.import_module(
+            "aep_deployment.domain_storage"
+        ).provision_domain_databases
         import psycopg
         from psycopg import sql
         from psycopg.conninfo import make_conninfo
@@ -159,51 +166,48 @@ class DatabaseFixture:
                 ).format(sql.Literal(observer_password))
             )
             admin.execute("GRANT pg_read_all_data TO aep_fixture_observer")
+            self.admin_url = make_conninfo(**connection)
             for domain, prefix in DOMAINS.items():
-                owner, runtime = prefix + "_owner", prefix + "_runtime"
-                credentials = {
-                    owner: secrets.token_urlsafe(32),
-                    runtime: secrets.token_urlsafe(32),
+                name = domain.removesuffix("_db")
+                runtime, migration = prefix + "_runtime", prefix + "_migration"
+                binding = {
+                    "database_name": domain,
+                    "cluster_binding_id": "disposable-domain-cluster",
+                    "owner_role": prefix + "_owner",
+                    "runtime_role": runtime,
+                    "migration_role": migration,
+                    "pool_limit": 2,
+                    "migration_ledger": "aep." + name + "_migrations",
+                    "object_namespace": name + "-artifacts",
+                    "runtime_secret_ref": name + "-runtime",
+                    "migration_secret_ref": name + "-migration",
+                    "runtime_database_access": [domain],
+                    "migration_database_access": [domain],
                 }
-                for role, value in credentials.items():
-                    admin.execute(
-                        sql.SQL(
-                            "CREATE ROLE {} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE "
-                            "NOINHERIT NOBYPASSRLS PASSWORD {}"
-                        ).format(sql.Identifier(role), sql.Literal(value))
-                    )
-                admin.execute(
-                    sql.SQL("CREATE DATABASE {} OWNER {}").format(
-                        sql.Identifier(domain), sql.Identifier(owner)
-                    )
-                )
-                admin.execute(
-                    sql.SQL("REVOKE ALL ON DATABASE {} FROM PUBLIC").format(sql.Identifier(domain))
-                )
-                admin.execute(
-                    sql.SQL("GRANT CONNECT ON DATABASE {} TO {}").format(
-                        sql.Identifier(domain), sql.Identifier(runtime)
-                    )
-                )
-                admin.execute(
-                    sql.SQL("GRANT CONNECT ON DATABASE {} TO aep_fixture_observer").format(
-                        sql.Identifier(domain)
-                    )
-                )
-                self.owner_urls[domain] = make_conninfo(
-                    **{
-                        **connection,
-                        "dbname": domain,
-                        "user": owner,
-                        "password": credentials[owner],
-                    }
-                )
+                self.bindings[name] = binding
+                credentials = {
+                    runtime: secrets.token_urlsafe(32),
+                    migration: secrets.token_urlsafe(32),
+                }
+                for kind in ("runtime", "migration"):
+                    reference = binding[kind + "_secret_ref"]
+                    path = self.directory / reference
+                    protected_file(path, credentials[binding[kind + "_role"]].encode())
+                    self.credential_files[reference] = path
                 self.runtime_urls[domain] = make_conninfo(
                     **{
                         **connection,
                         "dbname": domain,
                         "user": runtime,
                         "password": credentials[runtime],
+                    }
+                )
+                self.migration_urls[domain] = make_conninfo(
+                    **{
+                        **connection,
+                        "dbname": domain,
+                        "user": migration,
+                        "password": credentials[migration],
                     }
                 )
                 self.observer_urls[domain] = make_conninfo(
@@ -214,7 +218,16 @@ class DatabaseFixture:
                         "password": observer_password,
                     }
                 )
-        migrate(self.owner_urls)
+            # Declared product workflow: fixture never supplies domain grants.
+            provision(self.admin_url, self.bindings, self.credential_files)
+            for domain in DOMAINS:
+                # Extra observer-only access cannot confer runtime permissions.
+                admin.execute(
+                    sql.SQL("GRANT CONNECT ON DATABASE {} TO aep_fixture_observer").format(
+                        sql.Identifier(domain)
+                    )
+                )
+        migrate(self.migration_urls, self.bindings)
         self.identity = {
             "image": POSTGRES_IMAGE,
             "image_id": docker(
@@ -229,7 +242,7 @@ class DatabaseFixture:
             self.directory / "database-connections.json",
             json.dumps(
                 {
-                    "owners": self.owner_urls,
+                    "migrations": self.migration_urls,
                     "runtime": self.runtime_urls,
                     "observer": self.observer_urls,
                 }
@@ -239,8 +252,15 @@ class DatabaseFixture:
 
     def connect(self, domain="application_db", *, runtime=False):
         import psycopg
+        from psycopg import sql
 
-        return psycopg.connect((self.runtime_urls if runtime else self.owner_urls)[domain])
+        connection = psycopg.connect(
+            (self.runtime_urls if runtime else self.migration_urls)[domain]
+        )
+        if not runtime:
+            binding = self.bindings[domain.removesuffix("_db")]
+            connection.execute(sql.SQL("SET ROLE {}").format(sql.Identifier(binding["owner_role"])))
+        return connection
 
     def observe(self, query, parameters=(), *, domain="application_db"):
         """Independent SQL observation; callers supply SELECT statements only."""
@@ -303,7 +323,9 @@ class DatabaseFixture:
                     raise RuntimeError("Owned volume cleanup could not be verified")
             self.container_id = None
             self.volume_ids.clear()
-        self.owner_urls.clear()
+        self.admin_url = None
+        self.credential_files.clear()
+        self.migration_urls.clear()
         self.runtime_urls.clear()
         self.observer_urls.clear()
         if self.temporary:
@@ -321,7 +343,7 @@ def b64url(value: bytes) -> str:
 class ProtocolFixture:
     """Actual HTTPS API with a synthetic issuer below real crypto validation.
 
-    The deployment seed adapter translates fixture records using owner URLs.
+    The deployment seed adapter translates fixture records using migration bindings.
     It cannot create sessions, transactions, projects, receipts or retry records.
     It is never exposed by HTTP. Independent SQL verifies setup and effects.
     """
@@ -501,7 +523,12 @@ class ProtocolFixture:
         }
         # The seed adapter persists only encrypted material or protected
         # references. It never copies plaintext into ordinary records.
-        seed(self.database.owner_urls, records, session_secret=session_secret)
+        seed(
+            self.database.migration_urls,
+            records,
+            session_secret=session_secret,
+            bindings=self.database.bindings,
+        )
         for table in (
             "sessions",
             "oidc_transactions",
@@ -526,7 +553,8 @@ class ProtocolFixture:
                 "deployment_id": "foundation-fixture",
                 "public_origin": self.origin,
                 "contracts_dir": str(PROJECT / "docs/contracts"),
-                "database_urls": self.database.runtime_urls,
+                "database_urls": {"application_db": self.database.runtime_urls["application_db"]},
+                "database_binding": self.database.bindings["application"],
                 "session_secret": base64.b64encode(session_secret).decode(),
             },
             "profile": profile,

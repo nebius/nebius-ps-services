@@ -544,8 +544,9 @@ def test_draft_model_boundary_requires_separate_explicit_role_and_stays_inactive
     }
     private = json.loads((protocol.directory / "server.json").read_text())
     importlib.import_module("aep_deployment.foundation").seed_identity_fixture(
-        protocol.database.owner_urls,
+        protocol.database.migration_urls,
         records,
+        bindings=protocol.database.bindings,
         session_secret=base64.b64decode(private["settings"]["session_secret"]),
     )
     with protocol.database.connect() as connection:

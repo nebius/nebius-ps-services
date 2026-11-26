@@ -285,7 +285,7 @@ def test_resolver_error_uses_safe_dependency_exception():
 def test_application_closes_resolver_and_maps_timeout_and_saturation(monkeypatch, caplog):
     pools = {}
 
-    def pool_factory(name, **_options):
+    def pool_factory(binding, name, **_options):
         pool = MagicMock()
         pool.connection.return_value.__enter__.return_value.execute.return_value.fetchone.return_value = (
             name + "_runtime",
@@ -297,15 +297,27 @@ def test_application_closes_resolver_and_maps_timeout_and_saturation(monkeypatch
         return pool
 
     issuer = Mock(close=Mock(return_value=1))
-    monkeypatch.setattr(api, "ConnectionPool", pool_factory)
+    monkeypatch.setattr(api, "DomainPool", pool_factory)
     monkeypatch.setattr(api, "IssuerHTTP", Mock(return_value=issuer))
     app = api.create_app(
         {
             "deployment_id": "test",
             "public_origin": "https://application.example.invalid",
             "contracts_dir": str(Path(__file__).resolve().parents[3] / "docs/contracts"),
-            "database_urls": {
-                name: name for name in ("application_db", "knowledge_db", "memory_db")
+            "database_urls": {"application_db": "application_db"},
+            "database_binding": {
+                "database_name": "application_db",
+                "runtime_role": "application_db_runtime",
+                "owner_role": "application_db_owner",
+                "migration_role": "application_db_migration",
+                "cluster_binding_id": "fixture",
+                "pool_limit": 2,
+                "migration_ledger": "aep.application_migrations",
+                "object_namespace": "application-artifacts",
+                "runtime_secret_ref": "app-runtime",
+                "migration_secret_ref": "app-migration",
+                "runtime_database_access": ["application_db"],
+                "migration_database_access": ["application_db"],
             },
             "session_secret": bytes(range(32)),
         }
