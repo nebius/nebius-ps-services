@@ -732,7 +732,7 @@ Design readiness does not satisfy runtime qualification.
 <!-- /FEATURE: FEAT-007 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-008 reqs=REQ-008 status=ready delivery=not-started priority=P0 version=2 -->
+<!-- FEATURE: FEAT-008 reqs=REQ-008 status=ready delivery=not-started priority=P0 version=3 -->
 ### FEAT-008: Channels and public API
 
 #### Requirements Covered
@@ -818,6 +818,33 @@ contracts and synthetic fixtures only.
 
 No application or live qualification executed. Extraction validation is recorded
 separately in the report.
+
+#### Contract identity clarification — 2026-11-26
+
+Use HTTP 409 with `contract_mismatch` for the existing release/API/event/UI
+identity guard. Apply this response to every operation already declaring the
+header, including logout. The existing schema-validation rule remains HTTP
+422 `invalid_input` for a missing or malformed required identity; a well-formed
+but stale identity uses HTTP 409 `contract_mismatch`. Authentication,
+authorization and required Origin/CSRF checks retain their established
+precedence. Successful identity comparison supplies no authority.
+
+The API and generated client use the same closed error vocabulary. Select
+409 because the request conflicts with the current release contract; generic
+`conflict` loses the required client decision. HTTP 412 would introduce a new
+conditional-request status without an existing HTTP precondition contract.
+See [HTTP 409](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.10)
+and [HTTP 412](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.13).
+
+Validate the exact status/code across OpenAPI and the shared domain schema.
+Runtime cases must show 422 before mutation effects for missing/malformed
+identities, 409 for stale identities, successful current-identity handling,
+and unchanged 401/403/404 behavior. Receipt lookup continues to require current
+authorization. No compatibility header or automatic mutation retry is added.
+
+This revision clarifies existing CLOSURE-02 behavior. Contract validation is
+separate from product implementation; runtime and delivered proof of this
+revision remain pending.
 
 <!-- /FEATURE: FEAT-008 -->
 
@@ -1272,7 +1299,7 @@ separately in the report.
 <!-- /FEATURE: FEAT-013 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-014 reqs=REQ-014 status=ready delivery=not-started priority=P0 version=2 -->
+<!-- FEATURE: FEAT-014 reqs=REQ-014 status=ready delivery=not-started priority=P0 version=3 -->
 ### FEAT-014: Human access and federation
 
 #### Requirements Covered
@@ -1365,6 +1392,23 @@ separately in the report.
 CLOSURE-01–CLOSURE-04 in addition to the inherited acceptance, with exact first
 owners in [implementation.json](contracts/implementation.json). Design readiness
 does not satisfy runtime qualification.
+
+#### Contract identity clarification — 2026-11-26
+
+`POST /auth/logout` declares shared HTTP 409 `contract_mismatch` and HTTP
+422 `invalid_input` problem responses for the corresponding identity failures.
+After required authentication and Origin/CSRF checks,
+compare the presented contract digest before session revocation, SSE closure
+or cookie clearing. A missing, malformed or stale digest leaves those effects
+unperformed. A current digest follows the existing logout protocol.
+
+Do not add an idempotency-key prerequisite to logout. Verify both rejection
+with the session still usable and the successful current-identity revocation,
+including existing pending/expired-session restrictions.
+
+This revision clarifies existing CLOSURE-02 behavior. Contract validation is
+separate from product implementation; runtime and delivered proof of this
+revision remain pending.
 
 <!-- /FEATURE: FEAT-014 -->
 
@@ -2494,7 +2538,7 @@ separately in the report.
 <!-- /FEATURE: FEAT-026 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-027 reqs=REQ-027 status=ready delivery=not-started priority=P0 version=2 -->
+<!-- FEATURE: FEAT-027 reqs=REQ-027 status=ready delivery=not-started priority=P0 version=3 -->
 ### FEAT-027: Agent Execution Platform
 
 #### Requirements Covered
@@ -2580,6 +2624,23 @@ contracts and synthetic fixtures only.
 
 No application or live qualification executed. Extraction validation is recorded
 separately in the report.
+
+#### Contract identity clarification — 2026-11-26
+
+Keep `contract_mismatch` in the shared `Error.code` enum and map it only to
+HTTP 409 in OpenAPI `x-error-codes` and `Problem409`. Preserve every existing
+code and status pairing, response fields, bounds and permission checks.
+Use the existing `urn:agent-execution-platform:problem:<code>` form with
+sanitized text and server correlation; do not reflect the supplied digest.
+
+Validate a representative problem against both schemas, reject the same code
+under a different status-specific response, and retain unrelated error cases.
+The release/schema identity changes when these source bytes change; previous
+client and acceptance evidence cannot be reused as current-contract proof.
+
+This revision clarifies existing CLOSURE-02 behavior. Contract validation is
+separate from product implementation; runtime and delivered proof of this
+revision remain pending.
 
 <!-- /FEATURE: FEAT-027 -->
 
@@ -3312,7 +3373,7 @@ separately in the report.
 <!-- /FEATURE: FEAT-035 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-036 reqs=REQ-036 status=ready delivery=not-started priority=P0 version=2 -->
+<!-- FEATURE: FEAT-036 reqs=REQ-036 status=ready delivery=not-started priority=P0 version=3 -->
 ### FEAT-036: Web UI and agent workspace
 
 #### Requirements Covered
@@ -3407,6 +3468,23 @@ Apply CLOSURE-01–CLOSURE-04, SMTP-01–SMTP-10, WSL-01–WSL-08 in addition to
 inherited acceptance, with exact first owners in
 [implementation.json](contracts/implementation.json). Design readiness does not
 satisfy runtime qualification.
+
+#### Contract identity clarification — 2026-11-26
+
+Treat HTTP 409 `contract_mismatch` as the existing CLOSURE-02 reload state.
+Show an accessible reload action and re-bootstrap session contract identity
+from the current release. Preserve safe user context under the existing UI
+storage rules, but do not automatically replay the rejected mutation or mint a
+replacement idempotency identity. Current server authorization remains
+required after reload.
+
+Verify stale-tab rejection, the visible reload action, fresh bootstrap and a
+subsequent explicitly initiated action. This clarification does not introduce
+a compatibility path, background mutation retry or new browser persistence.
+
+This revision clarifies existing CLOSURE-02 behavior. Contract validation is
+separate from product implementation; runtime and delivered proof of this
+revision remain pending.
 
 <!-- /FEATURE: FEAT-036 -->
 
