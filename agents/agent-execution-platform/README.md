@@ -89,6 +89,16 @@ predicate compares caller-authenticated observations and always returns
 `qualified_for_runtime=False`. Provider execution, authentication, credential
 custody, grants, budgets and durable Research job limits remain separate work.
 
+## Task permission reviews
+
+The [task permissions guide](docs/development/task-permissions.md) documents
+immutable review validation, full and approval-only disclosure, independent
+authorization purposes and authenticated approval command admission. Decisions
+return durable received receipts with current-authority retry and polling;
+workflow application, upstream grants and target execution remain separate.
+The guide includes the complete local conformance command and all 24 W-01-C7
+requirement/feature mappings with their remaining obligations.
+
 ## License
 
 [Apache License 2.0](LICENSE).
