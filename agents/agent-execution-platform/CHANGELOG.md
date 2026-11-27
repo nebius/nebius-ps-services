@@ -34,3 +34,7 @@
   all 25 W-01-C3 requirement/feature mappings and local conformance commands;
   distinguish predicate proof from signature, transaction, provider, Temporal
   and live activation qualification.
+- Document pure public-web admission, exact callable and trusted-observation
+  contracts, optional coverage versus denial, active Research boundaries and all
+  24 W-01-C4 requirement/feature mappings; retain separate provider, custody,
+  authentication, grant, budget and runtime qualification obligations.
