@@ -297,6 +297,7 @@ def test_invalid_scope_identity_or_trusted_observation_rejects(path, replacement
     ("path", "replacement"),
     [
         ("version", True),
+        ("version", 2),
         ("unknown", 1),
         ("allowed_tools", ["search", "fetch"]),
         ("allowed_tools", ["search", "search"]),
@@ -366,9 +367,9 @@ def test_duplicate_catalog_id_is_rejected(family):
     deny(value)
 
 
-def test_policy_identity_is_exact_even_with_unrelated_version_change():
+def test_policy_identity_is_exact_after_valid_identifier_change():
     value = inputs()
-    value["integration"]["public_web_policy"]["version"] += 1
+    value["integration"]["public_web_policy"]["policy_id"] = "synthetic-public-web-policy-rebound"
     deny(value)
     bind_policy(value)
     assert invoke(value) == decision(NAMES)
