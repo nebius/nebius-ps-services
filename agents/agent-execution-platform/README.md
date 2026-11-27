@@ -70,6 +70,15 @@ Credentials and private endpoints must not be added to this repository or to
 frontend build variables. See the
 [information boundaries](docs/contracts/behavior/information-boundaries.md).
 
+## Admission predicates
+
+The [admission guide](docs/development/admission-predicates.md) documents the
+callable objective-steering, Responses-policy and configuration CAS predicates,
+strict denial and replay behavior, supported local checks and all 25 W-01-C3
+requirement/feature mappings. The functions consume trusted observations and
+return pure decisions. Signature authenticity, transaction/locking integration,
+provider and Temporal execution, and live activation remain separate obligations.
+
 ## License
 
 [Apache License 2.0](LICENSE).

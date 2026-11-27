@@ -30,3 +30,7 @@
 - Add the initial root Python package, independent deployment package and React
   frontend scaffold, with separate dependency locks and development checks.
 - Preserve the designed `src/ai_support/`, `frontend/` and `deployment/` layout.
+- Document the three pure admission owners, exact callable and replay contracts,
+  all 25 W-01-C3 requirement/feature mappings and local conformance commands;
+  distinguish predicate proof from signature, transaction, provider, Temporal
+  and live activation qualification.
