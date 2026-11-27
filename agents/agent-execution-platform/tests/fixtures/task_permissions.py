@@ -412,6 +412,9 @@ class World:
                 timeout=10,
             )
         )
+        exchange_marker = self.protocol.directory / "token-request-observed"
+        assert exchange_marker.read_bytes() == b"observed"
+        exchange_marker.unlink()
         response, _ = self.protocol.login(claims={"sub": subject}, browser=client)
         assert response.status_code == 303
         response = client.get("/v1/session")
