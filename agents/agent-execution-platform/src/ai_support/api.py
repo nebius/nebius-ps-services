@@ -25,6 +25,7 @@ from ai_support.db.pool import DomainPool
 from ai_support.domain import COOKIE, Domain, fail
 from ai_support.pagination import Page
 from ai_support.security import IssuerHTTP, digest
+from ai_support.task_permissions.service import TaskPermissions
 
 
 class Settings(BaseModel):
@@ -107,6 +108,7 @@ def create_app(settings, *, oidc_http=None, resolve_host=None):
     }
     pool = DomainPool(config.database_binding, config.database_urls["application_db"])
     domain = Domain(pool, registry, config.session_secret, identity)
+    task_permissions = TaskPermissions(domain)
     issuer = IssuerHTTP(oidc_http, resolve_host)
     authentication = Authentication(domain, issuer)
 
@@ -408,6 +410,33 @@ def create_app(settings, *, oidc_http=None, resolve_host=None):
                 produce,
             )
         return admitted_response(result)
+
+    @app.get("/v1/agent-tasks/{id}/permissions", operation_id="get_task_permissions")
+    def get_task_permissions(request: Request, id: str):
+        query(request)
+        with domain.session(request, resource=("task", id)) as (db, session, _visible):
+            return output("TaskPermissionReview", task_permissions.view(db, session, id))
+
+    async def decide_permission(request, id, definition):
+        query(request)
+        with domain.session(request, resource=("approval", id)) as (db, session, _visible):
+            value = await body(request, definition)
+            result = task_permissions.admit(db, session, request, id, value, config.public_origin)
+        return admitted_response(result)
+
+    @app.post("/v1/approvals/{id}/approve", operation_id="approve_proposal")
+    async def approve_proposal(request: Request, id: str):
+        return await decide_permission(request, id, "ApprovalApprove")
+
+    @app.post("/v1/approvals/{id}/deny", operation_id="deny_proposal")
+    async def deny_proposal(request: Request, id: str):
+        return await decide_permission(request, id, "ApprovalDeny")
+
+    @app.get("/v1/commands/{id}", operation_id="get_command_receipt")
+    def get_command_receipt(request: Request, id: str):
+        query(request)
+        with domain.session(request, resource=("command", id)) as (db, session, _visible):
+            return output("CommandReceipt", task_permissions.receipt(db, session, id))
 
     @app.api_route("/v1/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
     def unavailable(request: Request, path: str):
