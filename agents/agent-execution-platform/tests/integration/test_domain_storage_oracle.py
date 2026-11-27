@@ -165,7 +165,13 @@ def ledger_rows(database):
             "SELECT version, applied_at FROM aep." + domain + "_migrations ORDER BY version",
             domain=binding["database_name"],
         )
-        assert len(result[domain]) == 1 and result[domain][0][0] == 1
+        # Each domain retains its initial migration and may append later versions.
+        # The caller compares complete rows to prove replay preserves timestamps.
+        versions = [version for version, _ in result[domain]]
+        assert versions and versions[0] == 1
+        assert all(type(version) is int and version > 0 for version in versions)
+        assert versions == sorted(set(versions))
+        assert all(applied_at is not None for _, applied_at in result[domain])
     return result
 
 
