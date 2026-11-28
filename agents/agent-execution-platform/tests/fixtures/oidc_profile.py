@@ -1203,9 +1203,8 @@ class World:
             raise
 
     def observe_lifecycle(self):
-        from ai_support.oidc_jwks import JWKSCache
-
         from ai_support.db.pool import DomainPool
+        from ai_support.oidc_jwks import JWKSCache
         from ai_support.security import IssuerHTTP
 
         get = JWKSCache.get
@@ -1599,7 +1598,6 @@ class World:
 def transport_substitution_oracle(world):
     """Independent real boundary: attempted transport controls cause no DNS/TLS."""
     from ai_support.oidc_profile import OIDCProfile
-
     from ai_support.security import IssuerHTTP
 
     profile = OIDCProfile.from_mapping(profile_for(world.issuer))
