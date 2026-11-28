@@ -30,3 +30,15 @@
 - Add the initial root Python package, independent deployment package and React
   frontend scaffold, with separate dependency locks and development checks.
 - Preserve the designed `src/ai_support/`, `frontend/` and `deployment/` layout.
+- Document the three pure admission owners, exact callable and replay contracts,
+  all 25 W-01-C3 requirement/feature mappings and local conformance commands;
+  distinguish predicate proof from signature, transaction, provider, Temporal
+  and live activation qualification.
+- Document pure public-web admission, exact callable and trusted-observation
+  contracts, optional coverage versus denial, active Research boundaries and all
+  24 W-01-C4 requirement/feature mappings; retain separate provider, custody,
+  authentication, grant, budget and runtime qualification obligations.
+- Document W-01-C7 task-permission review validation, minimal authorized views,
+  independent approval purposes and atomic received-command admission with current
+  authority, retry and polling rules; include all 24 criterion-scoped mappings
+  and local validation limits without runtime or production qualification claims.

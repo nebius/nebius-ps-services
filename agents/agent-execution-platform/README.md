@@ -70,6 +70,35 @@ Credentials and private endpoints must not be added to this repository or to
 frontend build variables. See the
 [information boundaries](docs/contracts/behavior/information-boundaries.md).
 
+## Admission predicates
+
+The [admission guide](docs/development/admission-predicates.md) documents the
+callable objective-steering, Responses-policy and configuration CAS predicates,
+strict denial and replay behavior, supported local checks and all 25 W-01-C3
+requirement/feature mappings. The functions consume trusted observations and
+return pure decisions. Signature authenticity, transaction/locking integration,
+provider and Temporal execution, and live activation remain separate obligations.
+
+## Public-web admission
+
+The [public-web admission guide](docs/development/public-web-admission.md)
+documents the keyword-only `ai_support.public_web_admission.admit` contract,
+strict denial versus missing optional coverage, passive direct tools and active
+Research, local checks and all 24 W-01-C4 requirement/feature mappings. The pure
+predicate compares caller-authenticated observations and always returns
+`qualified_for_runtime=False`. Provider execution, authentication, credential
+custody, grants, budgets and durable Research job limits remain separate work.
+
+## Task permission reviews
+
+The [task permissions guide](docs/development/task-permissions.md) documents
+immutable review validation, full and approval-only disclosure, independent
+authorization purposes and authenticated approval command admission. Decisions
+return durable received receipts with current-authority retry and polling;
+workflow application, upstream grants and target execution remain separate.
+The guide includes the complete local conformance command and all 24 W-01-C7
+requirement/feature mappings with their remaining obligations.
+
 ## License
 
 [Apache License 2.0](LICENSE).
