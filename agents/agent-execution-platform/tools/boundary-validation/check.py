@@ -44,6 +44,113 @@ REQUIRED = frozenset(
     ]
 )
 TEST_FILES = ["tests/unit/test_information_boundary.py", "tests/integration/test_boundary_cli.py"]
+MAX_PROBLEMS = 100
+ERROR_CATEGORIES = (
+    "AssertionError",
+    "ModuleNotFoundError",
+    "ImportError",
+    "SyntaxError",
+    "ValueError",
+    "TypeError",
+    "OSError",
+    "PermissionError",
+    "TimeoutExpired",
+    "RuntimeError",
+    "KeyError",
+    "FileNotFoundError",
+)
+
+
+def safe_problem(row):
+    """Project fixed values only; test parameters and exception text stay private."""
+    result = {}
+    test = row.get("test")
+    if isinstance(test, str):
+        if test in REQUIRED:
+            result["test"] = test
+        else:
+            result["test_sha256"] = hashlib.sha256(test.encode()).hexdigest()
+    else:
+        digest = row.get("test_sha256")
+        if (
+            isinstance(digest, str)
+            and len(digest) == 64
+            and all(value in "0123456789abcdef" for value in digest)
+        ):
+            result["test_sha256"] = digest
+    for key, allowed in (
+        ("phase", {"setup", "call", "teardown", "collection"}),
+        ("outcome", {"passed", "failed", "skipped"}),
+    ):
+        if isinstance(row.get(key), str) and row[key] in allowed:
+            result[key] = row[key]
+    categories = row.get("categories", [])
+    if isinstance(categories, list):
+        result["categories"] = [value for value in ERROR_CATEGORIES if value in categories]
+    if type(row.get("missing_boundary_module")) is bool:
+        result["missing_boundary_module"] = row["missing_boundary_module"]
+    return result
+
+
+def safe_result(value):
+    """Bound the retained summary independently of subprocess-controlled fields."""
+    if not isinstance(value, dict):
+        return {"status": "unstructured-report"}
+    result = {}
+    if value.get("status") in ("passed", "failed"):
+        result["status"] = value["status"]
+    for key in ("mandatory", "passed", "problem_count"):
+        count = value.get(key)
+        if type(count) is int and 0 <= count <= 1_000_000_000:
+            result[key] = count
+    missing = value.get("missing", [])
+    if isinstance(missing, list):
+        result["missing"] = sorted(test for test in REQUIRED if test in missing)
+    problems = value.get("problems", [])
+    if isinstance(problems, list):
+        result["problems"] = [
+            safe_problem(row) for row in problems[:MAX_PROBLEMS] if isinstance(row, dict)
+        ]
+        result["problems_omitted"] = max(len(problems), result.get("problem_count", 0)) - len(
+            result["problems"]
+        )
+    return result
+
+
+class Diagnostics:
+    """Retain only protected bounded reports, separately from disposable snapshots."""
+
+    def __init__(self):
+        self.directory = Path(tempfile.mkdtemp(prefix="aep-boundary-diagnostics-"))
+        self.directory.chmod(0o700)
+        self.identity = None
+        self.ordinal = 0
+
+    def record(self, stage, exit_code, *, stdout=b"", stderr=b"", result=None, category=None):
+        self.ordinal += 1
+        record = {
+            "schema": "aep/boundary-validation-stage-v1",
+            "snapshot": self.identity,
+            "ordinal": self.ordinal,
+            "stage": stage,
+            "exit_code": exit_code,
+            "stdout_bytes": len(stdout),
+            "stdout_sha256": hashlib.sha256(stdout).hexdigest(),
+            "stderr_bytes": len(stderr),
+            "stderr_sha256": hashlib.sha256(stderr).hexdigest(),
+        }
+        if result is not None:
+            record["result"] = safe_result(result)
+        if category is not None:
+            record["category"] = category
+        path = self.directory / f"stage-{self.ordinal:02d}.json"
+        descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(descriptor, "w") as report:
+            json.dump(record, report, sort_keys=True)
+            report.write("\n")
+            report.flush()
+            os.fsync(report.fileno())
+        print(json.dumps({"stage": stage, "report": str(path)}), flush=True)
 
 
 def foundation():
@@ -67,7 +174,14 @@ def pytest_report():
                 self.items.append({"test": report.nodeid, "outcome": report.outcome})
             if report.outcome != "passed":
                 self.problems.append(
-                    {"test": report.nodeid, "phase": report.when, "outcome": report.outcome}
+                    {
+                        "test": report.nodeid,
+                        "phase": report.when,
+                        "outcome": report.outcome,
+                        "categories": [
+                            value for value in ERROR_CATEGORIES if value in str(report.longrepr)
+                        ],
+                    }
                 )
 
         def pytest_collectreport(self, report):
@@ -79,6 +193,9 @@ def pytest_report():
                         "outcome": report.outcome,
                         "missing_boundary_module": "No module named 'ai_support.boundaries'"
                         in str(report.longrepr),
+                        "categories": [
+                            value for value in ERROR_CATEGORIES if value in str(report.longrepr)
+                        ],
                     }
                 )
 
@@ -102,52 +219,76 @@ def pytest_report():
                 "mandatory": len(REQUIRED),
                 "passed": len(passed),
                 "missing": missing,
-                "problems": observer.problems,
+                "problem_count": len(observer.problems),
+                "problems": [safe_problem(row) for row in observer.problems[:MAX_PROBLEMS]],
             }
         )
     )
     return 0 if valid else 1
 
 
-def command(root, stage, argv, *, json_output=False):
+def command(root, stage, argv, diagnostics, *, json_output=False):
     env = dict(os.environ)
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     env["UV_PROJECT_ENVIRONMENT"] = str(root / ".venv")
-    process = subprocess.run(argv, cwd=root, env=env, capture_output=True)
-    record = {"stage": stage, "exit_code": process.returncode}
+    try:
+        process = subprocess.run(argv, cwd=root, env=env, capture_output=True)
+    except OSError:
+        diagnostics.record(stage, None, category="process-launch-failed")
+        raise
+    result = None
     if json_output:
         try:
-            record["result"] = json.loads(process.stdout)
+            result = json.loads(process.stdout)
         except (ValueError, UnicodeDecodeError):
-            record["result"] = {"status": "unreadable-report"}
-            print(json.dumps(record), flush=True)
+            diagnostics.record(
+                stage,
+                process.returncode,
+                stdout=process.stdout,
+                stderr=process.stderr,
+                category="unreadable-report",
+            )
             raise SystemExit(1) from None
-    print(json.dumps(record), flush=True)
+    diagnostics.record(
+        stage,
+        process.returncode,
+        stdout=process.stdout,
+        stderr=process.stderr,
+        result=result,
+        category="command-failed" if process.returncode else "command-passed",
+    )
     if process.returncode:
         raise SystemExit(1)
 
 
-def validate(root):
+def validate(root, diagnostics):
     uv = ["uv", "run", "--frozen", "--python", "3.12", "--group", "dev"]
     command(
         root,
         "frozen-python-environment",
         ["uv", "sync", "--frozen", "--python", "3.12", "--group", "dev"],
+        diagnostics,
     )
     command(
         root,
         "boundary-independent-oracle",
         [*uv, "python", "-B", str(root / "tools/boundary-validation/check.py"), "_pytest"],
+        diagnostics,
         json_output=True,
     )
     checked = [*TEST_FILES, "tools/boundary-validation/check.py", "src/ai_support/boundaries"]
     if (root / "tests/unit/boundaries").is_dir():
         checked.append("tests/unit/boundaries")
-    command(root, "boundary-ruff", [*uv, "ruff", "check", "--no-cache", *checked])
-    command(root, "boundary-format", [*uv, "ruff", "format", "--check", "--no-cache", *checked])
+    command(root, "boundary-ruff", [*uv, "ruff", "check", "--no-cache", *checked], diagnostics)
+    command(
+        root,
+        "boundary-format",
+        [*uv, "ruff", "format", "--check", "--no-cache", *checked],
+        diagnostics,
+    )
 
 
-def snapshot():
+def snapshot(diagnostics):
     reader = foundation()
     root = Path(
         subprocess.run(
@@ -184,26 +325,25 @@ def snapshot():
             content, mode = reader.candidate_file(root, relative)
             if hashlib.sha256(content).hexdigest() != item["sha256"] or mode != item["mode"]:
                 raise ValueError("Candidate content changed")
-        print(
-            json.dumps(
-                {
-                    "stage": "boundary-candidate-frozen",
-                    "files": len(manifest),
-                    "source_manifest_sha256": hashlib.sha256(
-                        json.dumps(manifest, sort_keys=True).encode()
-                    ).hexdigest(),
-                    "lock_sha256": hashlib.sha256((target / "uv.lock").read_bytes()).hexdigest(),
-                    "qualification": "Synthetic local W-01-C8 tooling only; no runtime, compiler, publication or deployment qualification.",
-                }
-            ),
-            flush=True,
-        )
-        validate(target)
+        diagnostics.identity = {
+            "files": len(manifest),
+            "source_manifest_sha256": hashlib.sha256(
+                json.dumps(manifest, sort_keys=True).encode()
+            ).hexdigest(),
+            "lock_sha256": hashlib.sha256((target / "uv.lock").read_bytes()).hexdigest(),
+            "instance_sha256": hashlib.sha256(os.fsencode(target)).hexdigest(),
+        }
+        diagnostics.record("boundary-candidate-frozen", 0, category="snapshot-frozen")
+        validate(target, diagnostics)
     finally:
-        temporary.cleanup()
-        if target.exists():
-            raise RuntimeError("Owned boundary snapshot cleanup incomplete")
-        print(json.dumps({"stage": "boundary-snapshot-cleanup", "status": "passed"}), flush=True)
+        try:
+            temporary.cleanup()
+            if target.exists():
+                raise RuntimeError("Owned boundary snapshot cleanup incomplete")
+        except (OSError, RuntimeError):
+            diagnostics.record("boundary-snapshot-cleanup", 1, category="cleanup-failed")
+            raise
+        diagnostics.record("boundary-snapshot-cleanup", 0, category="cleanup-passed")
 
 
 def main():
@@ -212,20 +352,13 @@ def main():
     if len(sys.argv) != 2 or sys.argv[1] != "all":
         print("usage: check.py all", file=sys.stderr)
         return 2
+    diagnostics = Diagnostics()
     try:
-        snapshot()
-    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
-        print(
-            json.dumps(
-                {
-                    "stage": "boundary-driver",
-                    "status": "failed",
-                    "error_class": type(error).__name__,
-                }
-            )
-        )
+        snapshot(diagnostics)
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+        diagnostics.record("boundary-driver", 1, category="driver-failed")
         return 1
-    print(json.dumps({"stage": "boundary-conformance", "status": "passed"}))
+    diagnostics.record("boundary-conformance", 0, category="conformance-passed")
     return 0
 
 
