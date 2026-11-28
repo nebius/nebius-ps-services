@@ -38,6 +38,25 @@ DOMAINS = {
 PROJECT = Path(__file__).resolve().parents[2]
 
 
+def oidc_discovery_metadata(profile):
+    """The exact discovery bytes approved by this synthetic fixture."""
+    return {
+        "issuer": profile["issuer"],
+        "authorization_endpoint": profile["authorization_endpoint"],
+        "token_endpoint": profile["token_endpoint"],
+        "jwks_uri": profile["jwks_uri"],
+        "response_types_supported": ["code"],
+        "response_modes_supported": ["query"],
+        "grant_types_supported": ["authorization_code"],
+        "subject_types_supported": ["public"],
+        "id_token_signing_alg_values_supported": ["RS256"],
+        "token_endpoint_auth_methods_supported": ["client_secret_basic"],
+        "code_challenge_methods_supported": ["S256"],
+        "authorization_response_iss_parameter_supported": True,
+        "claims_supported": ["iss", "sub", "aud", "exp", "iat", "nonce", "auth_time"],
+    }
+
+
 def protected_file(path: Path, data: bytes) -> None:
     descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(descriptor, "wb") as output:
@@ -398,6 +417,8 @@ class ProtocolFixture:
         from cryptography.hazmat.primitives.asymmetric import rsa
         from cryptography.x509.oid import NameOID
 
+        from ai_support.contracts import canonical_json
+
         sys.path.insert(0, str(PROJECT / "deployment/src"))
         seed = importlib.import_module("aep_deployment.foundation").seed_identity_fixture
         self.key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -447,9 +468,12 @@ class ProtocolFixture:
             "authorization_response_iss_supported": True,
             "pkce_s256": True,
             "auth_time_max_age": True,
-            "metadata_digest": hashlib.sha256(b"foundation-profile").hexdigest(),
+            "metadata_digest": "0" * 64,
             "client_assertion_algorithm": None,
         }
+        profile["metadata_digest"] = hashlib.sha256(
+            canonical_json(oidc_discovery_metadata(profile))
+        ).hexdigest()
         connection = {
             "tenant_id": self.tenant,
             "identity_provider_id": self.provider,
@@ -749,18 +773,7 @@ def serve_protocol(config_path):
         if str(request.url) == profile["issuer"] + "/.well-known/openid-configuration":
             return httpx.Response(
                 200,
-                json={
-                    "issuer": profile["issuer"],
-                    "authorization_endpoint": profile["authorization_endpoint"],
-                    "token_endpoint": profile["token_endpoint"],
-                    "jwks_uri": profile["jwks_uri"],
-                    "response_types_supported": ["code"],
-                    "subject_types_supported": ["public"],
-                    "id_token_signing_alg_values_supported": ["RS256"],
-                    "token_endpoint_auth_methods_supported": ["client_secret_basic"],
-                    "code_challenge_methods_supported": ["S256"],
-                    "authorization_response_iss_parameter_supported": True,
-                },
+                json=oidc_discovery_metadata(profile),
             )
         if str(request.url) == profile["jwks_uri"] and request.method == "GET":
             return httpx.Response(200, json={"keys": [config["jwk"]]})

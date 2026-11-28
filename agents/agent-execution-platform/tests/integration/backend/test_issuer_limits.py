@@ -1,12 +1,14 @@
 """Controlled resolver/stream trials; no DNS, provider, or external network."""
 
 import asyncio
+import hashlib
 import time
 from contextlib import nullcontext
 from pathlib import Path
 from threading import Event
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, Mock
+from urllib.parse import urlsplit
 
 import httpx
 import pytest
@@ -20,6 +22,56 @@ from ai_support.security import IssuerHTTP
 pytestmark = pytest.mark.local_network
 URL = "https://issuer.example.invalid/metadata"
 PUBLIC = "93.184.216.34"
+
+
+def oidc_discovery_metadata(profile):
+    """The exact discovery bytes approved by this synthetic fixture."""
+    return {
+        "issuer": profile["issuer"],
+        "authorization_endpoint": profile["authorization_endpoint"],
+        "token_endpoint": profile["token_endpoint"],
+        "jwks_uri": profile["jwks_uri"],
+        "response_types_supported": ["code"],
+        "response_modes_supported": ["query"],
+        "grant_types_supported": ["authorization_code"],
+        "subject_types_supported": ["public"],
+        "id_token_signing_alg_values_supported": ["RS256"],
+        "token_endpoint_auth_methods_supported": ["client_secret_basic"],
+        "code_challenge_methods_supported": ["S256"],
+        "authorization_response_iss_parameter_supported": True,
+        "claims_supported": ["iss", "sub", "aud", "exp", "iat", "nonce", "auth_time"],
+    }
+
+
+def approved_profile_mapping(endpoint=URL):
+    from ai_support.contracts import canonical_json
+
+    parsed = urlsplit(endpoint)
+    issuer = parsed.scheme + "://" + parsed.netloc
+    profile = {
+        "profile_id": "issuer-limit-synthetic",
+        "issuer": issuer,
+        "authorization_endpoint": issuer + "/authorize",
+        "token_endpoint": issuer + "/token",
+        "jwks_uri": endpoint,
+        "client_auth_method": "client_secret_basic",
+        "id_token_algorithms": ["RS256"],
+        "authorization_response_iss_supported": True,
+        "pkce_s256": True,
+        "auth_time_max_age": True,
+        "metadata_digest": "0" * 64,
+        "client_assertion_algorithm": None,
+    }
+    profile["metadata_digest"] = hashlib.sha256(
+        canonical_json(oidc_discovery_metadata(profile))
+    ).hexdigest()
+    return profile
+
+
+def approved_profile(endpoint=URL):
+    from ai_support.oidc_profile import OIDCProfile
+
+    return OIDCProfile.from_mapping(approved_profile_mapping(endpoint))
 
 
 class Stream(httpx.AsyncByteStream):
@@ -61,22 +113,28 @@ def test_dns_timeout_keeps_all_four_slots_until_actual_completion(monkeypatch):
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
             issuer = IssuerHTTP(client, resolve)
             tasks = [
-                asyncio.create_task(issuer.request("GET", f"https://{i}.example.invalid/"))
+                asyncio.create_task(
+                    issuer.request(
+                        "GET",
+                        profile=approved_profile(f"https://{i}.example.invalid/"),
+                        purpose="jwks",
+                    )
+                )
                 for i in range(4)
             ]
             try:
                 await wait_until(lambda: all(event.is_set() for event in entered))
                 assert issuer.resolver.pending_count == ResolverPool.CAPACITY == 4
                 with pytest.raises(httpx.PoolTimeout):
-                    await issuer.request("GET", URL)
+                    await issuer.request("GET", profile=approved_profile(), purpose="jwks")
                 outcomes = await asyncio.gather(*tasks, return_exceptions=True)
                 assert all(isinstance(outcome, httpx.TimeoutException) for outcome in outcomes)
                 assert issuer.resolver.pending_count == 4
                 with pytest.raises(httpx.PoolTimeout):
-                    await issuer.request("GET", URL)
+                    await issuer.request("GET", profile=approved_profile(), purpose="jwks")
                 assert issuer.close() == 4
                 with pytest.raises(httpx.PoolTimeout):
-                    await issuer.request("GET", URL)
+                    await issuer.request("GET", profile=approved_profile(), purpose="jwks")
                 handler.assert_not_called()
             finally:
                 release.set()
@@ -125,7 +183,7 @@ def test_trickling_body_cannot_extend_actual_three_second_deadline():
             started = asyncio.get_running_loop().time()
             try:
                 with pytest.raises(httpx.TimeoutException):
-                    await issuer.request("GET", URL)
+                    await issuer.request("GET", profile=approved_profile(), purpose="jwks")
                 elapsed = asyncio.get_running_loop().time() - started
                 assert 2.8 <= elapsed < 4
                 assert 1 < stream.delivered < len(stream.chunks)
@@ -151,7 +209,7 @@ def test_dns_and_body_spend_one_deadline(monkeypatch):
             issuer = IssuerHTTP(client, resolve)
             try:
                 with pytest.raises(httpx.TimeoutException):
-                    await issuer.request("GET", URL)
+                    await issuer.request("GET", profile=approved_profile(), purpose="jwks")
                 assert stream.delivered == 0
                 assert stream.closed
             finally:
@@ -171,9 +229,12 @@ def test_exact_response_byte_boundary_before_appending(extra):
             try:
                 if extra:
                     with pytest.raises(ValueError, match="exceeds limit"):
-                        await issuer.request("GET", URL)
+                        await issuer.request("GET", profile=approved_profile(), purpose="jwks")
                 else:
-                    assert await issuer.request("GET", URL) == {}
+                    assert (
+                        await issuer.request("GET", profile=approved_profile(), purpose="jwks")
+                        == {}
+                    )
                 assert stream.closed
             finally:
                 assert issuer.close() == 0
@@ -202,7 +263,7 @@ def test_noncooperative_synchronous_work_cannot_return_late_success(monkeypatch,
                 monkeypatch.setattr(security.json, "loads", loads)
             try:
                 with pytest.raises(httpx.TimeoutException):
-                    await issuer.request("GET", URL)
+                    await issuer.request("GET", profile=approved_profile(), purpose="jwks")
             finally:
                 assert issuer.close() == 0
 
@@ -232,7 +293,7 @@ def test_redirects_are_denied_on_injected_and_pinned_paths(monkeypatch, producti
             issuer = IssuerHTTP(None if production else injected, lambda _: [PUBLIC])
             try:
                 with pytest.raises(ValueError, match="request rejected"):
-                    await issuer.request("GET", URL)
+                    await issuer.request("GET", profile=approved_profile(), purpose="jwks")
                 assert len(requests) == 1
                 if production:
                     assert requests[0].url.host == PUBLIC
@@ -256,9 +317,9 @@ def test_each_request_revalidates_dns_before_http():
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
             issuer = IssuerHTTP(client, resolver)
             try:
-                assert await issuer.request("GET", URL) == {}
+                assert await issuer.request("GET", profile=approved_profile(), purpose="jwks") == {}
                 with pytest.raises(ValueError, match="not public"):
-                    await issuer.request("GET", URL)
+                    await issuer.request("GET", profile=approved_profile(), purpose="jwks")
                 assert resolver.call_count == 2
                 assert handler.call_count == 1
             finally:
@@ -275,7 +336,7 @@ def test_resolver_error_uses_safe_dependency_exception():
         issuer = IssuerHTTP(None, unavailable)
         try:
             with pytest.raises(httpx.ConnectError, match="Issuer resolution failed"):
-                await issuer.request("GET", URL)
+                await issuer.request("GET", profile=approved_profile(), purpose="jwks")
         finally:
             assert issuer.close() == 0
 
@@ -344,9 +405,10 @@ def test_application_closes_resolver_and_maps_timeout_and_saturation(monkeypatch
 def test_callback_key_cardinality_precedes_key_decode_and_identity_effects(monkeypatch, count):
     domain = SimpleNamespace(pool=MagicMock(), secret=object())
     db = domain.pool.connection.return_value.__enter__.return_value
+    profile = approved_profile_mapping()
     configuration = (
         {"provider_kind": "oidc"},
-        {"issuer": "issuer", "token_endpoint": "token", "jwks_uri": "keys"},
+        profile,
         "credential",
     )
     configuration[0].update(client_id="client", redirect_uri="redirect")
@@ -356,7 +418,9 @@ def test_callback_key_cardinality_precedes_key_decode_and_identity_effects(monke
     ]
     keys = [{"kid": "selected", "kty": "RSA"}] + [{"kid": str(i)} for i in range(count - 1)]
     issuer = SimpleNamespace(
-        request=AsyncMock(side_effect=[{"id_token": "opaque"}, {"keys": keys}])
+        request=AsyncMock(
+            side_effect=[oidc_discovery_metadata(profile), {"id_token": "opaque"}, {"keys": keys}]
+        )
     )
     monkeypatch.setattr(auth, "tenant_transaction", lambda *args, **kwargs: nullcontext())
     monkeypatch.setattr(
@@ -374,12 +438,20 @@ def test_callback_key_cardinality_precedes_key_decode_and_identity_effects(monke
     decode = Mock(side_effect=ReachedKeyDecode)
     monkeypatch.setattr(auth.jwt.PyJWK, "from_dict", decode)
     request = SimpleNamespace(
-        query_params=QueryParams("state=state&code=code&iss=issuer"),
+        query_params=QueryParams("state=state&code=code&iss=" + profile["issuer"]),
         cookies={auth.TRANSACTION_COOKIE: "binding"},
     )
     expected = ReachedKeyDecode if count == 32 else HTTPException
+
+    async def trial():
+        authentication = auth.Authentication(domain, issuer)
+        try:
+            await authentication.callback(request, "provider")
+        finally:
+            await authentication.jwks_cache.close()
+
     with pytest.raises(expected):
-        asyncio.run(auth.Authentication(domain, issuer).callback(request, "provider"))
+        asyncio.run(trial())
     assert decode.call_count == (1 if count == 32 else 0)
     assert db.execute.call_count == 2
     assert db.execute.call_args_list[0].args[0].startswith("DELETE FROM aep.oidc_transactions")
