@@ -64,6 +64,7 @@ CATEGORIES = frozenset(
         "OIDCSetupError",
         "OIDCCleanupError",
         "UsageError",
+        "SocketBlockedError",
     }
 )
 MISSING_INTERFACES = frozenset({"ai_support.oidc_profile", "ai_support.oidc_jwks"})
@@ -815,6 +816,8 @@ def pytest_report(mode):
 
     observer = Report()
     args = ["-p", "no:cacheprovider", *selected]
+    if mode == "cache":
+        args += ["--allow-unix-socket"]
     if mode == "runtime":
         args += ["-m", "external", "--run-external"]
     with (
