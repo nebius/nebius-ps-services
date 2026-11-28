@@ -1,3 +1,4 @@
+/// <reference types="node" />
 // @vitest-environment node
 /**
  * Coordinator-owned W-01-C16 / PC-01 client contract oracle.

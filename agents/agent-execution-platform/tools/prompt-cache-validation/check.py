@@ -862,7 +862,7 @@ FROZEN_INPUTS = {
     "docs/contracts/schemas/domain.schema.json": "90717f791e68442596ef11a245863093806ceb292d82f04acbfbd1870a99d7b0",
     "frontend/package-lock.json": "1d10c812973635c9ab44c8345aa4e26aa6936dc07be8c4f9abc3ba6e35c4a01c",
     "frontend/package.json": "61bcacb625153fdad79e4ee886126077f82009a8ebf6fd5e9812931a1507d798",
-    "frontend/src/lib/__tests__/prompt-cache-contracts.oracle.test.ts": "a9b035c72b57e2ad538bc6f51cf108f3b05d7f2226ed1ca1f743ba09bab73c1a",
+    "frontend/src/lib/__tests__/prompt-cache-contracts.oracle.test.ts": "7f07025c1bb86e1ac7268713c8a5e14489036befb6a0d0981e7ffefecffd428b",
     "frontend/src/lib/contract-identity.test.tsx": "7cd9d1b732f9eace36ad6305a790c80bef8405131e3598e53f9fcb913a8bae28",
     "frontend/src/lib/session.body.test.ts": "b0a281594d574a17913553be317af096920b5625afe9f23bcea392d70a08f5d8",
     "frontend/src/test/foundation.test.ts": "ec5f024ba37c7babe196d973ece57b4eae91d6d3206b2bf2a71d367e9b1a07bb",
