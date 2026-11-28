@@ -59,9 +59,8 @@ def approved(document=None):
 
 
 def test_profile_uses_complete_canonical_schema_and_digest():
-    from ai_support.oidc_profile import OIDCProfile
-
     from ai_support.contracts import ContractRegistry, canonical_json
+    from ai_support.oidc_profile import OIDCProfile
 
     value = approved()
     assert ContractRegistry().validate("OIDCProviderProfile", value) == value
@@ -190,9 +189,8 @@ def test_profile_requires_mapping(value):
     ],
 )
 def test_schema_valid_but_unqualified_capabilities_remain_disabled(method, outbound, inbound):
-    from ai_support.oidc_profile import OIDCProfile
-
     from ai_support.contracts import ContractRegistry
+    from ai_support.oidc_profile import OIDCProfile
 
     value = approved()
     value.update(
@@ -214,9 +212,8 @@ def test_secret_profile_never_infers_outbound_support_from_inbound_rs256(outboun
 
 
 def test_unqualified_distinct_callback_mixup_fallback_is_disabled():
-    from ai_support.oidc_profile import OIDCProfile
-
     from ai_support.contracts import ContractRegistry
+    from ai_support.oidc_profile import OIDCProfile
 
     value = approved()
     value["authorization_response_iss_supported"] = False
