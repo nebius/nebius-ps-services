@@ -19,6 +19,7 @@ import secrets
 import signal
 import socket
 import ssl
+import stat
 import subprocess
 import sys
 import tempfile
@@ -41,6 +42,26 @@ def protected_file(path: Path, data: bytes) -> None:
     descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(descriptor, "wb") as output:
         output.write(data)
+
+
+def observe_token_request(directory: Path) -> None:
+    """Keep a private presence marker without limiting the number of logins."""
+    marker = directory / "token-request-observed"
+    try:
+        protected_file(marker, b"observed")
+    except FileExistsError:
+        descriptor = os.open(marker, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(descriptor, "rb") as stream:
+            metadata = os.fstat(stream.fileno())
+            if (
+                not stat.S_ISREG(metadata.st_mode)
+                or stat.S_IMODE(metadata.st_mode) != 0o600
+                or metadata.st_uid != os.getuid()
+                or metadata.st_nlink != 1
+                or metadata.st_size != len(b"observed")
+                or stream.read(9) != b"observed"
+            ):
+                raise RuntimeError("Unsafe token request observation marker") from None
 
 
 def docker(*arguments: str, check: bool = True) -> subprocess.CompletedProcess:
@@ -744,7 +765,7 @@ def serve_protocol(config_path):
         if str(request.url) == profile["jwks_uri"] and request.method == "GET":
             return httpx.Response(200, json={"keys": [config["jwk"]]})
         if str(request.url) == profile["token_endpoint"] and request.method == "POST":
-            protected_file(directory / "token-request-observed", b"observed")
+            observe_token_request(directory)
             form = parse_qs(request.content.decode(), strict_parsing=True)
             code = form.get("code", [""])[0]
             if (

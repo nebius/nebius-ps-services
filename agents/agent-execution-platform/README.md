@@ -33,6 +33,15 @@ of tenant governance from project content permissions. The
 routes, conformance command and evidence limits. Wider tenancy and execution
 isolation remain pending.
 
+Local TEN-02 project access administration adds project-owned groups, membership
+and role assignments, atomic creator bootstrap, bounded member-candidate search
+and protection against removing the last usable administrator. The
+[project access guide](docs/development/project-access.md) documents the supported
+routes, current-authority retries, suspension boundaries and complete local
+conformance command. This scope preserves task-permission behavior and does not
+establish project lifecycle activation, distributed revocation or wider TEN/W-01
+qualification.
+
 The broader W-01 milestone and subsequent phases in the
 [implementation plan](docs/implementation-plan.md) remain incomplete. Kubernetes
 deployment, live external identity-provider activation, durable agent execution,

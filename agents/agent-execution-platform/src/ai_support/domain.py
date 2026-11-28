@@ -14,6 +14,7 @@ from fastapi import HTTPException
 from psycopg import sql
 from psycopg.types.json import Jsonb
 
+from ai_support.access.journal import access_change
 from ai_support.contracts import DATA, canonical_json
 from ai_support.db.transaction import tenant_transaction
 from ai_support.security import digest, unseal
@@ -44,7 +45,16 @@ class Domain:
         return hmac.new(self.secret, ("csrf:" + token).encode(), hashlib.sha256).hexdigest()
 
     @contextmanager
-    def session(self, request, project=None, tenant=None, *, resource=None):
+    def session(
+        self,
+        request,
+        project=None,
+        tenant=None,
+        *,
+        resource=None,
+        authorization_write=False,
+        content=False,
+    ):
         token = request.cookies.get(COOKIE, "")
         try:
             envelope = unseal(self.secret, "session", token)
@@ -64,8 +74,15 @@ class Domain:
                 application_project_id=project,
             ),
         ):
+            # Acquire the strongest guard first, then resolve current grants
+            # in a fresh statement after any wait. Avoid shared-lock upgrades.
+            guard = "FOR UPDATE" if authorization_write else "FOR SHARE"
+            connection.execute(
+                "SELECT tenant_id FROM aep.tenants WHERE tenant_id=%s " + guard,
+                (own_tenant,),
+            ).fetchone()
             row = connection.execute(
-                "SELECT s.principal_id, s.identity_provider_id, s.expires_at, s.validated_at, p.display_name, p.access_state, t.display_name, t.authorization_revision FROM aep.sessions s JOIN aep.principals p USING (tenant_id, principal_id) JOIN aep.identity_providers i ON i.tenant_id=s.tenant_id AND i.identity_provider_id=s.identity_provider_id JOIN aep.tenants t ON t.tenant_id=s.tenant_id WHERE s.session_hash=%s AND NOT s.revoked AND s.expires_at>now() AND i.state='active' AND i.revision=s.provider_revision AND p.access_state IN ('active','awaiting_assignment') FOR SHARE OF t",
+                "SELECT s.principal_id, s.identity_provider_id, s.expires_at, s.validated_at, p.display_name, p.access_state, t.display_name, t.authorization_revision FROM aep.sessions s JOIN aep.principals p USING (tenant_id, principal_id) JOIN aep.identity_providers i ON i.tenant_id=s.tenant_id AND i.identity_provider_id=s.identity_provider_id JOIN aep.tenants t ON t.tenant_id=s.tenant_id WHERE s.session_hash=%s AND NOT s.revoked AND s.expires_at>now() AND i.state='active' AND i.revision=s.provider_revision AND p.access_state IN ('active','awaiting_assignment')",
                 (digest(token),),
             ).fetchone()
             if row is None:
@@ -110,6 +127,8 @@ class Domain:
                     project not in visible and "tenant.projects.manage" not in governance
                 ):
                     fail(404)
+                if content and record[0]["status"] == "suspended":
+                    fail(403)
                 project_revision = record[0]["authorization_revision"]
             view = {
                 "principal_display_name": name,
@@ -265,7 +284,34 @@ class Domain:
             "INSERT INTO aep.project_provisioning_receipts VALUES (%s,%s,%s,%s)",
             (tenant, project, receipt, Jsonb(result)),
         )
+        self.access_change(
+            connection,
+            session,
+            project,
+            "create_access_project",
+            project,
+            1,
+            set(self.roles["project-administrator"]["permissions"])
+            | set(self.roles["user"]["permissions"]),
+            bootstrap=True,
+            users=[person],
+        )
         return 202, result, f"/v1/tenants/{tenant}/projects/{project}/provisioning/{receipt}"
+
+    def access_change(
+        self, connection, session, project, operation, resource, revision, permissions=(), **options
+    ):
+        return access_change(
+            connection,
+            self.registry,
+            session,
+            project,
+            operation,
+            resource,
+            revision,
+            permissions,
+            **options,
+        )
 
     def model(self, connection, session, project, settings, previous=None):
         tenant = session["tenant_id"]
