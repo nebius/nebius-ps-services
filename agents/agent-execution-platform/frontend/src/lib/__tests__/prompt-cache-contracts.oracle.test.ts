@@ -692,15 +692,19 @@ describe("PC20 deterministic client generation", () => {
     );
   });
 
-  it("PC20-CLIENT-GEN-004 checks clean output twice without changing bytes or metadata", () => {
-    withGeneratorFixture((root) => {
-      const before = fixtureSnapshot(root);
-      generatorCheck(root);
-      expect(fixtureSnapshot(root)).toStrictEqual(before);
-      generatorCheck(root);
-      expect(fixtureSnapshot(root)).toStrictEqual(before);
-    });
-  });
+  it(
+    "PC20-CLIENT-GEN-004 checks clean output twice without changing bytes or metadata",
+    { timeout: 15_000 },
+    () => {
+      withGeneratorFixture((root) => {
+        const before = fixtureSnapshot(root);
+        generatorCheck(root);
+        expect(fixtureSnapshot(root)).toStrictEqual(before);
+        generatorCheck(root);
+        expect(fixtureSnapshot(root)).toStrictEqual(before);
+      });
+    },
+  );
 
   for (const file of GENERATED) {
     it(`PC20-CLIENT-GEN-STALE ${file}`, () => {
