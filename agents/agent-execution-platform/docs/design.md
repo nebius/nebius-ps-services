@@ -1582,13 +1582,22 @@ the claimed boundary.
 
 #### Implementation Evidence
 
-Application implementation has not started. This phase changes design documents,
-contracts and synthetic fixtures only.
+Local revision `65d4e73bd6b41ac0c176aafcd05ebdc80eeb6818` implements the scoped
+public/private input boundary checker and protected, bounded per-stage diagnostic
+reports. Its Python API and CLI cover supplied publication inventories, private
+bundle allowlists, exact mirror comparisons and supplied environment bindings.
+This is partial feature implementation; broader information-handling, runtime
+secret resolution and release qualification remain incomplete.
 
 #### Verification Evidence
 
-No application or live qualification executed. Extraction validation is recorded
-separately in the report.
+The unchanged scoped local acceptance suite passed all 25 mandatory cases and
+86 tests, including five driver-diagnostic regressions, with lint, formatting,
+frozen-environment and cleanup checks. Fresh task and combined-wave receipts
+bind their exact local revisions. Synthetic bundle, mirror and environment
+fixtures establish the checker behavior only; they do not qualify deployed
+bundles, built-artifact invariance, human classification decisions, production
+secret handling or a public release.
 
 #### Design closure — 2026-11-25
 
@@ -3272,14 +3281,26 @@ the claimed boundary.
 
 #### Implementation Evidence
 
-Application implementation has not started. This phase changes design documents,
-contracts and synthetic fixtures only.
+Local revision `48da8a6edada9a5b9c8f69be5717a8bfc382928c` implements the scoped
+project access administration APIs: creator bootstrap, project-owned groups and
+role assignments, eligible member candidates, current authorization before
+idempotent replay, and serialized usable-last-administrator protection. Access
+migration version 3 preserves the preceding task-permission migration and routes.
+Atomic audit/outbox/denial writes and authorization revision fences are included.
+This is partial feature implementation; the broader tenant/project lifecycle,
+execution isolation and rollout obligations remain incomplete.
 
 #### Verification Evidence
 
-No application or live qualification executed. Extraction validation is recorded
-separately in the report.
-
+The unchanged scoped suite passed all 16 mandatory project-access cases,
+including three concurrent-removal variants, through real local database-backed
+checks. Both fresh corrective-task criteria and subsequent combined validation
+passed, including inherited domain/foundation checks, lint, formatting, typing,
+tests and builds. Independent observations verified fixture cleanup. Suspended
+state was established by pre-trial fixtures: the proof covers API denial and
+authorized metadata behavior, not a suspension/resumption controller. Durable
+outbox insertion does not establish distributed event delivery, HA recovery,
+production readiness or full W-01/tenant qualification.
 <!-- /FEATURE: FEAT-034 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
