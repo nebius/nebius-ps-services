@@ -99,6 +99,16 @@ workflow application, upstream grants and target execution remain separate.
 The guide includes the complete local conformance command and all 24 W-01-C7
 requirement/feature mappings with their remaining obligations.
 
+## Information boundary checks
+
+The [boundary checker guide](docs/development/information-boundary-checker.md)
+documents the local `ai_support.boundaries.check(request)` API and JSON CLI,
+supported files, archives and Git history, bounded redacted findings, exact
+mirror/environment comparisons and retained validation reports. It includes the
+full local conformance command and P-01–P-06/W-01-C8 coverage. Passing synthetic
+checks does not replace human classification and rights review or qualify runtime
+custody, deployment, final artifacts or public release.
+
 ## License
 
 [Apache License 2.0](LICENSE).

@@ -42,3 +42,7 @@
   independent approval purposes and atomic received-command admission with current
   authority, retry and polling rules; include all 24 criterion-scoped mappings
   and local validation limits without runtime or production qualification claims.
+- Document the local information boundary checker API/CLI, supported inputs and
+  hard limits, redacted denials, exact mirror/environment comparisons and bounded
+  retained validation diagnostics; map all 25 mandatory W-01-C8 cases to P-01–P-06
+  while preserving human review and runtime, deployment and publication limits.
