@@ -2240,7 +2240,7 @@ def validate(root, mode, manifest, diagnostics, work):
             [
                 "node",
                 "--permission",
-                "--allow-fs-read=" + str(root),
+                "--allow-fs-read=" + str(root.resolve()),
                 "tools/openapi/generate.mjs",
                 "--check",
             ],
