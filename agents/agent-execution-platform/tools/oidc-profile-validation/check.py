@@ -858,6 +858,8 @@ def inherited(root, diagnostics, work):
                 else value
                 for value in argv
             ]
+            # Asyncio's local wakeup socket is required; network denial remains.
+            argv += ["--allow-unix-socket"]
         kind = "pytest" if name.endswith("independent-oracle") else None
         if name == "web-independent-oracle":
             kind = "web"

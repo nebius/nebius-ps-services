@@ -256,6 +256,8 @@ def test_noncooperative_synchronous_work_cannot_return_late_success(monkeypatch,
         time.sleep(0.06)
         return original_loads(value)
 
+    profile = approved_profile()
+
     async def trial():
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
             issuer = IssuerHTTP(client, lambda _: [PUBLIC])
@@ -263,7 +265,7 @@ def test_noncooperative_synchronous_work_cannot_return_late_success(monkeypatch,
                 monkeypatch.setattr(security.json, "loads", loads)
             try:
                 with pytest.raises(httpx.TimeoutException):
-                    await issuer.request("GET", profile=approved_profile(), purpose="jwks")
+                    await issuer.request("GET", profile=profile, purpose="jwks")
             finally:
                 assert issuer.close() == 0
 
