@@ -6,6 +6,7 @@ import psycopg
 from psycopg import sql
 
 from ai_support.db.binding import check_identity, validate_binding, validate_connection
+from ai_support.task_permissions.migration import migrate_permissions
 
 DOMAINS = {"application_db", "knowledge_db", "memory_db"}
 TABLES = {
@@ -91,47 +92,48 @@ def migrate(database_urls, bindings):
                     "CREATE TABLE IF NOT EXISTS {} (version integer PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())"
                 ).format(ledger)
             )
-            if connection.execute(
+            if not connection.execute(
                 sql.SQL("SELECT version FROM {} WHERE version=1").format(ledger)
             ).fetchone():
-                continue
-            tables = (
-                TABLES
-                if domain == "application_db"
-                else {
-                    "domain_records": "tenant_id text NOT NULL, application_project_id text NOT NULL, record_id text NOT NULL, record jsonb NOT NULL, PRIMARY KEY (tenant_id, application_project_id, record_id)"
-                }
-            )
-            for name, definition in tables.items():
-                identifier = sql.Identifier("aep", name)
-                connection.execute(
-                    sql.SQL("CREATE TABLE {} ({})").format(identifier, sql.SQL(definition))
+                tables = (
+                    TABLES
+                    if domain == "application_db"
+                    else {
+                        "domain_records": "tenant_id text NOT NULL, application_project_id text NOT NULL, record_id text NOT NULL, record jsonb NOT NULL, PRIMARY KEY (tenant_id, application_project_id, record_id)"
+                    }
                 )
-                connection.execute(
-                    sql.SQL("ALTER TABLE {} ENABLE ROW LEVEL SECURITY").format(identifier)
-                )
-                connection.execute(
-                    sql.SQL("ALTER TABLE {} FORCE ROW LEVEL SECURITY").format(identifier)
-                )
-                predicate: sql.Composable = sql.SQL(
-                    "tenant_id = nullif(current_setting('aep.tenant_id', true), '')"
-                )
-                if name in ("model_connections", "domain_records"):
-                    predicate = predicate + sql.SQL(
-                        " AND application_project_id = nullif(current_setting('aep.project_id', true), '')"
+                for name, definition in tables.items():
+                    identifier = sql.Identifier("aep", name)
+                    connection.execute(
+                        sql.SQL("CREATE TABLE {} ({})").format(identifier, sql.SQL(definition))
                     )
-                connection.execute(
-                    sql.SQL("CREATE POLICY scoped ON {} USING ({}) WITH CHECK ({})").format(
-                        identifier, predicate, predicate
+                    connection.execute(
+                        sql.SQL("ALTER TABLE {} ENABLE ROW LEVEL SECURITY").format(identifier)
                     )
-                )
-                connection.execute(
-                    sql.SQL("GRANT SELECT, INSERT, UPDATE, DELETE ON {} TO {}").format(
-                        identifier, sql.Identifier(runtime)
+                    connection.execute(
+                        sql.SQL("ALTER TABLE {} FORCE ROW LEVEL SECURITY").format(identifier)
                     )
-                )
+                    predicate: sql.Composable = sql.SQL(
+                        "tenant_id = nullif(current_setting('aep.tenant_id', true), '')"
+                    )
+                    if name in ("model_connections", "domain_records"):
+                        predicate = predicate + sql.SQL(
+                            " AND application_project_id = nullif(current_setting('aep.project_id', true), '')"
+                        )
+                    connection.execute(
+                        sql.SQL("CREATE POLICY scoped ON {} USING ({}) WITH CHECK ({})").format(
+                            identifier, predicate, predicate
+                        )
+                    )
+                    connection.execute(
+                        sql.SQL("GRANT SELECT, INSERT, UPDATE, DELETE ON {} TO {}").format(
+                            identifier, sql.Identifier(runtime)
+                        )
+                    )
+                if domain == "application_db":
+                    connection.execute(
+                        "CREATE POLICY login_lookup ON aep.tenants FOR SELECT USING (slug = nullif(current_setting('aep.login_slug', true), ''))"
+                    )
+                connection.execute(sql.SQL("INSERT INTO {}(version) VALUES (1)").format(ledger))
             if domain == "application_db":
-                connection.execute(
-                    "CREATE POLICY login_lookup ON aep.tenants FOR SELECT USING (slug = nullif(current_setting('aep.login_slug', true), ''))"
-                )
-            connection.execute(sql.SQL("INSERT INTO {}(version) VALUES (1)").format(ledger))
+                migrate_permissions(connection, ledger, runtime)

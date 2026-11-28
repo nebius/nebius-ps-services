@@ -11,6 +11,7 @@ from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException
+from psycopg import sql
 from psycopg.types.json import Jsonb
 
 from ai_support.contracts import DATA, canonical_json
@@ -43,7 +44,7 @@ class Domain:
         return hmac.new(self.secret, ("csrf:" + token).encode(), hashlib.sha256).hexdigest()
 
     @contextmanager
-    def session(self, request, project=None, tenant=None):
+    def session(self, request, project=None, tenant=None, *, resource=None):
         token = request.cookies.get(COOKIE, "")
         try:
             envelope = unseal(self.secret, "session", token)
@@ -89,6 +90,16 @@ class Domain:
                         visible.add(scope)
                         if scope == project:
                             permissions.update(role["permissions"])
+            if resource is not None:
+                project = self.resource_project(connection, resource, visible)
+                permissions = {
+                    permission
+                    for role_id, scope in grants
+                    if scope == project
+                    and role_id in self.roles
+                    and self.roles[role_id]["scope"] == "project"
+                    for permission in self.roles[role_id]["permissions"]
+                }
             project_revision = revision
             if project:
                 record = connection.execute(
@@ -126,6 +137,33 @@ class Domain:
             }
             self.registry.validate("SessionView", view)
             yield connection, view, visible
+
+    def resource_project(self, connection, resource, visible):
+        """Resolve stored ownership only through currently granted project scopes."""
+        tables = {
+            "task": ("task_permission_heads", "task_id"),
+            "approval": ("approvals", "approval_id"),
+            "command": ("commands", "command_id"),
+        }
+        kind, identity = resource
+        if kind not in tables or re.fullmatch(r"[A-Za-z0-9_-]{1,512}", identity) is None:
+            fail(404)
+        table, key = tables[kind]
+        found = []
+        for candidate in sorted(visible):
+            connection.execute("SELECT set_config('aep.project_id', %s, true)", (candidate,))
+            row = connection.execute(
+                sql.SQL(
+                    "SELECT application_project_id FROM aep.{} WHERE {}=%s AND application_project_id=%s"
+                ).format(sql.Identifier(table), sql.Identifier(key)),
+                (identity, candidate),
+            ).fetchone()
+            if row is not None:
+                found.append(row[0])
+        if len(found) != 1:
+            fail(404)
+        connection.execute("SELECT set_config('aep.project_id', %s, true)", (found[0],))
+        return found[0]
 
     def contract_identity(self, request):
         values = request.headers.getlist("x-aep-contract-identity")

@@ -1,0 +1,226 @@
+# Public-web admission
+
+The pure [public-web admission owner](../../src/ai_support/public_web_admission.py)
+implements the schema, role and optional-capability boundary of W-01-C4 / PW-01.
+Its governing sources are the [delivery contract](../contracts/implementation.json),
+[PW-01 acceptance scenario](../contracts/acceptance.json) and
+[public-web behavior contract](../contracts/behavior/public-web-research.md).
+It returns eligible tool bindings or rejects the supplied decision inputs.
+It does not retrieve content, run agents, dispatch provider calls or grant authority.
+
+## Callable and inputs
+
+Import `admit` from `ai_support.public_web_admission`. All nine arguments are
+required and keyword-only:
+
+```python
+admit(
+    *, role_id, role_profiles, task, integration, tools, tool_profiles,
+    qualification, current, now
+)
+```
+
+| Argument | Contract |
+| --- | --- |
+| `role_id` | Nonempty role identifier. Only `knowledge-researcher` may select public-web profiles or tools. Other roles may submit knowledge-only inputs with no such profiles or selections. |
+| `role_profiles` | Resolved role ceiling: a unique list drawn from `public-web` and `public-web-research`. It is supplied by the trusted caller, not resolved or authenticated here. |
+| `task` | Exact object with `selected_tools`, `required_tools` and `verification_tools`, each a unique list. Selected/required names are semantic `search`, `extract`, `map`, `crawl`, `research`; required tools must be selected. Verification identifiers name admitted original-source reading routes. |
+| `integration` | Typed `IntegrationProfile` with a typed `public_web_policy`, or `None` when the optional integration is absent. Configured public web requires qualification observations even when currently unavailable. |
+| `tools` | List of typed `ToolDefinition` records with unique IDs and upstream names. Policy bindings resolve semantic names to exact reviewed IDs; IDs and upstream names are not interchangeable or guessed. |
+| `tool_profiles` | List of typed `ToolProfileDefinition` records with unique IDs. The configured public-web profiles and their exact members must agree with the policy, tool catalog and effect classes. |
+| `qualification` | Exact trusted projection described below, or `None` for absent integration. These observations are compared, not independently established. |
+| `current` | Exact current-authority projection described below, including explicit authorization, availability, revocations and canonical policy identity. Required even for knowledge-only admission. |
+| `now` | Explicit timestamp string with a time-zone offset, used for quote expiry. Admission does not read the system clock. |
+
+The owner reuses [ContractRegistry and canonical_json](../../src/ai_support/contracts.py)
+and the packaged counterparts of the
+[normative domain types](../contracts/schemas/domain.schema.json).
+Inputs use exact JSON-compatible objects, arrays and scalar types. Tuples, floats,
+coercible strings in numeric fields and booleans in integer fields are rejected;
+unknown fields, malformed collections and duplicate identities fail closed.
+Inputs are bounded structurally and remain unchanged on success and denial.
+The product owner does not import or delegate to the design-validation checker.
+
+## Trusted observations
+
+`current` has exactly these fields:
+
+| Field | Meaning |
+| --- | --- |
+| `authorized` | Must be exactly `True`; false or missing authorization rejects the whole decision. |
+| `integration_available` | Exact boolean indicating current integration availability. |
+| `allowed_tools` | Unique semantic tool names allowed by the current authority intersection. |
+| `available_tool_ids` | Unique exact tool IDs currently available. |
+| `revoked_tool_ids` | Unique exact tool IDs revoked from availability. |
+| `revoked_profile_ids` | Unique revoked `public-web` / `public-web-research` profile IDs. |
+| `policy_sha256` | Exact SHA-256 hexadecimal digest of `canonical_json(integration["public_web_policy"])`, or `None` for absent integration. |
+
+`PublicWebPolicy.version` is the integer constant `1`. Version `2` is invalid.
+A valid change to `policy_id` or any other policy content invalidates the previous
+current digest; the trusted caller must supply the newly bound digest. A
+nonempty or syntactically plausible digest alone does not satisfy this comparison.
+
+`qualification` has exactly these fields:
+
+| Field | Meaning |
+| --- | --- |
+| `tool_bindings` | Reviewed semantic-name-to-tool-ID mapping, with unique exact IDs. Each enabled policy binding must match it. |
+| `pricing` | Exact reviewed quote: `artifact_id`, `artifact_digest`, `valid_until`, `max_credit_price_microunits`, `direct_credit_ceilings`, `research_credit_ceilings` and `argument_bounds`. The bounds contain exactly `search`, `extract`, `map` and `crawl`. |
+| `traversal_evidence_ids` | Unique identifiers for reviewed Map/Crawl traversal evidence. |
+| `action_template` | Typed `ActionTemplate` required by configured Research; may be `None` for direct-only policy. A supplied non-null template is still schema-validated when Research is disabled. |
+| `admitted_verification_tools` | Unique identifiers for source-verification routes already admitted by the caller. |
+
+The caller owns authenticity, freshness and atomicity of both projections,
+including role resolution, verification-route authority and quote/traversal
+qualification. Matching identifiers and synthetic fixtures cannot establish
+those facts. These inputs contain no credentials and must not be constructed
+from model assertions as if they were authenticated evidence.
+
+## Decisions and denial
+
+A successful call returns exactly these fields, with independent collections:
+
+| Field | Value |
+| --- | --- |
+| `admitted_tools` | Sorted semantic names that survive the intersection. |
+| `tool_bindings` | Mapping for admitted names only, inserted in sorted semantic-name order. |
+| `passive_tool_ids` | Sorted exact IDs for admitted Search, Extract, Map and Crawl. |
+| `active_tool_ids` | The admitted Research ID as a one-element list, or an empty list. |
+| `missing_coverage` | Sorted selected semantic names that are currently unavailable. |
+| `qualified_for_runtime` | Always `False`. |
+
+The result narrows the role ceiling, explicit task selection, configured policy,
+current allowed/available tools and tool/profile revocations. Selection does not
+inherit other available tools. There is no fallback or implicit dependency
+expansion.
+
+Knowledge-only inputs with empty role profiles and task lists, no integration,
+no catalogs and no qualification remain valid with a complete authorized current
+projection and `policy_sha256=None`. Optional selected tools without an
+integration produce missing coverage. For otherwise valid configuration,
+integration unavailability, a narrower current allowlist, unavailable IDs or
+revocations can likewise remove optional tools. If a missing tool is required,
+the call raises `ValueError` instead of returning a partial decision.
+
+Malformed or excessive configured scope also raises `ValueError`, even if the
+integration is currently unavailable or a selected tool was optional. Examples
+include selecting beyond the role or policy ceiling, incomplete observations,
+wrong server/effect/profile bindings, stale policy identity, invalid quotes and
+unsupported Research boundaries. Missing authorization denies the entire call.
+Callers must handle denial separately from explicit optional `missing_coverage`;
+neither case authorizes another provider, credential or transport route.
+
+## Direct tools and active Research
+
+`public-web` contains only Search, Extract, Map and Crawl with `passive_read`
+effect classes. `integration.allowed_read_tools` must contain exactly the upstream
+names of the policy-enabled direct tools. Research belongs only to
+`public-web-research`, uses `active_read`, and must never appear in a passive
+profile or allowlist. A null `research` policy disables it and must agree with
+the policy's enabled tools.
+
+Configured policy limits must be finite and fit the integration and exact tool
+limits. Policy domains must fit the integration source allowlist; vendor-official
+mode requires a domain. Map/Crawl additionally require a nonempty domain list,
+`allow_external=False`, qualified traversal-evidence IDs and exact reviewed
+argument bounds. Quote artifact identity and digest must match; policy expiry
+must be after `now` and no later than the quote expiry. Credit-price and applicable
+per-tool/model ceilings must cover the supplied quote. Enabled direct-tool bounds
+must exactly match their reviewed quote; a changed configuration requires new
+qualification. No historical credit figure is a hardcoded admission constant.
+
+Research policy admits explicit `mini` and/or `pro` models, never `auto`, and
+requires `max_jobs_per_scope=1`. A nonempty `hard_internal_limits` list or
+`require_hard_domain_boundary=True` makes configured Research invalid. Direct-only
+policy may require a hard domain boundary, but this pure predicate does not prove
+that a live request or redirect enforces it.
+
+Research also requires the exact reviewed active-read action template:
+`approval_requirement=task_scope`, `remote_idempotency=reconcile_only`, no
+compensation, matching template/executor/tool/integration route identities and
+a template duration within the policy deadline. This comparison issues no grant.
+
+When Research is selected, `task.verification_tools` must be nonempty and every
+route must be declared: either selected `extract`, or a route present in the
+trusted `admitted_verification_tools`. At least one route must remain usable.
+If Extract is its only route and Extract becomes unavailable or revoked,
+Research loses eligibility too; required Research then denies. An explicitly
+admitted external documentation route can remain usable when direct public-web
+tools are revoked. An empty or unknown declared route is invalid configuration,
+not optional missing coverage. Admission does not read or verify any source.
+
+The one-job value is a configuration eligibility check. Repeated calls do not
+consume authority or persist an investigation-scope allowance. Durable job
+identity, deduplication, grants, budgets, dispatch, unknown-spend reconciliation
+and cancellation belong to later owners. No polling, cancellation or alternate
+transport is invented here, and a local deadline cannot prove upstream termination.
+
+## Requirement and feature participation
+
+All 24 pairs below participate in W-01-C4 / PW-01 through this bounded predicate.
+The links point to the canonical requirement, feature and owning behavior source.
+Each row describes this criterion's contribution, not completion of that feature
+or its inherited acceptance. Existing delivered foundations retain their own
+proof; later UI, runtime, provider and release gates remain open.
+
+| Canonical pair and source | W-01-C4 participation | Remaining integration and proof |
+| --- | --- | --- |
+| [REQ-001](../requirements.md#req-001-administrator-capabilities-and-connections) / [FEAT-001](../design.md#feat-001-administrator-capabilities-and-connections); [source](../contracts/behavior/administration-and-connections.md) | Typed integration and reviewed tool identity checks. | Admin mutations, connection onboarding and protected credentials. |
+| [REQ-002](../requirements.md#req-002-agent-execution-and-skills) / [FEAT-002](../design.md#feat-002-agent-execution-and-skills); [source](../contracts/behavior/agent-execution-and-skills.md) | Explicit role/task ceilings and optional knowledge-only operation. | Agent loops, runtime dispatch, delegation and independent review/verification. |
+| [REQ-004](../requirements.md#req-004-agent-resource-management-and-self-monitoring) / [FEAT-004](../design.md#feat-004-agent-resource-management-and-self-monitoring); [source](../contracts/behavior/agent-resource-management.md) | Finite declared input/output/call/concurrency/deadline bounds. | Host resource accounting, reservations, hard enforcement and cleanup. |
+| [REQ-005](../requirements.md#req-005-built-in-specialist-agents-and-independent-model-bindings) / [FEAT-005](../design.md#feat-005-built-in-specialist-agents-and-independent-model-bindings); [source](../contracts/behavior/builtin-specialist-agents.md) | Only the knowledge-researcher ceiling can select these capabilities. | Specialist execution, independent model bindings and typed assessments. |
+| [REQ-007](../requirements.md#req-007-capability-registration-and-configuration) / [FEAT-007](../design.md#feat-007-capability-registration-and-configuration); [source](../contracts/behavior/capability-registration-and-configuration.md) | Exact policy/tool/profile closure and current revocation narrowing. | Signed configuration compilation, activation and atomic revocation integration. |
+| [REQ-014](../requirements.md#req-014-human-access-and-federation) / [FEAT-014](../design.md#feat-014-human-access-and-federation); [source](../contracts/behavior/human-access-and-federation.md) | Explicit current authorization is required before any decision. | Authentication, role resolution, identity leases and transactional enforcement. |
+| [REQ-016](../requirements.md#req-016-information-boundaries-and-handling) / [FEAT-016](../design.md#feat-016-information-boundaries-and-handling); [source](../contracts/behavior/information-boundaries.md) | Bounded supplied policy with no provider egress or authority expansion. | Disclosure classification, credential custody and all five information boundaries. |
+| [REQ-019](../requirements.md#req-019-knowledge-retrieval-and-memory) / [FEAT-019](../design.md#feat-019-knowledge-retrieval-and-memory); [source](../contracts/behavior/knowledge-retrieval-and-memory.md) | Knowledge-only operation and an explicit original-source verifier for Research. | Authorized retrieval, claim verification, provenance, graph and memory persistence. |
+| [REQ-020](../requirements.md#req-020-model-provider-administration) / [FEAT-020](../design.md#feat-020-model-provider-administration); [source](../contracts/behavior/model-provider-administration.md) | Exact tool identities and passive versus active classification. | Model connection/grant resolution, gateway dispatch and provider qualification. |
+| [REQ-023](../requirements.md#req-023-observability-runbooks) / [FEAT-023](../design.md#feat-023-observability-runbooks); [source](../contracts/behavior/observability-runbooks.md) | Explicit missing coverage and deterministic denial for diagnostic consumers. | Operational signals, runbooks, alert ownership and verified recovery. |
+| [REQ-024](../requirements.md#req-024-observability) / [FEAT-024](../design.md#feat-024-observability); [source](../contracts/behavior/observability.md) | Detached deterministic results and unchanged inputs for later audit use. | Sanitized telemetry, audit persistence, transport and destination queues. |
+| [REQ-025](../requirements.md#req-025-operations-ha-and-recovery) / [FEAT-025](../design.md#feat-025-operations-ha-and-recovery); [source](../contracts/behavior/operations-ha-and-recovery.md) | Current observations and revocations narrow every new decision. | Durable fencing, HA, restore barriers and unknown-effect reconciliation. |
+| [REQ-029](../requirements.md#req-029-governed-public-web-research) / [FEAT-029](../design.md#feat-029-governed-public-web-research); [source](../contracts/behavior/public-web-research.md) | Optional/required distinction, exact bindings, Research separation and policy checks. | Provider/privacy enforcement, retrieval, grants, budgets, job identity and recovery. |
+| [REQ-030](../requirements.md#req-030-qualification-and-delivery) / [FEAT-030](../design.md#feat-030-qualification-and-delivery); [source](../contracts/behavior/qualification-and-delivery.md) | Independent local predicate checks scoped to W-01-C4 / PW-01. | Full inherited acceptance, W-01 exit, candidate release and production gates. |
+| [REQ-031](../requirements.md#req-031-openai-agents-sdk-integration) / [FEAT-031](../design.md#feat-031-openai-agents-sdk-integration); [source](../contracts/behavior/sdk-runtime-integration.md) | Exact selected tools remain separated by effect class for future runtime callers. | SDK adapters, request/stream qualification, deadlines and receipt reconciliation. |
+| [REQ-036](../requirements.md#req-036-web-ui-and-agent-workspace) / [FEAT-036](../design.md#feat-036-web-ui-and-agent-workspace); [source](../contracts/behavior/web-ui.md) | Reusable eligibility and missing-coverage results for future authenticated UI callers. | UI/API wiring, durable receipts, reconnect behavior and accessibility. |
+| [REQ-038](../requirements.md#req-038-workspace-tools-agent-assignments-and-execution-environments) / [FEAT-038](../design.md#feat-038-workspace-tools-agent-assignments-and-execution-environments); [source](../contracts/behavior/workspace-tools-and-sandboxes.md) | Explicit tool selection cannot widen the supplied role or policy. | Workspace setup, tool tests, assignments and execution-environment effects. |
+| [REQ-040](../requirements.md#req-040-wider-workspace-and-environment-interfaces) / [FEAT-040](../design.md#feat-040-wider-workspace-and-environment-interfaces); [source](../contracts/behavior/cloud-workspaces-and-automation.md) | Reusable admission boundary for future environment/workspace callers. | Environment, checkpoint, sharing, export and lifecycle interfaces. |
+| [REQ-041](../requirements.md#req-041-user-automation-and-email-interfaces) / [FEAT-041](../design.md#feat-041-user-automation-and-email-interfaces); [source](../contracts/behavior/cloud-workspaces-and-automation.md) | Future automation callers can consume explicit eligibility or denial. | Calendars, occurrences, standing authority, email effects and reconciliation. |
+| [REQ-042](../requirements.md#req-042-restricted-native-build-qualification) / [FEAT-042](../design.md#feat-042-restricted-native-build-qualification); [source](../contracts/behavior/git-repositories-and-artifact-registries.md) | Exact supplied qualification identities and bounds; no native-build qualification inferred. | Native build profile, offline isolation, hard bounds and independent output verification. |
+| [REQ-043](../requirements.md#req-043-conflict-safe-artifact-distribution) / [FEAT-043](../design.md#feat-043-conflict-safe-artifact-distribution); [source](../contracts/behavior/git-repositories-and-artifact-registries.md) | Immutable reviewed policy and pricing-artifact identity comparisons. | Artifact distribution, conflict-safe publication and anonymous digest-bound retrieval. |
+| [REQ-044](../requirements.md#req-044-provider-observability-activation) / [FEAT-044](../design.md#feat-044-provider-observability-activation); [source](../contracts/behavior/observability-nebius.md) | Explicit decisions and missing coverage for future operational consumers. | Provider observability activation, least privilege, retention/cost and Grafana custody. |
+| [REQ-045](../requirements.md#req-045-conditional-native-model-and-scorer-adapters) / [FEAT-045](../design.md#feat-045-conditional-native-model-and-scorer-adapters); [source](../contracts/behavior/builtin-specialist-agents.md) | Exact supplied qualification and explicit supported Research models without auto fallback. | Native model, embedding and scorer adapters, wire contracts and quality thresholds. |
+| [REQ-046](../requirements.md#req-046-hostile-execution-and-storage-containment) / [FEAT-046](../design.md#feat-046-hostile-execution-and-storage-containment); [source](../contracts/behavior/task-permissions-and-sandboxing.md) | Finite declared bounds and no widening beyond current scope. | Hostile execution/storage containment, quotas, metadata isolation and writer quiescence. |
+
+## Local checks and proof limits
+
+From the **Git checkout root**, run the frozen
+[public-web validation driver](../../tools/public-web-validation/check.py):
+
+```bash
+python3 -B agents/agent-execution-platform/tools/public-web-validation/check.py all
+```
+
+The driver freezes the candidate into a private disposable snapshot and uses
+`uv run --frozen --python 3.12 --group dev`. It runs the complete
+[independent public-web oracle](../../tests/unit/test_public_web_admission_oracle.py),
+[supplemental public-web cases](../../tests/unit/public_web_admission/test_boundaries.py),
+the three existing objective/model/configuration admission oracles and foundation
+contract regressions. Every collected case must pass without skips, xfails,
+deselection or missing selected oracles. Targeted Ruff lint and format checks,
+source stability and verified snapshot cleanup are also part of the driver.
+The [existing admission guide](admission-predicates.md) describes the predecessor
+owners and their separate boundaries.
+
+The public-web cases cover exact bindings, knowledge-only and optional/required
+behavior, revocations, verifier availability, strict types, scope/quote rejection,
+version-1 policy identity changes, input nonmutation and detached results. The
+pure owner reads packaged schemas; it performs no provider/network, database,
+process, grant, budget or persistent-state effects. Fixtures are synthetic;
+their identifiers and flags confer no runtime authority.
+
+A passing local check demonstrates only this candidate's pure predicates and
+selected regressions. It does not authenticate observations, prove atomic
+revocation, qualify a provider/MCP transport, protect runtime credentials, enforce
+egress or custody, reserve/settle spend, persist grants or job allowances, execute
+Temporal recovery, or establish production readiness. Full feature acceptance,
+independent integration acceptance and later runtime qualification remain
+separate. This guide and historical test counts are not acceptance receipts.

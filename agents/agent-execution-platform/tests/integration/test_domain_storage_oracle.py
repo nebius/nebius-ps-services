@@ -165,7 +165,16 @@ def ledger_rows(database):
             "SELECT version, applied_at FROM aep." + domain + "_migrations ORDER BY version",
             domain=binding["database_name"],
         )
-        assert len(result[domain]) == 1 and result[domain][0][0] == 1
+        versions = [row[0] for row in result[domain]]
+        assert versions and versions[0] == 1
+        assert all(type(version) is int and version > 0 for version in versions)
+        assert versions == sorted(set(versions))
+        if domain == "application":
+            # W-01-C7 appends permission/command storage. The complete original
+            # baseline remains first, and replay below preserves every timestamp.
+            assert len(versions) >= 2
+        else:
+            assert versions == [1]
     return result
 
 
