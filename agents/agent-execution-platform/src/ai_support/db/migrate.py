@@ -5,6 +5,7 @@ from __future__ import annotations
 import psycopg
 from psycopg import sql
 
+from ai_support.access.migration import migrate_access
 from ai_support.db.binding import check_identity, validate_binding, validate_connection
 from ai_support.task_permissions.migration import migrate_permissions
 
@@ -137,3 +138,4 @@ def migrate(database_urls, bindings):
                 connection.execute(sql.SQL("INSERT INTO {}(version) VALUES (1)").format(ledger))
             if domain == "application_db":
                 migrate_permissions(connection, ledger, runtime)
+                migrate_access(connection, runtime, ledger)

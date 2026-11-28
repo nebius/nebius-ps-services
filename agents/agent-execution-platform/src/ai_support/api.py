@@ -19,6 +19,7 @@ from pydantic import BaseModel, ConfigDict, StrictBytes, StrictStr
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import JSONResponse, RedirectResponse
 
+from ai_support.access.routes import install_routes
 from ai_support.auth import Authentication
 from ai_support.contracts import ContractRegistry, strict_json
 from ai_support.db.pool import DomainPool
@@ -275,7 +276,11 @@ def create_app(settings, *, oidc_http=None, resolve_host=None):
     async def create_project(request: Request, tenant_id: str):
         query(request)
         value = await body(request, "AccessProjectCreate")
-        with domain.session(request, tenant=tenant_id) as (db, session, _visible):
+        with domain.session(request, tenant=tenant_id, authorization_write=True) as (
+            db,
+            session,
+            _visible,
+        ):
             key = domain.mutation(request, session, "tenant.projects.create", config.public_origin)
             result = domain.admitted(
                 db,
@@ -330,7 +335,11 @@ def create_app(settings, *, oidc_http=None, resolve_host=None):
 
     @app.get(model_base, operation_id="list_project_model_connections")
     def list_models(request: Request, tenant_id: str, application_project_id: str):
-        with domain.session(request, application_project_id, tenant_id) as (db, session, visible):
+        with domain.session(request, application_project_id, tenant_id, content=True) as (
+            db,
+            session,
+            visible,
+        ):
             model_permission(session, "project.models.read")
             page = Page(
                 request,
@@ -351,7 +360,11 @@ def create_app(settings, *, oidc_http=None, resolve_host=None):
     @app.get(model_base + "/{id}", operation_id="get_project_model_connection")
     def get_model(request: Request, tenant_id: str, application_project_id: str, id: str):
         query(request)
-        with domain.session(request, application_project_id, tenant_id) as (db, session, _visible):
+        with domain.session(request, application_project_id, tenant_id, content=True) as (
+            db,
+            session,
+            _visible,
+        ):
             model_permission(session, "project.models.read")
             row = db.execute(
                 "SELECT record FROM aep.model_connections WHERE connection_id=%s", (id,)
@@ -364,7 +377,11 @@ def create_app(settings, *, oidc_http=None, resolve_host=None):
     async def create_model(request: Request, tenant_id: str, application_project_id: str):
         query(request)
         value = await body(request, "ModelConnectionCreate")
-        with domain.session(request, application_project_id, tenant_id) as (db, session, _visible):
+        with domain.session(request, application_project_id, tenant_id, content=True) as (
+            db,
+            session,
+            _visible,
+        ):
             key = domain.mutation(request, session, "project.models.manage", config.public_origin)
             result = domain.admitted(
                 db,
@@ -383,7 +400,11 @@ def create_app(settings, *, oidc_http=None, resolve_host=None):
     async def revise_model(request: Request, tenant_id: str, application_project_id: str, id: str):
         query(request)
         value = await body(request, "ModelConnectionRevision")
-        with domain.session(request, application_project_id, tenant_id) as (db, session, _visible):
+        with domain.session(request, application_project_id, tenant_id, content=True) as (
+            db,
+            session,
+            _visible,
+        ):
             key = domain.mutation(request, session, "project.models.manage", config.public_origin)
 
             def produce(_digest):
@@ -438,8 +459,23 @@ def create_app(settings, *, oidc_http=None, resolve_host=None):
         with domain.session(request, resource=("command", id)) as (db, session, _visible):
             return output("CommandReceipt", task_permissions.receipt(db, session, id))
 
+    install_routes(
+        app,
+        domain,
+        body=body,
+        query=query,
+        output=output,
+        admitted_response=admitted_response,
+        origin=config.public_origin,
+    )
+
     @app.api_route("/v1/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
     def unavailable(request: Request, path: str):
+        parts = path.split("/")
+        if len(parts) >= 5 and parts[0] == "tenants" and parts[2] == "projects":
+            access_path = parts[4] == "access"
+            with domain.session(request, parts[3], parts[1], content=not access_path):
+                fail(404 if access_path else 503)
         with domain.session(request):
             fail(503)
 
