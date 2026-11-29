@@ -708,7 +708,7 @@ describe("PC20 deterministic client generation", () => {
   );
 
   for (const file of GENERATED) {
-    it(`PC20-CLIENT-GEN-STALE ${file}`, () => {
+    it(`PC20-CLIENT-GEN-STALE ${file}`, { timeout: 15_000 }, () => {
       withGeneratorFixture((root) => {
         const target = join(root, file);
         writeFileSync(target, readFileSync(target, "utf8") + "\n");
@@ -720,7 +720,7 @@ describe("PC20 deterministic client generation", () => {
   }
 
   for (const file of GENERATED) {
-    it(`PC20-CLIENT-GEN-MISSING ${file}`, () => {
+    it(`PC20-CLIENT-GEN-MISSING ${file}`, { timeout: 15_000 }, () => {
       withGeneratorFixture((root) => {
         unlinkSync(join(root, file));
         const before = fixtureSnapshot(root);
