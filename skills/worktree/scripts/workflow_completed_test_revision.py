@@ -7,6 +7,8 @@ Its distinct prepare/seal route is deliberately narrower than ordinary editing.
 from pathlib import Path
 import ast
 import base64
+import json
+import os
 import re
 
 import workflow_execution as engine
@@ -560,12 +562,12 @@ def _is_pin(prepared):
     return prepared.get("schema") == PIN_PREFIX + "prepare-v1"
 
 
-def _pin_blob(repo, tree, name):
+def _pin_blob(repo, tree, name, *, read_limit=1048576):
     from workflow_revision_retirement import _git_bytes
     entry = _git_bytes(repo, "ls-tree", "-z", tree, "--", name, limit=4096).decode()
     match = re.fullmatch(r"(100644|100755) blob ([0-9a-f]{40,64})\t" + re.escape(name) + "\0", entry)
     require(match is not None, "pin driver is not one existing regular Git blob")
-    raw = _git_bytes(repo, "cat-file", "blob", match[2], limit=1048576)
+    raw = _git_bytes(repo, "cat-file", "blob", match[2], limit=read_limit)
     return {"mode": match[1], "sha256": engine.sha256_bytes(raw), "blob": match[2]}, raw
 
 
@@ -693,7 +695,8 @@ def _pin_direct_mismatches(repo, tree, raw, scope):
         path = Path(scope) / key
         require(not path.is_absolute() and not {"..", ".git"}.intersection(path.parts),
                 "direct pin input escaped its selected project")
-        identity, content = _pin_blob(repo, tree, path.as_posix())
+        # These are observed data inputs, never payloads the revision may edit.
+        identity, content = _pin_blob(repo, tree, path.as_posix(), read_limit=4 * 1024 * 1024)
         total += len(content)
         require(total <= 32 * 1024 * 1024, "direct pin input bytes exceed their bound")
         if identity["sha256"] != expected:
@@ -701,7 +704,39 @@ def _pin_direct_mismatches(repo, tree, raw, scope):
     return mismatches
 
 
-def _pin_cause(run, execution, declaration, failed, checks, repo, scope):
+def _pin_causal_evidence(run, reference, event):
+    """Bind semantic declaration and named raw event identity to the same read."""
+    from workflow_state import directory, _regular, _identity
+    require(isinstance(reference, dict) and set(reference) == {"path", "sha256"},
+            "exact private causal evidence reference required")
+    name = reference["path"]
+    require(isinstance(name, str), "invalid causal evidence path")
+    relative = Path(name)
+    require(not relative.is_absolute() and relative.as_posix() == name and ".." not in relative.parts
+            and relative.is_relative_to("evidence"), "causal evidence must be below run/evidence")
+    path = run / relative
+    with directory(path.parent) as parent:
+        descriptor = os.open(path.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
+        with os.fdopen(descriptor, "rb") as stream:
+            before = os.fstat(stream.fileno())
+            _regular(before)
+            raw = stream.read(4 * 1024 * 1024 + 1)
+            after = os.fstat(stream.fileno())
+            bound = os.stat(path.name, dir_fd=parent, follow_symlinks=False)
+            require(len(raw) <= 4 * 1024 * 1024 and _identity(before) == _identity(after) == _identity(bound),
+                    "causal evidence changed during observation")
+    try:
+        value = json.loads(raw)
+    except (ValueError, UnicodeError) as error:
+        raise WorkflowError("COMPLETED_TEST_REVISION_INVALID", "causal evidence JSON is invalid") from error
+    require(isinstance(value, dict) and digest(value) == reference["sha256"],
+            "causal evidence semantic identity changed")
+    require(event.get("evidence_digests", {}).get("causal_binding") == "sha256:" + engine.sha256_bytes(raw),
+            "causal evidence raw byte identity is not the named event binding")
+    return value
+
+
+def _pin_cause(run, execution, declaration, failed, checks, repo, scope, event):
     """Bind the independently admitted failed outcome to this exact drift edge."""
     from workflow_validation import digest as validation_digest
     outcome = failed["outcomes"][-1]
@@ -716,7 +751,7 @@ def _pin_cause(run, execution, declaration, failed, checks, repo, scope):
     identity, raw = _pin_blob(repo, failed["target"]["head"], name)
     require(_pin_identity(identity) == selection["before"], "causal pin driver preimage changed")
     literals, _ = _pin_literals(raw)
-    cause = _evidence(run, declaration["causal_evidence"])
+    cause = _pin_causal_evidence(run, declaration["causal_evidence"], event)
     fields = {"observed_at", "head", "driver_sha256", "frozen_input_count", "mismatches", "diagnostic_source",
               "console_reconstruction", "earliest_failure", "snapshot_created", "substantive_checks_run",
               "causal_owner", "repair_status"}
@@ -871,7 +906,6 @@ def _verify_pin_archive(run, execution, prepared, *, active):
             and _helper_bridge(run, execution, authority, prepared["basis_sha256"],
                               prepared["declaration"]["helper_reviews"]) == prepared["helper_bridge"],
             "prepared pin failure or helper authority changed")
-    _evidence(run, prepared["declaration"]["causal_evidence"])
     prior = prepared["declaration"]["prior_seal"]
     directory = _directory(run, execution, prior["revision_id"])
     prior_prepare, prior_seal = _record(directory / "prepare.json", "prepare"), _record(directory / "sealed.json", "sealed")
@@ -880,7 +914,8 @@ def _verify_pin_archive(run, execution, prepared, *, active):
             and prepared["coordinator"].get(HISTORY, [])[-1:] == [prior], "prior completed TEST seal changed")
     repo = Path(prepared["coordinator"]["integration_worktree"])
     _pin_cause(run, execution, prepared["declaration"], failed, prepared["original_checks"], repo,
-               prepared["coordinator"]["project_scope"])
+               prepared["coordinator"]["project_scope"],
+               _repair_owner()._load_event(run, execution, authority["event_id"]))
     directory = _directory(run, execution, prepared["revision_id"])
     projection = prepared["projection"]
     require(_record(directory / "projection-before-intent.json", "projection-intent") == projection["intent"]
@@ -1000,9 +1035,7 @@ def prepare_completed_test_pin_revision(run, execution, classification_id, dispa
                 and target["tree"] == revision._git(repo, "rev-parse", "HEAD^{tree}")
                 and all(authority["fingerprints"].get(k) == v for k, v in expected_fingerprints.items())
                 and validation == prior_prepare["validation_plan"], "failed final candidate or unchanged checks drifted")
-        causal = _evidence(run, declaration["causal_evidence"])
         event = _repair_owner()._load_event(run, execution, authority["event_id"])
-        require("sha256:" + digest(causal) in event["evidence_digests"].values(), "causal evidence is not declared by the failure")
         aggregate = {"head": declaration["aggregate_head"], "epoch": coordinator["factory_epoch"], "incorporated": {}}
         _pin_outer(coordinator, aggregate)
         for path in sorted((run / "delivery").glob("*/completion.json")):
@@ -1025,7 +1058,7 @@ def prepare_completed_test_pin_revision(run, execution, classification_id, dispa
             require(len(rows) == 1 and name in rows[0]["check"]["argv"] and selection["before"] == before[name]
                     and rows[0]["basis_sha256"] == fingerprint and rows[0]["plan_sha256"] == coordinator["plan_digest"],
                     "incoming pin driver is not the exact frozen check")
-        _pin_cause(run, execution, declaration, failed, checks, repo, coordinator["project_scope"])
+        _pin_cause(run, execution, declaration, failed, checks, repo, coordinator["project_scope"], event)
         for name, selection in declaration["dependencies"].items():
             _pin_dependency(run, repo, name, selection, records[-1], aggregate, checks)
             require(before[name] == selection["candidate_before"], "dependency preimage changed")

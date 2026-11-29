@@ -84,6 +84,7 @@ class ReadinessSourceTests(unittest.TestCase):
 
     def setUp(self):
         fixture.GitLifecycleTests.setUp(self)
+        self.plan.chmod(0o600)
         self.plan.write_text(body('resource:database:db:a; runtime:db:a'))
         self.review = author_review(self.run_dir, 'FEAT-001', self.plan)
         self.evidence_path = self.run_dir / self.review['tasks']['TASK-001']['evidence'][0]['path']

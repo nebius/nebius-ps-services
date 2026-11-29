@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest import mock
@@ -15,7 +16,7 @@ import workflow_completed_test_revision as owner
 import workflow_composition as composition
 import workflow_execution as engine
 import workflow_validation as validation
-from workflow_state import WorkflowError, digest, read, write
+from workflow_state import WorkflowError, atomic_bytes, digest, read, write
 import test_workflow_completed_test_revision as fixture
 
 git = fixture.git
@@ -138,7 +139,11 @@ class CompletedPinTests(unittest.TestCase):
             "earliest_failure": "frozen-inputs/frozen-input-drift", "snapshot_created": False,
             "substantive_checks_run": False, "causal_owner": "incoming literal pin", "repair_status": "not_attempted"}
         self.cause_reference = {"path": "evidence/pin-cause.json", "sha256": digest(self.cause)}
-        write(self.run / self.cause_reference["path"], self.cause)
+        # Original diagnostic files need not use the workflow semantic serializer.
+        # Keep a real private byte preimage distinct from its semantic identity.
+        atomic_bytes(self.run / self.cause_reference["path"],
+                     (json.dumps(self.cause, indent=2) + "\n").encode(), exclusive=True)
+        self.cause_event_sha = engine.sha256_bytes((self.run / self.cause_reference["path"]).read_bytes())
         self.authority = {**f.authority, "classification_id": self.classification, "dispatch_id": self.dispatch,
             "event_id": "e" * 64, "integration_commit": self.head, "failure_sha256": digest(self.failure),
             "fingerprints": {**f.authority["fingerprints"], "basis": "sha256:" + f.basis,
@@ -147,7 +152,7 @@ class CompletedPinTests(unittest.TestCase):
         self.peer = SimpleNamespace(
             completed_test_authority=lambda *_, **__: copy.deepcopy(self.correction_authority),
             completed_test_pin_authority=lambda *_, **__: copy.deepcopy(self.authority),
-            _load_event=lambda *_: {"evidence_digests": {"causal_binding": "sha256:" + digest(self.cause)}},
+            _load_event=lambda *_: {"evidence_digests": {"causal_binding": "sha256:" + self.cause_event_sha}},
             _repair_root=lambda run, execution: run / "repairs" / execution, _read_json=read, _digest=digest)
         for patch in [mock.patch("workflow_task_acceptance._repair_owner", return_value=self.peer),
                       mock.patch("workflow_composition._checks", side_effect=lambda *_, **__: copy.deepcopy(self.checks)),
@@ -409,6 +414,7 @@ class CompletedPinTests(unittest.TestCase):
             self.cause = copy.deepcopy(baseline)
             mutate(self.cause)
             write(self.run / self.cause_reference["path"], self.cause)
+            self.cause_event_sha = engine.sha256_bytes((self.run / self.cause_reference["path"]).read_bytes())
             self.declaration["causal_evidence"] = {**self.cause_reference, "sha256": digest(self.cause)}
             write(self.path, self.declaration)
             with self.subTest(cause=self.cause), mock.patch.object(composition, "derive_merge") as derive:
@@ -424,12 +430,13 @@ class CompletedPinTests(unittest.TestCase):
         self.assertEqual(owner._pin_failure(self.run, self.execution, {"path": path, "sha256": digest(failure)}), failure)
         self.cause["head"] = failure["target"]["head"]
         write(self.run / self.cause_reference["path"], self.cause)
+        self.cause_event_sha = engine.sha256_bytes((self.run / self.cause_reference["path"]).read_bytes())
         self.declaration["causal_evidence"] = {**self.cause_reference, "sha256": digest(self.cause)}
         # The actual driver stops at the first mismatch, so the observed stdout
         # still binds while the omitted second Git input must independently deny.
         self.assertEqual(failure["outcomes"][-1]["output_sha256"], self.failure["outcomes"][-1]["output_sha256"])
         with self.assertRaisesRegex(WorkflowError, "undeclared edge"):
-            owner._pin_cause(self.run, self.execution, self.declaration, failure, self.checks, self.repo, ".")
+            owner._pin_cause(self.run, self.execution, self.declaration, failure, self.checks, self.repo, ".", self.peer._load_event())
 
     def test_projection_undeclared_direct_input_drift_denies_before_payload(self):
         (self.outer / self.stable_input).write_text("# ordinary aggregate input advance\n")
@@ -444,6 +451,88 @@ class CompletedPinTests(unittest.TestCase):
         directory = owner._directory(self.run, self.execution, self.dispatch)
         self.assertTrue((directory / "projection-before.json").exists())
         self.assertFalse((directory / "prepare.json").exists())
+
+    def test_exact_raw_causal_copy_preserves_distinct_semantic_identity(self):
+        source = self.run / self.cause_reference["path"]
+        raw = source.read_bytes()
+        self.assertNotEqual(digest(self.cause), engine.sha256_bytes(raw))
+        copied = self.run / "evidence/original-causal-copy.json"
+        copied.write_bytes(raw)
+        copied.chmod(0o600)
+        self.declaration["causal_evidence"] = {"path": str(copied.relative_to(self.run)), "sha256": digest(self.cause)}
+        write(self.path, self.declaration)
+        prepared = self.prepare()
+        self.assertEqual(prepared["declaration"]["causal_evidence"], self.declaration["causal_evidence"])
+        self.assertEqual(source.read_bytes(), copied.read_bytes())
+
+    def test_semantic_only_or_wrong_event_key_cannot_authorize_causal_bytes(self):
+        for event in ({"evidence_digests": {"causal_binding": "sha256:" + digest(self.cause)}},
+                      {"evidence_digests": {"unrelated": "sha256:" + self.cause_event_sha}}):
+            with self.subTest(event=event), mock.patch.object(self.peer, "_load_event", return_value=event), \
+                    mock.patch.object(composition, "derive_merge") as derive:
+                with self.assertRaisesRegex(WorkflowError, "raw byte identity"):
+                    self.prepare()
+                derive.assert_not_called()
+        self.assertFalse((owner._directory(self.run, self.execution, self.dispatch) / "projection-before-intent.json").exists())
+
+    def test_semantically_equal_whitespace_drift_denies_prepare_and_historical_read(self):
+        path = self.run / self.cause_reference["path"]
+        original = path.read_bytes()
+        path.write_bytes(original + b" \n")
+        self.assertEqual(read(path), self.cause)
+        with mock.patch.object(composition, "derive_merge") as derive:
+            with self.assertRaisesRegex(WorkflowError, "raw byte identity"):
+                self.prepare()
+            derive.assert_not_called()
+        path.write_bytes(original)
+        prepared = self.prepare()
+        self.edit(prepared)
+        self.seal()
+        path.write_bytes(original + b"\n")
+        with self.assertRaisesRegex(WorkflowError, "raw byte identity"):
+            owner._completed(self.run, self.execution, self.f.coordinator())
+
+
+class DirectInputGitTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory(prefix="pin-direct-input-fixture-")
+        self.addCleanup(temporary.cleanup)
+        self.repo = Path(temporary.name).resolve()
+        git(self.repo, "init", "-q", "-b", "fixture")
+        git(self.repo, "config", "user.name", "Test Owner")
+        git(self.repo, "config", "user.email", "fixture@example.invalid")
+
+    def inputs(self, sizes):
+        values = {}
+        for name, size in sizes.items():
+            prefix, suffix = b'{"payload":"', b'"}\n'
+            raw = prefix + b"x" * (size - len(prefix) - len(suffix)) + suffix
+            (self.repo / name).write_bytes(raw)
+            values[name] = engine.sha256_bytes(raw)
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-qm", "fixture: exact regular data inputs")
+        return git(self.repo, "rev-parse", "HEAD"), ("FROZEN_INPUTS = " + repr(values) + "\n").encode()
+
+    def test_actual_sized_json_inputs_are_readable_but_never_editable_payloads(self):
+        from workflow_revision_retirement import ArchiveIneligible
+        head, raw = self.inputs({"openapi.json": 2179905, "domain.schema.json": 1164521,
+                                 "deployment-schema.json": 1164521})
+        self.assertEqual(owner._pin_direct_mismatches(self.repo, head, raw, "."), [])
+        with self.assertRaises(ArchiveIneligible):
+            owner._pin_blob(self.repo, head, "openapi.json")
+        self.assertTrue(engine.clean(self.repo))
+
+    def test_readonly_per_input_and_combined_bounds_remain_fail_closed(self):
+        from workflow_revision_retirement import ArchiveIneligible
+        head, raw = self.inputs({"at-limit.json": 4 * 1024 * 1024})
+        self.assertEqual(owner._pin_direct_mismatches(self.repo, head, raw, "."), [])
+        head, raw = self.inputs({"over-limit.json": 4 * 1024 * 1024 + 1})
+        with self.assertRaises(ArchiveIneligible):
+            owner._pin_direct_mismatches(self.repo, head, raw, ".")
+        head, raw = self.inputs({f"combined-{index}.json": 4 * 1024 * 1024 for index in range(8)})
+        with self.assertRaisesRegex(WorkflowError, "bytes exceed"):
+            owner._pin_direct_mismatches(self.repo, head, raw, ".")
+        self.assertTrue(engine.clean(self.repo))
 
 
 class LiteralPinTests(unittest.TestCase):

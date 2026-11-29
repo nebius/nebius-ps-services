@@ -210,8 +210,10 @@ dependency edges. The retained causal object has exactly `observed_at`, `head`,
 Each mismatch is exactly `path`, `expected` and `actual`; the complete set must
 equal the declared literal keys and independently derived direct-input mismatches
 at the exact failed candidate HEAD. Every literal input is checked, including
-undeclared keys: at most 256 entries, one MiB per regular Git blob, and 32 MiB
-combined driver/input bytes. Missing or unsupported inputs deny; no transitive
+undeclared keys: at most 256 entries, four MiB per read-only regular Git input,
+and 32 MiB combined driver/input bytes. Editable Python drivers and dependency
+payloads retain their separate one-MiB cap; observing larger JSON inputs grants
+no edit authority over them. Missing or unsupported inputs deny; no transitive
 maps are traversed. The transformed driver must also have no direct-input
 mismatch against Q0 before its exact payload is admitted.
 `console_reconstruction` has `bytes`, `sha256`, `serializer_source` and
@@ -221,6 +223,16 @@ or substantive checks. Head, driver hash and literal-map count are independently
 checked. Missing, extra, ambiguous or unrelated evidence denies before the
 derivation intent or Git object effects. Exposed bound methods are unsupported:
 allowed dictionary methods must be immediate direct read-only calls, never aliases.
+
+The declaration's `causal_evidence.sha256` is the semantic JSON object digest.
+The authenticated failure event must separately name
+`evidence_digests.causal_binding` as `sha256:<raw-file-digest>`. The pin owner
+derives both identities from one bounded, owner-private, no-follow stable file
+read, including on historical replay. Copy original context evidence into the
+declared `evidence/` path without reserializing it. Whitespace changes alter the
+raw event binding even when the semantic object is unchanged. No alternate
+encoding, arbitrary event-key search or semantic-only event fallback is accepted;
+ordinary completed-test evidence contracts remain unchanged.
 
 Under the project/execution locks, immutable derivation intent precedes the
 composition owner's actual `merge-tree` operation. A conflicted projection denies.

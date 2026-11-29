@@ -344,7 +344,7 @@ class ResourceScopeGitTests(unittest.TestCase):
         self.assertEqual(engine._load_coordinator(fixture.run_dir, "FEAT-001")["plan_path"], str(follow_on))
 
     def test_prepare_and_same_plan_drift_deny_before_effects(self):
-        from test_workflow_fixture import prepare_execution, replan_future
+        from test_workflow_fixture import prepare_execution
         fixture = self.fixture()
         plan = self.future(fixture)
         review = read(scopes.review_path(plan))
@@ -361,7 +361,7 @@ class ResourceScopeGitTests(unittest.TestCase):
         evidence = read(scopes.review_path(plan))["tasks"]["TASK-001"]["evidence"][0]
         write(fixture.run_dir / evidence["path"], {"schema": "changed"})
         with self.assertRaises(engine.ExecutionError):
-            replan_future(fixture.run_dir, "FEAT-001", plan, 4, session=fixture.session)
+            engine.replan_future(fixture.run_dir, "FEAT-001", plan, None)
         self.assertEqual(engine.coordinator_path(fixture.run_dir, "FEAT-001").read_bytes(), before)
         self.assertEqual((fixture.run_dir / "objective-impact/execution/FEAT-001.json").read_bytes(), basis)
 
