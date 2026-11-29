@@ -2090,7 +2090,7 @@ def document_closure(root):
         if ":" in target or target.startswith("#"):
             continue
         candidate = (guide_path.parent / target.split("#", 1)[0]).resolve()
-        if not candidate.is_relative_to(root) or not candidate.exists():
+        if not candidate.is_relative_to(root.resolve()) or not candidate.exists():
             raise StageFailure("documentation", "broken-relative-link")
 
 
