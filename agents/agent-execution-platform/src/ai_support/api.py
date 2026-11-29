@@ -119,6 +119,7 @@ def create_app(settings, *, oidc_http=None, resolve_host=None):
             pool.open()
             yield
         finally:
+            await authentication.jwks_cache.close()
             pending = issuer.close()
             if pending:
                 logging.getLogger(__name__).warning(
