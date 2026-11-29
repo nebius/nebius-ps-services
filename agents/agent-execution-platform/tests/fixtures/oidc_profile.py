@@ -344,9 +344,10 @@ class OIDCRuntime:
         subnets = []
         for identifier in existing:
             value = json.loads(docker("network", "inspect", identifier).stdout)[0]
+            config = value.get("IPAM", {}).get("Config")
             subnets.extend(
                 ipaddress.ip_network(item["Subnet"], strict=False)
-                for item in value.get("IPAM", {}).get("Config", [])
+                for item in ([] if config is None else config)
                 if item.get("Subnet")
             )
         for _ in range(64):
