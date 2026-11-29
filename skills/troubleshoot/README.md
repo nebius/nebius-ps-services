@@ -72,6 +72,14 @@ step. `FAIL` and `UNKNOWN` remain internal evidence states; they do not stop the
 agent while another safe bounded result can change the decision. Detailed
 matrices and ledgers appear only in an optional evidence appendix.
 
+A [blocked handoff](references/report-delivery.md#blocked-handoff) states whether
+work is running or stopped, the failure steps and safe exact error, evidence to
+review and missing details, actual repair attempts used/allowed, and any needed
+operator action or question. Missing evidence can stop work before the repair ceiling;
+diagnostic effort is reported separately. Irretrievable evidence requires an
+explicit supported next route or a clearly labeled policy decision, never a
+vague request for logs, a speculative retry or an implied acceptance waiver.
+
 `DIAGNOSED-FIXED` means the cause and owner are proven, the owner-correct repair
 is applied, and the reproducer, focused regression, and source or affected
 boundary pass for the fixed scope. Installation or live replay may remain
@@ -99,8 +107,10 @@ then routes to the recorded design, plan, or other owning phase.
 
 ## Agentic SDLC Diagnostic Mode
 
-`troubleshoot` is absent from the happy path. The classifier selects it only
-for an ambiguous, persistent, intermittent, or cross-boundary failure. The
+`troubleshoot` is absent from the happy path. Every distinct coordinator, wave
+or task issue receives bounded skill triage. An already proven mechanical cause
+can return to its existing classifier route. Ambiguous, persistent, intermittent
+or cross-boundary failures enter the full diagnostic branch. The
 diagnostic session for prepared execution stays in the registered private
 integration worktree. Before preparation, it inspects only the phase-owned
 candidate evidence and read-only accepted context without inventing a plan or
@@ -127,29 +137,21 @@ producer failure, demonstrate the command-only counterfactual, and return the
 bounded diagnosis to classification. Plan review and counted corrective
 execution remain with the workflow owners.
 
-Each autonomous blocker tranche defaults to five remediation attempts and 120
-active minutes. Users can set a session profile up to 10/180 with optional
-flags, for example
-`$troubleshoot --attempt-limit=10 --time-limit-minutes=180 <problem>`. A bare
-invocation keeps the saved profile; one flag changes only that field; explicit
-5/120 resets the defaults. The UserPromptSubmit hook binds selected values to a
-private session authorization so free-text prose cannot change marker limits.
-A task-specific earlier workflow stop stays in prose and leaves active status
-and a null stop trigger.
-Before every retry, the agent must acquire new logs, a new stack trace, new code
-inspection evidence, or an equivalent observation and derive a genuinely new
-falsifiable hypothesis. Rewording the same hypothesis or reusing evidence is
-not sufficient. If the retry gate cannot be satisfied, the agent does not patch
-again; it returns to discovery, modeling, or safe evidence collection. It
-reports early only when decisive evidence has no safe alternative, authority or
-safety requires user action, the user asks to stop, or the budget is exhausted.
-It reports each non-terminal failure, then
-stops all tools and returns the complete report at the first numeric limit. A
-new user instruction starts fresh state; it never reopens the exhausted tranche.
-A causally independent blocker starts with an empty ledger; its next completed
-remediation and verification become attempt 1. Planned or in-progress work
-stays in prose and never becomes a partial attempt object. Prior attempts,
-elapsed active time, exhaustion state, and stop trigger do not carry over.
+Each distinct issue within a feature receives ten repair attempts across all
+owners and sessions, with no implicit time deadline. Standalone issue history
+persists privately across marker replacement; the tenth failed repair enters
+Unresolved-queue. Select independent work and perform unresolved review at the
+end. A fresh session or routine continuation does not renew exhausted attempts.
+Nested SDLC Troubleshoot uses the classifier's existing allowance and queue.
+See [the shared continuation policy](../sdlc-start/references/continuation-policy.md).
+
+Optional numeric session-profile flags remain explicit user constraints, up to
+ten attempts and 180 active minutes. Existing numeric deadlines remain binding;
+a bare invocation retains its profile. New decision-changing evidence and a
+falsifiable hypothesis are required before every repair. Diagnostic observation
+and causal-model reassessment do not consume another repair allowance. Explicit
+earlier limits queue the actual exhausted issue and preserve their constraints.
+
 Every counted attempt records the exact marker blocker key. A missing, mixed,
 or carried binding makes the marker invalid and enters repair instead of
 exhausting the new blocker. Marker validation and repair consume no attempt.

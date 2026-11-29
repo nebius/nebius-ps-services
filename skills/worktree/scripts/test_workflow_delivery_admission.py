@@ -44,6 +44,11 @@ class AdmissionTests(unittest.TestCase):
         target = mock.patch.object(admission, "target", return_value=self.expected)
         target.start()
         self.addCleanup(target.stop)
+        # These admission cases isolate the producer; composed scope and its
+        # actual Git lineage are exercised by the factory composition suite.
+        scope = mock.patch("workflow_composition.delivery_scope", return_value=None)
+        scope.start()
+        self.addCleanup(scope.stop)
         self.check = {"id": "CORE-1", "argv": ["{python}", "-I", "-c", "from pathlib import Path; assert Path('README.md').read_text() == 'core fixture\\n'"],
                       "execution_policy": {"observation_interval_seconds": 30, "deadline": None}, "environment_keys": []}
 
@@ -83,11 +88,48 @@ class AdmissionTests(unittest.TestCase):
         self.expected["definition"] = {"implementation_coverage": {"CORE-1": ["CORE-1"]}}
         check = {**self.check, "argv": ["{python}", "-I", "-c", "raise SystemExit(1)"]}
         with mock.patch.object(admission, "_proof", return_value={"promoted_head": self.head, "waves": {"WAVE-001": "f" * 64}}), \
-                mock.patch("workflow_validation.load_plan", return_value={"wave_checks": [check]}), \
+                mock.patch.object(admission, "_checks", return_value=[check]), \
                 mock.patch("workflow_task_acceptance.final_snapshot", return_value=None):
             with self.assertRaisesRegex(WorkflowError, "final implementation checks failed"):
                 admission.admit(self.run, "SLICE-001")
         self.assertFalse(list((self.run / "delivery-admission/SLICE-001").glob("*.produced.json")))
+
+    def test_nested_slice_runs_frozen_command_from_repository_root(self):
+        scope = self.project / "components/service"
+        scope.mkdir(parents=True)
+        runner = scope / "check.py"
+        runner.write_text(
+            "from pathlib import Path\n"
+            "assert Path('README.md').read_text() == 'core fixture\\n'\n"
+            "assert Path('components/service/check.py').is_file()\n"
+        )
+        subprocess.run(["git", "-C", str(self.project), "add", "-A"], check=True)
+        subprocess.run(
+            ["git", "-C", str(self.project), "commit", "-m", "nested check"],
+            check=True, capture_output=True,
+        )
+        self.expected.update(
+            project=scope,
+            head=subprocess.check_output(
+                ["git", "-C", str(self.project), "rev-parse", "HEAD"], text=True,
+            ).strip(),
+            definition={"implementation_coverage": {"CORE-1": ["CORE-1"]}},
+        )
+        check = {**self.check, "argv": ["{python}", "-B", "components/service/check.py"]}
+        before = runner.read_bytes()
+        with mock.patch.object(admission, "_proof", return_value={
+            "promoted_head": self.expected["head"], "waves": {"WAVE-001": "f" * 64},
+        }), mock.patch.object(admission, "_checks", return_value=[check]), \
+                mock.patch("workflow_task_acceptance.final_snapshot", return_value=None), \
+                mock.patch("workflow_task_acceptance.verify_final_snapshot"):
+            reference = admission.admit(self.run, "SLICE-001")
+            value = admission.verify_receipt(self.run, reference)
+        self.assertEqual(value["validation"]["checks"], [check])
+        self.assertEqual(value["validation"]["outcomes"][0]["exit_code"], 0)
+        self.assertEqual(runner.read_bytes(), before)
+        self.assertEqual(subprocess.check_output(
+            ["git", "-C", str(self.project), "status", "--porcelain"], text=True,
+        ), "")
 
     def test_tampered_admission_and_candidate_drift_are_rejected(self):
         ref = admission.admit(self.run, "PHASE:foundation", [self.check])

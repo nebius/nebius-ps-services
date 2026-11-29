@@ -122,6 +122,8 @@ def main(argv=None):
         command.add_argument('--project-root', type=Path, required=True)
         if action in {'accept', 'continue'}:
             command.add_argument('--input-dependencies', type=Path)
+            command.add_argument('--max-parallel-workers', type=int, default=None)
+            command.add_argument('--min-available-memory-gib', type=float, default=None)
         if action == 'continue':
             command.add_argument('--takeover', type=Path)
         if action == 'accept':
@@ -145,10 +147,27 @@ def main(argv=None):
     command = sub.add_parser('seal-support-repair', allow_abbrev=False)
     command.add_argument('--run-dir', type=Path, required=True)
     command.add_argument('--candidate', type=Path, required=True)
+    for action in ('adopt-continuation-policy', 'defer-execution', 'continuation-status', 'review-unresolved'):
+        command = sub.add_parser(action, allow_abbrev=False)
+        command.add_argument('--run-dir', type=Path, required=True)
+        if action == 'defer-execution':
+            command.add_argument('--execution', required=True)
+        if action == 'review-unresolved':
+            command.add_argument('--candidate', type=Path, required=True)
     command = sub.add_parser('aggregate-correct', allow_abbrev=False)
     command.add_argument('--run-dir', type=Path, required=True)
     command.add_argument('--execution', required=True)
+    for action in ('recovery-context', 'resume-diagnosis', 'recovery-operation', 'defer-recovery', 'resolve-recovery', 'diagnostic-checkpoint', 'revalidate-current-contract', 'resolve-current-contract'):
+        command = sub.add_parser(action, allow_abbrev=False)
+        command.add_argument('--run-dir', type=Path, required=True)
+        if action == 'recovery-context':
+            command.add_argument('--execution', required=True)
+        else:
+            command.add_argument('--candidate', type=Path, required=True)
     command = sub.add_parser('aggregate-record-gates', allow_abbrev=False)
+    command.add_argument('--run-dir', type=Path, required=True)
+    command.add_argument('--candidate', type=Path, required=True)
+    command = sub.add_parser('delivery-target', allow_abbrev=False)
     command.add_argument('--run-dir', type=Path, required=True)
     command.add_argument('--candidate', type=Path, required=True)
     for action in ('uat-readiness', 'uat-recover-cleanup', 'admit-phase', 'admit-delivery', 'qualify', 'attest-delivery', 'submit-delivery', 'reconcile-delivery', 'complete-local', 'phase-exit'):
@@ -165,6 +184,7 @@ def main(argv=None):
         command.add_argument('--run-dir', type=Path, required=True)
         if action == 'settle-objective':
             command.add_argument('--claim', type=Path, required=True)
+            command.add_argument('--execution', help='Explicit registered candidate; omitted selects aggregate specs.')
     args = parser.parse_args(argv)
     authorized_run = None
     try:
@@ -191,6 +211,32 @@ def main(argv=None):
         elif args.action == 'seal-support-repair':
             from workflow_support_repair import seal
             value = seal(args.run_dir, session, read(args.candidate))
+        elif args.action in {'adopt-continuation-policy', 'defer-execution', 'continuation-status', 'review-unresolved'}:
+            if args.owner != 'agentic-sdlc':
+                raise WorkflowError('OWNER_CONFLICT', 'unresolved scheduling belongs to Agentic SDLC')
+            import workflow_continuation
+            if args.action == 'adopt-continuation-policy':
+                value = workflow_continuation.adopt(args.run_dir, session)
+            elif args.action == 'defer-execution':
+                value = workflow_continuation.defer_execution(args.run_dir, session, args.execution)
+            elif args.action == 'review-unresolved':
+                value = workflow_continuation.review(args.run_dir, session, read(args.candidate))
+            else:
+                value = workflow_continuation.status(args.run_dir)
+        elif args.action in {'recovery-context', 'resume-diagnosis', 'recovery-operation', 'defer-recovery', 'resolve-recovery', 'diagnostic-checkpoint', 'revalidate-current-contract', 'resolve-current-contract'}:
+            if args.owner != 'agentic-sdlc':
+                raise WorkflowError('OWNER_CONFLICT', 'unresolved recovery belongs to Agentic SDLC')
+            import workflow_unresolved_recovery as recovery
+            import workflow_current_revalidation as current_contract
+            if args.action == 'recovery-context':
+                value = recovery.context(args.run_dir, args.execution, session)
+            else:
+                operation = {'resume-diagnosis': recovery.resume, 'recovery-operation': recovery.operate,
+                             'defer-recovery': recovery.defer, 'resolve-recovery': recovery.resolve,
+                             'diagnostic-checkpoint': recovery.checkpoint,
+                             'revalidate-current-contract': current_contract.admit,
+                             'resolve-current-contract': current_contract.resolve}[args.action]
+                value = operation(args.run_dir, session, read(args.candidate))
         elif args.action == 'aggregate-correct':
             from workflow_automatic import begin_correction
             value = begin_correction(args.run_dir, session, args.execution)
@@ -229,6 +275,9 @@ def main(argv=None):
         elif args.action == 'admit-program':
             from workflow_program import admit
             value = admit(args.run_dir, read(args.candidate))
+        elif args.action == 'delivery-target':
+            from workflow_delivery_target import configure
+            value = configure(args.run_dir, session, read(args.candidate))
         elif args.action.startswith('aggregate-'):
             from workflow_automatic import prepare_aggregation, validate_aggregation, finish_aggregation
             action = {'aggregate-prepare': prepare_aggregation, 'aggregate-validate': validate_aggregation,
@@ -241,13 +290,18 @@ def main(argv=None):
             value = getattr(workflow_reconcile, args.action.replace('-', '_'))(args.run_dir, session)
         elif args.action in {'refinement-ready', 'settle-objective'}:
             from workflow_refinement import ready, settle
-            value = ready(args.run_dir) if args.action == 'refinement-ready' else settle(args.run_dir, read(args.claim))
+            value = (ready(args.run_dir) if args.action == 'refinement-ready' else
+                     settle(args.run_dir, read(args.claim), execution_id=args.execution))
         elif args.action == 'accept':
             value = accept(args.project_root, home, args.owner, session, read(args.objective), revise=args.revise,
-                           input_dependencies=read(args.input_dependencies) if args.input_dependencies else None)
+                           input_dependencies=read(args.input_dependencies) if args.input_dependencies else None,
+                           max_parallel_workers=args.max_parallel_workers,
+                           min_available_memory_gib=args.min_available_memory_gib)
         elif args.action == 'continue':
             value = continue_run(args.project_root, home, args.owner, session, takeover=args.takeover,
-                                 input_dependencies=read(args.input_dependencies) if args.input_dependencies else None)
+                                 input_dependencies=read(args.input_dependencies) if args.input_dependencies else None,
+                                 max_parallel_workers=args.max_parallel_workers,
+                                 min_available_memory_gib=args.min_available_memory_gib)
         elif args.action == 'fence':
             value = fence(args.run_dir, session, args.reason)
         else:
@@ -274,6 +328,8 @@ def main(argv=None):
         from workflow_delivery_guidance import attach
         value = attach(authorized_run, value, value.get('reasons', ()))
     print(json.dumps(value, indent=2, sort_keys=True))
+    if args.action == 'recovery-operation' and value.get('payload', {}).get('error') is not None:
+        return 2
     return 0
 
 

@@ -4,10 +4,13 @@
 from __future__ import annotations
 
 import argparse
+from collections import Counter
+import copy
 import hashlib
 import json
 from pathlib import Path
 import re
+import sys
 from typing import Any
 
 
@@ -96,8 +99,14 @@ def validate_corrective_plan(
     completed_manifest: Path,
     diagnosis_id: str,
     regression_oracle: str,
+    *,
+    rejected_plan: Path | None = None,
 ) -> dict[str, Any]:
     """Prove one immutable vN+1 plan is an append-only correction."""
+
+    if rejected_plan is not None:
+        return validate_rejected_candidate(previous_plan, rejected_plan, corrective_plan,
+                                           completed_manifest, diagnosis_id, regression_oracle)
 
     for plan in (previous_plan, corrective_plan):
         if plan.is_symlink() or not plan.is_file():
@@ -182,6 +191,80 @@ def validate_corrective_plan(
     }
 
 
+def validate_rejected_candidate(previous, rejected, corrected, manifest, diagnosis, oracle):
+    """Correct only duplicate IDs in an unadmitted appended-task policy.
+
+    This structural receipt grants no execution authority. The coordinator must
+    retain the exact refusal and use normal replan admission, which independently
+    rejects changes to every started task's acceptance policy.
+    """
+    prior = validate_corrective_plan(previous, rejected, manifest, diagnosis, oracle)
+
+    def require(condition, message):
+        if not condition:
+            raise CorrectivePlanError(message)
+
+    def bounded(path):
+        require(path.is_file() and not path.is_symlink() and path.stat().st_size <= 4 * 1024 * 1024,
+                "rejected candidate evidence must be a bounded regular file")
+        return path.read_bytes()
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "worktree/scripts"))
+    from workflow_task_acceptance import validate
+    from workflow_state import WorkflowError
+    try:
+        before = bounded(rejected).decode("utf-8")
+        after = bounded(corrected).decode("utf-8")
+        feature, version = plan_identity(before)
+        require(plan_identity(after) == (feature, version + 1), "rejected candidate version must be adjacent")
+        expected = before.replace(f"# {feature} Plan v{version}\n", f"# {feature} Plan v{version + 1}\n", 1)
+        expected = expected.replace(f"- Supersedes: {previous.name}\n", f"- Supersedes: {rejected.name}\n", 1)
+        require(after == expected, "rejected candidate correction changes plan behavior or task definitions")
+        require(bounded(Path(str(corrected) + ".lock")).decode().strip() == "sha256:" + sha256_bytes(after.encode()),
+                "corrected candidate requires its exact locked digest")
+        policy_bytes = [bounded(Path(str(p) + ".acceptance.json")) for p in (previous, rejected, corrected)]
+        policies = [json.loads(raw) for raw in policy_bytes]
+        accepted, failed, fixed = policies
+        old_ids = list(task_sections(previous.read_text()))
+        new_ids = list(task_sections(before))
+        validate(accepted, old_ids)
+        try:
+            validate(failed, new_ids)
+        except WorkflowError as error:
+            require(error.code == "TASK_ACCEPTANCE_INVALID"
+                    and str(error) == "criterion IDs must be unique within the execution",
+                    "rejected candidate has a different policy failure")
+        else:
+            raise CorrectivePlanError("rejected candidate does not reproduce duplicate criterion IDs")
+        validate(fixed, new_ids)
+        require(all(failed["tasks"][task] == accepted["tasks"][task] == fixed["tasks"][task] for task in old_ids),
+                "rejected candidate correction changes admitted task policy")
+        counts = Counter(row["id"] for task in failed["tasks"].values() for row in task["criteria"])
+        normalized = copy.deepcopy(fixed)
+        changed = []
+        for task in new_ids:
+            left, right = failed["tasks"][task]["criteria"], normalized["tasks"][task]["criteria"]
+            require(len(left) == len(right), "rejected candidate correction changes criteria")
+            for original, revised in zip(left, right):
+                if original["id"] != revised["id"]:
+                    require(task not in old_ids and counts[original["id"]] > 1,
+                            "only duplicated identities on new tasks may change")
+                    revised["id"] = original["id"]
+                    if task not in changed:
+                        changed.append(task)
+        require(bool(changed) and normalized == failed, "rejected candidate correction changes acceptance behavior")
+        require(bounded(Path(str(rejected) + ".validation.json")) == bounded(Path(str(corrected) + ".validation.json")),
+                "rejected candidate correction changes frozen validation")
+    except (OSError, UnicodeError, ValueError, KeyError, TypeError, WorkflowError) as error:
+        raise CorrectivePlanError("rejected candidate evidence is unavailable or invalid") from error
+    return {**prior, "schema": "agentic-sdlc/rejected-plan-correction-validation-v1",
+            "corrective_version": version + 1, "corrective_plan_digest": "sha256:" + sha256_bytes(after.encode()),
+            "rejected_plan_digest": prior["corrective_plan_digest"], "append_validation": prior,
+            "corrected_criterion_tasks": changed,
+            "policy_digests": {name: sha256_bytes(raw)
+                               for name, raw in zip(("admitted", "rejected", "corrected"), policy_bytes)}}
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--previous-plan", type=Path, required=True)
@@ -189,6 +272,8 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--completed-manifest", type=Path, required=True)
     parser.add_argument("--diagnosis", required=True)
     parser.add_argument("--regression-oracle", required=True)
+    parser.add_argument("--rejected-plan", type=Path,
+                        help="Preserved pre-effect rejected candidate; correct only duplicate new-task criterion IDs")
     return parser
 
 
@@ -201,6 +286,7 @@ def main() -> int:
             args.completed_manifest,
             args.diagnosis,
             args.regression_oracle,
+            rejected_plan=args.rejected_plan,
         )
         print(json.dumps(result, sort_keys=True))
         return 0

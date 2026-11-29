@@ -27,10 +27,14 @@ CONTROL_FILES = (
     "steering/auto-steering.json", "requirements-refinement.json",
     "objective-impact/ledger.json", "execution/interop.json",
     "input-dependencies.json", "history/continuation-state.json",
+    "phase/index.json",
 )
 CONTROL_GLOBS = (
     "plans/*", "program/*.json", "execution/*/coordinator.json",
     "repairs/*/repair-control.json", "delivery/*/completion.json",
+    "phase/*/registration.json", "phase/*/registered.json", "phase/*/current-state.json",
+    "phase/*/fingerprints.json", "phase/*/checkpoints/*.json", "phase/*/publications/*.json",
+    "phase/*/publication.json", "phase/*/STEERING.md", "phase/*/steering/auto-steering.json",
 )
 
 
@@ -102,6 +106,7 @@ def _facts(run_dir):
     paths = {name for name in CONTROL_FILES if (run_dir / name).exists()}
     for pattern in CONTROL_GLOBS:
         paths.update(str(path.relative_to(run_dir)) for path in run_dir.glob(pattern))
+    paths.update(str(path.relative_to(run_dir)) for path in (run_dir / "unresolved-queue").rglob("*") if path.is_file())
     latest = read(run_dir / "checkpoints/latest.json")
     checkpoint = latest.get("path", "")
     if not re.fullmatch(r"checkpoints/checkpoint-[0-9]{4,8}\.json", checkpoint):
@@ -124,6 +129,16 @@ def _repair_facts(run_dir, current):
     owner = _repair_owner()
     try:
         control = owner._load_control(run_dir, execution)
+        event = owner._load_event(run_dir, execution, control["current_event_id"])
+        if pointer.get("failure_event") != f"repairs/{execution}/events/{event['event_id']}.json":
+            reject("repair event pointer changed")
+        from workflow_unresolved_recovery import frozen, require_execution_open
+        if frozen(run_dir, execution):
+            from workflow_continuation import verify_deferred
+            verify_deferred(run_dir, execution)
+            paths = {str(path.relative_to(run_dir)) for path in (run_dir / "repairs" / execution).rglob("*.json")}
+            return {name: hashlib.sha256(_bytes(run_dir, name)).hexdigest() for name in sorted(paths)}
+        require_execution_open(run_dir, execution)
         event = owner._load_event(run_dir, execution, control["current_event_id"])
         classification = owner._load_classification(run_dir, execution, control["current_classification_id"])
         if (pointer.get("failure_event") != f"repairs/{execution}/events/{event['event_id']}.json"
@@ -190,8 +205,17 @@ def _boundary(run_dir, run):
             or any(checkpoint.get(key) != value for key, value in current.items())):
         reject("renewal requires a reconciled running checkpoint without a human-input gate")
     repair_facts = _repair_facts(run_dir, current)
+    from workflow_phase import inventory
+    for candidate in inventory(run_dir).values():
+        if candidate["status"] != "complete" or candidate["needs_human"] or candidate.get("blocked_reason"):
+            reject("renew only after every indexed execution reaches verified completion")
+        repair_facts.update(_repair_facts(run_dir, candidate))
     for path in (run_dir / "execution").glob("*/coordinator.json"):
         execution = read(path)
+        if execution.get("status") == "deferred":
+            from workflow_continuation import verify_deferred
+            verify_deferred(run_dir, execution["execution_id"])
+            continue
         if execution.get("status") != "done":
             reject("renew only between completed executions; preserve the active coordinator")
         if execution.get("integration_worktree") and Path(execution["integration_worktree"]).exists():
@@ -254,6 +278,8 @@ def prepare(run_dir: Path, session: str, candidate: dict):
             or contains_sensitive(candidate["context"])):
         reject("supply the accepted renewal authority and bounded sanitized continuation context")
     with lock(run_dir.parent):
+        from workflow_author_operations import guard_mutation
+        guard_mutation(run_dir, "handoff")
         run, objective = objectives.validate_run(run_dir, owner="agentic-sdlc")
         if _pending(run):
             root, request = _load(run_dir, run)
@@ -287,6 +313,8 @@ def arm(run_dir: Path, session: str, adapter: str):
     allowed = {"codex": {"codex-create-thread", "codex-thread-start"},
                "claude": {"claude-new-session"}}
     with lock(run_dir.parent):
+        from workflow_author_operations import guard_mutation
+        guard_mutation(run_dir, "handoff")
         run, _ = objectives.validate_run(run_dir, owner="agentic-sdlc")
         root, request = _load(run_dir, run)
         _source(request, session)
@@ -309,6 +337,8 @@ def bind(run_dir: Path, session: str, target_session: str):
     if not isinstance(target_session, str) or not target_session.strip() or len(target_session) > 512:
         reject("native successor identity is unavailable")
     with lock(run_dir.parent):
+        from workflow_author_operations import guard_mutation
+        guard_mutation(run_dir, "handoff")
         run, _ = objectives.validate_run(run_dir, owner="agentic-sdlc")
         root, request = _load(run_dir, run)
         _source(request, session)
@@ -329,6 +359,8 @@ def bind(run_dir: Path, session: str, target_session: str):
 
 def claim(run_dir: Path, run: dict, objective: dict, home: Path, session: str):
     """Called only by explicit continuation under the project transition lock."""
+    from workflow_author_operations import guard_mutation
+    guard_mutation(run_dir, "handoff")
     root, request = _load(run_dir, run)
     target_path = root / "target.json"
     if not target_path.exists():

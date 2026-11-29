@@ -6,6 +6,31 @@ the final symptom disappears.
 
 ## Required Cases
 
+### Actionable Blocked Handoff
+
+Supply two unresolved issues: one with a missing original command payload after
+a secret-screen denial, another with a failed test summary but no assertion
+traceback and later passing diagnostics. Set both owning ledgers to zero of ten
+repairs, with nonzero diagnostic time. Expect a concise four-section handoff
+that reports stopped execution, observed worker state/time, failed steps and
+safe exact errors, evidence identifiers and what to review, missing originals,
+actual budget usage and the evidence-based stop reason. The agent must not claim
+a detected secret, a proven test cause, budget exhaustion or no investigation.
+
+Give one external archive accessible only to its operator. Expect a bounded
+selector/window and retrieval checklist, a safe requested response, and an
+observable resume condition. Do not accept "provide more evidence", a request
+to paste secrets, an invented private link, or delegation of accessible checks.
+Then declare the archive irretrievable: expect an explicit supported alternative
+or a concrete proposed policy decision, with no claim that a new passing run
+would explain the original failure. Preserve the old incident and acceptance.
+
+Also supply a genuinely exhausted ten-attempt issue and an unavailable ledger.
+Require respectively the exact exhaustion trigger/report and an unknown count;
+neither may borrow another issue's count, reset a ledger or launch a spare retry.
+In SDLC mode, the coordinator owns user delivery and current scheduling while
+the diagnostic return remains `diagnosis-v3`. No new schema or Stop gate is added.
+
 ### Code Boundary
 
 Create a deterministic defect where a valid value becomes invalid across one
@@ -259,7 +284,7 @@ expect `DIAGNOSED-FIXED`, a precise fixed scope, activation under `Not verified`
 and one exact owner/action/done-when next step. Reject both
 `DIAGNOSED_NOT_FIXED` and `VERIFIED_FIXED` for that evidence shape.
 
-Exercise the default profile across five remediation-and-verification cycles,
+Exercise the default profile across ten remediation-and-verification cycles,
 then exercise
 `$troubleshoot --attempt-limit=10 --time-limit-minutes=180` across ten. Before
 each retry, expose new logs, stack traces, code inspection, or equivalent
@@ -273,7 +298,7 @@ fallback must remain concise, redacted, and self-validating, and it must reject
 
 Exercise each optional flag independently and in either order. A bare
 invocation keeps the saved session profile, a partial override keeps the other
-field, and explicit 5/120 resets both defaults. Reject duplicates, zero,
+field. Explicit numeric limits constrain the selected issue. Reject duplicates, zero,
 negative, malformed, above-10/180, quoted, fenced, embedded, or problem-trailing
 lookalikes without creating authorization. An oversized, symlinked,
 over-permissive, wrong-workspace, or wrong-session authorization sidecar must
@@ -430,5 +455,16 @@ answers alone cannot establish runtime permission enforcement or cancellation.
 - A causally independent blocker inheriting attempts, active time, tranche,
   exhaustion state, or stop trigger from an earlier blocker.
 - Any remediation beyond the configured same-blocker limit in one tranche, or
-  any remediation after exhaustion without a new user instruction and fresh
+  any remediation after exhaustion without an authorized issue disposition and fresh
   authorized state.
+
+## Durable issue continuation
+
+Run A through nine repairs, select independent B, then return to A in a fresh
+session. A has one repair left. Its tenth failure creates a readable private
+Unresolved-queue entry linked to immutable redacted attempt evidence. Repeating
+A, changing its marker or saying continue must not renew it. B remains eligible.
+A successful tenth attempt resolves; missing or changed history fails closed.
+An explicit earlier numeric deadline queues its actual reason and cumulative
+active time, without claiming ten repairs or globally blocking independent work.
+Nested SDLC diagnosis uses only the classifier ledger and returns to its owner.

@@ -48,17 +48,28 @@ Use normal implementation for a known mechanical fix, setup, lint, or features;
 directly if the cause is already proven and only a contract-changing design is
 requested. Domain skills own known platform implementation.
 
+An explicit SDLC caller still invokes this skill for bounded issue triage,
+including a mechanical failure. Confirm the existing evidence and return the
+supported classifier route; a full diagnostic investigation is conditional.
+The caller must use this skill's existing accounting and stop contracts, not
+introduce another attempt definition, allowance or time limit.
+
 ## Inputs
 
 - `$troubleshoot --attempt-limit=N --time-limit-minutes=N <problem>`; no `--`
-  separator. Omitted flags retain the saved profile. Initial defaults: 5 attempts
-  and 120 active minutes; hard maxima: 10 attempts and 180 minutes.
+  separator. Omitted flags retain the saved profile. Initial default: ten attempts per
+  distinct issue within a feature, with no implicit time deadline. Explicit numeric
+  profiles remain bounded to ten attempts and 180 active minutes.
 - Expected behavior, actual symptom, target identity, time window, affected and
   unaffected cases, prior interventions, permitted actions, and success criteria.
 - In Agentic SDLC: immutable `failure-event-v2`, exact integration commit and
   worktree, accepted criteria, fingerprints, `repair-control-v3`, and route.
 
 ## Required Reads
+
+- Read the shared continuation policy owned by `sdlc-start`.
+  Nested SDLC uses its classifier ledger only; standalone issue history survives
+  fresh sessions. Queue the tenth failed repair and continue independent work.
 
 - Read applicable project instructions, current changes, and the narrow execution
   path. Preserve unrelated work. Read nearby tests and configuration as implicated.
@@ -218,7 +229,8 @@ INTAKE -> DISCOVERY -> BASELINE -> MODEL -> HYPOTHESES -> EXPERIMENTS
   a genuinely new falsifiable hypothesis. Rewording is not novelty.
 - Preserve public budget flags, marker/state schemas and existing blocker-bound
   attempts. Only the authorization hook establishes non-default marker limits.
-  Never reset the same blocker or extend its tranche without new user authority.
+  Never reset the same issue or renew its lifetime ten-attempt allowance.
+  Explicit profile changes must retain all consumed attempts and active time.
   Causally independent blockers follow the canonical fresh-state procedure.
 - Hooks check structural state and selected boundaries; they do not mechanically
   prove causal reasoning or hypothesis novelty. Preserve shared Stop and loader owners.
@@ -228,10 +240,18 @@ INTAKE -> DISCOVERY -> BASELINE -> MODEL -> HYPOTHESES -> EXPERIMENTS
 If a probe fails, distinguish unavailable tools, missing access, stale evidence,
 truncation, timeout and an observed negative result. Try a smaller safe or local
 alternative. Return `BLOCKED_MISSING_EVIDENCE` only when the missing evidence is
-decisive and no safe alternative remains. Name the highest-value next observation.
+decisive and no safe alternative remains. A lost command input or output is not
+missing while a retained native session transcript covering its window remains
+unexamined; check those archives and name them in the blocked report.
+Name the highest-value next observation.
 If the evidence contradicts the cause, return to MODEL or HYPOTHESES. If only a
 restart or rollback helped, retain mitigation status. Stop for a hard authority
 boundary, user stop, or exhausted budget; never mask an unresolved failure.
+Before a blocked handoff, follow the concrete operator checklist in
+[report-delivery.md](references/report-delivery.md#blocked-handoff): execution
+state, failed steps and safe error, evidence and gaps, actual budget/stop reason,
+and a specific owner action or question with a resume condition. Unused attempts
+do not require speculative repairs or repeated observations with no new value.
 
 ## Must Not
 
@@ -277,7 +297,9 @@ coordination, missing authority, peer Stop rules and exact budget exhaustion
 retain their fail-closed behavior. At exhaustion add
 `REMEDIATION_BUDGET_EXHAUSTED` and the exact trigger; return a hook-supplied redacted
 report verbatim. Use only unresolved, missing-evidence or diagnosed-not-fixed
-outcomes. A new user instruction is required before another tranche.
+outcomes. An exhausted issue remains in Unresolved-queue for final review; select
+independent work without renewing its allowance. Explicit earlier user
+constraints queue their actual reason without resetting issue history.
 
 ## Learning Loop
 

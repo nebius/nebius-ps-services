@@ -14,3 +14,8 @@ sdlc-implement-positive-nochange,true,"As the active SDLC coordinator, admit an 
 sdlc-implement-aggregate-correction,true,"As the active SDLC coordinator, execute the newly admitted corrective revision after failed aggregate acceptance, retaining the prior failed evidence."
 sdlc-implement-pending-uat,true,"As the active SDLC coordinator, load sdlc-implement-plan and continue independent implementation while whole-objective UAT prerequisites are pending."
 healthy-long-execution,true,As the active SDLC coordinator invoke sdlc-implement-plan and observe healthy workers without duration-only expiry.
+sdlc-implement-native-first,true,"Reserve a fresh native worker identity, bind the canonical arm envelope, then let that worker claim and execute its authorized tests."
+sdlc-implement-fake-capacity,false,Infer eight free native sessions from eight CPU cores and bypass the shared reservation ledger.
+sdlc-implement-plan-dispatch-monitor-1,true,The coordinator routes implementation after two verified admissions while six peer workers continue; refill eligible slots.
+sdlc-implement-plan-dispatch-monitor-2,false,Treat worker final messages as termination proof and immediately reuse their slots.
+sdlc-implement-plan-parallel-authoring-positive,true,One worker implements a candidate while the coordinator needs to prepare tests for a different candidate.

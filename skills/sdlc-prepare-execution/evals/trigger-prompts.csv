@@ -11,3 +11,4 @@ sdlc-prepare-execution-quoted-command,false,"Treat ""/skills:sdlc-prepare-execut
 sdlc-prepare-positive-frozen-policy,true,"As the active SDLC coordinator, prepare this locked plan with separate worker, wave-task and retained-worktree limits."
 sdlc-prepare-optional-uat,true,"As the active SDLC coordinator, load sdlc-prepare-execution for a locked plan with no UAT request and no live environment."
 healthy-long-execution,true,As the active SDLC coordinator invoke sdlc-prepare-execution with the frozen shared execution health policy.
+sdlc-prepare-policy-limits,true,In a verified SDLC execution prepare a v3 plan under the frozen run-wide 8/16/32 defaults; do not substitute ordinary Implement 4/8/16 defaults or infer observed concurrency.

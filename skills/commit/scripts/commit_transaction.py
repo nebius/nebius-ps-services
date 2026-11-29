@@ -16,6 +16,7 @@ import secrets
 import shutil
 import stat
 import subprocess
+import sys
 import tempfile
 from typing import Any, Iterator, Sequence
 
@@ -1160,6 +1161,8 @@ def _worktree_manifest_path(value: dict[str, Any], path: Path, primary: Path) ->
 def _managed_worktree_name(primary: Path, worktree: Path) -> str | None:
     state_root = primary.parent / f"{primary.name}-worktrees" / ".worktree-skill"
     if not state_root.exists():
+        if worktree.is_relative_to(state_root.parent):
+            raise TransactionError("managed namespace checkout has no verified owner release")
         return None
     if state_root.is_symlink() or not state_root.is_dir():
         raise TransactionError("Worktree ownership state is unsafe")
@@ -1168,6 +1171,22 @@ def _managed_worktree_name(primary: Path, worktree: Path) -> str | None:
         candidate = _worktree_manifest_path(value, path, primary)
         if candidate == worktree:
             return path.stem
+    if worktree.is_relative_to(state_root.parent):
+        # Authenticate every remaining checkout in the managed namespace. A
+        # caller-edited intent path must not bypass the canonical owner guard.
+        helper = Path(__file__).resolve().parents[2] / "worktree/scripts/worktree_manager.py"
+        result = subprocess.run([sys.executable, "-B", str(helper), "delivery-checkout"],
+                                cwd=worktree, capture_output=True, text=True)
+        if result.returncode:
+            raise TransactionError("delivery ownership could not be verified")
+        try:
+            observed = json.loads(result.stdout)
+        except ValueError as error:
+            raise TransactionError("delivery ownership response is invalid") from error
+        if observed.get("status") not in {"owned", "released"} or not observed.get("name"):
+            raise TransactionError("managed namespace checkout has no verified owner release")
+        if observed["status"] == "owned":
+            return observed["name"]
     return None
 
 

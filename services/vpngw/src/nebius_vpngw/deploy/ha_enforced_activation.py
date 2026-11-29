@@ -127,6 +127,18 @@ def prepare(manager, lifecycle, binding: VMHARuntimeBinding) -> BoundTransition 
         if saved["bindings"]["targets"] != [
             t.model_dump(mode="json") for t in binding.route_targets
         ]:
+            adoption_raw = dict(tx.resource_bindings).get("route-scope-adoption")
+            if adoption_raw is not None:
+                adoption = json.loads(adoption_raw)
+                current = sorted(
+                    json.dumps(t.model_dump(mode="json"), sort_keys=True, separators=(",", ":"))
+                    for t in binding.route_targets
+                )
+                if sorted(str(item) for item in adoption.get("targets", [])) == current:
+                    # The settled transition belongs to the pre-adoption scope;
+                    # the explicitly approved route-scope adoption supersedes
+                    # its target set without reopening the completed plan.
+                    return None
             raise RuntimeError("Completed HA route transition differs from current binding")
         return None
     if manager is None:

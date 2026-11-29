@@ -209,6 +209,18 @@ class RemediationAttemptGuardTest(unittest.TestCase):
         )
         return state_file
 
+    def timed_state(self, **updates):
+        self.evaluate_prompt("$troubleshoot --time-limit-minutes=120", turn_id="explicit-deadline")
+        profile = self.authorization_data()["current"]
+        return state_data(**dict({"time_limit_minutes": 120,
+            "budget_authorization_id": profile["authorization_id"]}, **updates))
+
+    def explicitly_bounded_state(self, **updates):
+        self.evaluate_prompt("$troubleshoot --attempt-limit=5 --time-limit-minutes=120", turn_id="explicit-bounds")
+        profile = self.authorization_data()["current"]
+        return state_data(**dict({"attempt_limit": 5, "time_limit_minutes": 120,
+            "budget_authorization_id": profile["authorization_id"]}, **updates))
+
     def evaluate_pre_tool(self) -> dict[str, object]:
         self.payload["hook_event_name"] = "PreToolUse"
         return guard.evaluate(self.payload)
@@ -1127,8 +1139,8 @@ class RemediationAttemptGuardTest(unittest.TestCase):
     def test_prompt_defaults_and_exact_override_are_session_bound(self) -> None:
         output = self.evaluate_prompt("$troubleshoot diagnose the failure")
         context = output["hookSpecificOutput"]["additionalContext"]
-        self.assertIn("attempt_limit=5", context)
-        self.assertIn("time_limit_minutes=120", context)
+        self.assertIn("attempt_limit=10", context)
+        self.assertIn("time_limit_minutes=null", context)
         self.assertIn("budget_authorization_id=null", context)
         self.assertEqual(guard.load_authorization_state(self.payload).kind, "missing")
 
@@ -1158,7 +1170,7 @@ class RemediationAttemptGuardTest(unittest.TestCase):
         first = self.authorization_data()["current"]
         assert isinstance(first, dict)
         self.assertEqual(
-            (first["attempt_limit"], first["time_limit_minutes"]), (10, 120)
+            (first["attempt_limit"], first["time_limit_minutes"]), (10, None)
         )
 
         self.evaluate_prompt("$troubleshoot --time-limit-minutes=180", turn_id="turn-b")
@@ -1221,7 +1233,7 @@ class RemediationAttemptGuardTest(unittest.TestCase):
             "$troubleshoot investigate --attempt-limit=10", turn_id="trailing"
         )
         self.assertIn(
-            "attempt_limit=5", trailing["hookSpecificOutput"]["additionalContext"]
+            "attempt_limit=10", trailing["hookSpecificOutput"]["additionalContext"]
         )
         self.assertEqual(guard.load_authorization_state(self.payload).kind, "missing")
 
@@ -1470,21 +1482,20 @@ class RemediationAttemptGuardTest(unittest.TestCase):
 
     def test_pending_invalid_marker_surfaces_validation_reason(self) -> None:
         self.write_state(
-            state_data(
-                attempts=default_failed_attempts(),
-                status="exhausted",
-                stop_trigger="attempt_limit",
+            self.explicitly_bounded_state(
+                attempts=[attempt(1)],
             )
         )
-        self.evaluate_prompt("Continue troubleshooting.", turn_id="next-tranche")
+        self.evaluate_prompt("$troubleshoot --attempt-limit=10 --time-limit-minutes=180", turn_id="active-resize")
         pending = self.authorization_data()["pending"]
         assert isinstance(pending, dict)
 
         invalid = state_data(
-            tranche=2,
+            tranche=1,
             started_at="2026-01-02T00:00:00Z",
             budget_authorization_id=pending["authorization_id"],
-            override_summary="The user requested another bounded tranche.",
+                attempt_limit=10, time_limit_minutes=180,
+            override_summary=None,
         )
         invalid.pop("blocker_summary")
         state_file = self.write_state(invalid)
@@ -1499,7 +1510,7 @@ class RemediationAttemptGuardTest(unittest.TestCase):
         denied = self.evaluate_pre_tool()["hookSpecificOutput"]
         self.assertEqual(denied["permissionDecision"], "deny")
         self.assertIn("missing: blocker_summary", denied["permissionDecisionReason"])
-        self.assertIn("complete canonical", denied["permissionDecisionReason"])
+        self.assertIn("Restore every non-profile field", denied["permissionDecisionReason"])
 
         self.payload.update(
             {
@@ -1540,13 +1551,11 @@ class RemediationAttemptGuardTest(unittest.TestCase):
 
     def test_pending_invalid_transition_surfaces_transition_reason(self) -> None:
         self.write_state(
-            state_data(
-                attempts=default_failed_attempts(),
-                status="exhausted",
-                stop_trigger="attempt_limit",
+            self.explicitly_bounded_state(
+                attempts=[attempt(1)],
             )
         )
-        self.evaluate_prompt("Continue troubleshooting.", turn_id="next-tranche")
+        self.evaluate_prompt("$troubleshoot --attempt-limit=10 --time-limit-minutes=180", turn_id="active-resize")
         pending = self.authorization_data()["pending"]
         assert isinstance(pending, dict)
 
@@ -1554,10 +1563,11 @@ class RemediationAttemptGuardTest(unittest.TestCase):
             state_data(
                 blocker_key="other-component|other-operation|other-error|other-boundary",
                 blocker_summary="A causally independent operation now fails.",
-                tranche=2,
+                tranche=1,
                 started_at="2026-01-02T00:00:00Z",
                 budget_authorization_id=pending["authorization_id"],
-                override_summary="The user requested another bounded tranche.",
+                attempt_limit=10, time_limit_minutes=180,
+                override_summary=None,
             )
         )
 
@@ -1565,12 +1575,12 @@ class RemediationAttemptGuardTest(unittest.TestCase):
             "Continue after the marker update.", turn_id="pending-transition"
         )
         prompt_context = prompt["hookSpecificOutput"]["additionalContext"]
-        self.assertIn("causally independent blocker requires", prompt_context)
+        self.assertIn("active resize must preserve", prompt_context)
 
         denied = self.evaluate_pre_tool()["hookSpecificOutput"]
         self.assertEqual(denied["permissionDecision"], "deny")
         self.assertIn(
-            "causally independent blocker requires tranche 1",
+            "active resize must preserve",
             denied["permissionDecisionReason"],
         )
 
@@ -1583,7 +1593,7 @@ class RemediationAttemptGuardTest(unittest.TestCase):
         )
         stopped = guard.evaluate(self.payload)
         self.assertEqual(stopped["decision"], "block")
-        self.assertIn("causally independent blocker requires", stopped["reason"])
+        self.assertIn("active resize must preserve", stopped["reason"])
 
     def test_resize_boundaries_allow_four_of_five_and_nine_of_ten(self) -> None:
         self.write_state(
@@ -1608,6 +1618,7 @@ class RemediationAttemptGuardTest(unittest.TestCase):
                 attempts=[attempt(number) for number in range(1, 5)],
                 active_seconds=120 * 60 - 1,
                 budget_authorization_id=pending["authorization_id"],
+                attempt_limit=5, time_limit_minutes=120,
             )
         )
         self.assertEqual(self.evaluate_pre_tool(), {})
@@ -1752,125 +1763,15 @@ class RemediationAttemptGuardTest(unittest.TestCase):
         self.assertEqual(authorization.kind, "invalid")
         self.assertIn("duplicate JSON keys", authorization.reason)
 
-    def test_exhausted_marker_needs_a_new_prompt_and_fresh_tranche(self) -> None:
-        self.write_state(
-            state_data(
-                attempts=default_failed_attempts(),
-                status="exhausted",
-                stop_trigger="attempt_limit",
-            )
-        )
-        self.evaluate_pre_tool()
-        terminal = self.authorization_data()["terminal"]
-        self.assertIsInstance(terminal, dict)
-
-        # Clearing the ledger without a new prompt cannot reopen tranche 1.
-        self.write_state(state_data())
-        reason = self.evaluate_pre_tool()["hookSpecificOutput"][
-            "permissionDecisionReason"
-        ]
-        self.assertIn("cannot be reopened", reason)
-
-        # Restore the terminal marker, then let the next user instruction mint a
-        # fresh-tranche authorization.
-        self.write_state(
-            state_data(
-                attempts=default_failed_attempts(),
-                status="exhausted",
-                stop_trigger="attempt_limit",
-            )
-        )
-        output = self.evaluate_prompt("continue", turn_id="continue-turn")
-        self.assertIn(
-            "complete canonical fresh active marker",
-            output["hookSpecificOutput"]["additionalContext"],
-        )
-        pending_context = output["hookSpecificOutput"]["additionalContext"]
-        for field in (
-            "blocker_key",
-            "blocker_summary",
-            "attempts",
-            "active_seconds",
-            "started_at",
-            "status",
-            "stop_trigger",
-            "tranche",
-            "override_summary",
-        ):
-            self.assertIn(field, pending_context)
-        pending = self.authorization_data()["pending"]
-        assert isinstance(pending, dict)
-        self.assertEqual(pending["mode"], "next_tranche")
-        denied = self.evaluate_pre_tool()["hookSpecificOutput"]
-        self.assertEqual(denied["permissionDecision"], "deny")
-        reason = denied["permissionDecisionReason"]
-        self.assertIn("*** Update File when it exists", reason)
-        self.assertIn("*** Add File only when it is absent", reason)
-        self.assertIn("Delete/Add replacement are denied", reason)
-        state_file = guard.state_file_for_payload(self.payload)
-        assert state_file is not None
-        self.payload.update(
-            {
-                "tool_name": "apply_patch",
-                "tool_input": {
-                    "command": "\n".join(
-                        [
-                            "*** Begin Patch",
-                            f"*** Add File: {state_file}",
-                            "+replacement",
-                            "*** End Patch",
-                        ]
-                    )
-                },
-            }
-        )
-        denied = self.evaluate_pre_tool()["hookSpecificOutput"]
-        self.assertEqual(denied["permissionDecision"], "deny")
-
-        self.payload["tool_input"] = {
-            "command": "\n".join(
-                [
-                    "*** Begin Patch",
-                    f"*** Delete File: {state_file}",
-                    f"*** Add File: {state_file}",
-                    "+replacement",
-                    "*** End Patch",
-                ]
-            )
-        }
-        denied = self.evaluate_pre_tool()["hookSpecificOutput"]
-        self.assertEqual(denied["permissionDecision"], "deny")
-
-        self.payload.update(
-            {
-                "tool_name": "apply_patch",
-                "tool_input": {
-                    "command": "\n".join(
-                        [
-                            "*** Begin Patch",
-                            f"*** Update File: {state_file}",
-                            "@@",
-                            "-old",
-                            "+new",
-                            "*** End Patch",
-                        ]
-                    )
-                },
-            }
-        )
-        self.assertEqual(self.evaluate_pre_tool(), {})
-        self.write_state(
-            state_data(
-                tranche=2,
-                started_at="2026-01-02T00:00:00Z",
-                budget_authorization_id=pending["authorization_id"],
-                override_summary="The user requested another bounded tranche.",
-            )
-        )
-        self.assertEqual(self.evaluate_pre_tool(), {})
-        authorization = self.authorization_data()
-        self.assertIsNone(authorization["pending"])
-        self.assertIsNone(authorization["terminal"])
+    def test_explicit_limit_exhaustion_does_not_renew_on_routine_prompt(self):
+        self.write_state(self.explicitly_bounded_state(attempts=[attempt(i) for i in range(1, 6)],
+            status="exhausted", stop_trigger="attempt_limit"))
+        self.assertIn("Unresolved-queue", self.evaluate_pre_tool()["hookSpecificOutput"]["permissionDecisionReason"])
+        result = self.evaluate_prompt("continue", turn_id="routine-prompt")
+        self.assertIn("does not renew", result["hookSpecificOutput"]["additionalContext"])
+        self.assertIsNone(self.authorization_data()["pending"])
+        queue = next(guard.state_file_for_payload(self.payload).parent.parent.glob("remediation-issues/Unresolved-queue-*.json"))
+        self.assertEqual(json.loads(queue.read_text())["attempts"], 5)
 
     def test_resolved_marker_explicit_profile_change_preserves_resolution(
         self,
@@ -1988,86 +1889,34 @@ class RemediationAttemptGuardTest(unittest.TestCase):
         self.assertLess(len(report), guard.MAX_FALLBACK_PREVIEW_CHARS)
         self.assertTrue(guard._report_complete(report, state)[0])
 
-    def test_new_user_turn_releases_terminal_lock_after_task_state_is_removed(
-        self,
-    ) -> None:
-        state_file = self.write_state(
-            state_data(
-                attempts=default_failed_attempts(),
-                status="exhausted",
-                stop_trigger="attempt_limit",
-            )
-        )
+    def test_queued_issue_survives_removing_the_session_marker(self):
+        current = self.write_state(state_data(attempts=default_failed_attempts(), status="exhausted", stop_trigger="attempt_limit"))
         self.evaluate_pre_tool()
-        self.assertIsInstance(self.authorization_data()["terminal"], dict)
-        state_file.unlink()
-
-        output = self.evaluate_prompt("Start the next task.", turn_id="new-task")
-        context = output["hookSpecificOutput"]["additionalContext"]
-        authorization = self.authorization_data()
-        self.assertIsNone(authorization["terminal"])
-        current = authorization["current"]
-        assert isinstance(current, dict)
-        self.assertIn(current["authorization_id"], context)
-
-    def test_terminal_lock_denies_tools_while_exhausted_marker_is_missing(
-        self,
-    ) -> None:
-        state_file = self.write_state(
-            state_data(
-                attempts=default_failed_attempts(),
-                status="exhausted",
-                stop_trigger="attempt_limit",
-            )
-        )
-        self.evaluate_pre_tool()
-        self.assertIsInstance(self.authorization_data()["terminal"], dict)
-        state_file.unlink()
-
-        denied = self.evaluate_pre_tool()["hookSpecificOutput"]
-        self.assertEqual(denied["permissionDecision"], "deny")
-        self.assertIn("terminal lock", denied["permissionDecisionReason"])
-        self.assertIn("new user instruction", denied["permissionDecisionReason"])
-
-        self.payload.update(
-            {
-                "tool_name": "apply_patch",
-                "tool_input": {
-                    "command": "\n".join(
-                        [
-                            "*** Begin Patch",
-                            f"*** Add File: {state_file}",
-                            "+restored marker",
-                            "*** End Patch",
-                        ]
-                    )
-                },
-            }
-        )
+        queued = next(current.parent.parent.glob("remediation-issues/Unresolved-queue-*.json"))
+        before = queued.read_bytes()
+        current.unlink()
         self.assertEqual(self.evaluate_pre_tool(), {})
+        self.write_state(state_data(started_at="2026-01-02T00:30:00Z"))
+        self.assertIn("Unresolved-queue", self.evaluate_pre_tool()["hookSpecificOutput"]["permissionDecisionReason"])
+        self.assertEqual(queued.read_bytes(), before)
 
-        self.payload.update(
-            {
-                "hook_event_name": "Stop",
-                "last_assistant_message": "The exhausted marker is missing.",
-                "stop_hook_active": False,
-            }
-        )
-        stop_retry = guard.evaluate(self.payload)
-        self.assertEqual(stop_retry["decision"], "block")
-        self.assertIn("terminal lock", stop_retry["reason"])
+    def test_explicit_time_deadline_survives_a_new_episode(self):
+        original = self.timed_state(attempts=[attempt(1)], active_seconds=7100)
+        self.write_state(original)
+        self.assertEqual(self.evaluate_pre_tool(), {})
+        self.payload["session_id"] = "fresh-episode"
+        self.write_state(state_data(started_at="2026-01-02T00:30:00Z", active_seconds=100))
+        self.assertIn("Unresolved-queue", self.evaluate_pre_tool()["hookSpecificOutput"]["permissionDecisionReason"])
+        queued = next(guard.state_file_for_payload(self.payload).parent.parent.glob("remediation-issues/Unresolved-queue-*.json"))
+        self.assertEqual(json.loads(queued.read_text())["stop_trigger"], "time_limit")
+        self.assertEqual(json.loads(queued.read_text())["attempts"], 1)
 
-        self.payload["stop_hook_active"] = True
-        stopped = guard.evaluate(self.payload)
-        self.assertFalse(stopped["continue"])
-        self.assertIn("terminal lock", stopped["systemMessage"])
-
-    def test_five_unique_failed_attempts_deny_next_tool(self) -> None:
+    def test_ten_unique_failed_attempts_queue_and_deny_same_issue(self) -> None:
         self.write_state(state_data(attempts=default_failed_attempts()))
         output = self.evaluate_pre_tool()
         decision = output["hookSpecificOutput"]
         self.assertEqual(decision["permissionDecision"], "deny")
-        self.assertIn("budget exhausted", decision["permissionDecisionReason"])
+        self.assertIn("Unresolved-queue", decision["permissionDecisionReason"])
 
     def test_four_unique_failed_attempts_still_allow_next_tool(self) -> None:
         self.write_state(state_data(attempts=default_failed_attempts()[:-1]))
@@ -2158,7 +2007,7 @@ class RemediationAttemptGuardTest(unittest.TestCase):
         )
         output = self.evaluate_pre_tool()["hookSpecificOutput"]
         self.assertIn(
-            "attempt 5 is incomplete; missing canonical fields: new_evidence",
+            "attempt 10 is incomplete; missing canonical fields: new_evidence",
             output["permissionDecisionReason"],
         )
 
@@ -2215,10 +2064,10 @@ class RemediationAttemptGuardTest(unittest.TestCase):
 
     def test_time_limit_is_inclusive_and_uses_active_time(self) -> None:
         self.write_state(
-            state_data(
-                active_seconds=guard.DEFAULT_TIME_LIMIT_MINUTES * 60,
+            self.timed_state(
+                active_seconds=120 * 60,
                 attempt_limit=guard.DEFAULT_ATTEMPT_LIMIT,
-                time_limit_minutes=guard.DEFAULT_TIME_LIMIT_MINUTES,
+                time_limit_minutes=120,
             )
         )
         output = self.evaluate_pre_tool()
@@ -2226,11 +2075,11 @@ class RemediationAttemptGuardTest(unittest.TestCase):
 
     def test_idle_wall_clock_time_does_not_consume_active_time(self) -> None:
         self.write_state(
-            state_data(
+            self.timed_state(
                 started_at="2020-01-01T00:00:00Z",
-                active_seconds=guard.DEFAULT_TIME_LIMIT_MINUTES * 60 - 1,
+                active_seconds=120 * 60 - 1,
                 attempt_limit=guard.DEFAULT_ATTEMPT_LIMIT,
-                time_limit_minutes=guard.DEFAULT_TIME_LIMIT_MINUTES,
+                time_limit_minutes=120,
             )
         )
         self.assertEqual(self.evaluate_pre_tool(), {})
@@ -2579,13 +2428,6 @@ class RemediationAttemptGuardTest(unittest.TestCase):
             "deny",
         )
 
-        self.evaluate_prompt(
-            "Investigate the causally independent operation.",
-            turn_id="independent-blocker",
-        )
-        pending = self.authorization_data()["pending"]
-        assert isinstance(pending, dict)
-
         self.write_state(
             state_data(
                 blocker_key="other-component|other-operation|other-error|other-boundary",
@@ -2596,7 +2438,7 @@ class RemediationAttemptGuardTest(unittest.TestCase):
                 attempts=[],
                 status="active",
                 stop_trigger=None,
-                budget_authorization_id=pending["authorization_id"],
+                budget_authorization_id=None,
                 override_summary=None,
             )
         )
@@ -3012,11 +2854,11 @@ class RemediationAttemptGuardTest(unittest.TestCase):
         sensitive_attempt["verification"] = "Bearer private-value"
         sensitive_attempt["new_evidence"] = "https://private.example.invalid/log"
         self.write_state(
-            state_data(
+            self.timed_state(
                 blocker_key="password=do-not-echo",
                 blocker_summary="/Users/private/path",
                 attempts=[sensitive_attempt],
-                active_seconds=guard.DEFAULT_TIME_LIMIT_MINUTES * 60,
+                active_seconds=120 * 60,
                 status="exhausted",
                 stop_trigger="time_limit",
             )
@@ -3184,8 +3026,8 @@ class RemediationAttemptGuardTest(unittest.TestCase):
 
     def test_stop_rejects_inexact_heading_or_missing_stop_trigger(self) -> None:
         self.write_state(
-            state_data(
-                active_seconds=guard.DEFAULT_TIME_LIMIT_MINUTES * 60,
+            self.timed_state(
+                active_seconds=120 * 60,
                 status="exhausted",
                 stop_trigger="time_limit",
             )
@@ -3456,7 +3298,7 @@ class RemediationAttemptGuardTest(unittest.TestCase):
         self.assertEqual(result, terminal)
         self.assertEqual(self.report_obligation_data()["status"], "delivered")
 
-    def test_fresh_continuation_tranche_is_allowed(self) -> None:
+    def test_fresh_tranche_without_user_receipt_is_rejected(self) -> None:
         self.write_state(
             state_data(
                 tranche=2,
@@ -3465,7 +3307,80 @@ class RemediationAttemptGuardTest(unittest.TestCase):
                 override_summary="The current user said continue for five more attempts.",
             )
         )
+        self.assertEqual(self.evaluate_pre_tool()["hookSpecificOutput"]["permissionDecision"], "deny")
+
+    def test_issue_history_survives_a_b_a_and_session_renewal(self):
+        original = state_data(attempts=[attempt(i) for i in range(1, 10)])
+        self.write_state(original)
         self.assertEqual(self.evaluate_pre_tool(), {})
+        other = "FEAT-002|component|other operation|error|boundary"
+        self.write_state(state_data(blocker_key=other, attempts=[attempt(1, blocker_key=other)]))
+        self.assertEqual(self.evaluate_pre_tool(), {})
+        self.payload["session_id"] = "fresh-successor"
+        self.write_state(state_data(started_at="2026-01-02T00:30:00Z"))
+        self.assertEqual(self.evaluate_pre_tool(), {})
+        self.write_state(state_data(started_at="2026-01-02T00:30:00Z", attempts=[attempt(10)]))
+        denied = self.evaluate_pre_tool()
+        self.assertIn("Unresolved-queue", denied["hookSpecificOutput"]["permissionDecisionReason"])
+        workspace = guard.state_file_for_payload(self.payload).parent.parent
+        queued = list(workspace.glob("remediation-issues/Unresolved-queue-*.json"))
+        self.assertEqual(len(queued), 1)
+        snapshot = json.loads(queued[0].read_text())
+        self.assertEqual(len(snapshot["evidence"]), 10)
+        retained = [json.loads((queued[0].parent / name).read_text()) for name in snapshot["evidence"]]
+        self.assertEqual({row["hypothesis"] for row in retained}, {f"hypothesis {i}" for i in range(1, 11)})
+        before = queued[0].read_bytes()
+        self.evaluate_pre_tool()
+        self.assertEqual(queued[0].read_bytes(), before)
+        response = self.evaluate_prompt("continue working", turn_id="routine-continue")
+        self.assertIn("does not renew", response["hookSpecificOutput"]["additionalContext"])
+        self.write_state(state_data(blocker_key=other, attempts=[attempt(1, blocker_key=other)]))
+        self.assertEqual(self.evaluate_pre_tool(), {})
+
+    def test_issue_tenth_success_resolves_and_history_tampering_fails(self):
+        self.write_state(state_data(attempts=[*[attempt(i) for i in range(1, 10)],
+            attempt(10, result="succeeded")], status="resolved"))
+        self.assertEqual(self.evaluate_pre_tool(), {})
+        root = guard.state_file_for_payload(self.payload).parent.parent / "remediation-issues"
+        self.assertFalse(list(root.glob("Unresolved-queue-*.json")))
+        history = next(p for p in root.glob("*.json") if not p.name.startswith(("evidence-", "Unresolved-queue-")))
+        value = json.loads(history.read_text())
+        value["attempts"].clear()
+        history.write_text(json.dumps(value))
+        denied = self.evaluate_pre_tool()["hookSpecificOutput"]
+        self.assertIn("history content changed", denied["permissionDecisionReason"])
+
+    def test_issue_history_symlink_fails_before_any_write(self):
+        current = self.write_state(state_data(attempts=[attempt(1)]))
+        target = self.root / "unrelated"
+        target.mkdir()
+        (current.parent.parent / "remediation-issues").symlink_to(target, target_is_directory=True)
+        self.assertEqual(self.evaluate_pre_tool()["hookSpecificOutput"]["permissionDecision"], "deny")
+        self.assertEqual(list(target.iterdir()), [])
+
+    def test_fresh_session_partial_profile_preserves_other_issue_constraint(self):
+        self.write_state(self.explicitly_bounded_state(attempts=[attempt(1)], active_seconds=30))
+        self.assertEqual(self.evaluate_pre_tool(), {})
+        for index, (flag, expected) in enumerate([
+            ("--attempt-limit=8", (8, 120)), ("--time-limit-minutes=180", (5, 180))], 1):
+            self.payload["session_id"] = f"fresh-profile-{index}"
+            self.write_state(state_data(started_at=f"2026-01-0{index+1}T00:30:00Z"))
+            self.evaluate_prompt("$troubleshoot " + flag, turn_id=f"profile-{index}")
+            pending = self.authorization_data()["pending"]
+            self.assertEqual((pending["attempt_limit"], pending["time_limit_minutes"]), expected)
+
+    def test_fresh_session_profile_resize_checks_lifetime_spend(self):
+        self.write_state(state_data(attempts=[attempt(i) for i in range(1, 6)], active_seconds=3600))
+        self.assertEqual(self.evaluate_pre_tool(), {})
+        self.payload["session_id"] = "fresh-resize"
+        self.write_state(state_data(started_at="2026-01-02T00:30:00Z", attempts=[attempt(6)], active_seconds=30))
+        self.assertEqual(self.evaluate_pre_tool(), {})
+        for flag, expected in [("--attempt-limit=4", "6 completed attempts"),
+                               ("--time-limit-minutes=30", "3630 consumed active seconds")]:
+            response = self.evaluate_prompt("$troubleshoot " + flag, turn_id=flag)
+            self.assertEqual(response["decision"], "block")
+            self.assertIn(expected, response["reason"])
+            self.assertEqual(guard.load_authorization_state(self.payload).kind, "missing")
 
 
 if __name__ == "__main__":

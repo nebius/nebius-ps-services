@@ -39,6 +39,34 @@ class ObjectiveTests(unittest.TestCase):
     def accept(self, **kwargs):
         return objectives.accept(self.project, self.home, "implement", "session-a", self.value, **kwargs)
 
+    def test_sdlc_capacity_is_initialized_at_intake_and_preserved_on_continue(self):
+        from workflow_capacity import policy
+        origin = self.root / "origin.git"
+        subprocess.run(["git", "init", "--bare", "-b", "main", str(origin)], check=True, capture_output=True)
+        self.git("remote", "add", "origin", str(origin))
+        self.git("push", "origin", "main")
+        result = objectives.accept(self.project, self.home, "agentic-sdlc", "session-a", self.value,
+                                   max_parallel_workers=12, min_available_memory_gib=5)
+        run = Path(result["run_dir"])
+        before = (run / "execution-policy.json").read_bytes()
+        self.assertEqual(policy(run)["worker_limit"], 12)
+        self.assertEqual(policy(run)["min_available_memory_bytes"], 5 * 2**30)
+        objectives.continue_run(self.project, self.home, "agentic-sdlc", "session-a")
+        objectives.accept(self.project, self.home, "agentic-sdlc", "session-a", self.value,
+                          max_parallel_workers=12, min_available_memory_gib=5)
+        self.assertEqual((run / "execution-policy.json").read_bytes(), before)
+        with self.assertRaisesRegex(WorkflowError, "differs from frozen"):
+            objectives.continue_run(self.project, self.home, "agentic-sdlc", "session-a", max_parallel_workers=16)
+        self.assertEqual((run / "execution-policy.json").read_bytes(), before)
+
+    def test_invalid_sdlc_capacity_has_no_intake_effect(self):
+        before = set(self.home.rglob("*"))
+        for options in ({"max_parallel_workers": 65}, {"max_parallel_workers": True},
+                        {"min_available_memory_gib": float("nan")}, {"min_available_memory_gib": 1}):
+            with self.subTest(options=options), self.assertRaises(WorkflowError):
+                objectives.accept(self.project, self.home, "agentic-sdlc", "session-a", self.value, **options)
+        self.assertEqual(set(self.home.rglob("*")), before)
+
     def test_automatic_sibling_projects_keep_source_independent(self):
         self.automatic_siblings("implement", "agentic-sdlc")
 
@@ -148,6 +176,17 @@ class ObjectiveTests(unittest.TestCase):
         files = {p: p.read_bytes() for p in self.home.rglob("*.json")}
         self.assertEqual(objectives.observe_binding(self.home, "implement", "session-a")[0], Path(first["run_dir"]))
         self.assertEqual(files, {p: p.read_bytes() for p in self.home.rglob("*.json")})
+
+    def test_released_binding_does_not_gate_an_independent_project_scope(self):
+        self.accept()
+        objectives.continue_run(self.project, self.home, "implement", "session-b")
+        sibling = self.project / "independent-project"
+        sibling.mkdir()
+        before = {p: p.read_bytes() for p in self.home.rglob("*.json")}
+        self.assertIsNone(objectives.observe_binding(self.home, "implement", "session-a", scope_project=sibling))
+        with self.assertRaisesRegex(WorkflowError, "does not own"):
+            objectives.observe_binding(self.home, "implement", "session-a", scope_project=self.project)
+        self.assertEqual(before, {p: p.read_bytes() for p in self.home.rglob("*.json")})
 
     def test_steering_fences_dispatch_before_replanning(self):
         first = self.accept()

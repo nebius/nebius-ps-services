@@ -330,6 +330,25 @@ jobs:
           python -B -m unittest discover -s test-software-in-container/scripts -p 'test_*.py'
           ruff check --no-cache test-software-in-container/scripts
 
+      - name: Validate document helpers and browser rendering
+        timeout-minutes: 5
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: |
+          set -euo pipefail
+          python -m venv "${RUNNER_TEMP}/create-document-validation"
+          document_python="${RUNNER_TEMP}/create-document-validation/bin/python"
+          "$document_python" -m pip install \
+            -r create-document/scripts/requirements-html.txt \
+            -r create-document/scripts/requirements-render.txt \
+            -r create-document/scripts/requirements-docx.txt \
+            -r create-document/scripts/requirements-pptx.txt
+          "$document_python" -m playwright install --with-deps chromium
+          "$document_python" -B create-document/scripts/preflight.py --format html,pdf
+          "$document_python" -B create-document/scripts/sync_html_contract.py --check
+          "$document_python" -B -m unittest discover -s create-document/scripts -p 'test_*.py' -v
+          ruff check --no-cache create-document
+
       - name: Validate Nebius capacity planning
         run: |
           set -euo pipefail
@@ -465,6 +484,14 @@ jobs:
           python -B agent-nebius-auth-setup/scripts/test_install_hook_registration.py
           python -B agent-nebius-auth-setup/scripts/test_pre_tool_use_nebius_auth.py
           python -B sdlc-classify-failure/scripts/test_repair_control.py
+          python -B sdlc-classify-failure/scripts/test_repair_source.py
+          python -B sdlc-classify-failure/scripts/test_repair_helper_cursor.py
+          python -B sdlc-classify-failure/scripts/test_repair_helper_continuation.py
+          python -B sdlc-classify-failure/scripts/test_repair_recurrence.py
+          python -B sdlc-classify-failure/scripts/test_repair_stopped.py
+          python -B sdlc-classify-failure/scripts/test_repair_pending_source.py
+          python -B sdlc-classify-failure/scripts/test_repair_authored_source.py
+          python -B sdlc-classify-failure/scripts/test_repair_post_source.py
           python -B agent-nebius-auth-setup/scripts/test_agent_nebius_auth_setup.py
           python -B agent-nebius-auth-setup/scripts/test_agent_nebius_auth_contract.py
 

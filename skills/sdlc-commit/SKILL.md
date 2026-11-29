@@ -97,13 +97,16 @@ Seal and promote one completed feature locally without pushing.
 
 - Use `assets/templates/commit.md.template` for commit evidence.
 
-1. Verify every wave is done, worker commits and ordered merge commits are
-   reachable, no worker cleanup is retained, and validation, tests, evaluation,
+1. Verify every wave is canonically satisfied, including recorded supersession,
+   worker commits and ordered merge commits are reachable where required, and
+   cleanup is complete or explicitly permitted as protected historical retention.
+   Verify validation, tests, evaluation,
    documentation, and spec-alignment evidence all refer to the current
    integration lineage.
    An earlier canonical authoring checkpoint is only a validation candidate;
    it does not satisfy this phase. Its fresh candidate validation must pass, and
-   every required repair gate must precede final sealing/promotion. Keep those
+   all applicable pre-commit repair gates must precede final sealing/promotion;
+   the commit gate follows promotion and verified cleanup in step 6. Keep those
    checkpoints and the original wave receipts intact.
 2. Verify the integration worktree identity and that its HEAD equals the
    coordinator's recorded tip. Verify private run state is outside the repo and
@@ -116,18 +119,26 @@ Seal and promote one completed feature locally without pushing.
    full committed message against recorded intent before publication. Hooks
    remain enabled; a substantive message rewrite blocks publication while
    retaining the commit and intent for diagnosis. Do not amend or reset it.
+   For factory execution, first use `composition-finalize` to freeze the candidate
+   while it remains integrated, then `composition-prepare` and
+   `composition-validate` against the captured aggregate HEAD. Seal only after
+   these exact checks pass. Failed composition uses counted retirement and the
+   existing corrective plan or counted retry; never reopen a sealed execution.
 4. Verify the original project checkout still has the recorded named base
    branch, exact base HEAD, and a clean status. In unmanaged mode, re-resolve
    the symbolic remote default and require its branch and HEAD to equal the
    recorded default identity. In managed-child mode, verify only the exact
    recorded local child identity; do not fetch or consult a remote default.
+   For factory execution, the exact predecessor is the composition receipt's
+   aggregate HEAD, which may include independent completed slices after the
+   incoming candidate was allocated. Keep the candidate's original base intact.
 5. Run the private helper `promote`. A common-Git-directory lock covers the
    exact branch/base precheck, `git merge --ff-only` to the sealed tip, and
    postcheck. It then unlocks and removes only the clean registered integration
    worktree before deleting its ref with
    `git update-ref -d <ref> <exact-promoted-tip>`.
-6. Only after `promote` reports `done`, record the promoted SHA and empty
-   cleanup result in structured commit evidence. Bind it to the clean project
+6. Only after `promote` reports `done`, record the promoted SHA and verified
+   cleanup result, distinguishing permitted protected history from active writers in structured commit evidence. Bind it to the clean project
    checkout HEAD on the recorded base branch and verified absence of the
    integration worktree and branch. Advance any repair revalidation cursor
    with that evidence, then move state to `committed`.
@@ -200,9 +211,10 @@ the private transition helper and action-scoped execution state.
   write their respective managed records; all other phase skills route changes
   through those adapters and return validation to the shared owner.
 - Keep run state, plans, evidence, steering, screenshots, and transcripts under `<agent-home>/sdlc-runs/<project-id>/<run-id>/`.
-- When an active run exists, reload `current-state.json` and the latest
-  checkpoint before changing phase or writing evidence.
-- Keep one delivery candidate active; eligible tasks may span features within its frozen slice.
+- When an active run exists, select the exact execution through the phase owner and reload its latest
+  checkpoint before changing phase or writing evidence; never swap global selection.
+- Use execution-keyed state for independent factory candidates under the shared
+  run policy; retain one aggregate writer and each slice's frozen wave barriers.
 - Classify every failure before retrying or routing backward.
 - Use MCP servers for browser, GitHub, internal docs, Slack, Confluence, Jira, and other external systems when they are available and appropriate.
 - Treat hooks as invariant guardrails only; do not make hooks orchestrate the workflow.

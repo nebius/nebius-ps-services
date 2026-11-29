@@ -166,7 +166,11 @@ class Discovery:
         )
         selected = cast(list[tuple[Any, list[ipaddress.IPv4Network]]], selected_raw)
         if not selected:
-            raise RuntimeError("No workload subnets match the approved local-prefix intent")
+            from .recovery import WorkloadCoverageUnavailable
+
+            raise WorkloadCoverageUnavailable(
+                "No workload subnets match the approved local-prefix intent"
+            )
         enforcement = compile_policies(self.local)
         gateway_ids = {
             resource_id(s)

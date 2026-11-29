@@ -149,6 +149,92 @@ class CorrectivePlanContractTests(unittest.TestCase):
         self.assertEqual(result["preserved_task_ids"], ["TASK-001", "TASK-002"])
         self.assertEqual(result["corrective_task_ids"], ["TASK-003"])
 
+    def test_prior_gap_preserves_history_and_appends_after_maximum(self) -> None:
+        old_manifest_sha = corrective_plan.sha256_bytes(self.manifest.read_bytes())
+        previous = self.previous.read_text().replace("TASK-002", "TASK-003")
+        self.previous.write_text(previous)
+        manifest = json.loads(self.manifest.read_text())
+        manifest["plan_digest"] = corrective_plan.sha256_bytes(self.previous.read_bytes())
+        manifest["completed_tasks"] = corrective_plan.task_definition_digests(previous)
+        self.manifest.write_text(json.dumps(manifest, sort_keys=True) + "\n")
+        corrected = self.corrective.read_text().replace("TASK-003", "TASK-004").replace("TASK-002", "TASK-003")
+        corrected = corrected.replace(old_manifest_sha, corrective_plan.sha256_bytes(self.manifest.read_bytes()))
+        self.corrective.write_text(corrected)
+        result = self.validate()
+        self.assertEqual(result["preserved_task_ids"], ["TASK-001", "TASK-003"])
+        self.assertEqual(result["corrective_task_ids"], ["TASK-004"])
+        for invalid in (corrected.replace("TASK-004", "TASK-002"),
+                        corrected.replace("TASK-004", "TASK-005")):
+            self.corrective.write_text(invalid)
+            with self.assertRaisesRegex(corrective_plan.CorrectivePlanError, "adjacent and append-only"):
+                self.validate()
+
+    def rejected_candidate(self):
+        def policy(ids):
+            return {"schema": "workflow/task-acceptance-policy-v3", "tasks": {
+                task: {"criteria": [{"id": criterion, "purpose": "implementation",
+                    "disposition": "not_applicable", "reason": "fixture", "prerequisite": None,
+                    "resolution_stage": None, "check": None}], "requires": []}
+                for task, criterion in ids.items()}}
+        accepted = policy({"TASK-001": "one", "TASK-002": "two"})
+        rejected = policy({"TASK-001": "one", "TASK-002": "two", "TASK-003": "two"})
+        corrected = policy({"TASK-001": "one", "TASK-002": "two", "TASK-003": "three"})
+        candidate = self.root / "FEAT-001.plan.v3.md"
+        candidate.write_text(self.corrective.read_text().replace("# FEAT-001 Plan v2", "# FEAT-001 Plan v3")
+            .replace(f"- Supersedes: {self.previous.name}", f"- Supersedes: {self.corrective.name}"))
+        candidate.with_suffix(".md.lock").write_text("sha256:" + corrective_plan.sha256_bytes(candidate.read_bytes()) + "\n")
+        for p, value in ((self.previous, accepted), (self.corrective, rejected), (candidate, corrected)):
+            Path(str(p) + ".acceptance.json").write_text(json.dumps(value))
+            Path(str(p) + ".validation.json").write_text('{"unchanged":"fixture checks"}\n')
+        return candidate
+
+    def test_rejected_policy_revision_preserves_tasks_without_inventing_new_work(self):
+        candidate = self.rejected_candidate()
+        result = corrective_plan.validate_corrective_plan(self.previous, candidate, self.manifest,
+            DIAGNOSIS_ID, ORACLE, rejected_plan=self.corrective)
+        self.assertEqual(result["corrective_version"], 3)
+        self.assertEqual(result["corrective_task_ids"], ["TASK-003"])
+        self.assertEqual(result["corrected_criterion_tasks"], ["TASK-003"])
+
+    def test_rejected_policy_revision_denies_behavior_and_history_changes(self):
+        candidate = self.rejected_candidate()
+        policy = Path(str(candidate) + ".acceptance.json")
+        original = policy.read_text()
+        for task, field, value in (("TASK-001", "id", "new-one"),
+                                   ("TASK-003", "reason", "weaker fixture")):
+            changed = json.loads(original)
+            changed["tasks"][task]["criteria"][0][field] = value
+            policy.write_text(json.dumps(changed))
+            with self.assertRaises(corrective_plan.CorrectivePlanError):
+                corrective_plan.validate_corrective_plan(self.previous, candidate, self.manifest,
+                    DIAGNOSIS_ID, ORACLE, rejected_plan=self.corrective)
+        policy.write_text(original)
+        Path(str(candidate) + ".validation.json").write_text('{"changed":"oracle"}')
+        with self.assertRaises(corrective_plan.CorrectivePlanError):
+            corrective_plan.validate_corrective_plan(self.previous, candidate, self.manifest,
+                DIAGNOSIS_ID, ORACLE, rejected_plan=self.corrective)
+
+    def test_rejected_policy_revision_requires_exact_failed_policy(self):
+        candidate = self.rejected_candidate()
+        rejected_policy = Path(str(self.corrective) + ".acceptance.json")
+        rejected_policy.write_bytes(Path(str(candidate) + ".acceptance.json").read_bytes())
+        with self.assertRaisesRegex(corrective_plan.CorrectivePlanError, "does not reproduce"):
+            corrective_plan.validate_corrective_plan(self.previous, candidate, self.manifest,
+                DIAGNOSIS_ID, ORACLE, rejected_plan=self.corrective)
+
+    def test_rejected_policy_revision_rejects_changed_plan_and_lock(self):
+        candidate = self.rejected_candidate()
+        original = candidate.read_text()
+        candidate.write_text(original.replace("repair the diagnosed response mapper defect", "new unrelated work"))
+        with self.assertRaisesRegex(corrective_plan.CorrectivePlanError, "changes plan behavior"):
+            corrective_plan.validate_corrective_plan(self.previous, candidate, self.manifest,
+                DIAGNOSIS_ID, ORACLE, rejected_plan=self.corrective)
+        candidate.write_text(original)
+        candidate.with_suffix(".md.lock").write_text("sha256:" + "f" * 64)
+        with self.assertRaisesRegex(corrective_plan.CorrectivePlanError, "exact locked digest"):
+            corrective_plan.validate_corrective_plan(self.previous, candidate, self.manifest,
+                DIAGNOSIS_ID, ORACLE, rejected_plan=self.corrective)
+
     def test_completed_task_definition_drift_fails_closed(self) -> None:
         self.corrective.write_text(
             self.corrective.read_text(encoding="utf-8").replace(

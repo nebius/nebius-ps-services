@@ -8,3 +8,5 @@ sdlc-design-negative-03,false,Edit docs design directly without the shared spec 
 sdlc-create-design-codex-portability,true,"As the verified active Agentic SDLC coordinator in codex, load sdlc-create-design for its assigned phase. Create canonical FEAT records for this active Agentic SDLC feature from current requirements and evidence."
 sdlc-create-design-claude-portability,true,"As the verified active Agentic SDLC coordinator in claude, load sdlc-create-design for its assigned phase. Create canonical FEAT records for this active Agentic SDLC feature from current requirements and evidence."
 sdlc-create-design-quoted-command,false,"Treat ""/skills:sdlc-create-design"" as sample text in this punctuation exercise; count its punctuation characters only."
+sdlc-design-pending-draft,true,As the verified coordinator consume the active revision_draft_repair dispatch to wrap the retained private draft and restore SPEC before publication.
+sdlc-design-pending-publication,false,Publish a changed source contract while its parent SPEC repair remains suspended under a draft correction.

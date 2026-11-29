@@ -15,8 +15,12 @@ SENSITIVE_PATTERNS = (
     re.compile(r"(?i)https?://[^\s/]+\.(?:internal|corp|local)(?::[0-9]+)?(?:/|\b)"),
 )
 GENERIC_ASSIGNMENT = re.compile(
-    r"(?i)\b(password|secret|token)\b\s*[:=]\s*"
+    r"(?i)\b(password|secret|token)\b\s*(?P<separator>[:=])\s*"
     r"(?P<quote>[\"']?)(?P<value>[A-Za-z0-9_./+=:-]{12,})"
+)
+FIELD_LIST_CONTINUATION = re.compile(
+    r"[ \t]+plus[ \t]+(?:future[ \t]+)?"
+    r"[a-z][a-z0-9]{0,63}_[a-z0-9_]{1,63}(?=[,.;](?:[ \t]|$))"
 )
 PLACEHOLDERS = (
     "example",
@@ -39,6 +43,17 @@ def contains_sensitive(value: str) -> bool:
             return True
         for match in GENERIC_ASSIGNMENT.finditer(line):
             if match.group("value").lower() in PLACEHOLDERS:
+                continue
+            # RFC 6749 names this exact field. A colon-labeled prose list of
+            # that field plus another snake_case field is not its value.
+            # This is not a general identifier or source-file exemption.
+            if (
+                match.group(1).lower() == "secret"
+                and match.group("separator") == ":"
+                and not match.group("quote")
+                and match.group("value") == "client_secret"
+                and FIELD_LIST_CONTINUATION.match(line[match.end() : match.end() + 256])
+            ):
                 continue
             # A dynamic lookup/call is code, not a credential literal. Parse
             # only the bounded, unquoted RHS; quoted and ambiguous text still

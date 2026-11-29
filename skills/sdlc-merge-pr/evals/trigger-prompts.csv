@@ -12,3 +12,5 @@ sdlc-merge-pr-run-policy,true,The SDLC root selected sdlc-merge-pr for this slic
 sdlc-merge-pr-cluster-not-consent,false,A test cluster is available; no merge authority has been accepted.
 sdlc-merge-pending-uat,true,"As the active authorized SDLC coordinator, load sdlc-merge-pr for the exact reviewed head with passing core admission and requested UAT pending on environment access."
 sdlc-merge-pr-optional-uat,true,Submit the eligible SDLC slice for protected delivery; optional UAT is pending and independent gates passed.
+sdlc-merge-pr-delivery-handoff-true,true,The verified SDLC coordinator requests merging this admitted remote slice under its accepted merge completion policy.
+sdlc-merge-pr-delivery-handoff-false,false,Merge an ordinary PR after a local automatic run released its completed delivery checkout.

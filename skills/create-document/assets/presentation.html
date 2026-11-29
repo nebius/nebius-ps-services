@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Presentation title</title>
+<style>
+:root { --page:#f4f3ef; --surface:#fff; --text:#233344; --muted:#52606d; --accent:#4458d5; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--page); color:var(--text); font:clamp(1.1rem,2vw,1.5rem)/1.5 system-ui,sans-serif; }
+main { max-width:80rem; margin:auto; padding:1rem; }
+.slide { padding:clamp(1rem,4vw,4rem); margin-block:1rem; background:var(--surface); min-height:32rem; overflow-wrap:anywhere; }
+h1,h2 { line-height:1.15; font-size:clamp(2rem,4.5vw,3.5rem); }
+p,li { max-width:65ch; }
+a { color:var(--accent); }
+nav { display:flex; flex-wrap:wrap; align-items:center; gap:.6rem; padding:1rem; max-width:80rem; margin:auto; }
+[hidden] { display:none !important; }
+button { font:inherit; font-size:1rem; min-height:44px; padding:.5rem .8rem; border:1px solid var(--accent); background:var(--surface); color:var(--text); border-radius:.4rem; cursor:pointer; }
+button:disabled { opacity:.55; cursor:default; }
+:focus-visible { outline:3px solid var(--accent); outline-offset:4px; }
+.enhanced:not([data-mode="all"]) .slide:not(.active) { display:none; }
+.skip { position:absolute; top:-10rem; left:1rem; }
+.skip:focus { top:1rem; background:var(--surface); padding:.5rem; }
+img,svg { max-width:100%; height:auto; }
+figure { margin:1rem 0; }
+.notes { font-size:1rem; border-top:1px solid var(--muted); padding-top:1rem; }
+@page { size:13.333in 7.5in; margin:0; }
+@media print {
+  body { background:#fff; font-size:18pt; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  nav,.skip { display:none !important; }
+  main { max-width:none; padding:0; }
+  .slide,.enhanced:not([data-mode="all"]) .slide:not(.active) { display:block; margin:0; padding:.55in; min-height:7.5in; break-after:page; }
+  .slide:last-child { break-after:auto; }
+  h1,h2 { font-size:32pt; }
+}
+@media (prefers-reduced-motion:reduce) { * { scroll-behavior:auto; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<nav hidden aria-label="Presentation controls">
+<button id="previous" type="button">Previous</button>
+<span id="position" aria-live="polite"></span>
+<button id="next" type="button">Next</button>
+<button id="read-all" type="button" aria-pressed="false">Read all</button>
+</nav>
+<main id="content">
+<section class="slide" id="overview"><h1>Presentation title</h1><p>Replace this seed with the audience's main message.</p></section>
+<section class="slide" id="evidence"><h2>Supporting evidence</h2><p>Write the evidence and explanation in semantic HTML.</p></section>
+<section class="slide" id="conclusion"><h2>Conclusion</h2><p>Close with a supported conclusion and relevant references.</p></section>
+</main>
+<script>
+(() => {
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  if (!slides.length) return;
+  const root = document.documentElement;
+  const previous = document.getElementById('previous');
+  const next = document.getElementById('next');
+  const all = document.getElementById('read-all');
+  let current = 0;
+  function show(index) {
+    current = Math.max(0, Math.min(index, slides.length - 1));
+    slides.forEach((slide, i) => slide.classList.toggle('active', i === current));
+    previous.disabled = current === 0;
+    next.disabled = current === slides.length - 1;
+    document.getElementById('position').textContent = `${current + 1} / ${slides.length}`;
+  }
+  function fromFragment() {
+    let id;
+    try { id = decodeURIComponent(location.hash.slice(1)); } catch { return; }
+    const target = document.getElementById(id);
+    const slide = target && target.closest('.slide');
+    if (slide) show(slides.indexOf(slide));
+    else if (!id) show(0);
+  }
+  function navigate(index) {
+    show(index);
+    history.pushState(null, '', '#' + encodeURIComponent(slides[current].id));
+  }
+  previous.addEventListener('click', () => navigate(current - 1));
+  next.addEventListener('click', () => navigate(current + 1));
+  all.addEventListener('click', () => {
+    const enabled = root.dataset.mode !== 'all';
+    root.dataset.mode = enabled ? 'all' : 'slides';
+    all.setAttribute('aria-pressed', String(enabled));
+  });
+  document.addEventListener('keydown', event => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || root.dataset.mode === 'all') return;
+    if (event.target.isContentEditable || event.target.closest('input,textarea,select')) return;
+    const moves = {ArrowRight:current + 1, ArrowLeft:current - 1, Home:0, End:slides.length - 1};
+    if (!(event.key in moves)) return;
+    event.preventDefault(); navigate(moves[event.key]);
+  });
+  window.addEventListener('hashchange', fromFragment);
+  window.addEventListener('popstate', fromFragment);
+  show(0); fromFragment();
+  root.classList.add('enhanced');
+  document.querySelector('nav').hidden = false;
+})();
+</script>
+</body>
+</html>

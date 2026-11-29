@@ -21,6 +21,7 @@
     "./config-codex",
     "./container",
     "./create-branch",
+    "./create-document",
     "./create-learning-course",
     "./create-pr",
     "./design",

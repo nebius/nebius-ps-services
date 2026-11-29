@@ -24,6 +24,77 @@ except ModuleNotFoundError:
 CONF_OPTIONS = ("--force-confask", "--force-confnew", "--force-confmiss")
 DOCUMENTATION_ROOTS = ("/usr/share/doc/", "/usr/share/man/", "/usr/share/locale/")
 
+# Product-exclusive native packages: confirmed repair purges exactly these for a
+# clean slate before its fresh install. Shared third-party infrastructure
+# (nftables and the Python packaging tools) is reinstalled, never removed.
+PURGE_EXCLUSIVE = (
+    "charon-systemd",
+    "strongswan-swanctl",
+    "strongswan-pki",
+    "libcharon-extra-plugins",
+    "libcharon-extauth-plugins",
+    "libstrongswan",
+    "strongswan-libcharon",
+    "libstrongswan-standard-plugins",
+    "libstrongswan-extra-plugins",
+    "frr",
+    "frr-pythontools",
+)
+
+
+def purge_exclusive(*, command: Callable, check: Callable) -> list[str]:
+    """Uninstall the product-exclusive native packages before the fresh install.
+
+    A purge simulation runs first and any proposed removal outside the declared
+    product-exclusive set, or any proposed installation, aborts before a single
+    package changes. Legacy strongSwan packages are included so their
+    configuration files are also removed.
+    """
+
+    def installed_status() -> dict[str, str]:
+        # The durable repair worker owns every subprocess: observe package state
+        # through its command callable, never a direct module subprocess.
+        _code, output = command(
+            ["dpkg-query", "-W", "-f=${binary:Package}\t${db:Status-Status}\n"],
+            limit=120,
+        )
+        status: dict[str, str] = {}
+        for line in output.splitlines():
+            parts = line.split("\t")
+            if len(parts) == 2:
+                status[parts[0].split(":")[0]] = parts[1]
+        return status
+
+    candidates = (*PURGE_EXCLUSIVE, *migration.LEGACY)
+    current = installed_status()
+    present = sorted(
+        name for name in candidates if current.get(name) not in {None, "not-installed"}
+    )
+    if not present:
+        return []
+    base = ["apt-get", "-o", "Debug::NoLocking=1", "purge", *present]
+    _code, selection = command([*base[:1], "--simulate", *base[1:]], limit=120)
+    for line in selection.splitlines():
+        if line.startswith(("Remv ", "Purg ")):
+            name = line.split()[1].split(":")[0]
+            if name not in candidates:
+                raise RuntimeError(
+                    "Repair native purge proposed a removal outside the "
+                    "product-exclusive set: " + name
+                )
+        elif line.startswith(("Inst ", "Conf ")):
+            raise RuntimeError("Repair native purge proposed an installation")
+    check()
+    command([*base[:1], "--assume-yes", *base[1:]], limit=300)
+    check()
+    after = installed_status()
+    residue = sorted(
+        name for name in present if after.get(name) not in {None, "not-installed"}
+    )
+    if residue:
+        raise RuntimeError("Repair native purge left residue: " + ", ".join(residue))
+    return present
+
 
 def verify_archives(approved: dict, directory: Path) -> None:
     for filename, archive in approved["archives"].items():

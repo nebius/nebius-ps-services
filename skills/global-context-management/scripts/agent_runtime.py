@@ -240,6 +240,10 @@ def normalize_payload(payload: Any, agent: str) -> dict[str, Any]:
     return result
 
 
+REPAIR_POLICY_ID = "repair-policy/issue-v1"
+REPAIR_ATTEMPTS_PER_ISSUE = 10
+
+
 def state_edit_only(payload: dict[str, Any], state_file: Path) -> bool:
     """Claude equivalent of an exact update/add to the advertised state file."""
     if payload.get("_skills_host") != "claude":

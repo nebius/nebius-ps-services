@@ -822,7 +822,7 @@ def test_missing_standby_orchestration_inhibits_owner_before_create(
     if package_fails:
         with pytest.raises(_VMHAAgentPackagePreparationFailed) as failed:
             run()
-        assert failed.value.reason == "package-preparation-failed-member-1"
+        assert failed.value.reason == "package-preparation-failed-member-0"
         assert "authentication failed" in failed.value.next_action
         assert "TOP_SECRET" not in str(failed.value)
         assert trace[-1] == "package-owner"
@@ -1692,7 +1692,7 @@ def test_artifact_recovery_upgrades_owner_before_rearm_and_reuses_artifact(
             _execute_vm_ha_artifact_standby_recovery(
                 config_path, report, region=None, progress_sink=None
             )
-        member = 1 if failed_target == "owner-target" else 2
+        member = 0 if failed_target == "owner-target" else 1
         assert failed.value.reason == f"package-preparation-failed-member-{member}"
         assert "connection closed unexpectedly" in failed.value.next_action
         assert "TOP_SECRET" not in str(failed.value)
@@ -1833,7 +1833,7 @@ def test_vm_ha_executor_preserves_member_bound_package_failure(monkeypatch, tmp_
         has_destructive_changes=False,
         managed_ssh_action=None,
     )
-    error = _VMHAAgentPackagePreparationFailed(2, "VM-HA exact agent package installation failed")
+    error = _VMHAAgentPackagePreparationFailed(1, "VM-HA exact agent package installation failed")
 
     def fail(*_args, **_kwargs):
         if origin.startswith("recovery-"):
@@ -1857,7 +1857,7 @@ def test_vm_ha_executor_preserves_member_bound_package_failure(monkeypatch, tmp_
     with pytest.raises(_VMHAAgentPackagePreparationFailed) as raised:
         _execute_vm_ha_apply_convergence(tmp_path / "gateway.config.yaml", report)
     assert raised.value is error
-    assert raised.value.reason == "package-preparation-failed-member-2"
+    assert raised.value.reason == "package-preparation-failed-member-1"
     assert "exact agent package installation failed" in raised.value.next_action
     assert "PRIVATE_RECOVERY_DETAIL" not in str(raised.value)
 
@@ -1872,7 +1872,7 @@ def test_apply_projects_owner_refresh_package_failure_without_traceback(monkeypa
     result = CliRunner().invoke(app, ["apply", "--local-config-file", str(path)])
     assert result.exit_code == 1
     assert isinstance(result.exception, SystemExit)
-    assert "Package preparation failed on member 1" in result.output
+    assert "Package preparation failed on member index 1" in result.output
     assert "SSH package preparation authentication failed" in result.output
     assert result.output.count("Reason:") == 1
 
@@ -5102,8 +5102,8 @@ def test_vm_ha_artifact_change_after_execution_starts_reports_partial_resume(
     ("failure", "expected_reason", "expected_next_fragment"),
     (
         (
-            _VMHAAgentPackagePreparationFailed(2, "VM-HA exact agent package installation failed"),
-            "package-preparation-failed-member-2",
+            _VMHAAgentPackagePreparationFailed(1, "VM-HA exact agent package installation failed"),
+            "package-preparation-failed-member-1",
             "VM-HA exact agent package installation failed",
         ),
         (
@@ -5351,7 +5351,7 @@ def test_ha_apply_preserves_package_reason_through_recovery_wrappers(
         has_destructive_changes=False,
         managed_ssh_action=None,
     )
-    failure = _VMHAAgentPackagePreparationFailed(2, "HA handoff package plan changed")
+    failure = _VMHAAgentPackagePreparationFailed(1, "HA handoff package plan changed")
     if pending:
         failure.__cause__ = ObservationUnavailable("package-observation", "read-timeout")
 
@@ -5382,12 +5382,12 @@ def test_ha_apply_preserves_package_reason_through_recovery_wrappers(
         payload = json.loads(result.stdout)
         assert payload["ha"]["outcome"] == ("pending" if pending else "failed")
         assert payload["ha"]["reasons"][0] == (
-            "waiting-for-authority" if pending else "package-preparation-failed-member-2"
+            "waiting-for-authority" if pending else "package-preparation-failed-member-1"
         )
         assert "--repair" in payload["recovery"]["repair_command"]
         assert str(config) in payload["recovery"]["repair_command"]
         if not pending:
-            assert "member 2" in payload["recovery"]["reason"]
+            assert "member index 1" in payload["recovery"]["reason"]
             assert "HA handoff package plan changed" in payload["recovery"]["reason"]
     else:
         assert "Reason:" in result.output and "Next action:" in result.output
@@ -6718,3 +6718,282 @@ def test_apply_health_confirmation_retains_shared_verification_diagnostic(tmp_pa
     assert recovery.reason_code == "health-observations-did-not-agree"
     assert "healthy HA" in recovery.reason
     assert "--repair" in recovery.repair_command
+
+
+def test_apply_convergence_impact_names_release_upgrade_and_interruption():
+    from nebius_vpngw.cli import _vm_ha_apply_plan_impact
+
+    drifted = _vm_ha_apply_plan_impact(
+        "apply-convergence",
+        has_destructive_changes=False,
+        installed_releases={"gw-0": "0.7.1", "gw-1": None},
+        selected_release="0.7.2",
+    )
+    assert "Upgrades the recorded installed release" in drifted.summary
+    assert "gw-0: 0.7.1" in drifted.summary
+    assert "gw-1: unknown" in drifted.summary
+    assert "0.7.2" in drifted.summary
+    assert "interrupted during the coordinated upgrade" in drifted.summary
+
+    aligned = _vm_ha_apply_plan_impact(
+        "apply-convergence",
+        has_destructive_changes=False,
+        installed_releases={"gw-0": "0.7.2", "gw-1": "0.7.2"},
+        selected_release="0.7.2",
+    )
+    assert "Upgrades the recorded installed release" not in aligned.summary
+
+    other_kind = _vm_ha_apply_plan_impact(
+        "provisioning",
+        has_destructive_changes=False,
+        installed_releases={"gw-0": "0.7.1"},
+        selected_release="0.7.2",
+    )
+    assert "Upgrades the recorded installed release" not in other_kind.summary
+
+
+def test_recorded_releases_tolerate_missing_or_malformed_manifests():
+    from types import SimpleNamespace
+
+    from nebius_vpngw.cli import _vm_ha_recorded_releases
+
+    assert _vm_ha_recorded_releases(None) == {}
+    assert _vm_ha_recorded_releases(SimpleNamespace(transaction=None)) == {}
+    def make(bindings):
+        return SimpleNamespace(
+            transaction=SimpleNamespace(resource_bindings=tuple(bindings.items())),
+            members=(),
+        )
+    assert _vm_ha_recorded_releases(make({})) == {}
+    assert _vm_ha_recorded_releases(make({"runtime-package-manifests": "{not json"})) == {}
+    assert _vm_ha_recorded_releases(make({"runtime-package-manifests": '["list"]'})) == {}
+    releases = _vm_ha_recorded_releases(
+        make(
+            {
+                "runtime-package-manifests": '{"gw-0": {"version": "0.7.1"}, '
+                '"gw-1": {"version": 7}, "gw-2": "bad"}'
+            }
+        )
+    )
+    assert releases == {"gw-0": "0.7.1", "gw-1": None, "gw-2": None}
+
+
+def test_recorded_releases_prefer_per_member_release_records():
+    from types import SimpleNamespace
+
+    from nebius_vpngw.cli import _vm_ha_recorded_releases
+    from nebius_vpngw.deploy.rolling_upgrade import release_record, release_record_key
+
+    record = release_record(
+        version="0.7.3",
+        wheel_sha256="b" * 64,
+        verified_at="2026-11-28T16:00:00+00:00",
+        operation_id="c" * 64,
+    )
+    state = SimpleNamespace(
+        transaction=SimpleNamespace(
+            resource_bindings=tuple(
+                {
+                    "runtime-package-manifests": '{"node-0": {"version": "0.7.1"},'
+                    ' "node-1": {"version": "0.7.1"}}',
+                    release_record_key("node-0"): record,
+                }.items()
+            )
+        ),
+        members=(SimpleNamespace(node_id="node-0"), SimpleNamespace(node_id="node-1")),
+    )
+    # The verified per-member record supersedes the transaction-start intent;
+    # the member without a record keeps the manifest fallback.
+    assert _vm_ha_recorded_releases(state) == {"node-0": "0.7.3", "node-1": "0.7.1"}
+
+
+def test_release_record_update_records_only_proven_versions():
+    from types import SimpleNamespace
+
+    from nebius_vpngw.cli import _vm_ha_release_record_update
+    from nebius_vpngw.deploy.rolling_upgrade import validate_release_record
+
+    artifact = SimpleNamespace(
+        sha256="b" * 64,
+        dependency_plans=(
+            ("gw-0", SimpleNamespace(manifest={"version": "0.7.3"})),
+            ("gw-1", SimpleNamespace(manifest={"wheel_sha256": "b" * 64})),
+        ),
+    )
+    update = _vm_ha_release_record_update(artifact, "gw-0", "node-0", "c" * 64)
+    record = validate_release_record(update["runtime-release-record:node-0"])
+    assert record["version"] == "0.7.3" and record["wheel_sha256"] == "b" * 64
+    # Missing manifest version or missing plan leaves no record at all.
+    assert _vm_ha_release_record_update(artifact, "gw-1", "node-1", "c" * 64) == {}
+    assert _vm_ha_release_record_update(artifact, "gw-9", "node-9", "c" * 64) == {}
+
+
+def test_rolling_plan_admission_requires_settled_active_pair_and_older_releases():
+    from types import SimpleNamespace
+
+    from nebius_vpngw.cli import _vm_ha_rolling_plan_admission
+    from nebius_vpngw.deploy.vm_ha_lifecycle import VMHALifecycleStatus
+
+    def state(status=VMHALifecycleStatus.ACTIVE, pending=None, owner_compute="vm-0"):
+        return SimpleNamespace(
+            status=status,
+            members=(
+                SimpleNamespace(node_id="node-0", compute_id="vm-0"),
+                SimpleNamespace(node_id="node-1", compute_id="vm-1"),
+            ),
+            transaction=SimpleNamespace(
+                pending_effect=pending,
+                accepted_cloud_operation_id=None,
+                accepted_cloud_operation_effect=None,
+                observation_guard=None,
+                resource_bindings=tuple(
+                    {
+                        "shared-allocation-owner-compute": owner_compute,
+                        "shared-allocation-owner-nic": "eth0",
+                    }.items()
+                ),
+            ),
+        )
+
+    releases = {"node-0": "0.7.1", "node-1": "0.7.1"}
+    transition, blockers = _vm_ha_rolling_plan_admission(state(), {"ok": 1}, releases, "0.7.2")
+    assert transition == ("node-0", "node-1") and blockers == ()
+
+    transition, blockers = _vm_ha_rolling_plan_admission(state(), None, releases, "0.7.2")
+    assert transition is None and any("package-only" in reason for reason in blockers)
+
+    transition, blockers = _vm_ha_rolling_plan_admission(
+        state(status=VMHALifecycleStatus.ACTIVATING), {"ok": 1}, releases, "0.7.2"
+    )
+    assert transition is None and any("ACTIVE lifecycle" in reason for reason in blockers)
+
+    transition, blockers = _vm_ha_rolling_plan_admission(
+        state(pending="stage-node-0"), {"ok": 1}, releases, "0.7.2"
+    )
+    assert transition is None and any("pending effect" in reason for reason in blockers)
+
+    transition, blockers = _vm_ha_rolling_plan_admission(
+        state(), {"ok": 1}, {"node-0": "0.7.2", "node-1": "0.7.1"}, "0.7.2"
+    )
+    assert transition is None and any("not older" in reason for reason in blockers)
+
+    transition, blockers = _vm_ha_rolling_plan_admission(
+        state(), {"ok": 1}, {"node-0": None, "node-1": "0.7.1"}, "0.7.2"
+    )
+    assert transition is None and any("no recorded installed release" in r for r in blockers)
+
+    transition, blockers = _vm_ha_rolling_plan_admission(
+        state(owner_compute="vm-9"), {"ok": 1}, releases, "0.7.2"
+    )
+    assert transition is None and any("serving owner" in reason for reason in blockers)
+
+
+def test_rolling_impact_summary_names_legs_and_final_ownership():
+    from nebius_vpngw.cli import _vm_ha_apply_plan_impact
+
+    impact = _vm_ha_apply_plan_impact(
+        "apply-convergence",
+        has_destructive_changes=False,
+        installed_releases={"node-0": "0.7.1", "node-1": "0.7.1"},
+        selected_release="0.7.2",
+        rolling_transition=("node-0", "node-1"),
+    )
+    assert "Rolling release upgrade" in impact.summary
+    assert "upgrades standby node-1 in place while node-0 keeps forwarding" in impact.summary
+    assert "only during one coordinated failover" in impact.summary
+    assert "ownership remains on node-1 with no automatic fail-back" in impact.summary
+    assert "Falls back to the coordinated stopped-pair upgrade" in impact.summary
+    assert impact.vpn_traffic_interruption is True and impact.destructive is False
+
+
+def test_rolling_restore_timeout_surfaces_typed_restoration_cause():
+    # The resume-path restore wait must raise the documented
+    # rolling-restoration-incomplete cause, not a generic verification
+    # failure the recovery advisor cannot route.
+    from nebius_vpngw.deploy.apply_diagnostics import Failure, VerificationFailure
+
+    calls: list[tuple[str, str]] = []
+    journal = SimpleNamespace(
+        begin=lambda effect: calls.append(("begin", effect)),
+        complete=lambda effect: calls.append(("complete", effect)),
+    )
+    failure = Failure("rolling-restore-former-owner", "required-state-not-observed")
+
+    def wait_member(*_args, **_kwargs):
+        raise VerificationFailure(failure, failure)
+
+    ctx = SimpleNamespace(wait_member=wait_member)
+    from nebius_vpngw.deploy import rolling_executor
+
+    with pytest.raises(rolling_executor._VMHARollingRestorationIncomplete) as excinfo:
+        rolling_executor._vm_ha_rolling_wait_restored(
+            ctx, journal, owner="node-0", standby="node-1", restore="restore-node-0"
+        )
+    assert excinfo.value.first.predicate == "rolling-restoration-incomplete"
+    assert calls == [("begin", "restore-node-0")]
+
+
+def test_rolling_restore_wait_completes_restore_effect_on_success():
+    calls: list[tuple[str, str]] = []
+    journal = SimpleNamespace(
+        begin=lambda effect: calls.append(("begin", effect)),
+        complete=lambda effect: calls.append(("complete", effect)),
+    )
+    observed: dict[str, object] = {}
+
+    def wait_member(node_id, predicate, **kwargs):
+        observed.update(node=node_id, **kwargs)
+        assert predicate(
+            {
+                "data_plane_mode": "passive",
+                "observed_owner_node_id": "node-1",
+                "pending_operation_id": None,
+            }
+        )
+        return {}
+
+    from nebius_vpngw.deploy import rolling_executor
+
+    ctx = SimpleNamespace(wait_member=wait_member)
+    rolling_executor._vm_ha_rolling_wait_restored(
+        ctx, journal, owner="node-0", standby="node-1", restore="restore-node-0"
+    )
+    assert calls == [("begin", "restore-node-0"), ("complete", "restore-node-0")]
+    assert observed["node"] == "node-0"
+    assert observed["locked"] is False
+    assert observed["phase"] == "rolling-restore-former-owner"
+
+
+def test_vm_ha_retained_route_tables_parses_both_target_shapes():
+    from pydantic import ValidationError
+
+    from nebius_vpngw.deploy.vm_ha_lifecycle import VMHALifecycleStatus
+
+    canonical = json.dumps(
+        {
+            "project_id": "project-1",
+            "network_id": "network-1",
+            "workload_subnet_id": "subnet-a",
+            "route_table_id": "table-a",
+        }
+    )
+    state = SimpleNamespace(
+        status=VMHALifecycleStatus.ACTIVE,
+        route_targets=(canonical, "route-table-9:10.0.0.0/8"),
+    )
+    assert cli_module._vm_ha_retained_route_tables(state) == ("route-table-9", "table-a")
+    assert cli_module._vm_ha_retained_route_tables(None) == ()
+    # Adoption only plans on ACTIVE: transient lifecycle states contribute no
+    # retained observation rows.
+    transitional = SimpleNamespace(
+        status=VMHALifecycleStatus.ACTIVATING, route_targets=(canonical,)
+    )
+    assert cli_module._vm_ha_retained_route_tables(transitional) == ()
+    # A JSON-shaped row that fails model validation is corrupt state, never a
+    # legacy binding, and must not fabricate a table identity.
+    corrupt = SimpleNamespace(
+        status=VMHALifecycleStatus.ACTIVE,
+        route_targets=('{"route_table_id": "table-a"}',),
+    )
+    with pytest.raises(ValidationError):
+        cli_module._vm_ha_retained_route_tables(corrupt)

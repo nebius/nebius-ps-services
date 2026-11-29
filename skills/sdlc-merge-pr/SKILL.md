@@ -47,6 +47,11 @@ Complete a delivery slice through its own protected merge adapter after accepted
 run-level opt-in. Default runs stop at a reviewed PR. A provided cluster alone
 never grants merge authority.
 
+A fresh-default handoff for an automatic local program remains local delivery.
+After verified aggregate release and run completion, a separate publication
+request uses ordinary PR owners on the released destination. Do not treat this
+receipt as slice merge authority or reinterpret an earlier slice promoted SHA.
+
 ## When To Use
 
 - The bound root selected `merge-verified` for this repository, default branch,
@@ -158,9 +163,10 @@ never grants merge authority.
   write their respective managed records; all other phase skills route changes
   through those adapters and return validation to the shared owner.
 - Keep run state, plans, evidence, steering, screenshots, and transcripts under `<agent-home>/sdlc-runs/<project-id>/<run-id>/`.
-- When an active run exists, reload `current-state.json` and the latest
-  checkpoint before changing phase or writing evidence.
-- Keep one delivery candidate active; eligible tasks may span features within its frozen slice.
+- When an active run exists, select the exact execution through the phase owner and reload its latest
+  checkpoint before changing phase or writing evidence; never swap global selection.
+- Use execution-keyed state for independent factory candidates under the shared
+  run policy; retain one aggregate writer and each slice's frozen wave barriers.
 - Classify every failure before retrying or routing backward.
 - Use MCP servers for browser, GitHub, internal docs, Slack, Confluence, Jira, and other external systems when they are available and appropriate.
 - Treat hooks as invariant guardrails only; do not make hooks orchestrate the workflow.

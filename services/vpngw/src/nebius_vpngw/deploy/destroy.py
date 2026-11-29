@@ -8,6 +8,7 @@ import json
 import os
 import re
 import stat
+import sys
 import tempfile
 import typing as t
 from dataclasses import dataclass, replace
@@ -964,6 +965,35 @@ class VMHADestroyJournal:
         self.journal.complete(effect)
 
     def finish(self) -> None:
+        # A verified destruction ends the route journals' authority over any
+        # successor deployment; retirement archives them for audit. It runs
+        # before the terminal-status guard so a repeated destroy of an
+        # already-destroyed gateway still retires journals an older release
+        # left live.
+        state = self.journal.state
+        from .ha_enforced_tables import TableJournal
+        from .ordinary_route_ownership import RouteJournal
+        from .replacement import RetirementBlocked
+
+        for journal_type, label in ((TableJournal, "HA table"), (RouteJournal, "route")):
+            try:
+                journal_type(state.project_id, state.gateway_name).retire()
+            except RetirementBlocked:
+                # The live journal is VALID but its archive target is blocked:
+                # the next apply's snapshot would accept that journal, so
+                # completing the destruction would let retained authority
+                # survive silently. Fail closed.
+                raise
+            except ValueError as error:
+                # An unreadable, foreign or malformed journal must not leave a
+                # verified destruction permanently unfinishable. The file stays
+                # in place as evidence, and the next apply's planning snapshot
+                # fails closed on the same validation, so retained authority
+                # cannot silently resurrect through this tolerance.
+                print(
+                    f"Warning: the {label} journal was not retired: {error}",
+                    file=sys.stderr,
+                )
         if self.journal.state.status is VMHALifecycleStatus.DESTROYED:
             return
         self.journal.transition(

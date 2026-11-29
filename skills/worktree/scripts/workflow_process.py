@@ -8,12 +8,54 @@ from __future__ import annotations
 import os
 import hashlib
 from concurrent.futures import ThreadPoolExecutor
+from contextvars import ContextVar
 from dataclasses import dataclass
 import selectors
 import signal
 import subprocess
 import sys
 import time
+
+
+# Set only by the author preflight or material-adoption owner for its admitted
+# canonical calls. This attaches evidence to the existing process owner; it is
+# not a public command/cleanup API or a substitute for either owner's authority.
+_author_custody = ContextVar("initial_tdd_preflight_custody", default=None)
+
+
+def _git_completed(argv, *, cwd=None, env=None, timeout, text=False, check=False):
+    """Canonical Git inspection plumbing with the caller's existing bound.
+
+    Only the inspected workflow/spec owners call this private bridge. It keeps
+    their argv, environment, deadline and CompletedProcess/error interpretation,
+    while the existing owned-group implementation supplies descendant cleanup.
+    """
+    if not argv or argv[0] != "git" or type(timeout) is not int or timeout <= 0:
+        raise ValueError("invalid canonical Git inspection")
+    if _author_custody.get() is None:
+        # Ordinary owner calls retain their original subprocess contract.
+        return subprocess.run(argv, cwd=cwd, env=env, timeout=timeout,
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=text, check=check)
+    deadline = {"seconds": timeout, "basis": "backend_constraint",
+                "reference": "canonical owner Git inspection time bound"}
+    result = run_owned(argv, cwd=cwd, env=env,
+                       policy={"observation_interval_seconds": min(timeout, 30), "deadline": deadline},
+                       deadline_authority=deadline,
+                       stdout_capture=Capture(16 * 1024 * 1024),
+                       stderr_capture=Capture(4 * 1024 * 1024))
+    stdout, stderr = (result[name]["data"] for name in ("stdout", "stderr"))
+    if result["stop_reason"] == "bound_deadline":
+        raise subprocess.TimeoutExpired(argv, timeout, output=stdout, stderr=stderr)
+    if (not result["local_group_quiescent"] or result["stop_reason"] != "exited"
+            or not all(result[name]["complete"] and result[name]["data"] is not None
+                       for name in ("stdout", "stderr"))):
+        raise ProcessCleanupError("canonical Git inspection or its output is incomplete")
+    if text:
+        stdout, stderr = stdout.decode(), stderr.decode()
+    completed = subprocess.CompletedProcess(argv, result["exit_code"], stdout, stderr)
+    if check:
+        completed.check_returncode()
+    return completed
 
 
 class ProcessCleanupError(RuntimeError):
@@ -180,6 +222,8 @@ def run_owned(argv, *, cwd=None, env=None, policy=None,
     next_observation = started
     streams = [_Stream(stdout_capture), _Stream(stderr_capture)]
     owner = group if group is not None else OwnedProcessGroup()
+    custody = getattr(owner, "_custody", None)
+    custody_command = None
     probe = ObservationProbe(control) if control else None
     process = None
     reason = "exited"
@@ -217,6 +261,13 @@ def run_owned(argv, *, cwd=None, env=None, policy=None,
                     key.fileobj.close()
 
         try:
+            if _author_custody.get() is not None and custody is not _author_custody.get():
+                raise ProcessCleanupError("preflight group has no original custody")
+            if custody is not None:
+                custody_command = custody.command(owner._custody_ticket, argv, cwd)
+                # Inspection never refreshes the candidate index. Material
+                # stages may perform their separately admitted explicit writes.
+                env = {**(os.environ if env is None else env), "GIT_OPTIONAL_LOCKS": "0"}
             process = subprocess.Popen(argv, cwd=cwd, env=env,
                                        stdin=subprocess.PIPE if stdin is not None else subprocess.DEVNULL,
                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -316,6 +367,8 @@ def run_owned(argv, *, cwd=None, env=None, policy=None,
               "local_group_quiescent": (close_group and cleanup_error is None
                                         and (process is None or all(stream.eof for stream in streams))),
               "stdout": streams[0].result(), "stderr": streams[1].result()}
+    if custody is not None and custody_command is not None:
+        custody.result(owner._custody_ticket, custody_command, result)
     if cleanup_error is not None:
         error = ProcessCleanupError("owned process-group termination is unproven")
         error.observation = result
@@ -333,6 +386,8 @@ class OwnedProcessGroup:
     def __init__(self):
         if os.name != "posix":
             raise ProcessCleanupError("native process-group containment is unavailable")
+        self._custody = _author_custody.get()
+        self._custody_ticket = self._custody.prepare_anchor() if self._custody is not None else None
         self.anchor = subprocess.Popen(
             [sys.executable, "-I", "-c",
              "import os,signal; signal.signal(signal.SIGTERM,signal.SIG_IGN); "
@@ -348,6 +403,8 @@ class OwnedProcessGroup:
                 if not selector.select(5) or self.anchor.stdout.readline() != b"ready\n":
                     raise ProcessCleanupError("native process-group anchor failed")
             self.anchor.stdout.close()
+            if self._custody is not None:
+                self._custody.started(self._custody_ticket, self.id)
         except BaseException:
             try:
                 self.close(grace=0)
@@ -391,6 +448,8 @@ class OwnedProcessGroup:
             try:
                 os.killpg(self.id, 0)
             except ProcessLookupError:
+                if self._custody is not None:
+                    self._custody.closed(self._custody_ticket)
                 return
             if time.monotonic() >= deadline:
                 raise ProcessCleanupError("native process-group termination is unproven")

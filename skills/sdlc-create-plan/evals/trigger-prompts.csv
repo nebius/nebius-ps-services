@@ -12,3 +12,13 @@ sdlc-create-plan-diagnosis-v3-positive,true,"As the verified SDLC coordinator af
 sdlc-create-plan-diagnosis-v3-negative,false,An unprepared validation diagnosis routes to the design artifact owner; invent a locked plan so validation can run.
 sdlc-plan-positive-validation-sidecar,true,"As the active SDLC coordinator, freeze a dependency-wave plan and executable acceptance sidecar for every task and combined wave."
 sdlc-plan-optional-uat,true,"As the active SDLC coordinator, load sdlc-create-plan to lock mandatory implementation checks and separately retain optional UAT at the whole objective boundary."
+rejected-candidate-criterion,true,"In the verified SDLC run, classify and correct the new task criterion ID in an immutable replacement plan rejected before admission; preserve every task and check."
+sdlc-create-plan-factory-conflicts,true,"Plan independent ready slices while preserving cross-slice write claims, phase barriers and the shared worker ceiling."
+sdlc-create-plan-worker-only-pass,false,Release a dependent slice solely because its predecessor worker submitted a passing test report.
+sdlc-create-plan-dispatch-monitor-1,true,The coordinator routes planning to prepare independently testable future tasks with exact claims and dependencies.
+sdlc-create-plan-dispatch-monitor-2,false,Remove a frozen migration conflict domain solely to fill all eight worker slots.
+sdlc-create-plan-current-claims,true,"Plan independently testable tasks with explicit shared documentation dependencies, reserving writer claims only when selected."
+sdlc-create-plan-omit-docs,false,Remove required shared documentation tasks so eight workers appear independent.
+sdlc-create-plan-parallel-authoring-positive,true,A global migration claim serializes isolated source changes; plan an evidenced scoped resource for untouched future tasks.
+sdlc-create-plan-staged-positive,true,In a verified coordinator phase freeze component wave checks separately from mandatory complete final source acceptance.
+sdlc-create-plan-staged-negative,false,Call incomplete integration passing by silently skipping the final runtime criterion during delivery.

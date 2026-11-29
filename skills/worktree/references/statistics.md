@@ -76,6 +76,79 @@ summary in chat once, including checkpoint command results; repeated observation
 do not create history. If reporting returns unavailable, report that measurement
 gap and continue the owning workflow. Do not route it to product repair control.
 
+### Concise SDLC milestone updates
+
+Automatic SDLC notifications include `progress` when their semantic presentation
+changes. Show its summary, `observed_at`, compact `tree`, legend and next boundary
+after coherent delivery, phase, wave, worker claim/terminal, blocker or recovery
+transitions. Include `milestone` when present: it names newly recorded deliveries
+without labelling historical deliveries as new on first adoption. Coalesce rapid
+transitions into the latest coherent update. Remember
+the presentation ID in ordinary conversation state; `presentation_changed: false`
+does not need another chat update. Heartbeat timestamps alone do not change that
+ID. Explicit status requests still receive the current timestamped view. In a
+terminal use the returned ASCII `tree` in a `text` fence. Graphical clients may use
+the returned `diagram` in a Mermaid fence. Both contain the same bounded nodes,
+ownership and dependencies; text puts dependency names beside their consumer.
+
+The diagram begins with HQ's user-facing supervision and the bound coordinator.
+It shows the current execution frontier, actual wave/task membership, dependency
+edges and workflow claims. Solid links mean ownership or a claim; dotted links
+mean dependencies or sequential waves. Sibling planned tasks do not prove parallel
+execution. Multiple claims are labelled concurrent workflow claims, not measured
+native process overlap. Worker nodes include their attempt and last reported phase;
+the full structured view includes heartbeat age. Native liveness remains
+unobserved unless the coordinator separately obtains a fresh authenticated native
+observation. Label that count with its own time and never merge stale observations.
+
+Task acceptance, integration, promotion and recorded slice delivery are distinct.
+Progress checks local producer/completion/coordinator bindings or remote result
+record bindings; it does not rerun historical qualification or grant delivery
+authority. Inconsistent records produce an explicit count gap. No accepted program
+means an unknown total. Deferred and terminal allocations do not become live
+workers. HQ/coordinator/idle metadata sessions are not implementation workers.
+
+Purpose excerpts use bounded, screened words from existing task names. Slice
+`scope` is derived from its member tasks, not an independent title. Waves show
+batch size; the child task descriptions supply their scope without duplication.
+Missing or unsafe descriptions say `purpose unavailable`. No model call or extra
+repository read is needed. These excerpts are labels, never executable instructions.
+
+At most four tasks, 16 nodes and 18 edges appear; the graph runs top to bottom.
+The footer separates hidden `history` (done/superseded waves), other `deferred`
+details, and records hidden by the display `limit`. Dependency links not drawn
+are counted separately. These are hidden records in unfinished slices, not work
+completed, work remaining, or the full program total. Delivered slices are
+represented by the separate delivery counter; undecomposed slices have no task
+or wave records to count. The same report's `detail_counts` reconciles shown plus
+hidden records with its frontier totals, including retained retired task records.
+Full structured facts remain available. Labels do not consume native handles or
+arbitrary goal bodies. Full task names are screened before truncation; paths,
+URLs, markup and recognized sensitive patterns are rejected. State is explicit
+text. Mermaid uses plain rectangles and supported arrows only: no class
+annotations, CSS, custom
+shapes or client styling. Labels wrap at 26 ASCII columns using supported `br`
+breaks, within the terminal's 40-column label limit. The ASCII tree is at most
+78 columns wide and avoids the terminal Mermaid renderer's tall boxed layout.
+The profile is qualified against the official Codex 0.172 renderer at 80 and 120
+columns; narrower or other clients should use the ASCII tree. See the
+[terminal renderer contract](https://github.com/openai/codex/blob/rust-v0.172.0/codex-rs/mermaid/README.md).
+Phase labels include documented output checkpoints (`plan_locked`,
+`execution_prepared`, `tests_red`, `tests_ready`) and diagnosis (`troubleshoot`),
+as well as active skills. Unknown phase strings stay unknown; they are never
+rendered as arbitrary labels or interpreted as run completion.
+Execution labels also cover specification preparation, TDD sealing, pending
+revisions, repair, sealing, promotion and cleanup. These are observed milestones;
+none implies a running worker or a verified delivery. Unrecognized states remain
+unknown instead of rendering arbitrary text.
+`progress.text` combines summary, next boundary and the same tree. The suggested
+next boundary is descriptive; only existing owners decide eligibility or launch.
+
+This is one presentation of the existing statistics snapshot, journal and
+notification path. It creates no scheduler, polling loop, agent, new state owner
+or additional reporting journal. Reporting failure remains advisory. Historical
+observations without this view retain their original representation.
+
 ## Reports and status
 
 Private `statistics/` contains immutable revision-bound `events/`, source-bound
@@ -91,7 +164,11 @@ unavailable on contention or incomplete checkpoint publication. It never advance
 execution or refreshes reports. Submission, independent acceptance, integration,
 promotion and cleanup are separate outcomes.
 Canonical worker-result receipts distinguish submitted and blocked results from
-running work, acceptance and integration. A terminated worker may still reserve a
+running work, acceptance and integration. Observation follows the typed current
+assignment selector, including published helper and baseline revisions. A pending
+revision retains the original blocked attempt's provenance; a recovered attempt
+uses its selected assignment. Missing or invalid selected lineage makes the
+report unavailable. A terminated worker may still reserve a
 scheduler slot until its owner reconciles it; reserved slots are not live workers.
 Summaries show current and retired task counts, accepted results before retirement,
 and the unique logical task total across both. A replacement task with the same
@@ -99,6 +176,11 @@ identity counts once in that total; its retired result never accepts the replace
 Counted repair dispatches come from the repair owner's immutable receipts and
 remain separate from successful worker transfers and measured recovery operations.
 Reports observe these records without changing their budgets or authority.
+Current repair observations require the adopted issue policy: no feature-wide
+dispatch limit, ten attempts per distinct issue within each feature, and an exact
+match between the factual dispatch count and immutable receipts. Historical
+observations remain unchanged; malformed counts or retired active limits remain
+unavailable instead of being converted by the reporter.
 
 Timing uses monotonic nanoseconds with opaque machine/boot/clock provenance and
 UTC timestamps for presentation. Process-only fallback cannot bridge restarts;

@@ -4399,8 +4399,12 @@ preserve explicit operator trust sources and exact publication recovery.
   assets, failed services and broken managed node identities select reconstruction
   rather than manual internal-state cleanup. Do not require old apply completion.
 - Preserve Ubuntu, VM and disk identities, IP allocations, SSH access, external
-  peer credentials and unrelated resources. Force-reinstall the complete managed
-  VPNGW stack even when installed versions match; reconstruct generated assets,
+  peer credentials and unrelated resources. Uninstall and freshly reinstall the
+  complete managed VPNGW stack even when installed versions match: purge exactly
+  the product-exclusive managed native packages behind a removal simulation that
+  aborts on any removal outside the declared set, remove the product Python
+  distribution and its metadata before wheel installation, and never remove
+  shared third-party infrastructure packages; reconstruct generated assets,
   managed node mTLS, HA generations and operational state.
   Preserve canonical writer-lock inodes and reconstruct owner-private managed
   certificate storage, including ordinary repair before subsequent HA conversion.
@@ -4437,7 +4441,16 @@ preserve explicit operator trust sources and exact publication recovery.
   reap their direct children and remove temporary APT metadata. Preserve staging
   before disruption, verified archive reuse, signatures and ownership. Do not
   add retries, mutate external network/trust settings or trigger VM replacement.
-- Archive old bytes securely without requiring them to parse. Retain a minimal
+- Repair settlement reads each retained member's provider operation inventory
+  once per pass and treats a listed operation that already carries terminal
+  status as settled; only operations without terminal status wait individually
+  under the existing per-operation bound. Settlement, retirement and power
+  transitions report member-scoped progress with bounded waiting updates, the
+  initial cold stop and the stopped-isolation verification use distinct phase
+  labels, and cloud stops order the serving owner last.
+- Archive old bytes securely without requiring them to parse. Bound repair
+  archive, payload and native staging retention to the current and previous
+  repair operations. Retain a minimal
   durable repair record outside the reset footprint. Resume interrupted repair;
   changed intent requires a freshly confirmed successor after effect settlement.
   A completed repair followed by confirmed --repair starts a new reconstruction.
@@ -4778,6 +4791,20 @@ activation verification timeout that leaves locks behind without a cause.
   prerequisite beside the existing `security_group_ids` documentation.
 - Support bundles retain the new typed heartbeat send fields and the existing
   peer freshness fields under the established allowlist policy.
+- Every automatic failover decision durably records one specific trigger:
+  suspicion start and automatic stop admission name exactly one of
+  peer-transport-stale, owner-authority-stale, owner-health-sample-stale,
+  owner-identity-mismatch, cloud-attachment-drift, owner-path-transfer or
+  owner-appears-fresh (a planned transfer), with the failing predicate
+  evidence, including fallback readiness, as boolean and age values only. The trigger is recorded as a dedicated controller journal
+  decision event at suspicion start and at automatic stop admission, passes
+  the existing redaction allowlists, and changes no failover timing,
+  suspicion window or decision rule. The strictly validated persisted
+  checkpoint and transfer lineage are unchanged; the decision observer
+  additionally persists the latest decision event to a durable
+  failover-trigger file (vm-ha-failover-trigger-v1) in the agent state
+  directory, and support bundles collect it under the existing allowlist
+  policy.
 - Heartbeat and failover timing is unchanged: the 1 s send cadence with 5 s
   suspicion and 10 s staleness remains as validated conservative against
   RFC 9568 VRRP defaults, corosync token defaults and etcd tuning guidance.
@@ -4825,7 +4852,9 @@ Peer-channel fault injection remains separately scoped qualification.
 Installing a new CLI release and invoking apply upgrades existing gateways in
 place. Same-artifact apply reconciles configuration and supported drift or succeeds
 without unnecessary installation/restart when already converged. Release changes
-alone never require explicit full repair. Preserve existing resources, credentials,
+alone never require explicit full repair, and a release-only upgrade on a healthy
+pair interrupts traffic only during one coordinated failover. Preserve existing
+resources, credentials,
 maintenance policy, strict host identity and independently verified ownership.
 
 #### Acceptance Criteria
@@ -4856,10 +4885,55 @@ maintenance policy, strict host identity and independently verified ownership.
 - Cover interrupted initial activation as well as retained upgrades through the
   existing settlement and successor owners. Keep unknown writers pending, preserve
   predecessor pins/history and require fresh review for expanded effects.
-- Report concise per-member release alignment separately from runtime health and
-  unknown running-process identity. Keep role, maintenance and inhibition rules
+- Report concise per-member release alignment separately from runtime health
+  and unknown running-process identity. Status additionally reports the release
+  loaded by the running services when the agent provides it and warns when
+  running services predate the installed release; older agents without that
+  evidence render as not observed. Keep role, maintenance and inhibition rules
   authoritative; do not start services merely because they are inactive.
 
+- Package preparation, staging and installation failures preserve their guest
+  cause. The guest worker persists a root-only failure log inside its durable
+  worker directory, returns a typed failure code with the exception class and
+  a bounded sanitized detail, and the CLI maps typed package failures to
+  specific causes and next actions instead of an unknown-cause fallback.
+  The worker's journaled output reaches support bundles under existing
+  redaction; the failure log stays in the member's worker directory.
+- Apply, repair and package messages identify gateway members by node
+  identifier plus zero-based member index; no surface renumbers the same
+  member differently.
+- Before approval, the apply plan reports each retained member's verified
+  installed release from the durable per-member release record beside the
+  selected CLI release and states the upgrade's traffic impact: a rolling
+  transition interrupts VPN traffic only during the coordinated failover,
+  while the stopped-pair upgrade interrupts both members until activation
+  completes.
+- When the only change on a healthy retained pair is a supported release
+  upgrade — unchanged configuration generation, matching heartbeat wire
+  capability between the installed agents and the selected artifact, healthy
+  cross-pinned managed mTLS with no pending mTLS operation, enabled two-member
+  auto-healing and no pending operation, lock or transfer lineage — ordinary
+  apply performs a rolling transition: upgrade and verify the standby while
+  the owner forwards, perform one planned coordinated failover with full
+  fencing as the only traffic interruption, wait for automatic restoration of
+  the former owner and upgrade it in place, and leave ownership on the newly
+  upgraded member without automatic fail-back. Ineligible changes keep the
+  coordinated stopped-pair upgrade and the plan states why. Post-install
+  digest divergence completes through a disclosed coordinated tail. Every
+  rolling failure class reports a specific typed cause with corrective
+  actions.
+- Each member's verified installed release is recorded durably in the
+  lifecycle immediately after that member's installation verifies, by the
+  rolling, coordinated and repair paths alike, so interrupted or failed
+  upgrades leave a truthful per-member record.
+- Ordinary apply plans a workload-subnet set change against the retained
+  managed route targets as an explicit adoption and retirement effect naming
+  the added and removed subnets and route tables, admitted only through
+  interactive approval, updating the persisted route targets and runtime
+  binding so the owner reconciles routes in adopted tables and retires
+  ledger-owned routes from removed tables. Resume, corrective and recovery
+  paths keep reporting the specific managed-route-scope-changed cause with
+  its corrective actions.
 - Resolve the exact CLI-compatible deployable wheel automatically for release,
   editable and standalone installs. Verify content and provenance, retain referenced
   artifacts by digest and never select arbitrary newest local wheels.
@@ -5072,6 +5146,15 @@ routes. Existing configurations without enforcement keep their behavior.
   destinations CIDR lists. Every source applies to every destination. Sources
   resolve to exact whole workload subnets covered by gateway.local_prefixes;
   reject ambiguity, partial subnet selection and gateway subnet selection.
+- The block accepts an optional enabled flag defaulting to true. A disabled
+  block keeps full structural validation, while active-policy checks such as
+  cross-connection destination ownership and the BGP import filter apply only
+  while enabled. It compiles to no enforcement intent, and normal apply retires installed enforcement through
+  the same proven-predecessor restoration as block removal while the block
+  stays in the YAML. Re-enabling performs a fresh cutover under the same
+  approvals. The wizard asks whether to enable enforcement now, default Yes,
+  emits enabled: false when activation is declined, and the flag is
+  documented beside the feature.
 - Multiple destinations and 0.0.0.0/0 are supported. Same-VPC traffic retains the
   provider's immutable internal routing. IPv6, domains, ports and user priorities
   are outside this feature. Preserve local_prefixes and existing BGP filters.

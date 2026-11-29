@@ -1,0 +1,22 @@
+id,should_trigger,prompt
+artifact-pdf,true,Create a professional PDF report from these findings with citations and useful tables.
+artifact-html,true,Make a single portable HTML presentation with embedded diagrams that works offline.
+artifact-docx,true,Turn my notes into an editable Word document using a restrained technical theme.
+artifact-pptx,true,Create a PowerPoint presentation and matching PDF with speaker notes and native charts.
+artifact-md,true,Create a Markdown report from these sources with diagrams and a references section.
+theme-discovery,true,Create an HTML document inspired by the Nebius website with blue and green accents.
+artifact-revision,true,Revise the report you just created and regenerate its PDF and HTML versions.
+artifact-help,true,Use $create-document --help.
+website,false,Build and publish a hosted marketing website with a signup form.
+repository-specs,false,Reconcile this repository's canonical requirements and design after the API change.
+course,false,"Design a complete learning course with prerequisites, labs, assessments and a syllabus."
+pdf-utility,false,Split this existing PDF into one file per page without changing its contents.
+tracked-changes,false,Review the tracked changes in this legal Word document without creating a new artifact.
+research-only,false,Research what makes a presentation theme effective; do not create any files.
+artifact-resume,true,Create a two-page resume from my supplied experience and export it as PDF and editable Word.
+artifact-portfolio,true,"Create a professional portfolio document showing my role, approach and evidence for these projects."
+artifact-auto-pages,true,Use $create-document to make a resume --num-of-pages; choose the length and appearance from my experience.
+artifact-portfolio-deck,true,Create a portfolio slide deck from these case studies and export it as PowerPoint.
+portfolio-website,false,Build and publish my portfolio website with a contact form and custom domain.
+resume-advice,false,What should I include on a resume? Give advice here; do not create or edit a document.
+portfolio-advice,false,"Explain how to choose portfolio projects, without producing an artifact."

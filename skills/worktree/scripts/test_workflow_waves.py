@@ -10,6 +10,7 @@ import unittest
 import threading
 import venv
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from unittest import mock
 from datetime import datetime, timedelta, timezone
 
@@ -23,6 +24,112 @@ from test_workflow_fixture import seed_validation  # noqa: E402
 
 
 class ValidationInvocationTests(unittest.TestCase):
+    def test_finalization_contention_preserves_result_and_original_exception(self):
+        import workflow_objectives
+
+        for interrupted in (False, True):
+            with self.subTest(interrupted=interrupted), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary).resolve()
+                marker = root / "completed"
+                check = {"id": "finalization", "argv": [sys.executable, "-c",
+                         "from pathlib import Path; Path('completed').touch()"],
+                         "environment_keys": [], "execution_policy": {
+                             "deadline": None, "observation_interval_seconds": 1}}
+                identity = {"head": "a" * 40, "tree": "b" * 40, "basis_sha256": "c" * 64}
+                plan = {"schema": "workflow/validation-plan-v3", "wave_checks": [check],
+                        "final_checks": [check], "task_checks": {}}
+                busy = [2]
+
+                @contextmanager
+                def transition(*args):
+                    if marker.exists() and busy[0]:
+                        busy[0] -= 1
+                        raise engine.ExecutionError("WORKFLOW_BUSY", "synthetic peer transition")
+                    yield
+
+                original = validation._run_check
+
+                def run_check(*args, **kwargs):
+                    outcome = original(*args, **kwargs)
+                    if interrupted:
+                        error = ValueError("original evaluator boundary failure")
+                        error.observation = {"local_group_quiescent": outcome["local_group_quiescent"]}
+                        raise error
+                    return outcome
+
+                with mock.patch.object(engine, "_execution_transition_lock", transition), \
+                        mock.patch.object(validation, "load_plan", return_value=plan), \
+                        mock.patch.object(validation, "load_frozen_plan", return_value=plan), \
+                        mock.patch.object(validation, "target", return_value=(identity, root)), \
+                        mock.patch.object(validation, "_run_check", side_effect=run_check), \
+                        mock.patch.object(workflow_objectives, "authorize_coordinator", return_value=(
+                            {"coordinator_session_sha256": "d" * 64}, {})):
+                    if interrupted:
+                        with self.assertRaisesRegex(ValueError, "original evaluator boundary failure"):
+                            validation._produce(root, "FEAT-001", None, session="synthetic")
+                    else:
+                        result = validation._produce(root, "FEAT-001", None, session="synthetic")
+                        self.assertEqual(result["outcome"], "passed")
+                        self.assertEqual(busy[0], 0)
+                operation = next((root / "execution/FEAT-001/validation/operations").glob("*.json"))
+                record = validation.read(operation)
+                self.assertEqual(record["status"], "interrupted" if interrupted else "verified")
+                if interrupted:
+                    self.assertTrue(record["termination_proven"])
+                    self.assertEqual(record["failure_code"], "VALIDATION_INTERRUPTED")
+                else:
+                    self.assertTrue(record["receipt"]["outcomes"][0]["local_group_quiescent"])
+
+    def test_busy_observation_preserves_evaluator_but_revocation_stops_it(self):
+        import workflow_objectives
+
+        for error_type, code in ((validation.WorkflowError, "WORKFLOW_BUSY"),
+                                 (engine.ExecutionError, "WORKFLOW_BUSY"),
+                                 (engine.ExecutionError, "OWNERSHIP_INVALID")):
+            with self.subTest(error_type=error_type.__name__, code=code), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary).resolve()
+                marker = root / "completed"
+                check = {"id": "observer", "argv": [sys.executable, "-c",
+                         "import time; from pathlib import Path; time.sleep(.6); Path('completed').touch()"],
+                         "environment_keys": [], "execution_policy": {
+                             "deadline": None, "observation_interval_seconds": 30}}
+                identity = {"head": "a" * 40, "tree": "b" * 40, "basis_sha256": "c" * 64}
+                plan = {"schema": "workflow/validation-plan-v3", "wave_checks": [check],
+                        "final_checks": [check], "task_checks": {}}
+                observations = []
+
+                @contextmanager
+                def transition(*args):
+                    if threading.current_thread() is not threading.main_thread():
+                        observations.append(code)
+                        raise error_type(code, "synthetic observation failure")
+                    yield
+
+                with mock.patch.object(engine, "_execution_transition_lock", transition), \
+                        mock.patch.object(validation, "load_plan", return_value=plan), \
+                        mock.patch.object(validation, "load_frozen_plan", return_value=plan), \
+                        mock.patch.object(validation, "target", return_value=(identity, root)), \
+                        mock.patch.object(workflow_objectives, "authorize_coordinator", return_value=(
+                            {"coordinator_session_sha256": "d" * 64}, {})):
+                    if code == "WORKFLOW_BUSY":
+                        result = validation._produce(root, "FEAT-001", "WAVE-001", session="synthetic")
+                        self.assertEqual(result["outcome"], "passed")
+                        self.assertTrue(marker.exists())
+                        receipt = validation.read(Path(result["receipt_path"]))
+                        self.assertTrue(receipt["outcomes"][0]["local_group_quiescent"])
+                    else:
+                        with self.assertRaises(engine.ExecutionError) as denied:
+                            validation._produce(root, "FEAT-001", "WAVE-001", session="synthetic")
+                        self.assertEqual(denied.exception.code, code)
+                        self.assertTrue(denied.exception.observation["local_group_quiescent"])
+                        self.assertFalse(marker.exists())
+                        operation = next((root / "execution/FEAT-001/validation/operations").glob("*.json"))
+                        retained = operation.read_bytes()
+                        with self.assertRaisesRegex(validation.WorkflowError, "prior validation failed"):
+                            validation._produce(root, "FEAT-001", "WAVE-001", session="synthetic")
+                        self.assertEqual(operation.read_bytes(), retained)
+                self.assertTrue(observations)
+
     def test_incomplete_stream_overrides_nominal_group_cleanup(self):
         observation = workflow_process.run_owned([sys.executable, "-c", "pass"])
         observation["stdout"]["complete"] = False
@@ -105,7 +212,7 @@ class CandidateCheckpointTests(unittest.TestCase):
                     "requirements": ["REQ-001"], "design": ["FEAT-001"], "effects": [],
                     "reason": None}
                     for row in statement_inventory(refined["extracted"])]}
-        settle(self.run, claim)
+        settle(self.run, claim, execution_id="FEAT-001")
         settle_execution(self.run, "FEAT-001", self.coordinator["plan_digest"], self.fixture.project)
 
     def checkpoint(self):
@@ -153,6 +260,9 @@ class CandidateCheckpointTests(unittest.TestCase):
         committed = engine.head(self.integration)
         self.assertNotEqual(committed, self.parent)
         self.assertEqual(engine._load_coordinator(self.run, "FEAT-001")["integration_head"], self.parent)
+        from workflow_impact import verify_execution
+        with self.assertRaisesRegex(Exception, "canonical-spec integration HEAD drifted"):
+            verify_execution(self.run, "FEAT-001", self.coordinator["plan_digest"], self.fixture.project)
         self.assertEqual(self.checkpoint()["head"], committed)
         self.assertEqual(engine.head(self.integration), committed)
 
@@ -195,7 +305,7 @@ class CandidateCheckpointTests(unittest.TestCase):
         claim = read(self.run / "objective-impact-claim.json")
         claim.update(declared_effects=["design"], declared_plan_action="replan_required")
         claim["dispositions"][0].update(disposition="changed_contract", effects=["design"])
-        settle(self.run, claim)
+        settle(self.run, claim, execution_id="FEAT-001")
         settle_execution(self.run, "FEAT-001", self.coordinator["plan_digest"], self.fixture.project)
         with self.assertRaisesRegex(Exception, "nonmaterial update"):
             self.checkpoint()
@@ -314,8 +424,7 @@ class WaveContractTests(unittest.TestCase):
         engine._validate_result_record(before, first)
 
     def test_parallel_policy_exceeds_four_without_cpu_count_cap(self):
-        write_private(self.run / "execution-policy.json", {"schema": capacity.SCHEMA,
-                      "worker_limit": 8, "wave_task_limit": 16, "worker_worktree_limit": 32})
+        capacity.configure(self.run, 8, 16, 32, "deterministic-coordinator")
         capacity.observe(self.run, native_slots=12, evidence="synthetic native capacity fixture",
                          session="deterministic-coordinator")
         with mock.patch("os.cpu_count", return_value=1):

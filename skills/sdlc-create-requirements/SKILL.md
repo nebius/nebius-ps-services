@@ -196,9 +196,10 @@ next owning phase. Read-only checks alone do not authorize repeated corrections.
   Agentic SDLC authoring adapter;
   `sdlc-create-design` has the corresponding design adapter boundary.
 - Keep run state, plans, evidence, steering, screenshots, and transcripts under `<agent-home>/sdlc-runs/<project-id>/<run-id>/`.
-- When an active run exists, reload `current-state.json` and the latest
-  checkpoint before changing phase or writing evidence.
-- Keep one delivery candidate active; eligible tasks may span features within its frozen slice.
+- When an active run exists, select the exact execution through the phase owner and reload its latest
+  checkpoint before changing phase or writing evidence; never swap global selection.
+- Use execution-keyed state for independent factory candidates under the shared
+  run policy; retain one aggregate writer and each slice's frozen wave barriers.
 - Classify every failure before retrying or routing backward.
 - Use MCP servers for browser, GitHub, internal docs, Slack, Confluence, Jira, and other external systems when they are available and appropriate.
 - Treat hooks as invariant guardrails only; do not make hooks orchestrate the workflow.

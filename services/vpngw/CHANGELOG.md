@@ -11,12 +11,221 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
+## [nebius-vpngw-v0.7.2] - 2026-11-29
+
+- Upgrade healthy retained VM-HA pairs with a rolling release transition: plain
+  `apply` upgrades and verifies the standby in place while the owner keeps
+  forwarding, performs one planned coordinated failover as the only traffic
+  interruption, waits for automatic restoration of the former owner and
+  upgrades it in place, leaving ownership on the newly upgraded member with no
+  automatic fail-back. Eligibility requires a release-only change (unchanged
+  configuration generation), matching heartbeat wire capability, healthy
+  cross-pinned managed mTLS, enabled two-member standby auto-healing and a
+  healthy owner/standby baseline; anything else keeps the coordinated
+  stopped-pair upgrade and the plan states why. Divergent post-install
+  generation digests complete through a disclosed coordinated tail, and
+  interrupted rolling transitions resume with their original artifact. New
+  typed causes `rolling-transfer-incomplete` and `rolling-restoration-incomplete`
+  carry resume guidance.
+- Make `apply --repair` a true clean-slate reinstall: after archiving state, the
+  guest worker purges exactly the product-exclusive strongSwan and FRR packages
+  behind an `apt-get purge` simulation that aborts (typed cause
+  `repair_purge_blocked`) on any removal outside the declared set, then installs
+  the frozen closure onto fresh configuration files. Shared infrastructure such
+  as nftables and the Python packaging tools is reinstalled, never removed.
+  Repair archives and payloads are pruned to the current and one previous
+  operation, the confirmation names the uninstall-and-reinstall scope, and
+  repair records each member's verified release in the lifecycle.
+- Let the admitted owner supersede a settled (no longer running) package worker
+  generation with its current bootstrap instead of reporting
+  `repair-worker-blocked` forever: a repair interrupted by a worker-code defect
+  can now be resumed by a fixed CLI. A live worker, a non-retry start and an
+  on-disk bootstrap that differs without supersession still refuse. Durable
+  effects stay exactly-once in the guest operation journal and every generation
+  starts a fresh transport, so no receipt crosses bootstrap sources; the
+  superseded generation's transport is archived under the worker's history for
+  audit. A finished worker's completed receipt stays readable to an owner whose
+  bootstrap has moved on (readback executes nothing), and an orphaned bootstrap
+  left by an interrupted first submission, before any transport existed, is
+  replaced instead of refused. The stored bootstrap is read without following
+  symlinks. The repair journal likewise lets a successor generation re-declare
+  a merely started effect (no receipt on either side) whose request a code
+  repair changed, such as a corrected purge set; accepted, settled and complete
+  effects stay immutable.
+- Fix fresh VM-HA reprovision after destroy on a deployment with enforced-routing
+  history: the destroyed deployment's local route journals are history, not
+  authority. Verified destruction now retires (archives) the HA table journal
+  and the ordinary route journal, and a repeated destroy of an
+  already-destroyed gateway retires journals an older release left live. The
+  enforced observation additionally ignores a saved journal when the attached
+  lifecycle is destroyed. Previously the fresh plan resurrected the historical
+  private-table mapping and the retained shared allocation — exactly the
+  crossed reprovision authority the lifecycle validator refuses — and the
+  refusal rendered as an unknown failure.
+- Let destroy retire a retained apply admission whose creation receipt never
+  published: an apply interrupted after member creation but before package
+  preparation left an admission that destruction could not retire, failing
+  terminal verification forever. When the lifecycle's execution, artifact,
+  manifest and approval bindings prove the advancement happened under exactly
+  that admission, the created lineage is the terminal members' bound Compute
+  identities and their proven absence completes retirement; every other
+  missing or changed receipt still refuses.
+- Reject a pinned agent wheel whose package sources differ from the running
+  CLI with the typed cause `agent-wheel-source-mismatch` and its corrective
+  action, instead of an unknown failure.
+- Route every failed VM-HA convergence result through the bounded recovery
+  advisor so sanitized typed diagnostic codes render their reason and
+  corrective action instead of an unknown failure; unmatched codes keep the
+  unknown-failure fallback and pending observations keep their
+  observation-unavailable guidance.
+- Surface a typed cause when ordinary apply or route planning finds no workload
+  subnet covered by `gateway.local_prefixes` (`no-covered-workload-subnets`,
+  with the corrective action), instead of an unknown failure; a fresh pair
+  deployment previewed before its workload subnets exist now says exactly what
+  to create. Remove a duplicated gateway-subnet verification (and its repeated
+  log line) when a requested external IP resolves an existing allocation.
+- Record each member's verified installed release in a durable
+  `runtime-release-record` lifecycle binding written after that member's
+  installation verifies, by the rolling, coordinated and repair paths alike, so
+  interrupted or failed upgrades leave a truthful per-member record; the apply
+  plan impact now reads it (falling back to the transaction-start manifests).
+- Adopt managed route-scope changes through plain `apply`: a new workload subnet
+  under `gateway.local_prefixes` (or a removed subnet whose route table holds no
+  managed routes) plans an explicit `adopt-managed-route-scope` effect behind
+  interactive approval — never auto-admitted — and the approved transaction
+  carries the adopted targets so the owner reconciles routes in them. Resume and
+  corrective paths keep the typed `managed-route-scope-changed` refusal. The
+  settled enforced-table snapshot and committed-policy readers now tolerate an
+  explicitly adopted target set instead of failing with a crossed-authority or
+  resume-the-declaration error, the unchanged-apply probe treats unprovable
+  convergence evidence as "not unchanged" instead of an opaque failure, and the
+  enforced-recovery escape no longer masks ACTIVE-state drift. Known limit,
+  documented in the README: deleting a covered subnet degrades the members to
+  their fail-closed guard until the retirement apply (or repair) rebinds them;
+  a read-side route-target-unavailable degrade path is a tracked follow-up.
+- Flag release drift in running services: `status` marks a member
+  `(restart pending)` when an active product service started before the
+  installed release or the running VM-HA agent reports a different release
+  (additive `agent_release` status field), closing the "identity loaded by
+  running services" blind spot the footer previously disclaimed.
+- Persist the exact automatic-failover trigger to a durable
+  `failover-trigger.json` beside the controller state, collected by support
+  bundles, in addition to the `[VM-HA-DECISION]` journal record.
+- Add an optional `enforced_routing.enabled` flag defaulting to true. A disabled
+  block keeps full structural validation, compiles to no enforcement, and normal
+  `apply` retires installed enforcement through the same proven-predecessor
+  restoration as removing the block, while the YAML keeps the declaration for
+  later re-enablement. The `create-config` wizard asks whether to enable
+  enforcement now and emits `enabled: false` when activation is declined;
+  `validate-config` reports exact field errors for the flag and still validates
+  a disabled block's structure.
+- Settle repair cloud operations from their listed terminal status and read only
+  operations that are still pending, ending minutes-long "stopping retained
+  gateways" stalls on long-lived deployments. Report member-scoped settlement,
+  stop and retirement progress, stop members with the serving owner last, and
+  give the stopped-isolation verification its own phase label.
+- Preserve the guest cause of package-preparation failures: the worker journals
+  its output, persists a root-only failure log beside its durable record, and
+  returns a typed code with the exception class and a bounded sanitized detail
+  that apply and repair surface instead of "the cause is unknown".
+- Identify gateway members consistently as node id plus zero-based index across
+  apply, repair and package failures; recovery causes cover the worker failure
+  code with an actionable next step. Pre-adoption clean break: the
+  `package-preparation-failed-member-N` reason codes now use the zero-based
+  member index (0/1), and worker failure records written by this release carry
+  typed `error`/`detail` evidence that older CLIs reject after a downgrade.
+- Report a specific `managed-route-scope-changed` cause with corrective actions
+  when unapproved workload-subnet drift blocks a resume or corrective path,
+  instead of an unknown failure with unrelated SSH-trust guidance.
+- Name each retained member's recorded installed release in the VM-HA apply
+  plan impact and state the upgrade's traffic impact before approval: the
+  rolling legs and single failover interruption, or the stopped-pair
+  interruption with the reason a rolling upgrade is unavailable.
+- Record the exact automatic-failover trigger durably: the standby journals a
+  `nebius-vpngw/vm-ha-decision-event-v1` record at suspicion start and at
+  automatic stop admission, naming one specific trigger (peer transport stale,
+  owner authority stale, owner health sample stale, owner identity mismatch,
+  cloud attachment drift, owner path transfer, or owner appears fresh for a
+  planned transfer) with bounded boolean/age evidence including fallback
+  readiness.
 - Document configuring enforced routing in an existing YAML, including BGP
   default-route filters, independent SSH management access, and the normal
   validate, preview, apply and verification workflow with generic examples.
 - Keep historical-package qualification within the verifier's archive limits by
   storing detailed case diagnostics separately from the complete matrix report.
   Retain all cases, repeats and diagnostics.
+- Make the status "restart pending" detection observe real systemd state: the
+  per-service query now reads `ActiveState` and `ExecMainStartTimestamp` as
+  key=value pairs with unix-format timestamps (verified against a live
+  gateway) instead of a property name systemd does not expose, which left the
+  warning silently inert.
+- Observe route tables the retained lifecycle still binds even when
+  `gateway.local_prefixes` no longer selects their subnets, so the route-scope
+  removal guard can actually refuse lingering managed routes; the refusal now
+  applies to managed routes only (authority-labelled or next-hopping the
+  shared allocation), never to customer-owned routes, and a deleted table has
+  nothing left to linger.
+- Keep a verified destruction finishable when a route journal an older release
+  left behind is unreadable or foreign: destroy warns and completes instead of
+  wedging terminally, while the next apply still fails closed on the same
+  journal. A valid journal whose archive target is blocked still fails closed
+  (`RetirementBlocked`), because the next apply would accept that journal.
+  Receipt-less created-command retirement additionally refuses when a bound
+  member identity conflicts with the terminal member record.
+- Resume an interrupted rolling coordinated tail correctly: the resume
+  validator admits the shared heartbeat-preparation frontier under the tail
+  marker, the activation loop skips already-completed activations instead of
+  re-submitting a freshly timestamped verified-release record (which wedged
+  the rerun), and the resume-path restoration wait surfaces the documented
+  `rolling-restoration-incomplete` cause instead of a generic verification
+  failure.
+- Gate VM-HA logical manifests on the canonical enforcement intent so a
+  disabled `enforced_routing` block stays retired even on load paths that skip
+  schema validation, and keep the repair cold-stop ordering fallback effective
+  for Nebius SDK errors.
+- Enforce rolling/coordinated mode exclusion at write time: a marker-bearing
+  transaction refuses coordinated stopped-pair effects and standby-replacement
+  ownership keys outside the disclosed tail (and vice versa), and a
+  non-retained recovery (member loss, approved recreate, planned replacement)
+  retires the rolling marker through an evidence-backed, validated
+  supersession (`rolling-upgrade-superseded-<n>`) before any coordinated
+  effect. Without that evidence the typed cause `rolling-transition-pinned`
+  explains how to resume.
+- Make the rolling leg entry a fencing protocol: an unlocked pre-lock probe
+  proves the target is passive under the expected owner, a post-lock verify
+  releases the just-installed lock and refuses with the typed
+  `rolling-target-promoted` cause when the target was promoted (forwarding
+  resumes immediately), and a validated marker role refresh
+  (`rolling-roles-refreshed-<n>`, admitted only before any leg or transfer
+  effect) swaps the planned legs instead of wedging reruns. The dead
+  `already_released` probe is gone; leg re-entry stays an idempotent re-fence.
+- Keep the rolling cloud-drift tolerance out of the disclosed coordinated
+  tail: the fenced stopped pair compares cloud state strictly, while
+  marker-bearing transactions keep tolerating controller-owned movement
+  (ownership, member power states, aliases, managed routes), because rolling
+  effects never refresh the trusted observation and every resume after the
+  transfer legitimately differs from it. A configuration-generation change
+  (including provably stale policy digests) now fails fast to the coordinated
+  path before the admission's baseline waits instead of stalling them to
+  their timeouts, and SSH transport timeouts degrade to the documented
+  fallbacks instead of crashing the apply.
+- Move the rolling execution orchestration from the CLI into
+  `deploy/rolling_executor.py` with injected CLI collaborators, giving the
+  legs, transfer and admission a unit-test seam (behavior unchanged).
+- Widen receipt-less created-command retirement on a bound-vs-member identity
+  conflict (an interrupted replacement overlay) to the union of both candidate
+  identities — each still proven absent — instead of refusing terminally on a
+  destroyed gateway.
+- Keep guest package-worker failures sanitized: journald records only the
+  closed failure code and exception type (the full traceback stays in the
+  root-only 0600 `failure.log`, now written through a no-follow descriptor),
+  and the repair journal's started-effect re-declaration requires explicit
+  supersession intent, recording each displaced request digest in a bounded
+  owner-only `effects-displaced.json` audit beside the journal.
+- Observe retained route tables for scope drift only on an ACTIVE lifecycle,
+  keeping transient enforced-table transition observations byte-stable, and
+  pin the Nebius VPC NextHop variant set (allocation/default-egress only) with
+  a canary test so an SDK upgrade revisits the managed-route markers.
 
 ## [nebius-vpngw-v0.7.1] - 2026-11-24
 

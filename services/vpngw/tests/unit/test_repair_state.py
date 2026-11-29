@@ -91,6 +91,44 @@ def test_completed_effect_cannot_be_reopened_or_retargeted(tmp_path, intent):
         journal.effect("install-node-0", {"artifact": "c" * 64})
 
 
+def test_started_effect_may_be_redeclared_by_successor_generation(tmp_path, intent):
+    import json as _json
+
+    journal = Journal(tmp_path / "repair")
+    journal.begin(intent)
+    first = journal.effect("native-purge", {"packages": ["frr"]})
+    # Without declared supersession intent the tripwire stands.
+    with pytest.raises(RuntimeError, match="request changed"):
+        journal.effect("native-purge", {"packages": ["frr", "libstrongswan"]})
+    redeclared = journal.effect(
+        "native-purge", {"packages": ["frr", "libstrongswan"]}, supersede=True
+    )
+    assert redeclared["state"] == "started"
+    # The displaced request digest stays auditable beside the journal.
+    sidecar = _json.loads((journal.path.parent / "effects-displaced.json").read_bytes())
+    assert sidecar["displaced"] == [
+        {"effect": "native-purge", "displaced_request": first["request"]}
+    ]
+    completed = journal.effect(
+        "native-purge",
+        {"packages": ["frr", "libstrongswan"]},
+        state="complete",
+        receipt={"purged": ["frr"]},
+    )
+    assert completed["state"] == "complete"
+    with pytest.raises(RuntimeError, match="request changed"):
+        journal.effect("native-purge", {"packages": ["frr"]})
+    journal.effect("stop-node-0", {"vm": "vm-0"}, state="accepted", receipt={"operation": "op"})
+    with pytest.raises(RuntimeError, match="request changed"):
+        journal.effect("stop-node-0", {"vm": "vm-1"}, state="accepted", receipt={"operation": "op"})
+    journal.effect("quiesce-node-0", {"vm": "vm-0"}, state="settled", receipt={"stopped": True})
+    with pytest.raises(RuntimeError, match="request changed"):
+        journal.effect("quiesce-node-0", {"vm": "vm-1"})
+    journal.effect("stage-node-0", {"vm": "vm-0"}, receipt={"partial": True})
+    with pytest.raises(RuntimeError, match="request changed"):
+        journal.effect("stage-node-0", {"vm": "vm-1"})
+
+
 def test_changed_intent_cannot_discard_uncertain_effect(tmp_path, intent):
     journal = Journal(tmp_path / "repair")
     journal.begin(intent)

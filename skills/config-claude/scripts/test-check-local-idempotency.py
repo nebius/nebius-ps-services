@@ -122,6 +122,20 @@ class ConfigurationTests(unittest.TestCase):
         self.assertEqual(config.inspect(missing, ROOT)["status"], "NOT_ALIGNED")
         self.assertFalse(missing.exists())
 
+    def test_whole_managed_block_in_fenced_example_is_not_active(self):
+        path = self.home / "CLAUDE.md"
+        original = path.read_text()
+        for opening, closing in (("```markdown", "```"), ("~~~markdown", "~~~"),
+                                 ("````markdown", "`````"), ("   ~~~", "   ~~~"),
+                                 ("```markdown", "")):
+            with self.subTest(opening=opening, closing=closing):
+                put(path, opening + "\n" + original + "\n" + closing + "\n")
+                before = snapshot(self.home)
+                self.assertEqual(self.inspect()["status"], "NOT_ALIGNED")
+                self.assertEqual(snapshot(self.home), before)
+        put(path, "```markdown\nAn ordinary example.\n```\n" + original)
+        self.assertEqual(self.inspect()["status"], "STATIC_PASS")
+
     def test_malformed_duplicate_and_nonobject_json_are_not_rewritten(self):
         for value in ('{"secret":"opaque-fixture",', '{"a":1,"a":2}', '[]', '{"a":NaN}'):
             with self.subTest(value=value):

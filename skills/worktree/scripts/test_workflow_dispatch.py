@@ -192,7 +192,7 @@ else:
         run_dir = (self.root / "run-1").resolve()
         plan = run_dir / "plans" / f"{task_id}.md"
         checks = {
-            "schema": "workflow/validation-plan-v2",
+            "schema": "workflow/validation-plan-v3",
             "wave_checks": [{"id": "combined", "argv": ["{python}", "-V"],
                              "execution_policy": {"observation_interval_seconds": 30, "deadline": None}, "environment_keys": ["PATH"]}],
             "task_checks": {
@@ -202,6 +202,7 @@ else:
                               "execution_policy": {"observation_interval_seconds": 30, "deadline": None}, "environment_keys": ["PATH"]}],
             },
         }
+        checks["final_checks"] = checks["wave_checks"]
         write(Path(str(plan) + ".validation.json"), checks)
         basis = {"schema": "workflow/objective-impact-execution-basis-v3",
                  "owner": owner, "execution_id": "FEAT-001", "plan_path": str(plan),

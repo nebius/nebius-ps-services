@@ -4421,7 +4421,7 @@ def test_vm_ha_apply_planner_projects_persisted_rotation_problem(
         def discover_vm_ha_members(self, spec):
             return existing
 
-        def observe_vm_ha_migration_state(self, spec, local_prefixes=None):
+        def observe_vm_ha_migration_state(self, spec, local_prefixes=None, **_kwargs):
             return {"observation": "owner-only"}
 
     def reject_checkpointed_rotation(*_args, **kwargs):
@@ -4608,7 +4608,7 @@ def test_vm_ha_migration_preserves_approval_through_durable_intent(
             calls.append("check-changes")
             return []
 
-        def observe_vm_ha_migration_state(self, spec, local_prefixes):
+        def observe_vm_ha_migration_state(self, spec, local_prefixes, **_kwargs):
             return {
                 "members": [
                     {
@@ -4813,7 +4813,7 @@ def test_fresh_ha_approval_survives_ephemeral_ssh_key_generation(
         def check_changes(self, _spec):
             return []
 
-        def observe_vm_ha_migration_state(self, *_args):
+        def observe_vm_ha_migration_state(self, *_args, **_kwargs):
             return {
                 "members": [],
                 "shared_allocation": {"present": False},
@@ -5292,7 +5292,7 @@ def test_vm_ha_apply_delivers_nebius_credentials_passive_first_and_never_activat
         def check_changes(self, spec) -> list[tuple[str, VMDiff]]:
             return []
 
-        def observe_vm_ha_migration_state(self, spec, local_prefixes=None):
+        def observe_vm_ha_migration_state(self, spec, local_prefixes=None, **_kwargs):
             if ensure_calls == 0:
                 return {
                     "members": [],
@@ -6732,8 +6732,9 @@ def test_vm_ha_apply_delivers_nebius_credentials_passive_first_and_never_activat
             )
             assert isinstance(failed.exception, SystemExit), failed.exception
             assert failed.exit_code == 1
-            member = 2 if failed_role == "passive" else 1
-            assert f"Package preparation failed on member {member}." in failed.stdout
+            member = 1 if failed_role == "passive" else 0
+            assert "Package preparation failed on member " in failed.stdout
+            assert f"(index {member})." in failed.stdout
             reason = (
                 "VM-HA prepared package verification failed"
                 if failure_kind == "verification"
@@ -7102,8 +7103,9 @@ def test_vm_ha_apply_delivers_nebius_credentials_passive_first_and_never_activat
                 result.stdout.split()
             )
             assert "Automatic package recovery stopped" in result.stdout
-            member = 2 if final_transition_fault == "package-first-failure" else 1
-            assert f"Package preparation failed on member {member}" in result.stdout
+            member = 1 if final_transition_fault == "package-first-failure" else 0
+            assert "Package preparation failed on member " in result.stdout
+            assert f"(index {member})" in result.stdout
             reason = {
                 "package-failure": "unexpected package-preparation error",
                 "package-known-failure": "VM-HA exact agent package installation failed",
@@ -7585,7 +7587,7 @@ def test_missing_standby_apply_resumes_pending_inhibition_release_crash_window(
                 "gateway-1": "203.0.113.11",
             }
 
-        def observe_vm_ha_migration_state(self, spec, local_prefixes=None):
+        def observe_vm_ha_migration_state(self, spec, local_prefixes=None, **_kwargs):
             return missing_observation if before_first_write else terminal_observation
 
         def validate_missing_vm_ha_standby_replacement(
@@ -11638,7 +11640,7 @@ def test_status_collects_read_only_vm_ha_evidence_and_renders_one_view(
             }[hostname]
 
         def observe_vm_ha_migration_state(
-            self, spec: object, prefixes: list[str]
+            self, spec: object, prefixes: list[str], **_kwargs: object
         ) -> dict[str, object]:
             observation_calls.append((spec, prefixes))
             return observation

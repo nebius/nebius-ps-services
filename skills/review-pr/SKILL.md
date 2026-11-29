@@ -103,6 +103,17 @@ before returning; plain review gains no closure authority.
   the trusted create-pr owner intake, for same-repository or fork PRs.
 - GitHub CLI (`gh`) authenticated for the target repository.
 
+## Completed automatic delivery
+
+A verified, released automatic delivery checkout is an ordinary publication
+source after its local run completes. Consume the Worktree owner's final
+receipt for its actual destination branch and validated aggregate commit;
+do not substitute an earlier slice `promoted_head`. Pending destinations and
+managed child/candidate checkouts remain unavailable to ordinary publication.
+This release grants no push, PR or merge authority. On an explicit publication
+request, retain ordinary selected-branch reuse, repository-root `git add -A`,
+current-base review and protected merge rules. Do not collect other worktrees.
+
 ## Active Agentic SDLC Review Mode
 
 When the PR maps to a matching active Agentic SDLC run, this mode overrides the

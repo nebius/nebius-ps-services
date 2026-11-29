@@ -211,6 +211,14 @@ def _seal_sdlc_contract(run_dir, project, execution_id, plan_digest, anchor):
         branch = engine.branch(repo)
         predecessor = existing_intent.get("parent") if existing_intent is not None else current
         sources = {(run["source_branch"], run["source_head"])}
+        from workflow_factory import active as factory_active, admission as factory_admission
+        if factory_active(run_dir) and anchor["status"] == "managed" and not changed:
+            # Independent candidates share the exact already-published contract
+            # anchor; its lease and current epoch, not a sibling's completion,
+            # establish the clean source checkpoint.
+            factory_admission(run_dir)
+            engine._interop("factory contract source", validate_contract_lease, run_dir, project, current)
+            sources.add((branch, current))
         # Later deliveries have their own verified source transaction. Ordinary
         # features may build only on an exact completed promotion from this run.
         source_path = run_dir / "delivery" / execution_id / "source.json"

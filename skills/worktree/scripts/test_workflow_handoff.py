@@ -203,6 +203,9 @@ class HandoffTests(unittest.TestCase):
         fixture = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(fixture)
         case = fixture.RepairControlTests()
+        case.setUp()
+        self.addCleanup(case.tearDown)
+        self.addCleanup(case.doCleanups)
         case.run_dir = self.run
         event, _, payload, integration = case.environment_recovery_fixture()
         owner = fixture.repair_control

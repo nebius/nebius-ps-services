@@ -8,12 +8,19 @@ import re
 from dataclasses import replace
 from typing import Any
 
+from .apply_diagnostics import DiagnosticFailure, Failure
 from .vm_ha_host_recovery import REPLACEMENT_RECOVERY_INSPECTION
 from .vm_ha_lifecycle import (
     VMHALifecycleState,
     VMHALifecycleStatus,
     vm_ha_has_unsettled_replacement,
 )
+
+
+class RollingTransitionPinned(DiagnosticFailure, ValueError):
+    """An interrupted rolling transition resumes with its original artifact only."""
+
+    first = Failure("planning", "rolling-artifact-pinned")
 
 AUTHORITY = "upgrade-artifact-recovery-authority"
 READY = "upgrade-artifact-recovery-packages-ready"
@@ -247,6 +254,11 @@ def validate_checkpoint(state: VMHALifecycleState) -> None:
     ):
         raise ValueError("upgrade recovery requires an exact host-only checkpoint")
     bindings = dict(tx.resource_bindings)
+    if "rolling-upgrade-authority" in bindings:
+        raise RollingTransitionPinned(
+            "a rolling release transition owns this operation; "
+            "resume apply with its original artifact"
+        )
     if (
         re.fullmatch(r"[0-9a-f]{64}", bindings.get(ARTIFACT, "")) is None
         or "heartbeat-initial-artifact" in bindings

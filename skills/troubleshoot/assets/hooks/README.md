@@ -85,12 +85,13 @@ blocking, and concurrent same-event command handlers.
   the parent to remove unverified progress into prose or replace a causally
   independent blocker's marker with a fresh empty ledger. The guard does not
   add aliases or reflect the invalid value.
-- A marker moved beyond the first 12 KiB or a task-state file above the 1 MiB
+- A marker moved beyond the first 64 KiB or a task-state file above the 1 MiB
   safety limit fails closed instead of being treated as absent.
 - Contradictory lifecycle state fails closed: active or resolved markers cannot
   retain a stop trigger, and an exhausted trigger must match a reached limit.
-- Canonical v4 state defaults to five attempts and 120 active minutes and permits
-  user-authorized profiles only through the hard 10/180 maxima. A
+- Canonical v4 state defaults to ten attempts and no implicit time deadline.
+  Explicit numeric user profiles remain bounded by 10/180. Workspace issue history
+  persists across sessions; tenth failure enters the private Unresolved-queue. A
   task-specific earlier stop is workflow guidance in prose, not a marker limit
   override. `override_summary` records only same-blocker continuation.
 - The UserPromptSubmit handler parses optional `--attempt-limit=N` and
@@ -100,7 +101,7 @@ blocking, and concurrent same-event command handlers.
   0700 private task-state directory and is bound to hashes of the workspace,
   session, and user turn.
 - A bare invocation keeps the session profile, one flag preserves the other
-  value, and explicit 5/120 resets the defaults. Active or resolved-state
+  value, and explicit numeric values establish user constraints. Active or resolved-state
   changes require both resulting limits to remain strictly above consumed
   attempts and active time.
   A resolved marker remains completed evidence: a later bare invocation does
@@ -145,11 +146,10 @@ blocking, and concurrent same-event command handlers.
   parent owns that classification and must write an empty ledger. The hook
   requires consistent attempt bindings but does not infer semantic blocker
   identity or detect deliberately false relabeling.
-- Exhaustion creates a private terminal lock. Clearing the ledger or relabeling
-  the blocker cannot reopen that marker. Deleting `current.md` remains
-  fail-closed: only an exact marker restore is admitted before another tool, or
-  the next user turn may authorize a fresh same-blocker tranche or causally
-  independent blocker.
+- Exhaustion records the selected issue in the private Unresolved-queue.
+  Clearing the marker or changing sessions cannot replenish that issue. Update
+  the marker to select causally independent work without another user turn;
+  retained issue history still applies if the old issue is selected again.
 - The time limit uses parent-accounted active seconds, so time spent waiting for
   the user, model capacity, or an external event does not consume the tranche.
 - Once the attempt or time limit is exhausted, every supported tool call is

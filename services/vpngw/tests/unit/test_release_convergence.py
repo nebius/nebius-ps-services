@@ -370,7 +370,7 @@ def test_release_access_renderer_never_confuses_signal_or_malformed_release_with
     rendered = stream.getvalue()
     assert expected in rendered
     assert "Peer SSH is not required" in rendered
-    assert "identity loaded by running services" in rendered
+    assert "flagged as restart pending" in rendered
 
 
 @pytest.mark.parametrize(
@@ -719,3 +719,52 @@ def test_malformed_native_status_stays_permanent(monkeypatch, native):
             ssh_policy=object(),
             inst_cfg=object(),
         )
+
+
+def test_release_access_renderer_flags_restart_pending_and_running_agent_drift(monkeypatch):
+    import json as json_module
+
+    from nebius_vpngw import cli
+
+    release = {
+        "state": "present",
+        "version": cli.__version__,
+        "installed_at": 1_000_000.0,
+        "services": {"strongswan.service": 999_000.0, "frr.service": 1_000_100.0},
+    }
+    monkeypatch.setattr(cli, "_status_ssh_target_command", lambda *_a, **_k: ["ssh"])
+    monkeypatch.setattr(
+        cli.subprocess,
+        "run",
+        lambda *_a, **_k: NS(returncode=0, stdout=json_module.dumps(release)),
+    )
+    snapshot = NS(
+        members=[NS(name="gateway", peer_channel=None, record={"agent_release": "0.0.1"})]
+    )
+    stream = io.StringIO()
+    cli._render_release_access(
+        Console(file=stream, no_color=True, width=200),
+        NS(iter_instance_configs=lambda: iter([NS(hostname="gateway")])),
+        None,
+        {"gateway": "192.0.2.1"},
+        snapshot,
+    )
+    rendered = stream.getvalue()
+    assert "restart pending" in rendered
+    assert "running agent 0.0.1" in rendered
+
+
+def test_release_restart_pending_requires_proven_timestamps():
+    from nebius_vpngw.cli import _vm_ha_release_restart_pending
+
+    assert _vm_ha_release_restart_pending(
+        {"installed_at": 100.0, "services": {"frr.service": 50.0}}
+    )
+    assert not _vm_ha_release_restart_pending(
+        {"installed_at": 100.0, "services": {"frr.service": 99.5}}
+    )
+    assert not _vm_ha_release_restart_pending(
+        {"installed_at": 100.0, "services": {"frr.service": None}}
+    )
+    assert not _vm_ha_release_restart_pending({"installed_at": None, "services": {}})
+    assert not _vm_ha_release_restart_pending({"state": "present", "version": "1.0"})

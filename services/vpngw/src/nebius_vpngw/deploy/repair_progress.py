@@ -28,6 +28,8 @@ class Phase(str, Enum):
     STAGE = f"uploading and verifying repair packages (each APT refresh max {APT_REFRESH_TIMEOUT}s)"
     GUARD = "installing and verifying the repair boot guard"
     STOP = "stopping retained gateways and verifying isolation"
+    RETIRE = "settling and retiring predecessor command receipts"
+    STOP_VERIFY = "verifying retained gateways are stopped and isolated"
     START = "starting the gateway under its repair boot guard"
     INSTALL = "installing the managed software stack"
     VERIFY = "verifying the installed repair packages"
@@ -45,6 +47,9 @@ class Wait(str, Enum):
     WAIT_EXTERNAL_LOCK = "package worker is waiting for a package-manager lock"
     READY_TO_CONTINUE = "continuing the settled package worker"
     PREPARED = "package worker completed; verifying its result"
+    SETTLING = "settling recorded provider operations"
+    STOPPING = "stopping retained gateway members"
+    RETIRING = "settling predecessor command receipts"
 
 
 @dataclass
@@ -186,13 +191,17 @@ def step(phase: Phase, member: int | None = None) -> Iterator[None]:
             reporter.finish(frame, success=True)
 
 
-def waiting(state: Wait, *, deadline: float | None = None) -> None:
+def waiting(state: Wait, *, deadline: float | None = None, detail: str | None = None) -> None:
     reporter = CURRENT.get()
     if reporter is not None:
-        detail = state.value
+        message = state.value
+        if detail is not None:
+            message += f" — {detail}"
         if deadline is not None:
-            detail += f"; {max(0, deadline - time.monotonic()):.0f}s remaining in this wait"
-        reporter.update(detail, observation=state)
+            message += f"; {max(0, deadline - time.monotonic()):.0f}s remaining in this wait"
+        # A changed detail (for example another member) must not be throttled
+        # away as a repeat of the same wait state.
+        reporter.update(message, observation=(state, detail) if detail is not None else state)
 
 
 def for_member(phase: Phase) -> Any:

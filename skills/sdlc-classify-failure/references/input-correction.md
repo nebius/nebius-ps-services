@@ -30,8 +30,8 @@ phase and execution for specs; run, execution, wave and logical task for results
 Candidate hashes, replacement workers, caller operation IDs and process restarts
 do not identify a new operation. Two subsequent submissions may correct it within
 300 active seconds. A valid second correction succeeds. Exhaustion or semantic
-change returns `classification_required`; the existing classifier and four
-feature-dispatch ceiling remain unchanged. Historical trials are not relabeled.
+change returns `classification_required`; the classifier charges any repair to the shared ten-attempt issue allowance.
+This input-correction bound does not stop independent feature progress. Historical trials are not relabeled.
 
 Keep bounded rejected candidates in separate private artifacts and feedback in a
 compact serialized ledger. Preserve each submission's own outcome. Replays never

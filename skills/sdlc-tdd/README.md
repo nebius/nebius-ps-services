@@ -15,6 +15,23 @@ The root checkpoint records `current_phase: tests_red` or `tests_ready` with
 Expected-red and already-green evidence describe the test outcome; phase output
 labels do not replace the run status or authorize sealing.
 
+A counted `candidate_test_repair` may correct a proven defect in changed or new
+tests already inside a blocked worker's claims. The classifier and Worktree
+freeze exact stopped candidate eligibility and recheck it before normal fresh
+recovery. Preserve the original acceptance-first order, pending repairs and all
+failed evidence. Frozen harnesses, specifications, configuration, instructions
+and shared fixtures remain excluded. Integration-baseline test revisions retain
+their separate guarded preparation and sealing route.
+
+After a sealed TEST revision, use ordinary future replanning for a fresh
+replacement graph. Preserve started and superseded tasks, historical candidates
+and evidence; retain exact original checks under fresh task and criterion IDs.
+Ordinary replacements may leave `Diagnosis` and `Regression oracle` as `none`;
+the counted TEST repair and pending parent obligations remain with their
+continuation owner. Reacquire preparation/TDD observations and fresh acceptance,
+rerun invalidated gates, and keep the initial TDD seal immutable. Post-evaluation
+corrective tasks still require the exact diagnosis and original oracle.
+
 ## Main Boundaries
 
 - Implement production code except minimal test-only fixtures.

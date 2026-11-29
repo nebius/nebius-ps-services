@@ -182,6 +182,11 @@ def bind_ha(owner: Any) -> tuple[Any, Any, Any]:
                     "heartbeat-initial-artifact": admission.intent["artifact"],
                 }
             )
+            from datetime import datetime, timezone
+
+            from .. import __version__
+            from .rolling_upgrade import release_record, release_record_key
+
             for member in members:
                 receipt = owner.context["installed"][member.instance_name]
                 proof = {
@@ -196,6 +201,12 @@ def bind_ha(owner: Any) -> tuple[Any, Any, Any]:
                     raise RuntimeError("Repair lifecycle lacks its independent reset proof")
                 resources["repair-reset:" + member.instance_name] = json.dumps(
                     proof, sort_keys=True, separators=(",", ":")
+                )
+                resources[release_record_key(member.node_id)] = release_record(
+                    version=__version__,
+                    wheel_sha256=admission.intent["artifact"],
+                    verified_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                    operation_id=operation,
                 )
             previous = VMHALifecycleState(
                 status=VMHALifecycleStatus.ACTIVATING,

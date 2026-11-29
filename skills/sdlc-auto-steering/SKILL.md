@@ -230,9 +230,12 @@ checks that omit it. Reissue after planning and validation sidecars are complete
   its v3-managed selected-project `AGENTS.md` tail.
 - Keep run state, plans, evidence, steering, screenshots, and transcripts under
   `<agent-home>/sdlc-runs/<project-id>/<run-id>/`.
-- When an active run exists, reload `current-state.json` and the latest
-  checkpoint before changing phase or writing evidence.
-- Keep one delivery candidate active; eligible tasks may span features inside its frozen slice.
+- When an active run exists, select the exact execution through the phase owner and reload its latest
+  checkpoint before changing phase or writing evidence; never swap global selection.
+- Keep eligible independent delivery candidates progressing by execution ID
+  within shared run limits and current claim checks. Preserve each slice's frozen
+  dependencies, phase barriers and serial waves; tasks may span features within
+  their frozen slice. Keep aggregate publication under its single writer.
 - Classify every failure before retrying or routing backward.
 - Treat hooks as invariant guardrails only; do not make hooks orchestrate the
   workflow.

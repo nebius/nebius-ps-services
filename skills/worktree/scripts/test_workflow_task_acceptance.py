@@ -1,5 +1,7 @@
 """Real-Git acceptance and adversarial policy/evidence regressions."""
 import copy
+import json
+from contextlib import contextmanager
 from pathlib import Path
 import tempfile
 import unittest
@@ -20,7 +22,52 @@ def criterion(name="content", disposition="check", code="from pathlib import Pat
                 "argv": ["{python}", "-I", "-c", code], "execution_policy": {"observation_interval_seconds": 30, "deadline": None}, "environment_keys": []}}}
 
 
+class PolicyExampleTests(unittest.TestCase):
+    def example(self):
+        reference = Path(__file__).resolve().parents[1] / "references/task-acceptance.md"
+        text = reference.read_text()
+        return json.loads(text.split("```json\n", 1)[1].split("\n```", 1)[0])
+
+    def load_example(self, policy):
+        with tempfile.TemporaryDirectory() as temporary:
+            run = Path(temporary).resolve()
+            plan = run / "example.plan.md"
+            write(run / "run.json", {"owner": "agentic-sdlc"})
+            write(acceptance.policy_path(plan), policy)
+            return acceptance.load_policy(run, plan, ["TASK-001"])
+
+    def test_documented_policy_loads(self):
+        policy = self.example()
+        self.assertEqual(self.load_example(policy), policy)
+
+    def test_nested_purpose_is_rejected(self):
+        policy = self.example()
+        policy["tasks"]["TASK-001"]["criteria"][0]["check"]["definition"]["purpose"] = "implementation"
+        with self.assertRaises(WorkflowError) as raised:
+            self.load_example(policy)
+        self.assertEqual(raised.exception.code, "VALIDATION_PLAN_INVALID")
+
+
 class TaskAcceptanceTests(unittest.TestCase):
+    def test_nested_command_uses_frozen_repository_relative_path(self):
+        fixture, _ = self.fixture()
+        scope = fixture.project / "apps/example"
+        scope.mkdir(parents=True)
+        (scope / "validate.py").write_text(
+            "from pathlib import Path\nassert Path('README.md').read_text() == 'fixture\\n'\n")
+        row = criterion()
+        row["check"]["definition"]["argv"] = ["{python}", "-I", "apps/example/validate.py"]
+        from test_workflow_contracts import git
+        container_row = criterion("nested-container")
+        container_row["check"] = {"kind": "container"}
+        with mock.patch.object(container, "run", return_value={"outcome": "passed"}) as run_container:
+            observed = acceptance._checks([row, container_row], scope,
+                                          git(fixture.project, "rev-parse", "HEAD^{tree}"),
+                                          "nested-command-regression")
+        self.assertEqual(run_container.call_args.args[1], scope)
+        self.assertEqual(observed[0]["observation"]["outcome"], "passed")
+        self.assertEqual(observed[1]["observation"]["outcome"], "passed")
+
     def test_implement_does_not_require_container_skill_identity(self):
         import workflow_impact as impact
         missing = Path(impact.__file__).resolve().parents[2] / "test-software-in-container/SKILL.md"
@@ -84,7 +131,7 @@ class TaskAcceptanceTests(unittest.TestCase):
     def test_text_success_and_changed_source_cannot_finish(self):
         fixture, _ = self.fixture()
         assignment, path, session = self.start(fixture)
-        tree = acceptance.snapshot_tree(Path(assignment["worktree"]))
+        tree = acceptance.snapshot_tree(Path(assignment["worktree"]), assignment["base_head"])
         with self.assertRaises((WorkflowError, OSError)):
             acceptance.verify_task(assignment, 1, tree)
         acceptance.produce(path, session)
@@ -138,6 +185,48 @@ class TaskAcceptanceTests(unittest.TestCase):
         with mock.patch.object(acceptance, "_checks") as checks, self.assertRaises(WorkflowError):
             acceptance.produce(path, session)
         checks.assert_not_called()
+
+    def test_publication_wait_keeps_one_trial_and_rechecks_candidate(self):
+        for drift in (False, True):
+            with self.subTest(drift=drift):
+                fixture, _ = self.fixture()
+                assignment, path, session = self.start(fixture)
+                original_lock = acceptance.lock
+                acquisitions = []
+
+                @contextmanager
+                def contended_lock(root):
+                    acquisitions.append(root)
+                    if len(acquisitions) in (2, 3):
+                        raise WorkflowError("WORKFLOW_BUSY", "another transition is active")
+                    with original_lock(root):
+                        if drift and len(acquisitions) == 4:
+                            (Path(assignment["worktree"]) / "a.txt").write_text("changed while waiting\n")
+                        yield
+
+                with mock.patch.object(acceptance, "lock", contended_lock), mock.patch.object(
+                        acceptance, "_checks", wraps=acceptance._checks) as checks:
+                    output = acceptance.produce(path, session)
+                self.assertEqual(output["outcome"], "failed" if drift else "passed")
+                self.assertEqual(len(acquisitions), 4)
+                checks.assert_called_once()
+                operations = list((fixture.run_dir / "task-acceptance/operations").glob("*.json"))
+                self.assertEqual(len(operations), 1)
+                self.assertEqual(read(operations[0])["status"], "verified")
+
+    def test_publication_body_busy_is_not_retried(self):
+        fixture, _ = self.fixture()
+        _, path, session = self.start(fixture)
+        with mock.patch.object(acceptance, "_publish", side_effect=WorkflowError(
+                "WORKFLOW_BUSY", "publication body rejected")) as publish, mock.patch.object(
+                acceptance, "_checks", wraps=acceptance._checks) as checks:
+            with self.assertRaisesRegex(WorkflowError, "publication body rejected"):
+                acceptance.produce(path, session)
+        publish.assert_called_once()
+        checks.assert_called_once()
+        operations = list((fixture.run_dir / "task-acceptance/operations").glob("*.json"))
+        self.assertEqual(len(operations), 1)
+        self.assertEqual(read(operations[0])["status"], "interrupted")
 
     def test_prelaunch_reservation_failure_is_quiescent_and_cannot_rerun(self):
         fixture, _ = self.fixture()
@@ -390,13 +479,80 @@ class TaskAcceptanceTests(unittest.TestCase):
         (root / ".gitattributes").write_text("hidden.txt export-ignore\n")
         (root / "executable").write_text("test\n")
         (root / "executable").chmod(0o755)
-        tree = acceptance.snapshot_tree(root)
+        tree = acceptance.snapshot_tree(root, git(root, "rev-parse", "HEAD"))
         self.assertEqual(git(root, "write-tree"), before)
         with tempfile.TemporaryDirectory() as temporary:
             target = Path(temporary)
             container._source(root, tree, target)
             self.assertEqual((target / "hidden.txt").read_text(), "must be tested\n")
             self.assertTrue((target / "executable").stat().st_mode & 0o100)
+
+    def test_snapshot_screens_new_source_without_rejecting_baseline_security_fixtures(self):
+        fixture, _ = self.fixture()
+        from test_workflow_contracts import git
+        root = fixture.project
+        # A committed scanner regression is source code, not leaked evidence.
+        fixture_source = 'assert contains_sensitive("token=' + 'x' * 24 + '")\n'
+        (root / "security_fixture.py").write_text(fixture_source)
+        git(root, "add", "-A")
+        git(root, "commit", "-m", "Add synthetic scanner regression")
+        before = git(root, "write-tree")
+        (root / "safe.txt").write_text("candidate behavior\n")
+        tree = acceptance.snapshot_tree(root, git(root, "rev-parse", "HEAD"))
+        self.assertEqual(git(root, "write-tree"), before)
+        self.assertEqual(git(root, "show", tree + ":security_fixture.py"), fixture_source.strip())
+        self.assertEqual(git(root, "show", tree + ":safe.txt"), "candidate behavior")
+
+    def test_snapshot_rejects_sensitive_new_staged_and_unstaged_source(self):
+        from test_workflow_contracts import git
+        for disposition in ("untracked", "staged", "unstaged"):
+            with self.subTest(disposition=disposition):
+                fixture, _ = self.fixture()
+                root = fixture.project
+                path = root / "candidate.txt"
+                if disposition == "unstaged":
+                    path.write_text("safe baseline\n")
+                    git(root, "add", "-A")
+                    git(root, "commit", "-m", "Add baseline")
+                path.write_text("token=" + "x" * 24 + "\n")
+                if disposition == "staged":
+                    git(root, "add", "-A")
+                before = git(root, "write-tree")
+                with self.assertRaisesRegex(WorkflowError, "sensitive material"):
+                    acceptance.snapshot_tree(root, git(root, "rev-parse", "HEAD"))
+                self.assertEqual(git(root, "write-tree"), before)
+
+    def test_snapshot_cannot_trust_an_unadmitted_worker_commit(self):
+        fixture, _ = self.fixture()
+        from test_workflow_contracts import git
+        root = fixture.project
+        admitted = git(root, "rev-parse", "HEAD")
+        (root / "new.txt").write_text("token=" + "x" * 24 + "\n")
+        git(root, "add", "-A")
+        git(root, "commit", "-m", "Unadmitted synthetic source")
+        before = git(root, "write-tree")
+        with self.assertRaisesRegex(WorkflowError, "admitted assignment base"):
+            acceptance.snapshot_tree(root, admitted)
+        self.assertEqual(git(root, "write-tree"), before)
+
+    def test_snapshot_rejects_hidden_index_changes_without_changing_real_index(self):
+        from test_workflow_contracts import git
+        for flag in ("--assume-unchanged", "--skip-worktree"):
+            with self.subTest(flag=flag):
+                fixture, _ = self.fixture()
+                root = fixture.project
+                (root / "hidden.txt").write_text("safe baseline\n")
+                git(root, "add", "-A")
+                git(root, "commit", "-m", "Add synthetic baseline")
+                git(root, "update-index", flag, "hidden.txt")
+                (root / "hidden.txt").write_text("token=" + "x" * 24 + "\n")
+                index = Path(git(root, "rev-parse", "--git-path", "index"))
+                if not index.is_absolute():
+                    index = root / index
+                before = index.read_bytes()
+                with self.assertRaisesRegex(WorkflowError, "index flags"):
+                    acceptance.snapshot_tree(root, git(root, "rev-parse", "HEAD"))
+                self.assertEqual(index.read_bytes(), before)
 
     def test_container_launch_uses_declared_host_owner_and_preserves_failed_tests(self):
         import json

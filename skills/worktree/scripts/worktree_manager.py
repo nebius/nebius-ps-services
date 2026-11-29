@@ -1109,7 +1109,7 @@ def inspect_worktree(
         raise WorktreeError(
             "managed worktree must be completely clean: " + ", ".join(dirty)
         )
-    source_head = _git(primary, "rev-parse", "--verify", manifest.source_ref)
+    source_head = _git(primary, "rev-parse", "--verify", _delivery_source(primary, manifest)["ref"])
     source_contains_integration = False
     if manifest.status == "integrated":
         assert manifest.integration_source_head is not None
@@ -1135,7 +1135,7 @@ def inspect_worktree(
                 "merge-base",
                 "--is-ancestor",
                 manifest.integration_head,
-                manifest.source_ref,
+                _delivery_source(primary, manifest)["ref"],
             ],
             cwd=primary,
             allowed=(0, 1),
@@ -1154,8 +1154,8 @@ def inspect_worktree(
         "task_slug": manifest.task_slug,
         "dirty_paths": dirty,
         "branch_changed_paths": committed,
-        "source_branch": manifest.source_branch,
-        "source_ref": manifest.source_ref,
+        "source_branch": _delivery_source(primary, manifest)["branch"],
+        "source_ref": _delivery_source(primary, manifest)["ref"],
         "source_head": source_head,
         "source_contains_integration": source_contains_integration,
         "source_base": manifest.base,
@@ -1173,6 +1173,11 @@ def inspect_managed_anchor(*, cwd: Path) -> dict[str, Any]:
     _reject_obsolete_lanes(primary, _git(current_root, "branch", "--show-current"))
     if current_root == primary:
         return {"action": "anchor-inspect", "status": "unmanaged"}
+    destination = _delivery_checkout(primary, current_root)
+    if destination is not None:
+        if destination["status"] != "released":
+            raise WorktreeError("delivery checkout remains owned by its coordinator")
+        return {"action": "anchor-inspect", "status": "unmanaged", "delivery": destination}
     record = _find_record(primary, current_root, name=None, current_cwd=cwd)
     managed = _managed_from_record(primary, record)
     manifest = load_manifest(primary, managed.name)
@@ -1229,6 +1234,9 @@ def publication_guard(*, cwd: Path, action: str) -> dict[str, Any]:
     if record is None:
         raise WorktreeError("current linked worktree is not registered")
 
+    destination = _delivery_checkout(primary, current_root)
+    if destination is not None and destination["status"] != "released":
+        raise WorktreeError("delivery checkout remains owned; finish automatic delivery first")
     branch = record.branch
     if branch is not None:
         metadata = {
@@ -1277,7 +1285,7 @@ def publication_guard(*, cwd: Path, action: str) -> dict[str, Any]:
                 )
         for reservation in active_reservations(primary):
             claims = (
-                (str(primary), str(reservation["source_branch"]), "integration source reservation"),
+                (str(_delivery_source(primary, load_manifest(primary, str(reservation["name"])))["checkout"]), str(reservation["source_branch"]), "integration source reservation"),
                 (
                     str(reservation["worktree"]),
                     str(reservation["branch"]),
@@ -1344,7 +1352,7 @@ def publication_guard(*, cwd: Path, action: str) -> dict[str, Any]:
         parent = checked_worktree_parent(primary)
     except (InteropError, StateError) as error:
         raise WorktreeError(str(error)) from error
-    if parent in current_path.parents:
+    if parent in current_path.parents and destination is None:
         raise WorktreeError(
             "an unclaimed checkout exists inside the managed worktree namespace; "
             "publication is unsafe"
@@ -1864,19 +1872,37 @@ def _integration_path(primary: Path, name: str) -> Path:
 
 
 
+def _delivery_source(primary: Path, manifest: Manifest) -> dict:
+    from workflow_delivery_target import source
+    try:
+        return source(primary, manifest)
+    except RuntimeError as error:
+        raise WorktreeError(str(error)) from error
+
+
+def _delivery_checkout(primary: Path, current: Path) -> dict | None:
+    from workflow_delivery_target import checkout
+    try:
+        return checkout(primary, current)
+    except RuntimeError as error:
+        raise WorktreeError(str(error)) from error
+
+
 def _source_snapshot(primary: Path, manifest: Manifest) -> str:
     head = _source_identity_snapshot(primary, manifest)
-    if status_paths(primary):
+    if status_paths(Path(_delivery_source(primary, manifest)["checkout"])):
         raise WorktreeError("the primary source worktree must be completely clean")
     return head
 
 
 def _source_identity_snapshot(primary: Path, manifest: Manifest) -> str:
-    operation = _operation_in_progress(primary)
+    selected = _delivery_source(primary, manifest)
+    checkout = Path(selected["checkout"])
+    operation = _operation_in_progress(checkout)
     if operation:
         raise WorktreeError(f"primary source operation is in progress: {operation}")
-    branch = _git(primary, "symbolic-ref", "-q", "--short", "HEAD", allowed=(0, 1))
-    if branch != manifest.source_branch:
+    branch = _git(checkout, "symbolic-ref", "-q", "--short", "HEAD", allowed=(0, 1))
+    if branch != selected["branch"]:
         raise WorktreeError(
             "the primary checkout is no longer on the recorded source branch"
         )
@@ -1884,11 +1910,11 @@ def _source_identity_snapshot(primary: Path, manifest: Manifest) -> str:
         raise WorktreeError(
             "integration requires the recorded non-default source branch"
         )
-    head = _git(primary, "rev-parse", "HEAD")
-    ref_head = _git(primary, "rev-parse", "--verify", manifest.source_ref)
+    head = _git(checkout, "rev-parse", "HEAD")
+    ref_head = _git(primary, "rev-parse", "--verify", selected["ref"])
     if head != ref_head:
         raise WorktreeError("the checked-out source branch and source ref disagree")
-    if not _is_ancestor(primary, manifest.base, head):
+    if not _is_ancestor(primary, selected["base"], head):
         raise WorktreeError(
             "the source branch no longer descends from the recorded creation base"
         )
@@ -1950,7 +1976,7 @@ def integration_preflight(
     record = _find_record(primary, primary, name=name, current_cwd=cwd)
     managed = _managed_from_record(primary, record)
     source_head = _source_identity_snapshot(primary, manifest)
-    source_dirty = status_paths(primary)
+    source_dirty = status_paths(Path(_delivery_source(primary, manifest)["checkout"]))
     child_dirty = status_paths(managed.path)
     child_operation = _operation_in_progress(managed.path)
     reservation = load_reservation(primary, name)
@@ -1982,7 +2008,7 @@ def integration_preflight(
     other_source_attempts = [
         item
         for item in active_reservations(primary)
-        if item["name"] != name and item["source_ref"] == manifest.source_ref
+        if item["name"] != name and item["source_ref"] == _delivery_source(primary, manifest)["ref"]
     ]
     if other_source_attempts:
         blockers.append(
@@ -1991,7 +2017,7 @@ def integration_preflight(
     other_source_preparations = [
         item
         for item in active_preparations(primary)
-        if item["name"] != name and item["source_ref"] == manifest.source_ref
+        if item["name"] != name and item["source_ref"] == _delivery_source(primary, manifest)["ref"]
     ]
     if other_source_preparations:
         blockers.append(
@@ -2039,8 +2065,8 @@ def integration_preflight(
         expected_identity = {
             "branch": managed.branch,
             "worktree": str(managed.path),
-            "source_branch": manifest.source_branch,
-            "source_ref": manifest.source_ref,
+            "source_branch": _delivery_source(primary, manifest)["branch"],
+            "source_ref": _delivery_source(primary, manifest)["ref"],
         }
         if any(
             preparation.get(key) != value for key, value in expected_identity.items()
@@ -2135,8 +2161,8 @@ def integration_preflight(
         "mode": mode,
         "name": name,
         "primary": str(primary),
-        "source_branch": manifest.source_branch,
-        "source_ref": manifest.source_ref,
+        "source_branch": _delivery_source(primary, manifest)["branch"],
+        "source_ref": _delivery_source(primary, manifest)["ref"],
         "source_head": source_head,
         "source_dirty_paths": source_dirty,
         "child_branch": managed.branch,
@@ -2637,7 +2663,7 @@ def _verify_recorded_integration(primary: Path, manifest: Manifest, *, automatic
         "state": "ready", "source_head": manifest.integration_source_head,
         "child_head": manifest.integration_child_head, "integration_head": manifest.integration_head,
         "branch": manifest.branch, "worktree": manifest.worktree,
-        "source_branch": manifest.source_branch, "source_ref": manifest.source_ref,
+        "source_branch": _delivery_source(primary, manifest)["branch"], "source_ref": _delivery_source(primary, manifest)["ref"],
     }.items()):
         raise WorktreeError("retained reservation differs from recorded integration proof")
     return source
@@ -2678,7 +2704,7 @@ def _integrate_worktree_unlocked(
             "action": "integrate",
             "status": "already-integrated",
             "name": name,
-            "source_branch": manifest.source_branch,
+            "source_branch": _delivery_source(primary, manifest)["branch"],
             "source_head": current_source,
             "integration_head": manifest.integration_head,
             "child_head": manifest.integration_child_head,
@@ -2745,8 +2771,8 @@ def _integrate_worktree_unlocked(
                 name=name,
                 branch=managed.branch,
                 worktree=managed.path,
-                source_branch=manifest.source_branch,
-                source_ref=manifest.source_ref,
+                source_branch=_delivery_source(primary, manifest)["branch"],
+                source_ref=_delivery_source(primary, manifest)["ref"],
                 source_head=source_head,
                 child_head=child_head,
                 integration_branch=_integration_branch(name),
@@ -2814,8 +2840,8 @@ def _integrate_worktree_unlocked(
                 name=name,
                 branch=managed.branch,
                 worktree=managed.path,
-                source_branch=manifest.source_branch,
-                source_ref=manifest.source_ref,
+                source_branch=_delivery_source(primary, manifest)["branch"],
+                source_ref=_delivery_source(primary, manifest)["ref"],
                 source_head=source_head,
                 child_head=child_head,
                 integration_branch=integration_branch,
@@ -2856,7 +2882,7 @@ def _integrate_worktree_unlocked(
             "action": "integrate",
             "status": "validation-required",
             "name": name,
-            "source_branch": manifest.source_branch,
+            "source_branch": _delivery_source(primary, manifest)["branch"],
             "source_head": reservation["source_head"],
             "child_head": reservation["child_head"],
             "candidate_head": candidate,
@@ -2877,8 +2903,8 @@ def _integrate_worktree_unlocked(
         raise WorktreeError("child moved after candidate validation")
     try:
         promotion = promote_ff_only(
-            primary,
-            expected_branch=manifest.source_branch,
+            Path(_delivery_source(primary, manifest)["checkout"]),
+            expected_branch=_delivery_source(primary, manifest)["branch"],
             expected_base=str(reservation["source_head"]),
             target=candidate,
         )
@@ -2908,7 +2934,7 @@ def _integrate_worktree_unlocked(
         "action": "integrate",
         "status": "integrated",
         "name": name,
-        "source_branch": manifest.source_branch,
+        "source_branch": _delivery_source(primary, integrated)["branch"],
         "source_head": promotion["head"],
         "child_head": reservation["child_head"],
         "merge_head": candidate,
@@ -3186,7 +3212,7 @@ def _remove_worktree_unlocked(
             or second_parent != manifest.integration_child_head
         ):
             raise WorktreeError("recorded local integration merge proof is invalid")
-        source_head = _git(primary, "rev-parse", "--verify", manifest.source_ref)
+        source_head = _git(primary, "rev-parse", "--verify", _delivery_source(primary, manifest)["ref"])
         if not _is_ancestor(primary, manifest.integration_head, source_head):
             raise WorktreeError(
                 "source history no longer contains the recorded local integration"
@@ -3371,6 +3397,7 @@ def _parser() -> argparse.ArgumentParser:
     subparsers.add_parser(
         "anchor-inspect", help="internal: inspect a managed outer checkout"
     )
+    subparsers.add_parser("delivery-checkout", help="internal: inspect automatic delivery ownership")
     publication_guard_parser = subparsers.add_parser(
         "publication-guard", help="internal: block direct managed-child publication"
     )
@@ -3496,6 +3523,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         elif arguments.action == "remove":
             result = remove_worktree(cwd=Path.cwd(), name=arguments.name)
+        elif arguments.action == "delivery-checkout":
+            primary, current = discover_repository(Path.cwd())
+            result = _delivery_checkout(primary, current) or {"status": "unclaimed"}
         elif arguments.action == "publication-guard":
             result = publication_guard(
                 cwd=Path.cwd(), action=arguments.publication_action

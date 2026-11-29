@@ -120,9 +120,9 @@ def _valid_spec_gaps(value: object) -> bool:
     return _spec_gap_rejection(value) is None
 
 
-def _impact(action: str, callback, *args):
+def _impact(action: str, callback, *args, **kwargs):
     try:
-        return callback(*args)
+        return callback(*args, **kwargs)
     except (ObjectiveImpactError, WorkflowError) as exc:
         raise ExecutionError(exc.code, f"{action}: {exc.message}") from exc
 
@@ -141,10 +141,36 @@ def _verify_execution_objective_impact(
 
 
 def _assert_current_assignment(run_dir, execution_id, coordinator, assignment):
+    from workflow_unresolved_recovery import frozen, require_execution_open
+    if coordinator.get("status") == "deferred" or frozen(run_dir, execution_id):
+        raise ExecutionError("EXECUTION_DEFERRED", "deferred worker candidates are frozen for unresolved review")
+    require_execution_open(run_dir, execution_id)
     basis = _impact("assignment execution basis is stale", verify_objective_impact_execution,
                     run_dir, execution_id, coordinator["plan_digest"],
                     Path(coordinator["selected_project_root"]))
     _assert_assignment_basis(basis, assignment)
+
+
+def _factory_admission(run_dir, coordinator):
+    if coordinator.get("factory_epoch") is not None:
+        from workflow_factory import candidate_admission
+        selected = _impact("candidate canonical admission is unavailable", candidate_admission,
+                           run_dir, coordinator["execution_id"])
+        if selected != coordinator["factory_epoch"] or coordinator.get("factory_replan_from"):
+            raise ExecutionError("REPLAN_REQUIRED", "candidate requires a fresh locked plan after shared input changes")
+
+
+def _prerequisite_work(operation, *args, **kwargs):
+    """Use the repair owner's one admission contract at execution boundaries."""
+    scripts = Path(__file__).resolve().parents[2] / "sdlc-classify-failure" / "scripts"
+    if str(scripts) not in sys.path:
+        sys.path.insert(0, str(scripts))
+    from repair_control import RepairControlError
+    import repair_prerequisite_work
+    try:
+        return getattr(repair_prerequisite_work, operation)(*args, **kwargs)
+    except RepairControlError as error:
+        raise ExecutionError(error.code, str(error)) from error
 
 
 def _assert_assignment_basis(basis, assignment):
@@ -302,9 +328,13 @@ def write_json_atomic(path: Path, value: dict[str, Any]) -> None:
 
 @contextmanager
 def _execution_transition_lock(run_dir: Path, execution_id: str) -> Iterator[None]:
-    from workflow_state import lock, WorkflowError
+    from workflow_state import lock, try_lock, WorkflowError
     try:
-        with lock(run_dir.parent), lock(execution_dir(run_dir, execution_id)):
+        with lock(run_dir.parent), try_lock(execution_dir(run_dir, execution_id)):
+            from workflow_unresolved_recovery import frozen, require_execution_open
+            if frozen(run_dir, execution_id):
+                raise ExecutionError("EXECUTION_DEFERRED", "deferred candidate is frozen for unresolved review")
+            require_execution_open(run_dir, execution_id)
             yield
     except WorkflowError as error:
         raise ExecutionError(error.code, str(error)) from error
@@ -318,6 +348,9 @@ def _claim_worker_session(
     session_hash: str,
 ) -> None:
     directory = execution_dir(run_dir, execution_id) / "sessions"
+    from workflow_factory import active as factory_active
+    if factory_active(run_dir):
+        directory = run_dir / "factory/sessions"
     directory.mkdir(parents=True, exist_ok=True)
     directory.chmod(0o700)
     path = directory / f"{session_hash}.json"
@@ -630,10 +663,14 @@ def _owned_path(path: str, project_scope: str, run_dir: Path | None = None) -> b
         _path_in_project_scope(path, claim) for claim in row["claims"]))
 
 
-def _require_shared_slot(run_dir: Path, execution_id: str, wave_id: str, task_id: str) -> None:
+def _require_shared_slot(
+    run_dir: Path, execution_id: str, wave_id: str, task_id: str
+) -> set[tuple[str, str, str]]:
     if validate_run(run_dir)[0].get("shared_admission"):
         from workflow_projects import require_resource
         require_resource(run_dir, "workers", f"{execution_id}/{wave_id}/{task_id}")
+    from workflow_task_claims import require_writer
+    return require_writer(run_dir, execution_id, wave_id, task_id)
 
 
 def _verify_claim_paths(
@@ -780,16 +817,22 @@ def parse_locked_plan(text: str) -> list[TaskPlan]:
         raise ExecutionError("PLAN_INVALID", "locked plan has no TASK-* records")
     tasks: list[TaskPlan] = []
     seen: set[str] = set()
+    previous_number = (0, "")
     for position, match in enumerate(matches):
         task_id = match.group(1)
-        expected_task_id = f"TASK-{position + 1:03d}"
-        if task_id != expected_task_id:
-            raise ExecutionError(
-                "PLAN_INVALID",
-                f"task IDs must be contiguous; expected {expected_task_id}, got {task_id}",
-            )
+        number = task_id.removeprefix("TASK-")
+        if re.fullmatch(r"(?:00[1-9]|0[1-9][0-9]|[1-9][0-9]{2,})", number) is None:
+            raise ExecutionError("PLAN_INVALID", "task IDs must use positive canonical TASK-NNN numbers")
         if task_id in seen:
             raise ExecutionError("PLAN_INVALID", f"duplicate task ID: {task_id}")
+        # IDs identify history, not positions. Replanning may remove only
+        # resource-free future tasks; its owner enforces that independently.
+        numeric_order = (len(number), number)
+        if numeric_order <= previous_number:
+            raise ExecutionError(
+                "PLAN_INVALID", "task IDs must be in increasing numeric order",
+            )
+        previous_number = numeric_order
         seen.add(task_id)
         end = (
             matches[position + 1].start() if position + 1 < len(matches) else len(text)
@@ -837,6 +880,14 @@ def parse_locked_plan(text: str) -> list[TaskPlan]:
         for domain in domains:
             if domain.lower() == "unknown":
                 ownership_complete = False
+            elif domain.startswith("resource:"):
+                from workflow_resource_scopes import validate_domains
+                try:
+                    validate_domains(domains)
+                except WorkflowError as error:
+                    raise ExecutionError("PLAN_INVALID", str(error)) from error
+            elif domain.startswith("runtime:") and re.fullmatch(r"runtime:[a-z0-9][a-z0-9._:-]{0,127}", domain):
+                pass
             elif re.fullmatch(r"[a-z][a-z0-9-]*:[A-Za-z0-9._/-]+", domain) is None:
                 raise ExecutionError(
                     "PLAN_INVALID", f"{task_id} has malformed conflict domain"
@@ -984,8 +1035,9 @@ def build_dependency_waves(tasks: list[TaskPlan], *, prefix=(), wave_limit: int 
 
 
 def effective_capacity(run_dir: Path, requested: int) -> int:
-    from workflow_capacity import effective
-    return _impact("native capacity is unavailable", effective, run_dir, requested)
+    from workflow_capacity import effective, resource_capacity
+    native = _impact("native capacity is unavailable", effective, run_dir, requested)
+    return _impact("host resource admission is unavailable", resource_capacity, run_dir, native)
 
 
 def _wave_index(waves: list[list[TaskPlan]]) -> dict[str, str]:
@@ -1025,12 +1077,14 @@ def task_path(run_dir: Path, execution_id: str, wave_id: str, task_id: str) -> P
 
 
 def assignment_path(run_dir: Path, execution_id: str, wave_id: str, task_id: str) -> Path:
-    return (
+    original = (
         execution_dir(run_dir, execution_id)
         / "assignments"
         / _require_id(wave_id, WAVE_ID_RE, "wave ID")
         / f"{_require_id(task_id, TASK_ID_RE, 'task ID')}.json"
     )
+    from workflow_support_revision import current_assignment_path
+    return current_assignment_path(run_dir, execution_id, wave_id, task_id, original)
 
 
 def result_path(run_dir: Path, execution_id: str, wave_id: str, task_id: str) -> Path:
@@ -1154,7 +1208,7 @@ def prepare_specifications(run_dir: Path, project_root: Path, execution_id: str)
 
 
 def prepare_execution(
-    run_dir: Path, project_root: Path, execution_id: str, plan_path: Path, capacity: int,
+    run_dir: Path, project_root: Path, execution_id: str, plan_path: Path, capacity: int | None,
 ) -> dict[str, Any]:
     from workflow_state import lock
     with lock(run_dir.parent):
@@ -1166,12 +1220,20 @@ def _prepare_execution(
     project_root: Path,
     execution_id: str,
     plan_path: Path | None,
-    capacity: int,
+    capacity: int | None,
 ) -> dict[str, Any]:
+    from workflow_author_operations import guard_mutation
+    guard_mutation(run_dir, "admission", execution_id)
     bootstrap = plan_path is None
     from workflow_capacity import policy, reserve_integration
+    from workflow_preparation import require_complete as require_preparation_retired
     validation_plan_sha256 = None
     execution_id = _require_id(execution_id, EXECUTION_ID_RE, "execution ID")
+    require_preparation_retired(run_dir, execution_id)
+    from workflow_unresolved_recovery import frozen, require_execution_open
+    if frozen(run_dir, execution_id):
+        raise ExecutionError("EXECUTION_DEFERRED", "deferred execution cannot allocate another candidate")
+    require_execution_open(run_dir, execution_id)
     accepted_run, objective = check_dispatch(run_dir)
     if bootstrap and accepted_run["owner"] != "implement":
         raise ExecutionError("OWNERSHIP_INVALID", "specification bootstrap belongs to Implement")
@@ -1203,8 +1265,6 @@ def _prepare_execution(
             "WORKTREE_CONFLICT",
             "private run directory must be outside Git worktrees and metadata",
         )
-    limits = policy(run_dir, worker_limit=capacity, initialize=True)
-    capacity = limits["worker_limit"]
     tasks: list[TaskPlan] = []
     waves: list[list[TaskPlan]] = []
     plan_digest = None
@@ -1223,8 +1283,6 @@ def _prepare_execution(
             raise ExecutionError(
                 "PLAN_INVALID", f"locked-plan marker is missing: {lock_path}"
             )
-        if capacity < 1:
-            raise ExecutionError("PLAN_INVALID", "capacity must be positive")
         plan_bytes = plan_path.read_bytes()
         plan_digest = sha256_bytes(plan_bytes)
         plan_text = plan_bytes.decode("utf-8")
@@ -1236,11 +1294,19 @@ def _prepare_execution(
                 "PLAN_INVALID", "locked plan heading does not match the feature ID"
             )
         tasks = parse_locked_plan(plan_text)
+        from workflow_resource_scopes import verify as verify_resource_scopes
+        verify_resource_scopes(run_dir, execution_id, plan_path, tasks)
         from workflow_program import slice_basis
-        slice_basis(run_dir, selected_project_root, execution_id, tasks)
-        _verify_claim_paths(project_root, project_scope, tasks, run_dir)
+        program_basis = slice_basis(run_dir, selected_project_root, execution_id, tasks)
         from workflow_validation import validate_plan, plan_path as validation_path
-        validation_plan_sha256 = canonical_digest(validate_plan(read_json(validation_path(plan_path)), [task.task_id for task in tasks]))
+        validation_plan = validate_plan(read_json(validation_path(plan_path)), [task.task_id for task in tasks])
+        if program_basis is not None:
+            from workflow_delivery_admission import validate_source_coverage
+            validate_source_coverage(validation_plan, program_basis["slice"])
+        validation_plan_sha256 = canonical_digest(validation_plan)
+        limits = policy(run_dir, worker_limit=capacity, initialize=True)
+        capacity = limits["worker_limit"]
+        _verify_claim_paths(project_root, project_scope, tasks, run_dir)
         from workflow_task_acceptance import load_policy
         load_policy(run_dir, plan_path, [task.task_id for task in tasks])
         waves = build_dependency_waves(tasks, wave_limit=limits["wave_task_limit"])
@@ -1250,6 +1316,9 @@ def _prepare_execution(
             run_dir,
             selected_project_root,
         )
+    else:
+        limits = policy(run_dir, worker_limit=capacity, initialize=True)
+        capacity = limits["worker_limit"]
     _require_steering(run_dir, execution_id, plan_path)
     if accepted_run["owner"] == "implement":
         from workflow_spec_bootstrap import verify_source_specs
@@ -1322,9 +1391,6 @@ def _prepare_execution(
     if base_path.exists():
         if read_json(base_path) != base_identity:
             raise ExecutionError("SOURCE_DRIFT", "prepared source identity changed")
-    else:
-        from workflow_state import write
-        write(base_path, base_identity, exclusive=True)
     state_path = coordinator_path(run_dir, execution_id)
     recovering = state_path.exists()
     if state_path.exists():
@@ -1391,7 +1457,13 @@ def _prepare_execution(
         integration_worktree = (
             run_dir / "worktrees" / execution_id / "integration"
         ).resolve()
-        _impact("integration budget is exhausted", reserve_integration, run_dir, project_root, execution_id)
+        _impact("integration budget is exhausted", reserve_integration, run_dir, project_root, execution_id, tasks)
+        # Capacity denial is not admission and must not freeze a candidate base.
+        if not base_path.exists():
+            from workflow_state import write
+            write(base_path, base_identity, exclusive=True)
+        from workflow_factory import active as factory_active, bind as bind_epoch
+        epoch_binding = bind_epoch(run_dir, execution_id) if factory_active(run_dir) else None
         if integration_worktree.exists():
             raise ExecutionError(
                 "WORKTREE_COLLISION", "integration path already exists"
@@ -1437,6 +1509,8 @@ def _prepare_execution(
             "created_at": utc_now(),
             "updated_at": utc_now(),
         }
+        if epoch_binding is not None:
+            coordinator["factory_epoch"] = epoch_binding
         if bootstrap:
             coordinator["bootstrap_objective_sha256"] = objective["revisions"][-1]["sha256"]
         else:
@@ -1672,8 +1746,11 @@ def _replan_future_locked(
     require_quiescent(run_dir, execution_id)
     _require_steering(run_dir, execution_id, plan_path)
     coordinator = _load_coordinator(run_dir, execution_id)
+    if coordinator.get("factory_epoch") is not None:
+        from workflow_composition import require_candidate_mutable
+        require_candidate_mutable(run_dir, execution_id)
     from workflow_capacity import policy
-    limits = policy(run_dir, worker_limit=capacity)
+    limits = policy(run_dir, worker_limit=capacity, execution_id=execution_id)
     capacity = limits["worker_limit"]
     selected_project_root = Path(str(coordinator["selected_project_root"]))
     _impact(
@@ -1681,8 +1758,9 @@ def _replan_future_locked(
         verify_current_objective_impact,
         run_dir,
         selected_project_root,
+        execution_id=execution_id,
     )
-    if coordinator.get("status") in {"sealed", "promoted", "done", "design_revision_pending", "test_revision_pending"}:
+    if coordinator.get("status") in {"sealed", "promoted", "done", "deferred", "design_revision_pending", "test_revision_pending", "validation_revision_pending", "source_revision_pending"}:
         raise ExecutionError(
             "EXECUTION_STATE_INVALID", "sealed execution cannot replan"
         )
@@ -1702,6 +1780,22 @@ def _replan_future_locked(
         raise ExecutionError("PLAN_INVALID", "capacity must be positive")
     raw = plan_path.read_bytes()
     digest = sha256_bytes(raw)
+    text = raw.decode("utf-8")
+    tasks = parse_locked_plan(text)
+    from workflow_resource_scopes import verify as verify_resource_scopes
+    verify_resource_scopes(
+        run_dir, execution_id, plan_path, tasks,
+        previous_plan=Path(coordinator["plan_path"]) if digest != coordinator.get("plan_digest") else None,
+    )
+    from workflow_validation import validate_plan, plan_path as validation_path, review_plan_revision
+    replacement_validation = validate_plan(read_json(validation_path(plan_path)), [task.task_id for task in tasks])
+    from workflow_completed_test_revision import review_replan as review_completed_test_replan
+    review_completed_test_replan(run_dir, execution_id, coordinator, plan_path, replacement_validation)
+    from workflow_program import slice_basis
+    program_basis = slice_basis(run_dir, selected_project_root, execution_id, tasks)
+    if program_basis is not None:
+        from workflow_delivery_admission import validate_source_coverage
+        validate_source_coverage(replacement_validation, program_basis["slice"])
     if digest == coordinator.get("plan_digest"):
         _impact(
             "objective impact settlement failed",
@@ -1713,15 +1807,13 @@ def _replan_future_locked(
             False,
         )
         return coordinator
-    text = raw.decode("utf-8")
     if re.search(rf"(?m)^# {re.escape(execution_id)} Plan v[0-9]+\s*$", text) is None:
         raise ExecutionError("PLAN_INVALID", "replacement plan heading is invalid")
-    tasks = parse_locked_plan(text)
     from workflow_task_acceptance import load_policy, validate_replan
     replacement_policy = load_policy(run_dir, plan_path, [task.task_id for task in tasks])
     validate_replan(run_dir, execution_id, replacement_policy)
-    from workflow_program import slice_basis
-    slice_basis(run_dir, selected_project_root, execution_id, tasks)
+    from workflow_candidate_preservation import verify_plan as verify_candidate_preservation
+    verify_candidate_preservation(run_dir, execution_id, plan_path, tasks)
     _verify_claim_paths(
         Path(str(coordinator["project_root"])), str(coordinator["project_scope"]), tasks, run_dir
     )
@@ -1760,8 +1852,9 @@ def _replan_future_locked(
                 prefix=prefix, wave_limit=limits["wave_task_limit"],
             )
     new_waves = build_dependency_waves(tasks, wave_limit=limits["wave_task_limit"], prefix=scheduling_prefix)
-    from workflow_validation import validate_plan, plan_path as validation_path, review_plan_revision
-    replacement_validation = validate_plan(read_json(validation_path(plan_path)), list(_wave_index(new_waves)))
+    from workflow_current_revalidation import review_plan as review_current_contract_plan
+    current_contract_plan = review_current_contract_plan(
+        run_dir, execution_id, coordinator, plan_path, replacement_validation, replacement_policy)
     revision = _impact("validation plan revision is not admitted", review_plan_revision,
                        run_dir, execution_id, coordinator, plan_path, replacement_validation, unresolved)
     if len(new_waves) < preserved:
@@ -1936,8 +2029,14 @@ def _replan_future_locked(
         updated["plan_path"] = str(plan_path)
         updated["plan_digest"] = digest
         updated["validation_plan_sha256"] = canonical_digest(replacement_validation)
+        if current_contract_plan is not None:
+            updated["current_contract_plan"] = current_contract_plan
         if revision is not None:
             updated["validation_revisions"] = [*coordinator.get("validation_revisions", []), revision]
+        if updated.get("factory_replan_from"):
+            if digest == updated["factory_replan_from"]:
+                raise ExecutionError("REPLAN_REQUIRED", "canonical input changes require a new locked plan")
+            updated.pop("factory_replan_from")
         updated["capacity"] = capacity
         updated["wave_ids"] = new_wave_ids
         updated["task_waves"] = _wave_index(new_waves)
@@ -2139,6 +2238,8 @@ def _validate_assignment_record(assignment: dict[str, Any]) -> None:
         raise ExecutionError("BASIS_INVALID", "assignment UAT policy differs from its frozen basis")
     from workflow_task_acceptance import assignment_policy
     assignment_policy(assignment)
+    from workflow_candidate_preservation import assignment_binding
+    assignment_binding(assignment)
     helper = Path(str(assignment.get("execution_helper") or ""))
     bound_run_dir = Path(str(assignment.get("run_dir") or ""))
     dependencies = assignment.get("dependencies")
@@ -2437,6 +2538,9 @@ def _validate_assignment_handoff(
     expected_path = incoming_handoff_path(
         run_dir, execution_id, str(assignment["wave_id"]), task.task_id
     ).resolve()
+    if path.parent.parent == execution_dir(run_dir, execution_id) / "baseline-revisions":
+        from workflow_baseline_revision import handoff_path
+        expected_path = handoff_path(run_dir, assignment).resolve()
     if not path.is_absolute() or path.resolve() != expected_path:
         raise ExecutionError(
             "EXECUTION_STATE_INVALID", "incoming handoff path is invalid"
@@ -2460,14 +2564,92 @@ def _validate_assignment_handoff(
     return handoff
 
 
+class _ResourceDeferral(list):
+    """Internal empty result: no authoritative state was changed or admitted."""
+
+
+def _defer_fresh_allocation(run_dir, execution_id, wave_id, coordinator, *, refill=False):
+    """Reject resource-only waits cheaply; never grant or replay an allocation.
+
+    The CLI has authenticated its coordinator and the outer transition lock is
+    held. Any uncertain local allocation or interrupted shared reservation falls
+    through to the existing full owner path. A denial does not verify the basis.
+    """
+    allowed = {"tdd_sealed", "waves_running", "integrated", "repair_required"}
+    if (coordinator.get("execution_id") != execution_id
+            or coordinator.get("status") not in allowed
+            or coordinator.get("active_wave") not in {None, wave_id}
+            or wave_id not in coordinator.get("wave_ids", [])):
+        return False
+    wave = read_json(wave_path(run_dir, execution_id, wave_id))
+    if (wave.get("schema") != WAVE_SCHEMA or wave.get("execution_id") != execution_id
+            or wave.get("wave_id") != wave_id
+            or wave.get("status") not in ({"running"} if refill else {"planned"})
+            or wave.get("active_task_ids") != [] or not wave.get("ready_task_ids")):
+        return False
+    groups = []
+    for field in ("task_ids", "ready_task_ids", "active_task_ids", "admitted_task_ids"):
+        values = wave.get(field)
+        if (not isinstance(values, list)
+                or any(not isinstance(value, str) or not TASK_ID_RE.fullmatch(value) for value in values)
+                or len(values) != len(set(values))):
+            return False
+        groups.append(set(values))
+    if (set.union(*groups[1:]) != groups[0]
+            or any(left & right for index, left in enumerate(groups[1:]) for right in groups[index + 2:])):
+        return False
+    for task_id in wave["ready_task_ids"]:
+        task = read_json(task_path(run_dir, execution_id, wave_id, task_id))
+        worker = run_dir / "worktrees" / execution_id / "waves" / wave_id / task_id
+        assignment = assignment_path(run_dir, execution_id, wave_id, task_id)
+        if (task.get("schema") != TASK_SCHEMA or task.get("status") != "planned"
+                or task.get("assignment_digest") is not None or task.get("attempt") != 0
+                or task.get("worker_session_hash") is not None
+                or task.get("worker_session_hash_history") != []
+                or assignment.exists() or assignment.is_symlink()
+                or worker.exists() or worker.is_symlink()):
+            return False
+    run, _ = _impact("execution dispatch is fenced", check_dispatch, run_dir, allow_complete=True)
+    # These small wave records only establish that no reservation needs replay;
+    # they do not validate a peer's claims or certify dispatch readiness.
+    active = set()
+    for path in (run_dir / "execution").glob("*/waves/*.json"):
+        peer = read_json(path)
+        ids = peer.get("active_task_ids")
+        if (peer.get("schema") != WAVE_SCHEMA or peer.get("execution_id") != path.parents[1].name
+                or peer.get("wave_id") != path.stem or peer.get("status") == "preparing"
+                or not isinstance(ids, list)
+                or any(not isinstance(task, str) or not TASK_ID_RE.fullmatch(task) for task in ids)
+                or len(ids) != len(set(ids))):
+            return False
+        active.update(f"{path.parents[1].name}/{path.stem}/{task}" for task in ids)
+    if run.get("shared_admission"):
+        from workflow_projects import _capacity
+        row = _capacity(run_dir.parent.parent.parent)[1]["runs"].get(str(run_dir))
+        if row is None or not row["admitted"]:
+            return False
+        reserved = {key for key in row["workers"] if not key.startswith("diagnostic/")}
+        if reserved != active:
+            return False  # Includes admitted-but-not-released and orphan reservations.
+    from workflow_capacity import policy
+    limits = policy(run_dir, execution_id=execution_id)
+    if coordinator.get("policy_sha256") != canonical_digest(limits):
+        raise ExecutionError("RESOURCE_LIMIT", "frozen execution policy changed")
+    return effective_capacity(run_dir, limits["worker_limit"]) == 0
+
+
 def prepare_wave(run_dir: Path, execution_id: str, wave_id: str) -> list[dict[str, Any]]:
     coordinator = _load_coordinator(run_dir, execution_id)
+    if _defer_fresh_allocation(run_dir, execution_id, wave_id, coordinator):
+        return _ResourceDeferral()
     _verify_execution_objective_impact(run_dir, execution_id, coordinator)
     return _prepare_wave(run_dir, execution_id, wave_id, coordinator)
 
 
 def _prepare_wave(run_dir, execution_id, wave_id, coordinator):
     """Private continuation; caller holds the owner lock and just verified basis."""
+    _factory_admission(run_dir, coordinator)
+    _prerequisite_work("require_action", run_dir, execution_id, "allocate", wave_id=wave_id)
     from workflow_worker_results import require_dispatchable
     _impact("worker dispatch is fenced", require_dispatchable, run_dir, execution_id)
     impact_receipt, _impact_receipt_sha256 = _impact(
@@ -2475,6 +2657,7 @@ def _prepare_wave(run_dir, execution_id, wave_id, coordinator):
         verify_current_objective_impact,
         run_dir,
         Path(str(coordinator["selected_project_root"])),
+        execution_id=execution_id,
     )
     _require_steering(run_dir, execution_id)
     if coordinator["status"] not in {"tdd_sealed", "waves_running", "integrated", "repair_required"}:
@@ -2487,7 +2670,7 @@ def _prepare_wave(run_dir, execution_id, wave_id, coordinator):
         raise ExecutionError("EXECUTION_STATE_INVALID", "unknown wave")
     wave = read_json(wave_path(run_dir, execution_id, wave_id))
     from workflow_capacity import policy, reserve_wave
-    limits = policy(run_dir)
+    limits = policy(run_dir, execution_id=execution_id)
     if coordinator.get("policy_sha256") != canonical_digest(limits):
         raise ExecutionError("RESOURCE_LIMIT", "frozen execution policy changed")
     if coordinator["status"] == "integrated" and wave["status"] != "planned":
@@ -2500,6 +2683,8 @@ def _prepare_wave(run_dir, execution_id, wave_id, coordinator):
                        for task_id in wave["active_task_ids"]]
         for assignment in assignments:
             _validate_assignment_record(assignment)
+            _require_shared_slot(run_dir, execution_id, wave_id, assignment["task_id"])
+            _prerequisite_work("bind_assignment", run_dir, assignment)
         return assignments
     if wave["status"] not in {"planned", "preparing", "blocked"}:
         raise ExecutionError("EXECUTION_STATE_INVALID", "wave is not preparable")
@@ -2507,9 +2692,11 @@ def _prepare_wave(run_dir, execution_id, wave_id, coordinator):
     unresolved = []
     for prior in coordinator["wave_ids"][:wave_position]:
         prior_record = read_json(wave_path(run_dir, execution_id, prior))
-        if prior_record.get("status") == "failed" and not _wave_satisfied(run_dir, execution_id, coordinator, prior):
+        prior_failed = prior_record.get("status") == "failed"
+        prior_satisfied = _wave_satisfied(run_dir, execution_id, coordinator, prior)
+        if prior_failed and not prior_satisfied:
             unresolved.append(prior_record)
-        elif not _wave_satisfied(run_dir, execution_id, coordinator, prior):
+        elif not prior_satisfied:
             raise ExecutionError("EXECUTION_STATE_INVALID", "prior wave is incomplete")
     if unresolved:
         latest = unresolved[-1]
@@ -2523,11 +2710,10 @@ def _prepare_wave(run_dir, execution_id, wave_id, coordinator):
                     or any(review[key] != impact_receipt[key] for key in ("requirements_sha256", "design_sha256"))
                     or review["objective_sha256"] != validate_run(run_dir)[1]["revisions"][-1]["sha256"]):
                 raise ExecutionError("REPLAN_REQUIRED", "corrective dispatch does not use the reviewed plan")
-        if any(
-            _validated_wave_failure(run_dir, execution_id, item)[key] != authority[key]
-            for item in unresolved for key in ("blocker_key", "oracle")
-        ):
-            raise ExecutionError("REPLAN_REQUIRED", "failed waves require separate repair ownership")
+        for item in unresolved:
+            item_authority = _validated_wave_failure(run_dir, execution_id, item)
+            if any(item_authority[key] != authority[key] for key in ("blocker_key", "oracle")):
+                raise ExecutionError("REPLAN_REQUIRED", "failed waves require separate repair ownership")
         for task_id in wave["task_ids"]:
             task = _task_plan_from_state(read_json(task_path(run_dir, execution_id, wave_id, task_id)))
             if task.diagnosis_id != authority["diagnosis_id"] or task.regression_oracle != authority["oracle"]:
@@ -2586,6 +2772,18 @@ def _prepare_wave(run_dir, execution_id, wave_id, coordinator):
             evidence_ready.append(candidate_id)
     if wave["ready_task_ids"] and not evidence_ready and not wave["active_task_ids"]:
         raise ExecutionError("EVIDENCE_PENDING", "resolve deferred prerequisites before dispatching their consumers")
+    from workflow_task_claims import select as select_claims
+    replay, eligible, occupied = select_claims(run_dir, execution_id, wave_id, evidence_ready)
+    free = max(0, effective_capacity(run_dir, limits["worker_limit"]) - occupied)
+    newly_selected = replay or eligible[:free]
+    if not newly_selected and not wave["active_task_ids"]:
+        if wave["status"] == "preparing" and wave["base_head"] is not None:
+            wave["status"] = "running"
+            write_json_atomic(wave_path(run_dir, execution_id, wave_id), wave)
+        return []
+    for task_id in newly_selected:
+        _prerequisite_work("require_action", run_dir, execution_id, "allocate",
+                           wave_id=wave_id, task_id=task_id)
     from workflow_revision_retirement import retire_sealed_revision_workers
     retire_sealed_revision_workers(run_dir, execution_id)
     reserve_wave(run_dir, Path(coordinator["git_root"]), execution_id, wave_id, wave["task_ids"])
@@ -2593,13 +2791,15 @@ def _prepare_wave(run_dir, execution_id, wave_id, coordinator):
     if wave["base_head"] is not None and wave["base_head"] != base_head:
         raise ExecutionError("REPLAN_REQUIRED", "wave base changed while refilling slots")
     wave["base_head"] = base_head
-    free = max(0, effective_capacity(run_dir, limits["worker_limit"]) - len(wave["active_task_ids"]))
-    newly_selected = evidence_ready[:free]
+    checked_replay, checked_eligible, _occupied = select_claims(run_dir, execution_id, wave_id, evidence_ready)
+    if replay != checked_replay or any(task not in checked_eligible for task in newly_selected if task not in replay):
+        raise ExecutionError("RECOVERY_REQUIRED", "task writer claims changed before reservation")
     if validate_run(run_dir)[0].get("shared_admission"):
         from workflow_projects import reserve_resources
         prefix = f"{execution_id}/{wave_id}/"
+        from workflow_capacity import effective, WORKER_GUARDRAIL
         reserved = reserve_resources(run_dir, "workers", [prefix + task for task in newly_selected],
-                                     ceiling=effective_capacity(run_dir, limits["worker_limit"]))
+                                     ceiling=effective(run_dir, WORKER_GUARDRAIL))
         newly_selected = [item.removeprefix(prefix) for item in reserved]
     wave["active_task_ids"].extend(newly_selected)
     wave["ready_task_ids"] = [task for task in wave["ready_task_ids"] if task not in newly_selected]
@@ -2611,6 +2811,7 @@ def _prepare_wave(run_dir, execution_id, wave_id, coordinator):
     _save_coordinator(run_dir, execution_id, coordinator)
     assignments: list[dict[str, Any]] = []
     for task_id in selected:
+        _require_shared_slot(run_dir, execution_id, wave_id, task_id)
         task_record_path = task_path(run_dir, execution_id, wave_id, task_id)
         task_record = read_json(task_record_path)
         task = _task_plan_from_state(task_record)
@@ -2645,6 +2846,11 @@ def _prepare_wave(run_dir, execution_id, wave_id, coordinator):
             _validate_assignment_handoff(
                 run_dir, execution_id, coordinator, existing, task
             )
+            _prerequisite_work("bind_assignment", run_dir, existing)
+            if task_record["status"] == "planned":
+                task_record["status"] = "assigned"
+                task_record["assignment_digest"] = existing["assignment_digest"]
+                write_json_atomic(task_record_path, task_record)
             assignments.append(existing)
             continue
         handoff_file = incoming_handoff_path(run_dir, execution_id, wave_id, task_id)
@@ -2723,6 +2929,11 @@ def _prepare_wave(run_dir, execution_id, wave_id, coordinator):
         if assignment["owner"] == "agentic-sdlc":
             from workflow_task_acceptance import load_policy
             assignment["task_acceptance"] = load_policy(run_dir, Path(coordinator["plan_path"]), list(coordinator["task_waves"]))["tasks"][task_id]
+        from workflow_candidate_preservation import verify_plan as verify_candidate_preservation
+        preserved = verify_candidate_preservation(run_dir, execution_id, Path(coordinator["plan_path"]),
+                                                   parse_locked_plan(Path(coordinator["plan_path"]).read_text()))
+        if task_id in preserved:
+            assignment["candidate_preservation"] = preserved[task_id]
         assignment.update(worker_liveness_profile(task.dependencies))
         assignment["assignment_digest"] = sha256_json(assignment)
         selected_project_root = Path(str(coordinator["selected_project_root"]))
@@ -2829,6 +3040,7 @@ def _prepare_wave(run_dir, execution_id, wave_id, coordinator):
             state="present",
         )
         write_json_atomic(assignment_file, assignment)
+        _prerequisite_work("bind_assignment", run_dir, assignment)
         task_record["status"] = "assigned"
         task_record["assignment_digest"] = assignment["assignment_digest"]
         write_json_atomic(task_record_path, task_record)
@@ -2843,7 +3055,15 @@ def _prepare_wave(run_dir, execution_id, wave_id, coordinator):
 def refill_wave(run_dir: Path, execution_id: str, wave_id: str) -> list[dict[str, Any]]:
     with _execution_transition_lock(run_dir, execution_id):
         coordinator = _load_coordinator(run_dir, execution_id)
-        _verify_execution_objective_impact(run_dir, execution_id, coordinator)
+        prerequisite = _prerequisite_work("require_action", run_dir, execution_id, "allocate", wave_id=wave_id)
+        if _defer_fresh_allocation(run_dir, execution_id, wave_id, coordinator, refill=True):
+            return _ResourceDeferral()
+        # Active prerequisite admission just verified the basis and steering.
+        # Until the wave write below, only protected reads and resource samples
+        # intervene: no authority input, lease or evaluator is changed. Ordinary
+        # allocation still verifies after the negative resource fast path.
+        if prerequisite is None:
+            _verify_execution_objective_impact(run_dir, execution_id, coordinator)
         from workflow_worker_results import require_dispatchable
         _impact("worker dispatch is fenced", require_dispatchable, run_dir, execution_id)
         path = wave_path(run_dir, execution_id, wave_id)
@@ -2852,9 +3072,12 @@ def refill_wave(run_dir: Path, execution_id: str, wave_id: str) -> list[dict[str
             raise ExecutionError("EXECUTION_STATE_INVALID", "only a running wave can refill slots")
         if not wave["ready_task_ids"] or len(wave["active_task_ids"]) >= effective_capacity(run_dir, coordinator["capacity"]):
             return []
-        _require_steering(run_dir, execution_id)
+        if prerequisite is None:
+            _require_steering(run_dir, execution_id)
         wave["status"] = "preparing"
         write_json_atomic(path, wave)
+        # The write ends this no-effect segment. Never pass its admission into
+        # preparation, which performs fresh prerequisite/basis/steering checks.
         return _prepare_wave(run_dir, execution_id, wave_id, coordinator)
 
 
@@ -2868,6 +3091,8 @@ def admit_task(run_dir: Path, execution_id: str, wave_id: str, task_id: str,
         wave = read_json(wave_file)
         assignment = read_json(assignment_path(run_dir, execution_id, wave_id, task_id))
         _validate_assignment_record(assignment)
+        _prerequisite_work("require_action", run_dir, execution_id, "drain",
+                           wave_id=wave_id, task_id=task_id, assignment=assignment)
         if canonical_digest(current_basis) != assignment["basis_sha256"]:
             raise ExecutionError("REPLAN_REQUIRED", "result belongs to a superseded execution basis")
         task = read_json(task_path(run_dir, execution_id, wave_id, task_id))
@@ -2929,10 +3154,12 @@ def arm_task(
     task_id: str,
     assignment_digest: str,
     *,
+    next_session_sha256: str | None = None,
     clock: Callable[[], datetime] = _system_clock,
 ) -> dict[str, Any]:
     with _execution_transition_lock(run_dir, execution_id):
         coordinator = _load_coordinator(run_dir, execution_id)
+        _factory_admission(run_dir, coordinator)
         basis = _verify_execution_objective_impact(run_dir, execution_id, coordinator)
         _require_steering(run_dir, execution_id)
         assignment = read_json(
@@ -2940,7 +3167,7 @@ def arm_task(
         )
         _validate_assignment_record(assignment)
         _assert_assignment_basis(basis, assignment)
-        _require_shared_slot(run_dir, execution_id, wave_id, task_id)
+        active = _require_shared_slot(run_dir, execution_id, wave_id, task_id)
         if assignment.get("assignment_digest") != assignment_digest:
             raise ExecutionError(
                 "EXECUTION_STATE_INVALID", "assignment digest mismatch"
@@ -2957,13 +3184,18 @@ def arm_task(
             assignment,
             _task_plan_from_state(task_record),
         )
+        _prerequisite_work("require_action", run_dir, execution_id, "arm",
+                           wave_id=wave_id, task_id=task_id, assignment=assignment)
         wave = read_json(wave_path(run_dir, execution_id, wave_id))
         if task_id not in wave["active_task_ids"]:
             raise ExecutionError("EXECUTION_STATE_INVALID", "task does not own an active worker slot")
-        occupied = sum(1 for peer in wave["active_task_ids"] if peer != task_id
-                       and read_json(task_path(run_dir, execution_id, wave_id, peer)).get("dispatched_at") is not None)
+        occupied = sum(
+            1 for peer in active
+            if peer != (execution_id, wave_id, task_id)
+            and read_json(task_path(run_dir, *peer)).get("dispatched_at") is not None
+        )
         if occupied >= effective_capacity(run_dir, coordinator["capacity"]):
-            raise ExecutionError("CAPACITY_WAIT", "native capacity is exhausted; wait for peers or a fresh observation")
+            raise ExecutionError("CAPACITY_WAIT", "worker capacity is unavailable under native or host-resource limits; wait for peers or a fresh observation")
         if task_record.get("status") != "assigned":
             raise ExecutionError(
                 "EXECUTION_STATE_INVALID", "only an assigned task can be armed"
@@ -2979,6 +3211,11 @@ def arm_task(
                 "WORKTREE_CONFLICT", "worker arm identity mismatch"
             )
         if task_record.get("dispatched_at") is None:
+            from workflow_factory import active as factory_active
+            if factory_active(run_dir):
+                from workflow_native_launch import reserve
+                reserve(run_dir, assignment, next_session_sha256)
+                task_record["reserved_native_session_sha256"] = next_session_sha256
             task_record["dispatched_at"] = _clock_utc(clock)
             task_record["dispatched_clock"] = _liveness_clock()
             write_json_atomic(task_record_path, task_record)
@@ -2986,9 +3223,12 @@ def arm_task(
                 journal_path(run_dir, execution_id, wave_id),
                 {"event": "worker_armed", "task_id": task_id},
             )
+        elif task_record.get("reserved_native_session_sha256") != next_session_sha256:
+            raise ExecutionError("NATIVE_LAUNCH_INVALID", "armed native identity cannot be replaced")
         from workflow_worker_contract import launch_contract
         return {**task_record, "launch": launch_contract(
             assignment_path(run_dir, execution_id, wave_id, task_id), assignment,
+            native_session_sha256=task_record.get("reserved_native_session_sha256"),
         )}
 
 
@@ -3001,6 +3241,7 @@ def requeue_task(
     expected_dispatched_at: str,
     *,
     confirmed_stopped: bool,
+    termination: Path | None = None,
 ) -> dict[str, Any]:
     if not confirmed_stopped:
         raise ExecutionError(
@@ -3053,6 +3294,8 @@ def requeue_task(
             raise ExecutionError(
                 "WORKTREE_CONFLICT", "prestart worker identity changed before requeue"
             )
+        from workflow_candidate_preservation import abort_prestart
+        abort_prestart(assignment, task_record, termination)
         observation = _worker_scope_observation(assignment)
         if observation["scope_violation"]:
             raise ExecutionError(
@@ -3062,6 +3305,11 @@ def requeue_task(
             raise ExecutionError(
                 "WORKER_PRESTART_MUTATION", "prestart worker changed its worktree"
             )
+        from workflow_factory import active as factory_active
+        if factory_active(run_dir):
+            from workflow_native_launch import retire
+            retire(run_dir, assignment, task_record, termination)
+            task_record.pop("reserved_native_session_sha256", None)
         task_record["dispatched_at"] = None
         task_record["dispatched_clock"] = None
         write_json_atomic(task_record_path, task_record)
@@ -3108,6 +3356,7 @@ def _start_task_locked(
     clock: Callable[[], datetime],
 ) -> dict[str, Any]:
     coordinator = _load_coordinator(run_dir, execution_id)
+    _factory_admission(run_dir, coordinator)
     basis = _verify_execution_objective_impact(run_dir, execution_id, coordinator)
     assignment = read_json(assignment_path(run_dir, execution_id, wave_id, task_id))
     _validate_assignment_record(assignment)
@@ -3134,13 +3383,22 @@ def _start_task_locked(
         raise ExecutionError("EXECUTION_STATE_INVALID", "task does not own an active worker slot")
     if task_record["status"] not in {"assigned", "running"}:
         raise ExecutionError("EXECUTION_STATE_INVALID", "task cannot start")
+    _prerequisite_work("require_action", run_dir, execution_id,
+                       "drain" if task_record["status"] == "running" else "claim",
+                       wave_id=wave_id, task_id=task_id, assignment=assignment)
     session_hash = _session_hash(session_identity)
+    from workflow_factory import active as factory_active
+    if factory_active(run_dir):
+        from workflow_native_launch import claim
+        claim(run_dir, assignment, task_record, session_hash)
     existing_hash = task_record.get("worker_session_hash")
     if task_record["status"] == "running":
         if existing_hash != session_hash:
             raise ExecutionError(
                 "WORKSPACE_BUSY", "task belongs to another worker session"
             )
+        from workflow_candidate_preservation import verify_started
+        verify_started(assignment, task_record)
         _claim_worker_session(run_dir, execution_id, wave_id, task_id, session_hash)
         return assignment
     _require_steering(run_dir, execution_id)
@@ -3152,6 +3410,8 @@ def _start_task_locked(
             "TASK_NOT_ARMED", "coordinator must arm a worker slot before task-start"
         )
     now_text = _clock_utc(clock)
+    from workflow_candidate_preservation import require_fresh_start
+    require_fresh_start(assignment, task_record, session_hash)
     observation = _worker_scope_observation(assignment)
     if observation["scope_violation"]:
         raise ExecutionError(
@@ -3172,6 +3432,8 @@ def _start_task_locked(
             raise ExecutionError(
                 "FRESH_SESSION_REQUIRED", "worker session already owns another task"
             )
+    from workflow_candidate_preservation import materialize
+    materialize(assignment, task_record, session_hash)
     _claim_worker_session(run_dir, execution_id, wave_id, task_id, session_hash)
     task_record["status"] = "running"
     task_record["worker_started_at"] = now_text
@@ -3193,18 +3455,28 @@ def _start_task_locked(
 
 def _working_paths(worktree_path: Path) -> list[str]:
     values: set[str] = set()
-    for args, action in (
-        (["diff", "--no-renames", "--name-only", "-z"], "read worker changes"),
+    for args, action, numeric in (
+        (["diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--numstat", "-z"], "read worker changes", True),
         (
-            ["diff", "--cached", "--no-renames", "--name-only", "-z"],
-            "read staged worker changes",
+            ["diff", "--no-ext-diff", "--no-textconv", "--cached", "--no-renames", "--name-only", "-z"],
+            "read staged worker changes", False,
         ),
         (
             ["ls-files", "--others", "--exclude-standard", "-z"],
-            "read untracked worker changes",
+            "read untracked worker changes", False,
         ),
     ):
-        values.update(_split_nul(git(worktree_path, args, action)))
+        # Numstat compares content without the name-only stat-cache shortcut.
+        # Observation must not refresh the real index during abort/requeue replay.
+        entries = _split_nul(git(worktree_path,
+            ["--no-optional-locks", "-c", "diff.autoRefreshIndex=false", *args], action))
+        for entry in entries:
+            if numeric:
+                parts = entry.split("\t", 2)
+                if len(parts) != 3 or not parts[2] or any(v != "-" and not v.isdigit() for v in parts[:2]):
+                    raise ExecutionError("GIT_OPERATION_FAILED", "worker diff inventory is malformed")
+                entry = parts[2]
+            values.add(entry)
     return sorted(values)
 
 
@@ -3559,7 +3831,7 @@ def _verify_staged_integration(integration: Path, project_scope: str, run_dir: P
     staged = _split_nul(
         git(
             integration,
-            ["diff", "--cached", "--no-renames", "--name-only", "-z"],
+            ["diff", "--no-ext-diff", "--no-textconv", "--cached", "--no-renames", "--name-only", "-z"],
             "read staged integration paths",
         )
     )
@@ -3748,19 +4020,23 @@ def _recover_task_locked(
             "WORKSPACE_BUSY", "previous worker must be explicitly confirmed stopped"
         )
     coordinator = _load_coordinator(run_dir, execution_id)
+    _factory_admission(run_dir, coordinator)
     assignment = read_json(assignment_path(run_dir, execution_id, wave_id, task_id))
     _validate_assignment_record(assignment)
     _assert_current_assignment(run_dir, execution_id, coordinator, assignment)
+    _require_shared_slot(run_dir, execution_id, wave_id, task_id)
     task_record_path = task_path(run_dir, execution_id, wave_id, task_id)
     task_record = read_json(task_record_path)
     _validate_task_liveness(task_record)
     history = _validated_session_history(task_record)
     task = _task_plan_from_state(task_record)
     _validate_assignment_handoff(run_dir, execution_id, coordinator, assignment, task)
-    if task_record.get("status") != "running":
+    from workflow_support_revision import PENDING, require_recovery_candidate
+    if task_record.get("status") not in {"running", PENDING, "baseline_revision_pending"}:
         raise ExecutionError(
             "EXECUTION_STATE_INVALID", "only a running task can recover"
         )
+    require_recovery_candidate(run_dir, assignment, task_record, _session_hash(session_identity))
     if expected_attempt < 1 or int(task_record.get("attempt") or 0) != expected_attempt:
         raise ExecutionError(
             "WORKSPACE_BUSY", "worker recovery attempt changed before transfer"
@@ -3789,9 +4065,16 @@ def _recover_task_locked(
     )
     if any(approval[key] != value for key, value in failure_binding.items()):
         raise ExecutionError('REPAIR_NOT_AUTHORIZED', 'worker recovery failure authority changed after authorization')
+    from workflow_candidate_tests import require_candidate_test_recovery
+    _impact('candidate test recovery eligibility changed', require_candidate_test_recovery,
+            run_dir, execution_id, assignment, failure_binding)
     from workflow_resources import require_released
     require_released(run_dir, assignment)
     new_hash = _session_hash(session_identity)
+    from workflow_factory import active as factory_active
+    if factory_active(run_dir):
+        from workflow_native_launch import claim
+        claim(run_dir, assignment, task_record, new_hash, recovery_attempt=expected_attempt)
     if new_hash in history:
         raise ExecutionError(
             "FRESH_SESSION_REQUIRED", "recovery requires a fresh session"
@@ -3829,6 +4112,7 @@ def _recover_task_locked(
     )
     _claim_worker_session(run_dir, execution_id, wave_id, task_id, new_hash)
     recovered_at = _clock_utc(clock)
+    task_record["status"] = "running"
     task_record["worker_session_hash"] = new_hash
     task_record["worker_session_hash_history"].append(new_hash)
     task_record["attempt"] = int(task_record.get("attempt") or 1) + 1
@@ -3965,6 +4249,8 @@ def _finish_task_locked(
     assignment = read_json(assignment_path(run_dir, execution_id, wave_id, task_id))
     _validate_assignment_record(assignment)
     _assert_current_assignment(run_dir, execution_id, coordinator, assignment)
+    _prerequisite_work("require_action", run_dir, execution_id, "drain",
+                       wave_id=wave_id, task_id=task_id, assignment=assignment)
     from workflow_resources import require_released
     require_released(run_dir, assignment)
     worktree_path = Path(assignment["worktree"])
@@ -4259,7 +4545,7 @@ def _split_nul(value: str) -> list[str]:
 
 def integrate_wave(run_dir: Path, execution_id: str, wave_id: str) -> dict[str, Any]:
     coordinator = _load_coordinator(run_dir, execution_id)
-    _impact(
+    basis = _impact(
         "objective impact execution basis is stale",
         verify_objective_impact_execution,
         run_dir,
@@ -4269,6 +4555,12 @@ def integrate_wave(run_dir: Path, execution_id: str, wave_id: str) -> dict[str, 
     )
     wave_file = wave_path(run_dir, execution_id, wave_id)
     wave = read_json(wave_file)
+    # Historical permits retain normal intake even after a new repair fences
+    # allocation. Check the whole wave before its first integration write.
+    for task_id in wave["task_ids"]:
+        assignment = read_json(assignment_path(run_dir, execution_id, wave_id, task_id))
+        _prerequisite_work("require_action", run_dir, execution_id, "drain",
+                           wave_id=wave_id, task_id=task_id, assignment=assignment)
     if wave["status"] == "integrated":
         if head(Path(coordinator["integration_worktree"])) != wave["integration_head"]:
             raise ExecutionError("WORKTREE_CONFLICT", "integrated wave tip drifted")
@@ -4303,7 +4595,14 @@ def integrate_wave(run_dir: Path, execution_id: str, wave_id: str) -> dict[str, 
             _task_plan_from_state(task_record),
         )
         _validate_assignment_record(assignment)
-        _assert_current_assignment(run_dir, execution_id, coordinator, assignment)
+        # The transition lock pins this verified basis. Earlier ordered merges
+        # in this same transaction legitimately advance the integration HEAD.
+        if canonical_digest(basis) == assignment["basis_sha256"]:
+            _assert_assignment_basis(basis, assignment)
+        else:
+            from workflow_support_revision import verify_admitted_peer_basis
+            _impact("admitted peer helper basis is invalid", verify_admitted_peer_basis,
+                    run_dir, execution_id, wave_id, assignment, basis)
         _validate_result_record(result, assignment)
         admission = read_json(execution_dir(run_dir, execution_id) / "admissions" / f"{task_id}.json")
         termination_file = Path(str(admission.get("termination_path", "")))
@@ -4387,17 +4686,93 @@ def integrate_wave(run_dir: Path, execution_id: str, wave_id: str) -> dict[str, 
     return wave
 
 
+def _retained_worker_inventory(run_dir: Path, execution_id: str) -> list[dict[str, Any]]:
+    from workflow_reconcile import worker_inventory
+    return worker_inventory(run_dir, execution_id=execution_id)
+
+
+@dataclass
+class _CompletionCheckpoint:
+    wave: dict[str, Any]
+    coordinator: dict[str, Any]
+
+
 def complete_wave(
-    run_dir: Path, execution_id: str, wave_id: str, evidence: str
+    run_dir: Path, execution_id: str, wave_id: str, evidence: str,
+    *, session: str | None = None,
 ) -> dict[str, Any]:
-    with _execution_transition_lock(run_dir, execution_id):
-        return _complete_wave_locked(run_dir, execution_id, wave_id, evidence)
+    """Keep selected exclusion while fresh retained proof releases the project.
+
+    The wave's existing done/active-coordinator cut is the recovery boundary.
+    No authority or content verdict survives this call, contention or an effect.
+    """
+    from contextlib import ExitStack
+    from agent_runtime import native_session_id
+    from workflow_state import lock, try_lock, WorkflowError, _held_locks
+    from workflow_objectives import authorize_coordinator
+    from workflow_unresolved_recovery import frozen, require_execution_open
+    from workflow_reconcile import _WorkerInventoryProof
+    from workflow_revision_retirement import _inventory_record
+    session = native_session_id() if session is None else session
+    # An unknown outer owner cannot be released here. CLI and direct calls use
+    # this one orchestration; fail_wave deliberately retains the locked body.
+    if str(run_dir.parent.absolute() / "transition.lock") in getattr(_held_locks, "paths", set()):
+        raise ExecutionError("EXECUTION_STATE_INVALID", "wave completion must own its project acquisition")
+    try:
+        with ExitStack() as project, ExitStack() as selected:
+            project.enter_context(lock(run_dir.parent))
+            selected.enter_context(try_lock(execution_dir(run_dir, execution_id)))
+            from workflow_author_operations import guard_mutation
+            guard_mutation(run_dir, "composition", execution_id)
+            authorize_coordinator(run_dir, session)
+            if frozen(run_dir, execution_id):
+                raise ExecutionError("EXECUTION_DEFERRED", "deferred candidate is frozen for unresolved review")
+            require_execution_open(run_dir, execution_id)
+            checkpoint = _complete_wave_locked(run_dir, execution_id, wave_id, evidence,
+                                               _defer_inventory=True)
+            if not isinstance(checkpoint, _CompletionCheckpoint):
+                return checkpoint
+            coordinator_file, wave_file = coordinator_path(run_dir, execution_id), wave_path(run_dir, execution_id, wave_id)
+            before = (_inventory_record(coordinator_file), _inventory_record(wave_file))
+            project.close()
+            proof = _WorkerInventoryProof(run_dir, execution_id)
+            # Never add E -> waiting-for-P. Contention discards this local proof
+            # and leaves the existing done-wave replay cut, without body retry.
+            with try_lock(run_dir.parent):
+                guard_mutation(run_dir, "composition", execution_id)
+                authorize_coordinator(run_dir, session)
+                if frozen(run_dir, execution_id):
+                    raise ExecutionError("EXECUTION_DEFERRED", "deferred candidate is frozen for unresolved review")
+                require_execution_open(run_dir, execution_id)
+                if before != (_inventory_record(coordinator_file), _inventory_record(wave_file)):
+                    raise ExecutionError("CONCURRENT_MODIFICATION", "wave completion target changed during retained proof")
+                coordinator = _load_coordinator(run_dir, execution_id)
+                _verify_execution_objective_impact(run_dir, execution_id, coordinator)
+                from workflow_validation import require_quiescent, verify_recorded_wave
+                from workflow_resources import require_released
+                require_quiescent(run_dir, execution_id, wave_id=wave_id)
+                recorded, _ = _impact("historical wave proof is invalid", verify_recorded_wave,
+                    run_dir, execution_id, checkpoint.wave, coordinator)
+                if Path(evidence).absolute() != recorded.absolute():
+                    raise ExecutionError("RESULT_INVALID", "wave completion requires its recorded receipt")
+                integration = Path(coordinator["integration_worktree"])
+                if head(integration) != checkpoint.wave["integration_head"] or not clean(integration):
+                    raise ExecutionError("INTEGRATION_VALIDATION_FAILED", "integration evidence tip drifted")
+                for task_id in checkpoint.wave["task_ids"]:
+                    require_released(run_dir, read_json(assignment_path(run_dir, execution_id, wave_id, task_id)))
+                checkpoint.coordinator["cleanup_retained"] = proof.consume()
+                _save_coordinator(run_dir, execution_id, checkpoint.coordinator)
+                return checkpoint.wave
+    except WorkflowError as error:
+        raise ExecutionError(error.code, str(error)) from error
 
 
 def _complete_wave_locked(
     run_dir: Path, execution_id: str, wave_id: str, evidence: str,
-    *, failure: dict[str, Any] | None = None,
+    *, failure: dict[str, Any] | None = None, _defer_inventory: bool = False,
 ) -> dict[str, Any]:
+    if _defer_inventory and failure is not None:
+        raise ExecutionError("EXECUTION_STATE_INVALID", "failed-wave completion cannot release its owner lock")
     from workflow_validation import require_quiescent
     require_quiescent(run_dir, execution_id, wave_id=wave_id)
     if not str(evidence).strip():
@@ -4423,6 +4798,9 @@ def _complete_wave_locked(
                 _wave_satisfied(run_dir, execution_id, coordinator, item)
                 for item in coordinator["wave_ids"]
             ) else "waves_running"
+            if _defer_inventory:
+                return _CompletionCheckpoint(wave, coordinator)
+            coordinator["cleanup_retained"] = _retained_worker_inventory(run_dir, execution_id)
             _save_coordinator(run_dir, execution_id, coordinator)
         return wave
     cleanup_retry = (
@@ -4482,7 +4860,7 @@ def _complete_wave_locked(
     if validate_run(run_dir)[0].get("shared_admission"):
         from workflow_projects import release_resources, complete_wave as rotate_capacity
         release_resources(run_dir, "worktrees", [f"{execution_id}/{wave_id}/{task}" for task in wave["task_ids"]])
-        rotate_capacity(run_dir)
+        rotate_capacity(run_dir, execution_id, wave_id)
     wave["status"] = "failed" if failure is not None else "done"
     wave.pop("blocker", None)
     write_json_atomic(wave_file, wave)
@@ -4497,6 +4875,9 @@ def _complete_wave_locked(
     else:
         coordinator["status"] = "repair_required" if failure is not None else "waves_running"
     coordinator["integration_head"] = wave["integration_head"]
+    if _defer_inventory:
+        return _CompletionCheckpoint(wave, coordinator)
+    coordinator["cleanup_retained"] = _retained_worker_inventory(run_dir, execution_id)
     _save_coordinator(run_dir, execution_id, coordinator)
     return wave
 
@@ -4533,7 +4914,7 @@ def _validated_wave_failure(run_dir, execution_id, wave, *, active=False):
     authority = _repair_authority(run_dir, execution_id, failure["authority"], active=active)
     if authority["integration_commit"] != wave["integration_head"]:
         raise ExecutionError("EXECUTION_STATE_INVALID", "failed wave commit drifted")
-    if authority["classification"] == "PLAN_DEFECT":
+    if authority["classification"] in {"PLAN_DEFECT", "CURRENT_CONTRACT_REVALIDATION"}:
         from workflow_validation import verify_failed_wave_receipt
         receipt = _impact("failed validation identity changed", verify_failed_wave_receipt,
                           run_dir, execution_id, failure.get("validation_failure"))
@@ -4794,9 +5175,17 @@ def seal_feature(
         return _seal_feature_locked(run_dir, execution_id, evidence, message, issue_evidence)
 
 
+def finalize_candidate(run_dir: Path, execution_id: str, evidence: str, message: str,
+                       issue_evidence: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Freeze a factory candidate for composition without sealing repair authority."""
+    with _execution_transition_lock(run_dir, execution_id):
+        return _seal_feature_locked(run_dir, execution_id, evidence, message, issue_evidence, finalize_only=True)
+
+
 def _seal_feature_locked(
     run_dir: Path, execution_id: str, evidence: str, message: str,
     issue_evidence: dict[str, Any] | None = None,
+    *, finalize_only: bool = False,
 ) -> dict[str, Any]:
     """Seal final integration-only changes before project-branch promotion."""
 
@@ -4804,13 +5193,21 @@ def _seal_feature_locked(
         raise ExecutionError("PROMOTION_BLOCKED", "final evidence is empty")
     _reject_sensitive_evidence(evidence, message)
     coordinator = _load_coordinator(run_dir, execution_id)
+    _prerequisite_work("require_gates_available", run_dir, execution_id)
     _verify_execution_objective_impact(run_dir, execution_id, coordinator)
     _require_resolved_failures(run_dir, execution_id, coordinator)
+    from workflow_completed_test_revision import require_final_validation as require_completed_test_validation
+    require_completed_test_validation(run_dir, execution_id, coordinator)
     if coordinator.get("authoring_checkpoints"):
         from workflow_validation import verify
         verify(run_dir, execution_id, None)
     from workflow_issue_resolution import seal_evidence, objective_context
     normalized_issues = seal_evidence(run_dir, issue_evidence)
+    if finalize_only:
+        if coordinator.get("factory_epoch") is None:
+            raise ExecutionError("PROMOTION_BLOCKED", "candidate finalization requires factory execution")
+        from workflow_composition import require_candidate_mutable
+        require_candidate_mutable(run_dir, execution_id)
     if coordinator["status"] == "sealed":
         if coordinator.get("issue_evidence") != normalized_issues:
             raise ExecutionError("PROMOTION_BLOCKED", "sealed issue evidence changed")
@@ -4822,6 +5219,20 @@ def _seal_feature_locked(
         return coordinator
     if coordinator["status"] != "integrated":
         raise ExecutionError("PROMOTION_BLOCKED", "feature is not fully integrated")
+    if coordinator.get("factory_epoch") is not None and not finalize_only:
+        from workflow_composition import finalized_candidate, proof
+        finalized_candidate(run_dir, execution_id, coordinator)
+        composed = proof(run_dir, execution_id)
+        if composed["intent"]["candidate_head"] != coordinator["integration_head"]:
+            raise ExecutionError("PROMOTION_BLOCKED", "composition belongs to another candidate")
+        if coordinator.get("issue_evidence") != normalized_issues:
+            raise ExecutionError("PROMOTION_BLOCKED", "finalized issue evidence changed")
+        coordinator["status"] = "sealed"
+        coordinator["final_evidence"] = evidence.strip()
+        _save_coordinator(run_dir, execution_id, coordinator)
+        append_journal(journal_path(run_dir, execution_id, "coordinator"),
+                       {"event": "feature_sealed", "head": coordinator["integration_head"]})
+        return coordinator
     integration = Path(coordinator["integration_worktree"])
     recorded_head = coordinator["integration_head"]
     current_head = head(integration)
@@ -4877,11 +5288,22 @@ def _seal_feature_locked(
         coordinator["issue_evidence"] = normalized_issues
         coordinator["issue_evidence_head"] = coordinator["integration_head"]
         coordinator["issue_objective_sha256"] = objective_context(run_dir)[2]["sha256"]
-    coordinator["status"] = "sealed"
+    if finalize_only:
+        from workflow_factory import immutable
+        from workflow_state import digest
+        finalization = {"schema": "workflow/factory-finalization-v1", "execution_id": execution_id,
+                        "head": coordinator["integration_head"], "plan_sha256": coordinator["plan_digest"],
+                        "evidence": evidence.strip(), "issue_evidence": normalized_issues}
+        reference = digest(finalization)
+        immutable(run_dir / "factory/finalizations" / (reference + ".json"), finalization)
+        coordinator["factory_finalization"] = reference
+    else:
+        coordinator["status"] = "sealed"
     _save_coordinator(run_dir, execution_id, coordinator)
     append_journal(
         journal_path(run_dir, execution_id, "coordinator"),
-        {"event": "feature_sealed", "head": coordinator["integration_head"]},
+        {"event": "factory_candidate_finalized" if finalize_only else "feature_sealed",
+         "head": coordinator["integration_head"]},
     )
     return coordinator
 
@@ -4890,6 +5312,7 @@ def promote_feature(run_dir: Path, execution_id: str, evidence: str) -> dict[str
     if not evidence.strip():
         raise ExecutionError("PROMOTION_BLOCKED", "final evidence is empty")
     coordinator = _load_coordinator(run_dir, execution_id)
+    _prerequisite_work("require_gates_available", run_dir, execution_id)
     _require_resolved_failures(run_dir, execution_id, coordinator)
     from workflow_revision_retirement import retire_sealed_revision_workers
     retire_sealed_revision_workers(run_dir, execution_id, verify_only=True)
@@ -4911,8 +5334,7 @@ def promote_feature(run_dir: Path, execution_id: str, evidence: str) -> dict[str
         if any(not _wave_satisfied(run_dir, execution_id, coordinator, wave_id)
                for wave_id in coordinator["wave_ids"]):
             raise ExecutionError("CLEANUP_BLOCKED", "worker resources are not reconciled")
-        from workflow_reconcile import resource_inventory
-        retained = [item for item in resource_inventory(run_dir) if item["kind"] == "worker"]
+        retained = _retained_worker_inventory(run_dir, execution_id)
         coordinator.update(status="done", promoted_head=coordinator["integration_head"],
                            delivered_checkout=str(integration), promotion_evidence=evidence.strip(),
                            delivery_result="feature-checkout", cleanup_retained=retained)
@@ -4951,10 +5373,14 @@ def promote_feature(run_dir: Path, execution_id: str, evidence: str) -> dict[str
             raise ExecutionError(
                 "PROMOTION_BLOCKED", "project branch moved or is dirty"
             )
-        if project_head not in {
-            coordinator["base_head"],
-            coordinator["integration_head"],
-        }:
+        promotion_base, promotion_head = coordinator["base_head"], coordinator["integration_head"]
+        composition = None
+        if coordinator.get("factory_epoch") is not None:
+            from workflow_composition import promotion_target
+            composition = promotion_target(run_dir, execution_id, coordinator)
+            promotion_base = composition["intent"]["outer_head"]
+            promotion_head = composition["receipt"]["head"]
+        if project_head not in {promotion_base, promotion_head}:
             raise ExecutionError(
                 "PROMOTION_BLOCKED", "project HEAD is neither the base nor promoted tip"
             )
@@ -4973,21 +5399,21 @@ def promote_feature(run_dir: Path, execution_id: str, evidence: str) -> dict[str
             journal_path(run_dir, execution_id, "coordinator"),
             {
                 "event": "promotion_intent",
-                "base": coordinator["base_head"],
-                "target": coordinator["integration_head"],
+                "base": promotion_base,
+                "target": promotion_head,
             },
         )
         try:
             promote_ff_only(
                 project,
                 expected_branch=str(coordinator["base_branch"]),
-                expected_base=str(coordinator["base_head"]),
-                target=str(coordinator["integration_head"]),
+                expected_base=str(promotion_base),
+                target=str(promotion_head),
             )
         except GitPromotionError as exc:
             code = (
                 "PROMOTION_FAILED"
-                if head(project) == coordinator["integration_head"]
+                if head(project) == promotion_head
                 else "PROMOTION_BLOCKED"
             )
             raise ExecutionError(code, str(exc)) from exc
@@ -4996,9 +5422,11 @@ def promote_feature(run_dir: Path, execution_id: str, evidence: str) -> dict[str
             record_outer_promotion,
             run_dir,
             Path(str(coordinator["selected_project_root"])),
-            str(coordinator["integration_head"]),
+            str(promotion_head),
         )
-        coordinator["promoted_head"] = coordinator["integration_head"]
+        coordinator["promoted_head"] = promotion_head
+        if composition is not None:
+            coordinator["composition"] = composition["reference"]
         coordinator["promotion_evidence"] = evidence.strip()
         coordinator["status"] = "promoted"
         _save_coordinator(run_dir, execution_id, coordinator)
@@ -5026,7 +5454,7 @@ def promote_feature(run_dir: Path, execution_id: str, evidence: str) -> dict[str
         kind="integration",
         worktree=integration,
         branch_name=str(coordinator["integration_branch"]),
-        expected_tip=str(coordinator["promoted_head"]),
+        expected_tip=str(coordinator["integration_head"]),
         reachable_tip=str(coordinator["promoted_head"]),
     ):
         retained.append(
@@ -5036,15 +5464,15 @@ def promote_feature(run_dir: Path, execution_id: str, evidence: str) -> dict[str
                 "path": str(integration),
             }
         )
-    from workflow_reconcile import resource_inventory
-    coordinator["cleanup_retained"] = retained + [
-        item for item in resource_inventory(run_dir) if item["kind"] == "worker"
-    ]
+    coordinator["cleanup_retained"] = retained + _retained_worker_inventory(run_dir, execution_id)
     if retained:
         _save_coordinator(run_dir, execution_id, coordinator)
         raise ExecutionError("CLEANUP_BLOCKED", "integration resources remain")
     coordinator["status"] = "done"
     _save_coordinator(run_dir, execution_id, coordinator)
+    if read_json(run_dir / "run.json").get("shared_admission"):
+        from workflow_projects import release_resources
+        release_resources(run_dir, "worktrees", [f"{execution_id}/candidate/integration"])
     return coordinator
 
 
@@ -5099,6 +5527,25 @@ def describe_status(run_dir: Path, execution_id: str) -> dict[str, Any]:
     }
 
 
+@contextmanager
+def _worker_liveness_lock(run_dir, execution_id=None):
+    """Wait for acquisition only; body errors and cancellation never retry."""
+    from contextlib import ExitStack
+    import time
+    from workflow_state import lock, WorkflowError
+    with ExitStack() as acquired:
+        while True:
+            try:
+                acquired.enter_context(lock(Path(run_dir).parent) if execution_id is None
+                                       else _execution_transition_lock(Path(run_dir), execution_id))
+                break
+            except (WorkflowError, ExecutionError) as error:
+                if error.code != "WORKFLOW_BUSY":
+                    raise
+                time.sleep(.05)
+        yield
+
+
 def _serialized_transition(function):
     """Share objective fences and Git transitions under the same owner lock."""
     from functools import wraps
@@ -5107,7 +5554,29 @@ def _serialized_transition(function):
         from workflow_state import lock, WorkflowError
         from workflow_timing import measure, scope, flush
         try:
-            with scope(Path(run_dir)), lock(Path(run_dir).parent):
+            # Worker ownership, fences and scope are checked after acquisition.
+            # A valid peer admission can exceed one lock-attempt window without
+            # making a worker's start, recovery claim or heartbeat an execution failure.
+            from contextlib import nullcontext
+            execution = args[0] if args else kwargs.get("execution_id")
+            owner_lock = (nullcontext() if function.__name__ == "complete_wave" else
+                          _worker_liveness_lock(run_dir, execution)
+                          if function.__name__ in {"start_task", "heartbeat_task", "recover_task"}
+                          else lock(Path(run_dir).parent))
+            with scope(Path(run_dir)), owner_lock:
+                if function.__name__ != "complete_wave":
+                    from workflow_author_operations import guard_mutation
+                    name = function.__name__
+                    selected = args[1] if name == "prepare_execution" and len(args) > 1 else execution
+                    action = ("heartbeat" if name == "heartbeat_task" else
+                              "authoring" if name == "seal_tdd_base" else
+                              "plan" if name == "replan_future" else
+                              "composition" if name in {"integrate_wave", "fail_wave", "seal_feature", "promote_feature"}
+                              else "admission")
+                    target = ((selected, args[1], args[2]) if name in
+                              {"arm_task", "start_task", "heartbeat_task", "recover_task", "requeue_task", "finish_task", "admit_task"}
+                              and len(args) >= 3 else selected)
+                    guard_mutation(Path(run_dir), action, target)
                 try:
                     from workflow_statistics import safe_clock, safe_record
                     started = safe_clock()
@@ -5124,12 +5593,13 @@ def _serialized_transition(function):
                     with measure(Path(run_dir), stage):
                         result = function(run_dir, *args, **kwargs)
                 flush()
-                if function.__name__ != "heartbeat_task" and safe_record is not None:
+                deferred = isinstance(result, _ResourceDeferral)
+                if function.__name__ != "heartbeat_task" and not deferred and safe_record is not None:
                     try:
                         safe_record(Path(run_dir), function.__name__, started=started)
                     except Exception:
                         pass  # Observations cannot reverse a successful transition.
-                return result
+                return [] if deferred else result
         except WorkflowError as error:
             raise ExecutionError(error.code, str(error)) from error
     return serialized

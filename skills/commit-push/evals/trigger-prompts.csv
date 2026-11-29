@@ -15,3 +15,5 @@ commit-push-natural,true,please commit and push
 commit-push-trailing,true,commit and push using $commit-push
 commit-push-polite,true,Could you commit everything and push this branch?
 commit-push-claude-trailing,true,Please commit and push using /skills:commit-push
+commit-push-delivery-handoff-true,true,Commit all changes in this released delivery checkout and push its selected non-default branch.
+commit-push-delivery-handoff-false,false,Record the automatic delivery policy without committing or pushing.

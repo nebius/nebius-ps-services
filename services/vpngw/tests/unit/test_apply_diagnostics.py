@@ -108,3 +108,14 @@ def test_well_formed_unready_status_is_distinct_from_malformed_evidence(error, r
     assert reason in projected
     assert "cause-invalid-data" not in projected
     assert "sensitive" not in str(projected)
+
+
+def test_empty_workload_coverage_raises_typed_planning_cause():
+    from nebius_vpngw.deploy.apply_diagnostics import first_failure
+    from nebius_vpngw.deploy.recovery import CAUSES, WorkloadCoverageUnavailable
+
+    error = WorkloadCoverageUnavailable(
+        "No workload subnets match the approved local-prefix intent"
+    )
+    assert first_failure(error) == Failure("planning", "no-covered-workload-subnets")
+    assert "no-covered-workload-subnets" in CAUSES

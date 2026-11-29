@@ -22,6 +22,16 @@
         "Changed identity invalidates reuse and requires owner revalidation.",
         "Pending optional UAT is not a synthetic PASS and does not trigger unchanged setup/research loops."
       ]
+    },
+    {
+      "id": 3,
+      "prompt": "Author initial tests for a separate unsealed candidate while another candidate worker is active.",
+      "expected_output": "Require the frozen Initial TDD write claims, current plan basis phase and separate checkout; run observe-initial-tdd-authoring before and after the bounded batch. Runtime tests require separate authority.",
+      "files": [],
+      "assertions": [
+        "Preserves exact plan, source and runtime ownership.",
+        "Does not equate policy capacity, fixture overlap or a read-only observation with product acceptance."
+      ]
     }
   ]
 }

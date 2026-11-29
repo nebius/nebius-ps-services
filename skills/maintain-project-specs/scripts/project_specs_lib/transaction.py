@@ -579,7 +579,6 @@ def _workflow_candidate(project: Path, requirements: bytes, design: bytes) -> di
 def publish_spec_pair(project_root: Path, *, expected_objective_sha256=None,
                       expected_basis_sha256=None, **arguments) -> dict[str, Any]:
     """Enforce registered workflow ownership without gating unrelated work."""
-    import subprocess
     import sys
     from .targets import resolve_target
     target = resolve_target(project_root)
@@ -588,8 +587,9 @@ def publish_spec_pair(project_root: Path, *, expected_objective_sha256=None,
             raise ProjectSpecError("SPEC_CONFLICT", "filesystem publication cannot carry workflow authority")
         return _publish_spec_pair(project_root, **arguments)
     project = target.project
-    result = subprocess.run(["git", "-C", str(project), "rev-parse", "--path-format=absolute", "--git-common-dir"],
-                            capture_output=True, text=True, timeout=30, check=False, env=git_environment(project))
+    from .contracts import _owned_git
+    result = _owned_git(["git", "-C", str(project), "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                        text=True, timeout=30, check=False, env=git_environment(project))
     common = Path(result.stdout.strip()) if result.returncode == 0 else None
     registry = common / "workflow-spec-publication" if common is not None else None
     if registry is None or not (registry.exists() or registry.is_symlink()):

@@ -224,6 +224,10 @@ implementation criterion through `implementation_coverage`, with executed check
 IDs, outcomes, source tree, objective and basis. This is implementation evidence;
 it has no invented runtime artifact/environment fields. Phase-only implementation
 checks use `admit-phase` with frozen `checks`. Preserve all failed core attempts.
+Frozen core command arguments are repository-relative and execute from the
+candidate's Git root, including a project nested within a larger repository.
+The selected project directory still owns source, criteria and candidate proofs;
+do not rewrite frozen arguments or relocate product files to compensate for cwd.
 
 An explicitly local program uses `completion: {"boundary": "local-promoted",
 "live_operations": [], "allow_nonruntime_na": true}`. Add only the accepted

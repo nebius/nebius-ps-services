@@ -84,8 +84,11 @@
   and authority outside the requested repair remain binding.
 - Before modifying a project, read the applicable CLAUDE.md and CLAUDE.local.md
   files along its directory hierarchy, plus applicable .claude rules and any
-  explicit imports. Claude loads ancestor and project instructions together;
-  it does not automatically discover AGENTS.md or AGENTS.override.md.
+  explicit imports. Claude Code 2.1.277 and later can load AGENTS.md and
+  .claude/AGENTS.md when no ancestor or project CLAUDE.md, .claude/CLAUDE.md or
+  CLAUDE.local.md takes precedence under the native Project instructions setting.
+  Personal and managed instructions still apply. AGENTS.override.md and
+  AGENTS.local.md are not discovered; do not assume Codex override rules.
 - Preserve higher-priority security, privacy, authorization and publication
   constraints. Stop before mutation when applicable instructions conflict and
   cannot be reconciled; identify the conflict and request direction.

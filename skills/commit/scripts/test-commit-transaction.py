@@ -2147,6 +2147,13 @@ class CommitTransactionTest(TransactionFixture):
                 self.assertEqual(git(self.root, "write-tree"), real_index)
                 record.unlink()
 
+    def test_missing_owner_state_cannot_release_managed_namespace(self) -> None:
+        child = self.base / "repo-worktrees" / "unclaimed-delivery"
+        child.parent.mkdir()
+        git(self.root, "worktree", "add", "-qb", "feature/unclaimed", str(child))
+        with self.assertRaisesRegex(transaction.TransactionError, "no verified owner release"):
+            transaction._managed_worktree_name(self.root, child)
+
     def test_direct_authorization_cannot_commit_a_managed_worktree_child(self) -> None:
         child = self.base / "repo-worktrees" / "managed-child"
         child.parent.mkdir()

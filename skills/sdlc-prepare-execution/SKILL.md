@@ -88,7 +88,9 @@ Prepare one locked delivery slice for isolated TDD and bounded dependency-wave i
   a source manifest/program, this phase handles SLICE/source coverage or phase
   barriers, or it handles delivery admission, phase exit or protected completion.
 
-- Reload `current-state.json`, the latest checkpoint, and active feature state.
+- Reload the explicit execution phase, checkpoint and fingerprints through
+  `workflow_phase`; never substitute the run-wide coordinator checkpoint. Read
+  `../worktree/references/software-factory.md` for shared epochs and admission.
 - Read the locked plan and the state-schema reference owned by `sdlc-start`.
 - Read `references/execution-plane.md` before preparing or recovering resources.
 - Inspect Git branch, status, `HEAD`, worktree registry, and plan fingerprint.
@@ -243,7 +245,7 @@ explicit deferred obligations, and preserve requested meaningful-scope UAT.
   through those adapters and return validation to the shared owner.
 - Keep run state, plans, evidence, steering, screenshots, and transcripts under
   `<agent-home>/sdlc-runs/<project-id>/<run-id>/`.
-- Reload `current-state.json` and the latest checkpoint before changing phase
+- Reload the selected execution phase state and latest checkpoint through the shared phase accessor before changing phase
   state or writing evidence.
 - Classify every failure before retrying or routing backward.
 - Treat hooks as invariant guardrails only; do not make hooks orchestrate the

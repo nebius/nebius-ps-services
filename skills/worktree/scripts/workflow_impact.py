@@ -52,6 +52,14 @@ REVISION_RE = re.compile(r"r[0-9]{4}\Z")
 FEATURE_RE = re.compile(r"(?:FEAT|SLICE)-[0-9]{3,}\Z")
 ATTEMPT_RE = re.compile(r"attempt-([0-9]{4,12})\.json\Z")
 MAX_GENERATION = 999_999_999_999
+MAX_RECEIPT_HISTORY_RECORDS = 4096
+MAX_RECEIPT_HISTORY_BYTES = 32 * 1024 * 1024
+# These describe a publication's physical checkout and receipt ancestry. Every
+# other field, including unknown future fields, remains semantically binding.
+RECEIPT_PROVENANCE_FIELDS = frozenset({
+    "generation", "prior_impact_sha256", "spec_receipt_sha256",
+    "spec_transition", "spec_transition_sha256",
+})
 
 
 class ObjectiveImpactError(RuntimeError):
@@ -328,9 +336,14 @@ def publish(
     run_dir: Path,
     binding: dict[str, object],
     refinement: dict[str, object],
+    *, execution_id: str | None = None,
 ) -> tuple[dict[str, Any], str]:
-    with _publication_lock(run_dir):
-        return _publish_locked(spec_checkout(run_dir, project_root), run_dir, binding, refinement)
+    from workflow_state import lock
+    from workflow_author_operations import guard_mutation
+    with lock(run_dir.parent), _publication_lock(run_dir):
+        guard_mutation(run_dir, "program")
+        return _publish_locked(spec_checkout(run_dir, project_root, execution_id=execution_id),
+                               run_dir, binding, refinement)
 
 
 def spec_checkout(
@@ -484,7 +497,76 @@ def verify_current(
             raise ObjectiveImpactError(
                 "REPLAN_REQUIRED", "canonical project specs drifted after impact settlement"
             )
+    if execution_id is not None:
+        return _execution_receipt(run_dir, execution_id, receipt, receipt_sha256)
     return receipt, receipt_sha256
+
+
+def _execution_receipt(run_dir, execution_id, current, current_sha256):
+    """Retain exact settled evidence across semantically identical peer receipts.
+
+    The run-wide ledger still owns publication. A sibling's physical worktree
+    changes the canonical spec receipt digest even when every contract byte and
+    impact decision is unchanged. Follow its authenticated published ancestry,
+    not filename adjacency, back to the execution's already-frozen receipt.
+    Any intervening semantic change selects current evidence and therefore still
+    requires ordinary basis settlement/replanning; reversion cannot hide it.
+    """
+    pointer_path = _basis_path(run_dir, execution_id)
+    if not pointer_path.exists() and not pointer_path.is_symlink():
+        return current, current_sha256
+    pointer = _read(pointer_path, "execution basis pointer")
+    fingerprint = pointer.get("sha256")
+    if (pointer.get("schema") != "workflow/execution-basis-pointer-v2"
+            or not isinstance(fingerprint, str) or SHA256_RE.fullmatch(fingerprint) is None
+            or pointer.get("path") != f"bases/{execution_id}/{fingerprint}.json"):
+        raise ObjectiveImpactError("BASIS_INVALID", "execution basis pointer is invalid")
+    basis = _read(run_dir / pointer["path"], "execution basis")
+    target = basis.get("impact_sha256")
+    if (canonical_digest(basis) != fingerprint or basis.get("execution_id") != execution_id
+            or basis.get("owner") != current.get("workflow")
+            or not isinstance(target, str) or SHA256_RE.fullmatch(target) is None):
+        raise ObjectiveImpactError("BASIS_INVALID", "execution impact binding is invalid")
+    if target == current_sha256:
+        return current, current_sha256
+
+    paths = []
+    for count, path in enumerate(_root(run_dir).iterdir(), 1):
+        if count > MAX_RECEIPT_HISTORY_RECORDS:
+            raise ObjectiveImpactError("BASIS_INVALID", "impact receipt ancestry exceeds its record bound")
+        match = ATTEMPT_RE.fullmatch(path.name)
+        if match is not None and int(match.group(1)) < current["generation"]:
+            paths.append((int(match.group(1)), path))
+    semantics = {key: value for key, value in current.items() if key not in RECEIPT_PROVENANCE_FIELDS}
+    expected = current.get("prior_impact_sha256")
+    generation = current["generation"]
+    changed = False
+    total = 0
+    for ordinal, path in sorted(paths, reverse=True):
+        if not isinstance(expected, str) or SHA256_RE.fullmatch(expected) is None:
+            break
+        _require_regular(path, "retained objective impact attempt")
+        total += path.stat().st_size
+        if total > MAX_RECEIPT_HISTORY_BYTES:
+            raise ObjectiveImpactError("BASIS_INVALID", "impact receipt ancestry exceeds its byte bound")
+        receipt = _read(path, "retained objective impact attempt")
+        identity = canonical_digest(receipt)
+        if identity != expected:
+            # Interrupted publication may leave an immutable but unselected
+            # attempt. It is not an ancestor and cannot authorize this basis.
+            continue
+        if (receipt.get("schema") != RECEIPT_SCHEMA
+                or receipt.get("workflow") != current.get("workflow")
+                or type(receipt.get("generation")) is not int
+                or receipt["generation"] != ordinal or not 0 < ordinal < generation):
+            raise ObjectiveImpactError("BASIS_INVALID", "impact receipt ancestry is invalid")
+        changed |= {key: value for key, value in receipt.items()
+                    if key not in RECEIPT_PROVENANCE_FIELDS} != semantics
+        if identity == target:
+            return (current, current_sha256) if changed else (receipt, identity)
+        expected = receipt.get("prior_impact_sha256")
+        generation = ordinal
+    raise ObjectiveImpactError("BASIS_INVALID", "execution impact receipt is missing from published ancestry")
 
 
 def _basis_path(run_dir: Path, execution_id: str) -> Path:
@@ -529,17 +611,31 @@ def _identity_files(project_root: Path, *, owner: str, task_policy=None) -> dict
         "worktree/references/workflow-invariants.md",
         "worktree/references/automatic-projects.md",
         "worktree/references/worker-waves.md",
+        "worktree/references/stopped-helper-cohorts.md",
+        "worktree/references/software-factory.md",
+        "worktree/references/resource-scopes.md",
+        "worktree/references/final-validation-isolation.md",
+        "worktree/references/coordinator-authoring.md",
+        "worktree/references/material-input-adoption.md",
+        "worktree/references/completed-test-revision.md",
         "worktree/references/statistics.md",
         "worktree/scripts/workflow_statistics_delivery.py",
         "worktree/references/task-acceptance.md",
+        "worktree/references/candidate-preservation.md",
+        "worktree/references/validation-revision.md",
+        "worktree/references/source-revision.md",
+        "worktree/references/test-verification-continuation.md",
         "worktree/references/optional-uat.md",
         "worktree/scripts/workflow_task_acceptance.py",
         "worktree/scripts/workflow_task_container.py",
         "worktree/references/issue-resolution.md",
+        "worktree/references/unresolved-recovery.md",
+        "sdlc-start/references/continuation-policy.md",
         "worktree/references/document-delivery.md",
         "worktree/assets/worker-result.schema.json",
         "sdlc-start/references/state-schema.md",
         "sdlc-prepare-execution/references/execution-plane.md",
+        "sdlc-classify-failure/references/worker-binding-correction.md",
     ):
         sources.add(catalog / relative)
     if needs_container:
@@ -564,7 +660,7 @@ _CURRENT_INPUTS = object()
 
 
 def _execution_basis(run_dir, execution_id, plan_digest, project_root, receipt, receipt_sha256,
-                     input_digest=_CURRENT_INPUTS):
+                     input_digest=_CURRENT_INPUTS, *, strict_head=True):
     from workflow_objectives import validate_run
     run, objective = validate_run(run_dir)
     plans = [path for path in (run_dir / "plans").rglob("*.md")
@@ -591,14 +687,23 @@ def _execution_basis(run_dir, execution_id, plan_digest, project_root, receipt, 
         # No effects or external checks since validate_run above. Consume only
         # these inputs now; do not carry reusable context across program checks.
         inputs = read(run_dir / latest["snapshot"])["inputs"]
-        program_basis = _slice_basis(run_dir, execution_id, _verify_inputs(run_dir, project_root, inputs))
+        program_project = spec_checkout(run_dir, project_root, execution_id=execution_id,
+                                        strict_head=strict_head)
+        program_basis = _slice_basis(run_dir, execution_id, _verify_inputs(run_dir, program_project, inputs))
     from workflow_capacity import policy
     from workflow_validation import plan_path
     from workflow_task_acceptance import load_policy
     from workflow_execution import parse_locked_plan
-    task_policy = load_policy(run_dir, plans[0], [t.task_id for t in parse_locked_plan(plans[0].read_text())])
+    from workflow_resource_scopes import verify as verify_resource_scopes
+    tasks = parse_locked_plan(plans[0].read_text())
+    # The locked plan already binds the review digest. Recheck the retained
+    # evidence at current-basis boundaries without altering historical schemas.
+    verify_resource_scopes(run_dir, execution_id, plans[0], tasks)
+    from workflow_candidate_preservation import verify_plan as verify_candidate_preservation
+    verify_candidate_preservation(run_dir, execution_id, plans[0], tasks)
+    task_policy = load_policy(run_dir, plans[0], [t.task_id for t in tasks])
     uat = read(run_dir / latest["snapshot"])["uat"]
-    return {
+    result = {
         "schema": EXECUTION_BASIS_SCHEMA, "owner": run["owner"],
         "execution_id": execution_id, "objective_id": objective["objective_id"],
         "plan_digest": plan_digest, "plan_path": str(plans[0]),
@@ -619,25 +724,32 @@ def _execution_basis(run_dir, execution_id, plan_digest, project_root, receipt, 
         "validation_plan_sha256": canonical_digest(read(plan_path(plans[0]))),
         "task_acceptance_policy": task_policy,
         "task_acceptance_policy_sha256": canonical_digest(task_policy) if task_policy is not None else None,
-        "policy_sha256": canonical_digest(policy(run_dir)),
+        "policy_sha256": canonical_digest(policy(run_dir, execution_id=execution_id)),
     }
+    if (run_dir / "factory/bindings" / (execution_id + ".json")).exists():
+        from workflow_factory import binding
+        result["factory_epoch"] = binding(run_dir, execution_id)
+    return result
 
 
 def settle_execution(run_dir: Path, execution_id: str, plan_digest: str, project_root: Path,
                      allow_basis_creation: bool = False) -> dict[str, object]:
-    from workflow_objectives import _writers_quiescent, validate_run
+    from workflow_objectives import validate_run
     from workflow_state import write, read
     if SHA256_RE.fullmatch(plan_digest) is None:
         raise ObjectiveImpactError("RUN_STATE_INVALID", "execution plan digest is invalid")
     spec_checkout(run_dir, project_root, execution_id=execution_id)
-    receipt, receipt_sha256 = verify_current(run_dir, project_root)
+    receipt, receipt_sha256 = verify_current(run_dir, project_root, execution_id=execution_id)
     path = _basis_path(run_dir, execution_id)
     existing = _read(path, "execution basis pointer") if path.exists() else None
     value = _execution_basis(run_dir, execution_id, plan_digest, project_root, receipt, receipt_sha256)
     fingerprint = canonical_digest(value)
     if existing is not None and existing.get("sha256") == fingerprint:
         return value
-    _writers_quiescent(run_dir)
+    from workflow_author_operations import guard_mutation
+    guard_mutation(run_dir, "plan", execution_id)
+    from workflow_factory import settlement_quiescence
+    settlement_quiescence(run_dir, execution_id, value)
     run, objective = validate_run(run_dir)
     if existing is not None:
         prior = read(run_dir / existing["path"])
@@ -662,7 +774,8 @@ def settle_execution(run_dir: Path, execution_id: str, plan_digest: str, project
     return value
 
 
-def verify_execution(run_dir: Path, execution_id: str, plan_digest: str, project_root: Path, *, allow_fenced: bool = False) -> dict[str, object]:
+def verify_execution(run_dir: Path, execution_id: str, plan_digest: str, project_root: Path, *, allow_fenced: bool = False,
+                     strict_head: bool = True) -> dict[str, object]:
     from workflow_objectives import check_dispatch
     from workflow_state import read
     if not allow_fenced:
@@ -676,7 +789,7 @@ def verify_execution(run_dir: Path, execution_id: str, plan_digest: str, project
         raise ObjectiveImpactError("BASIS_INVALID", "execution basis pointer is invalid")
     value = read(run_dir / pointer["path"])
     current = _execution_basis(run_dir, execution_id, plan_digest, project_root, receipt, receipt_sha256,
-                               input_digest=value["input_dependencies_sha256"])
+                               input_digest=value["input_dependencies_sha256"], strict_head=strict_head)
     if canonical_digest(value) != fingerprint or value != current:
         raise ObjectiveImpactError("REPLAN_REQUIRED", "immutable execution basis is stale")
     return value

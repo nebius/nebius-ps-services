@@ -65,7 +65,7 @@ class RetirementTests(RevisionFixture):
         reservation = read(self.run_dir.parents[2] / "workflow-capacity/reservations.json")
         row = reservation["runs"][str(self.run_dir)]
         self.assertEqual(row["workers"], [])
-        self.assertIsNone(row["active_wave"])
+        self.assertEqual(row["active_waves"], [])
         self.assertEqual(row["worktrees"], ["FEAT-001/WAVE-001/TASK-001"])
         self.assertEqual(self.candidate.read_bytes(), self.candidate_bytes)
         self.assertEqual(self.prepare_revision(), prepared)
@@ -220,8 +220,9 @@ class RetirementTests(RevisionFixture):
             owner.retire_sealed_revision_workers(self.run_dir, "FEAT-001")
         self.assertFalse((self.archive() / "snapshot.json").exists())
         write(path, stopped)
-        with mock.patch.object(owner, "MAX_BYTES", 1), self.assertRaises(engine.ExecutionError):
-            self.dispatch_replacement()
+        with mock.patch.object(owner, "MAX_BYTES", 1):
+            self.assertEqual(len(self.dispatch_replacement()), 1)
+        self.assertTrue((self.archive() / "retained.json").exists())
         self.assertEqual(self.candidate.read_bytes(), self.candidate_bytes)
 
     def test_terminal_replay_verifies_archive_without_mutating_capacity(self):

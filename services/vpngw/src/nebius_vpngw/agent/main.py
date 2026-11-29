@@ -161,6 +161,19 @@ VM_HA_STANDBY_REPLACEMENT_INHIBITION_PATH = (
 )
 
 _STATUS_SCHEMA = "nebius-vpngw/vm-ha-status-v1"
+
+
+def _agent_release() -> str | None:
+    """The running process's own release; None when metadata is unavailable."""
+
+    try:
+        from nebius_vpngw import __version__
+
+        return str(__version__)
+    except Exception:  # pragma: no cover - packaging metadata is environmental
+        return None
+
+
 _VM_HA_MTLS_ROTATION_QUIESCENCE_CAPABILITY = "vm-ha-mtls-rotation-quiescence-v1"
 _RUNTIME_BLOCKERS: tuple[str, ...] = ()
 VM_HA_STANDBY_READY_MAX_AGE_SECONDS = 10.0
@@ -2160,6 +2173,68 @@ class VMHAEffectAdapter:
         self._event(action, event="completed", started_at=started_at)
 
 
+def persist_failover_trigger(
+    state_dir: Path,
+    payload: Mapping[str, object],
+    boot_id: object,
+    *,
+    now: Callable[[], float] = time.time,
+) -> Path:
+    """Persist the latest decision event as durable failover-trigger evidence.
+
+    A strict sibling of the journal record: support bundles collect it, and the
+    strictly validated controller checkpoint and transfer lineage stay unchanged.
+    """
+
+    path = state_dir / "failover-trigger.json"
+    _atomic_write_json(
+        path,
+        {
+            "schema": "nebius-vpngw/vm-ha-failover-trigger-v1",
+            "recorded_at": now(),
+            "boot_id": boot_id,
+            "decision": dict(payload),
+        },
+    )
+    return path
+
+
+def vm_ha_decision_event(
+    policy: VMHAController,
+    snapshot: ControllerSnapshot,
+    previous: ControllerCheckpoint,
+    decision: ControllerResult,
+) -> dict[str, object] | None:
+    """Build the failover-trigger journal record, or None when nothing fired.
+
+    Pure presentation evidence: booleans, ages, static trigger and reason
+    names, node and operation identifiers only. It never feeds decisions.
+    """
+    started = (
+        decision.state is HAState.SUSPECT
+        and previous.suspect_since is None
+        and decision.checkpoint.suspect_since is not None
+    )
+    admitted = (
+        decision.action is not None and decision.action.kind is ActionKind.STOP_FORMER_OWNER
+    )
+    if not (started or admitted):
+        return None
+    classified = policy.suspicion_evidence(snapshot)
+    payload: dict[str, object] = {
+        "event": "automatic-stop-admitted" if admitted else "suspicion-started",
+        "evidence": list(cast(tuple, classified["evidence"])),
+        "monotonic_ms": round(snapshot.now * 1000, 3),
+        "reasons": list(decision.reasons),
+        "schema": "nebius-vpngw/vm-ha-decision-event-v1",
+        "target_node_id": snapshot.peer_node_id,
+        "trigger": classified["trigger"],
+    }
+    if decision.action is not None:
+        payload["operation_id"] = decision.action.operation_id
+    return payload
+
+
 class VMHAControllerRuntime:
     """Concrete durable composition of snapshot, policy, effect, and status ports."""
 
@@ -2194,6 +2269,24 @@ class VMHAControllerRuntime:
             previous: ControllerCheckpoint,
             decision: ControllerResult,
         ) -> None:
+            try:
+                # Durable journal evidence naming the exact failover trigger.
+                # Presentation only: it never changes decisions or authority.
+                payload = vm_ha_decision_event(policy, snapshot, previous, decision)
+                if payload is not None:
+                    print(
+                        "[VM-HA-DECISION] "
+                        + json.dumps(payload, sort_keys=True, separators=(",", ":")),
+                        flush=True,
+                    )
+                    persist_failover_trigger(
+                        status_path.parent,
+                        payload,
+                        getattr(snapshot, "boot_id", None),
+                    )
+            except Exception:
+                # Journal evidence cannot affect controller authority.
+                pass
             if transfer_progress is None or previous.pending_action is None:
                 return
             pending = previous.pending_action
@@ -2496,6 +2589,9 @@ class VMHAControllerRuntime:
                 STANDBY_REPLACEMENT_INHIBITION_CAPABILITY,
                 STANDBY_RESTORATION_CAPABILITY,
             ],
+            # Additive running-release evidence: the loaded agent's own release,
+            # beside the installed-metadata observation status reads over SSH.
+            "agent_release": _agent_release(),
             "state": result.state.value,
             "heartbeat": {
                 "schema_version": 6,
@@ -3429,6 +3525,7 @@ def _blocked_vm_ha_status(
             STANDBY_REPLACEMENT_INHIBITION_CAPABILITY,
             STANDBY_RESTORATION_CAPABILITY,
         ],
+        "agent_release": _agent_release(),
         "state": HAState.BLOCKED.value,
         "reasons": list(vm_ha_runtime_blockers()),
         "recovery_action": None,

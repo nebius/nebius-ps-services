@@ -70,8 +70,10 @@ from .config_wizard import (
     WizardValidationError,
     run_config_wizard,
 )
+from .deploy import rolling_executor
 from .deploy.apply_context import load_local_config
 from .deploy.apply_diagnostics import (
+    Failure,
     PreparationBlocked,
     VerificationFailure,
     observation_pending,
@@ -1580,8 +1582,32 @@ def _vm_ha_observation_matches_bindings(
     ):
         from .deploy.ha_enforced_resume import admit
 
-        if admit(lifecycle, observation):
+        try:
+            enforced_recovery_admitted = admit(lifecycle, observation)
+        except ValueError:
+            # This is a pure match predicate: an inadmissible partial-table
+            # recovery is simply not a match; the owning validators raise.
+            enforced_recovery_admitted = False
+        if enforced_recovery_admitted:
             expected = {k: v for k, v in expected.items() if k != "route-targets-digest"}
+    if lifecycle is not None and lifecycle.transaction is not None:
+        from .deploy import rolling_upgrade
+
+        try:
+            rolling_record = rolling_upgrade.authority(lifecycle)
+        except ValueError:
+            rolling_record = None
+        if rolling_record is not None and lifecycle.transaction.pending_effect == (
+            rolling_upgrade.transfer_effect(rolling_record["standby_node"])
+        ):
+            # The controller owns the cutover window: until the transfer effect
+            # completes and mints the rolling owner bindings, the observed owner
+            # may legitimately be either member.
+            expected = {
+                key: value
+                for key, value in expected.items()
+                if key not in {"shared-allocation-owner-compute", "shared-allocation-owner-nic"}
+            }
     return all(
         vm_ha_resource_binding_matches_observation(
             key,
@@ -2712,15 +2738,15 @@ def _vm_ha_mtls_exact_identity(
     )
 
 
-def _prepare_vm_ha_managed_mtls(
+def _vm_ha_mtls_pair_statuses(
     *,
     ssh: SSHPush,
     ordered_instances: list[t.Any],
     targets: dict[str, str],
     local_cfg: dict[str, t.Any],
     runtime_binding: t.Any,
-) -> _VMHAMTLSApplyTransaction:
-    """Bootstrap, resume, repair, or replace managed mTLS before HA activation."""
+) -> tuple[list[tuple[t.Any, str]], dict[str, dict[str, object]], dict[str, bool]]:
+    """Read-only per-member managed-mTLS status with exact identity checks."""
 
     binding_by_node = {node.node_id: node for node in runtime_binding.nodes}
     entries: list[tuple[t.Any, str]] = []
@@ -2742,14 +2768,22 @@ def _prepare_vm_ha_managed_mtls(
             raise RuntimeError("managed mTLS status returned invalid evidence")
         statuses[node.node_id] = t.cast(dict[str, object], result)
         entries.append((inst_cfg, target))
-
     exact = {
         node_id: _vm_ha_mtls_exact_identity(
             status, binding_by_node[node_id], runtime_binding.cluster_id
         )
         for node_id, status in statuses.items()
     }
-    healthy = all(
+    return entries, statuses, exact
+
+
+def _vm_ha_mtls_fast_path_cross_pinned(
+    statuses: dict[str, dict[str, object]],
+    exact: dict[str, bool],
+) -> bool:
+    """True when both members are healthy, exact and mutually cross-pinned."""
+
+    healthy = len(statuses) == 2 and all(
         exact[node_id]
         and status.get("state") == "healthy"
         and status.get("operation_id") is None
@@ -2758,16 +2792,37 @@ def _prepare_vm_ha_managed_mtls(
         and status.get("inhibition_operation_id") is None
         for node_id, status in statuses.items()
     )
-    if healthy:
-        node_ids = tuple(statuses)
-        first, second = node_ids
-        cross_pinned = statuses[first].get("peer_fingerprints") == [
-            statuses[second]["certificate_fingerprint"]
-        ] and statuses[second].get("peer_fingerprints") == [
-            statuses[first]["certificate_fingerprint"]
-        ]
-        if cross_pinned:
-            return _VMHAMTLSApplyTransaction(None, None, ())
+    if not healthy:
+        return False
+    first, second = tuple(statuses)
+    return bool(
+        statuses[first].get("peer_fingerprints")
+        == [statuses[second]["certificate_fingerprint"]]
+        and statuses[second].get("peer_fingerprints")
+        == [statuses[first]["certificate_fingerprint"]]
+    )
+
+
+def _prepare_vm_ha_managed_mtls(
+    *,
+    ssh: SSHPush,
+    ordered_instances: list[t.Any],
+    targets: dict[str, str],
+    local_cfg: dict[str, t.Any],
+    runtime_binding: t.Any,
+) -> _VMHAMTLSApplyTransaction:
+    """Bootstrap, resume, repair, or replace managed mTLS before HA activation."""
+
+    binding_by_node = {node.node_id: node for node in runtime_binding.nodes}
+    entries, statuses, exact = _vm_ha_mtls_pair_statuses(
+        ssh=ssh,
+        ordered_instances=ordered_instances,
+        targets=targets,
+        local_cfg=local_cfg,
+        runtime_binding=runtime_binding,
+    )
+    if _vm_ha_mtls_fast_path_cross_pinned(statuses, exact):
+        return _VMHAMTLSApplyTransaction(None, None, ())
 
     if any(
         status.get("operation_kind") == "rotation"
@@ -3281,11 +3336,13 @@ class _VMHAApplyConvergenceFailed(RuntimeError):
 class _VMHAAgentPackagePreparationFailed(_VMHAApplyConvergenceFailed, PackagePreparationFailure):
     """Safe member-bound package failure for apply and the vm-ha facade."""
 
-    def __init__(self, member: int, detail: str | None) -> None:
+    def __init__(self, member: int, detail: str | None, node_id: str | None = None) -> None:
+        # ``member`` is the canonical zero-based member index everywhere.
         self.member, self.detail = member, detail
+        self.member_label = f"{node_id} (index {member})" if node_id else f"index {member}"
         detail = detail or "unexpected package-preparation error"
         super().__init__(
-            f"Package preparation failed on member {member}.\nReason: {detail}",
+            f"Package preparation failed on member {self.member_label}.\nReason: {detail}",
             reason=f"package-preparation-failed-member-{member}",
             next_action=f"{detail}; correct the reported problem and rerun apply",
         )
@@ -3372,7 +3429,14 @@ def _vm_ha_convergence_diagnostics(
 
 def _vm_ha_package_failure_reason(error: Exception) -> str | None:
     from .deploy.apply_diagnostics import unavailable_observation
+    from .deploy.ordinary_handoff import PackageUnresolved
+    from .deploy.recovery import error_chain
 
+    for cause in error_chain(error):
+        # Closed worker predicate plus bounded worker-sanitized guest evidence.
+        # GuestFailure keeps its existing typed path; its text stays private.
+        if isinstance(cause, PackageUnresolved):
+            return str(cause)
     observation = unavailable_observation(error)
     if observation is not None and observation.first is not None:
         outcome = "pending" if observation.retryable else "blocked"
@@ -3433,7 +3497,9 @@ def _prepare_vm_ha_agent_package(
         raise
     except (OSError, RuntimeError, ValueError, EOFError, paramiko.SSHException) as error:
         raise _VMHAAgentPackagePreparationFailed(
-            inst_cfg.instance_index + 1, _vm_ha_package_failure_reason(error)
+            inst_cfg.instance_index,
+            _vm_ha_package_failure_reason(error),
+            getattr(getattr(inst_cfg, "vm_ha_node", None), "node_id", None) or inst_cfg.hostname,
         ) from error
 
 
@@ -4584,7 +4650,7 @@ def _wait_for_vm_ha_agent_status(
     stall_timeout_seconds: float = 120.0,
     **fetch_kwargs: t.Any,
 ) -> dict[str, t.Any]:
-    from .deploy.apply_diagnostics import Failure, VerificationFailure
+    from .deploy.apply_diagnostics import VerificationFailure
 
     first: Failure | None = None
     latest = Failure(phase, "status-observation-unavailable")
@@ -5580,12 +5646,182 @@ def _vm_ha_missing_standby_owner_refresh_required(
     return not (isinstance(capabilities, list) and required_capabilities.issubset(capabilities))
 
 
+def _vm_ha_recorded_releases(lifecycle_state: "VMHALifecycleState | None") -> dict[str, str | None]:
+    """Last verified per-member release from the lifecycle record.
+
+    Plan presentation only: the per-member runtime-release-record bindings are
+    written after each member's installation verifies; the transaction-start
+    runtime-package-manifests intent remains the fallback for operations that
+    predate per-member recording. Neither replaces the per-member package
+    inspection that authorizes installation effects.
+    """
+    if lifecycle_state is None or lifecycle_state.transaction is None:
+        return {}
+    releases: dict[str, str | None] = {}
+    raw = dict(lifecycle_state.transaction.resource_bindings).get("runtime-package-manifests")
+    if isinstance(raw, str):
+        try:
+            manifests = json.loads(raw)
+        except ValueError:
+            manifests = None
+        if isinstance(manifests, dict):
+            for node, manifest in manifests.items():
+                version = manifest.get("version") if isinstance(manifest, dict) else None
+                releases[str(node)] = version if isinstance(version, str) else None
+    from .deploy.rolling_upgrade import recorded_releases
+
+    try:
+        records = recorded_releases(lifecycle_state)
+    except ValueError:
+        records = {}
+    for node, record in records.items():
+        releases[node] = record["version"]
+    return releases
+
+
+def _vm_ha_retained_route_tables(lifecycle_state: t.Any) -> tuple[str, ...]:
+    """Route tables the retained lifecycle still binds, for drift observation.
+
+    Route-scope adoption only ever plans on an ACTIVE lifecycle, so transient
+    PROVISIONING/ACTIVATING observations stay byte-stable without retained
+    rows from in-flight enforced-table transitions.
+    """
+
+    from .deploy.vm_ha_lifecycle import VMHALifecycleStatus
+
+    if lifecycle_state is None or lifecycle_state.status is not VMHALifecycleStatus.ACTIVE:
+        return ()
+    from pydantic import ValidationError
+
+    from .schema import VMHARouteTarget
+
+    tables: set[str] = set()
+    for row in lifecycle_state.route_targets:
+        try:
+            tables.add(VMHARouteTarget.model_validate_json(row).route_table_id)
+        except ValidationError:
+            # The pre-enforced binding shape is "<route_table_id>:<prefix>";
+            # a JSON-shaped row that fails model validation is corrupt state
+            # and must not fabricate a table identity.
+            text = str(row)
+            if text.lstrip().startswith("{"):
+                raise
+            table = text.partition(":")[0]
+            if table:
+                tables.add(table)
+    return tuple(sorted(tables))
+
+
+def _vm_ha_release_record_update(
+    artifact: t.Any,
+    hostname: str,
+    node_id: str,
+    operation_id: str,
+) -> dict[str, str]:
+    """One member's verified-release binding, written after its install verifies."""
+
+    from datetime import datetime, timezone
+
+    from .deploy.rolling_upgrade import release_record, release_record_key
+
+    package = dict(artifact.dependency_plans or ()).get(hostname)
+    manifest = getattr(package, "manifest", None)
+    version = manifest.get("version") if isinstance(manifest, dict) else None
+    if not isinstance(version, str) or not version:
+        # Record only proven identity: an activation without a per-member
+        # package manifest leaves no record and the plan keeps reporting the
+        # transaction-start manifests intent instead of a fabricated version.
+        return {}
+    return {
+        release_record_key(node_id): release_record(
+            version=version,
+            wheel_sha256=artifact.sha256,
+            verified_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            operation_id=operation_id,
+        )
+    }
+
+
+def _vm_ha_rolling_plan_admission(
+    lifecycle_state: "VMHALifecycleState | None",
+    admission_record: dict | None,
+    installed_releases: t.Mapping[str, str | None] | None,
+    selected_release: str,
+) -> "tuple[tuple[str, str] | None, tuple[str, ...]]":
+    """Plan-time rolling eligibility: (owner, standby) node ids, or the blockers.
+
+    Execution revalidates independently (wire capability, managed mTLS fast
+    path, auto-healing and pair health are only observable on the members);
+    this decides what the plan can honestly present.
+    """
+
+    from packaging.version import InvalidVersion, Version
+
+    reasons: list[str] = []
+    if admission_record is None:
+        reasons.append("the change is not an exact same-pair package-only update")
+    if (
+        lifecycle_state is None
+        or lifecycle_state.transaction is None
+        or lifecycle_state.status is not VMHALifecycleStatus.ACTIVE
+    ):
+        reasons.append("the retained pair is not in a settled ACTIVE lifecycle")
+        return None, tuple(reasons)
+    transaction = lifecycle_state.transaction
+    if (
+        transaction.pending_effect is not None
+        or transaction.accepted_cloud_operation_id is not None
+        or transaction.accepted_cloud_operation_effect is not None
+        or transaction.observation_guard is not None
+    ):
+        reasons.append("the lifecycle carries a pending effect or cloud operation")
+    if len(lifecycle_state.members) != 2:
+        reasons.append("the deployment is not a two-member retained pair")
+        return None, tuple(reasons)
+    if not installed_releases:
+        reasons.append("no member has a recorded installed release")
+    for node, version in sorted((installed_releases or {}).items()):
+        if not isinstance(version, str) or not version:
+            reasons.append(f"member {node} has no recorded installed release")
+            continue
+        try:
+            if Version(version) >= Version(selected_release):
+                reasons.append(
+                    f"member {node} recorded release {version} is not older than "
+                    f"{selected_release}"
+                )
+        except InvalidVersion:
+            reasons.append(f"member {node} recorded release is not a valid version")
+    owner_node: str | None = None
+    try:
+        bindings = vm_ha_effective_resource_bindings(dict(transaction.resource_bindings))
+    except ValueError:
+        bindings = {}
+    owner_compute = bindings.get("shared-allocation-owner-compute")
+    owner_matches = [
+        member.node_id for member in lifecycle_state.members if member.compute_id == owner_compute
+    ]
+    if len(owner_matches) == 1:
+        owner_node = owner_matches[0]
+    else:
+        reasons.append("the serving owner is not an exact recorded member")
+    if reasons or owner_node is None:
+        return None, tuple(reasons)
+    standby_node = next(
+        member.node_id for member in lifecycle_state.members if member.node_id != owner_node
+    )
+    return (owner_node, standby_node), ()
+
+
 def _vm_ha_apply_plan_impact(
     kind: str,
     *,
     has_destructive_changes: bool,
     owner_refresh_required: bool = False,
     private_route_tables: int = 0,
+    installed_releases: t.Mapping[str, str | None] | None = None,
+    selected_release: str | None = None,
+    rolling_transition: "tuple[str, str] | None" = None,
 ) -> VMHACommandImpact:
     """Classify exact apply impact without parsing presentation effect strings."""
 
@@ -5718,6 +5954,39 @@ def _vm_ha_apply_plan_impact(
             resource_creation=None,
         ),
     )
+    if (
+        kind == "apply-convergence"
+        and selected_release
+        and installed_releases
+        and any(version != selected_release for version in installed_releases.values())
+    ):
+        members = ", ".join(
+            f"{name}: {version or 'unknown'}"
+            for name, version in sorted(installed_releases.items())
+        )
+        if rolling_transition is not None:
+            owner_node, standby_node = rolling_transition
+            impact = replace(
+                impact,
+                summary=(
+                    f"Rolling release upgrade ({members}) to {selected_release}: upgrades "
+                    f"standby {standby_node} in place while {owner_node} keeps forwarding, "
+                    "interrupts VPN traffic only during one coordinated failover to "
+                    f"{standby_node}, then restores and upgrades {owner_node}; ownership "
+                    f"remains on {standby_node} with no automatic fail-back; no gateway VM "
+                    "or disk is deleted. Falls back to the coordinated stopped-pair upgrade "
+                    "(full interruption) if an execution precondition fails"
+                ),
+            )
+        else:
+            impact = replace(
+                impact,
+                summary=(
+                    f"Upgrades the recorded installed release ({members}) to {selected_release} on "
+                    "the retained members; VPN traffic is interrupted during the coordinated upgrade "
+                    "until activation completes; no gateway VM or disk is deleted"
+                ),
+            )
     if private_route_tables:
         table_label = "table" if private_route_tables == 1 else "tables"
         return replace(
@@ -6420,9 +6689,16 @@ def _unchanged_vm_ha_apply(
         from .deploy.apply_plan import Evidence
 
         first = _inspect_vm_ha_status_with_region(config_path, region=region)
-        before = ha_convergence(first.snapshot)
-        second = _inspect_vm_ha_status_with_region(config_path, region=region)
-        after = ha_convergence(second.snapshot)
+        try:
+            before = ha_convergence(first.snapshot)
+            second = _inspect_vm_ha_status_with_region(config_path, region=region)
+            after = ha_convergence(second.snapshot)
+        except RuntimeError:
+            # Unprovable convergence evidence (for example apply-owned route
+            # drift awaiting an approved adoption) means this apply is not
+            # provably unchanged; full planning re-validates with its own
+            # typed gates instead of an opaque admission failure here.
+            return False
         if before.identity != after.identity:
             raise RuntimeError("HA convergence evidence changed; no deployment is admitted")
         if after.local_runtime is Evidence.DEGRADED:
@@ -7753,6 +8029,7 @@ def _apply_impl(
                     candidate_observation = observer(
                         plan.gateway_group,
                         plan.gateway.get("local_prefixes"),
+                        retained_route_tables=_vm_ha_retained_route_tables(lifecycle_state),
                     )
                     vm_ha_missing_standby_observation = candidate_observation
                     try:
@@ -8089,12 +8366,44 @@ def _apply_impl(
                 ),
             )
             if lifecycle_state is not None and vm_ha_missing_standby_observation is not None:
-                validate_retained_route_scope(lifecycle_state, vm_ha_missing_standby_observation)
+                from .deploy.vm_ha_prehost import (
+                    RetainedRouteScopeChanged as _RouteScopeDrift,
+                )
+                from .deploy.vm_ha_prehost import route_scope_transition
+
+                try:
+                    validate_retained_route_scope(
+                        lifecycle_state, vm_ha_missing_standby_observation
+                    )
+                except _RouteScopeDrift:
+                    # Planning decides adoptable drift: it either plans the
+                    # explicit approved adoption or raises this same typed
+                    # refusal; non-adoptable drift stays refused here.
+                    if (
+                        route_scope_transition(
+                            lifecycle_state, vm_ha_missing_standby_observation
+                        )
+                        is None
+                    ):
+                        raise
         except (RuntimeError, ValueError) as error:
             if _vm_ha_error_chain_has_sdk_code(
                 error, "UNAUTHENTICATED"
             ) or error_chain_has_cli_authentication_failure(error):
                 raise
+            from .deploy.vm_ha_prehost import RetainedRouteScopeChanged
+
+            if isinstance(error, RetainedRouteScopeChanged):
+                planning_failure = _VMHAApplyPlanningFailed(
+                    reason="managed-route-scope-changed",
+                    next_action=(
+                        "remove the new subnet, or select exact retained subnet CIDRs in "
+                        "local_prefixes, or adopt the new subnet through an approved "
+                        "enforced-routing change, then rerun apply"
+                    ),
+                )
+                planning_failure.__cause__ = error
+                raise typer.Exit(code=1) from planning_failure
             print("[red]VM-HA SSH trust preflight failed before external mutation:[/red]")
             if isinstance(error, VMHAReplacementSSHIdentityUnavailable):
                 if error.problem is VMHAReplacementSSHIdentityProblem.OPERATOR_SOURCE_CONFLICT:
@@ -8744,6 +9053,7 @@ def _apply_impl(
             vm_ha_approval_observation = observer(
                 plan.gateway_group,
                 plan.gateway.get("local_prefixes"),
+                retained_route_tables=_vm_ha_retained_route_tables(lifecycle_state),
             )
         else:
             # Bounded compatibility for injected offline managers. The real
@@ -9803,11 +10113,31 @@ def _apply_impl(
                 )
         from .deploy.ha_enforced_inventory import private_table_creations
 
+        vm_ha_route_scope_adoption: dict[str, t.Any] | None = None
+        if (
+            plan_kind == "apply-convergence"
+            and not has_destructive
+            and lifecycle_state is not None
+        ):
+            from .deploy.vm_ha_prehost import route_scope_transition
+
+            vm_ha_route_scope_adoption = route_scope_transition(
+                lifecycle_state, vm_ha_approval_observation or {}
+            )
+            if vm_ha_route_scope_adoption is not None:
+                plan_effects = (*plan_effects, "adopt-managed-route-scope")
+        installed_releases = (
+            _vm_ha_recorded_releases(lifecycle_state)
+            if plan_kind == "apply-convergence" and not has_destructive
+            else None
+        )
         impact = _vm_ha_apply_plan_impact(
             plan_kind,
             has_destructive_changes=has_destructive,
             owner_refresh_required=owner_refresh_required,
             private_route_tables=private_table_creations(vm_ha_approval_observation or {}),
+            installed_releases=installed_releases,
+            selected_release=__version__,
         )
         if ha_predecessor is not None:
             if corrective_recovery is None and upgrade_recovery is None:
@@ -9866,6 +10196,67 @@ def _apply_impl(
             ),
         )
         automatic_admission = upgrade_admission.admit(**admission_inputs)
+        if vm_ha_route_scope_adoption is not None:
+            # Changing the live managed routing scope is never auto-admitted.
+            automatic_admission = None
+
+            def _adoption_subnets(items: list[str]) -> str:
+                subnets = []
+                for item in items:
+                    try:
+                        subnets.append(str(json.loads(item).get("workload_subnet_id")))
+                    except (ValueError, AttributeError):
+                        subnets.append("unknown")
+                return ", ".join(subnets)
+
+            adoption_parts = []
+            if vm_ha_route_scope_adoption["added"]:
+                adoption_parts.append(
+                    "adopts workload subnets "
+                    + _adoption_subnets(vm_ha_route_scope_adoption["added"])
+                )
+            if vm_ha_route_scope_adoption["removed"]:
+                adoption_parts.append(
+                    "retires route coverage of removed subnets "
+                    + _adoption_subnets(vm_ha_route_scope_adoption["removed"])
+                )
+            impact = replace(
+                impact,
+                summary=(
+                    f"{impact.summary}. Changes the managed route scope behind explicit "
+                    "approval: " + "; ".join(adoption_parts)
+                ),
+            )
+        rolling_transition: tuple[str, str] | None = None
+        if plan_kind == "apply-convergence" and not has_destructive:
+            rolling_transition, rolling_blockers = _vm_ha_rolling_plan_admission(
+                lifecycle_state,
+                automatic_admission,
+                installed_releases,
+                __version__,
+            )
+            release_change = bool(
+                installed_releases
+                and any(version != __version__ for version in installed_releases.values())
+            )
+            if rolling_transition is not None and release_change:
+                impact = _vm_ha_apply_plan_impact(
+                    plan_kind,
+                    has_destructive_changes=has_destructive,
+                    owner_refresh_required=owner_refresh_required,
+                    private_route_tables=private_table_creations(vm_ha_approval_observation or {}),
+                    installed_releases=installed_releases,
+                    selected_release=__version__,
+                    rolling_transition=rolling_transition,
+                )
+            elif release_change and rolling_blockers:
+                impact = replace(
+                    impact,
+                    summary=(
+                        f"{impact.summary}. A rolling upgrade is unavailable: "
+                        + "; ".join(rolling_blockers[:2])
+                    ),
+                )
         admission_config_sha = hashlib.sha256(local_config_file.read_bytes()).hexdigest()
 
         def refresh_upgrade_admission() -> dict | None:
@@ -10901,7 +11292,11 @@ def _apply_impl(
             else vm_ha_approval_observation
         )
         if lifecycle_state is not None:
-            validate_retained_route_scope(lifecycle_state, fresh_observation)
+            validate_retained_route_scope(
+                lifecycle_state,
+                fresh_observation,
+                adoption=vm_ha_route_scope_adoption,
+            )
         if apply_report is None or apply_report.artifact is None:
             raise RuntimeError("VM-HA apply has no approved agent artifact")
         if replace_missing_vm_ha_standby is not None:
@@ -11366,6 +11761,12 @@ def _apply_impl(
                 )
             else:
                 previous = lifecycle_state
+                if vm_ha_route_scope_adoption is not None:
+                    from .deploy.vm_ha_prehost import ADOPTION as ROUTE_SCOPE_ADOPTION
+
+                    initial_bindings[ROUTE_SCOPE_ADOPTION] = json.dumps(
+                        vm_ha_route_scope_adoption, sort_keys=True, separators=(",", ":")
+                    )
                 provisioning = VMHALifecycleState.start_provisioning(
                     project_id=proj_id or "",
                     gateway_name=gateway_name,
@@ -11386,6 +11787,18 @@ def _apply_impl(
                     and previous.record_version in {3, 4}
                     and previous.status is VMHALifecycleStatus.ACTIVE
                 ):
+                    adopted_runtime_id = previous.route_runtime_id
+                    adopted_targets = previous.route_targets
+                    if vm_ha_route_scope_adoption is not None:
+                        # The approved adoption carries the observed scope into
+                        # the retained identity; the successor validator checks
+                        # it against the exact predecessor record.
+                        adopted_runtime_id = str(
+                            vm_ha_route_scope_adoption["route_runtime_id"]
+                        )
+                        adopted_targets = tuple(
+                            str(item) for item in vm_ha_route_scope_adoption["targets"]
+                        )
                     provisioning = VMHALifecycleState(
                         status=VMHALifecycleStatus.PROVISIONING,
                         project_id=previous.project_id,
@@ -11394,8 +11807,8 @@ def _apply_impl(
                         allocation_id=previous.allocation_id,
                         allocation_name=previous.allocation_name,
                         members=previous.members,
-                        route_runtime_id=previous.route_runtime_id,
-                        route_targets=previous.route_targets,
+                        route_runtime_id=adopted_runtime_id,
+                        route_targets=adopted_targets,
                         transaction=provisioning.transaction,
                         record_version=4,
                     )
@@ -12023,6 +12436,37 @@ def _apply_impl(
         )
 
 
+
+def _vm_ha_rolling_host() -> SimpleNamespace:
+    """The CLI collaborators the rolling executor consumes: one injection seam."""
+
+    return SimpleNamespace(
+        _VMHAMTLSApplyTransaction=_VMHAMTLSApplyTransaction,
+        _VMHAPeerChannelOutcome=_VMHAPeerChannelOutcome,
+        _VMHAPlannedCutoverError=_VMHAPlannedCutoverError,
+        _VMHAPlannedCutoverVerificationIncomplete=_VMHAPlannedCutoverVerificationIncomplete,
+        _VMHAPlannedCutoverVerificationUnavailable=_VMHAPlannedCutoverVerificationUnavailable,
+        _VMHAPlannedRedundancyRestorationError=_VMHAPlannedRedundancyRestorationError,
+        _VMHAPlannedRestorationVerificationUnavailable=_VMHAPlannedRestorationVerificationUnavailable,
+        _VM_HA_FENCED_VERIFICATION_TIMEOUT_SECONDS=_VM_HA_FENCED_VERIFICATION_TIMEOUT_SECONDS,
+        _canonical_digest=_canonical_digest,
+        _fetch_vm_ha_agent_status=_fetch_vm_ha_agent_status,
+        _prepare_vm_ha_agent_package=_prepare_vm_ha_agent_package,
+        _prepare_vm_ha_planned_target=_prepare_vm_ha_planned_target,
+        _run_vm_ha_auto_healing_action=_run_vm_ha_auto_healing_action,
+        _run_vm_ha_operator_command=_run_vm_ha_operator_command,
+        _vm_ha_activation_failure=_vm_ha_activation_failure,
+        _vm_ha_active_route_receipt_matches=_vm_ha_active_route_receipt_matches,
+        _vm_ha_auto_healing_is_terminal=_vm_ha_auto_healing_is_terminal,
+        _vm_ha_mtls_fast_path_cross_pinned=_vm_ha_mtls_fast_path_cross_pinned,
+        _vm_ha_mtls_pair_statuses=_vm_ha_mtls_pair_statuses,
+        _vm_ha_release_record_update=_vm_ha_release_record_update,
+        _wait_for_vm_ha_agent_status=_wait_for_vm_ha_agent_status,
+        _wait_for_vm_ha_peer_channel=_wait_for_vm_ha_peer_channel,
+        _wait_for_vm_ha_planned_transfer=_wait_for_vm_ha_planned_transfer,
+    )
+
+
 def _activate_bound_vm_ha(
     *,
     _config_target: t.Any,
@@ -12399,7 +12843,9 @@ def _activate_bound_vm_ha(
                 error, _VMHAAgentPackagePreparationFailed
             ):
                 raise _VMHAAgentPackagePreparationFailed(
-                    preparing_instance.instance_index + 1, _vm_ha_package_failure_reason(error)
+                    preparing_instance.instance_index,
+                    _vm_ha_package_failure_reason(error),
+                    preparing_instance.vm_ha_node.node_id,
                 ) from error
             raise
 
@@ -12520,6 +12966,116 @@ def _activate_bound_vm_ha(
         raise PreparationBlocked("artifact-changed")
     if initial_digest is not None and initial_digest != approved_agent_artifact.sha256:
         raise PreparationBlocked("artifact-changed")
+    from .deploy import rolling_upgrade
+
+    rolling_username = vm_spec.get("ssh_username") or os.environ.get("VPNGW_SSH_USER", "ubuntu")
+    rolling_ctx = rolling_executor._VMHARollingContext(
+        ssh=ssh,
+        staged=staged,
+        lifecycle_journal=lifecycle_journal,
+        operation_id=operation_id,
+        artifact=approved_agent_artifact,
+        local_cfg=local_cfg,
+        local_config_file=local_config_file,
+        runtime_binding=vm_ha_runtime_binding,
+        username=rolling_username,
+        management_key_path=management_key_path,
+        ssh_client_auth=ssh_client_auth,
+        ssh_policy=ssh_policy,
+        progress_sink=vm_ha_progress_sink,
+        finish_attachments=finish_attachments,
+        result_report=result_report,
+        host=_vm_ha_rolling_host(),
+    )
+    if (
+        not retained_pair
+        and lifecycle_journal.state.transaction is not None
+        and rolling_upgrade.authority(lifecycle_journal.state) is not None
+        and rolling_upgrade.TAIL
+        not in dict(lifecycle_journal.state.transaction.resource_bindings)
+    ):
+        # A non-retained flow (member loss, recreate, planned replacement)
+        # must retire the rolling marker through its evidence-backed
+        # supersession before any coordinated effect is journaled; without
+        # that evidence the marker keeps owning the transaction.
+        missing_members = sorted(
+            {instance.hostname for instance in planned_instances} - set(vm_ha_existing_members)
+        )
+        supersession: tuple[str, dict[str, t.Any]] | None = None
+        if missing_members:
+            supersession = ("member-absent", {"missing": missing_members})
+        elif recreate_gw:
+            supersession = ("recreate-requested", {})
+        elif vm_ha_missing_standby_replacement is not None:
+            supersession = ("replacement-planned", {})
+        if supersession is None:
+            raise rolling_upgrade.RollingSupersessionUnavailable(
+                "A rolling release transition still owns this transaction; resume the "
+                "same apply with the retained pair and original artifact, or recover "
+                "the missing member"
+            )
+        reason, evidence = supersession
+        lifecycle_journal.transition(
+            rolling_upgrade.supersede(lifecycle_journal.state, reason=reason, evidence=evidence)
+        )
+        print(
+            f"[yellow]Rolling upgrade marker superseded ({reason}); the recovery "
+            "continues through the coordinated path.[/yellow]"
+        )
+    rolling_record = rolling_upgrade.authority(lifecycle_journal.state) if retained_pair else None
+    rolling_tail_pending = bool(
+        rolling_record is not None
+        and lifecycle_journal.state.transaction is not None
+        and rolling_upgrade.TAIL
+        in dict(lifecycle_journal.state.transaction.resource_bindings)
+    )
+    if rolling_record is not None and not rolling_tail_pending:
+        # The marker owns this transaction: resume the rolling legs; a False
+        # return means the disclosed coordinated tail must complete it.
+        if rolling_executor._run_vm_ha_rolling_transition(rolling_ctx):
+            return True
+        rolling_tail_pending = True
+    elif (
+        rolling_record is None
+        and coordinated_upgrade
+        and not resuming_activation
+        and vm_ha_missing_standby_replacement is None
+        and enforced_table_transition is None
+        and not prepare_vm_ha_peer_rotation
+        and repair is None
+        and upgrade_recovery is None
+        and not corrective_barrier
+        and not prepared_recovery_barrier
+        and not ordinary_handoffs
+        # Only a virgin transaction may choose rolling: a resumed stopped-pair
+        # transaction keeps its coordinated frontier, and a transaction whose
+        # rolling marker was superseded stays coordinated (its PREPARE effect
+        # already completed under the retired marker). The retained-upgrade
+        # intent binding exists from transaction start, so freshness is proven
+        # by the absence of coordinated preparation effects, and artifact drift
+        # is already rejected above.
+        and not any(
+            effect == "prepare-heartbeat-upgrade" or effect.startswith("install-apply-lock-")
+            for effect in activation_transaction.completed_effects
+        )
+        and not any(
+            key.startswith(rolling_upgrade.SUPERSEDED_PREFIX)
+            for key in dict(activation_transaction.resource_bindings)
+        )
+    ):
+        rolling_admission = rolling_executor._vm_ha_rolling_execution_admission(
+            rolling_ctx,
+            current_owner_node_id=current_owner_node_id,
+            ordered_instances=ordered_instances,
+        )
+        if rolling_admission is not None:
+            if rolling_executor._run_vm_ha_rolling_transition(rolling_ctx, fresh=rolling_admission):
+                return True
+            rolling_tail_pending = True
+    if rolling_tail_pending:
+        # The coordinated tail executes fresh stopped-pair effects; activation
+        # history reconstruction does not apply to a rolling transaction.
+        resuming_activation = False
     if resuming_activation:
         assert pending_transaction is not None
         # Exact activation history exists only after preparation and fencing.
@@ -12752,10 +13308,15 @@ def _activate_bound_vm_ha(
                 activation_effect = f"activate-{receipt.node_id}"
                 transaction = lifecycle_journal.state.transaction
                 if (
-                    resuming_activation
+                    (resuming_activation or rolling_tail_pending)
                     and transaction is not None
                     and activation_effect in transaction.completed_effects
                 ):
+                    # A completed activation is immutable history on a resume,
+                    # including the rolling coordinated tail, which re-enters
+                    # this loop with resuming_activation False: re-completing
+                    # it would submit a freshly timestamped verified-release
+                    # record against the recorded one and wedge the rerun.
                     continue
                 lifecycle_journal.begin(activation_effect)
                 activation_kwargs: dict[str, t.Any] = {
@@ -12795,7 +13356,15 @@ def _activate_bound_vm_ha(
                     local_cfg,
                     **activation_kwargs,
                 )
-                lifecycle_journal.complete(activation_effect)
+                lifecycle_journal.complete(
+                    activation_effect,
+                    resource_updates=_vm_ha_release_record_update(
+                        approved_agent_artifact,
+                        inst_cfg.hostname,
+                        receipt.node_id,
+                        operation_id,
+                    ),
+                )
             print(f"[green]✓ Activated {receipt.node_id}[/green]")
 
         username = vm_spec.get("ssh_username") or os.environ.get("VPNGW_SSH_USER", "ubuntu")
@@ -18341,9 +18910,17 @@ def _render_release_access(console, plan, ssh_context, targets, snapshot=None) -
     ):
         table.add_column(column, overflow="fold")
     channels = {member.name: member.peer_channel for member in snapshot.members} if snapshot else {}
+    running_releases = (
+        {
+            member.name: (member.record or {}).get("agent_release")
+            for member in snapshot.members
+        }
+        if snapshot
+        else {}
+    )
     source = (
         Path(release_identity.__file__).read_text()
-        + "\nimport json\nprint(json.dumps(observe()))\n"
+        + "\nimport json\nprint(json.dumps(observe_status()))\n"
     )
     for instance in plan.iter_instance_configs():
         release, access = {"state": "unknown", "version": None}, "unknown"
@@ -18375,10 +18952,21 @@ def _render_release_access(console, plan, ssh_context, targets, snapshot=None) -
             pass
         assessment = classify(release, __version__)
         version = release.get("version") if assessment != "unknown" else None
+        restart_pending = _vm_ha_release_restart_pending(release)
+        alignment = assessment + (" (restart pending)" if restart_pending else "")
+        installed_text = str(version or "unknown")
+        running = running_releases.get(instance.hostname)
+        if isinstance(running, str) and running and version and running != version:
+            installed_text = f"{installed_text} (running agent {running})"
+            alignment = assessment + " (restart pending)"
+            restart_pending = True
         table.add_row(
             Text(instance.hostname),
-            Text(str(version or "unknown")),
-            Text(assessment, style="green" if assessment == "matched" else "yellow"),
+            Text(installed_text),
+            Text(
+                alignment,
+                style="green" if assessment == "matched" and not restart_pending else "yellow",
+            ),
             Text(access),
             peer_channel_text(channels.get(instance.hostname))
             if snapshot
@@ -18388,10 +18976,25 @@ def _render_release_access(console, plan, ssh_context, targets, snapshot=None) -
     console.print(
         Text(
             "Installed metadata over authenticated SSH; peer channel reflects the observed HA heartbeat (not a continuous port probe). "
-            "Release alignment does not verify installed file hashes or the identity loaded by running services. "
+            "Release alignment does not verify installed file hashes; running services that "
+            "predate the installed release, and a running agent on another release, are "
+            "flagged as restart pending. "
             "Peer SSH is not required; listener presence alone does not prove reachability or mTLS authentication.",
             style="dim",
         )
+    )
+
+
+def _vm_ha_release_restart_pending(release: dict) -> bool:
+    """True when an active product service started before the installed release."""
+
+    installed_at = release.get("installed_at")
+    services = release.get("services")
+    if not isinstance(installed_at, (int, float)) or not isinstance(services, dict):
+        return False
+    return any(
+        isinstance(started, (int, float)) and started < installed_at - 1.0
+        for started in services.values()
     )
 
 
@@ -21060,6 +21663,7 @@ def _prepare_vm_ha_planned_target(
     rearm_request_progress_is_exact: t.Callable[[], bool] | None = None,
     request_rearm: bool = True,
     return_after_ssh: bool = False,
+    rolling_operation: str | None = None,
 ) -> _VMHAPlannedPreparation:
     """Prepare the exact non-owner through the owner-side rearm bulkhead."""
 
@@ -21081,8 +21685,25 @@ def _prepare_vm_ha_planned_target(
         expected_project_id=project_id or None,
         expected_gateway_name=gateway_name,
     )
-    if state is None or state.status is not VMHALifecycleStatus.ACTIVE:
-        raise RuntimeError("planned VM-HA transfer requires an exact ACTIVE lifecycle record")
+    if rolling_operation is None:
+        if state is None or state.status is not VMHALifecycleStatus.ACTIVE:
+            raise RuntimeError("planned VM-HA transfer requires an exact ACTIVE lifecycle record")
+    else:
+        # A rolling release transition is the one activation allowed to request
+        # the planned transfer; the standalone failover/failback commands keep
+        # the ACTIVE-only gate.
+        from .deploy import rolling_upgrade
+
+        if (
+            state is None
+            or state.status is not VMHALifecycleStatus.ACTIVATING
+            or state.transaction is None
+            or state.transaction.operation_id != rolling_operation
+            or rolling_upgrade.authority(state) is None
+        ):
+            raise RuntimeError(
+                "planned VM-HA transfer requires its exact rolling upgrade transaction"
+            )
     if state.cluster_id != plan.vm_ha.cluster_id or state.transaction is None:
         raise RuntimeError("planned VM-HA transfer lifecycle identity does not match the config")
     status_runtime_binding = _vm_ha_status_runtime_binding(state)
@@ -25506,7 +26127,7 @@ def _confirm_vm_ha_healthy(
             ):
                 return current
             previous = current
-    from .deploy.apply_diagnostics import Failure, VerificationFailure
+    from .deploy.apply_diagnostics import VerificationFailure
 
     failure = Failure("verify-ha", "health-observations-did-not-agree")
     raise _VMHAApplyConvergenceFailed(

@@ -12,6 +12,7 @@ from .contracts import (
     ProjectSpecError,
     _read_file,
     _run_git,
+    _owned_git,
     canonical_digest,
     digest,
     git_environment,
@@ -51,9 +52,8 @@ def resolve_target(project_root: Path) -> PublicationTarget:
     environment = git_environment(project)
     environment["LC_ALL"] = "C"
     try:
-        result = subprocess.run(
+        result = _owned_git(
             ["git", "-C", str(project), "rev-parse", "--show-toplevel"],
-            capture_output=True,
             text=True,
             timeout=20,
             env=environment,

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Document title</title>
+<style>
+:root { --page:#f4f3ef; --surface:#fff; --text:#233344; --muted:#52606d; --accent:#4458d5; --line:#c6ccd3; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--page); color:var(--text); font:1.0625rem/1.65 system-ui,sans-serif; }
+main { max-width:72rem; margin:auto; padding:clamp(1rem,4vw,4rem); background:var(--surface); }
+h1,h2,h3 { line-height:1.2; scroll-margin-top:1rem; }
+h1 { font-size:clamp(2rem,4vw,3.5rem); max-width:22ch; }
+p,li { max-width:75ch; overflow-wrap:anywhere; }
+a { color:var(--accent); text-underline-offset:.15em; }
+a:focus-visible,summary:focus-visible { outline:3px solid var(--accent); outline-offset:4px; }
+.metadata,figcaption { color:var(--muted); }
+section { margin-block:2.5rem; }
+.table-scroll { overflow-x:auto; max-width:100%; }
+table { border-collapse:collapse; width:100%; }
+th,td { border:1px solid var(--line); padding:.65rem .8rem; text-align:left; }
+th { background:var(--page); }
+figure { margin:1.5rem 0; }
+img,svg { max-width:100%; height:auto; }
+pre { max-width:100%; overflow-x:auto; padding:1rem; background:var(--page); }
+.skip { position:absolute; left:1rem; top:-10rem; }
+.skip:focus { top:1rem; background:var(--surface); padding:.5rem; }
+@page { size:A4 portrait; margin:18mm; }
+@media print {
+  body,main { background:#fff; font-size:11pt; }
+  main { max-width:none; padding:0; }
+  .skip { display:none; }
+  a { color:inherit; }
+  h1,h2,h3,figcaption { break-after:avoid; }
+  tr,figure { break-inside:avoid; }
+  thead { display:table-header-group; }
+  .table-scroll,pre { overflow:visible; }
+  pre { white-space:pre-wrap; overflow-wrap:anywhere; }
+  details::details-content { content-visibility:visible; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<main id="content">
+<header><p class="metadata">Document profile · Replace with relevant scope</p>
+<h1>Document title</h1><p>Replace this authoring seed with the complete purpose and main message.</p></header>
+<nav aria-label="Contents"><h2>Contents</h2><ol><li><a href="#explanation">Explanation</a></li><li><a href="#references">References</a></li></ol></nav>
+<section id="explanation"><h2>Explanation</h2><p>Write the complete explanation here before fitting the layout. Remove sample sections and controls that do not serve the brief.</p></section>
+<section id="references"><h2>References</h2><p>Include verified references when applicable.</p></section>
+</main>
+</body>
+</html>

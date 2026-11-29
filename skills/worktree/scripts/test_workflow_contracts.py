@@ -81,6 +81,10 @@ class DirectExecutionTests(WorkerResultContractCases, unittest.TestCase):
         })
         isolated_home.start()
         self.addCleanup(isolated_home.stop)
+        from test_workflow_fixture import cpu_observation
+        cpu_probe = mock.patch("workflow_capacity._cpu_sample", side_effect=lambda *args: cpu_observation())
+        cpu_probe.start()
+        self.addCleanup(cpu_probe.stop)
         self.project = self.root / "project"
         self.project.mkdir()
         git(self.project, "init", "-q", "-b", getattr(self, "initial_branch", "feature/source"))
@@ -125,7 +129,8 @@ class DirectExecutionTests(WorkerResultContractCases, unittest.TestCase):
             "provenance": {"kind": "current_plan", "source_sha256": "a" * 64},
         }
         selected = objectives.accept(
-            self.project, self.home, self.workflow_owner, self.session, self.objective
+            self.project, self.home, self.workflow_owner, self.session, self.objective,
+            max_parallel_workers=getattr(self, "worker_limit", 4),
         )
         self.run_dir = Path(selected["run_dir"])
         self.source_project = self.project
@@ -1125,6 +1130,35 @@ class DirectExecutionTests(WorkerResultContractCases, unittest.TestCase):
         write(engine.wave_path(self.run_dir, "FEAT-001", "WAVE-001"), wave)
         reconcile.retire_fenced_waves(self.run_dir, self.session)
         self.assertEqual(read(engine.wave_path(self.run_dir, "FEAT-001", "WAVE-001"))["status"], "superseded")
+
+    def test_retained_wave_scopes_runtime_release_to_its_assignments(self):
+        from workflow_resources import require_released
+        self.prepare()
+        assignments = engine.prepare_wave(self.run_dir, "FEAT-001", "WAVE-001")
+        for assignment in assignments:
+            self.start(assignment)
+        objectives.fence(self.run_dir, self.session, "cancelled")
+        for assignment in assignments:
+            reconcile.reconcile_worker(self.run_dir, "FEAT-001", "WAVE-001", assignment["task_id"],
+                                       self.observation(assignment), self.session)
+        reconcile.retire_fenced_waves(self.run_dir, self.session)
+        wave = read(engine.wave_path(self.run_dir, "FEAT-001", "WAVE-001"))
+        expected = reconcile.validate_retained_wave(self.run_dir, "FEAT-001", wave)
+        lease_path = self.run_dir.parents[2] / "workflow-resources" / "fixture.json"
+        lease = {"schema": "workflow/runtime-lease-v1", "run_dir": str(self.run_dir),
+                 "assignment_digest": "f" * 64, "status": "active"}
+        write(lease_path, lease)
+        # Historical evidence remains usable while a different assignment works.
+        self.assertEqual(reconcile.validate_retained_wave(self.run_dir, "FEAT-001", wave), expected)
+        # Admission/retirement still require global release, including that lease.
+        with self.assertRaisesRegex(WorkflowError, "release assignment runtime leases"):
+            require_released(self.run_dir)
+        for assignment in assignments:
+            write(lease_path, {**lease, "assignment_digest": assignment["assignment_digest"]})
+            with self.assertRaisesRegex(WorkflowError, "release assignment runtime leases"):
+                reconcile.validate_retained_wave(self.run_dir, "FEAT-001", wave)
+        write(lease_path, {**lease, "status": "released"})
+        self.assertEqual(reconcile.validate_retained_wave(self.run_dir, "FEAT-001", wave), expected)
 
     def test_dirty_read_dependency_blocks_before_worktree(self):
         (self.project / "README.md").write_text("uncommitted dependency\n")

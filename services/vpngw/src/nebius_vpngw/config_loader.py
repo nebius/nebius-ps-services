@@ -332,8 +332,10 @@ def connection_static_remote_prefixes(
     only the tunnels rendered on that gateway VM.
     """
 
+    from .enforced_routing import enforced_block
+
     prefixes = {str(prefix) for prefix in connection.get("remote_prefixes") or []}
-    prefixes.update((connection.get("enforced_routing") or {}).get("destinations", []))
+    prefixes.update(enforced_block(connection).get("destinations", []))
     for tunnel in connection.get("tunnels") or []:
         role = str(tunnel.get("ha_role") or "active").strip().lower().replace("_", "-")
         if role == "disable":
@@ -367,7 +369,7 @@ def _build_vm_ha_cluster_record(local_cfg: dict) -> VMHAClusterRecord | None:
     if len(members) != 2:
         raise ValueError("VM-HA resolved plans require exactly two members")
 
-    from .enforced_routing import ordinary_shared
+    from .enforced_routing import enforced_block, ordinary_shared
 
     defaults_mode = ((local_cfg.get("defaults") or {}).get("routing") or {}).get("mode", "bgp")
     static_routes: list[dict[str, t.Any]] = []
@@ -375,6 +377,10 @@ def _build_vm_ha_cluster_record(local_cfg: dict) -> VMHAClusterRecord | None:
     gateway = local_cfg.get("gateway") or {}
     for connection in local_cfg.get("connections") or []:
         connection_mode = connection.get("routing_mode") or defaults_mode
+        # The canonical enforcement intent: a disabled block is no intent, so
+        # the manifests stay gated even on a load path that skipped the
+        # loader's schema-time normalization.
+        enforced = enforced_block(connection)
         if connection_mode == "static":
             static_routes.append(
                 {
@@ -382,10 +388,10 @@ def _build_vm_ha_cluster_record(local_cfg: dict) -> VMHAClusterRecord | None:
                     "remote_prefixes": connection_static_remote_prefixes(connection),
                     **(
                         {
-                            "enforced_routing": connection["enforced_routing"],
+                            "enforced_routing": enforced,
                             "ordinary_shared": list(ordinary_shared(connection, connection_mode)),
                         }
-                        if connection.get("enforced_routing")
+                        if enforced
                         else {}
                     ),
                 }
@@ -406,10 +412,10 @@ def _build_vm_ha_cluster_record(local_cfg: dict) -> VMHAClusterRecord | None:
                     "remote_asn": bgp.get("remote_asn"),
                     **(
                         {
-                            "enforced_routing": connection["enforced_routing"],
+                            "enforced_routing": enforced,
                             "ordinary_shared": list(ordinary_shared(connection, connection_mode)),
                         }
-                        if connection.get("enforced_routing")
+                        if enforced
                         else {}
                     ),
                     "remote_prefixes": sorted(
@@ -585,6 +591,13 @@ def load_local_config(
                 )
             if not vm_ha_was_provided:
                 expanded["gateway_group"].pop("vm_ha", None)
+            # A disabled enforced_routing block was fully validated above and
+            # normalizes away here, so every downstream owner sees exactly the
+            # block-removal semantics while the YAML keeps the block.
+            for connection in expanded.get("connections") or []:
+                block = connection.get("enforced_routing")
+                if isinstance(block, dict) and block.get("enabled") is False:
+                    connection.pop("enforced_routing", None)
         except ValidationError as e:
             # Format Pydantic errors into user-friendly messages
             errors = []

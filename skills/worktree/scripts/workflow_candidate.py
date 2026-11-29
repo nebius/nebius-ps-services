@@ -87,9 +87,21 @@ def _checkpoint(run_dir: Path, execution: str, operation_id: str, message: str, 
             _fail("checkpoint requires one nonempty commit subject")
         project, after = _specs(coordinator)
         publication = read_spec_publication(project, operation_id)
-        impact, _ = verify_current(run_dir, Path(coordinator["selected_project_root"]))
+        impact, _ = verify_current(run_dir, Path(coordinator["selected_project_root"]), execution_id=execution)
+        integration = Path(coordinator["integration_worktree"])
+        directory = engine.execution_dir(run_dir, execution) / "authoring-checkpoints" / digest(operation_id)
+        current = engine.head(integration)
+        recovering = current != coordinator["integration_head"]
+        if recovering:
+            # Only this owner can admit its exact journaled child before the
+            # coordinator records the new HEAD. Ordinary basis reads stay strict.
+            journal = _read(directory / "commit.json", "workflow/authoring-checkpoint-intent-v1")
+            if (journal.get("execution_id") != execution or journal.get("operation_id") != operation_id
+                    or journal.get("parent") != coordinator["integration_head"]):
+                _fail("interrupted checkpoint belongs to another recorded parent")
+            _verify_commit(integration, current, journal)
         basis = verify_execution(run_dir, execution, coordinator["plan_digest"],
-                                 Path(coordinator["selected_project_root"]))
+                                 Path(coordinator["selected_project_root"]), strict_head=not recovering)
         if impact["effects"] or impact["plan_action"] != "retain_plan":
             _fail("canonical checkpoint requires a reviewed nonmaterial update")
         identity = publication["workflow_identity"]
@@ -105,7 +117,6 @@ def _checkpoint(run_dir: Path, execution: str, operation_id: str, message: str, 
                 or prior_basis.get("objective_sha256") != objective["revisions"][-1]["sha256"]
                 or publication["workflow_identity"].get("objective_sha256") != basis["objective_sha256"]):
             _fail("publication belongs to another objective or plan")
-        integration = Path(coordinator["integration_worktree"])
         parent = publication["git_head"]
         paths = {kind: (Path(coordinator["project_scope"]) / "docs" / f"{kind}.md").as_posix()
                  for kind in ("requirements", "design")}
@@ -113,7 +124,6 @@ def _checkpoint(run_dir: Path, execution: str, operation_id: str, message: str, 
                   for kind, path in paths.items()}
         if before != publication["before"] or after != publication["after"] or before == after:
             _fail("publication must bind the exact changed committed canonical pair")
-        directory = engine.execution_dir(run_dir, execution) / "authoring-checkpoints" / digest(operation_id)
         sealed_path, intent_path = directory / "sealed.json", directory / "commit.json"
         binding = {"schema": "workflow/authoring-checkpoint-intent-v1", "execution_id": execution,
                    "operation_id": operation_id, "parent": parent, "message": message,
@@ -177,14 +187,22 @@ def _verify_commit(integration, current, intent):
 
 
 def target(run_dir, execution, coordinator):
-    """A distinct candidate target never replaces recorded combined-wave proof."""
+    """Ordinary candidate selection retains its global quiescence contract."""
+    from workflow_deferred_writers import require_no_live_writers
     from workflow_resources import require_released
-    # The producer itself is an active validator during its final target check.
-    # Observe writers here; transition mutations use the stronger quiescence gate.
-    if any(read(path).get("active_task_ids") for path in
-           (run_dir / "execution").glob("*/waves/*.json")):
-        _fail("candidate validation requires all writers to be stopped")
+    from workflow_state import WorkflowError
+    try:
+        require_no_live_writers(run_dir)
+    except WorkflowError as error:
+        if error.code == "WRITERS_ACTIVE":
+            _fail("candidate validation requires all writers to be stopped")
+        raise
     require_released(run_dir)
+    return _target_identity(run_dir, execution, coordinator)
+
+
+def _target_identity(run_dir, execution, coordinator):
+    """Exact candidate proof shared by global and reviewed isolation admission."""
     cwd = Path(coordinator["integration_worktree"])
     if (coordinator["status"] not in {"integrated", "sealed"}
             or coordinator.get("active_wave") is not None or not engine.clean(cwd)

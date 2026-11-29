@@ -4,6 +4,699 @@ All notable changes to the reusable Agent Skills are tracked here.
 
 ## [Unreleased]
 
+- Verify retained resource-isolation source through its complete owning proof
+  during readiness, preserving original byte hashes and detecting proof drift.
+  Distinguish narrow Python reference/generation expressions from embedded
+  credentials while retaining document screening and secret rejection elsewhere.
+
+- Add a counted completed-candidate dependency-pin repair with distinct check
+  and correction provenance, actual Git merge projections and exact literal
+  digest edits. Require fresh final validation before restoring the suspended
+  repair; retain full aggregate validation, immutable history and existing
+  budgets. Reconcile unrelated source advances without an automatic repair charge.
+
+- Stream native transcript verification over a stable initial prefix instead of
+  rejecting an entire growing archive. Preserve file and ancestry checks,
+  complete-prefix identity and duplicate detection, bounded selected evidence,
+  and historical terminal receipt equality after benign append.
+
+- Avoid secret-screen false positives for exact Python name references in
+  complete added files from the native patch tool. Bind the exemption to actual
+  tool provenance and bounded syntax, preserving literal/provider checks and
+  conservative screening for partial edits and other tools.
+
+- Add counted repair for an unlocked replacement plan's single extra blank line
+  after completed-candidate TEST sealing. Preserve original diagnostic provenance,
+  task and acceptance definitions, sidecar boundaries and the pending TEST repair;
+  require the same lint command to pass before ordinary parent restoration.
+  Permit an exact reviewed helper-only delta for diagnostic intake without basis
+  adoption; retain the corrected distinct-plan replan requirement.
+
+- Add an explicit automatic delivery-target handoff: retain original run and
+  child provenance, create a fresh isolated branch from the current remote
+  default at final aggregation, preserve the human checkout, and release only
+  the validated result after cleanup for separately authorized publication.
+  Keep ordinary repository-wide staging and current-branch publication; align
+  SDLC commit ordering with superseded waves and protected historical retention.
+
+- Dispatch the initial-TDD author executable through its canonical owner module
+  so cross-owner subject and custody identities agree. Preserve exact foreign
+  subject checks and native terminal closure requirements.
+
+- Permit exact read-only Git ancestry checks in initial-TDD author preflight
+  and retain bounded rejected-command identities before denial. Distinguish
+  authentic failed-prefix quiescence from successful inspection and data custody.
+
+- Parse recognized Python standard-input scripts before extracting paths from
+  comments and static multiline strings. Preserve source-encoding checks, literal
+  path restrictions, and existing secret, Git and dangerous-command guards.
+
+- Use the existing combined candidate-admission owner once during composition
+  preparation. Preserve its lock scope, complete basis and delivered-history
+  proofs, input-fence error precedence, Git and resource checks; reuse ends
+  with the current operation.
+
+- Correct inherited delivered test drivers through a counted completed-candidate
+  TEST revision. Preserve delivered history and original check definitions;
+  require a distinct plan and fresh final and aggregate validation on the new tree.
+  Allow the three reviewed paired-publication implementations and the existing
+  exact coordinator skill in its typed helper bridge; ordinary helper
+  restrictions and product-instruction exclusions remain unchanged.
+
+- Revalidate an immutable published TEST carry as historical evidence after a
+  later basis change. Preserve exact original acceptance and native admission,
+  current quiescence and ordinary first-publication authority.
+
+- Add typed initial-TDD data custody with original child and native terminal
+  evidence, exact file CAS and disjoint peer admission. Keep ordinary authoring
+  observation conservative and retain unresolved interruptions without replay.
+
+- Join reviewed historical authors and a fresh closed capture in the material
+  adoption owner. Preserve canonical paired publication, managed commit, objective
+  and epoch transitions, all authored bytes, fixed planning and strict resumption;
+  interrupted effects require complete original postconditions before reconciliation.
+
+- Admit optional reviewed checkout-local final validation with durable evaluator
+  custody and bidirectional worker/runtime compatibility. Preserve global defaults,
+  original acceptance, counted recovery and unknown-runtime exclusion.
+
+- Remove adjacent duplicate prior-wave and repair-history verification during
+  wave preparation. Preserve active repair authority, plan-review order, rejection
+  and cancellation behavior without a persistent cache or changed admission gates.
+
+- Release the project lock during successful wave completion's fresh retained
+  inventory while keeping execution exclusion. Bind complete owner read sets and
+  recheck the original caller and current authority before publication. Make
+  project-to-execution acquisition one-attempt, preserve acquisition-only worker
+  waits and the done-wave replay cut, and keep failed-wave completion serialized.
+
+- Report protected-archive activity-lock contention as `WORKFLOW_BUSY` through a
+  typed codec error. Keep invalid locks and archive or recovery proofs as
+  `RETIREMENT_REQUIRED`, without adding waits, retries or cached verification.
+
+- Remove the duplicate canonical-input read from successful factory candidate
+  admission. Keep one final fresh check and the original input-fence error
+  precedence on expected binding failures; preserve publication, epoch and lock
+  guards without reusing verification across calls or effects.
+
+- Return a bounded owner-review hint when pending repair review otherwise leaves
+  a prepared execution without an action. Preserve blockers, specific actions,
+  independent-work priority and normal allocation authority.
+
+- Verify each completed protected-successor attempt once per traversal and
+  recheck observed phase and history records before returning. Preserve archive
+  locks, independent recovery proofs and fresh verification on later calls.
+
+- Preserve the classifier CLI's shared exception identity so expected workflow
+  lock contention returns its structured error and exit code 2. Keep unexpected
+  errors visible and retain all existing transition and repair guards.
+
+- Avoid duplicate basis and readiness verification during prerequisite slot
+  refill before its first state change. Keep the same owner locks and fresh
+  verification after writes and in later operations, without a persistent cache.
+
+- Exclude a proven repair-gated same-run wave from worker fairness when normal
+  allocation completed with physical reservations but no worker slots. Preserve
+  physical charges, queue position and repair history; verify the frozen plan,
+  unchanged commit and absence of partial effects under project-before-capacity
+  locking. Unknown authority, active work and other runs retain existing fairness.
+
+- Define classifier-owned prerequisite work before repair revalidation when
+  frozen remaining tasks must establish the final integration commit. Preserve
+  the untouched cursor, every gate, lifetime budgets and ordinary concurrent task
+  and wave guards; reject stale admissions and revalidate at the final commit.
+
+- Preserve eligible original admitted peers prospectively across test revisions
+  using independently recoverable committed-content evidence. Fresh tasks retain
+  exact claims and checks, rerun acceptance, and journal materialization and
+  interrupted-start restoration without transferring an old pass.
+
+- Define a protected diagnostic-retirement successor with bounded private
+  capture, independent recovery before and after removal, durable attempt locks
+  and resumable publication. Preserve historical evidence and repair budgets;
+  release physical capacity only through the qualified owner. Source integration,
+  installation and live activation remain separately verified boundaries.
+
+- Route an exact between-waves preparation caller project-selection conflict
+  through counted preparation repair. Preserve both existing wave-preparation
+  validation routes, current authority and quiescence guards, historical worker
+  evidence, suspended repairs and their budgets; keep project proximity checks.
+
+- Specify private result and evidence creation in worker launch contracts, with
+  `0700` directories, `0600` regular files and bounded result JSON before its first
+  read-only check. Preserve strict file validation, earlier evidence and all
+  blocked-handoff and coordinator-recovery requirements.
+
+- Use the current run's fresh native-capacity observation in dispatch status,
+  retaining other active runs' recorded constraints and all held worker counts.
+  Allocation remains subject to reservation-owner checks.
+
+- Scope execution cleanup diagnostics to that execution before verifying retained
+  candidate content. Preserve fresh selected-candidate proofs and identity checks,
+  unfiltered run-wide recovery inventory, and all admission and release guards.
+
+- Return resource-only empty-wave deferrals before expensive basis and claim
+  verification. Preserve interrupted-reservation replay and every positive
+  admission check; omit statistics reprojection only for the explicitly marked
+  mutation-free deferral, retaining bounded timing observations. Describe arming
+  denials as combined native or host-resource limits instead of attributing
+  CPU or memory pressure to exhausted native slots.
+
+- Keep ordinary replacements after a test revision scoped to their own task
+  acceptance. Retain incident-wide regression obligations with the counted
+  repair owners instead of requiring every independent task to claim a sibling
+  or final-gate result; preserve strict post-evaluation corrective contracts.
+
+- Reject Claude managed instructions hidden inside fenced Markdown examples
+  during configuration validation, while preserving ordinary examples outside
+  the active instruction block.
+  Correct the native template's conditional AGENTS.md discovery guidance for
+  Claude Code 2.1.277 and later.
+
+- Permit exact sealed test-revision candidate retirement beside positively
+  isolated assigned or running peers. Preserve fresh-basis, archive, termination,
+  resource and replay proofs; keep global quiescence for uncertain ownership
+  and other revision kinds.
+
+- Bind planning prerequisites to their consuming task or acceptance boundary,
+  allowing independently testable work before later integration inputs are
+  available while retaining every mandatory integration and delivery gate.
+
+- Exclude generated Python bytecode and cache directories from skill
+  synchronization, preserving destination caches during scoped reinstalls.
+
+- Avoid treating quoted tilde prose as a home-directory operand when shell path
+  inspection falls back to whitespace tokens. Preserve normal path resolution,
+  actual home operands, slash-bearing targets and subsequent hook policy checks.
+
+- Allow a stopped slice's test-only revision to proceed beside independently
+  owned peer work when frozen claims, checkout identities, execution authority
+  and runtime ownership prove isolation. Shared helper changes and ambiguous
+  effects still require global quiescence; replay preserves exact retirement
+  evidence and never releases a peer's reservation.
+
+- Include baseline-selected assignment lineage in factual statistics so a
+  retained blocked result is reported as blocked. Preserve reservations and
+  distinguish workflow claims from independently observed native execution.
+
+- Extend the existing counted test-revision helper adoption to exactly proven
+  stopped mixed waves, retaining admitted results and blocked candidates as
+  history. Require complete global termination, admission and resource evidence;
+  preserve exact partial-retirement and journaled-commit replay without carrying
+  acceptance into replacement tasks.
+
+- Keep authenticated native-capacity observations available during lifecycle
+  admission, and wait for worker startup, recovery claim, heartbeat and task-acceptance lock
+  acquisition without replaying effects or weakening current authority and
+  resource checks. Preserve interrupted acceptance evidence through contention.
+  Queue distinct acceptance requests when both trial slots are occupied,
+  rechecking authority before admission and retaining the two-trial limit.
+
+- Preserve both task and slice concurrency as separate scheduling dimensions;
+  retain blocked native trials and their original acceptance obligations.
+  Adopt helper changes across exact stopped cohorts and bind reviewed peer
+  recovery to qualified operations under the original repair charge.
+
+- Give proven baseline import-order failures an explicit reviewed validation
+  correction, preserving ordinary AST equality, test behavior, comments and
+  exact formatter provenance.
+  Preserve stopped, uncommitted candidates and their task and criterion IDs
+  through a separately authorized baseline transaction with exact Git replay.
+
+- Preserve each execution's frozen impact proof across a semantically identical
+  peer settlement, while retaining current authority, ancestry and basis checks.
+
+- Align steering and documentation phase instructions with concurrent independent
+  slices, shared run limits, frozen dependency waves and one aggregate writer.
+
+- Avoid duplicate admission-proof traversal when preserving completed program
+  slices, retaining fresh completion verification and all historical integrity
+  checks on each observation.
+
+- Report unsealed initial test preparation as the coordinator's next action,
+  preserving runnable-peer priority and queued counts without suggesting a
+  premature wave launch.
+
+- Separate task and common wave checks from complete final acceptance, allowing
+  component waves before dependent integration without weakening source coverage,
+  aggregate composition or delivery. Preserve frozen historical check records.
+
+- Repair bound-checkout SDLC continuation and distinguish indexed slice outcomes
+  from run-wide stop controls. Expose actionable dispatch-cycle and underfill
+  observations, retaining planning during temporary heavy-admission pressure.
+- Add shared sampled host-load admission for new heavy work while preserving
+  frozen memory policy, healthy workers, incident history and repair budgets.
+
+- Qualify current-contract recovery workers for protected retention through
+  ordinary delivery, preserving failed history and physical capacity charges.
+  Supersede quiescent successful compositions through counted helper-only repair
+  evidence, preserving their receipts and requiring fresh validation.
+
+- Expose unregistered program slices and observed prerequisite waits to the
+  coordinator's bounded planning lookahead. Release the redundant composition
+  CLI lock during evaluation while preserving exclusive aggregate publication
+  and ordinary admission authority.
+
+- Retain validation results through finalization lock contention, preserve
+  original interruption evidence and reconcile exact orphan producers through
+  counted, independently observed termination without manufacturing acceptance.
+
+- Restore a retained parent after an exact provisional UNKNOWN observation is
+  diagnosed, using completed current-contract evidence and immutable adjacent
+  frames without rewriting history, accepting unrelated events or renewing budgets.
+
+- Reconcile evidence-only canonical prose across completed factory candidates
+  through one immutable cohort transaction, preserving original acceptance,
+  incident history and budgets while requiring fresh candidate validation.
+
+- Preserve running validation during temporary lifecycle-lock contention after
+  execution-owner error translation, while retaining authority-revocation stops
+  and immutable interrupted-operation evidence.
+
+- Add explicit current-contract recovery generations for retained incidents:
+  preserve causal history and lifetime budgets, verify current authority before
+  effects, and require fresh corrective plans with unchanged original checks.
+
+- Recover lost tool inputs and outputs from retained native session
+  transcripts before any `BLOCKED_MISSING_EVIDENCE` outcome: search the
+  implicated transcript window, cite exact file and record coordinates,
+  redact secret-shaped values, and name the archives in the blocked report.
+
+- Make blocked troubleshooting and SDLC handoffs actionable: state execution
+  status, failure steps and safe errors, evidence to review, actual budget use
+  and stop reason, and any specific operator input needed for continuation.
+  Route every distinct coordinator, wave or task issue through Troubleshoot
+  triage while retaining its existing repair ledger, attempt definition and
+  evidence gates; add no separate diagnostic budget or default time cutoff.
+
+- Diagnose frozen failures under their verified historical planning basis;
+  require current epoch, objective, program and dependency checks before counted
+  repair admission, preserving immutable history and replay authority.
+
+- Finish interrupted recovery re-deferral through an exact pending-operation
+  proof for shared integration retention; preserve ordinary execution guards,
+  history and repair allowances throughout replay.
+
+- Allow read-only helper review for an exactly verified deferred slice while
+  preserving its execution freeze and all predecessor delivery checks. Return
+  the helper delta and prospective basis digest through the canonical context.
+
+- Add explicit coordinator recovery for deferred unresolved work: frozen
+  diagnosis, causal counted admission, immutable replay and re-deferral, and
+  original-oracle resolution separate from delivery. Preserve historical
+  candidates, suspended repairs, invalidations and issue allowances. Add
+  bounded reference-only checkpoints and secret-screen rule/location metadata
+  without retaining matched values or expanded commands.
+
+- Explain compact SDLC trees with short, screened task-purpose excerpts, derived
+  slice scope and wave batch sizes. Replace ambiguous Outside view counts with
+  hidden history, deferred detail, display-limit records and separate dependency
+  links. Reconcile retained task history consistently without model calls,
+  extra repository reads or changes to scheduling and delivery authority.
+
+- Require canonical worker basis at failure capture before event publication.
+  Add a counted, immutable correction for older TEST captures missing only that
+  identity, derived from the selected assignment and blocked result. Preserve
+  original events, helper reviews, inherited invalidations and ordinary parent
+  restoration; qualify the original test preparation and replacement acceptance
+  separately from metadata correction. No alternate-key alias or receipt rewrite.
+
+- Extend `create-document` with researched resume and portfolio styles,
+  dedicated HTML starters and native DOCX guidance. Add exact `--num-of-pages`
+  control; omitted or bare counts let the agent decide. Make omitted appearance
+  and format preferences automatic, and restrict `--length` to qualitative
+  depth. Validate effective selections and rendered page counts, with focused
+  regression tests and expanded trigger/quality cases.
+  Reject malformed source values and report unresolvable home paths without
+  tracebacks; include PDF inspection dependencies in HTML-only preflight.
+
+- Add concise SDLC milestone summaries to existing statistics notifications and
+  read-only status. Terminal clients use a compact ASCII tree; Mermaid uses plain
+  rectangles, wrapped labels and at most 16 nodes and 18 edges without unsupported
+  styling. Qualify the Codex terminal renderer separately from browser Mermaid.
+  Show actual frontier membership, dependencies, recorded deliveries and workflow
+  claims with explicit omissions and native-liveness limits. Recognize documented
+  phase outputs and diagnosis; suppress heartbeat-only repeats. Display canonical
+  execution milestones, including TDD sealing, pending revisions and cleanup,
+  without implying new workers or completed deliveries.
+
+- Preserve sealed TEST invalidation continuation for caller-only repair ancestry.
+  Retain every pending gate and the caller's separate original-operation proof;
+  keep full original-check mapping for receipt-bound environment parents. Add
+  explicit completed-helper review after normal quiescent settlement, including
+  a last accepted documentation wave, without phase migration or task replay.
+
+- Preserve canonically verified deferred work through ordinary material steering,
+  wave retirement, run resumption and cancellation. Reverify its immutable proof
+  before excluding historical executions; retain their candidates, issues,
+  budgets, bases and physical resources. Keep live-writer, runtime, validator
+  and current-basis checks for all other unfinished executions.
+
+- Preserve stable task IDs when ordinary future replanning removes resource-free
+  future tasks. Accept canonical positive IDs in increasing numeric order with
+  gaps, while retaining history, acceptance-policy and resource checks. Update
+  planning guidance to append genuine replacements without renumbering or dummy
+  tasks; post-evaluation correction remains append-only.
+
+- Verify deferred peers during typed baseline revision preparation and replay;
+  retain live-writer, evidence-integrity and runtime guards before effects.
+  Extend exact reviewed helper adoption to the existing stopped test-revision
+  owner, binding its counted TEST event and selected blocked assignment without
+  rewriting historical basis, launching another worker or dropping obligations.
+  Also bind candidate design-impact settlement and its execution-bound consumers
+  to an explicit registered execution; preserve aggregate default and reject
+  invalid selectors without fallback. Recover an interrupted authoring checkpoint
+  only after proving its journaled clean direct-child commit; retain strict HEAD
+  validation for ordinary immutable-basis reads.
+
+- Preserve the full prelaunch context identity across CLI redaction with an
+  explicit owner-computed digest. Verify the serialized CLI-to-intake path and
+  reject projected or tampered identities without exposing private task bodies.
+  Verify scoped installation, corrected native intake, reviewed assignment
+  adoption and the original first arm/claim; retain the earlier rejected intake
+  and close only the workflow repair, without transferring product acceptance.
+
+- Add counted prelaunch helper adoption for a sole unarmed assignment, preserving
+  original evidence and requiring the actual first worker claim before completion.
+
+- Count worker-launch capacity from the existing verified active inventory.
+  Retained deferred allocations no longer exhaust the native-slot counter;
+  dispatched peers still consume capacity before they claim their tasks.
+  Preserve deferred proof, shared reservation and memory checks at launch.
+
+- Allow the existing unresolved-candidate owner to defer a verified stopped,
+  blocked allocation. Freeze current result, native termination, task/wave and
+  candidate evidence before releasing worker and scheduling slots; retain
+  physical worktree charges, repair history and original acceptance. Independent
+  validation and dispatch require exact deferred proof and complete capacity
+  reconciliation. Source regressions cover interrupted release, tampering,
+  missing/foreign evidence, active peers and actual independent validation.
+  Verify scoped Codex installation, original stopped deferral, independent
+  candidate helper settlement, original validation and counted repair completion.
+  Preserve every unresolved issue, historical acceptance and downstream gate.
+
+- Support helper recovery for the sole remaining stopped task in a wave with
+  already-admitted peers. Preserve their exact acceptance and assignment history;
+  require explicit immutable peer proofs through the reviewed helper chain for
+  later integration. Other active or reserved tasks and ready peers in the wave
+  remain excluded. Eight new cases, existing helper regressions and thirty-two
+  composed classifier cases pass, including interrupted-publication replay and
+  nested obligation preservation. Verify scoped Codex installation and native
+  support recovery, typed test intake, separate test repair, original acceptance,
+  parent restoration, admitted-peer integration, combined validation and cleanup.
+  Preserve failed observations and every downstream validation obligation.
+
+- Extend typed post-seal plan-failure intake to exact resource-review refusals,
+  retaining failed caller evidence, both plans and complete proof inventories.
+  Preserve separate helper/plan accounting, unallocated future declarations,
+  immutable revision history, global quiescence and normal replanning authority.
+  Qualify 32 distinct source cases and exact retained-input compatibility.
+  Verify scoped Codex installation, original native intake and ordinary helper
+  completion while retaining the failed plan, old basis and pending parents.
+  Separate plan correction and original product acceptance remain required.
+
+- Support exact obligation continuity from a successful initial plan correction
+  to its interrupted preparation validation repair. Preserve nested helper
+  repairs, immutable failed inputs, counts and all downstream checks. Keep
+  original-operation verification separate from this typed continuation, and
+  reject oversized continuation transitions before writing completion records.
+  Verify scoped installation and native corrected-plan preparation followed by
+  parent restoration, retaining failed inputs and every downstream gate.
+
+- Resolve omitted preparation capacity through the selected run policy instead
+  of comparing an absent CLI value with an integer. Preserve explicit capacity
+  validation, frozen policy identity and ordinary resource admission.
+
+- Permit exactly reviewed future dependency changes across verified quiescent
+  completed, deferred and clean unallocated candidates. Preserve registered rows,
+  acceptance, unresolved evidence and budgets. Retained candidates require
+  explicit epoch rebinding and a distinct locked plan before admission; no
+  deferred-work resumption or acceptance is implied. Qualify eight distinct
+  source cases, genuine old-layout completed history, three host profiles and
+  pinned package copying; retain fixture failures. Verify scoped installation,
+  native future-edge adoption and three useful product workers implementing
+  concurrently. All three task results passed ordinary admission, integration
+  and combined wave validation; full product delivery, eight active workers and
+  measured speedup remain separate claims.
+
+- Add explicit reviewed resource scopes for independent source work while
+  retaining ordinary global singleton exclusions and runtime leases. Add a
+  read-only initial TDD authoring admission for a separate unallocated candidate.
+  Align coordinator instructions around preparation progress, current native
+  capacity evidence and prompt refill. Qualification and actual product overlap
+  remain separate from the configured ceiling of eight workers.
+  Qualify 44 joint regression cases and five-skill discovery/copy/repeat/isolation;
+  retain negative controls and source-review corrections before installation.
+  Verify five scoped installations and independent installed/retained-history
+  parity, normal native scoped replanning and the original initial-test
+  authoring observation; useful product-worker overlap remains a separate check.
+
+- Correct task claim inventory after reviewed helper recovery: validate the
+  selected assignment, its immutable revision lineage and admitted result while
+  retaining the original task assignment as provenance. Reject unexplained
+  assignment mismatches without replaying completed work or changing history.
+  Verify the scoped installation, original native inventory and queued
+  preparation while preserving retained worktrees and prior repair history.
+
+- Separate candidate worktree capacity from current task writer reservations.
+  Bind the conservative active-task and registry union to frozen plans and
+  assignments, reconcile interrupted allocations, and recheck worker entry.
+  Preserve active singleton/shared-file exclusions and complete aggregate checks.
+  Batch complete Git source reads with exact object/byte validation and unchanged
+  private-index, filter and acceptance checks. Qualify source timing and native
+  concurrency separately from installation and product throughput.
+  Verify 18 final claim/candidate cases, seven existing lifecycle cases and
+  complete snapshot/acceptance regressions. Matched snapshot medians improved
+  from 94.111 to 2.846 seconds; eight actual native claims and aggregate outputs
+  passed in a disposable fixture, with one retained caller failure and recovery.
+
+- Clarify the shared worker stop boundary: optional read-only discovery misses
+  and rejected observer arguments before execution can be resolved within the
+  same authorized scope. Preserve failed validation checks, blocking review findings,
+  runtime and authority failures, missing required evidence and uncertain effects
+  as coordinator-owned blocked handoffs; retain all prior failures and counts.
+  Verify focused regressions, scoped installed parity and a fresh native recovery
+  through original acceptance, termination and runtime cleanup, with no check retry.
+
+- Add a bounded read-only SDLC dispatch view and coordinator observe/intake/refill
+  guidance. Report shared reservations, memory/native limits and unknown state;
+  retain admission-before-release and all dependency/claim barriers. Add bounded
+  future-task decomposition guidance and real-Git eight-slot refill coverage.
+  Verify seven new real-Git cases and 108 neighboring checks, preserving the
+  original sequential launcher. Verify scoped installation, a fresh native
+  dispatch read and normal unchanged-plan adoption followed by full combined
+  validation. Preserve the interrupted trial and prior task evidence; live
+  eight-worker throughput remains unmeasured.
+
+- Admit candidate capacity before freezing its preparation base. Add explicit
+  coordinator retirement of an exact stranded, unadmitted base with retained
+  bytes, interrupted-operation replay and execution/resource-history guards.
+  Preserve normal source-drift checks and migration/shared-file conflicts.
+  Verify scoped installation and native retirement/replay while retaining the
+  blocked candidate's original preparation check until its conflicts clear.
+
+- Correct the task-acceptance example to keep `purpose` on the criterion only.
+  Load the documented JSON through the real policy reader in regression checks
+  and retain rejection of criterion metadata inside a command definition.
+  Verify scoped installation and successful loading of corrected plans through
+  the installed readers, preserving the original rejected inputs.
+
+- Support canonical skill and output-checkpoint phase tokens. Add reviewed
+  in-place helper continuation that preserves an unaffected revalidation prefix
+  as historical evidence after actual corrected checkpoint publication. Bind
+  exact source changes, immutable bases and all inherited obligations; preserve
+  crash replay, ordered fresh gates and later archival without rewriting PASS.
+  Verify scoped installation and native publication/completion that retains seven
+  original checks without replaying product implementation.
+
+- Scope SDLC communication to HQ, the current coordinator and assigned workers
+  or support helpers. Permit only HQ-managed shared-file conflict exchanges
+  across sessions; preserve receiver identity checks and distinguish workflow
+  routing policy from native message-delivery isolation.
+  Verify the final scoped installation and fresh coordinator instruction reads,
+  preserving completed deliveries and unrelated installed payloads.
+
+- Add `create-document` for themed documents, reports and presentations in PDF,
+  portable HTML, editable DOCX/PPTX and Markdown. Support multiple exports,
+  researched theme inspiration, semantic visual controls, native authoring
+  seeds, safe export/inspection helpers and explicit render-verification limits.
+  Publish completed PDF exports without replacing concurrent files, keep native
+  Office checks independent of browser availability, and run helper/browser
+  regressions and HTML-contract parity in skills CI.
+
+- Preserve receiptless coordinator-caller obligations separately from worker
+  replacement verification, and support explicit reviewed helper follow-ups
+  after phase adoption without rewriting assignments or dropping gates.
+
+- Make HQ responsible for shared SDLC skill/helper repairs and bounded
+  post-install observation with `troubleshoot`. Keep run transitions and repair
+  accounting with the coordinator, preserve failed trials and lifetime budgets,
+  and verify installed operations beyond file parity without adding worker-test
+  approval or another mandatory agent layer.
+
+- Keep completed acceptance checks in their original trial while waiting for
+  receipt publication. Recheck the candidate after acquiring the lock, preserve
+  actual publication failures, and retain the two-trial admission limit.
+
+- Preserve original environment verification across sealed test revisions with
+  reviewed replacement acceptance, native admission and complete inherited gates.
+  Bind repair counts to immutable dispatches, and require an explicit reviewed
+  phase-upgrade proof when a completed replacement retains an older helper basis.
+  Keep original tasks, failures, acceptance receipts and repair allowances intact.
+
+- Add execution-scoped SDLC phases and concurrent independent candidates with
+  one exact-head aggregate writer. Keep agent steering separate from deterministic
+  workflow authority, and let assigned workers execute their own authorized tests.
+- Add run-wide SDLC worker defaults of eight, explicit capacity upgrades, fair
+  shared reservations and identity-first native launch contracts. Preserve
+  retained-resource charges, memory admission and immutable historical policies.
+  Qualify native activation and a reviewed future dependency revision while
+  preserving all required coverage and completed receipts. Register two ready
+  execution phases without treating readiness as measured live throughput.
+- Queue shared contract changes behind quiescent epochs, preserve old candidate
+  bindings and require fresh planning before resumed work. Review future program
+  dependency changes without dropping source obligations or rewriting started work.
+- Validate incoming and incorporated checks on every composed tree, preserving
+  original candidates and failed evidence. Keep native throughput claims separate
+  from source tests and installer parity.
+- Adopt a quiescent integrated execution's old phase state through an explicit
+  journal before final factory activation. Preserve its checkpoint, repairs,
+  policy and task evidence; helper settlement and completed-task proof stay
+  separate from worker or retry authority.
+
+- Validate a corrected rejected plan without inventing another task. Retain its
+  original append-only proof and checks; permit only duplicate criterion IDs on
+  unadmitted new tasks to change before normal execution-owner admission.
+
+- Add counted diagnostic intake for rejected replacement-plan criterion IDs
+  after a sealed revision and before a future wave exists. Preserve old task
+  policies, stopped candidates, original failures and all pending repair budgets;
+  reviewed helper drift grants no worker or basis authority. Retain an earlier
+  undispatched plan interruption when typed owner-gap completion restores the
+  exact sealed parent, with immutable proof and unchanged plan obligations.
+
+- Scope historical retained-wave runtime checks to the exact retained
+  assignments. A later wave or slice can verify its active lease while current
+  admission, retirement and completion still require their existing quiescence.
+- Bind reviewed helper adoption to the immutable blocked receipt and assignment
+  basis, preserving counted repair, candidate, termination and fresh-claim gates
+  without depending on optional checkpoint fingerprint projections.
+
+- Bind every repair revalidation gate to the verified promoted head after
+  completed promotion and cleanup. Preserve active integration behavior,
+  inherited gate order, fresh owner evidence, fingerprints and immutable history.
+  Source checks, scoped installation and native ordered-gate continuation are
+  verified separately, including the final local-delivery owner.
+
+- Run frozen delivery-admission commands from the promoted Git root for nested
+  projects, matching task and wave validation without changing arguments,
+  acceptance criteria or selected-project source proofs.
+
+- Add read-only quiescent post-source diagnostics for counted steering failures.
+  Preserve sealed history, old plan/basis, stopped candidates and original SPEC
+  obligations; helper reviews do not adopt a basis or launch workers. Increase
+  complete readiness inventories to 4096 files while retaining traversal,
+  per-file and four MiB receipt limits without pruning repair history.
+  Qualify installed typed intake and parent restoration, the original 303-input
+  retry and subsequent 305-input readiness issuance. Keep later planning,
+  basis adoption, worker execution and product acceptance as separate gates.
+
+- Add counted authored-source amendment for manifest/provenance dependencies.
+  Preserve preparation, semantic publication and failed candidates; derive only
+  bounded maintained digest updates and require fresh original-validator success
+  before the normal seal. Reviewed helper adoption changes no product bytes.
+  Qualify installed counted amendment, original-validator retry and native source
+  sealing; retain separate replacement, carried-verification and product gates.
+
+- Support counted private design-draft formatting repair during an unchanged
+  pending source revision. Bind exact failed evidence and parent authority;
+  append reviewed helper-adoption receipts without rewriting preparation or
+  basis, and restore the specification repair before publication or sealing.
+
+- Store validated source-bundle projections in source-revision receipts,
+  preserving all obligation hashes and full manifest/program validation while
+  binding duplicated collections by digest and count. Keep the four MiB record
+  bound and verify complete transactions at thousands-of-obligations scale.
+
+- Add journaled source-input revision for counted specification gaps, preserving
+  original manifests, failed candidates and complete obligation bases. Carry
+  unresolved environment verification to an explicitly bound replacement task;
+  require producer acceptance and normal completion, and retain added design
+  gates through every ancestor without rewriting classifications or budgets.
+
+- Include the exact existing implementation-workflow instruction in reviewed
+  helper replacements so candidate-test recovery guidance remains consistent.
+  Require before/after identities and unchanged product contracts; preserve
+  separate diagnostic observation, counted adoption and native recovery.
+
+- Support bounded independent nested repairs and typed recovery for defects in
+  worker-authored candidate tests. Verify exact stopped evidence and eligible
+  in-claim test bytes before admission and recovery, preserve protected inputs
+  and normal post-claim edits, and retain ten attempts per issue. Add reviewed
+  stopped-worker intake for honest source-first bootstrap without changing old
+  assignments, spending history or acceptance requirements.
+
+- Admit recurrence of a suspended validation issue as a fresh child under the
+  verified ancestor's lifetime allowance, preserving observations, pending parents
+  and immutable history. Revalidate exact reviewed stopped-task proof across
+  helper-only updates without adopting assignments or granting worker authority.
+
+- Admit stopped diagnostic evidence after failed helper qualification while
+  retaining the selected old basis. Bind immutable completion and observed
+  helper-only drift, recheck at capture/classification/dispatch, and preserve
+  normal reviewed adoption and all worker execution guards.
+
+- Record introduced helper regressions as unsuccessful SDLC qualification only
+  with exact immutable review, fresh blocked result and termination, unchanged
+  candidate and no original-oracle reservation. Preserve repair spend, parents
+  and invalidations; require fresh diagnosis and counted recovery. Restore the
+  existing diagnostic-sidecar owner and keep command collection in its own module.
+
+- Preserve bounded command-stage diagnostics after process quiescence using only
+  JSON-line ordinals, integer exit codes and fixed outcomes. Reject malformed or
+  oversized projections without changing acceptance, retain full stream hashes
+  and counts, and keep raw output out of receipts and exception observations.
+
+- Distinguish exact standard OAuth field-list prose from literal credentials in
+  Worktree and native hook screening. Preserve quoted and standalone assignment
+  rejection, fixed provider/key patterns, subsequent matches and streaming bounds;
+  add focused source and native-hook regressions without file exemptions.
+
+- Add typed mechanical baseline revision for counted validation defects, with
+  exact formatter inputs/output, AST/comment preservation, reviewed behavior,
+  immutable failed candidates and normal Git sealing. Admit an exact reviewed
+  helper-only closure without a synthetic worker claim; preserve old basis and
+  assignments until fresh corrective planning. Reject active-wave claim overlap
+  and keep baseline seals separate from validation-plan review history.
+
+- Preserve sensitive or oversized superseded candidates through verified
+  protected retention, with streaming fingerprints and charged physical capacity.
+  Admit replacement promotion and subsequent work only with exact retained
+  evidence and available capacity; keep cleanup and incomplete outcomes truthful.
+  Classify quiescent between-waves validation failures through the existing
+  per-issue repair owner without changing budgets or historical dispatches.
+
+- Run frozen acceptance command criteria from the repository root for nested
+  projects, preserving command arguments and the separate container project scope.
+
+- Add guarded helper-only recovery for a counted validation failure in an exclusive
+  blocked task wave, retaining old assignments, immutable failure evidence and
+  repair spend. Bind reviewed helper changes and unchanged candidate/acceptance
+  inputs before normal fresh-worker recovery. Screen new source against the exact
+  admitted assignment base while retaining whole-tree snapshot verification.
+
+- Report adopted per-issue repair statistics without a feature-wide ceiling;
+  preserve immutable dispatch counts and reject stale or incomplete controls.
+
+- Unify SDLC and Troubleshoot repair accounting at ten attempts per distinct
+  issue within a feature. Preserve immutable spend across recurrence and fresh
+  sessions; queue unresolved issues, freeze failed candidates, continue eligible
+  independent work and retain honest incomplete outcomes. Add explicit existing-run
+  policy adoption, prepared TDD lint recovery, durable standalone issue evidence,
+  and final unresolved review without automatic budget renewal. Preserve authority,
+  resource, explicit deadline and delivery gates; remove independent phase and
+  source-drift retry stops.
+
 - Stream complete workflow Git content checks with bounded line storage instead
   of rejecting large aggregate diffs at the capture limit. Preserve secret
   matching, invalid-text rejection, output completeness and process quiescence.

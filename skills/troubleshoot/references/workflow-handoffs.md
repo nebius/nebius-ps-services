@@ -2,6 +2,12 @@
 
 ## Agentic SDLC Diagnostic Mode
 
+The coordinator invokes this skill for triage of each distinct issue. Triage
+can confirm a sufficiently evidenced mechanical route without entering the
+full diagnostic branch or fabricating `diagnosis-v3`. The existing classifier
+ledger remains the only nested repair budget; diagnostic observations do not
+become repair attempts. Consult the current remediation contract before retries.
+
 When `sdlc-classify-failure` routes an active Agentic SDLC failure here:
 
 - Operate as a conditional diagnostic branch, not a mandatory workflow phase.
@@ -26,6 +32,13 @@ When `sdlc-classify-failure` routes an active Agentic SDLC failure here:
   hypotheses, policy block, or human input.
 - "No implementation bug found" is missing or unresolved evidence. It never
   becomes a design defect without positive causal proof.
+
+For a blocked result, give the coordinator the
+[operator handoff](report-delivery.md#blocked-handoff) alongside the existing
+`diagnosis-v3`, using its retained evidence and owning budget. The coordinator
+delivers the user-facing handoff with current scheduling and observed worker
+state; the diagnostic agent does not infer those from stale task allocations.
+This reporting requirement changes no diagnostic schema or recovery authority.
 
 Use `validation_defect` for a proven mechanical artifact/check failure, including
 after the first counted validation repair fails. Supply the complete causal

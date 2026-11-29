@@ -37,8 +37,9 @@ def _read(path: Path) -> dict:
 
 
 def _git(path: Path, *arguments: str) -> str:
-    result = subprocess.run(
-        ["git", "-C", str(path), *arguments], capture_output=True, text=True,
+    from workflow_process import _git_completed
+    result = _git_completed(
+        ["git", "-C", str(path), *arguments], text=True,
         timeout=30, env={**git_environment(path), "GIT_OPTIONAL_LOCKS": "0"}, check=False,
     )
     if result.returncode:
@@ -76,10 +77,16 @@ def _resolve(run_dir: Path, selected: Path, execution_id: str | None, strict: bo
                 _fail("canonical-spec feature directory is unsafe")
             records[entry.name] = _read(entry / "coordinator.json")
     if execution_id is None:
+        if (run_dir / "phase/index.json").exists():
+            # The run project is the aggregate/canonical-input checkout. A
+            # candidate is selected only by an explicit execution argument.
+            from workflow_phase import index
+            index(run_dir)
+            return selected
         current = run_dir / "current-state.json"
         if current.exists():
             execution_id = _read(current).get("current_execution")
-        active = [key for key, value in records.items() if value.get("status") != "done"]
+        active = [key for key, value in records.items() if value.get("status") not in {"done", "deferred"}]
         if len(active) > 1 or (active and execution_id not in (None, active[0])):
             _fail("canonical-spec active feature is ambiguous")
         delivered = [key for key, value in records.items() if value.get("delivery_mode") == "feature" and value.get("status") == "done"]
@@ -87,10 +94,20 @@ def _resolve(run_dir: Path, selected: Path, execution_id: str | None, strict: bo
             execution_id = delivered[0]
         execution_id = active[0] if active else execution_id
     if execution_id not in records:
-        if any(value.get("status") != "done" for value in records.values()):
+        if execution_id is not None and (run_dir / "phase/index.json").exists():
+            from workflow_phase import current
+            current(run_dir, execution_id)
+            if _read(run_dir / "run.json").get("project_root") != str(selected):
+                _fail("future candidate canonical checkout is foreign")
+            return selected
+        if any(value.get("status") not in {"done", "deferred"} for value in records.values()):
             _fail("canonical-spec active feature is missing")
         return selected
     value = records[execution_id]
+    if value.get("status") == "deferred":
+        from workflow_continuation import verify_deferred
+        verify_deferred(run_dir, execution_id)
+        return selected
     if value.get("schema") in {f"agentic-sdlc/execution-coordinator-v{n}" for n in range(1, 8)}:
         _fail("legacy execution coordinator schema is unsupported", "WORKFLOW_UPGRADE_REQUIRED")
     if (value.get("schema") != "workflow/execution-coordinator-v3"
@@ -142,7 +159,21 @@ def _resolve(run_dir: Path, selected: Path, execution_id: str | None, strict: bo
         and _git(repo, "branch", "--show-current") == value.get("base_branch")
         and not _git(repo, "status", "--porcelain", "--untracked-files=all")
     )
-    if not promotion_interrupted and _git(repo, "diff", "--name-only", value["base_head"], "--", str(scope / "docs/requirements.md"), str(scope / "docs/design.md")):
+    if value.get("factory_epoch") is not None:
+        from workflow_factory import active, binding, pending, publication_ready, admission, epoch, inputs
+        from workflow_state import digest
+        if not active(run_dir) or binding(run_dir, execution_id, current=False,
+                reference=digest(value["factory_epoch"])) != value["factory_epoch"]:
+            _fail("candidate canonical epoch identity changed", "REPLAN_REQUIRED")
+        # The shared anchor may advance through a queued quiescent publisher.
+        # This selects a checkout only; task admission still requires a current
+        # binding and a fresh plan, and retained old bases remain immutable.
+        if pending(run_dir) is not None:
+            if inputs(run_dir) != epoch(run_dir)["inputs"]:
+                publication_ready(run_dir)
+        else:
+            admission(run_dir)
+    elif not promotion_interrupted and _git(repo, "diff", "--name-only", value["base_head"], "--", str(scope / "docs/requirements.md"), str(scope / "docs/design.md")):
         _fail("primary canonical specs drifted before promotion", "REPLAN_REQUIRED")
     if status == "preparing" or (
             status == "blocked" and not integration.exists()
@@ -150,7 +181,7 @@ def _resolve(run_dir: Path, selected: Path, execution_id: str | None, strict: bo
             and value.get("integration_head") == value.get("base_head")
             and not (execution / execution_id / "assignments").exists()):
         return selected
-    if not feature_delivery and status not in {"specs_prepared", "specs_sealing", "prepared", "tdd_sealed", "waves_running", "integrated", "sealed", "blocked", "repair_required", "design_revision_pending", "test_revision_pending"}:
+    if not feature_delivery and status not in {"specs_prepared", "specs_sealing", "prepared", "tdd_sealed", "waves_running", "integrated", "sealed", "blocked", "repair_required", "design_revision_pending", "test_revision_pending", "validation_revision_pending", "source_revision_pending"}:
         _fail("canonical-spec execution lifecycle is invalid")
     if integration != integration.resolve() or not integration.is_dir():
         _fail("canonical-spec integration checkout is unavailable")

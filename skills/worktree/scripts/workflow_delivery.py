@@ -228,14 +228,20 @@ def complete_local(run_dir, execution_id, admission):
     _authorize(run_dir, effects=True)
     root = _root(run_dir, execution_id)
     with lock(run_dir.parent), lock(root):
+        from workflow_author_operations import guard_mutation
+        guard_mutation(run_dir, "delivery", execution_id)
         _authorize(run_dir, effects=True)
         if (root / "completion.json").exists():
             value = verify_completion(run_dir, read(root / "completion.json"))
             require(value["schema"] == LOCAL_COMPLETION and value["admission"] == admission,
                     "completed slice is immutable")
+            coordinator = read(run_dir / "execution" / execution_id / "coordinator.json")
+            if coordinator.get("factory_epoch") is not None:
+                from workflow_composition import complete
+                complete(run_dir, execution_id)
             return value
-        from workflow_objectives import _writers_quiescent
-        _writers_quiescent(run_dir)
+        from workflow_composition import execution_quiescent
+        execution_quiescent(run_dir, execution_id)
         expected = target(run_dir, execution_id)
         require(expected["completion"]["boundary"] == "local-promoted",
                 "accepted objective does not authorize local slice completion")
@@ -265,7 +271,11 @@ def complete_local(run_dir, execution_id, admission):
         else:
             write(index, produced, exclusive=True)
         write(root / "completion.json", value, exclusive=True)
-        return verify_completion(run_dir, value)
+        verified = verify_completion(run_dir, value)
+        if coordinator.get("factory_epoch") is not None:
+            from workflow_composition import complete
+            complete(run_dir, execution_id)
+        return verified
 
 
 def _verify_local(run_dir, value):
@@ -308,10 +318,16 @@ def _verify_local(run_dir, value):
             and receipt["inputs"] == snapshot["inputs"], "local completion admission changed")
     require(_git(repository(run_dir), "rev-parse", value["result_sha"] + "^{tree}") == value["result_tree"],
             "local completion Git result changed")
-    return value
+    return value, receipt
 
 
 def verify_completion(run_dir, value):
+    completed, _receipt = verify_completion_with_admission(run_dir, value)
+    return completed
+
+
+def verify_completion_with_admission(run_dir, value):
+    """Verify current evidence once and return the completion and its admission."""
     if value.get("schema") == LOCAL_COMPLETION:
         return _verify_local(run_dir, value)
     root = _root(run_dir, value["execution_id"])
@@ -324,8 +340,8 @@ def verify_completion(run_dir, value):
             and value["pages"]["outcome"] in {"pages-verified", "not-applicable"}, "merged-result evidence changed")
     _match_intent(value["intent"], submission)
     require(digest(value["review"]) == submission["review_sha256"], "review evidence changed")
-    verify_receipt(run_dir, value["review"]["admission"], current=False)
-    return value
+    receipt = verify_receipt(run_dir, value["review"]["admission"], current=False)
+    return value, receipt
 
 
 def phase_exit(run_dir, phase_id, admissions):

@@ -33,6 +33,8 @@ class DiagnosticTests(unittest.TestCase):
         self.questions = [{'question': f'Inspect boundary {i}', 'evidence': ['evidence/FEAT-001/failure.md']}
                           for i in range(2)]
         self.now = 1000000000
+        from workflow_capacity import configure
+        configure(self.run_dir, 4, 8, 16, 'deterministic-coordinator')
         capacity.admit(self.run_dir)
 
     def reserve(self, restrictions=lambda: POLICY):

@@ -115,7 +115,7 @@ _load_skill_support('sdlc-hook-state', __file__, 'sdlc-start/assets/hooks/pre_to
 
 from lib.sdlc_policy import (  # noqa: E402 — verified bootstrap precedes runtime imports
     allow,
-    contains_secret,
+    secret_finding,
     dangerous_shell_reason,
     deny,
     extract_apply_patch_targets,
@@ -154,7 +154,8 @@ def _command_starts_with_write(command: str) -> bool:
 
 
 def _log_event(
-    payload: dict[str, Any], decision: dict[str, Any], reason: str | None, active
+    payload: dict[str, Any], decision: dict[str, Any], reason: str | None, active,
+    screening: dict[str, Any] | None = None,
 ) -> None:
     cwd = payload.get("cwd") or "."
     if active is None:
@@ -171,12 +172,15 @@ def _log_event(
         "run_id": active.run_id,
         "created_at": now_iso(),
     }
+    if screening is not None:
+        event["screening"] = screening
     append_jsonl(active.history_dir / "hook-events.jsonl", event)
 
 
-def _deny(payload: dict[str, Any], reason: str, *, active) -> dict[str, Any]:
+def _deny(payload: dict[str, Any], reason: str, *, active,
+          screening: dict[str, Any] | None = None) -> dict[str, Any]:
     decision = deny(reason)
-    _log_event(payload, decision, reason, active)
+    _log_event(payload, decision, reason, active, screening)
     return decision
 
 
@@ -199,11 +203,19 @@ def evaluate(payload: dict[str, Any]) -> dict[str, Any]:
 
     active = None
     try:
-        active, _, current_state, _ = load_active_state(cwd, session_id=payload.get("session_id"))
-    except json.JSONDecodeError:
+        execution = None
+        if tool_name == "Skill":
+            import shlex
+            arguments = shlex.split(str(tool_input.get("args") or ""))
+            if "--execution" in arguments:
+                if arguments.count("--execution") != 1 or arguments.index("--execution") + 1 >= len(arguments):
+                    return _deny(payload, "One explicit execution selector is required.", active=None)
+                execution = arguments[arguments.index("--execution") + 1]
+        active, _, current_state, _ = load_active_state(cwd, session_id=payload.get("session_id"), execution_id=execution)
+    except ValueError as error:
         return _deny(
             payload,
-            "Blocked: active SDLC state is corrupt and must be repaired before mutating actions.",
+            f"Blocked: active SDLC state is corrupt and must be repaired before mutating actions ({error}).",
             active=active,
         )
 
@@ -211,10 +223,12 @@ def evaluate(payload: dict[str, Any]) -> dict[str, Any]:
         selected = str(tool_input.get("skill", "")).split(":")[-1]
         internal = selected.startswith("sdlc-") and selected not in {"sdlc-start", "sdlc-workflow-test"}
         if internal and (active is None or payload.get("is_subagent")
-                         or active.execution_role not in {"project", "coordinator"}
+                         or active.execution_role not in {"project", "coordinator", "integration"}
                          or not active.execution_identity_valid):
             return _deny(payload, "Internal SDLC skill requires verified workflow context and coordinator ownership.", active=active)
         if selected in {"sdlc-create-plan", "sdlc-prepare-execution", "sdlc-implement-plan"}:
+            if active.execution_identity is None:
+                return _deny(payload, "Select --execution explicitly for this candidate phase.", active=active)
             reason = steering_readiness_reason(active, current_state)
             if reason:
                 return _deny(payload, reason, active=active)
@@ -237,8 +251,12 @@ def evaluate(payload: dict[str, Any]) -> dict[str, Any]:
             target_reason = validate_write_targets(targets, project_root, active)
             if target_reason:
                 return _deny(payload, target_reason, active=active)
-        if contains_secret(command):
-            return _deny(payload, "Blocked: shell command appears to contain a secret.", active=active)
+        finding = secret_finding(command)
+        if finding is not None:
+            representation = ("shell-command" if isinstance(tool_input, dict)
+                              and isinstance(tool_input.get("command"), str) else "tool-json")
+            return _deny(payload, "Blocked: shell command appears to contain a secret.", active=active,
+                         screening={**finding, "representation": representation})
         return _allow(payload, active=active)
 
     if tool_name in {"apply_patch", "Edit", "Write"}:
@@ -258,8 +276,11 @@ def evaluate(payload: dict[str, Any]) -> dict[str, Any]:
         )
         if target_reason:
             return _deny(payload, target_reason, active=active)
-        if contains_secret(command):
-            return _deny(payload, "Blocked: patch appears to contain a secret.", active=active)
+        finding = secret_finding(command, native_patch=tool_name == "apply_patch")
+        if finding is not None:
+            representation = {"apply_patch": "patch-text", "Write": "write-content", "Edit": "edit-content"}
+            return _deny(payload, "Blocked: patch appears to contain a secret.", active=active,
+                         screening={**finding, "representation": representation[tool_name]})
         spec_decision = spec_warning_or_denial(
             command, targets, project_root, current_state
         )

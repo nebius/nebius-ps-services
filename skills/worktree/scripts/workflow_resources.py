@@ -65,8 +65,13 @@ def acquire(home: Path, assignment_path: Path, resource: str, session: str):
         raise WorkflowError('OWNERSHIP_INVALID', 'runtime lease home differs from the registered workflow home')
     with _use_lock(home, resource), lock(Path(preliminary["run_dir"]).parent), lock(home / "workflow-resources"):
         assignment, task = _identity(assignment_path, resource, session)
+        from workflow_author_operations import guard_mutation
+        from workflow_validation_isolation import runtime_admission
+        run_dir = Path(assignment["run_dir"])
+        guard_mutation(run_dir, "admission", tuple(assignment[k] for k in ("execution_id", "wave_id", "task_id")))
         value = _lease(assignment, task, resource)
         path = _path(home, resource)
+        prior = None
         if path.exists():
             prior = read(path)
             if prior.get("schema") != value["schema"]:
@@ -74,7 +79,9 @@ def acquire(home: Path, assignment_path: Path, resource: str, session: str):
             if prior.get("status") == "active" and prior != value:
                 raise WorkflowError("RESOURCE_BUSY", "shared runtime belongs to another assignment")
             if prior == value:
+                runtime_admission(run_dir, assignment, value, existing=True)
                 return {**value, "lease_path": str(path)}
+        runtime_admission(run_dir, assignment, value, before_lease=prior)
         write(path, value)
         return {**value, "lease_path": str(path)}
 
@@ -108,6 +115,11 @@ def consume(home: Path, assignment_path: Path, resource: str, session: str | Non
     with _use_lock(home, resource):
         with lock(run_dir.parent), lock(home / "workflow-resources"):
             value = _verify_locked(home, assignment_path, resource, session)
+            from workflow_author_operations import guard_mutation
+            from workflow_validation_isolation import runtime_admission
+            assignment = historical_assignment(assignment_path)
+            guard_mutation(run_dir, "admission", tuple(assignment[k] for k in ("execution_id", "wave_id", "task_id")))
+            runtime_admission(run_dir, assignment, value, existing=True)
         yield value
 
 
@@ -138,8 +150,14 @@ def release(home: Path, assignment_path: Path, resource: str, session: str, *, t
                                 assignment["task_id"], termination, session)
         elif session_hash(session) != value["worker_session_hash"]:
             raise WorkflowError("OWNERSHIP_INVALID", "only the lease owner may release the runtime")
-        value["status"] = "released"
-        write(path, value)
+        from workflow_validation_isolation import runtime_released
+        try:
+            runtime_released(run_dir, value)
+        finally:
+            # Even corrupt supplemental scope must not prevent the canonical
+            # owner from revoking access. It still blocks a subsequent acquire.
+            value["status"] = "released"
+            write(path, value)
         return value
 
 

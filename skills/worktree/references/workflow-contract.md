@@ -15,10 +15,83 @@ the validated pair with exact parent/tree crash recovery. Pending revisions
 block new dispatch/replanning. Fresh impact and appended tasks replace the old
 basis without rewriting failed work, original TDD or started task definitions.
 See [the private recovery sequence](../../sdlc-prepare-execution/references/execution-plane.md).
-Both typed revision routes release proven-stopped worker slots at reconciliation.
+Typed design, test, [source-input](source-revision.md) and
+[mechanical validation](validation-revision.md) revisions
+release proven-stopped worker slots at reconciliation. Validation revision keeps
+its own counted classification and permits reviewed Python formatter output with
+unchanged semantics, comments, criteria and protected inputs.
+An explicit local-import-order correction permits only reviewed permutations of
+unchanged imports at declared test-function entry points. It retains exact
+formatter provenance, all other AST structure and comment attachment, and a bound
+review of import-order effects; ordinary revisions still require exact AST equality.
+The distinct same-task baseline owner requires entirely stopped global allocations
+and a selected uncommitted, unadmitted wave with clean indexes. It journals a
+baseline-only commit and exact worker fast-forwards, preserving task and criterion
+identities and all candidate edits. Its typed lineage binds only the reviewed
+HEAD and basis changes; publication grants no worker recovery or acceptance.
 After sealing and reviewed replanning, fresh wave preparation automatically
 [archives and retires superseded candidates](revision-retirement.md) before
 reserving replacement capacity. Original failure evidence remains immutable.
+
+## Content Digest Memoization
+
+`workflow_state.digest` retains successful content-to-digest results only within
+its Python process. Every call builds a detached snapshot of exact builtin
+`dict` (exact string keys), `list`, `str`, `bool`, `int`, finite `float` and
+`None` values, then produces a complete sorted compact JSON UTF-8 key. A miss
+hashes the existing pretty JSON serialization, including its final newline,
+from that same snapshot. It never reopens the caller's mutable object to compute
+the miss; later mutation therefore cannot pair an earlier key with later bytes.
+`stable` and persisted `write` bytes are unchanged.
+
+Snapshot traversal permits at most 65,536 nodes, including keys and repeated
+shared-container occurrences, and depth 64. It bounds scalar input units at
+2 Mi units (string characters, conservative integer digits, 24 per float and
+5 per boolean/null), with a 4,096-bit integer limit. These bounds limit the
+detached copy and serialization work; they do not change supported digest input.
+Unsupported/custom types, non-string keys, nonfinite numbers, cycles, budget
+exhaustion and compact-key encoding failures use the original serializer and
+retain its result or error behavior, including UTF-8 error positions.
+Fallback runs at the original public call depth after internal exception
+handlers have exited; cache-only recursion failures are not retained or attached
+to the public exception context.
+Memoization also requires conservative current call-stack headroom: at most
+128 inspected frames and at least twice the snapshot depth limit plus 32 spare
+frames below the interpreter recursion limit. Low limits, deep callers, or
+unavailable/audit-denied frame inspection use the original serializer even when
+a matching digest is retained, so a hit cannot mask its ambient recursion error.
+
+Successful entries use least-recently-used eviction, at most 128 entries,
+2 MiB per compact key and 8 MiB of retained key bytes in total. These are payload
+bounds, not a process RSS limit: Python containers, digest strings and temporary
+snapshots/serialization also consume memory. Failures are never retained.
+The internal lock protects cache bookkeeping only. All file reads, evidence
+checks, authority decisions, Git observations and workflow locks remain fresh;
+cache hits grant no permission and perform no workflow transitions.
+
+## Validation Producer Reconciliation
+
+Validator finalization retries only transient lifecycle-lock acquisition. It
+rechecks current coordinator authority and the exact target before sealing;
+body effects and revoked authority are never retried as lock contention.
+Exception persistence uses the still-held operation lock so a peer transition
+cannot mask the original error or discard observed cleanup. It records no pass.
+
+The private `reconcile-validation` owner accepts an exact orphan operation and
+execution-owned termination observation only under counted `VALIDATION_DEFECT`
+authority bound to the original operation bytes. Coordinator-observed native
+producer termination, independent local child/process-group quiescence and
+resource cleanup must all be retained and digest-bound. A free operation lock,
+producer exit or zero container count alone is insufficient. Missing proof
+retains the blocker; never infer termination from age or fabricate lost outcomes.
+
+Reconciliation holds the exact operation and lifecycle locks, journals original
+bytes and authority before projecting the trial as interrupted, and preserves
+all attempts. Exact completed replay is read-only even after current authority
+advances; partial replay still requires the original current target and pending
+repair. Existing producer acceptance, changed evidence or foreign identity fails
+closed. Normal same-plan helper-basis settlement and fresh validation must follow;
+reconciliation never grants acceptance, delivery or a renewed repair allowance.
 
 ## Support-Source Repair Commits
 
@@ -59,6 +132,184 @@ The aggregate diff is not retained or truncated. Invalid UTF-8 and lines over
 4 MiB fail closed; successful exit, complete streams and proven local process
 quiescence remain prerequisites for accepting the result.
 
+## Helper-only recovery of a blocked task
+
+The classifier's typed `capture-suspended-recurrence` and
+`capture-reviewed-worker-failure` owners may call
+`workflow_support_revision.stopped_failure_context` under its existing project,
+execution and repair locks. This read-only helper validates the sole remaining
+stopped task, the exact current immutable assignment/basis/blocked receipt and observed
+native termination, released runtime leases, quiescent evaluators, Git identities,
+write claims and retained candidate. A changed helper closure requires the exact
+passing `workflow/support-helper-review-v1` review. Unchanged helpers consume no
+review; non-helper drift always fails. The returned
+`workflow/stopped-failure-context-v1` proof binds the observed state, candidate,
+review and delta digests while retaining the old selected basis. Passing it back
+as `admitted` revalidates the entire frozen proof at classification and dispatch.
+The reader publishes no state and grants no recovery, acceptance or worker
+authority. Historical proof cannot reactivate a stopped worker. Causal recurrence,
+ancestor lineage, immutable accounting and parent restoration remain with the
+classifier; normal helper adoption and fresh recovery retain all their checks.
+The authorized wrapper delegates to `observe_stopped_failure_context`, a pure
+reader also used beneath exact pre-claim recovery authorization. Observation never
+impersonates the coordinator or supplies authority to mutate an execution.
+
+When the old installed closure cannot represent a confirmed support defect,
+preserve the old checkpoint, failed observation, candidate and complete repair
+history. Qualify source and a quiescent scoped install, then capture and count the
+defect through the repaired typed owner before worker or product effects. Keep
+the old selected basis and the explicitly reviewed helper delta. Report this
+source-first bootstrap honestly; never backdate charging or borrow another
+issue's allowance. Normal helper adoption and fresh preflight-only recovery may
+qualify the support correction; an honest blocked result retains the unresolved
+product. Independent intake and causal completion precede another issue's fresh
+capture and recovery. No completed support dispatch grants later adoption.
+
+### Candidate-test recovery
+
+The private `workflow_candidate_tests.candidate_test_context` reader accepts one
+to 32 unique repository-relative paths inside the exact stopped assignment's
+write claims. It requires the normal current helper closure and exact blocked
+receipt, native termination, released leases and quiescent evaluators. It binds
+the selected assignment and whole candidate, admitted base, and before/after
+source hashes and Git executable modes in `workflow/candidate-test-context-v1`.
+The classifier persists that proof with its typed candidate-test event and
+rechecks it at capture, classification and counted dispatch.
+
+Initial eligible source is Python `test_*.py` or `*_test.py` beneath `test` or
+`tests`, or JavaScript/TypeScript `*.test.*`/`*.spec.*` source. Each path is bounded
+to 1024 UTF-8 bytes and each file to 1 MiB. Require changed or newly added regular
+single-link UTF-8 text. Reject unchanged/deleted paths, symlinks, executable-mode
+changes, hidden index flags, frozen harnesses, declared input claims, fixtures,
+contracts, configuration, specifications and instructions. File naming establishes
+only mechanical eligibility; diagnosis and review still establish test semantics.
+Frozen acceptance and baseline-oracle revisions keep their existing owner.
+
+For `TEST_DEFECT` routed to `sdlc-tdd` in `candidate_test_repair` mode, the normal
+worker recovery authority carries the immutable candidate proof. Worktree checks
+it before publishing recovery authorization and again after exact authorization
+validation but before claiming a fresh native identity. These readers publish
+nothing and grant no worker authority on their own. After claim, historical repair
+observation validates the charged dispatch and worker ownership without comparing
+legitimate edits to pre-repair bytes. The exact test-only brief and subsequent
+review preserve scope; original acceptance and delivery gates remain mandatory.
+
+The shared classifier allows sixteen suspended contexts with bounded serialized
+state; this is resource capacity, never an issue budget. All parents and ten-per-
+issue lifetime spend remain intact. A capacity refusal grants no completion,
+reordering, false classification or renewed allowance.
+
+### Sensitive-text screening
+
+Source and evidence screening distinguishes a narrowly recognized symbolic field
+reference from a credential value. The exact case-sensitive OAuth `client_secret`
+field from [RFC 6749](https://www.rfc-editor.org/rfc/rfc6749.html#section-2.3.1)
+may appear unquoted after a secret-category colon label when immediately followed
+by an explicit `plus` field-list continuation: optional `future`, a bounded
+snake_case field name, and punctuation. Equals assignments, quoted values,
+standalone names, identifier variants and arbitrary secret-like names remain
+rejected. Every later assignment is still checked, and fixed key/provider/host
+patterns retain precedence. This heuristic grants no file, fixture, schema or
+baseline exemption. Native hook screening uses the same narrow recognition while
+retaining its distinct provider patterns. Installed parity and actual guarded
+operation remain separate evidence.
+
+When a proven support-helper defect blocks the sole remaining unadmitted task,
+the private `authorize-support-recovery` transition consumes an already counted
+`VALIDATION_DEFECT` repair. It requires the exact old immutable basis, assignment
+and blocked worker receipt; coordinator-observed native termination; released
+runtime leases and quiescent evaluators; and a passing, exact helper-closure
+review in run `context/`. Other active or reserved tasks and ready peers in this
+wave remain denied. Unallocated future-wave declarations keep their ordinary
+planning and dispatch owners.
+
+The reviewed multi-task extension binds `workflow/remaining-exclusive-v1` to the
+complete wave partition and every finished, ordinarily admitted peer. Each peer
+retains its original selected assignment, result, admission, acceptance and
+termination evidence. Diagnostic, failed-qualification and helper-adoption owners
+share this observation. Historical verification uses frozen owner records without
+requiring the peer checkout or treating its old basis as current worker authority.
+Normal integration may consume the exact peer proof only through a complete
+published helper-only chain ending at the current basis, with every non-helper
+field unchanged. Missing, unrelated or altered proof fails; there is no general
+historical acceptance fallback. Fresh target acceptance, ordinary admission,
+aggregate validation and cleanup remain mandatory. Eight real-Git cases and
+existing helper/classifier regressions qualify this source extension, including
+exact interrupted-publication replay and inherited-obligation restoration. Native
+identity, termination, readiness and selected diagnostic inputs are synthetic in
+these fixtures; installation and actual continuation remain separate evidence.
+Historical single-task receipts remain unchanged.
+
+The old basis is authenticated through that exact blocked receipt and its
+assignment, independently of optional checkpoint fingerprint projections.
+
+Historical retained-wave verification checks runtime release for each retained
+assignment. Leases belonging to another current wave or slice do not invalidate
+that immutable proof. Current admission, retirement and completion retain their
+existing run-wide resource guards.
+
+The review uses `workflow/support-helper-review-v1`. Only reviewed Worktree or
+classifier helper identities and the exact existing selected-catalog
+`sdlc-implement-plan/SKILL.md` workflow instruction may change. That instruction
+must already exist in the old basis and cannot be added or deleted. No additional
+owner's skill instruction or product `AGENTS.md` gains this permission. Objective, source/specification inputs,
+plan, claims, acceptance/UAT policy, integration identity and candidate bytes stay
+unchanged. Partial installs, foreign owners, changed criteria and candidate drift
+fail before recovery. This operation grants no new authority or repair budget.
+
+The owner retains old files and appends a `workflow/support-helper-revision-v1`
+receipt, replacement immutable assignment, and `workflow/current-assignment-v1`
+pointer. A journaled `helper_revision_pending` task state fences the old session
+before publishing either current pointer. Exact interrupted publication replays
+without replacing evidence. Normal `task-recover` performs the fresh native claim,
+rechecks the unchanged candidate, and increments the existing attempt history.
+The worker reruns the original acceptance; a helper revision is never a passing
+product result. Subsequent result ingestion, admission, integration and completion
+keep their ordinary owners. Source installation, local regression evidence and
+observed native continuation remain separate claims.
+
+If the admitted helper introduces a proven regression before original-oracle
+replay, the classifier may complete that spent repair as `failed_verification`.
+Use a private `workflow/support-helper-qualification-failure-v1` record under
+run `evidence/`: exact execution/wave/task, dispatch, selected helper revision,
+new blocked receipt, `original_oracle_status: not_run`,
+`reason: introduced_helper_regression`, `causality: proven`, a nonempty
+`changed_helpers` subset of the immutable review, and `regression_evidence` with
+its canonical JSON `regression_evidence_sha256`. The evidence reference belongs
+to run `context/` or `evidence/`; retain bounded causal observations, never raw
+secrets or unbounded logs. The review's before/after identities remain exact.
+
+`verify_failed_qualification` requires a fresh claimed and coordinator-observed
+stopped attempt, its ingested blocked result, released resources, no acceptance
+reservation for that attempt, and unchanged candidate/Git identities. It runs
+under project/execution/repair locks. Completion freezes the admitted proof;
+replay checks those immutable records without requiring later work to remain at
+the old candidate. Changed proof or replay accounting is denied. This outcome
+does not assert that the original failure recurred or that product acceptance
+passed. It preserves all parents, invalidations and lifetime counts. Correcting
+the remedy requires a new diagnosis, hypothesis and counted attempt for the same
+issue, followed by another reviewed helper revision and fresh native recovery.
+
+When corrected installed helpers differ from that stopped assignment's basis,
+`capture-worker-failure` accepts `evidence_digests.helper_qualification` containing
+the exact immutable completion `sha256:` identity. Worktree derives the selected
+revision and rechecks the completed qualification, current blocked receipt,
+termination, candidate and released resources. Only the helper closure defined
+above may differ, including replacement of its exact worker workflow instruction;
+all objective, specification, plan, product instruction, policy and acceptance
+inputs remain exact. This observation does not approve instruction changes.
+The event retains the
+selected old basis and derives `evidence_digests.helper_delta` from the observed
+before/after map. The checkpoint must bind that same selected basis.
+
+This is diagnostic intake for the same lifetime issue, not approval of changed
+helper bytes. Capture, classification and dispatch recheck the evidence and
+observed delta; later drift, changed issue or candidate, stale completion and
+oracle reservations fail closed. It does not publish a basis or assignment,
+renew allowances, resume parents or authorize worker effects. The ordinary
+`authorize-support-recovery` review must still approve the complete actual delta
+before fresh recovery can run. Ordinary assignment verification is unchanged.
+
 ## Accepted objectives and bindings
 
 Canonical public entry is `$implement [request]` or `$sdlc-start [objective]`.
@@ -96,6 +347,15 @@ preserves the objective, outer lease, execution history and repair budgets.
 ## Immutable execution basis
 
 Before dispatch, settle every statement's spec impact through the shared spec owner.
+For a sealed candidate design revision, private `settle-objective --execution
+EXECUTION` selects that registered candidate's canonical pair. Omission selects
+the aggregate; unknown or foreign selections fail without fallback. Execution-bound
+replanning, wave admission, validation reviews, canonical checkpoints and helper
+reviews verify impact against their explicit candidate. Never settle the unchanged
+aggregate and treat that receipt as proof for a changed candidate.
+An interrupted authoring checkpoint may observe its saved basis across a pending
+HEAD update only after the checkpoint owner proves its exact journaled clean
+direct-child commit. Ordinary basis reads retain strict HEAD verification.
 Contract changes map requirement/design IDs; execution-only and justified no-effect
 outcomes remain distinct. No-impact work with no specs does not create documents.
 Implement first calls private `prepare-specs` to allocate its sole integration
@@ -130,10 +390,25 @@ frozen combined checks on the current candidate. It preserves original wave
 receipts and requires fresh passing evidence before final sealing after a
 checkpoint. Final phase gates, sealing and promotion retain their existing owners.
 
+An active factory publishes at the aggregate with no execution-basis selector;
+`checkpoint-authoring` cannot replace that boundary. For completed candidates,
+use the [evidence-only cohort owner](factory-evidence.md) when its exact scope
+applies. Other changes retain the existing source or material-revision owners.
+
 Lock plans under `plans/FEAT-NNN.plan.vN.md` with a sibling `.lock`. Use heading
-`# FEAT-NNN Plan vN`, stable contiguous `TASK-*` IDs, Requirements (or `none` for
+`# FEAT-NNN Plan vN`, stable positive canonical `TASK-NNN` IDs in increasing numeric
+order, Requirements (or `none` for
 no-impact work), Goal, Depends on, Write claims, Conflict domains, Validation, Done
-criteria and Rollback or stop conditions. Claims are exact/prefix repo-relative
+criteria and Rollback or stop conditions. Fresh plans start at `TASK-001` with
+contiguous IDs. Ordinary future replanning may leave gaps only subject to its
+existing history and resource guards: preserve started definitions and every
+retained acceptance policy; remove only resource-free future waves. Allocate new
+replacement identities above the prior maximum, never renumber history or fill
+gaps with dummy tasks. A new consumer must require its new producer's criterion
+and task dependency. Post-evaluation corrections remain append-only. A distinct
+post-seal replan creates a fresh basis for the reviewed current helper closure
+after ordinary quiescence checks; historical assignments, seals and repair gates
+remain immutable. Claims are exact/prefix repo-relative
 paths. Unknown ownership serializes scheduling. SDLC keeps its existing requirement
 traceability and TDD responsibilities.
 
@@ -145,6 +420,16 @@ fields and malformed task headings are rejected, and a following plan heading
 ends the task's fields.
 
 `prepared-bases/FEAT-NNN.json` freezes the actual committed Git base.
+Candidate capacity admission precedes its first publication. A capacity or claim
+denial leaves no new frozen base. Retain any old stranded record; never edit it
+directly or relax source-drift checks. The native coordinator can explicitly use
+`retire-unadmitted-preparation --run-dir PATH --execution ID --expected-base-sha256 SHA`
+to archive its exact bytes and remove only that unadmitted selector. This requires
+quiescent writers and released runtime leases, with no execution, basis, epoch
+binding, delivery, Git resource or resource reservation for that execution.
+An interrupted retirement fences preparation until exact replay finishes. Its
+receipt never removes a subsequently created base. Normal preparation then uses
+the current accepted source; original failed evidence and repair counts remain.
 `bases/FEAT-NNN/<sha256>.json` freezes objective revision, spec receipt, locked plan,
 base, effective instruction/helper identities, run ownership, assignments and
 validation requirements. An atomic pointer selects the current immutable basis.
@@ -172,29 +457,49 @@ new shared reads and writes cannot overlap original-source dirt.
 
 The shared execution and native dispatch owners use the canonical
 [execution health and timing contract](execution-health.md). Assignment v4 and
-launch v3 bind progress-aware observations with no healthy-work duration expiry.
+launch v4 bind progress-aware observations with no healthy-work duration expiry.
 Unknown health preserves ownership; cancellation, confirmed failure, scope and
 resource safety still enforce. Direct heartbeats target 30 seconds without
 background impersonation. Timings describe observed work and never authorize
 termination or acceptance.
 
-`workflow_transition.py prepare` uses one run integration checkout for Implement
-and SDLC's single active feature integration checkout. Workers receive fresh task
-worktrees. The deterministic ready queue operates inside each frozen dependency
-wave. Freeze independent worker, wave-task and retained-worker-worktree limits
-before allocating resources (defaults 4, 8 and 16). Larger hosts may configure
-higher limits. Fresh native observations constrain launches; zero waits, while
+`workflow_transition.py prepare` uses one integration checkout for Implement;
+activated SDLC factories use isolated candidates for independent slices. Workers
+receive fresh task worktrees. The deterministic ready queue operates inside each
+candidate's frozen dependency wave, sharing one run-wide admission ledger.
+Freeze independent worker, wave-task and retained-worktree limits before allocation
+(SDLC defaults 8, 16 and 32; Implement 4, 8 and 16). See the
+[software factory contract](software-factory.md) for activation, epochs,
+execution-scoped phases and aggregate publication. Fresh native observations constrain launches; zero waits, while
 unknown capacity permits at most one worker including existing active workers.
 See [wave policy and acceptance](worker-waves.md) for the canonical contract.
+
+Command checks may project complete stdout JSON lines into diagnostic records
+only after local process-group quiescence. Capture is limited to 256 KiB,
+256 lines, 64 KiB per line and JSON depth 16. Each record retains its one-based
+line ordinal, an optional exact signed 32-bit integer `exit_code`, and optional
+`status`/`outcome` values from `passed`, `failed`, `skipped`, `not-run`,
+`unavailable` or `cancelled`. Inventory lines without these fields retain only
+their ordinal. Arbitrary names, keys and nested values never enter receipts.
+Duplicate keys at any depth, invalid UTF-8/JSON/framing, unsupported projected
+values and exceeded bounds discard the entire projection with a fixed unavailable
+reason. Empty output is unavailable; final LF is optional and CRLF is accepted.
+No raw capture is exported in success or exception observations. Projection never
+changes command exit semantics, acceptance outcomes or complete stream hashes and
+counts; it grants no execution, retry or acceptance authority. Mapping an ordinal
+to a frozen driver requires independently established complete framing and order.
+Historical receipts are immutable and cannot be backfilled from later trials.
 
 `wave-prepare` allocates free slots. `task-arm` returns a canonical `launch`
 envelope from `workflow_worker_contract.py`: assignment/basis, exact cwd,
 fresh assignment-only context, prompt, heartbeat phases, liveness limits, raw
-runtime-resource command arguments and output-schema path/digest. Both native
-parallel adapters and the sequential `workflow_dispatch.py` consume this owner.
-Prepare the bounded handoff and verify native capacity before arming. After
-arming, spawn immediately; defer serializing launch observations and other
-inspection until after dispatch. Repeating `task-arm` never resets its clock.
+runtime-resource command arguments, structured `claim_command`, native session
+binding and output-schema path/digest. Factory dispatch reserves and observes a
+fresh native session first, arms it with that exact hash, then immediately delivers
+the returned envelope. Recovery uses the same reservation owner. The ordinary
+sequential CLI cannot supply identity-first factory admission and fails clearly.
+Prepare the handoff and verify native capacity before arming; defer unrelated
+observations until after dispatch. Repeating `task-arm` never resets its clock.
 Configure the native host for a fresh context; a prompt saying “fresh” does not
 establish it. Adapters launch, monitor, interrupt and observe native termination;
 they do not recreate prompts, result policy or scheduling. Native `task-start`,
@@ -229,10 +534,19 @@ Required safe teardown and lease release remain allowed. The owning coordinator
 classifies and authorizes recovery or replanning; workers cannot relabel failures
 or erase them with a later successful check.
 
+Optional read-only discovery misses are informational when the assignment
+does not require the path or result. Retain diagnostics and inspect existing
+paths within the same scope; never infer a check passed from discovery output.
+A rejected context-observer argument may be corrected only before execution,
+using the actual tool schema, with no product, validation, runtime or workflow
+operation run. Required missing evidence, failed checks, authority denials and
+uncertain effects still block; this does not authorize a failed-check retry.
+
 Before actions with known access prerequisites, both worker envelopes direct
 agents to supported tools and native approval mechanisms. An approval request
 does not grant access, a denial remains a policy/authority stop, and an
-unexpected executed failure still requires the blocked handoff. Recovery uses
+unexpected failed check or runtime operation still requires the blocked
+handoff. Recovery uses
 the existing shared engine with a stopped predecessor, released runtime,
 unchanged assignment and fresh identity; it never grants permission itself.
 
@@ -289,7 +603,7 @@ admission, which validates the selected home, owner-root layout, current
 coordinator binding, project context/manifest and canonical assignment before
 native launch. Existing arm/recovery checks still enforce basis, worktree and
 attempt identity. Do not substitute a pure internal launch-builder result for
-this admission. The `worker-launch-v3` envelope declares `support_write_roots`:
+this admission. The `worker-launch-v4` envelope declares `support_write_roots`:
 the registered project-state directory, plus the selected home's
 `workflow-resources` directory for runtime tasks or recovery. Recovery needs
 the lease-store lock even without a runtime conflict domain.
@@ -371,8 +685,13 @@ observations. Reconciliation preserves work/results under the old basis and gran
 no admission. Retire incomplete affected waves, preserve earlier evidence, settle
 current spec impact, and replan affected work. Historical superseded tasks cannot
 satisfy dependencies of new tasks. Lift steering only with `resume-replanned` after
-current-basis verification. Cancellation reports retained effects/resources and
-never rolls back delivered commits.
+current-basis verification of unfinished non-deferred executions. Before
+retirement or resume, verify each deferred coordinator with the immutable
+deferral owner. Keep its waves, historical basis, issue/control evidence and
+retained worktrees unchanged; do not interpret stopped historical membership as
+a live writer or as current execution authority. Missing or damaged proof still
+blocks, as do live writers and active runtime/evaluator resources. Cancellation
+reports retained effects/resources and never rolls back delivered commits.
 
 Resume journals at known supported checkpoints. Do not overwrite immutable evidence,
 force-remove dirty trees or infer stopped writers. Old schemas, persistent-lane

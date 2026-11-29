@@ -664,11 +664,8 @@ class DeliveredProgramTests(unittest.TestCase):
             write(run / "delivery/SLICE-001/completion.json", completed)
             with (
                 mock.patch(
-                    "workflow_delivery.verify_completion", return_value=completed
-                ),
-                mock.patch(
-                    "workflow_delivery_admission.verify_receipt",
-                    return_value={"inputs": {"program_sha256": prior_digest}},
+                    "workflow_delivery.verify_completion_with_admission",
+                    return_value=(completed, {"inputs": {"program_sha256": prior_digest}}),
                 ),
             ):
                 program._preserve_delivered_slices(run, original)
@@ -740,6 +737,118 @@ class DeliveredProgramTests(unittest.TestCase):
                     program.require_complete(run)
                 receipt.return_value["obligation_basis"]["AC2"] = "current"
                 program.require_complete(run)
+
+
+class CompletionPreservationTests(unittest.TestCase):
+    """Exercise real completion/admission hashes with isolated upstream gates."""
+
+    def setUp(self):
+        import workflow_delivery as delivery
+        import workflow_delivery_admission as admission
+        import workflow_execution as execution
+        from workflow_state import digest, read, write
+        from workflow_validation import digest as check_digest
+
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.run = Path(temporary.name).resolve()
+        self.program = {"slices": [{"id": f"SLICE-{number:03d}", "criteria": ["AC1"]}
+                                  for number in (1, 2)]}
+        program_sha = digest(self.program)
+        write(self.run / "program" / (program_sha + ".json"), self.program)
+        self.references = []
+        check = {"id": "core", "argv": ["check-core"]}
+        self.verifier = mock.Mock(wraps=admission.verify_receipt)
+        for patch in (
+            mock.patch.object(delivery, "verify_receipt", self.verifier),
+            mock.patch.object(admission, "verify_receipt", self.verifier),
+            mock.patch.object(admission, "_checks", return_value=[check]),
+            mock.patch.object(execution, "_load_coordinator", side_effect=lambda run, selected:
+                              read(run / "execution" / selected / "coordinator.json")),
+            mock.patch("workflow_validation.verify_recorded_wave"),
+            mock.patch("workflow_task_acceptance.verify_final_snapshot"),
+            mock.patch("workflow_task_acceptance.repository", return_value=self.run),
+        ):
+            patch.start()
+            self.addCleanup(patch.stop)
+        for position, row in enumerate(self.program["slices"]):
+            selected = row["id"]
+            write(self.run / "program/claims" / (selected + ".json"), {
+                "schema": "workflow/program-claim-v1", "execution_id": selected,
+                "program_sha256": program_sha, "position": position, "slice": row,
+            })
+            write(self.run / "execution" / selected / "coordinator.json", {
+                "status": "done", "promoted_head": "a" * 40,
+                "final_evidence": "executed", "wave_ids": ["WAVE-001"],
+            })
+            write(execution.wave_path(self.run, selected, "WAVE-001"), {"status": "done"})
+            receipt = {
+                "schema": admission.SCHEMA, "execution_id": selected, "head": "a" * 40,
+                "basis_sha256": "b" * 64, "inputs": {"program_sha256": program_sha},
+                "implementation": admission._proof(self.run, selected), "criteria": ["AC1"],
+                "validation": {"checks": [check], "coverage": {"AC1": ["core"]},
+                               "outcomes": [{"id": "core", "outcome": "passed", "exit_code": 0,
+                                             "local_group_quiescent": True, "output_complete": True,
+                                             "check_sha256": check_digest(check)}]},
+                "uat_policy": {}, "uat": {"status": "not_requested", "delivery_eligible": True,
+                                          "policy_sha256": digest({})}, "task_acceptance": None,
+            }
+            fingerprint = digest(receipt)
+            path = self.run / "delivery-admission" / selected / (fingerprint + ".json")
+            write(path, receipt)
+            write(path.with_suffix(".produced.json"), {"sha256": fingerprint})
+            reference = {"receipt": str(path.relative_to(self.run)), "sha256": fingerprint}
+            self.references.append(reference)
+            review = {"admission": reference}
+            intent = {"repository": "owner/repo", "pr": position + 1, "head": "a" * 40,
+                      "base": "main", "base_sha": "c" * 40, "review_id": position + 1,
+                      "method": "squash", "base_repository_id": 1, "head_repository_id": 1,
+                      "head_repository": "owner/repo", "head_ref": "candidate"}
+            submission = {**intent, "status": "merged", "result_sha": "d" * 40,
+                          "review_sha256": digest(review)}
+            root = self.run / "delivery" / selected
+            write(root / "submission.json", submission)
+            write(root / "completion.json", {
+                "schema": "workflow/delivery-completion-v1", "status": "result-verified",
+                "execution_id": selected, "submission_sha256": digest(submission),
+                "intent": intent, "review": review, "result_sha": "d" * 40,
+                "ci": {"result_sha": "d" * 40, "outcome": "ci-verified"},
+                "pages": {"outcome": "not-applicable"},
+            })
+
+    def preserve(self):
+        from workflow_program import _preserve_delivered_slices
+        _preserve_delivered_slices(self.run, self.program)
+
+    def test_one_admission_verification_per_completed_slice_per_observation(self):
+        for _ in range(2):
+            self.verifier.reset_mock()
+            self.preserve()
+            self.assertEqual(self.verifier.call_count, len(self.references))
+            self.verifier.assert_has_calls([
+                mock.call(self.run, reference, current=False) for reference in self.references
+            ], any_order=True)
+
+    def test_later_observations_reject_changed_completion_admission_and_wave(self):
+        from workflow_state import read, write
+
+        cases = (
+            (self.run / "delivery/SLICE-001/completion.json", {"result_sha": "f" * 40},
+             "merged-result evidence changed"),
+            (self.run / self.references[0]["receipt"], {"criteria": []},
+             "delivery admission was not produced or changed"),
+            (self.run / "execution/SLICE-001/waves/WAVE-001.json", {"changed": True},
+             "implementation evidence changed"),
+        )
+        for path, changes, message in cases:
+            with self.subTest(evidence=path.name, changes=changes):
+                self.preserve()
+                original = read(path)
+                write(path, {**original, **changes})
+                with self.assertRaisesRegex(WorkflowError, message):
+                    self.preserve()
+                write(path, original)
+                self.preserve()
 
 
 if __name__ == "__main__":

@@ -21,6 +21,12 @@ Workers inherit that setup context. Immediate monitor completion has no session
 handle; inspect its output and exit status before retaining or polling a handle.
 Cleanup verifies the recorded task/workspace owner as well as process identity.
 See [host memory guidance](references/host-memory.md).
+CPU headroom is also owned here: `scripts/host_load.py snapshot` reuses verified
+host visibility and permits new heavy admissions only while one-minute runnable
+load stays below 80 percent of logical CPU count. Unknown or pressured observations
+pause new launches; healthy existing work continues. Workflow owners consume this
+shared guard alongside native capacity, memory and claims. It is sampled load
+headroom, not CPU utilization or a physical CPU reservation.
 Linux systemd login scopes use native container detection before reading host
 `MemAvailable`; a non-root cgroup alone does not establish container execution.
 

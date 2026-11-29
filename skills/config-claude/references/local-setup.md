@@ -41,7 +41,11 @@ download or execute missing dependencies implicitly.
 Inspect the effective configuration sources before editing. Managed, command
 line, local and project settings can override user settings. A user-file check
 does not prove the effective runtime value. Claude uses `CLAUDE.md` and native
-rules, with explicit imports when requested; it also supports project `AGENTS.md` in current versions. Personal policy belongs
+rules, with explicit imports when requested. From version 2.1.277, native
+project-instruction selection can load `AGENTS.md` and `.claude/AGENTS.md`;
+the default uses them when no ancestor/project `CLAUDE.md`, `.claude/CLAUDE.md`
+or `CLAUDE.local.md` takes precedence. Personal and managed instructions still
+apply; `AGENTS.override.md` and `AGENTS.local.md` are not discovered. Personal policy belongs
 in the selected Claude home's `CLAUDE.md`; do not assume Codex home or override
 precedence applies. Do not generate project instruction files as part of
 personal setup. [Settings](https://code.claude.com/docs/en/settings),
@@ -60,6 +64,8 @@ personal setup. [Settings](https://code.claude.com/docs/en/settings),
    update only one managed block. Empty/stale blocks are incomplete. Duplicate
    managed markers or conflicting policy headings need review; never delete
    user-authored guidance to make the check pass.
+   Fenced examples, including unclosed fences, do not supply active managed
+   instructions.
 4. For settings, add requested missing members or make specifically authorized
    replacements using exact-match edits. Preserve unrelated values, whitespace
    and ordering. The empty recovery template is a missing-file baseline, not

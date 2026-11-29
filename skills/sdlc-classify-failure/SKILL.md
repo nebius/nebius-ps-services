@@ -69,6 +69,8 @@ Classify failures and select the correct retry or stop route before any SDLC loo
 
 ## Required Reads
 
+- Read the shared continuation policy owned by `sdlc-start`.
+
 - `../worktree/references/workflow-invariants.md` for shared ownership,
   evidence, failure and conditional-read rules.
 - `../worktree/references/workflow-contract.md` for execution lifecycle operations.
@@ -77,6 +79,8 @@ Classify failures and select the correct retry or stop route before any SDLC loo
   barriers, or it handles delivery admission, phase exit or protected completion.
 
 - `references/failure-taxonomy.md`.
+- `references/worker-binding-correction.md` only for an older captured TEST
+  event missing its canonical worker basis fingerprint.
 - `scripts/repair_control.py` and the active structured repair records.
 - Current state and retry counts.
 - Relevant evidence file.
@@ -93,9 +97,77 @@ Classify failures and select the correct retry or stop route before any SDLC loo
 
 ## Process
 
+Worker capture requires the canonical `basis` fingerprint before publication.
+For an older immutable TEST event missing only that identity, use the counted
+[worker binding correction](references/worker-binding-correction.md) sequence.
+Derive it from the selected assignment/result, preserve the original event and
+all inherited rows, and restore the TEST parent before its original preparation.
+Never recapture the same receipt with changed bindings or treat an alternate key
+as authority. Correction publication is not test or product success.
+
+After a test, design or validation revision seals, a rejected replacement plan
+may precede any new planned wave. Use typed `capture-replan-failure` for the
+bounded duplicate-criterion or resource-review refusal; never label this initial
+TDD or a running worker. Bind the actual failed operation and plan sidecars to the exact
+sealed revision, retained writers, current checkpoint and old basis. The
+`revision_replanning` lifecycle requires a pending revision repair. Count a
+missing intake owner separately from the plan defect; reviewed helper drift
+grants diagnostic intake only. Preserve historical task policies, correct the
+proven artifact defect in a new immutable plan version, and use the normal
+replan owner before completing that repair. All inherited gates remain required.
+For a resource preflight refusal, retain its inert failed wrapper and complete
+plan/proof/source inventory; reproduce only the canonical pure verifier. Never
+execute retained caller code or invent a failed replanning invocation. Planned
+future declarations must have no allocations, reservations or effects; keep
+their frozen history separate from current dispatch checks.
+An earlier plan event whose dispatch was denied remains unresolved history.
+Only the original duplicate-criterion proof may bridge that uncounted interruption
+to its sealed revision parent; counted or unrelated interruptions remain denied.
+For the separately typed unlocked-plan MD012 case after an integrated
+completed-test seal, use `capture-replan-failure --kind draft-format` and the
+[exact draft observation and completion contract](references/failure-taxonomy.md).
+Preserve the admitted task tail and sidecars; remove only the reviewed extra
+prose blank after dispatch and rerun the identical lint before restoring the
+pending TEST parent. Combined historical output is observation evidence, not
+independent stream or timestamp proof. This route grants no plan lock, acceptance
+carry or completed validation gate. An exact existing helper review may admit
+only diagnostic intake against the selected old basis when installation changes
+helper identities; every non-helper field stays equal. Normal distinct-plan
+replanning must settle the new helper closure afterward.
+
+For a positively proven recurrence of a suspended validation issue, read
+[suspended recurrence](references/suspended-recurrence.md). Only its typed capture
+may interpose a new child charged to the exact original issue. Preserve all
+pending parents, depth limits, immutable evidence and remaining lifetime budget;
+require a fresh diagnosis before dispatch. Generic capture retains its denial.
+
 Before creating a failure event, honor only canonical pre-effect input feedback
 under [input correction](references/input-correction.md). Exhausted or ineligible
 corrections enter this classifier with all existing repair ceilings unchanged.
+
+For a private design MD013 failure during a clean `source_revision_pending`
+transaction, use only typed `capture-pending-source-failure`. Its Worktree proof
+binds the unchanged prepare, original SPEC parent, retained writers, helpers,
+draft and actual check. Count the formatting issue separately and restore SPEC
+before publication. A missing-owner bootstrap uses the same typed owner-gap
+intake and counted immutable helper adoption; no prepare or basis is rewritten.
+The failure taxonomy specifies the bounded initial scope and replay semantics.
+
+After authored source and paired publication expose a missing maintained-metadata
+dependency, use only typed `capture-authored-source-failure`. Bind the actual
+failed validator invocation, report input hashes, immutable authored Worktree
+context and immediate SPEC parent. A counted `source_amendment_repair` authorizes
+only the narrow append-only Worktree amendment, including reviewed helper adoption.
+Restore SPEC before changing product metadata or rerunning validation. Neither
+historical evidence nor the generic pending lifecycle grants these effects.
+
+After a source revision seals, a quiescent coordinator with only superseded
+waves uses typed `capture-post-source-failure` for the bounded steering inventory
+refusal. Bind the exact failed invocation, sealed source, retained workers,
+historical plan/basis and immediate SPEC parent. Count the missing intake owner
+and inventory capacity as distinct proven causes, preserving all parents and
+allowances. Reviewed helper drift permits diagnostic intake only. Ordinary
+steering, fresh planning and worker admission retain their own gates.
 
 - Read `references/failure-taxonomy.md` and invoke
   `scripts/repair_control.py`; the helper is authoritative for event identity,
@@ -106,8 +178,10 @@ corrections enter this classifier with all existing repair ceilings unchanged.
   stable component, operation, error class, and source boundary.
   Record `created_at` as whole-second UTC `YYYY-MM-DDTHH:MM:SSZ`; fractional
   seconds and numeric offsets are not accepted.
-- If the event already proves a mechanical owner, route directly to that
-  owner. A proven implementation defect bypasses troubleshooting.
+- Invoke `troubleshoot` for bounded triage of each distinct issue. If its triage
+  confirms that the event already proves a mechanical owner, use the existing
+  direct classifier route. Do not invent a diagnosis record or repeat a proven
+  investigation. Ambiguous causes require the existing `diagnosis-v3` handoff.
 - For proven `VALIDATION_DEFECT` before execution preparation, the helper routes
   to the event's exact requirements, context, design, steering, planning or
   preparation phase. Unsupported phase identities stop. Use the ordinary counted
@@ -146,6 +220,17 @@ corrections enter this classifier with all existing repair ceilings unchanged.
   reviewed test-only sealing, then appended planning and a fresh basis. Preserve
   the original TDD seal, failed candidates, budget and inherited invalidations;
   require fresh plan, preparation, implementation, validation and downstream gates.
+- For proven active-task `VALIDATION_DEFECT` in tracked baseline Python files
+  outside the blocked assignment's claims, retain the `sdlc-validate-codes`
+  route and ordinary counted localized dispatch. Worktree's guarded
+  `prepare-validation-revision` and `seal-validation-revision` own the narrow
+  formatter-only correction. Bind the exact blocked receipt, original commit
+  and complete fingerprints; require reviewed formatter/configuration identity,
+  unchanged semantics/comments/modes/criteria, quiescence and retained candidate
+  history. Protected independent harnesses, specifications and instructions stay
+  excluded. Changed support helpers require explicit reviewed helper adoption;
+  never rewrite the old assignment or basis. Append a fresh plan and basis after
+  sealing. A historical authority read grants no current mutation or acceptance.
 - For a localized implementation defect, route an active task through its
   existing attempt contract. After completed waves, require immutable
   corrective plan vN+1. After promotion, require a new corrective run from the
@@ -166,6 +251,25 @@ corrections enter this classifier with all existing repair ceilings unchanged.
   worker performs and verifies the repair. A later blocked attempt needs a new
   event and classification bound to its own receipt; preserve earlier evidence
   and all repair counters.
+- When an admitted helper repair introduces a proven regression before the
+  original oracle runs, use `complete --result failed_verification` with the
+  exact private qualification record defined by Worktree's helper-recovery
+  contract. Worktree verifies the selected immutable revision/review, new blocked
+  receipt, fresh claim and termination, unchanged candidate and released resources.
+  Missing, stale, changed or foreign proof and an existing acceptance reservation
+  reject completion. This unsuccessful result preserves every spent attempt,
+  suspended parent and invalidation; it never resumes a parent or starts
+  revalidation. Obtain a new diagnosis and hypothesis bound to the new receipt
+  and current basis before the same issue's next counted attempt. Use
+  `failed_same_blocker` only when verification establishes the original blocker
+  remains. Standalone Troubleshoot result semantics are unchanged.
+- If installed helpers changed after that qualification, supply its exact
+  completion digest as `evidence_digests.helper_qualification` to worker-failure
+  capture. The shared owner admits only the same issue's stopped evidence with
+  unchanged non-helper inputs and derives an observed `helper_delta` digest.
+  Keep the selected old basis in the checkpoint/event; recheck at classification
+  and dispatch. This observation grants no worker authority or approval of helper
+  bytes. Normal reviewed helper adoption remains mandatory before recovery.
 - A proven or high-confidence `ENVIRONMENT_DEFECT` at lifecycle `active_task`
   and exact phase `sdlc-implement-plan` uses `existing_task_attempt`. Establish
   an in-scope environment remedy with new evidence and hypothesis, then use a
@@ -197,8 +301,21 @@ corrections enter this classifier with all existing repair ceilings unchanged.
   Immutable dispatch receipts preserve historical authority after repair
   control advances. Do not call the failed wave completed or reopen its tasks.
 - Increment remediation counts only through a helper-authorized dispatch.
-  Enforce two localized repairs, one design repair, three total blocker
-  attempts, 60 active minutes, and four repair dispatches per feature.
+- For a coordinator `wave-prepare` failure, or the exact
+  `sdlc-prepare-execution` / `prepare-project-selection` / `WORKTREE_CONFLICT`
+  caller failure, after historical waves and before replacement allocation,
+  use the verified `between_waves` lifecycle. Preserve
+  initial `prepared` meaning and never invent an active worker. The owner checks
+  current integration/basis and quiescent history before event creation and new
+  dispatch; see the taxonomy for its exact paired routes. Correct the caller's
+  selected-project argument through the preparation owner; never weaken its
+  project proximity guard or relabel historical workers as initial preparation.
+  The new caller dispatch must retain its selected classification, preparation
+  route, absent corrective mode and localized scale, even after diagnosis.
+  Enforce ten repairs per distinct issue within a feature across all repair
+  owners, including nested Troubleshoot. Recover spend from immutable receipts;
+  queue the tenth failed repair and continue independent work under
+  the shared continuation policy owned by `sdlc-start`.
 - If an independent failure interrupts a pending counted repair, the owner
   preserves its full context in immutable suspended evidence. Complete the
   intervening dispatch only after its actual repair and fresh verification.
@@ -209,9 +326,17 @@ corrections enter this classifier with all existing repair ceilings unchanged.
   budgets. Do not re-record the original failure or dispatch it again. Failed,
   exhausted, changed or broader obligations block restoration. The original
   corrective wave still needs active authority and fresh combined validation.
+- Typed stopped-worker intake distinguishes reviewed helper validation from
+  candidate-owned test source. Use `capture-reviewed-worker-failure` only with
+  the exact existing helper review; use `capture-candidate-test-failure` only
+  with owner-verified changed/new in-claim test paths and a matching diagnosis.
+  Read the taxonomy for proof, protection, recovery and invalidation boundaries.
+  Generic event capture cannot carry these authority references. Retain at most
+  16 suspended contexts and bounded private records; neither capacity nor
+  missing-owner bootstrap renews any issue allowance.
 - Before every retry, require new evidence and a genuinely new falsifiable
-  hypothesis. One failed direct repair makes troubleshooting mandatory before
-  attempt two. A failed design repair, evidence-free semantic phase cycling, or
+  hypothesis. One failed direct repair requires the deeper troubleshooting
+  diagnosis before attempt two. A failed design repair, evidence-free semantic phase cycling, or
   a reached ceiling stops immediately.
 - Record invalidations from the responsible owner. Do not weaken acceptance
   criteria: requirements changes route to `sdlc-create-requirements`.
@@ -222,6 +347,12 @@ corrections enter this classifier with all existing repair ceilings unchanged.
   gate to completed promotion, the clean promoted project HEAD on the recorded
   base branch, and verified integration cleanup; mark the repair resolved only
   after that final gate.
+- If frozen remaining tasks must establish the stable final commit first, use
+  the [prerequisite-work owner](references/prerequisite-work.md) before the first
+  gate. Preserve the untouched cursor, all obligations and budgets; require fresh
+  steering and ordinary task/wave acceptance. Completion returns to the original
+  first gate and supplies no revalidation credit. A new failure invalidates the
+  old continuation without blocking normal result intake or safe teardown.
 - Stop when human input, policy block, environment block, or retry budget requires it.
 - After completed waves and before promotion, if an environment block is
   externally recovered, rerun its
@@ -284,9 +415,10 @@ corrections enter this classifier with all existing repair ceilings unchanged.
   write their respective managed records; all other phase skills route changes
   through those adapters and return validation to the shared owner.
 - Keep run state, plans, evidence, steering, screenshots, and transcripts under `<agent-home>/sdlc-runs/<project-id>/<run-id>/`.
-- When an active run exists, reload `current-state.json` and the latest
-  checkpoint before changing phase or writing evidence.
-- Keep one delivery candidate active; eligible tasks may span features within its frozen slice.
+- When an active run exists, select the exact execution through the phase owner and reload its latest
+  checkpoint before changing phase or writing evidence; never swap global selection.
+- Use execution-keyed state for independent factory candidates under the shared
+  run policy; retain one aggregate writer and each slice's frozen wave barriers.
 - Classify every failure before retrying or routing backward.
 - Use MCP servers for browser, GitHub, internal docs, Slack, Confluence, Jira, and other external systems when they are available and appropriate.
 - Treat hooks as invariant guardrails only; do not make hooks orchestrate the workflow.
@@ -303,6 +435,17 @@ exact replay preserves current progress and counters. The new blocker keeps
 its own failure type, route and budget. Environment-only recovery still rejects
 unrelated pending invalidations. The last allowed dispatch may finish its
 revalidation; another dispatch and over-limit state remain blocked.
+
+## Explicit current-contract revalidation
+
+Worktree's recovery owner (`../worktree/references/unresolved-recovery.md`)
+may consume an explicit root decision to classify a fresh execution as
+`CURRENT_CONTRACT_REVALIDATION`. This typed authority preserves the historical
+diagnosis, charges the same lifetime issue ledger, and requires current inputs,
+a new corrective plan and the unchanged original acceptance. It does not make
+`UNKNOWN_DEFECT` a causal repair authorization. Retain every suspended parent and
+verification obligation; a current acceptance result and historical causality
+are separate conclusions.
 
 ## Learning Loop
 

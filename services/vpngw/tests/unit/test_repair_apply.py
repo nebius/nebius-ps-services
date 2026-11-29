@@ -654,7 +654,7 @@ def test_package_context_alone_does_not_prove_staging(monkeypatch):
     coordinator.context = {"guards": {"node-a": {}}, "packages": {"node-a": {}}, "staged": {}}
     coordinator.admission = SimpleNamespace(bindings={}, plan=SimpleNamespace(vm_ha=None))
     coordinator.cloud = SimpleNamespace(
-        require=lambda _: object(), stop_all=lambda: calls.append("stop")
+        require=lambda _: object(), stop_all=lambda order=None: calls.append("stop")
     )
     coordinator.wait_access = lambda _: None
     coordinator.stage = lambda name: (
@@ -752,3 +752,50 @@ def test_first_start_for_repair_requires_exact_reset_evidence_without_creation_r
     resources["repair-reset:gateway"] = json.dumps(proof)
     tx.completed_effects.clear()
     assert not first_start_authorized(state, instance, binding, artifact)
+
+
+def test_stop_order_fallback_survives_sdk_typed_observation_errors(monkeypatch):
+    # The cold-stop ordering is best effort: a Nebius SDK error (which is not
+    # an OSError/RuntimeError/ValueError) from the ownership observation must
+    # fall back to deterministic ordering, never fail the stop path.
+    from nebius_vpngw.deploy import repair_retirement
+
+    class FakeSDKError(Exception):
+        pass
+
+    monkeypatch.setattr(repair_retirement, "retire", lambda _: None)
+    calls = []
+    coordinator = repair_apply.Coordinator.__new__(repair_apply.Coordinator)
+    coordinator.operation = "a" * 32
+    coordinator.instances = {"node-a": object()}
+    coordinator.context = {
+        "guards": {"node-a": {}},
+        "packages": {"node-a": {}},
+        "staged": {"node-a": {}},
+    }
+    coordinator.admission = SimpleNamespace(bindings={}, plan=SimpleNamespace(vm_ha=None))
+    coordinator.cloud = SimpleNamespace(
+        require=lambda _: object(),
+        stop_all=lambda order=None: calls.append(("stop", list(order))),
+    )
+    coordinator.wait_access = lambda _: None
+    responses = iter([["node-a"], FakeSDKError("provider observation unavailable")])
+
+    def inhibition_order():
+        value = next(responses)
+        if isinstance(value, Exception):
+            raise value
+        return value
+
+    coordinator.inhibition_order = inhibition_order
+    coordinator.journal = SimpleNamespace(effect=lambda *_a, **_k: None, advance=lambda _: None)
+    monkeypatch.setattr(
+        repair_apply, "instance_cloud_state", lambda _: repair_apply.InstanceCloudState.RUNNING
+    )
+    monkeypatch.setattr(
+        repair_apply,
+        "Quarantine",
+        lambda *_: SimpleNamespace(path=SimpleNamespace(exists=lambda: False)),
+    )
+    coordinator.prepare()
+    assert ("stop", ["node-a"]) in calls

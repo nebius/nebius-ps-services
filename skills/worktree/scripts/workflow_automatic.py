@@ -352,14 +352,17 @@ def prepare_aggregation(run_dir: Path, session: str) -> dict:
         interop._atomic_json(interop.lease_path(primary, name), lease)
         manifest = load_manifest(primary, name)
         write_manifest(primary, manifest.updated(lease_state="aggregation-ready"))
+    from workflow_delivery_target import ensure as ensure_delivery_target
+    ensure_delivery_target(run_dir, row)
+    destination = manager._delivery_source(primary, load_manifest(primary, name))
     reservation = interop.load_reservation(primary, name)
-    source_head = manager._git(primary, "rev-parse", "HEAD")
+    source_head = manager._git(Path(destination["checkout"]), "rev-parse", "HEAD")
     restart = reservation is not None and source_head not in {reservation["source_head"], reservation.get("integration_head")}
     preflight = manager.integration_preflight(cwd=primary, name=name, automatic_run=run_dir, restart=restart)
     if preflight["blockers"] or preflight.get("source_dirty_paths"):
         reasons = list(preflight["blockers"])
         if preflight.get("source_dirty_paths"):
-            reasons.append("The original checkout has uncommitted changes.")
+            reasons.append("The selected delivery checkout has uncommitted changes.")
         return {"status": "AGGREGATION_WAIT", "reasons": reasons}
     if restart:
         for path in list((run_dir / "aggregation/operations").glob("*.json")) + list((run_dir / "aggregation/gates").glob("*.json")):
@@ -374,8 +377,8 @@ def prepare_aggregation(run_dir: Path, session: str) -> dict:
                                               expected_source_head=preflight["source_head"],
                                               expected_child_head=preflight["child_head"], automatic_run=run_dir)
     except manager.WorktreeError:
-        if manager.status_paths(primary):
-            return {"status": "AGGREGATION_WAIT", "reasons": ["The original checkout became dirty during delivery preparation."]}
+        if manager.status_paths(Path(destination["checkout"])):
+            return {"status": "AGGREGATION_WAIT", "reasons": ["The selected delivery checkout became dirty during delivery preparation."]}
         raise
     write(run_dir / "aggregation/candidate.json", candidate)
     return candidate
@@ -401,6 +404,10 @@ def _candidate(run_dir: Path) -> tuple[dict, Path, dict]:
     identity = {"run_id": run_dir.name, "source_head": reservation["source_head"],
                 "child_head": reservation["child_head"], "head": reservation["integration_head"],
                 "tree": manager._git(candidate, "rev-parse", "HEAD^{tree}"), "reservation": reservation["token"]}
+    from worktree_state import load_manifest
+    destination = manager._delivery_source(primary, load_manifest(primary, name))
+    if destination["binding"] is not None:
+        identity["destination"] = destination
     return identity, candidate, row
 
 
@@ -418,9 +425,9 @@ def validate_aggregation(run_dir: Path, session: str) -> dict:
         plans = {}
         bases = _frozen_bases(run_dir)
         for path in sorted((run_dir / "execution").glob("*/coordinator.json")):
-            plan = validation.load_plan(run_dir, path.parent.name)
+            plan = validation.load_plan(run_dir, path.parent.name, historical=True)
             plans[path.parent.name] = digest(plan)
-            checks.extend(plan["wave_checks"])
+            checks.extend(validation.checks_for(plan, stage="final", historical=True))
         if not checks:
             raise WorkflowError("VALIDATION_PLAN_INVALID", "aggregation requires frozen acceptance checks")
         operation = root / "operations" / (digest(identity) + ".json")
@@ -442,7 +449,7 @@ def validate_aggregation(run_dir: Path, session: str) -> dict:
                 if outcomes[-1]["outcome"] != "passed":
                     break
             authorize_coordinator(run_dir, session)
-            if _candidate(run_dir)[0] != identity:
+            if _candidate(run_dir)[0] != identity or _frozen_bases(run_dir) != bases:
                 raise WorkflowError("VALIDATION_TARGET_INVALID", "aggregation acceptance changed the candidate")
             outcome = "passed" if len(outcomes) == len(checks) and all(item["outcome"] == "passed" for item in outcomes) else "failed"
             receipt = {**intent, "status": "verified", "outcome": outcome, "outcomes": outcomes}
@@ -465,9 +472,9 @@ def _verify_validation(run_dir: Path, receipt: dict, *, require_index: bool = Tr
     plans, checks = {}, []
     bases = _frozen_bases(run_dir, historical=historical)
     for path in sorted((run_dir / "execution").glob("*/coordinator.json")):
-        plan = validation.load_plan(run_dir, path.parent.name)
+        plan = validation.load_plan(run_dir, path.parent.name, historical=True)
         plans[path.parent.name] = digest(plan)
-        checks.extend(plan["wave_checks"])
+        checks.extend(validation.checks_for(plan, stage="final", historical=True))
     outcomes = receipt.get("outcomes", [])
     sha = re.compile(r"[0-9a-f]{64}\Z")
     if (receipt.get("schema") != "workflow/aggregation-validation-v1"
@@ -512,6 +519,8 @@ def finish_aggregation(run_dir: Path, session: str) -> dict:
         raise WorkflowError("AUTOMATIC_OWNER_INVALID", "objective does not own an automatic outer")
     if row["state"] == "cleaned":
         verified = verify_delivery(run_dir)
+        from workflow_delivery_target import release as release_destination
+        release_destination(run_dir, row)
         projects.release(run_dir)
         return verified
     primary = Path(row["source_root"])
@@ -537,14 +546,25 @@ def finish_aggregation(run_dir: Path, session: str) -> dict:
         gates = load_gates(run_dir, target, historical=manifest.status == "integrated")
         if gates["outcome"] != "passed":
             raise WorkflowError("AGGREGATION_GATES_FAILED", "aggregate reviews failed; preserve the candidate for correction")
+        from workflow_delivery_target import verify_current
+        # A promotion may have finished before its manifest publication. The
+        # retained exact reservation is reconciled by the integration owner;
+        # remote drift after that effect cannot turn it into a new promotion.
+        destination = manager._delivery_source(primary, manifest)
+        promoted = manager._git(Path(destination["checkout"]), "rev-parse", "HEAD") == target["head"]
+        if manifest.status != "integrated" and not promoted:
+            verify_current(primary, row["outer"]["name"])
         manager.integrate_worktree(cwd=primary, name=row["outer"]["name"], validated_head=target["head"], restart=False,
-                                   expected_source_head=target["source_head"], expected_child_head=target["child_head"], automatic_run=run_dir)
+                                   expected_source_head=target["head"] if promoted else target["source_head"],
+                                   expected_child_head=target["child_head"], automatic_run=run_dir)
         delivery = {"schema": "workflow/automatic-delivery-v1", "run_id": run_dir.name,
-                    "source_branch": row["outer"]["source_branch"], "source_root": str(primary),
+                    "source_branch": destination["branch"], "source_root": str(primary),
                     "head": target["head"], "child_head": target["child_head"], "tree": target["tree"],
                     "validation_sha256": digest(receipt), "target": target, "gates_sha256": digest(gates),
                     "outer": row["outer"], "cleanup": None,
                     "executions": _execution_proofs(run_dir)}
+        if destination["binding"] is not None:
+            delivery["destination"] = destination
         write(run_dir / "aggregation/delivery.json", delivery, exclusive=not (run_dir / "aggregation/delivery.json").exists())
         row = projects.update(run_dir, expected="aggregation-ready", state="delivered", delivery=delivery)
     if row["state"] != "delivered":
@@ -568,6 +588,8 @@ def finish_aggregation(run_dir: Path, session: str) -> dict:
     delivery = {**delivery, "cleanup": cleanup["status"]}
     write(run_dir / "aggregation/delivery.json", delivery)
     projects.update(run_dir, expected="delivered", state="cleaned", delivery=delivery)
+    from workflow_delivery_target import release as release_destination
+    release_destination(run_dir, projects.get(run_dir))
     projects.release(run_dir)
     return verify_delivery(run_dir)
 
@@ -593,7 +615,7 @@ def _frozen_bases(run_dir: Path, *, historical: bool = False) -> dict:
         verify_basis(run_dir, basis)
         # Execution fingerprints retain the producer's compact serialization.
         if (impact.canonical_digest(basis) != fingerprint or basis.get("execution_id") != execution
-                or basis.get("validation_plan_sha256") != impact.canonical_digest(validation.load_plan(run_dir, execution))
+                or basis.get("validation_plan_sha256") != impact.canonical_digest(validation.load_plan(run_dir, execution, historical=True))
                 or not basis.get("identities")
                 or not historical and basis["identities"] != current):
             raise WorkflowError("BASIS_INVALID", "aggregation frozen helper or instruction closure changed")
@@ -670,5 +692,17 @@ def verify_delivery(run_dir: Path) -> dict:
             or manager._local_branch_exists(primary, outer["branch"])
             or any(Path(item.path).resolve() == Path(outer["worktree"]) for item in manager.list_worktrees(primary))):
         raise WorkflowError("CLEANUP_REQUIRED", "automatic outer resources remain or reappeared")
+    project = row["logical_project_root"]
+    if "destination" in receipt:
+        from workflow_delivery_target import load as load_destination, _identity
+        destination = load_destination(primary, row["outer"]["name"])
+        item = destination["intent"]
+        _identity(primary, destination, {tip}, clean=False)
+        expected = {"checkout": item["checkout"], "branch": item["branch"],
+                    "ref": "refs/heads/" + item["branch"], "base": item["remote"]["default_head"],
+                    "binding": destination["intent_sha256"]}
+        if receipt["destination"] != expected or target.get("destination") != expected or receipt["source_branch"] != expected["branch"]:
+            raise WorkflowError("COMPLETION_BLOCKED", "delivery target binding changed")
+        project = str(Path(expected["checkout"]) / row["scope"])
     return {"status": "COMPLETE", "source_head": tip, "delivered_head": receipt["head"],
-            "project_root": row["logical_project_root"], "cleanup": "verified"}
+            "project_root": project, "cleanup": "verified"}

@@ -54,6 +54,8 @@ and feature designs in `docs/design.md`.
   proven `DESIGN_DEFECT` here.
 - A proven unprepared `VALIDATION_DEFECT` routes a mechanical design-candidate
   repair here with corrective mode `phase_artifact_repair`.
+- A typed pending-source `VALIDATION_DEFECT` routes private draft line wrapping
+  here with corrective mode `revision_draft_repair`.
 
 ## When Not To Use
 
@@ -76,6 +78,8 @@ and feature designs in `docs/design.md`.
   required.
 
 ## Required Reads
+
+- Follow the shared continuation policy owned by `sdlc-start`: ten repair attempts per distinct issue within a feature; queue unresolved issues and continue independent work.
 
 - `../worktree/references/workflow-invariants.md` for shared ownership,
   evidence, failure and conditional-read rules.
@@ -167,6 +171,15 @@ active phase or this next owning phase after completed context gathering.
   reconsideration and requires no invented integration checkout. If repair
   needs semantic or architectural changes, return to classification; this mode
   does not grant design-admission authority.
+- For `revision_draft_repair`, verify the active counted localized dispatch and
+  its immutable `pending_source` draft-format proof. This initial capability
+  covers only MD013 in an unpublished private design candidate while the source
+  revision remains clean at its prepared parent. Preserve the rejected draft and
+  check; write a separate corrected candidate with the same prose and decisions.
+  Rerun the original Markdown check and canonical pair check, then complete only
+  this formatting cause. Publication and source sealing require the restored
+  original SPEC dispatch; the child grants neither authority. Unrelated lint,
+  semantic changes, altered source or unreviewed helpers remain outside this route.
 - For failure-driven reconsideration, first verify that requirements and
   acceptance criteria are stable, the evaluator and environment are valid,
   the failure reproduces at the recorded integration commit, and the diagnosis
@@ -316,9 +329,10 @@ integration/replan owner.
   SDLC authoring adapter;
   `sdlc-create-requirements` has the corresponding requirements boundary.
 - Keep run state, plans, evidence, steering, screenshots, and transcripts under `<agent-home>/sdlc-runs/<project-id>/<run-id>/`.
-- When an active run exists, reload `current-state.json` and the latest
-  checkpoint before changing phase or writing evidence.
-- Keep one delivery candidate active; eligible tasks may span features within its frozen slice.
+- When an active run exists, select the exact execution through the phase owner and reload its latest
+  checkpoint before changing phase or writing evidence; never swap global selection.
+- Use execution-keyed state for independent factory candidates under the shared
+  run policy; retain one aggregate writer and each slice's frozen wave barriers.
 - Classify every failure before retrying or routing backward.
 - Use MCP servers for browser, GitHub, internal docs, Slack, Confluence, Jira, and other external systems when they are available and appropriate.
 - Treat hooks as invariant guardrails only; do not make hooks orchestrate the workflow.

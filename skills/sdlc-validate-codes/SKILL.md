@@ -112,7 +112,13 @@ passed a review-only implementation-quality gate before deeper behavior tests.
 - For whole-feature checks, use the private `validate-candidate` producer with
   `--run-dir` and `--execution`; it runs the frozen combined checks on the current
   clean candidate. `validate-target --wave` remains tied to that original wave.
-  If a reviewed nonmaterial paired publication left canonical docs dirty after
+  Under an active factory, required evidence-only canonical reconciliation uses
+  the coordinator's completed-candidate cohort owner; read
+  `../worktree/references/factory-evidence.md` for its shared contract.
+  Publish only at the aggregate through its existing paired owner, preserve all
+  original receipts and rerun this phase after fresh impact/basis settlement.
+  Other shared changes retain their existing source/material-revision owners.
+  Outside an active factory, if a reviewed nonmaterial paired publication left canonical docs dirty after
   all waves completed, settle objective impact and the execution basis first.
   Complete its counted remediation, then call private `checkpoint-authoring`
   with the exact publication `--operation-id` and a concise `--message`, before
@@ -188,9 +194,10 @@ passed a review-only implementation-quality gate before deeper behavior tests.
   write their respective managed records; all other phase skills route changes
   through those adapters and return validation to the shared owner.
 - Keep run state, plans, evidence, steering, screenshots, and transcripts under `<agent-home>/sdlc-runs/<project-id>/<run-id>/`.
-- When an active run exists, reload `current-state.json` and the latest
-  checkpoint before changing phase or writing evidence.
-- Keep one delivery candidate active; eligible tasks may span features within its frozen slice.
+- When an active run exists, select the exact execution through the phase owner and reload its latest
+  checkpoint before changing phase or writing evidence; never swap global selection.
+- Use execution-keyed state for independent factory candidates under the shared
+  run policy; retain one aggregate writer and each slice's frozen wave barriers.
 - Classify every failure before retrying or routing backward.
 - Use MCP servers for browser, GitHub, internal docs, Slack, Confluence, Jira, and other external systems when they are available and appropriate.
 - Treat hooks as invariant guardrails only; do not make hooks orchestrate the workflow.

@@ -21,8 +21,8 @@ def reserve(run_dir: Path, event: dict, questions: list[dict], session: str, *,
     hosts deliberately take the serial path. The native adapter owns applying
     restrictions and observing them again before launch and terminal collection.
     """
-    from workflow_capacity import effective
-    from workflow_projects import reserve_resources, LIMITS
+    from workflow_capacity import effective, WORKER_GUARDRAIL
+    from workflow_projects import reserve_resources
     authorize_coordinator(run_dir, session, owner="agentic-sdlc")
     if (type(remaining_seconds) is not int or remaining_seconds < 0
             or not 2 <= len(questions) <= 3):
@@ -55,7 +55,8 @@ def reserve(run_dir: Path, event: dict, questions: list[dict], session: str, *,
         budget = current["active_blocker"]
         if current["current_event_id"] != event["event_id"] or budget["blocker_key"] != event["blocker_key"]:
             raise WorkflowError("DIAGNOSTIC_INVALID", "diagnostic event is no longer the active blocker")
-        remaining_seconds = min(remaining_seconds, max(0, budget["time_limit_seconds"] - budget["active_seconds"]))
+        if budget["time_limit_seconds"] is not None:
+            remaining_seconds = min(remaining_seconds, max(0, budget["time_limit_seconds"] - budget["active_seconds"]))
         if not remaining_seconds or budget["stop_trigger"] is not None:
             return {"status": "serial", "reason": "shared_deadline_exhausted", "assignments": []}
         root = run_dir / "repairs" / event["execution_id"] / "helpers" / event["event_id"]
@@ -81,7 +82,7 @@ def reserve(run_dir: Path, event: dict, questions: list[dict], session: str, *,
             if state["status"] != "intent":
                 raise WorkflowError("DIAGNOSTIC_INVALID", "diagnostic reservation state is invalid")
             held = reserve_resources(run_dir, "diagnostics", saved["reservations"],
-                                     ceiling=effective(run_dir, LIMITS["workers"]))
+                                     ceiling=effective(run_dir, WORKER_GUARDRAIL))
             return _finish_reservation(run_dir, root, saved, held)
         now = clock()
         assignments = []
@@ -119,7 +120,7 @@ def reserve(run_dir: Path, event: dict, questions: list[dict], session: str, *,
         write(path, result, exclusive=True)
         write(root / "reservation.json", {"status": "intent"}, exclusive=True)
         held = reserve_resources(run_dir, "diagnostics", identities,
-                                 ceiling=effective(run_dir, LIMITS["workers"]))
+                                 ceiling=effective(run_dir, WORKER_GUARDRAIL))
         return _finish_reservation(run_dir, root, result, held)
 
 

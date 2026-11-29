@@ -87,7 +87,7 @@ def test_real_apply_retires_prehost_with_completed_iam_and_ssh(
         def discover_vm_ha_members(self, _):
             return {m.instance_name: m.public_ip for m in state.members}
 
-        def observe_vm_ha_migration_state(self, *_):
+        def observe_vm_ha_migration_state(self, *_, **_kwargs):
             return options["cloud"]
 
         def verify_vm_ha_existing_identities(self, *_a, **_kw):

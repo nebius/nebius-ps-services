@@ -159,6 +159,8 @@ def require_dispatchable(run_dir: Path, execution_id: str) -> None:
             continue
         assignment = read(engine.assignment_path(run_dir, execution_id, wave_id, task_id))
         engine._validate_assignment_record(assignment)
+        from workflow_support_revision import prior_assignment
+        assignment = prior_assignment(run_dir, assignment, state)
         if not receipt_path(assignment, state["attempt"]).exists():
             continue
         _, receipt = read_receipt(assignment, state)

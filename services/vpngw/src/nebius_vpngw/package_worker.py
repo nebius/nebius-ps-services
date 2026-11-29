@@ -72,11 +72,59 @@ def failure_code(error: BaseException) -> str:
     return _FAILURES.get(str(error), "package-worker-failed")
 
 
+# Redact the keyword-bearing token AND the token after it: secret values most
+# often follow their label ("password hunter2", "token: v1.abc", "Bearer eyJ…").
+_DETAIL_REDACTED = re.compile(
+    r"(?i)\S*(key|secret|token|password|passwd|pwd|credential|bearer|authorization|psk)\S*(\s+\S+)?"
+)
+_DETAIL_URL_USERINFO = re.compile(r"//\S*?@")
+_DETAIL_SEGMENT = re.compile(r"[A-Za-z0-9+=_-]+")
+
+
+def _secret_shaped(token: str) -> bool:
+    """Long digit-bearing base64/hex-like segments are values, not words."""
+    for segment in re.split(r"[./]", token.strip(",;()[]{}'\"")):
+        if (
+            len(segment) >= 16
+            and _DETAIL_SEGMENT.fullmatch(segment)
+            and any(ch.isdigit() for ch in segment)
+        ):
+            return True
+    return False
+
+
+def sanitize_detail(text: str) -> str:
+    """One bounded, sanitized line of failure context; never raw output."""
+    first_line = text.splitlines()[0] if text else ""
+    cleaned = _DETAIL_URL_USERINFO.sub("//[redacted]@", first_line)
+    cleaned = _DETAIL_REDACTED.sub("[redacted]", cleaned)
+    cleaned = " ".join(
+        "[redacted]" if _secret_shaped(token) else token for token in cleaned.split()
+    )
+    return "".join(ch for ch in cleaned if ch.isprintable())[:240]
+
+
+def failure_detail(error: BaseException) -> str:
+    return sanitize_detail(str(error))
+
+
 def settled_result(value: dict, entry: dict | None) -> dict:
     result = {"generation": value["generation"]}
     if entry and entry["state"] == "failed" and entry["result"] is not None:
         failure = entry["result"]
-        if set(failure) != {"failure"} or failure["failure"] not in FAILURE_CODES:
+        if (
+            not isinstance(failure, dict)
+            or "failure" not in failure
+            or set(failure) - {"failure", "error", "detail"}
+            or failure["failure"] not in FAILURE_CODES
+            or any(
+                not isinstance(failure[key], str)
+                or len(failure[key]) > bound
+                or not failure[key].isprintable()
+                for key, bound in (("error", 64), ("detail", 240))
+                if key in failure
+            )
+        ):
             raise RuntimeError("package failure evidence is invalid")
         result.update(failure)
     return result
@@ -782,16 +830,28 @@ def start(request: dict, source: str, *, retry: bool = False) -> dict:
         fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
         path = ROOT / key / "transport.json"
         generation = 1
+        previous = None
+        superseded = False
         source_hash = hashlib.sha256(source.encode()).hexdigest()
         if path.exists() or path.is_symlink():
             _, previous = record(key)
-            if previous["source"] != source_hash:
-                raise RuntimeError("package worker bootstrap differs from admitted source")
+            superseded = previous["source"] != source_hash
             observed = status(key, initial(key))
             if observed["state"] != "READY_TO_CONTINUE" or not retry:
+                if superseded:
+                    if observed["state"] == "PREPARED":
+                        # Reading a finished worker's receipt executes nothing
+                        # from the stored bootstrap; the completed result stays
+                        # readable to an owner whose bootstrap has moved on.
+                        return dict(observed, phase=initial(key))
+                    raise RuntimeError("package worker bootstrap differs from admitted source")
                 return dict(observed, phase=initial(key))
             # Receipt inspection does not grant replay. The canonical owner will
             # independently prove journal settlement and inhibition on restart.
+            # A settled generation may carry the owner's current bootstrap:
+            # every generation starts a fresh transport, so no receipt crosses
+            # bootstrap sources, and durable effects stay exactly-once in the
+            # operation journal.
             generation = previous["generation"] + 1
             request = read(ROOT / key / "request.json")
         # A running worker holds this lock for its entire lifetime. A delayed
@@ -800,12 +860,24 @@ def start(request: dict, source: str, *, retry: bool = False) -> dict:
             fcntl.flock(instance_guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             return dict(status(key, initial(key)), phase=initial(key))
+        if superseded and previous is not None:
+            # Preserve the superseded generation's typed receipts for audit
+            # before the fresh transport replaces them.
+            directory(ROOT / key / "history")
+            publish(ROOT / key / "history" / (digest(previous) + ".json"), previous)
         publish(ROOT / key / "request.json", request)
         bootstrap = ROOT / key / "bootstrap.py"
-        if bootstrap.exists():
-            if hashlib.sha256(bootstrap.read_bytes()).hexdigest() != source_hash:
-                raise RuntimeError("package worker source changed")
-        else:
+        if bootstrap.exists() or bootstrap.is_symlink():
+            with os.fdopen(os.open(bootstrap, os.O_RDONLY | os.O_NOFOLLOW), "rb") as handle:
+                stored = handle.read()
+            if hashlib.sha256(stored).hexdigest() != source_hash:
+                # An orphaned bootstrap without any admitted transport is dead
+                # bytes from an interrupted first submission; a superseded
+                # settled generation carries the owner's current bootstrap.
+                if not superseded and previous is not None:
+                    raise RuntimeError("package worker source changed")
+                bootstrap.unlink()
+        if not bootstrap.exists():
             fd = os.open(bootstrap, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
             with os.fdopen(fd, "wb") as stream:
                 stream.write(source.encode())
@@ -838,8 +910,8 @@ def start(request: dict, source: str, *, retry: bool = False) -> dict:
                     "--property=ExitType=cgroup",
                     "--property=Restart=no",
                     "--property=RuntimeMaxSec=infinity",
-                    "--property=StandardOutput=null",
-                    "--property=StandardError=null",
+                    "--property=StandardOutput=journal",
+                    "--property=StandardError=journal",
                     "/usr/bin/python3",
                     "-B",
                     str(bootstrap),
@@ -951,14 +1023,24 @@ class Transport:
             publish(self.path, self.value)
             self.current = None
 
-    def close(self, failed: bool, *, failure: str = "package-worker-failed") -> None:
+    def close(
+        self,
+        failed: bool,
+        *,
+        failure: str = "package-worker-failed",
+        error: str | None = None,
+        detail: str | None = None,
+    ) -> None:
         if failure not in FAILURE_CODES:
             raise ValueError("invalid package failure predicate")
+        evidence: dict[str, str] = {"failure": failure}
+        if error:
+            evidence["error"] = error[:64]
+        if detail:
+            evidence["detail"] = detail[:240]
         with self.lock:
             if self.current is not None:
-                self.value["requests"][self.current].update(
-                    state="failed", result={"failure": failure}
-                )
+                self.value["requests"][self.current].update(state="failed", result=evidence)
                 self.current = None
             self.value["terminal"] = "failed" if failed else "complete"
             publish(self.path, self.value)
@@ -1000,6 +1082,39 @@ def control(request: dict) -> dict:
         return {"state": "BLOCKED", "identity": key, "result": None}
 
 
+def record_failure(key: str, error: BaseException) -> tuple[str, str, str | None]:
+    """Persist the root-only failure cause and return its sanitized wire fields.
+
+    The full traceback never leaves the 0600 worker directory: journald and
+    the transport receive only the closed failure code, the exception type
+    name and the sanitized detail.
+    """
+
+    failure = failure_code(error)
+    error_name = type(error).__name__
+    detail = failure_detail(error)
+    with contextlib.suppress(OSError):
+        import traceback
+
+        log = os.open(
+            ROOT / key / "failure.log",
+            os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW,
+            0o600,
+        )
+        try:
+            os.fchmod(log, 0o600)
+            os.write(
+                log,
+                (
+                    f"failure={failure} error={error_name}\n"
+                    + "".join(traceback.format_exception(error))
+                ).encode(),
+            )
+        finally:
+            os.close(log)
+    return failure, error_name, detail
+
+
 def main(key: str, generation: int, source: str) -> None:
     global ACTIVE, TRANSPORT
     if BACKEND == "repair":
@@ -1035,14 +1150,19 @@ def main(key: str, generation: int, source: str) -> None:
         handoff_remote.receive, handoff_remote.reply = transport.receive, transport.reply
         failed = True
         failure = "package-worker-failed"
+        error_name: str | None = None
+        detail: str | None = None
         try:
             handoff_remote.main(durable=True)
             failed = False
         except BaseException as error:
-            failure = failure_code(error)
-            raise
+            failure, error_name, detail = record_failure(key, error)
+            # journald keeps only this sanitized one-line cause; the full
+            # traceback lives in the root-only failure log, and the nonzero
+            # exit preserves the unit's failure signaling.
+            raise SystemExit(f"failure={failure} error={error_name}") from None
         finally:
-            transport.close(failed, failure=failure)
+            transport.close(failed, failure=failure, error=error_name, detail=detail)
             thread.join(timeout=11)
             transport.listener.close()
             TRANSPORT = None

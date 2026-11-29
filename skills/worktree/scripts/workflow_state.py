@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+from collections import OrderedDict
 from contextlib import contextmanager, nullcontext
 import fcntl
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import stat
+import sys
 import time
 import threading
 import uuid
@@ -137,7 +140,146 @@ def stable(value: object) -> bytes:
     return (json.dumps(value, sort_keys=True, indent=2, ensure_ascii=False) + "\n").encode()
 
 
+_DIGEST_MAX_NODES = 65536
+_DIGEST_MAX_DEPTH = 64
+_DIGEST_MAX_CALL_FRAMES = 128
+_DIGEST_MAX_INPUT_UNITS = 2 * 1024 * 1024
+_DIGEST_MAX_INTEGER_BITS = 4096
+_DIGEST_MAX_KEY_BYTES = 2 * 1024 * 1024
+_DIGEST_MAX_ENTRIES = 128
+_DIGEST_MAX_RETAINED_BYTES = 8 * 1024 * 1024
+
+
+class _DigestBypass(Exception):
+    """This input must use the original serializer without memoization."""
+
+
+def _digest_snapshot(value):
+    """Detach bounded exact JSON builtins without invoking custom behavior."""
+    remaining_nodes = _DIGEST_MAX_NODES
+    remaining_units = _DIGEST_MAX_INPUT_UNITS
+    ancestors = set()
+
+    def visit(item, depth):
+        nonlocal remaining_nodes, remaining_units
+        remaining_nodes -= 1
+        if remaining_nodes < 0 or depth > _DIGEST_MAX_DEPTH:
+            raise _DigestBypass
+        kind = type(item)
+        if kind is str:
+            units = len(item)
+        elif kind is int:
+            bits = item.bit_length()
+            if bits > _DIGEST_MAX_INTEGER_BITS:
+                raise _DigestBypass
+            units = (bits + 2) // 3 + 1
+        elif kind is float:
+            if not math.isfinite(item):
+                raise _DigestBypass
+            units = 24
+        elif item is None or kind is bool:
+            units = 5
+        elif kind is dict or kind is list:
+            identity = id(item)
+            if identity in ancestors:
+                raise _DigestBypass
+            ancestors.add(identity)
+            try:
+                if kind is list:
+                    return [visit(child, depth + 1) for child in item]
+                result = {}
+                for key, child in item.items():
+                    if type(key) is not str:
+                        raise _DigestBypass
+                    result[visit(key, depth + 1)] = visit(child, depth + 1)
+                return result
+            finally:
+                ancestors.remove(identity)
+        else:
+            raise _DigestBypass
+        remaining_units -= units
+        if remaining_units < 0:
+            raise _DigestBypass
+        return item
+
+    return visit(value, 0)
+
+
+class _DigestCache:
+    """Process-local content results only; never evidence or authority decisions."""
+
+    def __init__(self):
+        self._entries = OrderedDict()
+        self._retained_bytes = 0
+        self._lock = threading.Lock()
+
+    def lookup(self, value):
+        try:
+            snapshot = _digest_snapshot(value)
+            key = json.dumps(snapshot, sort_keys=True, separators=(",", ":"),
+                             ensure_ascii=False).encode()
+            if len(key) > _DIGEST_MAX_KEY_BYTES:
+                raise _DigestBypass
+        except (_DigestBypass, RuntimeError, ValueError, UnicodeError):
+            # Preserve original support, error types and positions, including
+            # subclasses, non-string keys, cycles, nonfinite values and UTF-8.
+            return None
+        with self._lock:
+            cached = self._entries.get(key)
+            if cached is not None:
+                self._entries.move_to_end(key)
+                return cached
+        # Never revisit value here: mutation/ABA cannot bind this key to a
+        # digest calculated from a different state of the caller's object.
+        try:
+            result = hashlib.sha256(stable(snapshot)).hexdigest()
+        except RecursionError:
+            # The cache adds a call frame. Retry only the original serializer
+            # at its original depth, outside this handler, without retaining it.
+            return None
+        with self._lock:
+            if key not in self._entries:
+                self._entries[key] = result
+                self._retained_bytes += len(key)
+                while (len(self._entries) > _DIGEST_MAX_ENTRIES
+                       or self._retained_bytes > _DIGEST_MAX_RETAINED_BYTES):
+                    removed, _ = self._entries.popitem(last=False)
+                    self._retained_bytes -= len(removed)
+        return result
+
+
+_digest_cache = _DigestCache()
+
+
+def _digest_has_recursion_headroom():
+    """A hit must not bypass the original serializer's ambient stack limit."""
+    allowance = min(_DIGEST_MAX_CALL_FRAMES,
+                    sys.getrecursionlimit() - 2 * _DIGEST_MAX_DEPTH - 32)
+    if allowance <= 0:
+        return False
+    try:
+        frame = sys._getframe()
+    except Exception:
+        # Frame inspection is optional and may be unavailable or audit-denied.
+        return False
+    try:
+        while frame is not None and allowance:
+            frame = frame.f_back
+            allowance -= 1
+        return frame is None
+    finally:
+        del frame
+
+
 def digest(value: object) -> str:
+    try:
+        headroom = _digest_has_recursion_headroom()
+    except RecursionError:
+        headroom = False
+    if headroom:
+        result = _digest_cache.lookup(value)
+        if result is not None:
+            return result
     return hashlib.sha256(stable(value)).hexdigest()
 
 
@@ -213,7 +355,11 @@ def read(path: Path) -> dict:
 
 
 def write(path: Path, value: object, *, exclusive: bool = False):
-    data = stable(value)
+    atomic_bytes(path, stable(value), exclusive=exclusive)
+
+
+def atomic_bytes(path: Path, data: bytes, *, exclusive: bool = False):
+    """Publish a bounded private artifact using the same no-follow owner contract."""
     if len(data) > 4 * 1024 * 1024:
         raise WorkflowError("STATE_INVALID", "state exceeds size limit")
     with directory(path.parent, create=True) as parent:
@@ -247,21 +393,36 @@ _held_locks = threading.local()
 
 @contextmanager
 def lock(root: Path, name: str = "transition.lock"):
+    with _acquire_lock(root, name, wait=True):
+        yield
+
+
+@contextmanager
+def try_lock(root: Path, name: str = "transition.lock"):
+    """One safe acquisition attempt; never sleep while holding a parent lock."""
+    with _acquire_lock(root, name, wait=False):
+        yield
+
+
+@contextmanager
+def _acquire_lock(root: Path, name: str, *, wait: bool):
     identity = str(root.absolute() / name)
     held = getattr(_held_locks, "paths", set())
     if identity in held:
         yield
         return
-    with _lock_once(root, name):
+    with _lock_once(root, name, wait=wait):
         _held_locks.paths = held | {identity}
         try:
             yield
         finally:
-            _held_locks.paths = held
+            # Completion releases P before E. Restoring the entry snapshot here
+            # would forget E, making a reentrant acquisition contend with itself.
+            _held_locks.paths = getattr(_held_locks, "paths", set()) - {identity}
 
 
 @contextmanager
-def _lock_once(root: Path, name: str):
+def _lock_once(root: Path, name: str, *, wait: bool = True):
     if Path(name).name != name:
         raise WorkflowError("UNSAFE_STATE", "invalid lock name")
     with directory(root, create=True) as parent:
@@ -276,7 +437,7 @@ def _lock_once(root: Path, name: str):
                         fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
                         break
                     except BlockingIOError:
-                        if time.monotonic() >= deadline:
+                        if not wait or time.monotonic() >= deadline:
                             raise WorkflowError("WORKFLOW_BUSY", "another transition is active")
                         time.sleep(0.05)
             yield

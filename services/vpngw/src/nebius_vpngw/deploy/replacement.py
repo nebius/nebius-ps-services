@@ -223,6 +223,10 @@ def _checkpoint_extends(before: dict, after: dict) -> bool:
     return True
 
 
+class RetirementBlocked(ValueError):
+    """Retirement cannot archive a journal whose live publication is valid."""
+
+
 class Journal:
     schema = SCHEMA
 
@@ -304,6 +308,38 @@ class Journal:
         ):
             raise ValueError("Deployment journal publications disagree")
         return records[-1]
+
+    def retire(self) -> dict | None:
+        """Archive the live publication: history remains readable, authority ends.
+
+        A verified destruction ends this journal's authority over successor
+        deployments; the archived record keeps the audit trail. Retiring an
+        absent or already-retired journal is a no-op, so interrupted
+        destruction can repeat it safely. A blocked archive target raises
+        RetirementBlocked: the live journal itself is still valid, so callers
+        tolerating unreadable journals must not tolerate this class.
+        """
+        with self:
+            record = read_file(self.path)
+            if record is None:
+                return None
+            state = json.loads(record["content"])
+            self.validate(state)
+            suffix = hashlib.sha256(record["content"].encode()).hexdigest()[:12]
+            target = self.root / f"retired-{state['revision']}-{suffix}.json"
+            try:
+                existing = read_file(target)
+            except ValueError as error:
+                raise RetirementBlocked(str(error)) from error
+            if existing is None:
+                if target.exists() or target.is_symlink():
+                    raise RetirementBlocked("Journal retirement target is unsafe")
+                os.rename(self.path, target)
+            elif existing["content"] == record["content"]:
+                self.path.unlink()
+            else:
+                raise RetirementBlocked("Journal retirement collided with different history")
+            return state
 
     def _recover_publication(self) -> None:
         recovery = self.path.parent / ("." + self.path.name + ".vpngw-recovery")

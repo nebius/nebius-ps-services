@@ -74,7 +74,7 @@ def test_pair_child_reason_is_retained_without_copying_untrusted_text(tmp_path):
     assert "private-child-text" not in recovery.text()
 
 
-@pytest.mark.parametrize("member", [1, 2])
+@pytest.mark.parametrize("member", [0, 1])
 @pytest.mark.parametrize(
     "cause,code",
     [
@@ -94,7 +94,9 @@ def test_pair_preserves_member_and_classified_preparation_cause(member, cause, c
     parent = advice(Invocation("pair apply"), RegionalFailure("a", {"recovery": child.mapping()}))
     assert parent.reason_code == f"package-preparation-failed-member-{member}"
     assert parent.cause_code == code
-    assert parent.reason.startswith(f"Region a: Package preparation failed on member {member}.")
+    assert parent.reason.startswith(
+        f"Region a: Package preparation failed on member index {member}."
+    )
     assert parent.repair_prerequisite == child.repair_prerequisite
     assert "private-" not in parent.text()
 

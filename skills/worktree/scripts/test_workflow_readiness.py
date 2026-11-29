@@ -24,6 +24,29 @@ class ReadinessTests(unittest.TestCase):
             (self.run_dir / 'evidence/FEAT-001' / str(index)).mkdir(parents=True)
         self.assertEqual(inputs(self.run_dir, 'FEAT-001', self.plan), before)
 
+    def test_complete_long_repair_history_is_bound_and_late_changes_stale_receipt(self):
+        seed_validation(self.plan)
+        history = self.run_dir / 'repairs/FEAT-001/events'
+        for index in range(300):
+            write_private(history / f'{index:064x}.json',
+                          {'schema': 'private/decision-evidence-v1', 'ordinal': index,
+                           'decision': 'preserved'})
+        seed_readiness(self.run_dir, 'FEAT-001', self.plan)
+        projection = inputs(self.run_dir, 'FEAT-001', self.plan)
+        recorded = {path for path in projection['inputs'] if path.startswith('repairs/')}
+        self.assertEqual(recorded, {str(path.relative_to(self.run_dir)) for path in history.iterdir()})
+        self.assertGreater(len(projection['inputs']), 256)
+        receipt = require(self.run_dir, 'FEAT-001', self.plan)
+        self.assertEqual(receipt['status'], 'ready')
+        self.assertEqual(json.loads((self.run_dir / 'steering/readiness/FEAT-001/current.json').read_text())['inputs_sha256'],
+                         projection['inputs_sha256'])
+        path = history / f'{299:064x}.json'
+        write_private(path, {'schema': 'private/decision-evidence-v1', 'ordinal': 299,
+                             'decision': 'changed'})
+        with self.assertRaises(WorkflowError) as error:
+            require(self.run_dir, 'FEAT-001', self.plan)
+        self.assertEqual(error.exception.code, 'STEERING_PENDING')
+
     def test_missing_readiness_blocks_before_execution_effects(self):
         seed_validation(self.plan)
         with self.assertRaises(engine.ExecutionError) as error:
@@ -37,7 +60,7 @@ class ReadinessTests(unittest.TestCase):
         seed_readiness(self.run_dir, 'FEAT-001', self.plan)
         before = require(self.run_dir, 'FEAT-001', self.plan)
         write_private(self.run_dir / 'current-state.json', {'updated_at': 'later', 'phase': 'planning'})
-        state = self.run_dir / 'steering/auto-steering.json'
+        state = self.run_dir / 'phase/FEAT-001/steering/auto-steering.json'
         value = json.loads(state.read_text())
         value['updated_at'] = 'later'
         write_private(state, value)
@@ -130,7 +153,7 @@ class ReadinessTests(unittest.TestCase):
     def test_steering_entry_clock_converges_but_nested_content_is_bound(self):
         seed_validation(self.plan)
         seed_readiness(self.run_dir, 'FEAT-001', self.plan)
-        state = self.run_dir / 'steering/auto-steering.json'
+        state = self.run_dir / 'phase/FEAT-001/steering/auto-steering.json'
         value = json.loads(state.read_text())
         value['entries'][0]['received_at'] = 'later'
         write_private(state, value)
@@ -188,11 +211,11 @@ class ReadinessTests(unittest.TestCase):
     def test_resolved_changes_and_volatile_ledger_fields_converge(self):
         seed_validation(self.plan)
         seed_readiness(self.run_dir, 'FEAT-001', self.plan)
-        state = self.run_dir / 'steering/auto-steering.json'
+        state = self.run_dir / 'phase/FEAT-001/steering/auto-steering.json'
         value = json.loads(state.read_text())
         value['entries'][0]['disposition'] = 'design-change'
         write_private(state, value)
-        ledger = self.run_dir / 'STEERING.md'
+        ledger = self.run_dir / 'phase/FEAT-001/STEERING.md'
         ledger.write_text('# Steering\n- Updated at: first\n- Current phase: design\n')
         projection = inputs(self.run_dir, 'FEAT-001', self.plan)
         first = issue(self.run_dir, 'FEAT-001', projection['inputs_sha256'],

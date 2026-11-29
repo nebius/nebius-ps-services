@@ -24,7 +24,10 @@ def guidance(run_dir: Path, reasons=()) -> dict | None:
         return None
     outer = row["outer"]
     primary = Path(row["source_root"])
-    source_branch = outer["source_branch"]
+    from workflow_delivery_target import load as load_destination
+    destination = load_destination(primary, outer["name"])
+    source_branch = destination["intent"]["branch"] if destination else outer["source_branch"]
+    delivery_checkout = Path(destination["intent"]["checkout"]) if destination else primary
     stage = "recovery_pending"
     observed = list(reasons)
     try:
@@ -60,12 +63,12 @@ def guidance(run_dir: Path, reasons=()) -> dict | None:
                 # may be a crash/manual effect. Never label it unpromoted.
                 if manifest.status == "active" and not manager._is_ancestor(primary, child, tip):
                     stage = "promotion_pending"
-            if manager.status_paths(primary):
-                observed.append("The original checkout has uncommitted changes.")
-            if manager._git(primary, "symbolic-ref", "--short", "HEAD", allowed=(0, 1)) != source_branch:
-                observed.append("The original checkout is no longer on the recorded branch.")
-            if manager._operation_in_progress(primary):
-                observed.append("The original checkout has an unfinished Git operation.")
+            if manager.status_paths(delivery_checkout):
+                observed.append("The selected delivery checkout has uncommitted changes.")
+            if manager._git(delivery_checkout, "symbolic-ref", "--short", "HEAD", allowed=(0, 1)) != source_branch:
+                observed.append("The selected delivery checkout is no longer on the recorded branch.")
+            if manager._operation_in_progress(delivery_checkout):
+                observed.append("The selected delivery checkout has an unfinished Git operation.")
     except (OSError, ValueError, RuntimeError, KeyError, TypeError):
         stage = "recovery_pending"
         observed.append("Delivery evidence needs verification or recovery.")
@@ -79,12 +82,12 @@ def guidance(run_dir: Path, reasons=()) -> dict | None:
     message = messages[stage]
     if stage != "complete":
         message += " " + " ".join(dict.fromkeys(observed))
-        message += " Resolve the reported blocker and ensure the original checkout is clean, then resume from the original project with:\n" + command
+        message += " Resolve the reported blocker and ensure the selected delivery checkout is clean, then resume from the original project with:\n" + command
     from workflow_uat import outcome
     uat = outcome(run_dir)
     message += " UAT: " + uat["status"] + ". " + uat["reason"]
     return {"uat": uat, "delivery_stage": stage, "original_project": row["logical_project_root"],
-            "source_branch": source_branch,
+            "source_branch": source_branch, "delivery_checkout": str(delivery_checkout),
             "retained_checkout": outer["worktree"] if Path(outer["worktree"]).exists() else None,
             "reasons": list(dict.fromkeys(observed)), "next_action": command, "user_message": message}
 

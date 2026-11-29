@@ -228,6 +228,33 @@ def validate_vm_ha_shared_allocation(
     return allocation_id
 
 
+def _vm_ha_retained_route_rows(
+    backend: t.Any,
+    build_row: t.Callable[[t.Any, str], dict[str, object]],
+    *,
+    retained_route_tables: t.Collection[str],
+    observed_tables: t.Collection[str],
+) -> list[dict[str, object]]:
+    """Observe routes in retained tables that the current scope no longer selects.
+
+    The route-scope removal guard can only refuse lingering managed routes it
+    can see; a retained table whose subnet left local_prefixes is exactly the
+    table the current targets never enumerate. A table the cloud no longer
+    knows has nothing left to linger; every other failure stays fail-closed.
+    """
+
+    rows: list[dict[str, object]] = []
+    for table in sorted(set(retained_route_tables) - set(observed_tables)):
+        try:
+            routes = backend._raw_routes(table)
+        except Exception as error:
+            if nebius_request_error_code_is(error, "NOT_FOUND"):
+                continue
+            raise
+        rows.extend(build_row(route, table) for route in routes)
+    return rows
+
+
 class VMManager:
     """Manage Nebius gateway VM lifecycle.
 
@@ -1009,7 +1036,13 @@ class VMManager:
 
     @staticmethod
     def _is_vm_ha_activation_effect(effect: str | None) -> bool:
-        return effect is not None and vm_ha_activation_effect_is_host_only(effect)
+        return effect is not None and (
+            vm_ha_activation_effect_is_host_only(effect)
+            # Rolling transfer and restoration are controller-owned cloud
+            # transitions; the rolling executor reconciles their outcome on
+            # resume, so the activation view may be rebuilt under them.
+            or effect.startswith(("rolling-transfer-", "rolling-restore-"))
+        )
 
     @staticmethod
     def _without_route_observation(
@@ -1132,9 +1165,33 @@ class VMManager:
                     state = journal.state
                     transaction = t.cast(VMHAMigrationTransaction, state.transaction)
                     assert transaction is not None
-                if not partial_tables:
+                from .rolling_upgrade import rolling_drift_window
+
+                tolerated_rolling_drift = False
+                if not partial_tables and rolling_drift_window(state):
+                    # A rolling release transition hands the cutover and the
+                    # standby restoration to the member controllers, and its
+                    # effects never refresh the trusted observation: ownership,
+                    # member power states, aliases and managed routes may
+                    # legitimately differ on any resume of a marker-bearing
+                    # transaction. Tolerate exactly that surface; under the
+                    # disclosed coordinated tail the fenced pair keeps the
+                    # strict comparison, and the rolling executor independently
+                    # re-verifies ownership and member health.
+                    import fnmatch as _fnmatch
+
+                    controller_owned = (
+                        "/shared_allocation/*",
+                        "/members/*",
+                        "/routes*",
+                    )
+                    tolerated_rolling_drift = all(
+                        any(_fnmatch.fnmatchcase(path, glob) for glob in controller_owned)
+                        for path in changed
+                    )
+                if not partial_tables and not tolerated_rolling_drift:
                     partial_tables = admit(state, before)
-                if not partial_tables:
+                if not partial_tables and not tolerated_rolling_drift:
                     raise RuntimeError("VM-HA cloud state changed before route activation")
 
         observed_bindings = self._observation_resource_bindings(before)
@@ -1749,6 +1806,8 @@ class VMManager:
         self,
         spec: GatewayGroupSpec,
         local_prefixes: list[str] | None,
+        *,
+        retained_route_tables: t.Collection[str] = (),
     ) -> dict[str, object]:
         """Return a canonical, secret-free approval observation of cloud truth."""
 
@@ -1861,6 +1920,24 @@ class VMManager:
         from ..apply_approval import digest as route_snapshot_digest
         from .ordinary_route_ownership import snapshot as route_snapshot
 
+        def route_row(route: t.Any, route_table_id: str) -> dict[str, object]:
+            prefix = RouteManager._route_destination_network(route)
+            labels = backend._route_labels(route)
+            return {
+                "allocation_id": str(RouteManager._route_next_hop_allocation_id(route) or ""),
+                "authority_labels": {
+                    key: labels[key]
+                    for key in sorted(backend._AUTHORITY_LABEL_KEYS)
+                    if key in labels
+                },
+                "name": RouteManager._metadata_name(route),
+                "prefix": "" if prefix is None else str(prefix),
+                "route_id": RouteManager._metadata_id(route),
+                "route_table_id": route_table_id,
+                "revision": self._metadata_revision(route),
+                "snapshot_sha256": route_snapshot_digest(route_snapshot(route)),
+            }
+
         route_rows: list[dict[str, object]] = []
         for target in route_targets:
             if (
@@ -1869,27 +1946,18 @@ class VMManager:
                 or target.workload_subnet_id not in enforced_tables["plan"]["sources"]
             ):
                 backend.verify_target(target)
-            for route in backend._raw_routes(target.route_table_id):
-                prefix = RouteManager._route_destination_network(route)
-                labels = backend._route_labels(route)
-                route_rows.append(
-                    {
-                        "allocation_id": str(
-                            RouteManager._route_next_hop_allocation_id(route) or ""
-                        ),
-                        "authority_labels": {
-                            key: labels[key]
-                            for key in sorted(backend._AUTHORITY_LABEL_KEYS)
-                            if key in labels
-                        },
-                        "name": RouteManager._metadata_name(route),
-                        "prefix": "" if prefix is None else str(prefix),
-                        "route_id": RouteManager._metadata_id(route),
-                        "route_table_id": target.route_table_id,
-                        "revision": self._metadata_revision(route),
-                        "snapshot_sha256": route_snapshot_digest(route_snapshot(route)),
-                    }
-                )
+            route_rows.extend(
+                route_row(route, target.route_table_id)
+                for route in backend._raw_routes(target.route_table_id)
+            )
+        route_rows.extend(
+            _vm_ha_retained_route_rows(
+                backend,
+                route_row,
+                retained_route_tables=retained_route_tables,
+                observed_tables={target.route_table_id for target in route_targets},
+            )
+        )
         route_rows.sort(
             key=lambda item: (
                 str(item["route_table_id"]),
@@ -6877,12 +6945,15 @@ class VMManager:
             return None, allocations_by_ip
 
         alloc_ip = self._resolve_known_allocation_ip(alloc_client, alloc_obj)
-        alloc_obj = self._require_public_allocation_in_gateway_subnet(
-            alloc_client,
-            alloc_obj,
-            subnet_id,
-            alloc_ip,
-        )
+        if not desired_ip:
+            # The requested-IP branch above already verified this allocation
+            # against the gateway subnet.
+            alloc_obj = self._require_public_allocation_in_gateway_subnet(
+                alloc_client,
+                alloc_obj,
+                subnet_id,
+                alloc_ip,
+            )
         if desired_ip and alloc_ip and alloc_ip != desired_ip:
             print(
                 f"[VMManager] Note: Allocation {alloc_name} has IP {alloc_ip} which differs from requested {desired_ip}."

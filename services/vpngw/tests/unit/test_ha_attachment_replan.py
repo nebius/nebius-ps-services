@@ -938,7 +938,7 @@ def test_real_apply_reaches_ha_attachment_settlement_before_obsolete_retry(
         def discover_vm_ha_members(self, _):
             return {member.instance_name: member.public_ip for member in members}
 
-        def observe_vm_ha_migration_state(self, *_):
+        def observe_vm_ha_migration_state(self, *_, **_kwargs):
             return {
                 "project_id": "project-a",
                 "members": [],

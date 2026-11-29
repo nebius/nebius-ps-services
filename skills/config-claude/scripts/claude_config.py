@@ -108,14 +108,33 @@ def normalized(text: str) -> str:
     return " ".join(text.split())
 
 
+def outside_fences(text: str) -> str:
+    """Exclude fenced examples, including an unclosed fence through EOF."""
+    visible: list[str] = []
+    fence = ""
+    for line in text.splitlines():
+        if fence:
+            if re.fullmatch(rf" {{0,3}}{re.escape(fence[0])}{{{len(fence)},}}[ \t]*", line):
+                fence = ""
+            visible.append("")
+            continue
+        opening = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", line)
+        if opening and not (opening[1][0] == "`" and "`" in opening[2]):
+            fence = opening[1]
+            visible.append("")
+        else:
+            visible.append(line)
+    return "\n".join(visible)
+
+
 def check_instructions(data: bytes) -> None:
-    text = data.decode("utf-8")
+    text = outside_fences(data.decode("utf-8"))
     template = safe_read(SKILL / "assets/CLAUDE.md.template").decode("utf-8")
     if normalized(managed_block(text)) != normalized(managed_block(template)):
         raise ValueError("managed guidance is missing or stale")
     # User sections are never rewritten to repair duplicate policy headings.
     outside = text.split(BEGIN)[0] + text.split(END)[1]
-    visible = re.sub(r"(?ms)^(```|~~~).*?^\1[^\n]*$", "", outside)
+    visible = outside
     for heading in ("Live Product Validation", "Host Memory Safety"):
         if (re.search(rf"(?im)^\s{{0,3}}#{{1,6}}\s+{heading}\s*#*\s*$", visible)
                 or re.search(rf"(?im)^{heading}\s*\n[=-]+\s*$", visible)):

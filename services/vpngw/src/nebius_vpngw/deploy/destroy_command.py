@@ -36,6 +36,30 @@ def _created_compute_targets(
     packages = intent["packages"]
     saved = json.loads(raw.get(PREFIX + packages["parent"], "null"))
     members = {m.instance_name: m for m in state.members}
+    identity_bound = (
+        raw.get("runtime-command-execution") == transaction["execution_id"]
+        and raw.get("heartbeat-initial-artifact") == plan.artifact_sha256
+        and json.loads(raw.get("runtime-package-manifests", "null")) == packages["manifests"]
+        and json.loads(raw.get("runtime-command-approval", "null"))
+        == {"schema": SCHEMA, "approval": intent["approval"], "scope": intent["runtime_scope"]}
+    )
+    if saved is None and identity_bound:
+        # The lifecycle advanced under exactly this admission (execution,
+        # artifact, manifests and approval all bound), but the creation
+        # receipt never published: package preparation never began, so the
+        # created lineage is exactly the terminal members' bound Compute
+        # identities. The caller still proves each one absent. A member
+        # identity may legitimately be unbound this early; a bound identity
+        # that conflicts with the terminal member record marks a replacement
+        # cycle interrupted between its overlay write and the member-record
+        # update, so BOTH candidates join the absence proof instead of
+        # refusing retirement terminally on a destroyed gateway.
+        created = {member.compute_id for member in state.members if member.compute_id}
+        for name, member in members.items():
+            bound = effective.get(f"compute:{name}")
+            if member.compute_id and bound and bound != member.compute_id:
+                created.add(bound)
+        return created
     if (
         not isinstance(saved, dict)
         or set(saved) != {"authority", "manifests"}
@@ -43,11 +67,7 @@ def _created_compute_targets(
         or set(saved["authority"]) != {"execution", "operation", "artifact", "lineage"}
         or not isinstance(saved["manifests"], dict)
         or set(saved["manifests"]) != set(members)
-        or raw.get("runtime-command-execution") != transaction["execution_id"]
-        or raw.get("heartbeat-initial-artifact") != plan.artifact_sha256
-        or json.loads(raw.get("runtime-package-manifests", "null")) != packages["manifests"]
-        or json.loads(raw.get("runtime-command-approval", "null"))
-        != {"schema": SCHEMA, "approval": intent["approval"], "scope": intent["runtime_scope"]}
+        or not identity_bound
     ):
         raise RuntimeError("Created command retirement lacks its exact publication receipt")
     authority = saved["authority"]

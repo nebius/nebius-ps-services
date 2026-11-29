@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -200,7 +201,8 @@ class HookTestCase(unittest.TestCase):
                 "current_classification_id": classification_id,
                 "status": status,
                 "feature_dispatches": 0,
-                "feature_dispatch_limit": 4,
+                "feature_dispatch_limit": None,
+                "repair_policy": "repair-policy/issue-v1",
                 "route_history": (
                     [
                         {
@@ -214,7 +216,8 @@ class HookTestCase(unittest.TestCase):
                 "active_blocker": {
                     "blocker_key": blocker_key,
                     "active_seconds": 0,
-                    "time_limit_seconds": 3600,
+                    "time_limit_seconds": None,
+                    "total_attempts": 0,
                 },
             },
         )
@@ -467,6 +470,7 @@ class HookTestCase(unittest.TestCase):
 
     def registered_integration(self) -> tuple[Path, Path]:
         run_dir = self.active_run(phase="execution_prepared", next_skill="sdlc-tdd")
+        self.register_phase(run_dir, "FEAT-001")
         integration = run_dir / "worktrees" / "FEAT-001" / "integration"
         branch_name = "codex/agentic-sdlc/run-1/feat-001/integration"
         git(self.project, "branch", branch_name, "HEAD")
@@ -490,6 +494,41 @@ class HookTestCase(unittest.TestCase):
             },
         )
         return run_dir, integration
+
+    def register_phase(self, run_dir, execution):
+        from workflow_phase import register
+        objective = json.loads((run_dir / "objective.json").read_text())
+        return register(run_dir, execution, objective_sha256=objective["revisions"][-1]["sha256"],
+                        session="hook-test-session")
+
+    def test_execution_phase_isolation_and_aggregate_stop(self):
+        run_dir, integration = self.registered_integration()
+        from workflow_phase import publish
+        from workflow_state import digest
+        other = self.register_phase(run_dir, "FEAT-002")
+        publish(run_dir, "FEAT-002", {**other, "checkpoint_id": "checkpoint-0002", "status": "blocked",
+                "blocked_reason": "sibling-only failure"}, {}, expected_sha256=digest(other), session="hook-test-session")
+        result = run_hook(STOP, self.stop_payload(), self.codex_home)
+        self.assertEqual(result.get("decision"), "block")
+        self.assertIn("Coordinate indexed executions", result.get("reason", ""))
+        self.assertNotIn("sibling-only failure", result.get("reason", ""))
+        result = run_hook(STOP, {**self.stop_payload(), "cwd": str(integration)}, self.codex_home)
+        self.assertIn(str(run_dir / "phase/FEAT-001/current-state.json"), result.get("reason", ""))
+        self.assertNotIn("FEAT-002", result.get("reason", ""))
+
+    def test_selected_phase_never_falls_back_to_global(self):
+        run_dir, integration = self.registered_integration()
+        (run_dir / "phase/FEAT-001/current-state.json").unlink()
+        result = run_hook(PRE_TOOL, self.pre_payload("Bash", "git status", cwd=integration), self.codex_home)
+        self.assert_denied(result, "state is corrupt")
+
+    def test_root_internal_candidate_skill_requires_explicit_selection(self):
+        run_dir = self.active_run()
+        self.register_phase(run_dir, "FEAT-001")
+        payload = {**self.pre_payload("Skill", ""), "tool_input": {"skill": "sdlc-create-plan"}}
+        self.assert_denied(run_hook(PRE_TOOL, payload, self.codex_home), "Select --execution")
+        payload["tool_input"]["args"] = "--execution FEAT-999"
+        self.assert_denied(run_hook(PRE_TOOL, payload, self.codex_home), "state is corrupt")
 
     def authorize_execution(
         self, run_dir: Path, worktree: Path, action: str, command: str
@@ -696,6 +735,35 @@ class HookTestCase(unittest.TestCase):
 
         self.assert_denied(result, "secret")
 
+    def test_secret_denial_audit_has_coordinates_without_values(self) -> None:
+        run = self.active_run()
+        canary = "z" * 32
+        content = "print('safe')\n" + "password" + "=" + canary
+        variants = (
+            ("Bash", {"command": content}, "shell-command"),
+            ("Write", {"file_path": str(self.project / "src/new.py"), "content": content}, "write-content"),
+            ("Edit", {"file_path": str(self.project / "src/new.py"), "new_string": content}, "edit-content"),
+            ("apply_patch", {"command": "*** Begin Patch\n*** Add File: src/new.py\n+" + content.replace("\n", "\n+") + "\n*** End Patch\n"}, "patch-text"),
+        )
+        for tool, tool_input, representation in variants:
+            with self.subTest(tool=tool):
+                payload = self.pre_payload(tool, "")
+                payload.update(tool_input=tool_input, tool_use_id="synthetic-correlation")
+                self.assert_denied(run_hook(PRE_TOOL, payload, self.codex_home), "secret")
+                rows = [json.loads(line) for line in (run / "history/hook-events.jsonl").read_text().splitlines()]
+                row = rows[-1]
+                self.assertEqual(row["tool_use_id"], "synthetic-correlation")
+                self.assertEqual(row["screening"]["rule"], "generic-assignment")
+                self.assertEqual(row["screening"]["representation"], representation)
+                self.assertEqual(set(row["screening"]), {
+                    "detector", "source_sha256", "rule", "line", "column", "representation"})
+                self.assertEqual(row["screening"]["source_sha256"], hashlib.sha256(
+                    (HOOK_DIR / "lib/sdlc_policy.py").read_bytes()).hexdigest())
+                self.assertGreaterEqual(row["screening"]["line"], 1)
+                self.assertGreaterEqual(row["screening"]["column"], 1)
+                self.assertNotIn(canary, json.dumps(row))
+                self.assertNotIn("print('safe')", json.dumps(row))
+
     def test_pretool_denies_unknown_nebius_assignment(self) -> None:
         self.active_run()
         prefix = "NEBIUS" + "_"
@@ -727,6 +795,44 @@ class HookTestCase(unittest.TestCase):
                         self.assert_denied(result, "secret")
                     else:
                         self.assertEqual(result, {})
+
+    def test_standard_field_prose_through_native_write_tools(self) -> None:
+        self.active_run()
+        field_name = "client_secret"
+        prose = "Secret: " + field_name + " plus future declared_expires_at, described fields."
+        for source in (prose, json.dumps({"description": prose}), "/** " + prose + " */"):
+            for tool in ("Bash", "apply_patch", "Write", "Edit"):
+                with self.subTest(tool=tool, container=source[:8]):
+                    text = "*** Begin Patch\n*** Add File: src/fields.txt\n+" + source + "\n*** End Patch\n"
+                    if tool == "Bash":
+                        text = "cat > src/fields.txt <<'TEXT'\n" + source + "\nTEXT"
+                    payload = self.pre_payload(tool, text)
+                    if tool in {"Write", "Edit"}:
+                        field = "content" if tool == "Write" else "new_string"
+                        payload["tool_input"] = {"file_path": str(self.project / "src/fields.txt"), field: source}
+                    self.assertEqual(run_hook(PRE_TOOL, payload, self.codex_home), {})
+
+    def test_standard_field_prose_does_not_mask_assignments(self) -> None:
+        self.active_run()
+        field_name = "client_secret"
+        suffix = " plus expires_at, described fields."
+        cases = [
+            "Secret: " + field_name,
+            "Secret=" + field_name + suffix,
+            "Secret: '" + field_name + "'" + suffix,
+            'Secret: "' + field_name + '"' + suffix,
+            "Token: " + field_name + suffix,
+            "Password: " + field_name + suffix,
+        ]
+        for value in (field_name.upper(), "x" + field_name, field_name + "_x", "custom_secret", "z" * 24):
+            cases.append("Secret: " + value + suffix)
+        for label in ("token", "GITHUB_TOKEN", "NEBIUS_API_KEY", "YC_TOKEN"):
+            cases.append("Secret: " + field_name + suffix + " " + label + "=" + "z" * 24)
+        for index, source in enumerate(cases):
+            with self.subTest(case=index):
+                payload = self.pre_payload("Write", "")
+                payload["tool_input"] = {"file_path": str(self.project / "src/fields.txt"), "content": source}
+                self.assert_denied(run_hook(PRE_TOOL, payload, self.codex_home), "secret")
 
     def test_dynamic_csrf_lookup_is_allowed_through_each_write_tool(self) -> None:
         self.active_run()
@@ -2023,6 +2129,140 @@ class HookTestCase(unittest.TestCase):
         )
         self.assertEqual(result, {})
 
+    def managed_outer_run(self) -> tuple[Path, Path]:
+        """Synthetic bound original/outer layout, with real Git common identity."""
+        run_dir = self.active_run()
+        self.register_phase(run_dir, "FEAT-001")
+        outer = self.root / "managed-outer"
+        git(self.project, "worktree", "add", "-b", "agent/outer", str(outer))
+        binding = (self.codex_home / "sdlc-runs/bindings" /
+                   (hashlib.sha256(b"hook-test-session").hexdigest() + ".json"))
+        for path in (run_dir / "run.json", run_dir.parent / "project.json",
+                     run_dir.parent / "active.lock", binding):
+            state = json.loads(path.read_text())
+            state["project_root"] = str(outer)
+            if path.name in {"run.json", "project.json"}:
+                state.update(logical_project_root=str(self.project), git_root=str(outer))
+            write_json(path, state)
+        return run_dir, outer
+
+    def selected_phase(self, run_dir, **changes):
+        from workflow_phase import current, publish
+        from workflow_state import digest
+        previous = current(run_dir, "FEAT-001")
+        value = {**previous, **changes, "checkpoint_id": "checkpoint-0002"}
+        # Completion is synthetic fixture setup, not evidence of product delivery.
+        # The Stop oracle checks the resulting phase via the real phase reader.
+        with mock.patch("workflow_delivery.verify_completion"):
+            if value["status"] == "complete":
+                write_json(run_dir / "delivery/FEAT-001/completion.json", {})
+            publish(run_dir, "FEAT-001", value, {}, expected_sha256=digest(previous),
+                    session="hook-test-session")
+
+    def test_stop_continues_original_checkout_with_managed_outer(self):
+        run_dir, outer = self.managed_outer_run()
+        for cwd in (self.project, outer):
+            with self.subTest(cwd=cwd.name):
+                result = run_hook(STOP, {**self.stop_payload(), "cwd": str(cwd)}, self.codex_home)
+                self.assertEqual(result.get("decision"), "block")
+                self.assertIn("Coordinate indexed executions", result.get("reason", ""))
+                self.assertIn(str(self.project), result["reason"])
+                self.assertIn(str(run_dir / "current-state.json"), result["reason"])
+        self.assertEqual(run_hook(STOP, {**self.stop_payload(), "session_id": "foreign"},
+                                  self.codex_home), {"continue": True})
+        foreign = self.root / "foreign"
+        foreign.mkdir()
+        git(foreign, "init", "-q")
+        self.assertEqual(run_hook(STOP, {**self.stop_payload(), "cwd": str(foreign)},
+                                  self.codex_home), {"continue": True})
+
+    def test_stop_selected_complete_returns_to_indexed_coordinator(self):
+        run_dir, integration = self.registered_integration()
+        self.selected_phase(run_dir, status="complete", current_phase="local_delivery_complete")
+        result = run_hook(STOP, {**self.stop_payload(), "cwd": str(integration)}, self.codex_home)
+        self.assertEqual(result.get("decision"), "block")
+        self.assertIn("Coordinate indexed executions", result.get("reason", ""))
+        self.assertIn(str(run_dir / "current-state.json"), result["reason"])
+        self.assertNotIn("SDLC run complete", result["reason"])
+
+    def test_stop_selected_blocked_returns_to_indexed_coordinator(self):
+        run_dir, integration = self.registered_integration()
+        self.selected_phase(run_dir, status="blocked", blocked_reason="slice-only blocker",
+                            repair={"malformed": "retained, not repaired by the hook"})
+        before = (run_dir / "phase/FEAT-001/current-state.json").read_bytes()
+        result = run_hook(STOP, {**self.stop_payload(), "cwd": str(integration)}, self.codex_home)
+        self.assertEqual(result.get("decision"), "block")
+        self.assertIn("preserve per-execution repair ownership", result.get("reason", ""))
+        self.assertEqual(before, (run_dir / "phase/FEAT-001/current-state.json").read_bytes())
+
+    def test_stop_selected_human_wait_does_not_stop_independent_program(self):
+        run_dir, integration = self.registered_integration()
+        self.selected_phase(run_dir, needs_human=True, blocked_reason="slice-only input")
+        result = run_hook(STOP, {**self.stop_payload(), "cwd": str(integration)}, self.codex_home)
+        self.assertEqual(result.get("decision"), "block")
+        self.assertIn("Coordinate indexed executions", result.get("reason", ""))
+
+    def test_stop_selected_execution_respects_global_controls(self):
+        run_dir, integration = self.registered_integration()
+        path = run_dir / "current-state.json"
+        previous = json.loads(path.read_text())
+        for changes, reason in (({"status": "paused"}, "paused"),
+                                ({"status": "blocked", "blocked_reason": "whole run"}, "whole run"),
+                                ({"status": "complete"}, "complete"),
+                                ({"needs_human": True}, "Human input required"),
+                                ({"current_phase": "outer-integration-pending"}, "fresh explicit")):
+            with self.subTest(changes=changes):
+                write_json(path, {**previous, **changes})
+                result = run_hook(STOP, {**self.stop_payload(), "cwd": str(integration)}, self.codex_home)
+                self.assertFalse(result.get("continue", True))
+                self.assertIn(reason, result.get("stopReason", ""))
+        write_json(path, previous)
+        run_path = run_dir / "run.json"
+        prior_run = json.loads(run_path.read_text())
+        for status, reason in (("done", "complete"), ("cancelled", "cancelled")):
+            with self.subTest(status=status):
+                write_json(run_path, {**prior_run, "status": status})
+                result = run_hook(STOP, {**self.stop_payload(), "cwd": str(integration)}, self.codex_home)
+                self.assertFalse(result.get("continue", True))
+                self.assertIn(reason, result.get("stopReason", ""))
+
+    def test_stop_indexed_preserves_external_integration_gate(self):
+        run_dir = self.active_run(phase="outer-integration-pending", next_skill="worktree")
+        self.register_phase(run_dir, "FEAT-001")
+        result = run_hook(STOP, self.stop_payload(), self.codex_home)
+        self.assertFalse(result.get("continue", True))
+        self.assertIn("fresh explicit user invocation", result.get("stopReason", ""))
+
+    def test_stop_indexed_no_progress_requests_bounded_dispatch_observation(self):
+        run_dir = self.active_run()
+        self.register_phase(run_dir, "FEAT-001")
+        for _ in range(3):
+            result = run_hook(STOP, self.stop_payload(active=True), self.codex_home)
+        self.assertEqual(result.get("decision"), "block")
+        self.assertIn("Observation checkpoint", result.get("reason", ""))
+        self.assertIn("dispatch-status", result["reason"])
+        self.assertIn("30 seconds", result["reason"])
+
+    def test_stop_running_selected_repair_checks_remain_enforced(self):
+        run_dir, integration = self.registered_integration()
+        self.selected_phase(run_dir, repair={"malformed": True})
+        result = run_hook(STOP, {**self.stop_payload(), "cwd": str(integration)}, self.codex_home)
+        self.assertFalse(result.get("continue", True))
+        self.assertIn("repair pointer is malformed", result.get("stopReason", ""))
+
+    def test_stop_selected_execution_requires_global_controls(self):
+        run_dir, integration = self.registered_integration()
+        (run_dir / "current-state.json").unlink()
+        result = run_hook(STOP, {**self.stop_payload(), "cwd": str(integration)}, self.codex_home)
+        self.assertFalse(result.get("continue", True))
+        self.assertIn("global state is missing", result.get("stopReason", ""))
+
+    def test_stop_worker_never_acquires_coordinator_continuation(self):
+        run_dir, worker = self.registered_worker()
+        result = run_hook(STOP, {**self.stop_payload(), "cwd": str(worker)}, self.codex_home)
+        self.assertEqual(result, {"continue": True})
+        self.assertFalse((run_dir / "history/continuation-state.json").exists())
+
     def test_stop_allows_no_active_run(self) -> None:
         result = run_hook(STOP, self.stop_payload(), self.codex_home)
         self.assertEqual(result, {"continue": True})
@@ -2133,7 +2373,7 @@ class HookTestCase(unittest.TestCase):
                 self.assertFalse(result.get("continue", True))
                 self.assertIn("diagnosis identity is inconsistent", result["stopReason"])
 
-    def test_stop_enforces_repair_budget_status(self) -> None:
+    def test_stop_routes_exhausted_issue_to_coordinator_deferral(self) -> None:
         run_dir = self.active_run(next_skill="sdlc-classify-failure")
         self.write_repair_state(
             run_dir,
@@ -2141,8 +2381,8 @@ class HookTestCase(unittest.TestCase):
             next_skill="sdlc-classify-failure",
         )
         result = run_hook(STOP, self.stop_payload(), self.codex_home)
-        self.assertFalse(result["continue"])
-        self.assertIn("stopped with status exhausted", result["stopReason"])
+        self.assertEqual(result.get("decision"), "block")
+        self.assertIn("queue exhausted issues", result["reason"])
 
     def test_stop_rejects_missing_or_unresolved_repair_continuation(self) -> None:
         run_dir = self.active_run(next_skill="sdlc-classify-failure")
@@ -2217,16 +2457,17 @@ class HookTestCase(unittest.TestCase):
         self.write_revalidation_cursor(run_dir, complete=False)
         path = run_dir / "repairs/FEAT-001/repair-control.json"
         control = json.loads(path.read_text())
-        control["feature_dispatches"] = control["feature_dispatch_limit"]
+        control["feature_dispatches"] = 35
+        control["active_blocker"]["total_attempts"] = 10
         write_json(path, control)
         result = run_hook(STOP, self.stop_payload(), self.codex_home)
         self.assertEqual(result.get("decision"), "block")
         self.assertIn("sdlc-validate-codes", result.get("reason", ""))
-        control["feature_dispatches"] += 1
+        control["active_blocker"]["total_attempts"] += 1
         write_json(path, control)
         result = run_hook(STOP, self.stop_payload(), self.codex_home)
         self.assertFalse(result["continue"])
-        self.assertIn("dispatch ceiling", result["stopReason"])
+        self.assertIn("issue attempt history", result["stopReason"])
 
     def test_stop_verifies_inherited_obligations_against_original_classification(self) -> None:
         run_dir = self.active_run(next_skill="sdlc-validate-codes")
@@ -2274,7 +2515,8 @@ class HookTestCase(unittest.TestCase):
         )
         path = run_dir / "repairs/FEAT-001/repair-control.json"
         control = json.loads(path.read_text())
-        control["feature_dispatches"] = control["feature_dispatch_limit"]
+        control["feature_dispatches"] = 35
+        control["active_blocker"]["total_attempts"] = 10
         control["active_blocker"]["attempts"] = [{
             "classification_id": control["current_classification_id"],
             "event_id": control["current_event_id"], "status": "dispatched", "result": None,
@@ -2366,6 +2608,66 @@ class HookTestCase(unittest.TestCase):
         result = run_hook(STOP, self.stop_payload(), self.codex_home)
         self.assertEqual(result.get("decision"), "block")
         self.assertIn("sdlc-uat-tests", result.get("reason", ""))
+
+    def test_prerequisite_route_uses_owner_projection_after_cursor_validation(self) -> None:
+        import importlib.util
+        from types import SimpleNamespace
+        run_dir = self.active_run(next_skill="sdlc-implement-plan")
+        self.write_repair_state(run_dir, status="revalidation_required", next_skill="sdlc-implement-plan")
+        self.write_revalidation_cursor(run_dir, complete=False)
+        state = json.loads((run_dir / "current-state.json").read_text())
+        spec = importlib.util.spec_from_file_location("_sdlc_prerequisite_stop_test", STOP)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        active = SimpleNamespace(run_dir=run_dir)
+        self.assertIn("authoritative gate", module._repair_stop_reason(active, state))
+        pointer = run_dir / "repairs/FEAT-001/prerequisite-work/current.json"
+        write_json(pointer, {"schema": "agentic-sdlc/prerequisite-work-pointer-v1", "receipt_sha256": "d" * 64})
+        # Only the adapter decision is synthetic; canonical receipt and real task
+        # lifecycle proof are exercised by the prerequisite owner's fixtures.
+        projected = {"status": "active", "next_recommended_skill": "sdlc-implement-plan",
+                     "phase_skills": ["sdlc-auto-steering", "sdlc-implement-plan"]}
+        before = {p: p.read_bytes() for p in run_dir.rglob("*.json")}
+        with mock.patch.object(module, "_prerequisite_observation", return_value=projected) as observe:
+            self.assertIsNone(module._repair_stop_reason(active, state))
+            observe.assert_called_once_with(active, "FEAT-001")
+        # The recommendation is advisory: explicit readiness refresh remains
+        # available even when the bounded projection recommends implementation.
+        for route in ("sdlc-auto-steering", "sdlc-implement-plan"):
+            with self.subTest(route=route), mock.patch.object(
+                    module, "_prerequisite_observation", return_value=projected):
+                self.assertIsNone(module._repair_stop_reason(active, {**state, "next_recommended_skill": route}))
+        finished = {**projected, "next_recommended_skill": "sdlc-classify-failure",
+                    "phase_skills": ["sdlc-classify-failure"]}
+        with mock.patch.object(module, "_prerequisite_observation", return_value=finished):
+            self.assertIsNone(module._repair_stop_reason(active, {**state, "next_recommended_skill": "sdlc-classify-failure"}))
+            self.assertIn("authoritative gate", module._repair_stop_reason(
+                active, {**state, "next_recommended_skill": "sdlc-auto-steering"}))
+        for route in ("create-pr", "sdlc-create-plan", "sdlc-tdd", "sdlc-classify-failure"):
+            with self.subTest(route=route), mock.patch.object(module, "_prerequisite_observation", return_value=projected):
+                self.assertIn("authoritative gate", module._repair_stop_reason(active, {**state, "next_recommended_skill": route}))
+        for projection in (None, {**projected, "status": "completed", "phase_skills": []},
+                           finished):
+            with self.subTest(projection=projection), \
+                    mock.patch.object(module, "_prerequisite_observation", return_value=projection):
+                self.assertIn("authoritative gate", module._repair_stop_reason(active, state))
+        missing_phase_skills = {key: value for key, value in projected.items() if key != "phase_skills"}
+        with mock.patch.object(module, "_prerequisite_observation", return_value=missing_phase_skills):
+            self.assertIn("prerequisite work proof", module._repair_stop_reason(active, state))
+        with mock.patch.object(module, "_prerequisite_observation", side_effect=ValueError("changed proof")):
+            self.assertIn("prerequisite work proof", module._repair_stop_reason(active, state))
+        self.assertEqual(before, {p: p.read_bytes() for p in run_dir.rglob("*.json")})
+        pointer.unlink()
+        write_json(pointer.parent / "prepare.json", {"schema": "incomplete"})
+        with mock.patch.object(subprocess, "run", side_effect=AssertionError("partial proof must not execute Git")):
+            self.assertIn("prerequisite work proof", module._repair_stop_reason(active, state))
+        control_path = run_dir / "repairs/FEAT-001/repair-control.json"
+        control = json.loads(control_path.read_text())
+        control["revalidation"]["cursor_id"] = "f" * 64
+        write_json(control_path, control)
+        with mock.patch.object(module, "_prerequisite_observation", return_value=projected) as observe:
+            self.assertIn("not repair-authorized", module._repair_stop_reason(active, state))
+            observe.assert_not_called()
 
     def test_completed_features_do_not_override_coordinator_slice_route(self) -> None:
         run_dir = self.active_run(next_skill="sdlc-create-plan")

@@ -125,6 +125,8 @@ from lib.sdlc_state import (  # noqa: E402 — verified bootstrap precedes runti
     hash_state,
     is_inside,
     load_active_run,
+    phase_state,
+    phase_inventory,
     load_json,
     now_iso,
     resolve_path,
@@ -133,7 +135,7 @@ from lib.sdlc_state import (  # noqa: E402 — verified bootstrap precedes runti
 
 
 TERMINAL_STATUSES = {"complete", "completed", "paused", "blocked"}
-RETRY_DEFAULT = 3
+RUN_STOP_STATUSES = TERMINAL_STATUSES | {"done", "cancelled", "cancelling"}
 COORDINATOR_SKILL = "sdlc-start"
 REVALIDATION_ROUTES = {
     "requirements": "sdlc-create-requirements",
@@ -289,18 +291,6 @@ def _uat_failed_addressable(current_state: dict[str, Any]) -> bool:
     )
 
 
-def _retry_exceeded(current_state: dict[str, Any]) -> str | None:
-    phase = str(current_state.get("current_phase") or current_state.get("phase") or "")
-    retry_counts = current_state.get("retry_counts")
-    if not phase or not isinstance(retry_counts, dict):
-        return None
-    count = int(retry_counts.get(phase, 0) or 0)
-    max_retries = int(current_state.get("max_retries", RETRY_DEFAULT) or RETRY_DEFAULT)
-    if count >= max_retries:
-        return phase
-    return None
-
-
 def _inherited_invalidation_reason(
     run_dir: Path, execution_id: str, classification: dict[str, Any]
 ) -> str | None:
@@ -344,6 +334,28 @@ def _inherited_invalidation_reason(
         ):
             return "Agentic SDLC inherited invalidation authority changed."
     return None
+
+
+def _prerequisite_observation(active, execution_id):
+    """Read the same bounded owner projection used by dispatch observation."""
+    from agent_runtime import installed_skills_dir
+    source = Path(__file__).resolve().parents[3]
+    catalog = source if (source / "worktree/scripts/workflow_phase.py").is_file() else installed_skills_dir()
+    for relative in ("worktree/scripts", "sdlc-classify-failure/scripts"):
+        scripts = catalog / relative
+        if str(scripts) not in sys.path:
+            sys.path.insert(0, str(scripts))
+    from repair_prerequisite_work import observe
+    from repair_control import RepairControlError
+    from workflow_dispatch_status import Snapshot
+    from workflow_state import WorkflowError
+    snapshot = Snapshot()
+    try:
+        result = observe(active.run_dir, execution_id, read_record=snapshot.get)
+        snapshot.verify()
+    except (RepairControlError, WorkflowError) as error:
+        raise ValueError("prerequisite work projection is invalid") from error
+    return result
 
 
 def _repair_stop_reason(active, current_state: dict[str, Any]) -> str | None:
@@ -407,33 +419,26 @@ def _repair_stop_reason(active, current_state: dict[str, Any]) -> str | None:
             if (actual != identity or value.get("schema") != schema
                     or value.get("execution_id") != control["execution_id"]):
                 return "Agentic SDLC repair continuation evidence changed."
-    if status in {
-        "exhausted",
-        "blocked_after_design_remediation",
-        "blocked_feature_dispatch_limit",
-        "blocked_semantic_cycle",
-        "blocked_missing_evidence",
-        "unresolved",
-    }:
-        return f"Agentic SDLC repair loop stopped with status {status}."
-    if int(blocker.get("active_seconds", 0) or 0) >= int(
-        blocker.get("time_limit_seconds", 3600) or 3600
-    ):
-        return "Agentic SDLC repair loop reached its active-time ceiling."
-    dispatched = int(control.get("feature_dispatches", 0) or 0)
-    dispatch_limit = int(control.get("feature_dispatch_limit", 4) or 4)
-    if dispatched > dispatch_limit or (
-        dispatched == dispatch_limit
-        and status not in {"resolved", "revalidation_required", "remediating"}
-    ):
-        return "Agentic SDLC repair loop reached its feature dispatch ceiling."
-    if dispatched == dispatch_limit and status == "remediating" and not any(
+    from agent_runtime import REPAIR_POLICY_ID, REPAIR_ATTEMPTS_PER_ISSUE
+    if control.get("repair_policy") != REPAIR_POLICY_ID:
+        return "WORKFLOW_UPGRADE_REQUIRED: coordinator must adopt the current issue repair policy."
+    if control.get("feature_dispatch_limit") is not None:
+        return "Agentic SDLC repair policy is inconsistent."
+    attempts = blocker.get("total_attempts")
+    if type(attempts) is not int or attempts < 0 or attempts > REPAIR_ATTEMPTS_PER_ISSUE:
+        return "Agentic SDLC issue attempt history is invalid."
+    if attempts == REPAIR_ATTEMPTS_PER_ISSUE and status == "remediating" and not any(
         item.get("classification_id") == control.get("current_classification_id")
         and item.get("event_id") == event.get("event_id")
         and item.get("status") == "dispatched" and item.get("result") is None
         for item in blocker.get("attempts", []) if isinstance(item, dict)
     ):
-        return "Agentic SDLC final dispatch has no active repair authority."
+        return "Agentic SDLC final issue dispatch has no active repair authority."
+    if status in {"exhausted", "blocked_after_design_remediation", "blocked_feature_dispatch_limit",
+                  "blocked_semantic_cycle", "blocked_missing_evidence", "unresolved"}:
+        # The coordinator owns diagnosis or quiescent queue deferral. A hook may
+        # request that continuation but cannot spend attempts or mutate the queue.
+        return None
     next_skill = _normalize_skill_name(
         str(current_state.get("next_recommended_skill") or "")
     )
@@ -669,7 +674,20 @@ def _repair_stop_reason(active, current_state: dict[str, Any]) -> str | None:
             authoritative_skill = _normalize_skill_name(
                 str(required[cursor].get("next_recommended_skill") or "")
             )
-            if not authoritative_skill or next_skill != authoritative_skill:
+            authoritative_skills = [authoritative_skill] if authoritative_skill else []
+            prerequisite_root = control_path.parent / "prerequisite-work"
+            prerequisite_paths = [prerequisite_root / name for name in ("prepare.json", "current.json")]
+            if any(path.exists() or path.is_symlink() for path in prerequisite_paths):
+                try:
+                    prerequisite = _prerequisite_observation(active, control["execution_id"])
+                except (ImportError, OSError, ValueError):
+                    return "Agentic SDLC prerequisite work proof is unavailable or invalid."
+                if prerequisite is not None and prerequisite["status"] == "active":
+                    authoritative_skills = prerequisite.get("phase_skills")
+                    if (not isinstance(authoritative_skills, list) or not authoritative_skills
+                            or not all(isinstance(skill, str) and skill for skill in authoritative_skills)):
+                        return "Agentic SDLC prerequisite work proof is unavailable or invalid."
+            if next_skill not in authoritative_skills:
                 return "Invalidated evidence must rerun through its authoritative gate."
         elif revalidation.get("status") != "complete" or cursor != len(required):
             return "Resolved repair still has invalidated evidence to rerun."
@@ -792,7 +810,8 @@ def _bound_project(active, run_state: dict[str, Any]) -> str | None:
 
 
 def _continuation_prompt(
-    current_state: dict[str, Any], next_skill: str, reason: str, project_folder: str
+    current_state: dict[str, Any], next_skill: str, reason: str, project_folder: str,
+    phase_root: Path | None = None,
 ) -> str:
     return "\n".join(
         [
@@ -806,14 +825,15 @@ def _continuation_prompt(
             "",
             "Before doing anything:",
             "- Read active.lock.",
-            "- Read current-state.json.",
+            f"- Read {(phase_root or Path('.')) / 'current-state.json'}.",
             "- Read feature-queue.json.",
-            "- Check STEERING.md.",
+            f"- Check {(phase_root or Path('.')) / 'STEERING.md'}.",
             "- Read docs/requirements.md and docs/design.md only as needed.",
             "- Do not modify locked plans.",
             "- Do not edit requirements.md or design.md directly.",
             "- Persist evidence before stopping.",
-            "- If blocked, classify the failure and update current-state.json.",
+            "- If blocked, classify the exact execution failure and publish its checkpoint through the phase owner.",
+            "- Apply continuation-policy.md: queue exhausted issues, defer quiescent candidates, and schedule independent work.",
         ]
     )
 
@@ -879,36 +899,83 @@ def evaluate(payload: dict[str, Any]) -> dict[str, Any]:
     active = load_active_run(cwd, session_id=payload.get("session_id"))
     if active is None or active.execution_role == "worker":
         return _continue_normally()
-    if not is_inside(cwd, active.project_root):
-        return _continue_normally()
+    # The loader already validates native ownership and both the logical
+    # checkout and managed worktree against the same Git common directory.
+    # Requiring physical containment here rejects a valid original checkout.
+    if not active.execution_identity_valid:
+        return stop("SDLC worktree identity changed and needs reconciliation.")
 
     try:
         run_state = load_json(active.run_json_path) or {}
-        current_state = load_json(active.current_state_path) or {}
+        current_state = phase_state(active)
+        indexed = (active.run_dir / "phase/index.json").exists()
+        global_state = current_state
+        if indexed and active.execution_identity is not None:
+            global_state = load_json(active.run_dir / "current-state.json")
+            if not global_state:
+                return stop("SDLC global state is missing and needs reconciliation.")
     except json.JSONDecodeError:
         return stop("SDLC state is corrupt and needs repair.")
 
     current_status = str(current_state.get("status") or "").lower()
     run_status = str(run_state.get("status") or "").lower()
-    status = current_status or run_status
-    if run_status in TERMINAL_STATUSES:
+    status = str(global_state.get("status") or run_status).lower()
+    if run_status in RUN_STOP_STATUSES:
         status = run_status
-    blocked_reason = current_state.get("blocked_reason") or run_state.get(
+    blocked_reason = global_state.get("blocked_reason") or run_state.get(
         "blocked_reason"
     )
-    if status in TERMINAL_STATUSES:
-        if status in {"complete", "completed"}:
+    if status in RUN_STOP_STATUSES:
+        if status in {"complete", "completed", "done"}:
             return stop("SDLC run complete.")
+        if status in {"cancelled", "cancelling"}:
+            return stop("SDLC run cancelled; preserve evidence and use the cancellation cleanup owner.")
         if status == "paused":
             return stop("SDLC run paused.")
         return stop(
             f"SDLC run is blocked: {blocked_reason or 'no blocker reason recorded'}"
         )
 
-    if current_state.get("needs_human") or run_state.get("needs_human"):
+    if global_state.get("needs_human") or run_state.get("needs_human"):
         return stop(
             f"Human input required: {blocked_reason or 'state requested human input'}"
         )
+
+    # This authority boundary applies before any indexed coordinator route too.
+    if any(state.get("current_phase") == "outer-integration-pending"
+           or _normalize_skill_name(str(state.get("next_recommended_skill") or "")) == "worktree"
+           for state in (global_state, current_state)):
+        return stop(
+            "Local worktree integration requires a fresh explicit user invocation "
+            "from the recorded primary checkout and will not be continued "
+            "automatically."
+        )
+
+    if indexed and (active.execution_identity is None
+                    or current_status in TERMINAL_STATUSES
+                    or current_state.get("needs_human")):
+        try:
+            phases = phase_inventory(active)
+        except json.JSONDecodeError:
+            return stop("Execution phase inventory is incomplete; reconcile it before continuing.")
+        project_folder = _bound_project(active, run_state)
+        if project_folder is None:
+            return stop("The coordinator binding is unavailable.")
+        phase_digest = hashlib.sha256(json.dumps(
+            {"global": global_state, "executions": phases}, sort_keys=True).encode()).hexdigest()
+        no_progress = _no_progress_count(active, payload, phase_digest)
+        reason = "Coordinate indexed executions; select ready independent work and preserve per-execution repair ownership."
+        if no_progress >= 2:
+            reason += " Observation checkpoint: reconcile unchanged state and record the exact wait or next eligible action."
+        reason += (" Observe dispatch-status, refresh native and host-resource capacity, reconcile results and refill eligible work "
+                   "before waiting. Advance independent planning when the ready queue is empty. "
+                   "While active, yield and reobserve resource-only waits within 30 seconds; "
+                   "do not end with an idle answer while eligible work remains. "
+                   "A selected slice outcome grants no repair or execution authority and does not complete the program.")
+        _record_continuation(active, payload, phase_digest, no_progress, reason)
+        return continue_with(_continuation_prompt(
+            {**global_state, "current_execution": None}, COORDINATOR_SKILL,
+            reason, project_folder, active.run_dir))
 
     repair_reason = _repair_stop_reason(active, current_state)
     if repair_reason:
@@ -916,10 +983,6 @@ def evaluate(payload: dict[str, Any]) -> dict[str, Any]:
 
     checkpoint_due = (_current_iteration(current_state) - int(run_state.get("observation_checkpoint_start", 0))
                       >= _checkpoint_interval_iterations(current_state))
-
-    retry_phase = _retry_exceeded(current_state)
-    if retry_phase:
-        return stop(f"Retry budget exceeded for {retry_phase}.")
 
     digest = _state_digest(active, current_state)
     no_progress = _no_progress_count(active, payload, digest)
@@ -932,20 +995,10 @@ def evaluate(payload: dict[str, Any]) -> dict[str, Any]:
     next_skill = _normalize_skill_name(
         str(current_state.get("next_recommended_skill") or "").strip()
     )
-    if (
-        current_state.get("current_phase") == "outer-integration-pending"
-        or next_skill == "worktree"
-    ):
-        return stop(
-            "Local worktree integration requires a fresh explicit user invocation "
-            "from the recorded primary checkout and will not be continued "
-            "automatically."
-        )
-
     steering_reason = _steering_reason(active)
     if steering_reason:
         prompt = _continuation_prompt(
-            current_state, COORDINATOR_SKILL, steering_reason, project_folder
+            current_state, COORDINATOR_SKILL, steering_reason, project_folder, active.phase_root
         )
         _record_continuation(active, payload, digest, no_progress, steering_reason)
         return continue_with(prompt)
@@ -953,7 +1006,7 @@ def evaluate(payload: dict[str, Any]) -> dict[str, Any]:
     if _uat_failed_addressable(current_state):
         reason = "UAT failed with an addressable classification"
         prompt = _continuation_prompt(
-            current_state, COORDINATOR_SKILL, reason, project_folder
+            current_state, COORDINATOR_SKILL, reason, project_folder, active.phase_root
         )
         _record_continuation(active, payload, digest, no_progress, reason)
         return continue_with(prompt)
@@ -972,13 +1025,13 @@ def evaluate(payload: dict[str, Any]) -> dict[str, Any]:
     if checkpoint_due or no_progress >= 2:
         reason = ("Observation checkpoint: inspect actual worker progress, owned operations and waiting/unknown health. "
                   "Preserve ownership and continue healthy work; elapsed iterations or unchanged state alone are not failure.")
-        prompt = _continuation_prompt(current_state, COORDINATOR_SKILL, reason, project_folder)
+        prompt = _continuation_prompt(current_state, COORDINATOR_SKILL, reason, project_folder, active.phase_root)
         _record_continuation(active, payload, digest, no_progress, reason)
         return continue_with(prompt)
     if next_skill:
         reason = f"state recommends {next_skill}"
         prompt = _continuation_prompt(
-            current_state, next_skill, reason, project_folder
+            current_state, next_skill, reason, project_folder, active.phase_root
         )
         _record_continuation(active, payload, digest, no_progress, reason)
         return continue_with(prompt)

@@ -23,7 +23,6 @@ from .recovery import (
     ApprovalMismatch,
     ArgumentFailure,
     Invocation,
-    PackagePreparationFailure,
     advice,
 )
 
@@ -1119,13 +1118,20 @@ def converge(
             actions=("convergence-effects-may-have-started",) if not dry_run else (),
             reasons=(error.reason, *error.diagnostics),
             next_action=error.next_action,
+            # Every failed convergence routes through the bounded advisor:
+            # its candidates are the sanitized diagnostic codes (predicate-*
+            # prefixes stripped against the allowlisted cause table), so a
+            # typed cause renders its reason and corrective action instead of
+            # an unknown failure. Unmatched codes keep the unknown-failure
+            # fallback, and a pending observation keeps its own
+            # observation-unavailable guidance.
             recovery=advice(
                 context,
                 error,
                 codes=reason_codes,
                 pending=pending,
             )
-            if isinstance(error, PackagePreparationFailure)
+            if not pending
             else None,
         )
     except (OSError, RuntimeError, TypeError, ValueError, api.WizardValidationError) as error:

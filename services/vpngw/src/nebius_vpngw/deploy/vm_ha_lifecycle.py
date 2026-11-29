@@ -208,8 +208,12 @@ def vm_ha_missing_standby_owner_binding_key(kind: str, sequence: int) -> str:
 def vm_ha_missing_standby_owner_sequences(bindings: Mapping[str, str]) -> tuple[int, ...]:
     """Return complete append-only serving-owner audit sequences."""
 
+    return _owner_sequences(bindings, "standby-replacement")
+
+
+def _owner_sequences(bindings: Mapping[str, str], prefix: str) -> tuple[int, ...]:
     sequences: set[int] = set()
-    pattern = re.compile(r"standby-replacement-([1-9][0-9]*)-owner-(instance|compute|nic)")
+    pattern = re.compile(rf"{prefix}-([1-9][0-9]*)-owner-(instance|compute|nic)")
     kinds: dict[int, set[str]] = {}
     for key in bindings:
         matched = pattern.fullmatch(key)
@@ -219,6 +223,20 @@ def vm_ha_missing_standby_owner_sequences(bindings: Mapping[str, str]) -> tuple[
         if observed_kinds == {"instance", "compute", "nic"}:
             sequences.add(sequence)
     return tuple(sorted(sequences))
+
+
+def vm_ha_rolling_owner_binding_key(kind: str, sequence: int) -> str:
+    """Return one append-only binding for the rolling-transfer serving owner."""
+
+    if sequence < 1 or kind not in {"instance", "compute", "nic"}:
+        raise ValueError("VM-HA rolling owner binding identity is invalid")
+    return f"rolling-{sequence}-owner-{kind}"
+
+
+def vm_ha_rolling_owner_sequences(bindings: Mapping[str, str]) -> tuple[int, ...]:
+    """Return complete append-only rolling serving-owner sequences."""
+
+    return _owner_sequences(bindings, "rolling")
 
 
 def vm_ha_missing_standby_disk_name(
@@ -386,6 +404,11 @@ def vm_ha_effective_resource_bindings(
                 "prehost-superseded-",
                 "staged-replacement-",
                 "runtime-created-package-manifests:",
+                "runtime-release-record:",
+                # Rolling-upgrade authority, tail marker and append-only owner
+                # sequences are transaction state, not cloud resource identities;
+                # the latest rolling owner is overlaid below.
+                "rolling-",
                 "enforced-route-lock:",
                 # Activation validates retained repair receipts; they are not
                 # cloud resource identities and remain in the full record.
@@ -408,6 +431,8 @@ def vm_ha_effective_resource_bindings(
             "ordinary-route-source",
             "corrective-release-authority",
             "corrective-release-reserved",
+            # The adoption record is approval provenance, not a cloud identity.
+            "route-scope-adoption",
             "apply-lock-cycle",
             "enforced-route-plan",
             "enforced-route-cutover",
@@ -444,6 +469,18 @@ def vm_ha_effective_resource_bindings(
         ]
         effective["shared-allocation-owner-nic"] = bindings[
             vm_ha_missing_standby_owner_binding_key("nic", latest)
+        ]
+    rolling_sequences = vm_ha_rolling_owner_sequences(bindings)
+    if rolling_sequences:
+        # Rolling transfers and standby replacements cannot share one
+        # transaction; within a rolling operation the rolling sequence is the
+        # live serving owner.
+        latest = rolling_sequences[-1]
+        effective["shared-allocation-owner-compute"] = bindings[
+            vm_ha_rolling_owner_binding_key("compute", latest)
+        ]
+        effective["shared-allocation-owner-nic"] = bindings[
+            vm_ha_rolling_owner_binding_key("nic", latest)
         ]
     return effective
 
@@ -701,6 +738,8 @@ def vm_ha_activation_effect_is_host_only(effect: str | None) -> bool:
     return effect in {
         "prepare-heartbeat-upgrade",
         "prepare-heartbeat-initial",
+        "prepare-rolling-upgrade",
+        "rolling-final-verify",
         "select-created-package-manifests",
         "verify-active-forwarding-and-routes",
         "verify-passive-unlocked-non-forwarding",
@@ -715,6 +754,10 @@ def vm_ha_activation_effect_is_host_only(effect: str | None) -> bool:
             "reconcile-replacement-policy-",
             "activate-",
             "release-standby-replacement-inhibition-",
+            # Rolling single-member legs are host-confined; the transfer and
+            # restoration effects are cloud transitions and stay excluded.
+            "rolling-standby-",
+            "rolling-owner-",
         )
     )
 
@@ -2374,6 +2417,12 @@ def _validate_successor(
 
     if validate_prepared_replacement(previous, successor):
         return
+    from .rolling_upgrade import validate_rolling_roles_refresh, validate_rolling_supersession
+
+    if validate_rolling_supersession(previous, successor):
+        return
+    if validate_rolling_roles_refresh(previous, successor):
+        return
     if (
         previous.transaction is not None
         and successor.transaction.operation_id != previous.transaction.operation_id
@@ -2441,7 +2490,10 @@ def _validate_successor(
         if previous.status is VMHALifecycleStatus.ACTIVE and not previous.has_same_identity(
             successor
         ):
-            raise ValueError("VM-HA lifecycle active identity changed between transactions")
+            from .vm_ha_prehost import validate_route_scope_adoption_successor
+
+            if not validate_route_scope_adoption_successor(previous, successor):
+                raise ValueError("VM-HA lifecycle active identity changed between transactions")
         return
     if successor.transaction.revision != previous.transaction.revision + 1:
         raise ValueError("VM-HA lifecycle revision is not monotonic")
@@ -2474,6 +2526,9 @@ def _validate_successor(
         from .vm_ha_host_recovery import validate_recovery_host_effects
 
         validate_recovery_host_effects(previous, successor)
+    from .rolling_upgrade import validate_rolling_effects
+
+    validate_rolling_effects(previous, successor)
     if any(successor_bindings.get(key) != value for key, value in previous_bindings.items()):
         raise ValueError("VM-HA lifecycle resource identity cannot be rebound")
     if not set(previous.transaction.completed_effects).issubset(

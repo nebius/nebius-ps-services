@@ -54,6 +54,9 @@ and secret disclosure remain outside ordinary task authority.
   tools. Effective project, CLI and managed overrides need runtime verification.
 - Structural checks reject malformed role frontmatter and require task-state
   and selected Implement storage roots to be actual private directories.
+  Managed instructions inside fenced examples do not count as active policy.
+- Native instruction guidance covers Claude's conditional `AGENTS.md` loading
+  from version 2.1.277 without importing Codex override precedence.
 - Full hook setup reuses the existing complete package and installer, or the
   enabled native plugin. This skill adds no duplicate hook bundle.
   Its data-only checker matches the host adapter's omission of Codex-only

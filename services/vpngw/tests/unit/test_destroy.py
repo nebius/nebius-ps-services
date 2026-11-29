@@ -37,6 +37,13 @@ from nebius_vpngw.deploy.vm_ha_lifecycle import (
 )
 
 
+@pytest.fixture(autouse=True)
+def _isolated_home(tmp_path_factory, monkeypatch):
+    # destroy.finish() retires route journals under Path.home(); unit tests
+    # must never create lock files in the real user state directory.
+    monkeypatch.setenv("HOME", str(tmp_path_factory.mktemp("home")))
+
+
 @pytest.fixture
 def pending_destroy_command(tmp_path, monkeypatch):
     from nebius_vpngw.deploy.apply_command import CommandJournal
@@ -136,6 +143,7 @@ def test_destroy_retires_old_pending_command_without_claiming_completion(pending
         "compute",
         "disk",
         "members",
+        "effective",
     ],
 )
 def test_destroy_retires_created_command_only_with_exact_creation_receipt(
@@ -216,7 +224,11 @@ def test_destroy_retires_created_command_only_with_exact_creation_receipt(
         bindings["runtime-command-approval"] = json.dumps(
             {"schema": SCHEMA, "approval": "1" * 64, "scope": intent["runtime_scope"]}
         )
-    if changed != "missing":
+    elif changed == "effective":
+        # Receipt-less retirement widens to the union on a bound-vs-member
+        # identity conflict: both candidates join the absence proof.
+        bindings["compute:gateway-0"] = "foreign"
+    if changed not in {"missing", "effective"}:
         bindings[PREFIX + "operation-before"] = json.dumps(receipt)
     lifecycle = replace(
         lifecycle,
@@ -228,11 +240,20 @@ def test_destroy_retires_created_command_only_with_exact_creation_receipt(
     store.path.unlink()  # Replace the fixture's initial state before exercising the workflow.
     store.write_verified(lifecycle, predecessor_sha256=None)
     before = command.path.read_bytes()
-    if changed:
+    if changed and changed not in {"missing", "effective"}:
         with pytest.raises(DestroyFailure, match="admission could not be retired"):
             execute_destroy(**args)
         assert command.path.read_bytes() == before
+    elif changed == "effective":
+        # A bound-vs-member conflict (interrupted replacement overlay) widens
+        # the absence proof to the union of both candidate identities.
+        execute_destroy(**args)
+        assert command.pending() is None
+        assert set(backend.old_observations) == {"compute-0", "compute-1", "foreign"}
+        assert len(backend.old_observations) == 6
     else:
+        # A receipt that never published retires through the terminal members'
+        # bound Compute identities when the admission identity stays bound.
         execute_destroy(**args)
         assert command.pending() is None
         assert backend.old_observations == ["compute-0", "compute-1"] * 2
@@ -2893,3 +2914,178 @@ def test_destroyed_vm_ha_lifecycle_rejects_stale_resource_binding(
 
     with pytest.raises(ValueError, match="cannot start an inexact reprovision"):
         store.write_verified(reprovision, predecessor_sha256=destroyed.record_sha256)
+
+
+def test_destroy_finish_survives_unreadable_route_journals(tmp_path, monkeypatch, capsys):
+    # A journal an older release left unreadable must not leave a verified
+    # destruction permanently unfinishable; the next apply's own snapshot
+    # validation still fails closed on the same file.
+    monkeypatch.setenv("HOME", str(tmp_path))
+    plan = _plan(topology="vm-ha")
+    previous = _lifecycle(VMHALifecycleStatus.ACTIVE, plan)
+    destruction = VMHALifecycleState.start_destruction(
+        previous,
+        operation_id="operation-destroy",
+        approval_digest=plan.digest,
+        desired_state_digest="e" * 64,
+        current_state_digest="f" * 64,
+        destroy_plan_json=plan.to_json(),
+        current_observation={},
+    )
+    store = VMHALifecycleStore(tmp_path / "gateway.config.yaml")
+    store.write_verified(previous, predecessor_sha256=None)
+    store.write_verified(destruction, predecessor_sha256=previous.record_sha256)
+    root = (
+        tmp_path / ".local/state/nebius-vpngw/ha-route-tables" / plan.project_id / plan.gateway_name
+    )
+    root.mkdir(parents=True, mode=0o700)
+    corrupt = root / "recovery.json"
+    corrupt.write_text("{not json")
+    corrupt.chmod(0o600)
+
+    VMHADestroyJournal(VMHALifecycleJournal(store, destruction)).finish()
+
+    observed = store.read(
+        expected_project_id="project-a",
+        expected_gateway_name="gateway",
+    )
+    assert observed is not None
+    assert observed.status is VMHALifecycleStatus.DESTROYED
+    assert "was not retired" in capsys.readouterr().err
+    assert corrupt.exists()  # Evidence is preserved for the operator.
+
+
+def test_destroy_finish_refuses_blocked_retirement_of_a_valid_journal(tmp_path, monkeypatch):
+    # The unreadable-journal tolerance must not extend to a VALID live journal
+    # whose archive target is blocked (planted symlink or colliding history):
+    # the next apply's snapshot would accept that journal, so completing the
+    # destruction would let retained authority survive silently.
+    import hashlib
+
+    monkeypatch.setenv("HOME", str(tmp_path))
+    from nebius_vpngw.deploy.ha_enforced_tables import TableJournal
+
+    plan = _plan(topology="vm-ha")
+    previous = _lifecycle(VMHALifecycleStatus.ACTIVE, plan)
+    destruction = VMHALifecycleState.start_destruction(
+        previous,
+        operation_id="operation-destroy",
+        approval_digest=plan.digest,
+        desired_state_digest="e" * 64,
+        current_state_digest="f" * 64,
+        destroy_plan_json=plan.to_json(),
+        current_observation={},
+    )
+    store = VMHALifecycleStore(tmp_path / "gateway.config.yaml")
+    store.write_verified(previous, predecessor_sha256=None)
+    store.write_verified(destruction, predecessor_sha256=previous.record_sha256)
+    journal = TableJournal(plan.project_id, plan.gateway_name)
+    with journal:
+        journal.state["revision"] = 1
+        journal.state["bindings"] = {"desired": {"vpcsubnet-a": ["10.1.0.0/24"]}}
+        fd = os.open(journal.path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+        with os.fdopen(fd, "w") as stream:
+            json.dump(journal.state, stream)
+    suffix = hashlib.sha256(journal.path.read_bytes()).hexdigest()[:12]
+    (journal.root / f"retired-1-{suffix}.json").symlink_to(journal.path)
+
+    from nebius_vpngw.deploy.replacement import RetirementBlocked
+
+    with pytest.raises(RetirementBlocked):
+        VMHADestroyJournal(VMHALifecycleJournal(store, destruction)).finish()
+
+    observed = store.read(
+        expected_project_id="project-a",
+        expected_gateway_name="gateway",
+    )
+    assert observed is not None
+    assert observed.status is not VMHALifecycleStatus.DESTROYED
+
+
+def test_journal_retire_archives_live_publication_idempotently(tmp_path):
+    from nebius_vpngw.deploy.ha_enforced_tables import TableJournal
+
+    journal = TableJournal("project-test", "gw", root=tmp_path / "tables")
+    assert journal.retire() is None
+    with journal:
+        journal.state["revision"] = 1
+        journal.state["bindings"] = {"desired": {"vpcsubnet-a": ["10.1.0.0/24"]}}
+        fd = os.open(journal.path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+        with os.fdopen(fd, "w") as stream:
+            json.dump(journal.state, stream)
+    retired = journal.retire()
+    assert retired is not None and retired["revision"] == 1
+    assert TableJournal("project-test", "gw", root=tmp_path / "tables").snapshot() is None
+    archived = sorted((tmp_path / "tables").glob("retired-1-*.json"))
+    assert len(archived) == 1
+    # Repeating retirement after completion stays a no-op.
+    assert journal.retire() is None
+    assert sorted((tmp_path / "tables").glob("retired-1-*.json")) == archived
+
+
+def test_union_retirement_still_requires_absence_of_both_candidates(
+    pending_destroy_command,
+):
+    # The widened absence proof is strictly stronger: a still-present
+    # replacement candidate keeps refusing retirement.
+    from dataclasses import replace as dc_replace
+
+    from nebius_vpngw.apply_approval import SCHEMA, digest
+    from nebius_vpngw.deploy.apply_plan import CommandPlan, Effect
+    from nebius_vpngw.deploy.ha_members import intent as member_intent
+    from nebius_vpngw.deploy.ha_members import targets
+
+    command, backend, args, _, previous_plan, _ = pending_destroy_command
+    plan = dc_replace(_plan(topology="vm-ha"), expected_compute_names=("gateway-0", "gateway-1"))
+    backend.build_plan = lambda _: plan
+    lifecycle = _lifecycle(VMHALifecycleStatus.ACTIVATING, plan)
+    members = member_intent(
+        lifecycle.members, created={m.instance_name for m in lifecycle.members}
+    )
+    for member in members.values():
+        member["compute_id"] = member["disk_id"] = ""
+    intent = {
+        "attachments": None,
+        "approval": "d" * 64,
+        "runtime_scope": "e" * 64,
+        "packages": {"parent": "operation-before", "checkpoint": "f" * 64, "manifests": {}},
+        "members": members,
+    }
+    effect = Effect(
+        "runtime", "ha-lifecycle", "apply", targets(members), digest(intent), "c" * 64, True
+    )
+    command_plan = CommandPlan(
+        command.project, command.gateway, "a" * 64, previous_plan.artifact_sha256, (effect,)
+    )
+    with command:
+        command.state.update(transaction=None, bindings={})
+        command.save()
+        command.begin(command_plan, intents={"runtime": intent})
+        command.started("runtime")
+    bindings = {
+        "runtime-command-execution": command.pending()["execution_id"],
+        "runtime-command-approval": json.dumps(
+            {"schema": SCHEMA, "approval": intent["approval"], "scope": intent["runtime_scope"]}
+        ),
+        "runtime-package-manifests": "{}",
+        "heartbeat-initial-artifact": command_plan.artifact_sha256,
+        "compute:gateway-0": "foreign",
+        **{
+            f"{kind}:{m.instance_name}": getattr(m, kind + "_id")
+            for m in lifecycle.members
+            for kind in ("compute", "disk")
+            if m.instance_name != "gateway-0" or kind != "compute"
+        },
+    }
+    lifecycle = dc_replace(
+        lifecycle,
+        transaction=dc_replace(
+            lifecycle.transaction, resource_bindings=tuple(sorted(bindings.items()))
+        ),
+    )
+    store = VMHALifecycleStore(args["config_path"])
+    store.path.unlink()
+    store.write_verified(lifecycle, predecessor_sha256=None)
+    backend.command_compute_absent = lambda target: target != "foreign"
+    with pytest.raises(DestroyFailure, match="admission could not be retired"):
+        execute_destroy(**args)

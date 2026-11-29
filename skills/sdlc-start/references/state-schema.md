@@ -492,17 +492,25 @@ golden-path phase. A proven cause routes directly from
 `sdlc-classify-failure` to its owning phase. An ambiguous, persistent,
 intermittent, or cross-boundary failure routes once to `troubleshoot`, whose
 `diagnosis-v3` must return to `sdlc-classify-failure` before any repair owner is
-selected. Missing decisive evidence, competing hypotheses, policy, permission,
-human decisions, and exhausted budgets stop the run.
+selected. The [shared continuation policy](continuation-policy.md) owns failure disposition.
+Missing decisive evidence or an unresolved diagnosis enters the private queue;
+ambiguous causes require automatic reassessment. Authority and safety controls
+stop the affected operation without implying unrelated work must stop.
 
-The repair control enforces, per stable blocker tranche, at most two localized
-repairs, one design-scale repair, three total repair attempts, and 60 active
-minutes. It also enforces at most four repair dispatches per feature.
-Diagnostic experiments consume time but not remediation attempts; three
-low-information experiments require a rebuilt causal model. Exact duplicate
-events, classification replays, permission denials, and crash recovery do not
-consume attempts. Counters reset only for causally independent blocker
-evidence or a new explicit user-authorized tranche.
+Repair control uses `repair-policy/issue-v1`: ten attempts per stable issue within
+a feature, no feature-wide ceiling, and no implicit diagnostic deadline. Localized,
+design and nested Troubleshoot repairs share the allowance. Immutable dispatches
+preserve spend across recurrence and fresh sessions. The tenth unsuccessful repair
+is queued; a successful tenth repair proceeds through normal revalidation.
+Diagnostic observations preserve time without consuming attempts. Three
+low-information experiments require a rebuilt causal model. Exact replay,
+permission denials and crash recovery do not consume attempts or renew limits.
+
+Quiescent execution may become `deferred`, with immutable queue/control evidence
+and a retained candidate fingerprint. It remains incomplete and cannot accept
+product writes. Independent slices may proceed; actual dependency and phase
+barriers remain. Final completion refuses unresolved issues. Existing four-cap
+controls require explicit coordinator policy adoption preserving history.
 
 `plan_locked` routes to `sdlc-prepare-execution`; `execution_prepared` routes to
 `sdlc-tdd`. From preparation through final seal, the persistent integration

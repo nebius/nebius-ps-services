@@ -2771,8 +2771,11 @@ for d in "${skill_dirs[@]}"; do
   mkdir -p "${target}"
 
   # Sync skill folder and capture whether meaningful changes occurred.
+  # Exclusions also protect destination-generated caches from --delete.
   rsync_output="$(
-    rsync -ai --delete --omit-dir-times "${RSYNC_COMPARE_FLAGS[@]}" --exclude ".DS_Store" --exclude ".install-source-id" "${d}/" "${target}/"
+    rsync -ai --delete --omit-dir-times "${RSYNC_COMPARE_FLAGS[@]}" \
+      --exclude ".DS_Store" --exclude ".install-source-id" \
+      --exclude "__pycache__/" --exclude "*.py[co]" "${d}/" "${target}/"
   )"
   meaningful_rsync_output="$(extract_meaningful_rsync_changes "${rsync_output}")"
 

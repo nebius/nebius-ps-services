@@ -627,6 +627,15 @@ def _connection_phase(candidate: dict[str, t.Any], prompt: _Prompter) -> None:
                     ),
                 ),
             }
+            enforced["enabled"] = prompt.ask_bool(
+                "Enable enforced routing now",
+                default=previous_enforced.get("enabled", True) is not False,
+                help_text=(
+                    "Yes activates enforcement on the next apply. No keeps the block in the "
+                    "YAML with enabled: false so apply retires or withholds enforcement until "
+                    "you set enabled: true and rerun apply."
+                ),
+            )
         if routing_mode == "bgp":
             if not local_asn_prompted:
                 gateway["local_asn"] = int(
@@ -660,19 +669,22 @@ def _connection_phase(candidate: dict[str, t.Any], prompt: _Prompter) -> None:
                 "advertise_local_prefixes": True,
             }
         else:
+            # Only an enabled block supplies static route intent; a declined
+            # activation keeps remote prefixes required by the schema.
+            active_enforced = enforced is not None and enforced.get("enabled", True)
             remote_prefixes = _csv_values(
                 prompt,
                 "Remote prefixes (comma-separated)",
                 default=t.cast(
                     list[str],
-                    old.get("remote_prefixes") or ([] if enforced else ["192.168.0.0/16"]),
+                    old.get("remote_prefixes") or ([] if active_enforced else ["192.168.0.0/16"]),
                 ),
                 help_text=(
                     "Additional networks behind the peer. Enforced destinations need not be repeated."
-                    if enforced
+                    if active_enforced
                     else "Networks behind the peer that must be installed as static routes."
                 ),
-                required=not bool(enforced),
+                required=not active_enforced,
                 validator=_validate_cidr,
             )
             bgp = {"enabled": False, "remote_asn": None, "advertise_local_prefixes": True}
@@ -824,7 +836,12 @@ def _review_phase(
                 f"Enforced routing: {connection['name']}",
                 f"Sources: {', '.join(policy['source_subnets'])}\n"
                 f"Destinations: {', '.join(policy['destinations'])}\n"
-                "Use this connection or drop; remote site provides onward routing/NAT.",
+                + (
+                    "Enabled: no — kept in the YAML with enabled: false.\n"
+                    if policy.get("enabled") is False
+                    else "Enabled: yes.\n"
+                )
+                + "Use this connection or drop; remote site provides onward routing/NAT.",
             )
     table.add_row(
         "VM-level HA", "enabled" if (group.get("vm_ha") or {}).get("enabled") else "disabled"

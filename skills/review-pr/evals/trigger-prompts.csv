@@ -29,3 +29,5 @@ review-close-exclude-issues,true,/review-pr --pr 42 review and close it; leave i
 design-issue-closure,false,Design automatic linked-issue completion for review-pr; do not review or close any PR.
 fork-maintainer-review,true,$review-pr Review this fork PR and resolve safe conflicts; upstream maintainers are allowed to edit its branch.
 fork-permission-skill-design,false,Design the fork permission policy for review-pr; do not review or update any PR.
+review-pr-delivery-handoff-true,true,Review the PR from this completed and released automatic delivery branch against its current head and base.
+review-pr-delivery-handoff-false,false,Repair the SDLC delivery-target owner without reviewing a GitHub PR.
