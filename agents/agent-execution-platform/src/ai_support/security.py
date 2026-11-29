@@ -18,6 +18,7 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from ai_support.issuer_resolver import ResolverPool
+from ai_support.oidc_profile import OIDCProfile
 
 ISSUER_TIMEOUT_SECONDS = 3.0
 ISSUER_RESPONSE_BYTES = 256 * 1024
@@ -67,6 +68,8 @@ def public_addresses(values: list[str]) -> list[str]:
             not address.is_global
             or address.is_multicast
             or address.is_unspecified
+            or address.is_reserved
+            or (isinstance(address, ipaddress.IPv6Address) and address.is_site_local)
             or getattr(address, "ipv4_mapped", None) is not None
         ):
             raise ValueError("Issuer address is not public")
@@ -83,7 +86,15 @@ class IssuerHTTP:
     def close(self) -> int:
         return self.resolver.close()
 
-    async def request(self, method: str, url: str, **kwargs) -> dict:
+    async def request(self, method: str, *, profile: OIDCProfile, purpose: str, **kwargs) -> dict:
+        # Endpoint identity and transport controls are owned here, before DNS.
+        if not isinstance(profile, OIDCProfile) or purpose not in ("discovery", "token", "jwks"):
+            raise ValueError("Unapproved issuer request")
+        expected_method = "POST" if purpose == "token" else "GET"
+        allowed_options = {"data", "auth"} if purpose == "token" else set()
+        if method != expected_method or set(kwargs) - allowed_options:
+            raise ValueError("Unapproved issuer request controls")
+        url = profile.endpoint(purpose)
         loop = asyncio.get_running_loop()
         deadline = loop.time() + ISSUER_TIMEOUT_SECONDS
 
@@ -100,7 +111,6 @@ class IssuerHTTP:
             or parsed.username
             or parsed.password
             or parsed.fragment
-            or parsed.port not in (None, 443)
         ):
             raise ValueError("Issuer requires public HTTPS")
 
@@ -138,7 +148,7 @@ class IssuerHTTP:
                     # authority; no proxy environment or redirected destinations.
                     original = httpx.URL(url)
                     pinned = original.copy_with(host=addresses[0])
-                    headers = {**kwargs.pop("headers", {}), "Host": original.netloc.decode()}
+                    headers = {"Host": original.netloc.decode()}
                     async with httpx.AsyncClient(
                         follow_redirects=False,
                         trust_env=False,

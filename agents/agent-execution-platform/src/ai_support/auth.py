@@ -15,6 +15,8 @@ from starlette.responses import RedirectResponse
 
 from ai_support.db.transaction import tenant_transaction
 from ai_support.domain import COOKIE, fail, identifier
+from ai_support.oidc_jwks import JWKSCache
+from ai_support.oidc_profile import OIDCProfile
 from ai_support.security import digest, seal, unseal
 
 TRANSACTION_COOKIE = "__Host-aep-login"
@@ -56,6 +58,7 @@ class Authentication:
     def __init__(self, domain, issuer):
         self.domain = domain
         self.issuer = issuer
+        self.jwks_cache = JWKSCache()
 
     def lookup(self, slug, provider=None):
         with self.domain.pool.connection() as connection, connection.transaction():
@@ -91,22 +94,9 @@ class Authentication:
             request.query_params.get("tenant", ""), request.query_params.get("connection_id", "")
         )
         require_supported_provider(connection)
-        if profile["client_auth_method"] != "client_secret_basic" or profile[
-            "id_token_algorithms"
-        ] != ["RS256"]:
-            fail(503)
-        metadata = await self.issuer.request(
-            "GET", profile["issuer"].rstrip("/") + "/.well-known/openid-configuration"
-        )
-        for name in ("issuer", "authorization_endpoint", "token_endpoint", "jwks_uri"):
-            if metadata.get(name) != profile[name]:
-                fail(400)
-        if (
-            "S256" not in metadata.get("code_challenge_methods_supported", [])
-            or "RS256" not in metadata.get("id_token_signing_alg_values_supported", [])
-            or not metadata.get("authorization_response_iss_parameter_supported")
-        ):
-            fail(400)
+        approved = OIDCProfile.from_mapping(profile)
+        metadata = await self.issuer.request("GET", profile=approved, purpose="discovery")
+        approved.verify_metadata(metadata)
         browser, nonce, verifier = (secrets.token_urlsafe(32) for _ in range(3))
         state = seal(self.domain.secret, "state", {"tenant_id": tenant, "random": identifier()})
         payload = seal(
@@ -145,7 +135,10 @@ class Authentication:
             "max_age": "3600",
         }
         response = RedirectResponse(
-            profile["authorization_endpoint"] + "?" + urlencode(params), status_code=303
+            approved.endpoint("authorization")
+            + ("&" if "?" in approved.endpoint("authorization") else "?")
+            + urlencode(params),
+            status_code=303,
         )
         cookie(response, TRANSACTION_COOKIE, browser, 300)
         return response
@@ -186,13 +179,17 @@ class Authentication:
             fail(400)
         connection, profile, credential = configuration
         require_supported_provider(connection)
-        if query.get("iss") != profile["issuer"]:
+        approved = OIDCProfile.from_mapping(profile)
+        if query.get("iss") != approved.data["issuer"]:
             fail(400)
+        metadata = await self.issuer.request("GET", profile=approved, purpose="discovery")
+        approved.verify_metadata(metadata)
         transaction = unseal(self.domain.secret, "login-transaction", row[0])
         material = unseal(self.domain.secret, "issuer-credential", credential)
         response = await self.issuer.request(
             "POST",
-            profile["token_endpoint"],
+            profile=approved,
+            purpose="token",
             data={
                 "grant_type": "authorization_code",
                 "code": query["code"],
@@ -212,7 +209,15 @@ class Authentication:
                 or not isinstance(header.get("kid"), str)
             ):
                 fail(400)
-            jwks = await self.issuer.request("GET", profile["jwks_uri"])
+            try:
+                jwks = await self.jwks_cache.get(
+                    profile_digest=approved.digest,
+                    endpoint=approved.endpoint("jwks"),
+                    kid=header["kid"],
+                    fetch=lambda: self.issuer.request("GET", profile=approved, purpose="jwks"),
+                )
+            except ValueError:
+                raise HTTPException(400) from None
             selected = select_signing_jwk(jwks, header["kid"])
             key = jwt.PyJWK.from_dict(selected, algorithm="RS256").key
             claims = jwt.decode(
@@ -220,7 +225,7 @@ class Authentication:
                 key,
                 algorithms=["RS256"],
                 audience=connection["client_id"],
-                issuer=profile["issuer"],
+                issuer=approved.data["issuer"],
                 options={"require": ["iss", "sub", "aud", "iat", "exp", "nonce", "auth_time"]},
             )
             if (
