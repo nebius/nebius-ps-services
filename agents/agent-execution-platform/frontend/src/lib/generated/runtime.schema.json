@@ -4,32 +4,18 @@
     "AccessProject": {
       "type": "object",
       "properties": {
-        "tenant_id": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 512
-        },
+        "tenant_id": { "type": "string", "minLength": 1, "maxLength": 512 },
         "application_project_id": {
           "type": "string",
           "minLength": 1,
           "maxLength": 512
         },
-        "display_name": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 512
-        },
+        "display_name": { "type": "string", "minLength": 1, "maxLength": 512 },
         "status": {
           "enum": ["provisioning", "active", "suspended", "provisioning_failed"]
         },
-        "revision": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "authorization_revision": {
-          "type": "integer",
-          "minimum": 0
-        },
+        "revision": { "type": "integer", "minimum": 0 },
+        "authorization_revision": { "type": "integer", "minimum": 0 },
         "creation_receipt_id": {
           "type": "string",
           "minLength": 1,
@@ -37,23 +23,13 @@
         },
         "execution_binding_id": {
           "anyOf": [
-            {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 512
-            },
-            {
-              "type": "null"
-            }
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
           ]
         },
         "blocking_codes": {
           "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 512
-          },
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
           "maxItems": 32
         }
       },
@@ -75,48 +51,45 @@
       "properties": {
         "items": {
           "type": "array",
-          "items": {
-            "$ref": "#/$defs/AccessProject"
-          },
+          "items": { "$ref": "#/$defs/AccessProject" },
           "maxItems": 100,
           "uniqueItems": true
         },
         "next_cursor": {
           "anyOf": [
-            {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 512
-            },
-            {
-              "type": "null"
-            }
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
           ]
         }
       },
       "required": ["items", "next_cursor"],
       "additionalProperties": false
     },
+    "CacheWriteUsage": {
+      "type": "object",
+      "properties": {
+        "billing_class": {
+          "enum": ["30m", "12h", "5m", "1h", "provider_managed"]
+        },
+        "tokens": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": ["billing_class", "tokens"],
+      "additionalProperties": false
+    },
     "ContractIdentity": {
       "type": "object",
       "properties": {
-        "release_id": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 512
-        },
-        "api_schema_digest": {
-          "type": "string",
-          "pattern": "^[a-f0-9]{64}$"
-        },
+        "release_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "api_schema_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
         "runtime_event_schema_digest": {
           "type": "string",
           "pattern": "^[a-f0-9]{64}$"
         },
-        "ui_contract_digest": {
-          "type": "string",
-          "pattern": "^[a-f0-9]{64}$"
-        }
+        "ui_contract_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
       },
       "required": [
         "release_id",
@@ -129,69 +102,28 @@
     "ModelConnection": {
       "type": "object",
       "properties": {
-        "connection_id": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 512
-        },
-        "tenant_id": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 512
-        },
+        "connection_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "tenant_id": { "type": "string", "minLength": 1, "maxLength": 512 },
         "application_project_id": {
           "anyOf": [
-            {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 512
-            },
-            {
-              "type": "null"
-            }
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
           ]
         },
-        "owner_scope": {
-          "type": "string",
-          "enum": ["tenant", "project"]
-        },
-        "revision": {
-          "type": "integer",
-          "minimum": 1
-        },
-        "candidate_digest": {
-          "type": "string",
-          "pattern": "^[a-f0-9]{64}$"
-        },
-        "settings": {
-          "$ref": "#/$defs/ModelConnectionSettings"
-        },
+        "owner_scope": { "type": "string", "enum": ["tenant", "project"] },
+        "revision": { "type": "integer", "minimum": 1 },
+        "candidate_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "settings": { "$ref": "#/$defs/ModelConnectionSettings" },
         "credential_connection_id": {
           "type": "string",
           "minLength": 1,
           "maxLength": 512
         },
         "credential_generation": {
-          "anyOf": [
-            {
-              "type": "integer",
-              "minimum": 1
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "anyOf": [{ "type": "integer", "minimum": 1 }, { "type": "null" }]
         },
         "active_revision": {
-          "anyOf": [
-            {
-              "type": "integer",
-              "minimum": 1
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "anyOf": [{ "type": "integer", "minimum": 1 }, { "type": "null" }]
         },
         "state": {
           "type": "string",
@@ -207,11 +139,7 @@
         },
         "blocking_codes": {
           "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 512
-          },
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
           "maxItems": 100,
           "uniqueItems": true
         }
@@ -233,19 +161,9 @@
       "additionalProperties": false,
       "allOf": [
         {
-          "if": {
-            "properties": {
-              "owner_scope": {
-                "const": "tenant"
-              }
-            }
-          },
+          "if": { "properties": { "owner_scope": { "const": "tenant" } } },
           "then": {
-            "properties": {
-              "application_project_id": {
-                "type": "null"
-              }
-            }
+            "properties": { "application_project_id": { "type": "null" } }
           },
           "else": {
             "properties": {
@@ -262,11 +180,7 @@
     "ModelConnectionSettings": {
       "type": "object",
       "properties": {
-        "name": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 120
-        },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
         "environment_id": {
           "type": "string",
           "minLength": 1,
@@ -277,9 +191,7 @@
           "minLength": 1,
           "maxLength": 512
         },
-        "provider_metadata": {
-          "$ref": "#/$defs/ProviderMetadata"
-        }
+        "provider_metadata": { "$ref": "#/$defs/ProviderMetadata" }
       },
       "required": [
         "name",
@@ -289,41 +201,150 @@
       ],
       "additionalProperties": false
     },
+    "ModelUsage": {
+      "type": "object",
+      "properties": {
+        "availability": { "enum": ["complete", "partial", "unavailable"] },
+        "total_input_tokens": {
+          "anyOf": [
+            { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+            { "type": "null" }
+          ]
+        },
+        "uncached_input_tokens": {
+          "anyOf": [
+            { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+            { "type": "null" }
+          ]
+        },
+        "cache_read_input_tokens": {
+          "anyOf": [
+            { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+            { "type": "null" }
+          ]
+        },
+        "cache_write_input_tokens": {
+          "anyOf": [
+            { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+            { "type": "null" }
+          ]
+        },
+        "cache_write_breakdown": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/CacheWriteUsage" },
+          "maxItems": 5
+        },
+        "output_tokens": {
+          "anyOf": [
+            { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+            { "type": "null" }
+          ]
+        },
+        "billing_basis": { "enum": ["token", "gpu_hour"] },
+        "pricing_revision": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "provider_receipt_ref": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "billed_cost_microunits": {
+          "anyOf": [
+            { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": [
+        "availability",
+        "total_input_tokens",
+        "uncached_input_tokens",
+        "cache_read_input_tokens",
+        "cache_write_input_tokens",
+        "cache_write_breakdown",
+        "output_tokens",
+        "billing_basis",
+        "pricing_revision",
+        "provider_receipt_ref",
+        "billed_cost_microunits"
+      ],
+      "additionalProperties": false,
+      "description": "Provider evidence only; estimates stay outside ModelReceipt. Complete requires known token categories; arithmetic, unique write classes and settlement are PROMPT-CACHE predicates.",
+      "allOf": [
+        {
+          "if": { "properties": { "availability": { "const": "complete" } } },
+          "then": {
+            "properties": {
+              "total_input_tokens": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "uncached_input_tokens": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "cache_read_input_tokens": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "cache_write_input_tokens": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "output_tokens": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "provider_receipt_ref": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "availability": { "const": "unavailable" } }
+          },
+          "then": {
+            "properties": {
+              "total_input_tokens": { "type": "null" },
+              "uncached_input_tokens": { "type": "null" },
+              "cache_read_input_tokens": { "type": "null" },
+              "cache_write_input_tokens": { "type": "null" },
+              "output_tokens": { "type": "null" },
+              "cache_write_breakdown": { "maxItems": 0 },
+              "billed_cost_microunits": { "type": "null" }
+            }
+          }
+        }
+      ]
+    },
     "ProjectProvisioningReceipt": {
       "type": "object",
       "properties": {
-        "tenant_id": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 512
-        },
+        "tenant_id": { "type": "string", "minLength": 1, "maxLength": 512 },
         "application_project_id": {
           "type": "string",
           "minLength": 1,
           "maxLength": 512
         },
-        "receipt_id": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 512
-        },
-        "request_digest": {
-          "type": "string",
-          "pattern": "^[a-f0-9]{64}$"
-        },
-        "requester_id": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 512
-        },
-        "expected_project_revision": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "expected_authorization_revision": {
-          "type": "integer",
-          "minimum": 0
-        },
+        "receipt_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "request_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "requester_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "expected_project_revision": { "type": "integer", "minimum": 0 },
+        "expected_authorization_revision": { "type": "integer", "minimum": 0 },
         "state": {
           "enum": [
             "accepted",
@@ -336,20 +357,12 @@
         },
         "bootstrap_assignment_ids": {
           "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 512
-          },
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
           "maxItems": 2
         },
         "blocking_codes": {
           "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 512
-          },
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
           "maxItems": 32
         },
         "operation": {
@@ -372,36 +385,270 @@
       "additionalProperties": false,
       "allOf": [
         {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "suspend"
-              }
-            }
-          },
+          "if": { "properties": { "operation": { "const": "suspend" } } },
           "then": {
             "properties": {
-              "state": {
-                "enum": ["suspended", "failed", "fenced"]
-              }
+              "state": { "enum": ["suspended", "failed", "fenced"] }
             }
           }
         }
       ]
+    },
+    "PromptCacheCapabilities": {
+      "type": "object",
+      "properties": {
+        "state": { "enum": ["qualified", "required", "not_applicable"] },
+        "capability_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "provider_behavior": {
+          "enum": ["automatic", "opt_in", "none", "unknown"]
+        },
+        "cache_scope": {
+          "enum": [
+            "model_shared",
+            "customer",
+            "organization",
+            "workspace",
+            "project",
+            "none",
+            "unknown"
+          ]
+        },
+        "disable_supported": { "type": "boolean" },
+        "max_retention_seconds": {
+          "anyOf": [
+            { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+            { "type": "null" }
+          ],
+          "description": "Evidenced maximum after the last eligible use or refresh, not initial creation. Null means no proven upper bound; reuse TTL is not this bound."
+        },
+        "minimum_prefix_tokens": {
+          "anyOf": [
+            { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+            { "type": "null" }
+          ]
+        },
+        "qualification_record_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "options": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/PromptCacheOption" },
+          "maxItems": 8
+        }
+      },
+      "required": [
+        "state",
+        "capability_digest",
+        "provider_behavior",
+        "cache_scope",
+        "disable_supported",
+        "max_retention_seconds",
+        "minimum_prefix_tokens",
+        "qualification_record_id",
+        "options"
+      ],
+      "additionalProperties": false,
+      "description": "Digest of canonical capability fields excluding capability_digest. Qualified evidence binds exact profile/wire/serializer; not_applicable requires verified absence of this feature.",
+      "allOf": [
+        {
+          "if": { "properties": { "state": { "const": "qualified" } } },
+          "then": {
+            "properties": {
+              "qualification_record_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "options": { "minItems": 1 },
+              "provider_behavior": { "enum": ["automatic", "opt_in"] }
+            }
+          },
+          "else": { "properties": { "options": { "maxItems": 0 } } }
+        },
+        {
+          "if": { "properties": { "state": { "const": "not_applicable" } } },
+          "then": {
+            "properties": {
+              "provider_behavior": { "const": "none" },
+              "cache_scope": { "const": "none" }
+            }
+          }
+        }
+      ]
+    },
+    "PromptCacheChoice": {
+      "type": "object",
+      "properties": {
+        "option_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "capability_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "policy_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+      },
+      "required": ["option_id", "capability_digest", "policy_digest"],
+      "additionalProperties": false
+    },
+    "PromptCacheOption": {
+      "type": "object",
+      "properties": {
+        "option_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "label": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "mode": { "enum": ["automatic", "disabled"] },
+        "wire_mode": {
+          "enum": [
+            "provider_default",
+            "openai_implicit",
+            "openai_bypass",
+            "anthropic_automatic",
+            "anthropic_bypass"
+          ]
+        },
+        "ttl": {
+          "enum": ["provider_managed", "30m", "12h", "5m", "1h", "none"]
+        },
+        "billing_basis": { "enum": ["token", "gpu_hour"] }
+      },
+      "required": [
+        "option_id",
+        "label",
+        "mode",
+        "wire_mode",
+        "ttl",
+        "billing_basis"
+      ],
+      "additionalProperties": false,
+      "description": "Immutable profile-owned option; native mapping and TTL are validated together by PROMPT-CACHE."
+    },
+    "PromptCacheOptionsView": {
+      "type": "object",
+      "properties": {
+        "state": { "enum": ["ready", "unavailable", "not_applicable"] },
+        "capability_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "policy_digest": {
+          "anyOf": [
+            { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+            { "type": "null" }
+          ]
+        },
+        "default_option_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "options": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/PromptCacheOption" },
+          "maxItems": 8
+        },
+        "blocking_code": {
+          "enum": [
+            null,
+            "cache_option_unsupported",
+            "cache_policy_denied",
+            "cache_qualification_required",
+            "cache_selection_stale"
+          ]
+        }
+      },
+      "required": [
+        "state",
+        "capability_digest",
+        "policy_digest",
+        "default_option_id",
+        "options",
+        "blocking_code"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": { "properties": { "state": { "const": "ready" } } },
+          "then": {
+            "properties": {
+              "policy_digest": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "default_option_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "options": { "minItems": 1 },
+              "blocking_code": { "type": "null" }
+            }
+          },
+          "else": {
+            "properties": {
+              "options": { "maxItems": 0 },
+              "default_option_id": { "type": "null" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "state": { "const": "unavailable" } } },
+          "then": { "properties": { "blocking_code": { "type": "string" } } }
+        }
+      ]
+    },
+    "PromptCachePolicy": {
+      "type": "object",
+      "properties": {
+        "allowed_option_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "minItems": 1,
+          "maxItems": 8,
+          "uniqueItems": true
+        },
+        "default_option_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "provider_caching_allowed": { "type": "boolean" },
+        "allowed_cache_scopes": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "model_shared",
+              "customer",
+              "organization",
+              "workspace",
+              "project",
+              "none",
+              "unknown"
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 7,
+          "uniqueItems": true
+        },
+        "max_retention_seconds": {
+          "anyOf": [
+            { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": [
+        "allowed_option_ids",
+        "default_option_id",
+        "provider_caching_allowed",
+        "allowed_cache_scopes",
+        "max_retention_seconds"
+      ],
+      "additionalProperties": false,
+      "description": "Configuration or service-profile restriction under current tenant/platform ceilings. Retention ceiling is measured after last eligible use/refresh. TTL is not maximum retention. Digest covers complete canonical effective policy including enforced ceilings."
     },
     "ProviderMetadata": {
       "oneOf": [
         {
           "type": "object",
           "properties": {
-            "kind": {
-              "const": "self_hosted"
-            },
-            "locality": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 512
-            },
+            "kind": { "const": "self_hosted" },
+            "locality": { "type": "string", "minLength": 1, "maxLength": 512 },
             "budget_owner_ref": {
               "type": "string",
               "minLength": 1,
@@ -414,19 +661,13 @@
         {
           "type": "object",
           "properties": {
-            "kind": {
-              "const": "managed"
-            },
+            "kind": { "const": "managed" },
             "provider_project_ref": {
               "type": "string",
               "minLength": 1,
               "maxLength": 512
             },
-            "region": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 512
-            },
+            "region": { "type": "string", "minLength": 1, "maxLength": 512 },
             "billing_owner_ref": {
               "type": "string",
               "minLength": 1,
@@ -443,38 +684,37 @@
         }
       ]
     },
+    "ResolvedPromptCache": {
+      "type": "object",
+      "properties": {
+        "option": { "$ref": "#/$defs/PromptCacheOption" },
+        "capability_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "policy_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "selection_source": {
+          "enum": ["selection", "configuration", "service_profile"]
+        }
+      },
+      "required": [
+        "option",
+        "capability_digest",
+        "policy_digest",
+        "selection_source"
+      ],
+      "additionalProperties": false
+    },
     "RunEvent": {
       "type": "object",
       "properties": {
-        "schema_version": {
-          "const": 1
-        },
-        "event_id": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 512
-        },
-        "tenant_id": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 512
-        },
+        "schema_version": { "const": 1 },
+        "event_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "tenant_id": { "type": "string", "minLength": 1, "maxLength": 512 },
         "case_id": {
           "anyOf": [
-            {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 512
-            },
-            {
-              "type": "null"
-            }
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
           ]
         },
-        "sequence": {
-          "type": "integer",
-          "minimum": 1
-        },
+        "sequence": { "type": "integer", "minimum": 1 },
         "event_type": {
           "enum": [
             "run_created",
@@ -488,14 +728,8 @@
             "cleanup_changed"
           ]
         },
-        "observed_at": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "committed_at": {
-          "type": "string",
-          "format": "date-time"
-        },
+        "observed_at": { "type": "string", "format": "date-time" },
+        "committed_at": { "type": "string", "format": "date-time" },
         "actor_kind": {
           "type": "string",
           "enum": ["human", "workflow", "agent", "gateway", "system"]
@@ -505,27 +739,12 @@
           "minLength": 1,
           "maxLength": 512
         },
-        "causation_id": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 512
-        },
-        "projection_version": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "summary": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 16000
-        },
+        "causation_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "projection_version": { "type": "integer", "minimum": 0 },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 16000 },
         "resource_refs": {
           "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 512
-          },
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
           "maxItems": 30
         },
         "application_project_id": {
@@ -533,11 +752,7 @@
           "minLength": 1,
           "maxLength": 512
         },
-        "run_id": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 512
-        }
+        "run_id": { "type": "string", "minLength": 1, "maxLength": 512 }
       },
       "required": [
         "schema_version",
@@ -560,6 +775,161 @@
       "additionalProperties": false,
       "description": "Run-scoped durable invalidation/progress event with commit-ordered sequence. Optional case association is not stream ownership; current authorization filters every delivery."
     },
+    "ServiceModelBinding": {
+      "type": "object",
+      "properties": {
+        "tenant_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "principal_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "audience_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "recovery_generation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "admission_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "policy_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "owner": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": { "const": "case" },
+                "case_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                },
+                "generation": { "type": "integer", "minimum": 1 },
+                "objective_revision": { "type": "integer", "minimum": 1 },
+                "run_id": { "type": "string", "minLength": 1, "maxLength": 512 }
+              },
+              "required": [
+                "kind",
+                "case_id",
+                "generation",
+                "objective_revision",
+                "run_id"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": { "const": "job" },
+                "job_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                },
+                "scope_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                }
+              },
+              "required": ["kind", "job_id", "scope_id"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": { "const": "run" },
+                "run_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                },
+                "objective_revision": { "type": "integer", "minimum": 1 }
+              },
+              "required": ["kind", "run_id", "objective_revision"],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "owner_binding_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "authority_domain": { "enum": ["application", "knowledge", "memory"] },
+        "application_project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      },
+      "required": [
+        "tenant_id",
+        "principal_id",
+        "audience_id",
+        "recovery_generation",
+        "owner_binding_id",
+        "admission_id",
+        "policy_digest",
+        "owner",
+        "authority_domain",
+        "application_project_id"
+      ],
+      "additionalProperties": false,
+      "description": "Binding resolved by the named authority domain. That domain owns reservation/admission and dispatch intent atomically; the shared gateway reconciles a single request without a cross-database transaction or fabricated case. For purpose=scoring, TypedScoringRequest.scorer_binding_id resolves exactly one ResolvedScorerBinding in the same immutable RunExecutionSnapshot. ServiceModelBinding.owner.kind=run and owner.run_id match that Run; owner_binding_id equals scorer_binding_id. The selecting_model_binding_id identifies the admitted agent slot. Resolve exact configuration/provider/credential/grant/adapter/rubric/evaluation pins, apply current denials and original root budget, and reject a foreign/replaced binding before paid dispatch. Resume preserves pins; changing scorer configuration or evaluation requires a new Run. Existing ServiceModelRequest/ModelReceipt and reservation ledger remain the sole paid path.",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "authority_domain": { "enum": ["knowledge", "memory"] }
+            }
+          },
+          "then": {
+            "properties": {
+              "owner": { "properties": { "kind": { "const": "job" } } }
+            }
+          }
+        }
+      ]
+    },
+    "ServiceModelCacheAdmission": {
+      "type": "object",
+      "properties": {
+        "binding": { "$ref": "#/$defs/ServiceModelBinding" },
+        "request_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "reservation_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "model_profile_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "input_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "profile_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "request_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "prepared_request_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "caching": {
+          "anyOf": [
+            { "$ref": "#/$defs/ResolvedPromptCache" },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": [
+        "binding",
+        "request_id",
+        "reservation_id",
+        "model_profile_id",
+        "input_digest",
+        "profile_digest",
+        "request_digest",
+        "prepared_request_digest",
+        "caching"
+      ],
+      "additionalProperties": false,
+      "description": "Server-owned immutable record in binding.authority_domain, committed with admission/reservation/dispatch intent. request_digest binds the canonical ServiceModelRequest; prepared_request_digest binds exact native body after compilation. Resolve via admitted owner, never caller-supplied cache parameters. Service selection source is service_profile; embeddings/no applicable cache have null."
+    },
     "SessionView": {
       "type": "object",
       "properties": {
@@ -570,73 +940,31 @@
         },
         "tenant_display_name": {
           "anyOf": [
-            {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 512
-            },
-            {
-              "type": "null"
-            }
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
           ]
         },
-        "csrf_token": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 512
-        },
-        "expires_at": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "principal_id": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 512
-        },
+        "csrf_token": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "expires_at": { "type": "string", "format": "date-time" },
+        "principal_id": { "type": "string", "minLength": 1, "maxLength": 512 },
         "tenant_id": {
           "anyOf": [
-            {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 512
-            },
-            {
-              "type": "null"
-            }
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
           ]
         },
-        "principal_type": {
-          "enum": ["tenant_user", "local_operator"]
-        },
-        "authentication_method": {
-          "enum": ["oidc", "local_password_mfa"]
-        },
-        "authorization_revision": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "identity_validated_at": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "reauthentication_due_at": {
-          "type": "string",
-          "format": "date-time"
-        },
+        "principal_type": { "enum": ["tenant_user", "local_operator"] },
+        "authentication_method": { "enum": ["oidc", "local_password_mfa"] },
+        "authorization_revision": { "type": "integer", "minimum": 0 },
+        "identity_validated_at": { "type": "string", "format": "date-time" },
+        "reauthentication_due_at": { "type": "string", "format": "date-time" },
         "access_state": {
           "enum": ["awaiting_assignment", "active", "suspended", "platform"]
         },
         "identity_provider_id": {
           "anyOf": [
-            {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 512
-            },
-            {
-              "type": "null"
-            }
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
           ]
         },
         "governance_permissions": {
@@ -669,10 +997,7 @@
                   "minLength": 1,
                   "maxLength": 512
                 },
-                "authorization_revision": {
-                  "type": "integer",
-                  "minimum": 0
-                },
+                "authorization_revision": { "type": "integer", "minimum": 0 },
                 "permissions": {
                   "type": "array",
                   "items": {
@@ -737,14 +1062,10 @@
               ],
               "additionalProperties": false
             },
-            {
-              "type": "null"
-            }
+            { "type": "null" }
           ]
         },
-        "contract_identity": {
-          "$ref": "#/$defs/ContractIdentity"
-        }
+        "contract_identity": { "$ref": "#/$defs/ContractIdentity" }
       },
       "required": [
         "principal_display_name",
@@ -768,32 +1089,16 @@
       "allOf": [
         {
           "if": {
-            "properties": {
-              "principal_type": {
-                "const": "local_operator"
-              }
-            }
+            "properties": { "principal_type": { "const": "local_operator" } }
           },
           "then": {
             "properties": {
-              "tenant_id": {
-                "type": "null"
-              },
-              "tenant_display_name": {
-                "type": "null"
-              },
-              "authentication_method": {
-                "const": "local_password_mfa"
-              },
-              "access_state": {
-                "const": "platform"
-              },
-              "identity_provider_id": {
-                "type": "null"
-              },
-              "project_permissions": {
-                "type": "null"
-              }
+              "tenant_id": { "type": "null" },
+              "tenant_display_name": { "type": "null" },
+              "authentication_method": { "const": "local_password_mfa" },
+              "access_state": { "const": "platform" },
+              "identity_provider_id": { "type": "null" },
+              "project_permissions": { "type": "null" }
             }
           },
           "else": {
@@ -808,9 +1113,7 @@
                 "minLength": 1,
                 "maxLength": 512
               },
-              "authentication_method": {
-                "const": "oidc"
-              },
+              "authentication_method": { "const": "oidc" },
               "access_state": {
                 "enum": ["awaiting_assignment", "active", "suspended"]
               },

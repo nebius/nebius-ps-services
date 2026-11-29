@@ -6605,6 +6605,157 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    CacheWriteUsage: {
+      /** @enum {unknown} */
+      billing_class: "30m" | "12h" | "5m" | "1h" | "provider_managed";
+      tokens: number;
+    };
+    /** @description Provider evidence only; estimates stay outside ModelReceipt. Complete requires known token categories; arithmetic, unique write classes and settlement are PROMPT-CACHE predicates. */
+    ModelUsage: {
+      /** @enum {unknown} */
+      availability: "complete" | "partial" | "unavailable";
+      total_input_tokens: number | null;
+      uncached_input_tokens: number | null;
+      cache_read_input_tokens: number | null;
+      cache_write_input_tokens: number | null;
+      cache_write_breakdown: components["schemas"]["CacheWriteUsage"][];
+      output_tokens: number | null;
+      /** @enum {unknown} */
+      billing_basis: "token" | "gpu_hour";
+      pricing_revision: string | null;
+      provider_receipt_ref: string | null;
+      billed_cost_microunits: number | null;
+    } & (unknown & unknown);
+    /** @description Digest of canonical capability fields excluding capability_digest. Qualified evidence binds exact profile/wire/serializer; not_applicable requires verified absence of this feature. */
+    PromptCacheCapabilities: {
+      /** @enum {unknown} */
+      state: "qualified" | "required" | "not_applicable";
+      capability_digest: string;
+      /** @enum {unknown} */
+      provider_behavior: "automatic" | "opt_in" | "none" | "unknown";
+      /** @enum {unknown} */
+      cache_scope:
+        | "model_shared"
+        | "customer"
+        | "organization"
+        | "workspace"
+        | "project"
+        | "none"
+        | "unknown";
+      disable_supported: boolean;
+      /** @description Evidenced maximum after the last eligible use or refresh, not initial creation. Null means no proven upper bound; reuse TTL is not this bound. */
+      max_retention_seconds: number | null;
+      minimum_prefix_tokens: number | null;
+      qualification_record_id: string | null;
+      options: components["schemas"]["PromptCacheOption"][];
+    } & (unknown & unknown);
+    PromptCacheChoice: {
+      option_id: string;
+      capability_digest: string;
+      policy_digest: string;
+    };
+    /** @description Immutable profile-owned option; native mapping and TTL are validated together by PROMPT-CACHE. */
+    PromptCacheOption: {
+      option_id: string;
+      label: string;
+      /** @enum {unknown} */
+      mode: "automatic" | "disabled";
+      /** @enum {unknown} */
+      wire_mode:
+        | "provider_default"
+        | "openai_implicit"
+        | "openai_bypass"
+        | "anthropic_automatic"
+        | "anthropic_bypass";
+      /** @enum {unknown} */
+      ttl: "provider_managed" | "30m" | "12h" | "5m" | "1h" | "none";
+      /** @enum {unknown} */
+      billing_basis: "token" | "gpu_hour";
+    };
+    PromptCacheOptionsView: {
+      /** @enum {unknown} */
+      state: "ready" | "unavailable" | "not_applicable";
+      capability_digest: string;
+      policy_digest: string | null;
+      default_option_id: string | null;
+      options: components["schemas"]["PromptCacheOption"][];
+      /** @enum {unknown} */
+      blocking_code:
+        | null
+        | "cache_option_unsupported"
+        | "cache_policy_denied"
+        | "cache_qualification_required"
+        | "cache_selection_stale";
+    } & (unknown & unknown);
+    /** @description Configuration or service-profile restriction under current tenant/platform ceilings. Retention ceiling is measured after last eligible use/refresh. TTL is not maximum retention. Digest covers complete canonical effective policy including enforced ceilings. */
+    PromptCachePolicy: {
+      allowed_option_ids: string[];
+      default_option_id: string;
+      provider_caching_allowed: boolean;
+      allowed_cache_scopes: (
+        | "model_shared"
+        | "customer"
+        | "organization"
+        | "workspace"
+        | "project"
+        | "none"
+        | "unknown"
+      )[];
+      max_retention_seconds: number | null;
+    };
+    ResolvedPromptCache: {
+      option: components["schemas"]["PromptCacheOption"];
+      capability_digest: string;
+      policy_digest: string;
+      /** @enum {unknown} */
+      selection_source: "selection" | "configuration" | "service_profile";
+    };
+    /** @description Binding resolved by the named authority domain. That domain owns reservation/admission and dispatch intent atomically; the shared gateway reconciles a single request without a cross-database transaction or fabricated case. For purpose=scoring, TypedScoringRequest.scorer_binding_id resolves exactly one ResolvedScorerBinding in the same immutable RunExecutionSnapshot. ServiceModelBinding.owner.kind=run and owner.run_id match that Run; owner_binding_id equals scorer_binding_id. The selecting_model_binding_id identifies the admitted agent slot. Resolve exact configuration/provider/credential/grant/adapter/rubric/evaluation pins, apply current denials and original root budget, and reject a foreign/replaced binding before paid dispatch. Resume preserves pins; changing scorer configuration or evaluation requires a new Run. Existing ServiceModelRequest/ModelReceipt and reservation ledger remain the sole paid path. */
+    ServiceModelBinding: {
+      tenant_id: string;
+      principal_id: string;
+      audience_id: string;
+      recovery_generation: string;
+      admission_id: string;
+      policy_digest: string;
+      owner:
+        | {
+            /** @constant */
+            kind: "case";
+            case_id: string;
+            generation: number;
+            objective_revision: number;
+            run_id: string;
+          }
+        | {
+            /** @constant */
+            kind: "job";
+            job_id: string;
+            scope_id: string;
+          }
+        | {
+            /** @constant */
+            kind: "run";
+            run_id: string;
+            objective_revision: number;
+          };
+      owner_binding_id: string;
+      /** @enum {unknown} */
+      authority_domain: "application" | "knowledge" | "memory";
+      application_project_id: string;
+    } & unknown;
+    /** @description Server-owned immutable record in binding.authority_domain, committed with admission/reservation/dispatch intent. request_digest binds the canonical ServiceModelRequest; prepared_request_digest binds exact native body after compilation. Resolve via admitted owner, never caller-supplied cache parameters. Service selection source is service_profile; embeddings/no applicable cache have null. */
+    ServiceModelCacheAdmission: {
+      binding: components["schemas"]["ServiceModelBinding"];
+      request_id: string;
+      reservation_id: string;
+      model_profile_id: string;
+      input_digest: string;
+      profile_digest: string;
+      request_digest: string;
+      prepared_request_digest: string;
+      caching: components["schemas"]["ResolvedPromptCache"] | null;
+    };
     CaseCreate: {
       message: string;
       source_binding_id?: string;
@@ -7922,27 +8073,6 @@ export interface components {
     } & {
       [key: string]: unknown;
     };
-    CacheWriteUsage: {
-      /** @enum {unknown} */
-      billing_class: "30m" | "12h" | "5m" | "1h" | "provider_managed";
-      tokens: number;
-    };
-    /** @description Provider evidence only; estimates stay outside ModelReceipt. Complete requires known token categories; arithmetic, unique write classes and settlement are PROMPT-CACHE predicates. */
-    ModelUsage: {
-      /** @enum {unknown} */
-      availability: "complete" | "partial" | "unavailable";
-      total_input_tokens: number | null;
-      uncached_input_tokens: number | null;
-      cache_read_input_tokens: number | null;
-      cache_write_input_tokens: number | null;
-      cache_write_breakdown: components["schemas"]["CacheWriteUsage"][];
-      output_tokens: number | null;
-      /** @enum {unknown} */
-      billing_basis: "token" | "gpu_hour";
-      pricing_revision: string | null;
-      provider_receipt_ref: string | null;
-      billed_cost_microunits: number | null;
-    } & (unknown & unknown);
     ModelReceipt: {
       request_id: string;
       reservation_id: string;
@@ -8027,40 +8157,6 @@ export interface components {
           artifact: components["schemas"]["Artifact"];
           run_id: string;
         };
-    /** @description Binding resolved by the named authority domain. That domain owns reservation/admission and dispatch intent atomically; the shared gateway reconciles a single request without a cross-database transaction or fabricated case. For purpose=scoring, TypedScoringRequest.scorer_binding_id resolves exactly one ResolvedScorerBinding in the same immutable RunExecutionSnapshot. ServiceModelBinding.owner.kind=run and owner.run_id match that Run; owner_binding_id equals scorer_binding_id. The selecting_model_binding_id identifies the admitted agent slot. Resolve exact configuration/provider/credential/grant/adapter/rubric/evaluation pins, apply current denials and original root budget, and reject a foreign/replaced binding before paid dispatch. Resume preserves pins; changing scorer configuration or evaluation requires a new Run. Existing ServiceModelRequest/ModelReceipt and reservation ledger remain the sole paid path. */
-    ServiceModelBinding: {
-      tenant_id: string;
-      principal_id: string;
-      audience_id: string;
-      recovery_generation: string;
-      admission_id: string;
-      policy_digest: string;
-      owner:
-        | {
-            /** @constant */
-            kind: "case";
-            case_id: string;
-            generation: number;
-            objective_revision: number;
-            run_id: string;
-          }
-        | {
-            /** @constant */
-            kind: "job";
-            job_id: string;
-            scope_id: string;
-          }
-        | {
-            /** @constant */
-            kind: "run";
-            run_id: string;
-            objective_revision: number;
-          };
-      owner_binding_id: string;
-      /** @enum {unknown} */
-      authority_domain: "application" | "knowledge" | "memory";
-      application_project_id: string;
-    } & unknown;
     ServiceModelRequest: {
       binding: components["schemas"]["ServiceModelBinding"];
       request_id: string;
@@ -10554,11 +10650,6 @@ export interface components {
       work_kind: "general" | "implementation";
       work_authorization_id: string | null;
     } & (unknown & unknown);
-    PromptCacheChoice: {
-      option_id: string;
-      capability_digest: string;
-      policy_digest: string;
-    };
     AgentModelSettings: {
       reasoning_effort: string | null;
       temperature: number | null;
@@ -10858,22 +10949,6 @@ export interface components {
       items: components["schemas"]["TaskView"][];
       next_cursor: string | null;
     };
-    /** @description Configuration or service-profile restriction under current tenant/platform ceilings. Retention ceiling is measured after last eligible use/refresh. TTL is not maximum retention. Digest covers complete canonical effective policy including enforced ceilings. */
-    PromptCachePolicy: {
-      allowed_option_ids: string[];
-      default_option_id: string;
-      provider_caching_allowed: boolean;
-      allowed_cache_scopes: (
-        | "model_shared"
-        | "customer"
-        | "organization"
-        | "workspace"
-        | "project"
-        | "none"
-        | "unknown"
-      )[];
-      max_retention_seconds: number | null;
-    };
     ProjectModelSettings: {
       provider_profile_id: string;
       model_profile_id: string;
@@ -10899,39 +10974,6 @@ export interface components {
       connection_grant_id: string | null;
       cache_policy: components["schemas"]["PromptCachePolicy"] | null;
     };
-    /** @description Immutable profile-owned option; native mapping and TTL are validated together by PROMPT-CACHE. */
-    PromptCacheOption: {
-      option_id: string;
-      label: string;
-      /** @enum {unknown} */
-      mode: "automatic" | "disabled";
-      /** @enum {unknown} */
-      wire_mode:
-        | "provider_default"
-        | "openai_implicit"
-        | "openai_bypass"
-        | "anthropic_automatic"
-        | "anthropic_bypass";
-      /** @enum {unknown} */
-      ttl: "provider_managed" | "30m" | "12h" | "5m" | "1h" | "none";
-      /** @enum {unknown} */
-      billing_basis: "token" | "gpu_hour";
-    };
-    PromptCacheOptionsView: {
-      /** @enum {unknown} */
-      state: "ready" | "unavailable" | "not_applicable";
-      capability_digest: string;
-      policy_digest: string | null;
-      default_option_id: string | null;
-      options: components["schemas"]["PromptCacheOption"][];
-      /** @enum {unknown} */
-      blocking_code:
-        | null
-        | "cache_option_unsupported"
-        | "cache_policy_denied"
-        | "cache_qualification_required"
-        | "cache_selection_stale";
-    } & (unknown & unknown);
     SupportedModelSettings: {
       /** @enum {string} */
       state: "qualified" | "unavailable";
@@ -11202,29 +11244,6 @@ export interface components {
       expected_revision: number;
       settings: components["schemas"]["ModelConnectionSettings"];
     };
-    /** @description Digest of canonical capability fields excluding capability_digest. Qualified evidence binds exact profile/wire/serializer; not_applicable requires verified absence of this feature. */
-    PromptCacheCapabilities: {
-      /** @enum {unknown} */
-      state: "qualified" | "required" | "not_applicable";
-      capability_digest: string;
-      /** @enum {unknown} */
-      provider_behavior: "automatic" | "opt_in" | "none" | "unknown";
-      /** @enum {unknown} */
-      cache_scope:
-        | "model_shared"
-        | "customer"
-        | "organization"
-        | "workspace"
-        | "project"
-        | "none"
-        | "unknown";
-      disable_supported: boolean;
-      /** @description Evidenced maximum after the last eligible use or refresh, not initial creation. Null means no proven upper bound; reuse TTL is not this bound. */
-      max_retention_seconds: number | null;
-      minimum_prefix_tokens: number | null;
-      qualification_record_id: string | null;
-      options: components["schemas"]["PromptCacheOption"][];
-    } & (unknown & unknown);
     ModelRecommendation: {
       purpose: string;
       /** @enum {string} */
@@ -11327,13 +11346,6 @@ export interface components {
     };
     RevisionCommand: {
       expected_revision: number;
-    };
-    ResolvedPromptCache: {
-      option: components["schemas"]["PromptCacheOption"];
-      capability_digest: string;
-      policy_digest: string;
-      /** @enum {unknown} */
-      selection_source: "selection" | "configuration" | "service_profile";
     };
     /** @description Immutable admission pins copy ModelConnectionSettings.provider_metadata exactly. A self-hosted endpoint carries locality and budget ownership, never fabricated cloud metadata. credential_generation is null only for an exact qualified authentication profile with auth_profile=none; credentialed profiles require the active promoted generation. Current revocation overlays always apply and cannot rewrite this snapshot. */
     ResolvedModelSelection: {
