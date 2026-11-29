@@ -33,6 +33,14 @@ of tenant governance from project content permissions. The
 routes, conformance command and evidence limits. Wider tenancy and execution
 isolation remain pending.
 
+Local OIDC-02 adds immutable approved provider profiles, exact discovery and
+endpoint checks, public HTTPS destination pinning and a bounded signing-key
+cache. The [OIDC profile guide](docs/development/oidc-profile.md) describes the
+supported generic OIDC capability set, refusal behavior, key rotation, resource
+limits and complete local conformance command. Entra, outbound certificate
+assertions, provider activation and live external-provider qualification remain
+outside this implemented scope.
+
 Local TEN-02 project access administration adds project-owned groups, membership
 and role assignments, atomic creator bootstrap, bounded member-candidate search
 and protection against removing the last usable administrator. The

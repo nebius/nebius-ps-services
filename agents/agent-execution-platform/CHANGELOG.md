@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Document local OIDC-02 approved profiles, exact metadata and endpoint binding,
+  bounded JWKS retention and signing-key rotation, public HTTPS transport limits
+  and fail-closed refusals; include component and complete conformance commands
+  while retaining external-provider, activation and production limitations.
 - Document local TEN-02 project access administration, atomic creator bootstrap,
   current-authority retries, last-administrator and scope safeguards, bounded
   candidate projection, suspension boundaries and the full conformance command;
