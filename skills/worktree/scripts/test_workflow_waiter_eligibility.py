@@ -11,12 +11,13 @@ import workflow_execution as engine
 import workflow_projects as projects
 from workflow_state import lock, read, write
 from test_workflow_fixture import prepare_execution
-from test_workflow_prerequisite_lifecycle import PrerequisiteLifecycleTests, repair
+import test_workflow_prerequisite_lifecycle as lifecycle
+from test_workflow_prerequisite_lifecycle import repair
 
 
 class WaiterEligibilityTests(unittest.TestCase):
     def setUp(self):
-        self.fixture = PrerequisiteLifecycleTests(
+        self.fixture = lifecycle.PrerequisiteLifecycleTests(
             "test_admission_replay_drift_and_gate_denial_have_no_effects")
         self.addCleanup(self.fixture.doCleanups)
         complete = repair.complete_remediation

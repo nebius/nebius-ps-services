@@ -6,7 +6,7 @@ from unittest import mock
 
 import workflow_execution as engine
 from workflow_state import read, write
-from test_workflow_contracts import DirectExecutionTests
+import test_workflow_contracts as fixtures
 from test_workflow_fixture import complete_wave, phase_checkpoint, prepare_execution, seed_readiness
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "sdlc-classify-failure/scripts"))
@@ -17,7 +17,7 @@ from test_repair_control import design_gate, failure_payload, revalidation_paylo
 
 class PrerequisiteLifecycleTests(unittest.TestCase):
     def setUp(self):
-        self.f = DirectExecutionTests()
+        self.f = fixtures.DirectExecutionTests()
         self.f.workflow_owner = "agentic-sdlc"
         self.f.setUp()
         self.addCleanup(self.f.doCleanups)
