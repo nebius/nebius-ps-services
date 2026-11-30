@@ -432,8 +432,18 @@ before one replacement dispatch under the existing per-PR concurrency group.
 Scheduled recovery never retries a failure. An uncertain dispatch without a
 unique authenticated replacement stops for reconciliation; repeating the same
 request cannot authorize another dispatch. Historical failures remain visible.
+
+One explicitly approved historical exception applies to PR #270 result
+`697efb50673654e5e93c7cf5483d96068a3a24fd`: it predates the repository CI partition
+test suite. Only trusted post-merge verification of that exact result may omit
+that newer suite. The condition uses the authenticated result SHA, never mutable
+workspace file presence. Every other revision and event still runs the suite;
+all original CI, qualification and Pages gates remain required. Report this
+omission separately when reporting the historical result's verification.
 All exact-result CI, release qualification and Pages gates must still pass.
 
 The policy correction on 2026-11-30 was read back independently, with branch
 protection, token defaults and fork approvals unchanged. GitHub rejected a rerun
-of the observed startup failure; a new natural PR event must provide live admission proof.
+of the observed startup failure. A fresh natural
+[PR event run](https://github.com/nebius/nebius-ps-services/actions/runs/46528137092)
+subsequently completed the trusted observer successfully.

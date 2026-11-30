@@ -349,8 +349,9 @@ is separate from the acceptance oracle and cannot satisfy a required stage.
 
 Before UAT, a new clean candidate may require another evaluation after a counted
 repair. The owner verifies the current evaluation cursor, exact candidate and
-fingerprints, preserves every prior PASS, and records its repair binding. At most
-four additional evaluations fit the unchanged four-dispatch ceiling. Reusing a
+fingerprints, preserves every prior PASS, and records its repair binding.
+Each additional evaluation must bind a distinct admitted repair under the current
+per-issue policy; there is no shared feature-wide dispatch ceiling. Reusing a
 cursor, repeating the same candidate, repeating capability/UAT, or any failed
 browser attempt requires a new trial; no prior failure becomes passing. Final
 qualification verifies each repeated evaluation's completed repair gate, including
@@ -631,8 +632,9 @@ aggregate rebuild and Implement companion remain required.
 
 - Prove structural feedback is distinct from missing acceptance, semantics,
   permissions and executed failures; exhaust two submissions/300 active seconds
-  without renewing on hash/process/worker replacement. Preserve fourth-dispatch
-  completion and fifth refusal across nested recovery.
+  without renewing on hash/process/worker replacement. Preserve per-issue spend
+  across nested recovery, allow independent issues, and queue a tenth unsuccessful
+  repair without blocking a successful tenth repair's normal revalidation.
 - Check steering order, current context/plan/evidence, timestamp/checkpoint
   convergence, resolved historical entries and stale/fabricated receipt denial.
   Execute the returned readiness command from its supplied selected-project

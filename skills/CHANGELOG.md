@@ -9,7 +9,9 @@ All notable changes to the reusable Agent Skills are tracked here.
 
 - Repair CI fixtures to use execution-scoped phase state, authenticated impact
   ancestry, explicit worker ceilings, per-issue repair budgets and owner-private
-  locks without weakening production validation or cleanup guards.
+  locks without weakening production validation or cleanup guards. Align
+  statistics task identities, complete document-program capability coverage,
+  and verifier expectations with the current publication and repair contracts.
 
 - Verify retained resource-isolation source through its complete owning proof
   during readiness, preserving original byte hashes and detecting proof drift.

@@ -86,7 +86,7 @@ No independent verification evidence was recorded before schema migration.
 
 <!-- /FEATURE: FEAT-001 -->
 
-<!-- FEATURE: FEAT-002 reqs=REQ-002 status=ready delivery=implemented priority=P1 version=9 -->
+<!-- FEATURE: FEAT-002 reqs=REQ-002 status=ready delivery=implemented priority=P1 version=10 -->
 ### FEAT-002: Shared protected merge automation
 
 #### Requirements Covered
@@ -100,6 +100,8 @@ The earlier broker had separate ordinary-review and Dependabot metadata admissio
 #### Design Details
 
 Manual completion recovery accepts a complete failed-run ID/attempt pair, mutually exclusive with ordinary source callbacks. The trusted completion owner validates the numeric operator and triggering actor, fresh dispatch attempt, default workflow, original result routing receipt and broker intent, merged result containment, and the current terminal failed producer. Under the existing per-PR result-CI concurrency group it journals the failed run number, workflow, original broker and result identities before a replacement dispatch. A distinct newer correlated run settles that request only with matching trusted routing; missing or ambiguous replacement evidence blocks retries. A successful or running producer, stale attempt, foreign workflow/broker or unauthorized actor cannot request effects. The new workflow tests the original result SHA; old failures remain visible. Ordinary schedules and callbacks never initiate replacements. Existing whole-run success, exact-result artifacts, service qualification and Pages gates remain authoritative. GitHub provides no atomic compare-and-swap against an independent human rerun, so recheck immediately before the effect and preserve any concurrent evidence.
+
+The repository has one explicitly approved historical exception: the authenticated post-merge result `697efb50673654e5e93c7cf5483d96068a3a24fd` from PR #270 predates `.github/scripts/test_ci_parallelism.py`. Its recovery may omit only that newer suite. The step condition uses validated post-merge identity and the exact result SHA, not mutable file existence; all other revisions and events still execute it. Original CI tests, whole-run success, qualification and Pages gates remain required. This repository-specific exception is not part of portable workflow templates. Verify the admitted historical case and rejection of every other revision/event, then disclose the omitted newer suite separately from original-result CI success.
 
 All ordinary PRs and configured Dependabot updates, including Docker, use local review-pr, safe repairs through create-pr, fresh exact-head/base review and CI, then merge-pr. Standalone review records evidence without starting a merge; a complete review-and-merge request authorizes the sequence. Route Python, Actions and Docker changes to the matching specialists and stop for unsafe findings, unavailable meaningful validation or human objections. Every changed head or base invalidates earlier review.
 
@@ -161,6 +163,8 @@ Code, instructions, templates and tests agree; independent review passes. Report
 
 #### Implementation Evidence
 
+The approved historical suite exemption is implemented in `merge-automation-ci.yml`, bound to trusted post-merge identity and the full PR #270 result SHA. The operator guide and root README disclose its scope; portable templates have no exemption.
+
 Removed the temporary `github-report-ci.yml` validator and its transition-only test after PR #239 deployed the updated required-CI policy to `main`. The retired project and release workflow remain absent.
 
 Current inventory alignment: the CI policy, both workflow listeners and release-test inventory cover the maintained project set. The specifications use that inventory instead of fixed workflow counts.
@@ -172,6 +176,8 @@ Implemented candidate diagnostic visibility in the deployed completion workflow 
 Implemented universal positive COMMENT review admission and explicit trusted operator dispatch. Deleted dependency metadata admission, its producer/template, policy key and obsolete check exclusion. Removed rollout controls with no replacement or compatibility path. Completion selection and CI checkout require operator-dispatched positive-review intents; immutable receipts, repeated CI/review gates, exact-result checkout, journals and publication ownership remain. Dependabot configuration is unchanged. Updated instructions, reusable assets, evaluations, READMEs and Unreleased changelogs; installed the four changed skill payloads from their verified source owners.
 
 #### Verification Evidence
+
+Historical-exception source validation: the original immutable tree lacks the newer repository suite; the exact-SHA condition leaves every other revision/event mandatory. Workflow syntax, all 11 CI scheduling/coverage tests and scoped Markdown checks pass. The new exception has not yet been deployed or exercised in historical result CI; those live outcomes remain separate.
 
 Implemented manual failed-result recovery in the completion helper, workflow and
 reusable template. Focused completion and merge-gate tests pass, including
@@ -301,7 +307,8 @@ only ci-status-observer.yml and permits pull_request_target/workflow_run; ID
 unchanged. Independent API readback confirmed all final policy bodies and
 unchanged adjacent branch protection, token permissions and fork approvals.
 Updated the operations guide, root README and Unreleased changelog locally.
-The failed startup run cannot be rerun; fresh-event proof remains pending.
+The failed startup run cannot be rerun. Fresh same-repository PR-event observer
+run `46528137092` completed successfully after the repair.
 
 #### Verification Evidence
 
@@ -314,9 +321,15 @@ existing focused tests passed against trusted default commit
 checkout, job permissions and reviewer same-repository/draft boundaries.
 All 16 deployed workflow paths retained their declared triggers. The 684
 path/event partition cases passed, and unknown event types were rejected by
-the allowlists. No fresh post-activation workflow run was available during
-implementation: live-event and GitHub negative-enforcement evidence remain
-pending, so the requirement is active and delivery is implemented, not verified.
+the allowlists. That earlier activation had no fresh post-activation workflow
+run and does not establish live behavior for the current repair.
+
+Current repair evidence: the successful
+[PR-event observer run](https://github.com/nebius/nebius-ps-services/actions/runs/46528137092)
+proves positive same-repository admission and observer execution. Workflow-run
+observers also completed and published the correct pending status while required
+CI remained active. Fresh fork-event and GitHub negative-enforcement trials
+remain unverified; the requirement stays active and delivery implemented.
 
 <!-- /FEATURE: FEAT-003 -->
 

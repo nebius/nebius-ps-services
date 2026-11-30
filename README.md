@@ -86,6 +86,8 @@ policies allow privileged PR events only for reviewer routing and CI status
 observation; the same guide records policy ownership, verification and rollback.
 Completion CI can run from
 a newer workflow revision; its exact-result artifact identifies the tested commit.
+The [recovery guide](.github/merge-automation.md#repairing-failed-result-ci) records
+the sole approved historical suite exemption, bound to PR #270's exact result.
 Verify skill installation and default-branch workflow deployment separately
 from source tests, CI and live completion.
 

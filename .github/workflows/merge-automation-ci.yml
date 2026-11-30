@@ -174,6 +174,10 @@ jobs:
       - name: Install workflow parser
         run: python3 -m pip install PyYAML==6.0.3
       - name: Test CI partition coverage and scheduling
+        # PR #270 predates this suite; all other revisions still require it.
+        if: >-
+          needs.merge-inputs.outputs.post_merge != 'true' ||
+          needs.merge-inputs.outputs.checkout_sha != '697efb50673654e5e93c7cf5483d96068a3a24fd'
         run: python3 -B .github/scripts/test_ci_parallelism.py
       - name: Test publishing and workflow contracts
         run: |
