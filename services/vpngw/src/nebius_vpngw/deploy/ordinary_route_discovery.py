@@ -7,6 +7,9 @@ from dataclasses import dataclass
 from typing import Any, cast
 
 from ..enforced_routing import compile_policies, resolve_sources
+from ..nebius.errors import NetworkResolutionError
+from ..nebius.policy import ReadPolicy
+from ..nebius.vpc import resolve_gateway_network
 from ..nebius_pagination import collect_nebius_pages, nebius_resource_id
 from .ordinary_route_ownership import RouteJournal
 from .ordinary_route_policy import Policy, freeze, prefix
@@ -16,7 +19,6 @@ from .vm_ha_cloud import (
     InstanceCloudState,
     allocation_observation,
     instance_cloud_state,
-    nebius_request_error_code_is,
     vm_ha_request_kwargs,
 )
 
@@ -111,27 +113,35 @@ class Discovery:
         network_id = str(self.local.get("gateway_group", {}).get("network_id") or "")
         if not network_id:
             try:
-                subnet = subnets_client.get_by_name(
-                    vpc.GetSubnetByNameRequest(
-                        parent_id=project,
-                        name=self.routes._gateway_subnet_name(self.local),
-                    ),
-                    **vm_ha_request_kwargs(),
-                ).wait()
-                if subnet.metadata.parent_id != project or not resource_id(subnet):
-                    raise RuntimeError("Gateway subnet discovery returned foreign identity")
-                network_id = str(subnet.spec.network_id)
-            except Exception as error:
-                if not nebius_request_error_code_is(error, "NOT_FOUND"):
-                    raise
-                networks = _list(networks_client, vpc.ListNetworksRequest, project)
-                defaults = [
-                    network for network in networks if network.metadata.name == "default-network"
-                ]
-                candidates = defaults or list(networks)
-                if len(candidates) != 1:
-                    raise RuntimeError("Ordinary route VPC discovery is ambiguous")
-                network_id = resource_id(candidates[0])
+                selection = resolve_gateway_network(
+                    sdk,
+                    project_id=project,
+                    network_id=None,
+                    gateway_subnet_name=self.routes._gateway_subnet_name(self.local),
+                    list_context="Ordinary route resource",
+                    policy=ReadPolicy(request_kwargs=vm_ha_request_kwargs),
+                )
+            except NetworkResolutionError as error:
+                reason = error.reason
+                if reason in ("no-networks", "ambiguous"):
+                    raise RuntimeError("Ordinary route VPC discovery is ambiguous") from error
+                if reason == "gateway-subnet-inexact":
+                    raise RuntimeError(
+                        "Gateway subnet discovery returned foreign identity"
+                    ) from error
+                if reason == "gateway-subnet-unavailable":
+                    raise RuntimeError("Gateway subnet discovery is unavailable") from error
+                if reason == "gateway-subnet-elsewhere":
+                    raise RuntimeError(
+                        "Gateway subnet is not in the discovered gateway VPC; "
+                        "set gateway_group.network_id explicitly"
+                    ) from error
+                if reason == "default-unavailable":
+                    raise RuntimeError("Ordinary route VPC discovery is unavailable") from error
+                if reason in ("default-inexact", "missing-id", "foreign-project"):
+                    raise RuntimeError("Ordinary route network identity changed") from error
+                raise
+            network_id = selection.network_id
         network = _get(networks_client, vpc.GetNetworkRequest(id=network_id))
         if (
             resource_id(network) != network_id

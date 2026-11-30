@@ -22,11 +22,14 @@ import yaml
 
 from .. import boot_policy, ingress_policy
 from ..config_loader import GatewayGroupSpec
+from ..nebius.errors import NetworkResolutionError
+from ..nebius.policy import WORKSTATION_READ
+from ..nebius.vpc import other_network_names, resolve_gateway_network
 from ..nebius_auth import (
     build_operator_sdk_client,
     error_chain_has_cli_authentication_failure,
 )
-from ..nebius_pagination import collect_nebius_pages, nebius_resource_id
+from ..nebius_pagination import NebiusPaginationError, collect_nebius_pages, nebius_resource_id
 from ..schema import (
     VMHAMigrationRouteBinding,
     VMHARole,
@@ -7530,117 +7533,94 @@ class VMManager:
         report_selection: bool = False,
         strict: bool = False,
     ) -> tuple[t.Any, str, str, t.Any]:
-        from nebius.api.nebius.vpc.v1 import (  # type: ignore
-            GetNetworkByNameRequest,
-            GetNetworkRequest,
-            ListNetworksRequest,
-            NetworkServiceClient,
-            SubnetServiceClient,
-        )
+        from nebius.api.nebius.vpc.v1 import SubnetServiceClient  # type: ignore
 
-        net_client = NetworkServiceClient(client)  # type: ignore
-        network_obj = None
-        if spec.network_id:
-            try:
-                network_obj = net_client.get(GetNetworkRequest(id=spec.network_id)).wait()
-                if report_selection:
-                    self._report_gateway_network_once(
-                        f"[VMManager] Using network from YAML: {spec.network_id}"
-                    )
-            except Exception as e:
+        if not spec.network_id and report_selection:
+            self._report_gateway_network_once(
+                "[VMManager] No gateway_group.network_id in YAML, auto-discovering network..."
+            )
+        try:
+            selection = resolve_gateway_network(
+                client,
+                project_id=self.project_id or "",
+                network_id=spec.network_id or None,
+                gateway_subnet_name=None,
+                policy=WORKSTATION_READ,
+            )
+        except NetworkResolutionError as error:
+            reason = error.reason
+            if reason == "explicit-unreadable":
                 raise RuntimeError(
                     f"[VMManager] Specified network_id '{spec.network_id}' could not be read."
-                ) from e
-        else:
-            if report_selection:
+                ) from error
+            if reason == "explicit-inexact":
+                raise RuntimeError(
+                    "[VMManager] Specified network lookup returned an inexact identity."
+                ) from error
+            if reason in ("default-unavailable", "default-inexact"):
+                raise RuntimeError(
+                    "default-network could not be classified during VPC auto-discovery"
+                ) from error
+            if reason == "no-networks":
+                raise RuntimeError(
+                    "[VMManager] No networks found in project. "
+                    "Please create a network or specify gateway_group.network_id in YAML."
+                ) from error
+            if reason == "ambiguous":
+                raise RuntimeError(
+                    f"[VMManager] Multiple networks found in project: {', '.join(error.names)}. "
+                    "Please specify which network to use by setting gateway_group.network_id in your YAML config."
+                ) from error
+            if reason == "missing-id":
+                raise RuntimeError("[VMManager] Resolved network is missing an id.") from error
+            if reason == "foreign-project":
+                raise RuntimeError(
+                    "[VMManager] Resolved network belongs to a different project."
+                ) from error
+            raise
+
+        if report_selection:
+            if selection.source == "explicit":
                 self._report_gateway_network_once(
-                    "[VMManager] No gateway_group.network_id in YAML, auto-discovering network..."
+                    f"[VMManager] Using network from YAML: {spec.network_id}"
                 )
-            try:
-                network_obj = net_client.get_by_name(
-                    GetNetworkByNameRequest(
-                        parent_id=self.project_id or "",
-                        name="default-network",
-                    )
-                ).wait()
-                if (
-                    str(getattr(getattr(network_obj, "metadata", None), "name", "") or "")
-                    != "default-network"
-                ):
-                    raise RuntimeError("default-network lookup returned an inexact identity")
-                if report_selection:
-                    self._report_gateway_network_once("[VMManager] Found default-network, using it")
-            except Exception as error:
-                if not nebius_request_error_code_is(error, "NOT_FOUND"):
-                    raise RuntimeError(
-                        "default-network could not be classified during VPC auto-discovery"
-                    ) from error
-                network_obj = None
-
-            if network_obj is None:
-                try:
-                    items = collect_nebius_pages(
-                        lambda page_token: net_client.list(
-                            ListNetworksRequest(
-                                parent_id=self.project_id or "",
-                                page_size=1000,
-                                page_token=page_token,
-                            )
-                        ),
-                        context="Network",
-                        item_identity=nebius_resource_id,
-                    )
-                    if not items:
-                        raise RuntimeError(
-                            "[VMManager] No networks found in project. "
-                            "Please create a network or specify gateway_group.network_id in YAML."
+            elif selection.source == "default-network":
+                found_message = "[VMManager] Found default-network, using it"
+                first_report = found_message not in self._reported_gateway_network_messages
+                self._report_gateway_network_once(found_message)
+                if first_report:
+                    try:
+                        others = other_network_names(
+                            client,
+                            project_id=self.project_id or "",
+                            selected_id=selection.network_id,
+                            policy=WORKSTATION_READ,
                         )
-                    if len(items) == 1:
-                        network_obj = t.cast(t.Any, items[0])
-                        net_name = getattr(
-                            getattr(network_obj, "metadata", None),
-                            "name",
-                            "unknown",
+                    except NebiusPaginationError:
+                        # The warning is advisory: it must not fail a resolution that succeeded.
+                        self._report_gateway_network_once(
+                            "[VMManager] Warning: could not list other networks; "
+                            "set gateway_group.network_id to choose explicitly."
                         )
-                        if report_selection:
-                            self._report_gateway_network_once(
-                                f"[VMManager] Found single custom network: {net_name}, using it"
-                            )
                     else:
-                        net_names = [
-                            getattr(getattr(network, "metadata", None), "name", "unknown")
-                            for network in items
-                        ]
-                        raise RuntimeError(
-                            f"[VMManager] Multiple networks found in project: {', '.join(net_names)}. "
-                            "Please specify which network to use by setting gateway_group.network_id in your YAML config."
-                        )
-                except RuntimeError:
-                    raise
-                except Exception as error:
-                    raise RuntimeError("[VMManager] Failed to list networks") from error
+                        if others:
+                            self._report_gateway_network_once(
+                                f"[VMManager] Warning: project also has network(s) "
+                                f"{', '.join(others)}; "
+                                "set gateway_group.network_id to choose explicitly."
+                            )
+            else:
+                self._report_gateway_network_once(
+                    f"[VMManager] Found single custom network: {selection.name}, using it"
+                )
 
-        if network_obj is None:
-            raise RuntimeError(
-                "[VMManager] Could not resolve network. "
-                "Please specify gateway_group.network_id in your YAML config."
-            )
-
-        network_id = self._resource_id(network_obj)
-        if not network_id:
-            raise RuntimeError("[VMManager] Resolved network is missing an id.")
-        if spec.network_id and network_id != spec.network_id:
-            raise RuntimeError("[VMManager] Specified network lookup returned an inexact identity.")
-        if str(getattr(getattr(network_obj, "metadata", None), "parent_id", "") or "") != (
-            self.project_id or ""
-        ):
-            raise RuntimeError("[VMManager] Resolved network belongs to a different project.")
-
-        network_name = (
-            getattr(getattr(network_obj, "metadata", None), "name", None) or "default-network"
-        )
         subnet_client = SubnetServiceClient(client)  # type: ignore
-        return network_obj, network_id, network_name, subnet_client
+        return (
+            selection.network,
+            selection.network_id,
+            selection.name or "default-network",
+            subnet_client,
+        )
 
     def _find_gateway_subnet(
         self,

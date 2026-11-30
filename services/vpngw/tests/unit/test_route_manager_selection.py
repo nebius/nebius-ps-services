@@ -19,6 +19,7 @@ from nebius_vpngw.config_loader import (
 )
 from nebius_vpngw.deploy.route_manager import RouteManagementError, RouteManager
 from nebius_vpngw.deploy.vm_ha_routes import ManagedRouteKind, ManagedRouteOwnership
+from nebius_vpngw.nebius.errors import NetworkResolutionError
 from nebius_vpngw.schema import VMHARouteTarget
 
 _LocalConfig = dict[str, t.Any]
@@ -379,6 +380,10 @@ def test_list_routes_uses_public_sdk_clients_and_reads_all_pages(
             "routes-2": SimpleNamespace(items=[default_route], next_page_token=""),
         }
     )
+    default_network = SimpleNamespace(
+        metadata=SimpleNamespace(id="network-1", name="default-network", parent_id="project-test")
+    )
+    network_client = FakePagedClient({}, by_name=default_network)
     sdk = FakeSDK()
     route_manager = RouteManager(project_id="project-test", auth_token="token-test")
     bgp_calls: list[tuple[ResolvedDeploymentPlan, _LocalConfig]] = []
@@ -395,6 +400,7 @@ def test_list_routes_uses_public_sdk_clients_and_reads_all_pages(
         lambda client: allocation_client,
     )
     monkeypatch.setattr(vpc_v1, "SubnetServiceClient", lambda client: subnet_client)
+    monkeypatch.setattr(vpc_v1, "NetworkServiceClient", lambda client: network_client)
     monkeypatch.setattr(vpc_v1, "RouteServiceClient", lambda client: route_client)
 
     plan = _three_vm_plan()
@@ -416,6 +422,7 @@ def test_list_routes_uses_public_sdk_clients_and_reads_all_pages(
     assert "default-egress" in output
     assert allocation_client.page_tokens == ["", "allocations-2"]
     assert subnet_client.page_tokens == ["", "subnets-2"]
+    assert network_client.requested_names == ["default-network"]
     assert subnet_client.requested_names == ["vpngw-subnet"]
     assert route_client.page_tokens == ["", "routes-2"]
     assert bgp_calls == [(plan, local_cfg)]
@@ -1845,3 +1852,359 @@ def test_summary_quota_failure_never_deletes_working_specifics():
             initial_routes=[route],
         )
     stub.Delete.assert_not_called()
+
+
+class _ImplicitNetworkFakes:
+    """Network and subnet SDK fakes for the implicit gateway-VPC resolution (D1)."""
+
+    def __init__(
+        self,
+        *,
+        default: SimpleNamespace | None = None,
+        networks: list[SimpleNamespace] | None = None,
+        gateway_subnet: SimpleNamespace | None = None,
+        list_error: Exception | None = None,
+    ) -> None:
+        self.default = default
+        self.networks = networks or []
+        self.gateway_subnet = gateway_subnet
+        self.list_error = list_error
+        self.calls: list[tuple[str, str]] = []
+
+    def install(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        import grpc
+        from nebius.aio.service_error import RequestError, RequestStatusExtended
+        from nebius.api.nebius.vpc import v1 as vpc_v1
+
+        not_found = RequestError(
+            RequestStatusExtended(grpc.StatusCode.NOT_FOUND, "m", [], "request", "trace", [])
+        )
+        fakes = self
+
+        class _Waitable:
+            def __init__(self, outcome: object) -> None:
+                self.outcome = outcome
+
+            def wait(self) -> object:
+                if isinstance(self.outcome, BaseException):
+                    raise self.outcome
+                return self.outcome
+
+        class _NetworkClient:
+            def get_by_name(self, request: object, **_kwargs: object) -> _Waitable:
+                fakes.calls.append(("network.get_by_name", str(getattr(request, "name", ""))))
+                return _Waitable(fakes.default if fakes.default is not None else not_found)
+
+            def list(self, request: object, **_kwargs: object) -> _Waitable:
+                fakes.calls.append(("network.list", str(getattr(request, "page_token", ""))))
+                if fakes.list_error is not None:
+                    raise fakes.list_error
+                return _Waitable(SimpleNamespace(items=fakes.networks, next_page_token=""))
+
+        class _SubnetClient:
+            def get_by_name(self, request: object, **_kwargs: object) -> _Waitable:
+                fakes.calls.append(("subnet.get_by_name", str(getattr(request, "name", ""))))
+                return _Waitable(
+                    fakes.gateway_subnet if fakes.gateway_subnet is not None else not_found
+                )
+
+        monkeypatch.setattr(vpc_v1, "NetworkServiceClient", lambda _sdk: _NetworkClient())
+        monkeypatch.setattr(vpc_v1, "SubnetServiceClient", lambda _sdk: _SubnetClient())
+
+
+def _network(identifier: str, name: str, parent: str = "project-test") -> SimpleNamespace:
+    return SimpleNamespace(metadata=SimpleNamespace(id=identifier, name=name, parent_id=parent))
+
+
+def _gateway_subnet(network_id: str, name: str = "vpngw-subnet") -> SimpleNamespace:
+    return SimpleNamespace(
+        metadata=SimpleNamespace(id="subnet-gw", name=name, parent_id="project-test"),
+        spec=SimpleNamespace(network_id=network_id),
+    )
+
+
+def test_implicit_route_network_selects_default_even_when_the_gateway_subnet_exists_on_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fakes = _ImplicitNetworkFakes(
+        default=_network("network-default", "default-network"),
+        gateway_subnet=_gateway_subnet("network-default"),
+    )
+    fakes.install(monkeypatch)
+    route_manager = RouteManager(project_id="project-test")
+
+    network_id = route_manager._resolve_target_network_id_with_sdk(object(), {})
+
+    assert network_id == "network-default"
+    assert fakes.calls == [
+        ("network.get_by_name", "default-network"),
+        ("subnet.get_by_name", "vpngw-subnet"),
+    ]
+
+
+def test_implicit_route_network_uses_the_configured_gateway_subnet_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fakes = _ImplicitNetworkFakes(
+        default=_network("network-default", "default-network"),
+        gateway_subnet=_gateway_subnet("network-default", "custom-gw"),
+    )
+    fakes.install(monkeypatch)
+
+    RouteManager(project_id="project-test")._resolve_target_network_id_with_sdk(
+        object(), {"gateway_group": {"subnet": {"name": "custom-gw"}}}
+    )
+
+    assert ("subnet.get_by_name", "custom-gw") in fakes.calls
+
+
+def test_implicit_route_network_rejects_a_gateway_subnet_on_another_vpc(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fakes = _ImplicitNetworkFakes(
+        default=_network("network-default", "default-network"),
+        gateway_subnet=_gateway_subnet("network-other"),
+    )
+    fakes.install(monkeypatch)
+
+    with pytest.raises(RouteManagementError) as raised:
+        RouteManager(project_id="project-test")._resolve_target_network_id_with_sdk(object(), {})
+
+    assert str(raised.value) == (
+        "Configured gateway subnet is not in the auto-discovered gateway network. "
+        "Set gateway_group.network_id explicitly."
+    )
+    assert "network-other" not in str(raised.value)
+
+
+def test_implicit_route_network_rejects_a_gateway_subnet_with_an_empty_network(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fakes = _ImplicitNetworkFakes(
+        default=_network("network-default", "default-network"),
+        gateway_subnet=_gateway_subnet(""),
+    )
+    fakes.install(monkeypatch)
+
+    with pytest.raises(RouteManagementError, match="Set gateway_group.network_id explicitly"):
+        RouteManager(project_id="project-test")._resolve_target_network_id_with_sdk(object(), {})
+
+
+def test_implicit_route_network_selects_the_only_network_without_a_default(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fakes = _ImplicitNetworkFakes(networks=[_network("network-1", "custom")])
+    fakes.install(monkeypatch)
+
+    network_id = RouteManager(project_id="project-test")._resolve_target_network_id_with_sdk(
+        object(), {}
+    )
+
+    assert network_id == "network-1"
+    assert [call[0] for call in fakes.calls] == [
+        "network.get_by_name",
+        "network.list",
+        "subnet.get_by_name",
+    ]
+
+
+@pytest.mark.parametrize(
+    "networks",
+    [[], [_network("network-1", "a"), _network("network-2", "b")]],
+    ids=["no-networks", "ambiguous"],
+)
+def test_implicit_route_network_is_none_without_a_default_and_one_network(
+    monkeypatch: pytest.MonkeyPatch, networks: list[SimpleNamespace]
+) -> None:
+    fakes = _ImplicitNetworkFakes(networks=networks, gateway_subnet=_gateway_subnet("network-1"))
+    fakes.install(monkeypatch)
+
+    network_id = RouteManager(project_id="project-test")._resolve_target_network_id_with_sdk(
+        object(), {}
+    )
+
+    assert network_id is None
+    assert "subnet.get_by_name" not in [call[0] for call in fakes.calls]
+
+
+def test_explicit_route_network_is_returned_stripped_with_no_sdk_read(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from nebius.api.nebius.vpc import v1 as vpc_v1
+
+    def forbidden(_sdk: object) -> object:
+        raise AssertionError("an explicit network_id must not read the SDK")
+
+    monkeypatch.setattr(vpc_v1, "NetworkServiceClient", forbidden)
+    monkeypatch.setattr(vpc_v1, "SubnetServiceClient", forbidden)
+
+    network_id = RouteManager(project_id="project-test")._resolve_target_network_id_with_sdk(
+        object(), {"gateway_group": {"network_id": "  network-explicit  "}}
+    )
+
+    assert network_id == "network-explicit"
+
+
+def test_implicit_route_network_with_an_empty_id_default_keeps_the_default_lookup_message(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _ImplicitNetworkFakes(default=_network("", "default-network")).install(monkeypatch)
+
+    with pytest.raises(RouteManagementError) as raised:
+        RouteManager(project_id="project-test")._resolve_target_network_id_with_sdk(object(), {})
+
+    assert str(raised.value) == "Default network lookup returned an inexact identity."
+
+
+def test_implicit_route_network_with_a_foreign_only_network_keeps_the_inventory_message(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _ImplicitNetworkFakes(networks=[_network("network-1", "a", "project-other")]).install(
+        monkeypatch
+    )
+
+    with pytest.raises(RouteManagementError) as raised:
+        RouteManager(project_id="project-test")._resolve_target_network_id_with_sdk(object(), {})
+
+    assert str(raised.value) == "Network inventory returned an inexact identity."
+
+
+def test_implicit_route_network_list_failure_keeps_the_route_resource_context(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from nebius_vpngw.nebius_pagination import NebiusPaginationError
+
+    _ImplicitNetworkFakes(list_error=RuntimeError("boom")).install(monkeypatch)
+
+    with pytest.raises(NebiusPaginationError) as raised:
+        RouteManager(project_id="project-test")._resolve_target_network_id_with_sdk(object(), {})
+
+    assert str(raised.value) == "VPC route resource inventory is unavailable"
+
+
+_ROUTE_DEFAULT_INEXACT = "Default network lookup returned an inexact identity."
+_ROUTE_INVENTORY_INEXACT = "Network inventory returned an inexact identity."
+_ROUTE_FAILURES = [
+    ("default-inexact", "default-network", _ROUTE_DEFAULT_INEXACT),
+    ("default-unavailable", "default-network", "Default network inventory is unavailable."),
+    ("missing-id", "default-network", _ROUTE_DEFAULT_INEXACT),
+    ("foreign-project", "default-network", _ROUTE_DEFAULT_INEXACT),
+    ("missing-id", "only-network", _ROUTE_INVENTORY_INEXACT),
+    ("foreign-project", "only-network", _ROUTE_INVENTORY_INEXACT),
+    (
+        "gateway-subnet-inexact",
+        None,
+        "Configured gateway subnet returned an inexact identity.",
+    ),
+    (
+        "gateway-subnet-unavailable",
+        None,
+        "Configured gateway subnet inventory is unavailable.",
+    ),
+    (
+        "gateway-subnet-elsewhere",
+        None,
+        "Configured gateway subnet is not in the auto-discovered gateway network. "
+        "Set gateway_group.network_id explicitly.",
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    ("reason", "source", "message"),
+    _ROUTE_FAILURES,
+    ids=[f"{reason}-{source}" for reason, source, _message in _ROUTE_FAILURES],
+)
+def test_route_manager_maps_each_network_resolution_failure_to_its_message(
+    monkeypatch: pytest.MonkeyPatch, reason: str, source: str | None, message: str
+) -> None:
+    from nebius_vpngw.deploy import route_manager as route_manager_module
+
+    error = NetworkResolutionError(reason, source=source)
+
+    def fail(*_args: object, **_kwargs: object) -> None:
+        raise error
+
+    monkeypatch.setattr(route_manager_module, "resolve_gateway_network", fail)
+
+    with pytest.raises(RouteManagementError) as raised:
+        RouteManager(project_id="project-test")._resolve_target_network_id_with_sdk(object(), {})
+
+    assert type(raised.value) is RouteManagementError
+    assert str(raised.value) == message
+    assert raised.value.__cause__ is error
+
+
+@pytest.mark.parametrize("reason", ["no-networks", "ambiguous"])
+def test_route_manager_returns_none_for_no_or_several_networks(
+    monkeypatch: pytest.MonkeyPatch, reason: str
+) -> None:
+    from nebius_vpngw.deploy import route_manager as route_manager_module
+
+    def fail(*_args: object, **_kwargs: object) -> None:
+        raise NetworkResolutionError(reason)
+
+    monkeypatch.setattr(route_manager_module, "resolve_gateway_network", fail)
+
+    assert (
+        RouteManager(project_id="project-test")._resolve_target_network_id_with_sdk(object(), {})
+        is None
+    )
+
+
+@pytest.mark.parametrize("source", ["default-network", "only-network"])
+def test_route_manager_returns_the_selected_network_and_asks_the_resolver_exactly(
+    monkeypatch: pytest.MonkeyPatch, source: str
+) -> None:
+    from nebius_vpngw.deploy import route_manager as route_manager_module
+    from nebius_vpngw.nebius.policy import WORKSTATION_READ
+    from nebius_vpngw.nebius.vpc import NetworkSelection
+
+    seen: list[dict[str, object]] = []
+
+    def resolve(_sdk: object, **kwargs: object) -> NetworkSelection:
+        seen.append(kwargs)
+        return NetworkSelection(
+            network=object(),
+            network_id="network-selected",
+            name="n",
+            source=source,  # type: ignore[arg-type]
+        )
+
+    monkeypatch.setattr(route_manager_module, "resolve_gateway_network", resolve)
+
+    network_id = RouteManager(project_id="project-test")._resolve_target_network_id_with_sdk(
+        object(), {"gateway_group": {"subnet": {"name": "custom-gw"}}}
+    )
+
+    assert network_id == "network-selected"
+    assert seen == [
+        {
+            "project_id": "project-test",
+            "network_id": None,
+            "gateway_subnet_name": "custom-gw",
+            "list_context": "VPC route resource",
+            "policy": WORKSTATION_READ,
+        }
+    ]
+
+
+@pytest.mark.parametrize(
+    "error",
+    [NetworkResolutionError("explicit-unreadable"), RuntimeError("other")],
+    ids=["unmapped-reason", "non-resolution-error"],
+)
+def test_route_manager_does_not_remap_unexpected_resolver_failures(
+    monkeypatch: pytest.MonkeyPatch, error: Exception
+) -> None:
+    from nebius_vpngw.deploy import route_manager as route_manager_module
+
+    def fail(*_args: object, **_kwargs: object) -> None:
+        raise error
+
+    monkeypatch.setattr(route_manager_module, "resolve_gateway_network", fail)
+
+    with pytest.raises(type(error)) as raised:
+        RouteManager(project_id="project-test")._resolve_target_network_id_with_sdk(object(), {})
+
+    assert raised.value is error

@@ -17,6 +17,9 @@ if t.TYPE_CHECKING:
     from nebius.api.nebius.vpc.v1 import Route, Subnet
 
 from ..config_loader import ResolvedDeploymentPlan, connection_static_remote_prefixes
+from ..nebius.errors import NetworkResolutionError
+from ..nebius.policy import WORKSTATION_READ
+from ..nebius.vpc import resolve_gateway_network
 from ..nebius_pagination import collect_nebius_pages, nebius_resource_id
 from ..schema import VMHAMigrationRouteBinding, VMHARouteTarget
 from .ssh_client_auth import SSHClientAuth, operator_identity, resolve_ssh_client_auth
@@ -1414,12 +1417,6 @@ class RouteManager:
         self,
         sdk: t.Any,
         local_cfg: dict,
-        *,
-        subnet_client: t.Any,
-        get_subnet_by_name_request: t.Any,
-        network_client_type: t.Any,
-        get_network_by_name_request: t.Any,
-        list_networks_request: t.Any,
     ) -> str | None:
         """Resolve the configured or uniquely discoverable VPC through SDK clients."""
         gateway_group = local_cfg.get("gateway_group", {}) or {}
@@ -1427,71 +1424,50 @@ class RouteManager:
         if explicit_network_id:
             return explicit_network_id
 
-        subnet_name = self._gateway_subnet_name(local_cfg)
+        # D1: default-network is chosen first; the gateway subnet must already be on it
+        # (the old gateway-subnet-first order is gone).
         try:
-            subnet = subnet_client.get_by_name(
-                get_subnet_by_name_request(
-                    parent_id=self.project_id or "",
-                    name=subnet_name,
-                )
-            ).wait()
-            metadata = getattr(subnet, "metadata", None)
-            subnet_network_id = getattr(getattr(subnet, "spec", None), "network_id", None)
-            if (
-                not self._metadata_id(subnet)
-                or self._metadata_name(subnet) != subnet_name
-                or str(getattr(metadata, "parent_id", "") or "") != (self.project_id or "")
-                or not subnet_network_id
-            ):
+            selection = resolve_gateway_network(
+                sdk,
+                project_id=self.project_id or "",
+                network_id=None,
+                gateway_subnet_name=self._gateway_subnet_name(local_cfg),
+                list_context="VPC route resource",
+                policy=WORKSTATION_READ,
+            )
+        except NetworkResolutionError as error:
+            reason = error.reason
+            if reason in ("no-networks", "ambiguous"):
+                return None
+            if reason == "default-inexact":
+                raise RouteManagementError(
+                    "Default network lookup returned an inexact identity."
+                ) from error
+            if reason == "default-unavailable":
+                raise RouteManagementError("Default network inventory is unavailable.") from error
+            if reason in ("missing-id", "foreign-project"):
+                if error.source == "default-network":
+                    raise RouteManagementError(
+                        "Default network lookup returned an inexact identity."
+                    ) from error
+                raise RouteManagementError(
+                    "Network inventory returned an inexact identity."
+                ) from error
+            if reason == "gateway-subnet-inexact":
                 raise RouteManagementError(
                     "Configured gateway subnet returned an inexact identity."
-                )
-            return str(subnet_network_id)
-        except RouteManagementError:
-            raise
-        except Exception as error:
-            if not nebius_request_error_code_is(error, "NOT_FOUND"):
+                ) from error
+            if reason == "gateway-subnet-unavailable":
                 raise RouteManagementError(
                     "Configured gateway subnet inventory is unavailable."
                 ) from error
-
-        network_client = network_client_type(sdk)
-        try:
-            network = network_client.get_by_name(
-                get_network_by_name_request(
-                    parent_id=self.project_id or "",
-                    name="default-network",
-                )
-            ).wait()
-            metadata = getattr(network, "metadata", None)
-            network_id = self._metadata_id(network)
-            if (
-                not network_id
-                or self._metadata_name(network) != "default-network"
-                or str(getattr(metadata, "parent_id", "") or "") != (self.project_id or "")
-            ):
-                raise RouteManagementError("Default network lookup returned an inexact identity.")
-            return network_id
-        except RouteManagementError:
+            if reason == "gateway-subnet-elsewhere":
+                raise RouteManagementError(
+                    "Configured gateway subnet is not in the auto-discovered gateway network. "
+                    "Set gateway_group.network_id explicitly."
+                ) from error
             raise
-        except Exception as error:
-            if not nebius_request_error_code_is(error, "NOT_FOUND"):
-                raise RouteManagementError("Default network inventory is unavailable.") from error
-
-        networks = self._list_sdk_items(
-            network_client,
-            list_networks_request,
-            parent_id=self.project_id or "",
-        )
-        if len(networks) == 1:
-            metadata = getattr(networks[0], "metadata", None)
-            network_id = self._metadata_id(networks[0])
-            if not network_id or str(getattr(metadata, "parent_id", "") or "") != (
-                self.project_id or ""
-            ):
-                raise RouteManagementError("Network inventory returned an inexact identity.")
-            return network_id
-        return None
+        return selection.network_id
 
     def _list_allocations(
         self, channel: t.Any
@@ -3942,96 +3918,6 @@ class RouteManager:
             return f"[bold green]{heading} — ACTIVE[/bold green]"
         return f"[bold cyan]{heading}[/bold cyan] [yellow]— STANDBY[/yellow]"
 
-    def _resolve_target_network_id(self, channel, local_cfg: dict) -> str | None:
-        from nebius.api.nebius.vpc.v1 import (  # type: ignore[attr-defined]
-            network_service_pb2,
-            network_service_pb2_grpc,
-            subnet_service_pb2,
-            subnet_service_pb2_grpc,
-        )
-
-        gateway_group = local_cfg.get("gateway_group", {}) or {}
-        explicit_network_id = str(gateway_group.get("network_id") or "").strip()
-        if explicit_network_id:
-            return explicit_network_id
-
-        subnet_name = self._gateway_subnet_name(local_cfg)
-        sstub = subnet_service_pb2_grpc.SubnetServiceStub(channel)
-        try:
-            subnet_obj = sstub.GetByName(
-                subnet_service_pb2.GetSubnetByNameRequest(
-                    parent_id=self.project_id or "",
-                    name=subnet_name,
-                )
-            )
-            metadata = getattr(subnet_obj, "metadata", None)
-            subnet_spec = getattr(subnet_obj, "spec", None)
-            subnet_network_id = getattr(subnet_spec, "network_id", None)
-            if (
-                not self._metadata_id(subnet_obj)
-                or self._metadata_name(subnet_obj) != subnet_name
-                or str(getattr(metadata, "parent_id", "") or "") != (self.project_id or "")
-                or not subnet_network_id
-            ):
-                raise RouteManagementError(
-                    "Configured gateway subnet returned an inexact identity."
-                )
-            return str(subnet_network_id)
-        except RouteManagementError:
-            raise
-        except Exception as error:
-            if not nebius_request_error_code_is(error, "NOT_FOUND"):
-                raise RouteManagementError(
-                    "Configured gateway subnet inventory is unavailable."
-                ) from error
-
-        nstub = network_service_pb2_grpc.NetworkServiceStub(channel)
-        try:
-            network_obj = nstub.GetByName(
-                network_service_pb2.GetNetworkByNameRequest(
-                    parent_id=self.project_id or "",
-                    name="default-network",
-                )
-            )
-            metadata = getattr(network_obj, "metadata", None)
-            network_id = self._metadata_id(network_obj)
-            if (
-                not network_id
-                or self._metadata_name(network_obj) != "default-network"
-                or str(getattr(metadata, "parent_id", "") or "") != (self.project_id or "")
-            ):
-                raise RouteManagementError("Default network lookup returned an inexact identity.")
-            return network_id
-        except RouteManagementError:
-            raise
-        except Exception as error:
-            if not nebius_request_error_code_is(error, "NOT_FOUND"):
-                raise RouteManagementError("Default network inventory is unavailable.") from error
-
-        networks = collect_nebius_pages(
-            lambda page_token: nstub.List(
-                network_service_pb2.ListNetworksRequest(
-                    parent_id=self.project_id or "",
-                    page_size=1000,
-                    page_token=page_token,
-                )
-            ),
-            context="Network",
-            item_identity=nebius_resource_id,
-        )
-
-        if len(networks) == 1:
-            network_obj = networks[0]
-            network_id = self._metadata_id(network_obj)
-            metadata = getattr(network_obj, "metadata", None)
-            if not network_id or str(getattr(metadata, "parent_id", "") or "") != (
-                self.project_id or ""
-            ):
-                raise RouteManagementError("Network inventory returned an inexact identity.")
-            return network_id
-
-        return None
-
     def _select_local_prefix_subnets(
         self,
         subnets,
@@ -4183,13 +4069,9 @@ class RouteManager:
         """List route tables attached to subnets matching gateway.local_prefixes."""
         from nebius.api.nebius.vpc.v1 import (  # type: ignore[attr-defined]
             AllocationServiceClient,
-            GetNetworkByNameRequest,
-            GetSubnetByNameRequest,
             ListAllocationsRequest,
-            ListNetworksRequest,
             ListRoutesRequest,
             ListSubnetsRequest,
-            NetworkServiceClient,
             RouteServiceClient,
             SubnetServiceClient,
         )
@@ -4215,15 +4097,7 @@ class RouteManager:
                 ListAllocationsRequest,
             )
             gateway_subnet_name = self._gateway_subnet_name(local_cfg)
-            target_network_id = self._resolve_target_network_id_with_sdk(
-                sdk,
-                local_cfg,
-                subnet_client=subnet_client,
-                get_subnet_by_name_request=GetSubnetByNameRequest,
-                network_client_type=NetworkServiceClient,
-                get_network_by_name_request=GetNetworkByNameRequest,
-                list_networks_request=ListNetworksRequest,
-            )
+            target_network_id = self._resolve_target_network_id_with_sdk(sdk, local_cfg)
             if not target_network_id:
                 print(
                     "[yellow]Could not resolve the target network for route listing. "

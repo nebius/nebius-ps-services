@@ -5279,5 +5279,72 @@ and customer deployment outcomes separately from implementation evidence.
 
 <!-- /REQUIREMENT: REQ-047 -->
 
+<!-- REQUIREMENT: REQ-048 status=active priority=P1 type=feature -->
+### REQ-048: Consolidate Nebius API access and support cross-project workload subnets
+
+#### User Story
+
+Operators in landing-zone topologies keep the VPC, route tables and gateway in
+one project while workload subnets live in other projects of the same tenant.
+Every gateway mode must work there, and maintainers must be able to tell where
+vpngw calls Nebius. Single-project deployments keep their behavior except for
+the approved route-table rule below.
+
+#### Acceptance Criteria
+
+- All Nebius API calls (SDK construction, reads, write submission and operation
+  settling) live in `src/nebius_vpngw/nebius/`; source-audit tests enforce this.
+  Plans, journals and receipts stay with their features and call into the package.
+  The package imports no deploy, agent or CLI module.
+- One gateway-network resolver serves every caller and keeps REQ-009's order:
+  explicit `network_id`, then `default-network`, then the only VPC, otherwise an
+  ambiguous error. It fails closed when an existing gateway subnet is on a
+  different VPC and warns when `default-network` is chosen while other VPCs exist.
+- The caller owns the time budget; the package derives each request timeout from
+  its default and the time left. Reads stay uncached and never return a partial
+  inventory. REQ-009, REQ-017 and REQ-026 semantics are preserved.
+- In ordinary, VM-HA and enforced modes every managed workload subnet uses its own
+  non-default route table that no other subnet uses. An already isolated table is
+  used in place. Otherwise the existing reviewed `apply` path copies the table and
+  moves only that subnet, then retires owned routes from a source table left with
+  no consumers. `apply --dry-run` shows each conversion and the quota needed.
+  Missing subnet-update permission, quota, or a table attachment that
+  infrastructure as code would revert refuses before any effect with a typed
+  cause; running gateways keep reconciling.
+- A workload subnet may belong to any project in the same tenant when it is
+  attached to the VPC. Every other managed object stays in `project_id`. Only
+  subnet attachment updates may run in a workload subnet's project.
+- `project_id` keeps its meaning (gateway and network owner). Journal paths,
+  runtime bindings, `route_runtime_id` and route labels are unchanged for
+  single-project deployments. Workload-subnet projects are never persisted.
+- A release-capability gate makes `apply` refuse cross-project subnet selection,
+  before any effect, while any gateway runs an older agent.
+
+#### Negative Criteria
+
+- No new command or configuration key, persisted-format change, or legacy reader,
+  alias or migration shim.
+- No partial inventory may authorize an effect, and no route table or route that
+  vpngw does not own is deleted or modified.
+
+#### Validation Method
+
+Source-audit and focused unit tests, make check, relevant integration tests, align
+and code review, then read-only and live lab runs on a landing-zone topology.
+
+#### Test Method
+
+Resolver order matrix, exact-name and typed-error cases, call-count and budget
+assertions, shared/inherited/isolated route-table fixtures in each mode, pre-change
+journals and bindings, mixed-version refusal, and foreign-project workload subnets.
+
+#### Evaluation Method
+
+Compare plans, routes and persisted state before and after on single-project
+fixtures, and observe workload-project traffic through the gateway in each mode,
+including VM-HA failover. Report local and live evidence separately.
+
+<!-- /REQUIREMENT: REQ-048 -->
+
 <!-- maintain-project-specs:requirements:end -->
 <!-- markdownlint-enable MD001 MD013 MD024 MD041 -->

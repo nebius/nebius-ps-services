@@ -33,6 +33,9 @@ from nebius_vpngw.agent.vm_ha_controller import (
 )
 from nebius_vpngw.config_loader import GatewayGroupSpec
 from nebius_vpngw.deploy.vm_manager import VMManager
+from nebius_vpngw.nebius.errors import NetworkResolutionError
+from nebius_vpngw.nebius.vpc import NetworkSelection
+from nebius_vpngw.nebius_pagination import NebiusPaginationError
 from nebius_vpngw.schema import validate_config
 
 
@@ -91,7 +94,12 @@ def test_gateway_network_auto_discovery_reports_once_without_caching_sdk_reads(
         )
     )
     get_by_name = Mock(return_value=SimpleNamespace(wait=lambda: network))
-    network_client = SimpleNamespace(get_by_name=get_by_name)
+    list_networks = Mock(
+        return_value=SimpleNamespace(
+            wait=lambda: SimpleNamespace(items=[network], next_page_token="")
+        )
+    )
+    network_client = SimpleNamespace(get_by_name=get_by_name, list=list_networks)
     subnet_client = object()
     monkeypatch.setattr(vpc_v1, "NetworkServiceClient", lambda _client: network_client)
     monkeypatch.setattr(vpc_v1, "SubnetServiceClient", lambda _client: subnet_client)
@@ -801,4 +809,430 @@ def test_vm_ha_systemd_units_guard_vpn_services_before_controller() -> None:
         "/proc/sys/net/ipv4/ip_forward /etc/vpngw_peer_ips "
         "/etc/vpngw_local_prefixes /etc/ufw "
         "/etc/default/ufw /etc/frr" in controller
+    )
+
+
+def _network_object(identifier: str, name: str) -> SimpleNamespace:
+    return SimpleNamespace(
+        metadata=SimpleNamespace(id=identifier, name=name, parent_id="project-test")
+    )
+
+
+def _install_default_network_fakes(
+    monkeypatch: pytest.MonkeyPatch, listed: list[SimpleNamespace]
+) -> tuple[Mock, Mock]:
+    from nebius.api.nebius.vpc import v1 as vpc_v1
+
+    get_by_name = Mock(
+        return_value=SimpleNamespace(
+            wait=lambda: _network_object("network-default", "default-network")
+        )
+    )
+    list_networks = Mock(
+        return_value=SimpleNamespace(wait=lambda: SimpleNamespace(items=listed, next_page_token=""))
+    )
+    network_client = SimpleNamespace(get_by_name=get_by_name, list=list_networks)
+    monkeypatch.setattr(vpc_v1, "NetworkServiceClient", lambda _client: network_client)
+    monkeypatch.setattr(vpc_v1, "SubnetServiceClient", lambda _client: object())
+    return get_by_name, list_networks
+
+
+def test_default_network_choice_warns_once_when_other_networks_exist(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    default = _network_object("network-default", "default-network")
+    get_by_name, list_networks = _install_default_network_fakes(
+        monkeypatch,
+        [_network_object("network-z", "zeta"), default, _network_object("network-a", "alpha")],
+    )
+    manager = VMManager(project_id="project-test", region="eu-west1")
+    spec = _gateway_group_spec()
+
+    manager._resolve_gateway_network(object(), spec, report_selection=True)
+    manager._resolve_gateway_network(object(), spec, report_selection=True)
+
+    output = capsys.readouterr().out
+    warning = (
+        "[VMManager] Warning: project also has network(s) alpha, zeta; "
+        "set gateway_group.network_id to choose explicitly."
+    )
+    assert output.count(warning) == 1
+    assert output.count("[VMManager] Found default-network, using it") == 1
+    assert output.count("Warning") == 1
+    assert get_by_name.call_count == 2
+    assert list_networks.call_count == 1
+
+
+def test_default_network_choice_does_not_warn_when_it_is_the_only_network(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    default = _network_object("network-default", "default-network")
+    get_by_name, list_networks = _install_default_network_fakes(monkeypatch, [default])
+    manager = VMManager(project_id="project-test", region="eu-west1")
+
+    manager._resolve_gateway_network(object(), _gateway_group_spec(), report_selection=True)
+
+    output = capsys.readouterr().out
+    assert "[VMManager] Found default-network, using it" in output
+    assert "Warning" not in output
+    assert get_by_name.call_count == 1
+    assert list_networks.call_count == 1
+
+
+def test_silent_default_network_resolution_does_not_read_other_networks(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from nebius_vpngw.deploy import vm_manager as vm_manager_module
+
+    _get_by_name, list_networks = _install_default_network_fakes(
+        monkeypatch,
+        [_network_object("network-default", "default-network"), _network_object("n2", "other")],
+    )
+    monkeypatch.setattr(
+        vm_manager_module,
+        "other_network_names",
+        lambda *_a, **_k: pytest.fail("other_network_names must not run on silent resolutions"),
+    )
+    manager = VMManager(project_id="project-test", region="eu-west1")
+
+    result = manager._resolve_gateway_network(object(), _gateway_group_spec())
+
+    assert result[1] == "network-default"
+    assert capsys.readouterr().out == ""
+    assert list_networks.call_count == 0
+
+
+def test_explicit_network_resolution_does_not_read_other_networks(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from nebius.api.nebius.vpc import v1 as vpc_v1
+
+    from nebius_vpngw.deploy import vm_manager as vm_manager_module
+
+    network = _network_object("network-explicit", "custom-network")
+    network_client = SimpleNamespace(get=Mock(return_value=SimpleNamespace(wait=lambda: network)))
+    monkeypatch.setattr(vpc_v1, "NetworkServiceClient", lambda _client: network_client)
+    monkeypatch.setattr(vpc_v1, "SubnetServiceClient", lambda _client: object())
+    monkeypatch.setattr(
+        vm_manager_module,
+        "other_network_names",
+        lambda *_a, **_k: pytest.fail("other_network_names must not run for an explicit network"),
+    )
+    spec = _gateway_group_spec()
+    spec.network_id = "network-explicit"
+
+    VMManager(project_id="project-test", region="eu-west1")._resolve_gateway_network(
+        object(), spec, report_selection=True
+    )
+
+    assert "Warning" not in capsys.readouterr().out
+
+
+def test_default_network_warning_failure_does_not_fail_resolution(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _get_by_name, list_networks = _install_default_network_fakes(monkeypatch, [])
+    list_networks.side_effect = RuntimeError("boom")
+    manager = VMManager(project_id="project-test", region="eu-west1")
+    spec = _gateway_group_spec()
+
+    first = manager._resolve_gateway_network(object(), spec, report_selection=True)
+    second = manager._resolve_gateway_network(object(), spec, report_selection=True)
+
+    assert first[1] == second[1] == "network-default"
+    output = capsys.readouterr().out
+    warning = (
+        "[VMManager] Warning: could not list other networks; "
+        "set gateway_group.network_id to choose explicitly."
+    )
+    assert output.count(warning) == 1
+    assert output.count("[VMManager] Found default-network, using it") == 1
+    assert "boom" not in output
+    assert list_networks.call_count == 1
+
+
+def _vm_resolution_error(
+    reason: str, source: str | None = None, names: tuple[str, ...] = ()
+) -> NetworkResolutionError:
+    return NetworkResolutionError(reason, source=source, names=names)
+
+
+_VM_FAILURE_MESSAGES = [
+    (
+        _vm_resolution_error("explicit-unreadable", "explicit"),
+        "[VMManager] Specified network_id 'network-explicit' could not be read.",
+    ),
+    (
+        _vm_resolution_error("explicit-inexact", "explicit"),
+        "[VMManager] Specified network lookup returned an inexact identity.",
+    ),
+    (
+        _vm_resolution_error("default-unavailable", "default-network"),
+        "default-network could not be classified during VPC auto-discovery",
+    ),
+    (
+        _vm_resolution_error("default-inexact", "default-network"),
+        "default-network could not be classified during VPC auto-discovery",
+    ),
+    (
+        _vm_resolution_error("no-networks"),
+        "[VMManager] No networks found in project. "
+        "Please create a network or specify gateway_group.network_id in YAML.",
+    ),
+    (
+        _vm_resolution_error("ambiguous", names=("alpha", "zeta")),
+        "[VMManager] Multiple networks found in project: alpha, zeta. "
+        "Please specify which network to use by setting gateway_group.network_id in your YAML config.",
+    ),
+    *(
+        (
+            _vm_resolution_error("missing-id", source),
+            "[VMManager] Resolved network is missing an id.",
+        )
+        for source in ("explicit", "default-network", "only-network")
+    ),
+    *(
+        (
+            _vm_resolution_error("foreign-project", source),
+            "[VMManager] Resolved network belongs to a different project.",
+        )
+        for source in ("explicit", "default-network", "only-network")
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    ("error", "message"),
+    _VM_FAILURE_MESSAGES,
+    ids=[f"{error.reason}-{error.source}" for error, _message in _VM_FAILURE_MESSAGES],
+)
+def test_vm_manager_maps_each_network_resolution_failure_to_its_message(
+    monkeypatch: pytest.MonkeyPatch, error: NetworkResolutionError, message: str
+) -> None:
+    from nebius_vpngw.deploy import vm_manager as vm_manager_module
+
+    def fail(*_args: object, **_kwargs: object) -> NetworkSelection:
+        raise error
+
+    monkeypatch.setattr(vm_manager_module, "resolve_gateway_network", fail)
+    spec = _gateway_group_spec()
+    spec.network_id = "network-explicit"
+
+    with pytest.raises(RuntimeError) as raised:
+        VMManager(project_id="project-test", region="eu-west1")._resolve_gateway_network(
+            object(), spec
+        )
+
+    assert type(raised.value) is RuntimeError
+    assert str(raised.value) == message
+    assert raised.value.__cause__ is error
+
+
+def test_vm_manager_does_not_remap_other_resolution_failures_or_pagination_errors(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from nebius_vpngw.deploy import vm_manager as vm_manager_module
+
+    manager = VMManager(project_id="project-test", region="eu-west1")
+    for raised_by_resolver in (
+        _vm_resolution_error("gateway-subnet-elsewhere"),
+        NebiusPaginationError("Network inventory is unavailable"),
+    ):
+
+        def fail(*_args: object, _error: Exception = raised_by_resolver, **_kwargs: object) -> None:
+            raise _error
+
+        monkeypatch.setattr(vm_manager_module, "resolve_gateway_network", fail)
+        with pytest.raises(type(raised_by_resolver)) as raised:
+            manager._resolve_gateway_network(object(), _gateway_group_spec())
+        assert raised.value is raised_by_resolver
+
+
+def test_vm_manager_passes_no_gateway_subnet_name_and_the_spec_network(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from nebius_vpngw.deploy import vm_manager as vm_manager_module
+    from nebius_vpngw.nebius.policy import WORKSTATION_READ
+
+    seen: list[dict[str, object]] = []
+
+    def resolve(_sdk: object, **kwargs: object) -> NetworkSelection:
+        seen.append(kwargs)
+        return NetworkSelection(
+            network=_network_object("n1", "x"), network_id="n1", name="x", source="explicit"
+        )
+
+    monkeypatch.setattr(vm_manager_module, "resolve_gateway_network", resolve)
+    monkeypatch.setattr(vm_manager_module, "other_network_names", lambda *_a, **_k: ())
+    from nebius.api.nebius.vpc import v1 as vpc_v1
+
+    monkeypatch.setattr(vpc_v1, "SubnetServiceClient", lambda _client: object())
+    spec = _gateway_group_spec()
+    spec.network_id = "network-explicit"
+
+    VMManager(project_id="project-test", region="eu-west1")._resolve_gateway_network(object(), spec)
+
+    assert seen == [
+        {
+            "project_id": "project-test",
+            "network_id": "network-explicit",
+            "gateway_subnet_name": None,
+            "policy": WORKSTATION_READ,
+        }
+    ]
+
+
+@pytest.mark.parametrize(
+    ("selection", "expected_line", "expected_name"),
+    [
+        (
+            NetworkSelection(network=object(), network_id="n1", name="custom", source="explicit"),
+            "[VMManager] Using network from YAML: network-explicit",
+            "custom",
+        ),
+        (
+            NetworkSelection(
+                network=object(), network_id="n1", name="default-network", source="default-network"
+            ),
+            "[VMManager] Found default-network, using it",
+            "default-network",
+        ),
+        (
+            NetworkSelection(
+                network=object(), network_id="n1", name="solo-net", source="only-network"
+            ),
+            "[VMManager] Found single custom network: solo-net, using it",
+            "solo-net",
+        ),
+        (
+            NetworkSelection(network=object(), network_id="n1", name="", source="default-network"),
+            "[VMManager] Found default-network, using it",
+            "default-network",
+        ),
+    ],
+    ids=["explicit", "default-network", "only-network", "nameless-default"],
+)
+def test_vm_manager_reports_the_selection_line_and_returns_the_resolved_tuple(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    selection: NetworkSelection,
+    expected_line: str,
+    expected_name: str,
+) -> None:
+    from nebius.api.nebius.vpc import v1 as vpc_v1
+
+    from nebius_vpngw.deploy import vm_manager as vm_manager_module
+
+    subnet_client = object()
+    monkeypatch.setattr(vm_manager_module, "resolve_gateway_network", lambda *_a, **_k: selection)
+    monkeypatch.setattr(vm_manager_module, "other_network_names", lambda *_a, **_k: ())
+    monkeypatch.setattr(vpc_v1, "SubnetServiceClient", lambda _client: subnet_client)
+    spec = _gateway_group_spec()
+    if selection.source == "explicit":
+        spec.network_id = "network-explicit"
+
+    result = VMManager(project_id="project-test", region="eu-west1")._resolve_gateway_network(
+        object(), spec, report_selection=True
+    )
+
+    assert result == (selection.network, "n1", expected_name, subnet_client)
+    lines = capsys.readouterr().out.splitlines()
+    assert expected_line in lines
+    if selection.source != "explicit" and not spec.network_id:
+        assert (
+            lines[0]
+            == "[VMManager] No gateway_group.network_id in YAML, auto-discovering network..."
+        )
+
+
+@pytest.mark.parametrize(
+    ("returned", "message"),
+    [
+        (
+            _network_object("", "default-network"),
+            "[VMManager] Resolved network is missing an id.",
+        ),
+        (
+            SimpleNamespace(
+                metadata=SimpleNamespace(id="n1", name="default-network", parent_id="other")
+            ),
+            "[VMManager] Resolved network belongs to a different project.",
+        ),
+        (
+            _network_object("n1", "not-the-default"),
+            "default-network could not be classified during VPC auto-discovery",
+        ),
+    ],
+    ids=["no-id", "other-project", "other-name"],
+)
+def test_default_network_identity_failures_keep_their_distinct_messages_end_to_end(
+    monkeypatch: pytest.MonkeyPatch, returned: SimpleNamespace, message: str
+) -> None:
+    _get_by_name, _list = _install_default_network_fakes(monkeypatch, [])
+    from nebius.api.nebius.vpc import v1 as vpc_v1
+
+    monkeypatch.setattr(
+        vpc_v1,
+        "NetworkServiceClient",
+        lambda _client: SimpleNamespace(
+            get_by_name=lambda *_a, **_k: SimpleNamespace(wait=lambda: returned)
+        ),
+    )
+
+    with pytest.raises(RuntimeError) as raised:
+        VMManager(project_id="project-test", region="eu-west1")._resolve_gateway_network(
+            object(), _gateway_group_spec()
+        )
+
+    assert str(raised.value) == message
+
+
+def test_only_network_selection_is_reported_without_a_warning_end_to_end(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from nebius.api.nebius.vpc import v1 as vpc_v1
+
+    from nebius_vpngw.deploy import vm_manager as vm_manager_module
+
+    only = _network_object("network-1", "custom-net")
+    not_found = _not_found()
+    monkeypatch.setattr(
+        vpc_v1,
+        "NetworkServiceClient",
+        lambda _client: SimpleNamespace(
+            get_by_name=Mock(side_effect=not_found),
+            list=lambda *_a, **_k: SimpleNamespace(
+                wait=lambda: SimpleNamespace(items=[only], next_page_token="")
+            ),
+        ),
+    )
+    monkeypatch.setattr(vpc_v1, "SubnetServiceClient", lambda _client: object())
+    monkeypatch.setattr(
+        vm_manager_module,
+        "other_network_names",
+        lambda *_a, **_k: pytest.fail("only-network selection must not warn"),
+    )
+
+    result = VMManager(project_id="project-test", region="eu-west1")._resolve_gateway_network(
+        object(), _gateway_group_spec(), report_selection=True
+    )
+
+    assert result[1:3] == ("network-1", "custom-net")
+    assert (
+        "[VMManager] Found single custom network: custom-net, using it" in capsys.readouterr().out
+    )
+
+
+def _not_found() -> Exception:
+    import grpc
+    from nebius.aio.service_error import RequestError, RequestStatusExtended
+
+    return RequestError(
+        RequestStatusExtended(grpc.StatusCode.NOT_FOUND, "m", [], "request", "trace", [])
     )

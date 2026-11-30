@@ -7,6 +7,8 @@ from nebius.api.nebius.vpc import v1 as vpc
 from nebius_vpngw.deploy.ordinary_route_discovery import Discovery
 from nebius_vpngw.deploy.ordinary_route_ownership import RouteJournal
 from nebius_vpngw.deploy.route_manager import RouteManager
+from nebius_vpngw.nebius.errors import NetworkResolutionError
+from nebius_vpngw.nebius_pagination import NebiusPaginationError
 
 
 @pytest.fixture
@@ -261,3 +263,242 @@ def test_completed_historical_tables_are_read_only_for_terminal_receipt_verifica
     assert discovery.observe()["active_tables"] == ("workload-table",)
     with pytest.raises(RuntimeError, match="approved project or VPC"):
         discovery.observe(completed=True)
+
+
+@pytest.fixture
+def implicit(scope, monkeypatch):
+    """The scope fixture with no explicit network_id and by-name/list network reads."""
+
+    import grpc
+    from nebius.aio.service_error import RequestError, RequestStatusExtended
+
+    state, discovery = scope
+    del discovery.local["gateway_group"]["network_id"]
+    not_found = RequestError(
+        RequestStatusExtended(grpc.StatusCode.NOT_FOUND, "m", [], "request", "trace", [])
+    )
+    network = state.network
+    network.metadata.name = "default-network"
+    state.default = network
+    state.networks = [network]
+    state.gateway_subnet = state.subnets[0]
+    state.implicit_calls = []
+    state.list_error = None
+
+    def read(label, outcome, request, **kwargs):
+        assert 0 < kwargs["timeout"] <= 30
+        state.implicit_calls.append((label, request, kwargs))
+        if isinstance(outcome, BaseException):
+            raise outcome
+        return NS(wait=lambda: outcome)
+
+    def network_client(sdk):
+        return NS(
+            get=lambda request, **kw: read("network.get", state.network, request, **kw),
+            get_by_name=lambda request, **kw: read(
+                "network.get_by_name",
+                state.default if state.default is not None else not_found,
+                request,
+                **kw,
+            ),
+            list=lambda request, **kw: read(
+                "network.list",
+                state.list_error or NS(items=state.networks, next_page_token=""),
+                request,
+                **kw,
+            ),
+        )
+
+    def subnet_client(sdk):
+        return NS(
+            get_by_name=lambda request, **kw: read(
+                "subnet.get_by_name",
+                state.gateway_subnet if state.gateway_subnet is not None else not_found,
+                request,
+                **kw,
+            ),
+            list=lambda request, **kw: read(
+                "subnet.list", NS(items=state.subnets, next_page_token=""), request, **kw
+            ),
+        )
+
+    monkeypatch.setattr(vpc, "NetworkServiceClient", network_client)
+    monkeypatch.setattr(vpc, "SubnetServiceClient", subnet_client)
+    return state, discovery
+
+
+def test_implicit_discovery_selects_default_network_with_bounded_requests(implicit):
+    state, discovery = implicit
+
+    result = discovery.observe_infrastructure()
+
+    assert result["infrastructure"]["network_id"] == "network"
+    labels = [label for label, _request, _kwargs in state.implicit_calls]
+    assert labels[:3] == ["network.get_by_name", "subnet.get_by_name", "network.get"]
+    assert state.implicit_calls[0][1].name == "default-network"
+    assert state.implicit_calls[1][1].name == "gateway-subnet"
+    assert all(kwargs["timeout"] > 0 for _label, _request, kwargs in state.implicit_calls)
+
+
+def test_implicit_discovery_rejects_multiple_networks_without_a_default(implicit):
+    state, discovery = implicit
+    state.default = None
+    state.networks = [state.network, NS(metadata=NS(id="other", name="other", parent_id="project"))]
+
+    with pytest.raises(RuntimeError, match="Ordinary route VPC discovery is ambiguous"):
+        discovery.observe_infrastructure()
+
+    assert [label for label, _r, _k in state.implicit_calls] == [
+        "network.get_by_name",
+        "network.list",
+    ]
+
+
+def test_implicit_discovery_rejects_no_networks(implicit):
+    state, discovery = implicit
+    state.default = None
+    state.networks = []
+
+    with pytest.raises(RuntimeError, match="Ordinary route VPC discovery is ambiguous"):
+        discovery.observe_infrastructure()
+
+
+@pytest.mark.parametrize("subnet_network_id", ["other-network", ""])
+def test_implicit_discovery_rejects_a_gateway_subnet_in_another_vpc(implicit, subnet_network_id):
+    state, discovery = implicit
+    state.gateway_subnet = NS(
+        metadata=state.subnets[0].metadata,
+        spec=NS(network_id=subnet_network_id),
+    )
+
+    with pytest.raises(RuntimeError) as raised:
+        discovery.observe_infrastructure()
+
+    assert str(raised.value) == (
+        "Gateway subnet is not in the discovered gateway VPC; "
+        "set gateway_group.network_id explicitly"
+    )
+    assert "network.get" not in [label for label, _r, _k in state.implicit_calls]
+
+
+def test_explicit_network_discovery_does_not_resolve_the_network(scope, monkeypatch):
+    state, discovery = scope
+    monkeypatch.setattr(
+        "nebius_vpngw.deploy.ordinary_route_discovery.resolve_gateway_network",
+        lambda *_a, **_k: pytest.fail("explicit network_id must skip the resolver"),
+    )
+
+    assert discovery.observe_infrastructure()["infrastructure"]["network_id"] == "network"
+
+
+def test_implicit_discovery_list_failure_keeps_the_ordinary_route_context(implicit):
+    state, discovery = implicit
+    state.default = None
+    state.list_error = RuntimeError("boom")
+
+    with pytest.raises(NebiusPaginationError) as raised:
+        discovery.observe_infrastructure()
+
+    assert str(raised.value) == "Ordinary route resource inventory is unavailable"
+
+
+_ORDINARY_FAILURES = [
+    ("no-networks", None, "Ordinary route VPC discovery is ambiguous"),
+    ("ambiguous", None, "Ordinary route VPC discovery is ambiguous"),
+    (
+        "gateway-subnet-inexact",
+        None,
+        "Gateway subnet discovery returned foreign identity",
+    ),
+    ("gateway-subnet-unavailable", None, "Gateway subnet discovery is unavailable"),
+    (
+        "gateway-subnet-elsewhere",
+        None,
+        "Gateway subnet is not in the discovered gateway VPC; "
+        "set gateway_group.network_id explicitly",
+    ),
+    ("default-unavailable", "default-network", "Ordinary route VPC discovery is unavailable"),
+    ("default-inexact", "default-network", "Ordinary route network identity changed"),
+    ("missing-id", "default-network", "Ordinary route network identity changed"),
+    ("missing-id", "only-network", "Ordinary route network identity changed"),
+    ("foreign-project", "default-network", "Ordinary route network identity changed"),
+    ("foreign-project", "only-network", "Ordinary route network identity changed"),
+]
+
+
+@pytest.mark.parametrize(
+    ("reason", "source", "message"),
+    _ORDINARY_FAILURES,
+    ids=[f"{reason}-{source}" for reason, source, _message in _ORDINARY_FAILURES],
+)
+def test_implicit_discovery_maps_each_network_resolution_failure_to_its_message(
+    implicit, monkeypatch, reason, source, message
+):
+    _state, discovery = implicit
+    error = NetworkResolutionError(reason, source=source)
+
+    def fail(*_args, **_kwargs):
+        raise error
+
+    monkeypatch.setattr(
+        "nebius_vpngw.deploy.ordinary_route_discovery.resolve_gateway_network", fail
+    )
+
+    with pytest.raises(RuntimeError) as raised:
+        discovery.observe_infrastructure()
+
+    assert type(raised.value) is RuntimeError
+    assert str(raised.value) == message
+    assert raised.value.__cause__ is error
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        NetworkResolutionError("explicit-unreadable"),
+        NebiusPaginationError("Network inventory is unavailable"),
+    ],
+    ids=["unmapped-reason", "pagination"],
+)
+def test_implicit_discovery_does_not_remap_unexpected_resolver_failures(
+    implicit, monkeypatch, error
+):
+    _state, discovery = implicit
+
+    def fail(*_args, **_kwargs):
+        raise error
+
+    monkeypatch.setattr(
+        "nebius_vpngw.deploy.ordinary_route_discovery.resolve_gateway_network", fail
+    )
+
+    with pytest.raises(type(error)) as raised:
+        discovery.observe_infrastructure()
+
+    assert raised.value is error
+
+
+def test_implicit_discovery_asks_the_resolver_with_the_bounded_policy_and_its_list_context(
+    implicit, monkeypatch
+):
+    from nebius_vpngw.deploy import ordinary_route_discovery as module
+    from nebius_vpngw.deploy.vm_ha_cloud import vm_ha_request_kwargs
+
+    _state, discovery = implicit
+    seen = []
+    real = module.resolve_gateway_network
+
+    def spy(sdk, **kwargs):
+        seen.append(kwargs)
+        return real(sdk, **kwargs)
+
+    monkeypatch.setattr(module, "resolve_gateway_network", spy)
+
+    discovery.observe_infrastructure()
+
+    (kwargs,) = seen
+    assert kwargs["project_id"] == "project"
+    assert kwargs["network_id"] is None
+    assert kwargs["gateway_subnet_name"] == "gateway-subnet"
+    assert kwargs["list_context"] == "Ordinary route resource"
+    assert kwargs["policy"].request_kwargs is vm_ha_request_kwargs

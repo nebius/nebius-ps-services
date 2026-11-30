@@ -14852,6 +14852,146 @@ customer deployment and release publication remain outside this focused scope.
 
 <!-- /FEATURE: FEAT-049 -->
 
+<!-- FEATURE: FEAT-050 reqs=REQ-048 status=ready delivery=not-started priority=P1 version=1 -->
+### FEAT-050: Single Nebius API layer and cross-project workload subnets
+
+#### Requirements Covered
+
+- REQ-048: Consolidate Nebius API access and support cross-project workload subnets.
+
+#### Context Evidence
+
+Nebius VPC topology is read from many modules in three client styles: raw gRPC,
+SDK defaults and bounded VM-HA reads. Four resolvers decide which VPC the gateway
+uses, and subnets are scoped by project in some paths and by VPC in others. The
+project-ownership check is copied inline in about a dozen places. In a landing
+zone, where the VPC and route tables belong to one project and workload subnets to
+others, each gateway mode therefore fails differently.
+
+#### Design Details
+
+The package `nebius_vpngw.nebius` owns every Nebius API call. `policy.py` holds the
+per-request timeout constants and `ReadPolicy`. `vpc.py` holds exact single-object
+reads, exact-name lookups and the gateway-network resolver. `errors.py` holds typed
+read errors and the NOT_FOUND classifier. The package imports only the SDK and
+`nebius_pagination`; it never imports deploy, agent or CLI modules, so all three
+can use it. SDK imports are absolute and made at call time. Because the package
+name matches the SDK's top-level name, no entry point may put
+`src/nebius_vpngw/` on `sys.path`.
+
+`resolve_gateway_network` is the only place that chooses the gateway VPC. It reads
+an explicit `network_id`, else `default-network`, else the only project VPC, and
+reports an ambiguous or empty project as a typed error. When no `network_id` is
+given and the caller passes a gateway subnet name, it also fails closed if a subnet
+of that name exists on another VPC. Route listing and ordinary route discovery pass
+the name. VM creation does not: its existing `_find_gateway_subnet` enforces the same
+rule later, with the message `Gateway subnet '<name>' returned an inexact identity.`
+The callers are VM creation and provisioning, route listing and ordinary route
+discovery. Each maps the typed reason to its own messages. Messages for situations
+that already existed are preserved; the subnet-on-another-VPC case and the warning
+below are new messages. When `default-network` is chosen, VM creation's report line
+warns if the project has other VPCs and names them, and says so if that list cannot
+be read; the warning never fails resolution. The extra list is read only when the
+line is printed, so silent resolutions keep their call counts. Only VM creation
+prints the warning; route listing and ordinary discovery select silently.
+Landing-zone configurations should set `network_id`.
+
+The caller owns the deadline: an agent tick, a VM-HA controller action or a CLI
+command. Delivered so far: `ReadPolicy` forwards the caller's per-request options,
+recomputed for every request and every page, so a bounded caller's timeout shrinks
+as its deadline is consumed. Planned for a later stage: deriving each request's
+timeout from the time left inside the package, and retrying only inside that
+deadline. Workstation commands set no deadline. Composite reads run in sequence
+under it, return a complete result or raise, and are never cached. Collection uses
+`collect_nebius_pages`; exact-name lookups validate id, name and parent; only typed
+NOT_FOUND means absent.
+
+Later delivery steps extend the same package without changing this contract:
+`VpcObservation` and `Scope` for subnet, route-table and route inventories, the
+remaining reads (allocations, security groups, compute, IAM, operations), and SDK
+construction, operation settling and write submission. Each step moves calls
+only; journals and receipts keep their formats.
+
+Every managed workload subnet gets its own non-default route table in all modes. One
+isolation predicate serves ordinary, VM-HA and enforced routing, reusing the
+existing ordinary conversion and the HA table plan. Existing deployments convert
+through the reviewed `apply`, with owned routes retired from a source table left
+with no consumers and typed pre-effect refusals. Workload subnets may belong to
+any project of the same tenant that is attached to the VPC. `project_id` still
+names the gateway and network owner, so the VM-HA route target, ordinary journal,
+route labels and `route_runtime_id` do not change. Target verification drops only
+the subnet-project equality. A release-capability gate, in the REQ-043 pattern,
+refuses cross-project selection while any gateway runs an older agent.
+
+#### Selected Option
+
+One top-level package under source-audit tests, one resolver and one scope rule;
+persisted formats stay unchanged and cross-project support is gated by capability.
+
+#### Alternatives Considered
+
+Fixing each resolver in place keeps four divergent behaviors. Persisting the
+workload-subnet project would change the binding, journal and route-label
+fingerprints, and would require migration readers. A config key for allowed
+projects adds an operator-maintained list that duplicates the cloud's own
+subnet-to-VPC attachment.
+
+#### Implementation Boundaries
+
+The package owns Nebius requests, timeouts, pagination and typed errors. Features
+keep plans, journals, receipts, compare-and-swap decisions and operator messages.
+Deploy, agent and CLI code import the package, never the reverse. No new command,
+config key or persisted format.
+
+#### Test-First Success Criteria
+
+- Resolver order, exact-name and typed-error cases fail before the shared resolver
+  exists. Source-audit tests fail while a module outside the package builds a
+  covered request, and single-project journals and bindings load unchanged.
+
+#### Validation Plan
+
+Focused unit tests, make check, integration tests, CI including the systemd lane,
+code review, and read-only then live landing-zone lab runs with operator approval.
+
+#### Test Plan
+
+Resolver matrix including `default-network` plus another VPC, exact-name mismatch,
+typed and untyped errors, pagination failure, call-count and budget assertions,
+route-table isolation fixtures, upgrade and mixed-version cases, and AST audits.
+
+#### Evaluation Plan
+
+Compare plans, routes and persisted state before and after on single-project
+fixtures; observe workload-project traffic in each mode and VM-HA failover.
+
+#### Risks and Mitigations
+
+Fail-closed VPC checks are touched, so reviews are independent. Larger lists and
+more targets use the agent tick and VM-HA budgets; both are measured. Version skew
+is blocked by the capability gate, and table conversion is previewed by dry run.
+
+#### Rollout And Rollback
+
+Delivered in reviewed stages on one feature branch and merged once. Installed
+gateways upgrade through normal apply; cross-project selection is allowed only
+after every gateway advertises the capability.
+
+#### Done Definition
+
+Implemented behavior, passing local checks, live landing-zone evidence in each
+mode, and aligned requirements, design, README and changelog.
+
+#### Implementation Evidence
+
+Not started.
+
+#### Verification Evidence
+
+Not started.
+
+<!-- /FEATURE: FEAT-050 -->
+
 <!-- maintain-project-specs:design:end -->
 <!-- markdownlint-enable MD001 MD024 -->
 
