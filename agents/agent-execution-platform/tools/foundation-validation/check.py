@@ -203,6 +203,11 @@ def validate(root, mode):
         )
     if mode in ("all", "web"):
         run(root / "frontend", "web-lock-install", ["npm", "ci"])
+        run(
+            root / "frontend",
+            "web-generator-lock-install",
+            ["npm", "ci", "--prefix", "tools/openapi"],
+        )
         web_inventory(root / "frontend")
     if mode in ("all", "backend"):
         fixture_spec = importlib.util.spec_from_file_location(

@@ -6,6 +6,11 @@
   bounded JWKS retention and signing-key rotation, public HTTPS transport limits
   and fail-closed refusals; include component and complete conformance commands
   while retaining external-provider, activation and production limitations.
+- Document the prompt-cache contract foundation: ten generated server/client
+  roots, strict structural validation, exact-profile synthetic predicates and
+  generation/check commands. Preserve caller-owned authority, the W-02/W-04/
+  W-06/W-08 obligations and full PC-01–PC-12, Q-PROMPT-CACHE and I-21 qualification
+  limits; local conformance does not establish provider or production readiness.
 - Document local TEN-02 project access administration, atomic creator bootstrap,
   current-authority retries, last-administrator and scope safeguards, bounded
   candidate projection, suspension boundaries and the full conformance command;

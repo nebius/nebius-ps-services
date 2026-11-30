@@ -126,6 +126,17 @@ full local conformance command and P-01–P-06/W-01-C8 coverage. Passing synthet
 checks does not replace human classification and rights review or qualify runtime
 custody, deployment, final artifacts or public release.
 
+## Prompt-cache contract foundation
+
+The [prompt-cache contract guide](docs/development/prompt-cache-contracts.md)
+documents the ten generated server/client contract roots, strict shape validation,
+the pure exact-profile option predicate and reproducible generation/check commands.
+Local conformance covers synthetic observations and source consistency; it does
+not authenticate authority, qualify a provider or dispatch model requests.
+Policy, durable execution, browser behavior and measured provider qualification
+remain with W-02, W-04, W-06 and W-08, including full PC-01–PC-12,
+Q-PROMPT-CACHE and I-21 evidence.
+
 ## License
 
 [Apache License 2.0](LICENSE).
