@@ -407,7 +407,9 @@ def test_shared_physical_limits_are_observed_and_not_independent_recovery(databa
     assert "password" not in serialized.lower()
 
 
-def test_application_rejects_custody_of_other_domain_credentials(database):
+def test_application_rejects_custody_of_other_domain_credentials(database, tmp_path):
+    import certifi
+
     from ai_support.api import create_app
 
     settings = {
@@ -417,6 +419,11 @@ def test_application_rejects_custody_of_other_domain_credentials(database):
         "database_binding": database.bindings["application"],
         "database_urls": dict(database.runtime_urls),
         "session_secret": bytes(range(32)),
+        **fixture.foundation.login_runtime_settings(
+            tmp_path / "login-runtime",
+            ca_file=Path(certifi.where()),
+            api_origin="https://127.0.0.1:9",
+        ),
     }
     with pytest.raises(ValueError):
         create_app(settings)

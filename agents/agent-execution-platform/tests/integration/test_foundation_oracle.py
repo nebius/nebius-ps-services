@@ -483,8 +483,6 @@ def test_transaction_scope_survives_savepoints_and_resets_after_failure(protocol
 
 
 def test_draft_model_boundary_requires_separate_explicit_role_and_stays_inactive(protocol):
-    import base64
-
     session = authenticate(protocol)
     _, receipt = create_project(protocol, session)
     project = receipt["application_project_id"]
@@ -542,12 +540,10 @@ def test_draft_model_boundary_requires_separate_explicit_role_and_stays_inactive
             }
         ],
     }
-    private = json.loads((protocol.directory / "server.json").read_text())
     importlib.import_module("aep_deployment.foundation").seed_identity_fixture(
         protocol.database.migration_urls,
         records,
         bindings=protocol.database.bindings,
-        session_secret=base64.b64decode(private["settings"]["session_secret"]),
     )
     with protocol.database.connect() as connection:
         connection.execute("SELECT set_config('aep.tenant_id', %s, true)", (protocol.tenant,))

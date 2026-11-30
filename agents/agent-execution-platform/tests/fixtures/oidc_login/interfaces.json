@@ -1,0 +1,167 @@
+{
+  "connections": {
+    "contract": "Exact FederationCreate/FederationDraftCommand input, FederationConnection snapshot, delivered immutable OIDCProfile; output exact LoginConnectionOptions. Pure: no DB/provider/Secret/peer imports. Trusted origin derives callback, unsafe IDs/origins denied. Null client is inert never-activated draft only. Preserve issuer/kind/directory/subject namespace; first_activated_at permanently locks client identity. Require active revision, supported profile, client and verified unexpired metadata for login. Public options at most10, labels120 Unicode code points, only canonical public fields.",
+    "functions": [
+      "derive_callback(public_origin: str, connection_id: str) -> str",
+      "validate_reservation(command, *, profile: OIDCProfile) -> None",
+      "validate_revision(current, command, *, profile: OIDCProfile) -> None",
+      "require_login_ready(connection, *, profile: OIDCProfile, now: datetime) -> None",
+      "public_options(connections) -> dict"
+    ]
+  },
+  "credentials": {
+    "contract": "metadata exact FederationCredentialMetadata; absent secret None. Location generation equals metadata; data_keys exactly client_secret key name. Deployment owns API/namespace/CA/token references; binding namespace equals admitted namespace. One exact namespaced GET, bounded response/timeout, TLS verification; transport seam replaces HTTP only. Check UID, immutable=true, generation, key shape, expiry/status/method. Delivered client_secret_basic/null assertion algorithm/RS256 only; deny unsupported certificate/private_key_jwt before lookup. ClientSecretMaterial has client_secret str only during borrowed context, redacted repr/no JSON serialization or cache; release references without zeroization claim. No DB secret fallback/logging.",
+    "functions": [
+      "KubernetesCredentialResolver(config: KubernetesRuntime, *, transport=None)",
+      "borrow(binding: CredentialBinding, *, profile: OIDCProfile, now: datetime) -> AsyncContextManager[ClientSecretMaterial]",
+      "async close() -> None"
+    ],
+    "records": {
+      "CredentialBinding": [
+        "tenant_id",
+        "identity_provider_id",
+        "metadata",
+        "secret"
+      ],
+      "KubernetesRuntime": [
+        "api_origin",
+        "namespace",
+        "ca_file",
+        "token_file"
+      ],
+      "SecretLocation": [
+        "namespace",
+        "name",
+        "uid",
+        "credential_generation",
+        "data_keys"
+      ]
+    },
+    "wire_join": {
+      "bounds": {
+        "decoded_material_bytes": 4096,
+        "redirects": false,
+        "response_bytes": 65536,
+        "retry": false,
+        "whole_operation_seconds": 3
+      },
+      "data_keys": "Detached immutable mapping with exactly logical key client_secret and a nonempty Kubernetes data-key name as value. Response data has exactly that referenced physical key.",
+      "generation": "Strict nonnegative integer, excluding bool; SecretLocation.credential_generation equals canonical credential metadata. No invented Secret annotation or comparison with Kubernetes metadata.generation.",
+      "object_binding": "Exact namespaced GET to trusted Kubernetes endpoint. Response name, namespace and UID match location; immutable true; strict base64 and UTF-8, nonempty decoded material. Standard Kubernetes metadata fields may be ignored but grant no authority.",
+      "profile": "Leaf validates supported profile/method and supplied binding. Integration selects and rechecks approved tenant/provider-specific profile and credential generation."
+    }
+  },
+  "design_evidence": "evidence/SLICE-006/design-reaffirmation-0001.json",
+  "fixture_join": {
+    "all_modes": "Preserve frozen driver inventory, all33 inherited005runtime cases, real DNS/TLS/signatures/S256/client-auth, wrong-destination/refusal/RLS/permissions/redaction/teardown. Component success never implies whole login.",
+    "identity": "tests/fixtures/oidc_login/identity.py IdentityDatabaseFixture owns exact aep-oidc-login-identity-local lease and unique aep-oidc-login-identity-* allocation/owner labels. Own isolated PostgreSQL cluster may contain all three databases required by the unchanged public migrate API, including TASK-002 provider version4; every URL/binding/role targets only that exact cluster; never borrow foundation allocation or cleanup identity. Runtime connection non-owner/noBYPASSRLS and tenant_transaction; separate SELECT-only observer.",
+    "inherited_setup": "Adapt only declared initial Secret custody/recovery/configuration and obsolete seed arguments. Preserve all existing graded assertions and case IDs; no product step pre-satisfied, resolver injection, weaker cleanup, timeout or oracle. New controlled Secret HTTPS endpoint is fixture custody, not production RBAC qualification."
+  },
+  "freshness": {
+    "contract": "Protected file exact recovery_generation nonempty string max512, bounded regular nonlinked file, trusted owner, no group/world write, race-safe read. Never create/default/write generation; deployment/recovery-owned process lifetime pin. Match exact predecessor/current authority fields and issuer/subject. auth_time strict int within start-60 to verification+60; verify during bound transaction, age strictly<300, expiry earliest auth+300/verified+300/successor expiry. Output exact canonical SensitiveAuthenticationProof, purpose sensitive_reauthentication, evidence_kind oidc_auth_time, successor session ID. Current proof must match live successor/generation/revisions. No JWT verification, DB persistence or session issuance here.",
+    "file_join": {
+      "custody": "Absolute regular non-symlink single-link file, owner root or effective API UID, no group/world write; bounded descriptor read with no-follow final open, before/after file identity/metadata and current-path identity checks. Application never writes or hot-reloads it.",
+      "format": "UTF-8 closed JSON object containing only recovery_generation. Reject duplicate keys, malformed UTF-8/JSON, non-object and extra fields.",
+      "max_bytes": 8192,
+      "race_testing": "Tests may provoke a declared real file replacement during bounded read and verify denial; simulated owner/OS metadata covers only predicate logic and must not claim native owner isolation.",
+      "value": "Exact nonempty string max512 Unicode code points, no normalization or generated default."
+    },
+    "functions": [
+      "load_recovery_generation(path: Path) -> PinnedRecoveryGeneration",
+      "make_oidc_proof(*, binding: ReauthenticationBinding, current: CurrentSession, evidence: OidcEvidence, recovery: PinnedRecoveryGeneration, proof_id: str, successor_session_id: str, successor_expires_at: datetime, verified_at: datetime) -> dict",
+      "require_current_proof(proof, *, current: CurrentSession, recovery: PinnedRecoveryGeneration, now: datetime) -> None"
+    ],
+    "records": {
+      "CurrentSession": [
+        "tenant_id",
+        "principal_id",
+        "session_id",
+        "provider_id",
+        "provider_revision",
+        "authorization_revision",
+        "recovery_generation",
+        "issuer",
+        "subject",
+        "expires_at"
+      ],
+      "OidcEvidence": [
+        "issuer",
+        "subject",
+        "auth_time"
+      ],
+      "PinnedRecoveryGeneration": [
+        "recovery_generation"
+      ],
+      "ReauthenticationBinding": [
+        "transaction_id",
+        "tenant_id",
+        "principal_id",
+        "session_id",
+        "provider_id",
+        "provider_revision",
+        "authorization_revision",
+        "recovery_generation",
+        "issuer",
+        "subject",
+        "transaction_started_at",
+        "expires_at"
+      ]
+    }
+  },
+  "identity": {
+    "contract": "Existing matching caller-owned tenant_transaction; never commit/change scope/migrate/grant. Exact-key concurrent upsert one principal, preserve suspension/revisions; email and display data never link identity. Missing email valid; existing non-null text storage may represent absence as empty string. require_same_identity never inserts/updates and denies unknown, suspended or changed identity. Expected principal is server-bound live session input only.",
+    "functions": [
+      "resolve_login_identity(db, *, identity: ExternalIdentity, display_name: str, email: str | None) -> IdentityResult",
+      "require_same_identity(db, *, identity: ExternalIdentity, expected_principal_id: str) -> IdentityResult"
+    ],
+    "records": {
+      "ExternalIdentity": [
+        "tenant_id",
+        "identity_provider_id",
+        "issuer",
+        "subject"
+      ],
+      "IdentityResult": [
+        "principal_id",
+        "access_state",
+        "authorization_revision"
+      ]
+    },
+    "schema_join": {
+      "acceptance": "Identity component proves fresh and prior-version1-3 upgrade reach the same metadata-only schema, repeated migration preserves complete ledger rows/timestamps and existing identities, ciphertext absence, nullable location, provider FK/exact key, forced RLS and non-owner/no-BYPASSRLS runtime. Repeat the same checks after TASK-005.",
+      "api": "Existing migrate(database_urls, bindings) signature, exact three-domain preflight, migration logins, non-login owners, transaction/advisory lock and domain checks remain unchanged.",
+      "fixture": "IdentityDatabaseFixture invokes canonical migrate then seeds tenant/provider prerequisites using explicit current columns including credential_location=NULL, never credential_ciphertext, schema probing or fixture DDL. New graded principals remain product-owned.",
+      "no_conversion": "Never convert, decrypt, retain or promote old ciphertext into Secret authority. Existing absent location grants no login/credential authority; no generated location or compatibility branch.",
+      "owner": "TASK-002 owns the provider metadata transition in src/ai_support/db/migrate.py; the identity leaf itself never migrates.",
+      "provider_schema": "identity_providers.credential_location is nullable private JSONB exact SecretLocation. credential_ciphertext is absent from the committed current schema. Preserve provider/principal rows, primary and exact-four-part unique keys, foreign keys, grants and forced tenant RLS.",
+      "runtime_scope": "All three database URLs/bindings and every migration target belong to the one exact separately allocated identity fixture cluster. No foundation allocation, shared database, externally configured target, import-time DDL or deployment effect. The source claim is shared sequentially with TASK-005; runtime DDL remains lease-owned.",
+      "version": "Append application version4 after historical versions1-3. Fresh and previously migrated databases reach the same metadata-only provider schema before migrate returns. Replays preserve all prior ledger rows/timestamps and append no duplicate."
+    }
+  },
+  "integration_join": {
+    "migration_order": "TASK-005 retains sequential overlapping migrate.py ownership and appends a subsequent application migration version for session/proof integration through db/login_migration.py. It never replaces version4, recreates ciphertext or requires identity tests to choose a schema.",
+    "owner": "TASK-005; provider metadata schema is established first by TASK-002.",
+    "seed_adapter": "Shipped local-development migration adapter accepts safe credential metadata/location only; removes credential-file reading/encryption and obsolete session_secret argument. Preserve explicit migration-role validation, exact tenant scope, no fixture-created sessions/transactions/results. No production activation claim.",
+    "settings": {
+      "kubernetes_runtime": "Exact KubernetesRuntime fields mapping, deployment-owned references only.",
+      "recovery_generation_file": "Absolute protected recovery JSON path, required; loaded/pinned once by create_app."
+    },
+    "startup": "Required settings fail closed; construct resolver internally, no injection/environment guessing/DB credential fallback; close resolver in lifespan teardown. Existing session key still owns transaction/cookie cryptography, not credential persistence.",
+    "storage": {
+      "identity_providers.credential_location": "Nullable private JSONB exact SecretLocation, alongside canonical connection credential metadata. Absence and generation are consistent; no new public connection fields. TASK-002 establishes this column and ciphertext absence before identity acceptance; TASK-005 consumes that same schema.",
+      "internal_ids": "Existing session_hash and state_hash may serve as private session_id and transaction_id; neither is a browser-supplied identity/bearer value.",
+      "oidc_transactions.payload": "Extend existing sealed payload for purpose, exact client/callback/nonce/PKCE, start/expiry, credential/recovery/authorization revision; sensitive predecessor principal/session/issuer/subject. Cross-check existing tenant/provider/revision/state/browser columns.",
+      "sensitive_commit": "Atomic predecessor revoke/proof invalidation plus successor session and proof insert; successor cookie changes existing HMAC CSRF. No public SessionView fields added.",
+      "sessions.authentication_metadata": "Private JSONB with creation authorization revision, recovery generation and nullable exact15field SensitiveAuthenticationProof. Missing old metadata denies; never initialize it from current authority to rehabilitate sessions."
+    }
+  },
+  "schema": "private/slice006-interface-freeze-v3",
+  "shared_rules": [
+    "Private Python interfaces only. Immutable records, detached nested inputs, strict integers excluding bool, aware UTC datetimes, canonical JSON dates, unknown fields denied. Leaves never import one another.",
+    "Each leaf exposes LoginContractError(ValueError) with static nonsecret reason. No raw token, credential or provider response in errors/repr. Composition maps to existing API problems.",
+    "Canonical schema fields/constraints prevail. Record types and successful predicates never establish liveness or authority."
+  ],
+  "source_head": "1e75db7ef8c1263d194195dd43d1c1bdc9d59f1b",
+  "source_manifest": "context/SLICE-006.sources-0001.json",
+  "supersedes": "evidence/SLICE-006/interfaces-0002.json"
+}
