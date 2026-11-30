@@ -137,7 +137,11 @@ class RecurrenceTests(unittest.TestCase):
         dispatched = self.dispatch(setup, self.capture(setup)["event"])
         owner.complete_remediation(f.run_dir, "FEAT-001", dispatched["attempt"]["dispatch_id"],
                                     "succeeded", "evidence/synthetic-format-check.json")
-        with self.assertRaisesRegex(owner.RepairControlError, "safely resume"):
+        # An IMPLEMENTATION_DEFECT parent invalidates a source surface, so
+        # completing it requires a sealed source-revision continuation proof;
+        # without one the broader obligation stays blocking.
+        with self.assertRaisesRegex(owner.RepairControlError,
+                                    "broader obligations lack an exact sealed revision continuation"):
             owner.complete_remediation(f.run_dir, "FEAT-001", setup[4]["dispatch_id"],
                                         "succeeded", "evidence/synthetic-projection-check.json")
 
