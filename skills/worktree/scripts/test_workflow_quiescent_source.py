@@ -1,6 +1,8 @@
 """Real-Git post-seal observations; native and helper deltas are explicit fixtures."""
 
 import copy
+from workflow_phase import root as phase_root
+
 from pathlib import Path
 from unittest import mock
 
@@ -28,7 +30,7 @@ class QuiescentFixture(SourceFixture):
         return source.quiescent_source_context(self.run, "SLICE-001", self.session, **kwargs)
 
     def records(self):
-        paths = [self.run / "objective.json", self.run / "current-state.json",
+        paths = [self.run / "objective.json", phase_root(self.run, "SLICE-001") / "current-state.json",
                  self.repair._control_path(self.run, "SLICE-001"), self.directory / "prepare.json",
                  self.directory / "sealed.json", self.directory / "carry.json",
                  engine.execution_dir(self.run, "SLICE-001") / "coordinator.json",

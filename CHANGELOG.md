@@ -6,6 +6,12 @@ project folder.
 
 ## [Unreleased]
 
+- Add explicit, journaled recovery for one failed result-CI run after its causal
+  repair, retaining original merge identity, failed history and publication gates.
+
+- Correct Docker dependency scan directories and move the privileged PR-event
+  policy exception to the trusted CI status observer after its workflow split.
+
 - Preserve AEP extraction artifact bytes with scoped Git attributes for CSV
   record endings and archived Markdown line breaks; update root navigation for
   the design package and validation tooling.

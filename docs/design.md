@@ -99,6 +99,8 @@ The earlier broker had separate ordinary-review and Dependabot metadata admissio
 
 #### Design Details
 
+Manual completion recovery accepts a complete failed-run ID/attempt pair, mutually exclusive with ordinary source callbacks. The trusted completion owner validates the numeric operator and triggering actor, fresh dispatch attempt, default workflow, original result routing receipt and broker intent, merged result containment, and the current terminal failed producer. Under the existing per-PR result-CI concurrency group it journals the failed run number, workflow, original broker and result identities before a replacement dispatch. A distinct newer correlated run settles that request only with matching trusted routing; missing or ambiguous replacement evidence blocks retries. A successful or running producer, stale attempt, foreign workflow/broker or unauthorized actor cannot request effects. The new workflow tests the original result SHA; old failures remain visible. Ordinary schedules and callbacks never initiate replacements. Existing whole-run success, exact-result artifacts, service qualification and Pages gates remain authoritative. GitHub provides no atomic compare-and-swap against an independent human rerun, so recheck immediately before the effect and preserve any concurrent evidence.
+
 All ordinary PRs and configured Dependabot updates, including Docker, use local review-pr, safe repairs through create-pr, fresh exact-head/base review and CI, then merge-pr. Standalone review records evidence without starting a merge; a complete review-and-merge request authorizes the sequence. Route Python, Actions and Docker changes to the matching specialists and stop for unsafe findings, unavailable meaningful validation or human objections. Every changed head or base invalidates earlier review.
 
 Only an explicit trusted numeric operator workflow_dispatch can initiate a merge. Independently fetch and validate the positive GitHub COMMENT review ID, author, repository/PR/head/base and validation before intent and again before effects. Bot identity, metadata, labels and CI cannot replace review. Remove metadata admission and rollout toggles without compatibility paths; MERGE_OPERATOR_IDS is the only merge-specific variable. Preserve same-feature reuse, canonical repository-wide commits and preparation-only publication modes.
@@ -171,6 +173,16 @@ Implemented universal positive COMMENT review admission and explicit trusted ope
 
 #### Verification Evidence
 
+Implemented manual failed-result recovery in the completion helper, workflow and
+reusable template. Focused completion and merge-gate tests pass, including
+unauthorized/stale requests, untrusted artifact names, missing journals, distinct
+replacement routing and accepted dispatch with a lost acknowledgement. Workflow
+and release-qualification contract tests pass. Scoped private installation through
+the supported installer matched source bytes, and all ten recovery tests passed
+from the installed helper. Global activation is deferred to preserve concurrent
+consumers of the existing source-owned installation. Deployed recovery and
+renewed exact-result success remain pending.
+
 The policy prerequisite was verified on `main` after [PR #239](https://github.com/nebius/nebius-ps-services/pull/239) merged, with successful exact-result CI and Pages. Five remaining workflow contract tests, scoped lint and canonical spec validation pass locally after validator removal. These local checks do not establish publication of the cleanup.
 
 Current inventory alignment verification: all five workflow contract tests, scoped actionlint, Markdown lint, paired-spec validation and whitespace checks pass. Independent read-only review found no blocking correctness or security issues. These checks establish local source consistency only; deployed GitHub settings and live workflow runs were not exercised.
@@ -201,7 +213,7 @@ Source, installed, bootstrap CI and live merge evidence are distinct. Real Depen
 
 The deployed default branch has two `pull_request_target` workflows:
 `.github/workflows/pr-reviewer-trimmer.yml` and
-`.github/workflows/skills-merge-pr.yml`. Their trusted metadata operations need
+`.github/workflows/ci-status-observer.yml`. Their trusted metadata operations need
 PR-write or status-write permissions; contributor tests run separately.
 GitHub documents path-scoped event restrictions in its Actions policy API.
 
@@ -209,9 +221,10 @@ GitHub documents path-scoped event restrictions in its Actions policy API.
 
 Use three active repository policies, each containing one
 `restrict_action_events` rule. Reviewer routing events includes only the exact
-reviewer-routing path and allows `pull_request_target`. Protected merge events
-includes only the exact broker path and allows `pull_request_target`,
-`workflow_run`, and `workflow_dispatch`. Other workflow events includes `~ALL`,
+reviewer-routing path and allows `pull_request_target`. CI status observer events
+includes only the exact observer path and allows `pull_request_target` and
+`workflow_run`. The dispatch-only broker uses the remaining-workflows policy.
+Other workflow events includes `~ALL`,
 excludes those two paths and allows the frozen official event inventory except
 `pull_request_target`. The sets do not overlap; add no actor restriction.
 
@@ -228,7 +241,7 @@ the current trusted workflow architecture without relying on future defaults.
 #### Alternatives Considered
 
 Replacing the event with `pull_request` changes checkout trust and breaks the
-broker's default-ref gate. Broad permission for all workflows expands the
+observer's default-ref gate. Broad permission for all workflows expands the
 exception. Relying on an implicit default leaves its interaction with future
 custom policies outside the repository's explicit configuration.
 
@@ -237,12 +250,12 @@ custom policies outside the repository's explicit configuration.
 Own repository Actions event policies, root specifications and documentation.
 Keep workflow source, helpers, tokens, secrets, actor restrictions, branch
 protection, contributor approval and application interfaces unchanged. Deliver
-local documentation without committing, pushing or merging.
+the policy correction and documentation through the authorized PR workflow.
 
 #### Test-First Success Criteria
 
-- TDD-001: Initial policy readback has no explicit policies; each desired path
-  and event mapping becomes independently observable after creation.
+- TDD-001: Baseline policy rejects the observer PR event. After the scoped move,
+  it permits the observer and rejects privileged PR events for the broker.
 - TDD-002: Existing automatic-event merge rejection remains green. Static policy
   checks admit the two exceptions and reject the event for any other path.
 
@@ -281,15 +294,19 @@ runs; otherwise delivery remains implemented with live acceptance pending.
 
 #### Implementation Evidence
 
-Created three active repository policies on 2026-10-30: Other workflow events
-(ID 10050), Reviewer routing events (ID 10051) and Protected merge events
-(ID 10052). Exact path scopes and the frozen event inventory match this design.
+The stale broker exception caused observer PR events to fail before jobs
+started. Applied the documented deny-before-move sequence: ID 10052 now selects
+only ci-status-observer.yml and permits pull_request_target/workflow_run; ID
+10050 excludes the observer and reviewer. Reviewer routing ID 10051 remains
+unchanged. Independent API readback confirmed all final policy bodies and
+unchanged adjacent branch protection, token permissions and fork approvals.
 Updated the operations guide, root README and Unreleased changelog locally.
-No workflow source, branch, commit, push, merge or fork-approval effect occurred.
+The failed startup run cannot be rerun; fresh-event proof remains pending.
 
 #### Verification Evidence
 
-Independent API readbacks matched all three intended policy bodies. Branch
+Earlier policy activation evidence: independent API readbacks matched all three
+then-intended policy bodies. Branch
 protection, rulesets, Actions permissions, workflow-token/PR permissions and
 fork-contributor approval configuration matched captured baselines. Seven
 existing focused tests passed against trusted default commit

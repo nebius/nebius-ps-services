@@ -328,7 +328,7 @@ class MaterialAdoptionTests(unittest.TestCase):
     def test_all_or_none_lock_contention_has_no_body_retry(self):
         root = self.run / "execution/SLICE-008"
         root.mkdir(parents=True)
-        script = ("import fcntl,sys;f=open(sys.argv[1],'a');"
+        script = ("import fcntl,os,sys;f=open(sys.argv[1],'a');os.fchmod(f.fileno(),0o600);"
                   "fcntl.flock(f,fcntl.LOCK_EX);print('held',flush=True);sys.stdin.read()")
         process = subprocess.Popen([sys.executable, "-B", "-c", script, str(root / "transition.lock")],
                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)

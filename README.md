@@ -70,7 +70,9 @@ project or chart.
 
 Dependabot opens updates using the schedules, groups and ecosystems in
 `.github/dependabot.yml`. Every update, including Docker, waits for local review
-and meaningful validation before a trusted operator starts merging.
+and meaningful validation before a trusted operator starts merging. Docker scans
+select the maintained image directories explicitly; test and template images are
+not dependency-update targets.
 
 Ordinary and Dependabot PRs share one path: local review, safe repairs, fresh
 review and CI, protected Actions merge, then exact-result CI and Pages
@@ -80,8 +82,8 @@ and scheduled events only report CI or recover already-authorized completion.
 
 [Protected merge setup](.github/merge-automation.md) documents the operator list,
 required protection, bootstrap and live acceptance. Its scoped Actions event
-policies allow privileged PR events only for reviewer routing and the merge
-broker; the same guide records policy ownership, verification and rollback.
+policies allow privileged PR events only for reviewer routing and CI status
+observation; the same guide records policy ownership, verification and rollback.
 Completion CI can run from
 a newer workflow revision; its exact-result artifact identifies the tested commit.
 Verify skill installation and default-branch workflow deployment separately
