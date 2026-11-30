@@ -9,8 +9,11 @@ Layering: this package must not import ``nebius_vpngw.deploy``, ``agent``,
 Callers choose how a read is issued (bounded VM-HA request options, or a
 runner that owns retries inside a deadline) through a ``ReadPolicy``; every
 SDK request here goes through ``ReadPolicy.issue``, one request at a time, so
-each page of a list gets fresh options. SDK clients and requests are imported
-and built inside each function so tests can monkeypatch the SDK classes.
+each page of a list gets fresh options. A failed single-object read is a
+``NebiusReadUnavailable`` without a runner; with a runner, the runner's own
+exception propagates unchanged for the caller to classify. SDK clients and
+requests are imported and built inside each function so tests can monkeypatch
+the SDK classes.
 """
 
 from __future__ import annotations
@@ -29,6 +32,21 @@ from .errors import (
 from .policy import WORKSTATION_READ, ReadPolicy
 
 DEFAULT_NETWORK_NAME = "default-network"
+
+
+def exact_or_none(
+    read: Callable[..., Any], sdk: Any, *, policy: ReadPolicy, **identity: str
+) -> Any:
+    """Run one exact read; return ``None`` when the object's identity mismatched.
+
+    The caller then raises its own message outside any handler, so no package
+    error is attached to it as context.
+    """
+
+    try:
+        return read(sdk, policy=policy, **identity)
+    except NebiusIdentityError:
+        return None
 
 
 def _text(owner: Any, field: str) -> str:
@@ -63,11 +81,17 @@ def get_by_id(
 ) -> Any:
     """Read one object by id; it must come back with that same id.
 
-    Every failure, ``NOT_FOUND`` included, raises ``NebiusReadUnavailable``:
-    a caller that holds an id cannot treat its absence as an answer. The one
-    exception is ``TimeoutError``, which propagates unwrapped: it means the
+    Without a runner, every failure, ``NOT_FOUND`` included, raises
+    ``NebiusReadUnavailable``: a caller that holds an id cannot treat its
+    absence as an answer. ``TimeoutError`` propagates unwrapped: it means the
     caller's own deadline (a ``ReadPolicy`` budget) expired, not that the read
-    failed. The id is ``metadata.id`` only, never a top-level ``id``.
+    failed. With a runner, everything the runner raises propagates unwrapped:
+    the runner is the error authority (it already retried what it treats as
+    transient and raised ``TimeoutError`` when its deadline ran out), and its
+    caller classifies the rest, for example by SDK ``RequestError`` code.
+    Either way an object that does come back with another id is a
+    ``NebiusIdentityError``. The id is ``metadata.id`` only, never a top-level
+    ``id``.
     """
 
     try:
@@ -75,6 +99,8 @@ def get_by_id(
     except TimeoutError:
         raise
     except Exception as error:
+        if policy.runner is not None:
+            raise
         raise NebiusReadUnavailable(kind, cause=error) from error
     returned_id = _metadata_text(resource, "id")
     if not returned_id:
@@ -99,7 +125,8 @@ def get_by_name_or_none(
     requested project as its parent; ``NebiusIdentityError.field`` says which
     check failed (checked in that order: id, name, parent). The id is
     ``metadata.id`` only. ``TimeoutError`` (an expired caller deadline)
-    propagates unwrapped, as in ``get_by_id``.
+    propagates unwrapped, and so does any other failure a runner raises, as in
+    ``get_by_id``; a typed ``NOT_FOUND`` is ``None`` with or without a runner.
     """
 
     try:
@@ -109,6 +136,8 @@ def get_by_name_or_none(
     except Exception as error:
         if nebius_request_error_code_is(error, "NOT_FOUND"):
             return None
+        if policy.runner is not None:
+            raise
         raise NebiusReadUnavailable(kind, cause=error) from error
     if not _metadata_text(resource, "id"):
         raise NebiusIdentityError(kind, "id-missing")
@@ -486,7 +515,7 @@ class VpcObservation:
         answer fail closed, even when that subnet is in another project or
         would not have used this table. A consuming subnet without an id is a
         ``NebiusIdentityError("Subnet", "id-missing")``, never silently left
-        out. An empty ``route_table_id`` is a ``ValueError``. (Stage 3 will
+        out. An empty ``route_table_id`` is a ``ValueError``. (Stage 4b will
         require the consumers to equal the table's ``status.assignment.subnets``.)
         """
 
@@ -603,9 +632,11 @@ def resolve_gateway_network(
     fail-closed rule): selection never follows the subnet to another VPC.
 
     Every failure is a ``NetworkResolutionError`` whose ``reason`` callers
-    map to their own messages, except ``NebiusPaginationError`` from the
-    network list, which propagates unchanged; its message is
-    ``"<list_context> inventory is unavailable"``.
+    map to their own messages, except these, which propagate unchanged:
+    ``NebiusPaginationError`` from the network list (its message is
+    ``"<list_context> inventory is unavailable"``), ``TimeoutError`` (an
+    expired deadline), and, under a runner policy, whatever the runner raises
+    for a failed read.
     """
 
     if network_id:

@@ -14918,11 +14918,24 @@ nothing is attached; a pending or disagreeing attachment fails closed, so table
 consumers are computed VPC-wide or not at all. Route listing, provisioning
 inventory and the support bundle's subnet, route-table and network reads use it.
 
+Delivered in the third step: ordinary route discovery (also run by the gateway
+agent each tick), VM-HA target selection, `verify_target` and its route reads, and
+the HA enforced inventory and sources read through the package. When a policy has
+a runner (`read_vm_ha_cloud`, or the pass-through `VM_HA_EXACT_READ`), single-object
+read errors reach the caller unwrapped, because VM-HA callers and pair readiness
+classify raw SDK errors; list-page errors stay wrapped by the paginator. Ordinary
+discovery fails closed on a pending or disagreeing attachment only when it can
+involve an observed route table; a pending detachment is accepted as before.
+Expected table consumers still come from gateway-project subnets, so a VPC shared
+with other projects still fails closed until cross-project support lands. A
+source-audit test lists the files that still build VPC read requests outside the
+package, each with the step that removes it.
+
 Later delivery steps extend the same package without changing this contract: the
-ordinary, VM-HA and enforced route paths, the remaining reads (allocations,
-security groups, compute, IAM, operations), and SDK construction, operation
-settling and write submission. Each step moves calls only; journals and receipts
-keep their formats.
+route table per managed subnet and cross-project workload subnets, the remaining
+reads (allocations, security groups, compute, IAM, operations), and SDK
+construction, operation settling and write submission. Each step moves calls
+only; journals and receipts keep their formats.
 
 Every managed workload subnet gets its own non-default route table in all modes. One
 isolation predicate serves ordinary, VM-HA and enforced routing, reusing the

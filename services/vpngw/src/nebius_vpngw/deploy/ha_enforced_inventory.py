@@ -7,12 +7,18 @@ import json
 from typing import cast
 
 from ..enforced_routing import Policy, prefixes, resolve_sources
-from ..nebius_pagination import collect_nebius_pages, nebius_resource_id
+from ..nebius.errors import NebiusIdentityError
+from ..nebius.policy import ReadPolicy
+from ..nebius.vpc import Scope, exact_or_none, get_route_table, list_subnets_on
 from ..schema import VMHARouteTarget
 from .ha_enforced_tables import TableJournal, freeze
 from .route_manager import NebiusSDKRouteBackend, RouteManager
-from .vm_ha_cloud import vm_ha_request_kwargs
+from .vm_ha_cloud import VM_HA_EXACT_READ, vm_ha_request_kwargs
 from .vm_ha_lifecycle import VMHALifecycleStatus
+
+# Every page of the subnet listing sends fresh bounded VM-HA request options,
+# as the direct SDK listing did.
+_SUBNET_READS = ReadPolicy(request_kwargs=vm_ha_request_kwargs)
 
 
 def private_table_creations(observation) -> int:
@@ -103,12 +109,7 @@ def declarations(spec) -> tuple[Policy, ...]:
 
 
 def observe(manager, client, spec, local_prefixes, *, allocation: str) -> dict | None:
-    from nebius.api.nebius.vpc.v1 import (
-        GetRouteTableRequest,
-        ListSubnetsByNetworkRequest,
-        RouteTableServiceClient,
-        Subnet,
-    )
+    from nebius.api.nebius.vpc.v1 import Subnet
 
     journal = TableJournal(manager.project_id, spec.name)
     saved = journal.snapshot()
@@ -158,22 +159,23 @@ def observe(manager, client, spec, local_prefixes, *, allocation: str) -> dict |
         and not (ordinary or {}).get("enforced_predecessors")
     ):
         return None
-    _, network, _, service = manager._resolve_gateway_network(client, spec)
-    raw_subnets = tuple(
-        collect_nebius_pages(
-            lambda token: service.list_by_network(
-                ListSubnetsByNetworkRequest(network_id=network, page_size=1000, page_token=token),
-                **vm_ha_request_kwargs(),
-            ),
-            context="HA enforced source subnets",
-            item_identity=nebius_resource_id,
+    _, network, _, _ = manager._resolve_gateway_network(client, spec)
+    scope = Scope(manager.project_id)
+    try:
+        raw_subnets: tuple | None = list_subnets_on(
+            client,
+            network_id=network,
+            policy=_SUBNET_READS,
+            list_context="HA enforced source subnets",
         )
-    )
-    subnets = cast(tuple[Subnet, ...], raw_subnets)
-    if any(
-        s.metadata.parent_id != manager.project_id or s.spec.network_id != network for s in subnets
-    ):
+    except NebiusIdentityError:
+        # A subnet listed on another network.
+        raw_subnets = None
+    # Every subnet on the VPC must be in the gateway project (D-a): a VPC
+    # shared with another project still fails closed here.
+    if raw_subnets is None or not all(scope.owns(s) for s in raw_subnets):
         raise RuntimeError("HA table inventory crossed exact project and network authority")
+    subnets = cast(tuple[Subnet, ...], raw_subnets)
     route_manager = RouteManager(project_id=manager.project_id)
     gateway_name = str(manager._gateway_subnet_settings(spec)["name"])
     gateways = [str(s.metadata.id) for s in subnets if s.metadata.name == gateway_name]
@@ -215,15 +217,16 @@ def observe(manager, client, spec, local_prefixes, *, allocation: str) -> dict |
     consumers, routes = {}, {}
     backend = NebiusSDKRouteBackend(client)
     for table in sorted({t.route_table_id for t in targets}):
-        actual = (
-            RouteTableServiceClient(client)
-            .get(GetRouteTableRequest(id=table), **vm_ha_request_kwargs())
-            .wait()
+        # None: the table came back with another (or no) id.
+        actual = exact_or_none(
+            get_route_table, client, policy=VM_HA_EXACT_READ, route_table_id=table
         )
+        # Membership is the attached table as reported (status), with no
+        # default-table fallback, as the targets above.
         assigned = {str(s.metadata.id) for s in subnets if str(s.status.route_table.id) == table}
         if (
-            actual.metadata.id != table
-            or actual.metadata.parent_id != manager.project_id
+            actual is None
+            or not scope.owns(actual)
             or actual.spec.network_id != network
             or set(actual.status.assignment.subnets) != assigned
             or any(

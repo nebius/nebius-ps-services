@@ -1,0 +1,500 @@
+{
+  "default-and-exclusive": {
+    "project": "project-a",
+    "network_id": "network-a",
+    "network_spec_sha256": "f0275975f7b042424d56fa04d78df68c596b076e6984f2eed804a7f3331f2e99",
+    "table_ids": [
+      "table-default",
+      "table-wl1"
+    ],
+    "tables": {
+      "table-default": {
+        "spec_sha256": "618a0bf2e1a9838d0c9536be3b7bf03dbb0a962f4d6291dcd1fadfe576c82f33",
+        "default": true,
+        "subnets": [
+          "wl-2"
+        ]
+      },
+      "table-wl1": {
+        "spec_sha256": "618a0bf2e1a9838d0c9536be3b7bf03dbb0a962f4d6291dcd1fadfe576c82f33",
+        "default": false,
+        "subnets": [
+          "wl-1"
+        ]
+      }
+    },
+    "targets": [
+      {
+        "subnet_id": "wl-1",
+        "table_id": "table-wl1",
+        "spec_sha256": "14b478ea4e52bfd3ca0a50a37e7c9e3b44549690d45bd042bf056f10e26dbd05"
+      },
+      {
+        "subnet_id": "wl-2",
+        "table_id": "table-default",
+        "spec_sha256": "b825fc0466618a50178124343eab2b972fa1d52a5c9724db6e41474ea258deba"
+      }
+    ],
+    "gateways": {
+      "0": {
+        "name": "gateway-0",
+        "compute_id": "compute-1",
+        "nic": "eth0",
+        "subnet_id": "gw-subnet",
+        "allocation_id": "alloc-gw"
+      }
+    },
+    "excluded_prefixes": [
+      "10.0.0.0/16",
+      "10.0.0.0/24",
+      "10.0.1.0/24",
+      "10.0.2.0/24",
+      "10.0.3.0/24",
+      "10.0.4.0/24"
+    ]
+  },
+  "enforced-sources": {
+    "project": "project-a",
+    "network_id": "network-a",
+    "network_spec_sha256": "f0275975f7b042424d56fa04d78df68c596b076e6984f2eed804a7f3331f2e99",
+    "table_ids": [
+      "table-wl1",
+      "table-wl3"
+    ],
+    "tables": {
+      "table-wl1": {
+        "spec_sha256": "618a0bf2e1a9838d0c9536be3b7bf03dbb0a962f4d6291dcd1fadfe576c82f33",
+        "default": false,
+        "subnets": [
+          "wl-1"
+        ]
+      },
+      "table-wl3": {
+        "spec_sha256": "618a0bf2e1a9838d0c9536be3b7bf03dbb0a962f4d6291dcd1fadfe576c82f33",
+        "default": false,
+        "subnets": [
+          "wl-3"
+        ]
+      }
+    },
+    "targets": [
+      {
+        "subnet_id": "wl-1",
+        "table_id": "table-wl1",
+        "spec_sha256": "14b478ea4e52bfd3ca0a50a37e7c9e3b44549690d45bd042bf056f10e26dbd05"
+      },
+      {
+        "subnet_id": "wl-3",
+        "table_id": "table-wl3",
+        "spec_sha256": "4c32a2898b3092f725499a13cae02c046276c953a20077211b4ad6703a881dd5"
+      }
+    ],
+    "gateways": {
+      "0": {
+        "name": "gateway-0",
+        "compute_id": "compute-1",
+        "nic": "eth0",
+        "subnet_id": "gw-subnet",
+        "allocation_id": "alloc-gw"
+      }
+    },
+    "excluded_prefixes": [
+      "10.0.0.0/16",
+      "10.0.0.0/24",
+      "10.0.1.0/24",
+      "10.0.2.0/24",
+      "10.0.3.0/24",
+      "10.0.4.0/24"
+    ],
+    "enforced_sources": {
+      "remote": [
+        "wl-1"
+      ]
+    }
+  },
+  "exclusive-and-inherited": {
+    "project": "project-a",
+    "network_id": "network-a",
+    "network_spec_sha256": "f0275975f7b042424d56fa04d78df68c596b076e6984f2eed804a7f3331f2e99",
+    "table_ids": [
+      "table-wl1",
+      "table-wl3",
+      "table-wl4"
+    ],
+    "tables": {
+      "table-wl1": {
+        "spec_sha256": "618a0bf2e1a9838d0c9536be3b7bf03dbb0a962f4d6291dcd1fadfe576c82f33",
+        "default": false,
+        "subnets": [
+          "wl-1"
+        ]
+      },
+      "table-wl3": {
+        "spec_sha256": "618a0bf2e1a9838d0c9536be3b7bf03dbb0a962f4d6291dcd1fadfe576c82f33",
+        "default": false,
+        "subnets": [
+          "wl-3"
+        ]
+      },
+      "table-wl4": {
+        "spec_sha256": "618a0bf2e1a9838d0c9536be3b7bf03dbb0a962f4d6291dcd1fadfe576c82f33",
+        "default": false,
+        "subnets": [
+          "wl-4"
+        ]
+      }
+    },
+    "targets": [
+      {
+        "subnet_id": "wl-1",
+        "table_id": "table-wl1",
+        "spec_sha256": "14b478ea4e52bfd3ca0a50a37e7c9e3b44549690d45bd042bf056f10e26dbd05"
+      },
+      {
+        "subnet_id": "wl-3",
+        "table_id": "table-wl3",
+        "spec_sha256": "4c32a2898b3092f725499a13cae02c046276c953a20077211b4ad6703a881dd5"
+      },
+      {
+        "subnet_id": "wl-4",
+        "table_id": "table-wl4",
+        "spec_sha256": "7c9396660872b21f6fdd0829a5f3d38b0dc09ccb2fc0e2b630bf1b92ddcf8d6a"
+      }
+    ],
+    "gateways": {
+      "0": {
+        "name": "gateway-0",
+        "compute_id": "compute-1",
+        "nic": "eth0",
+        "subnet_id": "gw-subnet",
+        "allocation_id": "alloc-gw"
+      }
+    },
+    "excluded_prefixes": [
+      "10.0.0.0/16",
+      "10.0.0.0/24",
+      "10.0.1.0/24",
+      "10.0.2.0/24",
+      "10.0.3.0/24",
+      "10.0.4.0/24"
+    ]
+  },
+  "foreign-subnet-on-vpc": {
+    "project": "project-a",
+    "network_id": "network-a",
+    "network_spec_sha256": "f0275975f7b042424d56fa04d78df68c596b076e6984f2eed804a7f3331f2e99",
+    "table_ids": [
+      "table-default",
+      "table-wl1"
+    ],
+    "tables": {
+      "table-default": {
+        "spec_sha256": "618a0bf2e1a9838d0c9536be3b7bf03dbb0a962f4d6291dcd1fadfe576c82f33",
+        "default": true,
+        "subnets": [
+          "wl-2"
+        ]
+      },
+      "table-wl1": {
+        "spec_sha256": "618a0bf2e1a9838d0c9536be3b7bf03dbb0a962f4d6291dcd1fadfe576c82f33",
+        "default": false,
+        "subnets": [
+          "wl-1"
+        ]
+      }
+    },
+    "targets": [
+      {
+        "subnet_id": "wl-1",
+        "table_id": "table-wl1",
+        "spec_sha256": "14b478ea4e52bfd3ca0a50a37e7c9e3b44549690d45bd042bf056f10e26dbd05"
+      },
+      {
+        "subnet_id": "wl-2",
+        "table_id": "table-default",
+        "spec_sha256": "b825fc0466618a50178124343eab2b972fa1d52a5c9724db6e41474ea258deba"
+      }
+    ],
+    "gateways": {
+      "0": {
+        "name": "gateway-0",
+        "compute_id": "compute-1",
+        "nic": "eth0",
+        "subnet_id": "gw-subnet",
+        "allocation_id": "alloc-gw"
+      }
+    },
+    "excluded_prefixes": [
+      "10.0.0.0/16",
+      "10.0.0.0/24",
+      "10.0.1.0/24",
+      "10.0.2.0/24",
+      "10.0.3.0/24",
+      "10.0.4.0/24"
+    ]
+  },
+  "implicit-network": {
+    "project": "project-a",
+    "network_id": "network-a",
+    "network_spec_sha256": "f0275975f7b042424d56fa04d78df68c596b076e6984f2eed804a7f3331f2e99",
+    "table_ids": [
+      "table-default",
+      "table-wl1"
+    ],
+    "tables": {
+      "table-default": {
+        "spec_sha256": "618a0bf2e1a9838d0c9536be3b7bf03dbb0a962f4d6291dcd1fadfe576c82f33",
+        "default": true,
+        "subnets": [
+          "wl-2"
+        ]
+      },
+      "table-wl1": {
+        "spec_sha256": "618a0bf2e1a9838d0c9536be3b7bf03dbb0a962f4d6291dcd1fadfe576c82f33",
+        "default": false,
+        "subnets": [
+          "wl-1"
+        ]
+      }
+    },
+    "targets": [
+      {
+        "subnet_id": "wl-1",
+        "table_id": "table-wl1",
+        "spec_sha256": "14b478ea4e52bfd3ca0a50a37e7c9e3b44549690d45bd042bf056f10e26dbd05"
+      },
+      {
+        "subnet_id": "wl-2",
+        "table_id": "table-default",
+        "spec_sha256": "b825fc0466618a50178124343eab2b972fa1d52a5c9724db6e41474ea258deba"
+      }
+    ],
+    "gateways": {
+      "0": {
+        "name": "gateway-0",
+        "compute_id": "compute-1",
+        "nic": "eth0",
+        "subnet_id": "gw-subnet",
+        "allocation_id": "alloc-gw"
+      }
+    },
+    "excluded_prefixes": [
+      "10.0.0.0/16",
+      "10.0.0.0/24",
+      "10.0.1.0/24",
+      "10.0.2.0/24",
+      "10.0.3.0/24",
+      "10.0.4.0/24"
+    ]
+  },
+  "one-item-pages": {
+    "project": "project-a",
+    "network_id": "network-a",
+    "network_spec_sha256": "f0275975f7b042424d56fa04d78df68c596b076e6984f2eed804a7f3331f2e99",
+    "table_ids": [
+      "table-wl1",
+      "table-wl3"
+    ],
+    "tables": {
+      "table-wl1": {
+        "spec_sha256": "618a0bf2e1a9838d0c9536be3b7bf03dbb0a962f4d6291dcd1fadfe576c82f33",
+        "default": false,
+        "subnets": [
+          "wl-1"
+        ]
+      },
+      "table-wl3": {
+        "spec_sha256": "618a0bf2e1a9838d0c9536be3b7bf03dbb0a962f4d6291dcd1fadfe576c82f33",
+        "default": false,
+        "subnets": [
+          "wl-3"
+        ]
+      }
+    },
+    "targets": [
+      {
+        "subnet_id": "wl-1",
+        "table_id": "table-wl1",
+        "spec_sha256": "14b478ea4e52bfd3ca0a50a37e7c9e3b44549690d45bd042bf056f10e26dbd05"
+      },
+      {
+        "subnet_id": "wl-3",
+        "table_id": "table-wl3",
+        "spec_sha256": "4c32a2898b3092f725499a13cae02c046276c953a20077211b4ad6703a881dd5"
+      }
+    ],
+    "gateways": {
+      "0": {
+        "name": "gateway-0",
+        "compute_id": "compute-1",
+        "nic": "eth0",
+        "subnet_id": "gw-subnet",
+        "allocation_id": "alloc-gw"
+      }
+    },
+    "excluded_prefixes": [
+      "10.0.0.0/16",
+      "10.0.0.0/24",
+      "10.0.1.0/24",
+      "10.0.2.0/24",
+      "10.0.3.0/24",
+      "10.0.4.0/24"
+    ]
+  },
+  "real-inherited-default-table": {
+    "project": "project-a",
+    "network_id": "network-a",
+    "network_spec_sha256": "f0275975f7b042424d56fa04d78df68c596b076e6984f2eed804a7f3331f2e99",
+    "table_ids": [
+      "table-default",
+      "table-wl1"
+    ],
+    "tables": {
+      "table-default": {
+        "spec_sha256": "618a0bf2e1a9838d0c9536be3b7bf03dbb0a962f4d6291dcd1fadfe576c82f33",
+        "default": true,
+        "subnets": [
+          "wl-2"
+        ]
+      },
+      "table-wl1": {
+        "spec_sha256": "618a0bf2e1a9838d0c9536be3b7bf03dbb0a962f4d6291dcd1fadfe576c82f33",
+        "default": false,
+        "subnets": [
+          "wl-1"
+        ]
+      }
+    },
+    "targets": [
+      {
+        "subnet_id": "wl-1",
+        "table_id": "table-wl1",
+        "spec_sha256": "14b478ea4e52bfd3ca0a50a37e7c9e3b44549690d45bd042bf056f10e26dbd05"
+      },
+      {
+        "subnet_id": "wl-2",
+        "table_id": "table-default",
+        "spec_sha256": "b825fc0466618a50178124343eab2b972fa1d52a5c9724db6e41474ea258deba"
+      }
+    ],
+    "gateways": {
+      "0": {
+        "name": "gateway-0",
+        "compute_id": "compute-1",
+        "nic": "eth0",
+        "subnet_id": "gw-subnet",
+        "allocation_id": "alloc-gw"
+      }
+    },
+    "excluded_prefixes": [
+      "10.0.0.0/16",
+      "10.0.0.0/24",
+      "10.0.1.0/24",
+      "10.0.2.0/24",
+      "10.0.3.0/24",
+      "10.0.4.0/24"
+    ]
+  },
+  "retained-table": {
+    "project": "project-a",
+    "network_id": "network-a",
+    "network_spec_sha256": "f0275975f7b042424d56fa04d78df68c596b076e6984f2eed804a7f3331f2e99",
+    "table_ids": [
+      "table-old",
+      "table-wl1",
+      "table-wl3"
+    ],
+    "tables": {
+      "table-old": {
+        "spec_sha256": "618a0bf2e1a9838d0c9536be3b7bf03dbb0a962f4d6291dcd1fadfe576c82f33",
+        "default": false,
+        "subnets": []
+      },
+      "table-wl1": {
+        "spec_sha256": "618a0bf2e1a9838d0c9536be3b7bf03dbb0a962f4d6291dcd1fadfe576c82f33",
+        "default": false,
+        "subnets": [
+          "wl-1"
+        ]
+      },
+      "table-wl3": {
+        "spec_sha256": "618a0bf2e1a9838d0c9536be3b7bf03dbb0a962f4d6291dcd1fadfe576c82f33",
+        "default": false,
+        "subnets": [
+          "wl-3"
+        ]
+      }
+    },
+    "targets": [
+      {
+        "subnet_id": "wl-1",
+        "table_id": "table-wl1",
+        "spec_sha256": "14b478ea4e52bfd3ca0a50a37e7c9e3b44549690d45bd042bf056f10e26dbd05"
+      },
+      {
+        "subnet_id": "wl-3",
+        "table_id": "table-wl3",
+        "spec_sha256": "4c32a2898b3092f725499a13cae02c046276c953a20077211b4ad6703a881dd5"
+      }
+    ],
+    "gateways": {
+      "0": {
+        "name": "gateway-0",
+        "compute_id": "compute-1",
+        "nic": "eth0",
+        "subnet_id": "gw-subnet",
+        "allocation_id": "alloc-gw"
+      }
+    },
+    "excluded_prefixes": [
+      "10.0.0.0/16",
+      "10.0.0.0/24",
+      "10.0.1.0/24",
+      "10.0.2.0/24",
+      "10.0.3.0/24",
+      "10.0.4.0/24"
+    ]
+  },
+  "shared-with-gateway": {
+    "project": "project-a",
+    "network_id": "network-a",
+    "network_spec_sha256": "f0275975f7b042424d56fa04d78df68c596b076e6984f2eed804a7f3331f2e99",
+    "table_ids": [
+      "table-wl1"
+    ],
+    "tables": {
+      "table-wl1": {
+        "spec_sha256": "618a0bf2e1a9838d0c9536be3b7bf03dbb0a962f4d6291dcd1fadfe576c82f33",
+        "default": false,
+        "subnets": [
+          "gw-subnet",
+          "wl-1"
+        ]
+      }
+    },
+    "targets": [
+      {
+        "subnet_id": "wl-1",
+        "table_id": "table-wl1",
+        "spec_sha256": "14b478ea4e52bfd3ca0a50a37e7c9e3b44549690d45bd042bf056f10e26dbd05"
+      }
+    ],
+    "gateways": {
+      "0": {
+        "name": "gateway-0",
+        "compute_id": "compute-1",
+        "nic": "eth0",
+        "subnet_id": "gw-subnet",
+        "allocation_id": "alloc-gw"
+      }
+    },
+    "excluded_prefixes": [
+      "10.0.0.0/16",
+      "10.0.0.0/24",
+      "10.0.1.0/24",
+      "10.0.2.0/24",
+      "10.0.3.0/24",
+      "10.0.4.0/24"
+    ]
+  }
+}

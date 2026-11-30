@@ -227,3 +227,205 @@ def test_inherited_table_cannot_extend_route_effects_to_unbound_subnets(binding,
     binding.table.status.assignment.subnets = consumers
     with pytest.raises(RuntimeError, match="route target membership"):
         binding.backend.verify_target(binding.target)
+
+
+# --- Stage 3: verify_target reads through the nebius package --------------------
+#
+# verify_target reads the subnet, route table and network with the package
+# getters under a read_vm_ha_cloud runner. These pin what its callers see: one
+# bare RuntimeError for every mismatch, the runner's own exception for a failed
+# read, and TimeoutError for an expired budget.
+
+MEMBERSHIP_CHANGED = "VM-HA route target membership changed"
+
+
+def _status_error(code):
+    from nebius.aio.service_error import RequestError, RequestStatusExtended
+
+    return RequestError(RequestStatusExtended(code, "message", [], "request", "trace", []))
+
+
+def _assert_membership_changed(binding) -> None:
+    with pytest.raises(RuntimeError) as raised:
+        binding.backend.verify_target(binding.target)
+    assert type(raised.value) is RuntimeError
+    assert str(raised.value) == MEMBERSHIP_CHANGED
+    assert raised.value.__cause__ is None
+    assert raised.value.__context__ is None
+
+
+def _owner(binding, field):
+    obj = binding
+    for part in field.split(".")[:-1]:
+        obj = getattr(obj, part)
+    return obj, field.split(".")[-1]
+
+
+def _set(binding, field, value) -> None:
+    obj, name = _owner(binding, field)
+    setattr(obj, name, value)
+
+
+@pytest.mark.parametrize("default", [False, True])
+@pytest.mark.parametrize(
+    "field",
+    [
+        "subnet.metadata.id",
+        "subnet.metadata.parent_id",
+        "subnet.spec.network_id",
+        "subnet.status.route_table.id",
+        "table.metadata.id",
+        "table.metadata.parent_id",
+        "table.spec.network_id",
+    ],
+)
+def test_every_target_mismatch_is_the_same_bare_membership_error(binding, default, field):
+    if default:
+        inherited(binding)
+    _set(binding, field, "foreign")
+
+    _assert_membership_changed(binding)
+
+    # Both reads still happen before any comparison; the network is never read.
+    assert binding.clients["Subnet"].get.call_count == 1
+    assert binding.clients["RouteTable"].get.call_count == 1
+    assert binding.clients["Network"].get.call_count == 0
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("subnet.status.route_table.default", False),
+        ("table.status.assignment.subnets", ["subnet-a", "foreign-subnet"]),
+        ("network.metadata.id", "foreign"),
+        ("network.metadata.id", ""),
+        ("network.metadata.parent_id", "foreign"),
+        ("network.status.default_route_table_id", "foreign"),
+    ],
+)
+def test_every_inherited_attachment_mismatch_is_the_same_bare_membership_error(
+    binding, field, value
+):
+    inherited(binding)
+    _set(binding, field, value)
+
+    _assert_membership_changed(binding)
+
+
+@pytest.mark.parametrize("default", [False, True])
+@pytest.mark.parametrize(
+    "field",
+    [
+        "subnet.metadata.id",
+        "subnet.metadata.parent_id",
+        "subnet.spec.network_id",
+        "table.metadata.id",
+    ],
+)
+@pytest.mark.parametrize("malformed", ["empty", "padded"])
+def test_a_missing_or_padded_identity_is_a_membership_error(binding, default, field, malformed):
+    # Deliberate stage-3 change, malformed responses only. These four values
+    # used to be compared through VMHARouteTarget(...): empty failed its
+    # validation (a pydantic ValueError) and whitespace-padded was stripped
+    # and accepted. The exact package getters and Scope compare them as
+    # returned, so both are now the usual membership error.
+    if default:
+        inherited(binding)
+    obj, name = _owner(binding, field)
+    setattr(obj, name, "" if malformed == "empty" else f" {getattr(obj, name)} ")
+
+    _assert_membership_changed(binding)
+
+
+def test_a_failed_table_read_still_surfaces_after_a_subnet_identity_mismatch(binding):
+    from grpc import StatusCode
+
+    binding.subnet.metadata.id = "foreign"
+    error = _status_error(StatusCode.NOT_FOUND)
+    binding.clients["RouteTable"].get.return_value.wait.side_effect = error
+
+    with pytest.raises(type(error)) as raised:
+        binding.backend.verify_target(binding.target)
+
+    assert raised.value is error
+
+
+@pytest.mark.parametrize("service", ["Subnet", "RouteTable", "Network"])
+@pytest.mark.parametrize("code_name", ["NOT_FOUND", "PERMISSION_DENIED"])
+def test_a_non_transient_read_failure_reaches_the_caller_unwrapped(binding, service, code_name):
+    from grpc import StatusCode
+
+    from nebius_vpngw.nebius.errors import NebiusReadUnavailable
+
+    inherited(binding)  # so that the network is read too
+    error = _status_error(getattr(StatusCode, code_name))
+    binding.clients[service].get.return_value.wait.side_effect = error
+
+    with pytest.raises(type(error)) as raised:
+        binding.backend.verify_target(binding.target)
+
+    assert raised.value is error
+    assert raised.value.__cause__ is None
+    assert not isinstance(raised.value, (RuntimeError, NebiusReadUnavailable))
+    assert binding.clients[service].get.call_count == 1
+
+
+@pytest.mark.parametrize("service", ["Subnet", "RouteTable", "Network"])
+def test_a_non_sdk_read_failure_reaches_the_caller_unchanged(binding, service):
+    inherited(binding)
+    error = ValueError("unexpected reply")
+    binding.clients[service].get.return_value.wait.side_effect = error
+
+    with pytest.raises(ValueError) as raised:
+        binding.backend.verify_target(binding.target)
+
+    assert raised.value is error
+
+
+def test_an_expired_caller_budget_raises_timeout_before_any_read(binding):
+    from nebius_vpngw.deploy import vm_ha_cloud
+
+    now = [0.0]
+    with (
+        pytest.raises(TimeoutError, match="VM-HA observation deadline exceeded"),
+        vm_ha_cloud.vm_ha_observation_budget(seconds=1, clock=lambda: now[0]),
+    ):
+        now[0] = 2.0
+        binding.backend.verify_target(binding.target)
+
+    assert all(client.get.call_count == 0 for client in binding.clients.values())
+
+
+def test_a_budget_spent_by_the_subnet_read_stops_the_table_read(binding, monkeypatch):
+    from nebius_vpngw.deploy import route_manager, vm_ha_cloud
+
+    now = [0.0]
+
+    def slow_subnet():
+        now[0] += 0.9
+        return binding.subnet
+
+    binding.clients["Subnet"].get.return_value.wait.side_effect = slow_subnet
+    monkeypatch.setattr(
+        route_manager,
+        "vm_ha_observation_budget",
+        lambda: vm_ha_cloud.vm_ha_observation_budget(seconds=1, clock=lambda: now[0]),
+    )
+    monkeypatch.setattr(
+        route_manager,
+        "read_vm_ha_cloud",
+        lambda read: vm_ha_cloud.read_vm_ha_cloud(
+            read,
+            clock=lambda: now[0],
+            sleep=lambda delay: now.__setitem__(0, now[0] + delay),
+            jitter=lambda: 0.0,
+        ),
+    )
+
+    with pytest.raises(TimeoutError) as raised:
+        binding.backend.verify_target(binding.target)
+
+    assert type(raised.value) is TimeoutError
+    assert str(raised.value) == "VM-HA cloud read deadline exceeded"
+    assert binding.clients["Subnet"].get.call_count == 1
+    assert binding.clients["RouteTable"].get.call_count == 0

@@ -229,6 +229,11 @@ def test_network_selection_reporting_is_owned_by_provisioning_caller(
     manager = VMManager(project_id="project-test", region="eu-west1")
     spec = _gateway_group_spec()
     monkeypatch.setattr(manager, "_resolve_gateway_network", resolver)
+    # The target listing goes through nebius.vpc.list_subnets_on, which builds
+    # its own SubnetServiceClient from the SDK.
+    monkeypatch.setattr(
+        "nebius.api.nebius.vpc.v1.SubnetServiceClient", lambda _client: subnet_client
+    )
     monkeypatch.setattr(
         "nebius_vpngw.deploy.route_manager.RouteManager.resolve_vm_ha_route_targets",
         lambda *_args, **_kwargs: (),

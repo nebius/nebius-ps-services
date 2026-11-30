@@ -22,9 +22,9 @@ import yaml
 
 from .. import boot_policy, ingress_policy
 from ..config_loader import GatewayGroupSpec
-from ..nebius.errors import NetworkResolutionError
-from ..nebius.policy import WORKSTATION_READ
-from ..nebius.vpc import other_network_names, resolve_gateway_network
+from ..nebius.errors import NebiusIdentityError, NetworkResolutionError
+from ..nebius.policy import WORKSTATION_READ, ReadPolicy
+from ..nebius.vpc import Scope, list_subnets_on, other_network_names, resolve_gateway_network
 from ..nebius_auth import (
     build_operator_sdk_client,
     error_chain_has_cli_authentication_failure,
@@ -2068,7 +2068,7 @@ class VMManager:
     def _vm_ha_enforced_source_bindings(
         self, client: t.Any, spec: GatewayGroupSpec
     ) -> dict[str, tuple[str, ...]]:
-        from nebius.api.nebius.vpc.v1 import ListSubnetsByNetworkRequest, Subnet
+        from nebius.api.nebius.vpc.v1 import Subnet
 
         from ..enforced_routing import Policy, prefixes, resolve_sources
         from .route_manager import RouteManager
@@ -2091,24 +2091,24 @@ class VMManager:
         )
         if not policies:
             return {}
-        _, network_id, _, subnet_client = self._resolve_gateway_network(client, spec)
-        raw_subnets = collect_nebius_pages(
-            lambda token: subnet_client.list_by_network(
-                ListSubnetsByNetworkRequest(
-                    network_id=network_id, page_size=1000, page_token=token
-                ),
-                **vm_ha_request_kwargs(),
-            ),
-            context="Enforced route sources",
-            item_identity=nebius_resource_id,
-        )
-        subnets = t.cast(tuple[Subnet, ...], raw_subnets)
+        _, network_id, _, _ = self._resolve_gateway_network(client, spec)
+        scope = Scope(self.project_id or "")
+        try:
+            raw_subnets: tuple[t.Any, ...] | None = list_subnets_on(
+                client,
+                network_id=network_id,
+                policy=ReadPolicy(request_kwargs=vm_ha_request_kwargs),
+                list_context="Enforced route sources",
+            )
+        except NebiusIdentityError:
+            # A subnet listed on another network.
+            raw_subnets = None
+        subnets = t.cast(tuple[Subnet, ...], raw_subnets or ())
         gateway_name = str(self._gateway_subnet_settings(spec)["name"])
         gateway_ids = [str(s.metadata.id) for s in subnets if s.metadata.name == gateway_name]
-        if len(gateway_ids) != 1 or any(
-            s.metadata.parent_id != self.project_id or s.spec.network_id != network_id
-            for s in subnets
-        ):
+        # Every subnet on the VPC must be in the gateway project (D-a): a VPC
+        # shared with another project still fails closed here.
+        if raw_subnets is None or len(gateway_ids) != 1 or not all(scope.owns(s) for s in subnets):
             raise RuntimeError(
                 "Enforced routing subnet inventory lacks exact project and gateway identity"
             )
@@ -2133,26 +2133,29 @@ class VMManager:
             raise RuntimeError("VM-HA route targets require an exact project ID")
         if not local_prefixes:
             raise RuntimeError("VM-HA route targets require gateway.local_prefixes")
-        _, network_id, _, subnet_client = self._resolve_gateway_network(client, spec)
-        from nebius.api.nebius.vpc.v1 import ListSubnetsByNetworkRequest  # type: ignore
-
+        _, network_id, _, _ = self._resolve_gateway_network(client, spec)
         from .route_manager import RouteManager
 
         route_manager = RouteManager(project_id=self.project_id)
+        policy = ReadPolicy(request_kwargs=vm_ha_request_kwargs)
 
         def observe() -> tuple[VMHARouteTarget, ...]:
-            subnets = collect_nebius_pages(
-                lambda page_token: subnet_client.list_by_network(
-                    ListSubnetsByNetworkRequest(
-                        network_id=network_id,
-                        page_size=1000,
-                        page_token=page_token,
-                    ),
-                    **vm_ha_request_kwargs(),
-                ),
-                context="VM HA route subnet",
-                item_identity=nebius_resource_id,
-            )
+            # Every subnet on the VPC, from any project, as before: selection
+            # stamps the gateway project on each target, and verify_target
+            # then rejects one whose subnet is in another project (fail closed).
+            try:
+                subnets = list_subnets_on(
+                    client,
+                    network_id=network_id,
+                    policy=policy,
+                    list_context="VM HA route subnet",
+                )
+            except NebiusIdentityError as error:
+                # A listed subnet on another network: the listing cannot be
+                # trusted, the same failure as any incomplete page.
+                raise NebiusPaginationError(
+                    "VM HA route subnet inventory is unavailable"
+                ) from error
             return route_manager.resolve_vm_ha_route_targets(
                 subnets,
                 local_prefixes,

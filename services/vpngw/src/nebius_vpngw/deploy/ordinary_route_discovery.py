@@ -7,20 +7,33 @@ from dataclasses import dataclass
 from typing import Any, cast
 
 from ..enforced_routing import compile_policies, resolve_sources
-from ..nebius.errors import NetworkResolutionError
+from ..nebius.errors import NebiusIdentityError, NetworkResolutionError
 from ..nebius.policy import ReadPolicy
-from ..nebius.vpc import resolve_gateway_network
-from ..nebius_pagination import collect_nebius_pages, nebius_resource_id
+from ..nebius.vpc import (
+    Scope,
+    VpcObservation,
+    exact_or_none,
+    get_network,
+    get_pool,
+    get_route_table,
+    list_routes_in,
+    observe_vpc_subnets,
+    resolve_gateway_network,
+)
+from ..nebius_pagination import NebiusPaginationError
 from .ordinary_route_ownership import RouteJournal
 from .ordinary_route_policy import Policy, freeze, prefix
 from .replacement_cloud import message_digest, resource_id, single_nic_status
 from .route_manager import RouteManager
 from .vm_ha_cloud import (
+    VM_HA_EXACT_READ,
     InstanceCloudState,
     allocation_observation,
     instance_cloud_state,
     vm_ha_request_kwargs,
 )
+
+_LIST_CONTEXT = "Ordinary route resource"
 
 
 def _get(service: Any, request: Any) -> Any:
@@ -32,17 +45,50 @@ def _ready(resource: Any) -> bool:
     return getattr(state, "name", str(state)) == "READY"
 
 
-def _list(service: Any, request_type: Any, project: str) -> tuple[Any, ...]:
-    return tuple(
-        collect_nebius_pages(
-            lambda token: service.list(
-                request_type(parent_id=project, page_size=100, page_token=token),
-                **vm_ha_request_kwargs(),
-            ),
-            context="Ordinary route resource",
-            item_identity=nebius_resource_id,
-        )
-    )
+def _effective_table(
+    observation: VpcObservation,
+    subnet: Any,
+    default_table: str,
+    observed_tables: frozenset[str] | None = None,
+) -> str:
+    """The route table ``subnet`` uses, or ``""`` when it has none (D-b).
+
+    A settled attachment, or the VPC default when nothing is attached, is the
+    answer, as before, and so is a pending detachment (``spec.route_table_id``
+    cleared while ``status.route_table`` still names the old, non-default
+    table): the status table, as at HEAD. An attachment that is pending
+    (requested in ``spec.route_table_id`` but not in status) or that disagrees
+    with the requested table is not settled evidence:
+    ``RuntimeError("Route table assignment evidence is incomplete")``. A subnet
+    with nothing attached or requested in a VPC without a default table still
+    has no table (``""``), as before; the caller decides whether that matters.
+
+    ``observed_tables`` is the set of tables vpngw reads this tick. Given it, an
+    unsettled attachment fails closed only when it can involve one of them:
+    the requested table or the attached table is observed, or nothing is
+    attached and the VPC default is observed. Any other subnet is not evidence
+    about an observed table's membership; it gets the answer HEAD computed
+    (``status.route_table.id`` or the default), so a subnet moving between two
+    tables vpngw does not observe cannot fail the tick. Without it (a selected
+    workload subnet, whose table is what vpngw acts on) every unsettled
+    attachment fails closed.
+    """
+
+    try:
+        return observation.effective_route_table_id(subnet, default_route_table_id=default_table)
+    except NebiusIdentityError:
+        # Raised for an unsettled attachment, or for no table at all with no
+        # default; only a requested table tells the first case from the second.
+        requested = str(getattr(getattr(subnet, "spec", None), "route_table_id", "") or "")
+    if not requested:
+        return ""
+    status = getattr(getattr(subnet, "status", None), "route_table", None)
+    attached = str(getattr(status, "id", "") or "")
+    # What HEAD used: the attached table, else the VPC default.
+    head_table = attached or default_table
+    if observed_tables is not None and not ({requested, head_table} & observed_tables):
+        return head_table
+    raise RuntimeError("Route table assignment evidence is incomplete")
 
 
 @dataclass
@@ -102,14 +148,22 @@ class Discovery:
         return result
 
     def observe_infrastructure(self, *, completed: bool = False) -> dict:
+        """Read the frozen VPC boundary: network, gateway-project subnets, tables, routes.
+
+        Every VPC read goes through ``nebius.vpc`` with bounded VM-HA request
+        options. The subnets are every subnet on the selected VPC narrowed to
+        the gateway project (``Scope``); a table's expected consumers are still
+        computed from those subnets only (D-a), so a table shared with another
+        project fails closed on its assignment check.
+        """
         from nebius.api.nebius.vpc import v1 as vpc
 
         sdk = self.manager._get_client()
         if sdk is None or not self.manager.project_id:
             raise RuntimeError("Ordinary route discovery requires an exact project and SDK")
         project = self.manager.project_id
-        subnets_client = vpc.SubnetServiceClient(sdk)
-        networks_client = vpc.NetworkServiceClient(sdk)
+        scope = Scope(project)
+        reads = ReadPolicy(request_kwargs=vm_ha_request_kwargs)
         network_id = str(self.local.get("gateway_group", {}).get("network_id") or "")
         if not network_id:
             try:
@@ -118,8 +172,8 @@ class Discovery:
                     project_id=project,
                     network_id=None,
                     gateway_subnet_name=self.routes._gateway_subnet_name(self.local),
-                    list_context="Ordinary route resource",
-                    policy=ReadPolicy(request_kwargs=vm_ha_request_kwargs),
+                    list_context=_LIST_CONTEXT,
+                    policy=reads,
                 )
             except NetworkResolutionError as error:
                 reason = error.reason
@@ -142,26 +196,34 @@ class Discovery:
                     raise RuntimeError("Ordinary route network identity changed") from error
                 raise
             network_id = selection.network_id
-        network = _get(networks_client, vpc.GetNetworkRequest(id=network_id))
-        if (
-            resource_id(network) != network_id
-            or network.metadata.parent_id != project
-            or not _ready(network)
-        ):
+        network = exact_or_none(get_network, sdk, policy=VM_HA_EXACT_READ, network_id=network_id)
+        if network is None or not scope.owns(network) or not _ready(network):
             raise RuntimeError("Ordinary route network identity changed")
-        subnets = _list(subnets_client, vpc.ListSubnetsRequest, project)
-        if any(subnet.metadata.parent_id != project for subnet in subnets):
-            raise RuntimeError("Subnet inventory crossed project authority")
+        default_table = str(
+            getattr(getattr(network, "status", None), "default_route_table_id", "") or ""
+        )
+        try:
+            observation = observe_vpc_subnets(
+                sdk, network_id=network_id, policy=reads, list_context=_LIST_CONTEXT
+            )
+        except NebiusIdentityError as error:
+            # A subnet listed on another network: the listing cannot be
+            # trusted, the same failure as any incomplete page.
+            raise NebiusPaginationError(
+                "Ordinary route resource inventory is unavailable"
+            ) from error
+        # Every subnet on the selected VPC in the gateway project, in listed
+        # order. Subnets of other projects on the VPC are not vpngw's (D-a).
+        subnets = observation.subnets_in(scope)
         subnet_map = {resource_id(subnet): subnet for subnet in subnets}
         prefixes: set[str] = set()
         for reference in network.spec.ipv4_private_pools.pools:
-            pool = _get(vpc.PoolServiceClient(sdk), vpc.GetPoolRequest(id=reference.id))
-            if resource_id(pool) != reference.id or not pool.spec.cidrs:
+            pool = exact_or_none(get_pool, sdk, policy=VM_HA_EXACT_READ, pool_id=reference.id)
+            if pool is None or not pool.spec.cidrs:
                 raise RuntimeError("VPC private pool observation is incomplete")
             prefixes.update(prefix(cidr.cidr) for cidr in pool.spec.cidrs)
         for subnet in subnets:
-            if subnet.spec.network_id == network_id:
-                prefixes.update(str(cidr) for cidr in self.routes._effective_subnet_cidrs(subnet))
+            prefixes.update(str(cidr) for cidr in self.routes._effective_subnet_cidrs(subnet))
         policy = freeze(
             self.local, network_prefixes=tuple(sorted(prefixes)), summarize=self.summarize
         )
@@ -195,8 +257,7 @@ class Discovery:
                 {
                     resource_id(s): tuple(str(p) for p in self.routes._effective_subnet_cidrs(s))
                     for s in subnets
-                    if s.spec.network_id == network_id
-                    and not s.spec.ipv4_private_pools.use_network_pools
+                    if not s.spec.ipv4_private_pools.use_network_pools
                 },
                 gateway_subnet_id=next(iter(gateway_ids), ""),
             )
@@ -208,7 +269,7 @@ class Discovery:
         for subnet, _ in selected:
             if not _ready(subnet):
                 raise RuntimeError("Workload subnet is not ready")
-            table = str(subnet.status.route_table.id or network.status.default_route_table_id)
+            table = _effective_table(observation, subnet, default_table)
             if not table:
                 raise RuntimeError("Workload subnet has no exact current route table")
             targets.append(
@@ -240,20 +301,24 @@ class Discovery:
         inventory: dict[str, tuple[Any, ...]] = {}
         conversions: list[dict] = []
         table_resources = {}
+        observed_tables = frozenset(table_ids)
         for identifier in table_ids:
-            table = _get(vpc.RouteTableServiceClient(sdk), vpc.GetRouteTableRequest(id=identifier))
+            table = exact_or_none(
+                get_route_table, sdk, policy=VM_HA_EXACT_READ, route_table_id=identifier
+            )
             if (
-                resource_id(table) != identifier
-                or table.metadata.parent_id != project
+                table is None
+                or not scope.owns(table)
                 or table.spec.network_id != network_id
                 or not _ready(table)
             ):
                 raise RuntimeError("Route table inventory crossed approved project or VPC")
+            # D-a: the expected consumers are the gateway-project subnets only,
+            # so a table another project's subnet also uses fails closed here.
             assigned = {
                 resource_id(subnet)
                 for subnet in subnets
-                if subnet.spec.network_id == network_id
-                and str(subnet.status.route_table.id or network.status.default_route_table_id)
+                if _effective_table(observation, subnet, default_table, observed_tables)
                 == identifier
             }
             if set(table.status.assignment.subnets) != assigned:
@@ -264,9 +329,15 @@ class Discovery:
                 "subnets": sorted(assigned),
             }
             table_resources[identifier] = table
-            inventory[identifier] = _list(
-                vpc.RouteServiceClient(sdk), vpc.ListRoutesRequest, identifier
-            )
+            try:
+                inventory[identifier] = list_routes_in(
+                    sdk, route_table_id=identifier, policy=reads, list_context=_LIST_CONTEXT
+                )
+            except NebiusIdentityError as error:
+                # A route listed from another table: as any incomplete page.
+                raise NebiusPaginationError(
+                    "Ordinary route resource inventory is unavailable"
+                ) from error
             if identifier in active_tables and (
                 self.force_copy
                 or table.status.default

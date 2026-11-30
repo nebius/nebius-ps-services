@@ -18,9 +18,13 @@ if t.TYPE_CHECKING:
 
 from ..config_loader import ResolvedDeploymentPlan, connection_static_remote_prefixes
 from ..nebius.errors import NebiusIdentityError, NetworkResolutionError
-from ..nebius.policy import WORKSTATION_READ
+from ..nebius.policy import WORKSTATION_READ, ReadPolicy
 from ..nebius.vpc import (
     Scope,
+    exact_or_none,
+    get_network,
+    get_route_table,
+    get_subnet,
     list_routes_in,
     observe_vpc_subnets,
     resolve_gateway_network,
@@ -57,6 +61,14 @@ from .vm_ha_routes import (
     owned_route_snapshots,
     route_observation_snapshots,
 )
+
+# VM-HA route-authority reads (verify_target, _raw_routes) run every request,
+# and every list page, through read_vm_ha_cloud inside the caller's
+# vm_ha_observation_budget(): it retries transient failures, raises
+# TimeoutError when the budget runs out, and re-raises everything else
+# unchanged, which reaches the caller as raised. The lambda looks the runner
+# up at call time.
+_VM_HA_ROUTE_READ = ReadPolicy(runner=lambda call: read_vm_ha_cloud(call))
 
 
 class BGPAdvertisementState(str, Enum):
@@ -327,7 +339,6 @@ class NebiusSDKRouteBackend:
             CreateRouteRequest,
             DeleteRouteRequest,
             DestinationMatch,
-            ListRoutesRequest,
             NextHop,
             RouteServiceClient,
             RouteSpec,
@@ -335,7 +346,6 @@ class NebiusSDKRouteBackend:
 
         return (
             RouteServiceClient,
-            ListRoutesRequest,
             CreateRouteRequest,
             DeleteRouteRequest,
             ResourceMetadata,
@@ -346,77 +356,62 @@ class NebiusSDKRouteBackend:
         )
 
     def _raw_routes(self, route_table_id: str) -> tuple[Route, ...]:
-        client_type, list_request, *_rest = self._client_types()
-        client = client_type(self.sdk)
+        """Every route of one table, each page read through ``read_vm_ha_cloud``.
+
+        A page failure, the runner's ``TimeoutError`` included, is a
+        ``NebiusPaginationError("VM HA route inventory is unavailable")``
+        chained from it; so is a listed route whose parent is not this table.
+        Only the budget itself (entered or left expired) raises a bare
+        ``TimeoutError``.
+        """
+
         with vm_ha_observation_budget():
-            return t.cast(
-                "tuple[Route, ...]",
-                collect_nebius_pages(
-                    lambda page_token: read_vm_ha_cloud(
-                        lambda kwargs: client.list(
-                            list_request(
-                                parent_id=route_table_id,
-                                page_size=1000,
-                                page_token=page_token,
-                            ),
-                            **kwargs,
-                        ).wait()
-                    ),
-                    context="VM HA route",
-                    item_identity=nebius_resource_id,
-                ),
-            )
+            try:
+                return list_routes_in(
+                    self.sdk,
+                    route_table_id=route_table_id,
+                    policy=_VM_HA_ROUTE_READ,
+                    list_context="VM HA route",
+                )
+            except NebiusIdentityError as error:
+                raise NebiusPaginationError("VM HA route inventory is unavailable") from error
 
     def verify_target(self, target: VMHARouteTarget) -> None:
-        """Freshly prove the full declared parent chain before route authority is used."""
+        """Freshly prove the full declared parent chain before route authority is used.
 
-        from nebius.api.nebius.vpc.v1 import (
-            GetNetworkRequest,
-            GetRouteTableRequest,
-            GetSubnetRequest,
-            NetworkServiceClient,
-            RouteTableServiceClient,
-            SubnetServiceClient,
-        )
+        Every mismatch, including a read that returns another object's id, is
+        ``RuntimeError("VM-HA route target membership changed")``. A failed
+        read raises what ``read_vm_ha_cloud`` raised, unchanged.
+        """
 
+        scope = Scope(target.project_id)
         with vm_ha_observation_budget():
-            subnet = read_vm_ha_cloud(
-                lambda kwargs: (
-                    SubnetServiceClient(self.sdk)
-                    .get(
-                        GetSubnetRequest(id=target.workload_subnet_id),
-                        **kwargs,
-                    )
-                    .wait()
-                )
+            # Both reads happen before any comparison, so a failed route-table
+            # read still surfaces when the subnet came back as another object.
+            subnet = exact_or_none(
+                get_subnet,
+                self.sdk,
+                policy=_VM_HA_ROUTE_READ,
+                subnet_id=target.workload_subnet_id,
             )
-            route_table = read_vm_ha_cloud(
-                lambda kwargs: (
-                    RouteTableServiceClient(self.sdk)
-                    .get(
-                        GetRouteTableRequest(id=target.route_table_id),
-                        **kwargs,
-                    )
-                    .wait()
-                )
+            route_table = exact_or_none(
+                get_route_table,
+                self.sdk,
+                policy=_VM_HA_ROUTE_READ,
+                route_table_id=target.route_table_id,
             )
-            subnet_metadata = getattr(subnet, "metadata", None)
+            if subnet is None or route_table is None:
+                raise RuntimeError("VM-HA route target membership changed")
             subnet_spec = getattr(subnet, "spec", None)
-            table_metadata = getattr(route_table, "metadata", None)
             table_spec = getattr(route_table, "spec", None)
             effective = getattr(getattr(subnet, "status", None), "route_table", None)
             explicit_table = str(getattr(subnet_spec, "route_table_id", "") or "")
-            observed = VMHARouteTarget(
-                project_id=str(getattr(subnet_metadata, "parent_id", "") or ""),
-                network_id=str(getattr(subnet_spec, "network_id", "") or ""),
-                workload_subnet_id=str(getattr(subnet_metadata, "id", "") or ""),
-                route_table_id=str(getattr(table_metadata, "id", "") or ""),
-            )
             if (
-                observed != target
+                not scope.owns(subnet)
+                or str(getattr(subnet_spec, "network_id", "") or "") != target.network_id
                 or str(getattr(effective, "id", "") or "") != target.route_table_id
                 or (explicit_table and explicit_table != target.route_table_id)
-                or str(getattr(table_metadata, "parent_id", "") or "") != target.project_id
+                or not scope.owns(route_table)
                 or str(getattr(table_spec, "network_id", "") or "") != target.network_id
             ):
                 raise RuntimeError("VM-HA route target membership changed")
@@ -430,18 +425,16 @@ class NebiusSDKRouteBackend:
                     getattr(assignment, "subnets", ()) or ()
                 ) != {target.workload_subnet_id}:
                     raise RuntimeError("VM-HA route target membership changed")
-                network = read_vm_ha_cloud(
-                    lambda kwargs: (
-                        NetworkServiceClient(self.sdk)
-                        .get(GetNetworkRequest(id=target.network_id), **kwargs)
-                        .wait()
-                    )
+                network = exact_or_none(
+                    get_network,
+                    self.sdk,
+                    policy=_VM_HA_ROUTE_READ,
+                    network_id=target.network_id,
                 )
-                metadata = getattr(network, "metadata", None)
                 status = getattr(network, "status", None)
                 if (
-                    str(getattr(metadata, "id", "") or "") != target.network_id
-                    or str(getattr(metadata, "parent_id", "") or "") != target.project_id
+                    network is None
+                    or not scope.owns(network)
                     or str(getattr(status, "default_route_table_id", "") or "")
                     != target.route_table_id
                 ):
@@ -858,7 +851,6 @@ class NebiusSDKRouteBackend:
     ) -> tuple[t.Any, AcceptedRouteOperation | None]:
         (
             client_type,
-            _list_request,
             create_request,
             _delete_request,
             metadata_type,
@@ -927,7 +919,6 @@ class NebiusSDKRouteBackend:
 
         (
             client_type,
-            _list,
             create_request,
             _delete,
             metadata_type,
@@ -1058,7 +1049,7 @@ class NebiusSDKRouteBackend:
     def _delete_exact_route(self, mutation: RouteMutation) -> None:
         if not mutation.route_id:
             raise ValueError("VM-HA route deletion requires an exact route identity")
-        client_type, _list, _create, delete_request, *_rest = self._client_types()
+        client_type, _create, delete_request, *_rest = self._client_types()
 
         action_operation_id = self._action_operation_id("delete", mutation.operation_id)
         operation, accepted = self._accepted_operation(

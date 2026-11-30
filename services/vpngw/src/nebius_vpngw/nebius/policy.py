@@ -42,6 +42,15 @@ class ReadPolicy:
     options) and decides the options and attempts itself, e.g.
     ``lambda call: read_vm_ha_cloud(call, timeout_provider=...)``. A policy has
     one or the other, never both, so a runner never silently drops options.
+    For single-object reads a runner is also the error authority: "has a
+    runner" means "raw errors". What it raises for a failed read reaches the
+    caller unchanged, never wrapped in ``NebiusReadUnavailable``, which is why
+    ``deploy.vm_ha_cloud.VM_HA_EXACT_READ`` is a pass-through runner: callers
+    that classify raw SDK errors keep them. A list is different: each page runs
+    through the paginator, which wraps whatever a page raises, a runner's error
+    and ``TimeoutError`` included, as ``NebiusPaginationError`` with the original
+    as ``__cause__``. (Design note for later stages: a caller that needs a
+    list's raw errors needs its own paging, not a runner.)
     """
 
     request_kwargs: Callable[[], Mapping[str, Any]] = _no_request_kwargs

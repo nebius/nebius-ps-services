@@ -82,8 +82,12 @@ def scope(tmp_path, monkeypatch):
         vpc,
         "SubnetServiceClient",
         lambda sdk: NS(
-            list=lambda request, **kwargs: read(
-                NS(items=state.subnets, next_page_token=""), **kwargs
+            list_by_network=lambda request, **kwargs: read(
+                NS(
+                    items=[s for s in state.subnets if s.spec.network_id == request.network_id],
+                    next_page_token="",
+                ),
+                **kwargs,
             )
         ),
     )
@@ -204,6 +208,8 @@ def test_default_or_shared_tables_require_reviewed_private_copy(scope, change):
     if change == "default":
         state.table.status.default = True
     else:
+        # A settled attachment: requested and attached table agree.
+        state.subnets[0].spec.route_table_id = "workload-table"
         state.subnets[0].status.route_table.id = "workload-table"
         state.table.status.assignment.subnets.append("gateway-subnet")
     result = discovery.observe()
@@ -317,8 +323,14 @@ def implicit(scope, monkeypatch):
                 request,
                 **kw,
             ),
-            list=lambda request, **kw: read(
-                "subnet.list", NS(items=state.subnets, next_page_token=""), request, **kw
+            list_by_network=lambda request, **kw: read(
+                "subnet.list_by_network",
+                NS(
+                    items=[s for s in state.subnets if s.spec.network_id == request.network_id],
+                    next_page_token="",
+                ),
+                request,
+                **kw,
             ),
         )
 
@@ -502,3 +514,223 @@ def test_implicit_discovery_asks_the_resolver_with_the_bounded_policy_and_its_li
     assert kwargs["gateway_subnet_name"] == "gateway-subnet"
     assert kwargs["list_context"] == "Ordinary route resource"
     assert kwargs["policy"].request_kwargs is vm_ha_request_kwargs
+
+
+def _foreign_subnet(table, *, requested=None):
+    """A subnet of another project on the same VPC (the API lists it by network)."""
+
+    return NS(
+        metadata=ResourceMetadata(
+            id="foreign-subnet", parent_id="foreign", name="foreign", resource_version=1
+        ),
+        spec=vpc.SubnetSpec(
+            network_id="network", route_table_id=table if requested is None else requested
+        ),
+        status=NS(
+            state=NS(name="READY"), route_table=NS(id=table), ipv4_private_cidrs=["10.0.9.0/24"]
+        ),
+    )
+
+
+def test_a_foreign_project_subnet_on_a_shared_table_still_fails_the_assignment_check(scope):
+    """D-a: a table's expected consumers are the gateway project's subnets only."""
+
+    state, discovery = scope
+    state.subnets.append(_foreign_subnet("workload-table"))
+    state.table.status.assignment.subnets.append("foreign-subnet")
+
+    with pytest.raises(RuntimeError) as raised:
+        discovery.observe()
+
+    assert type(raised.value) is RuntimeError
+    assert str(raised.value) == "Route table assignment evidence is incomplete"
+    assert not discovery.journal.root.exists()
+
+
+@pytest.mark.parametrize(
+    ("table", "requested"),
+    [("foreign-table", None), ("foreign-table", "moving-table"), ("", "pending-table")],
+    ids=["own-table", "disagreeing", "pending"],
+)
+def test_foreign_project_subnets_on_the_vpc_stay_outside_the_observation(scope, table, requested):
+    state, discovery = scope
+    before = discovery.observe()
+    state.subnets.append(_foreign_subnet(table, requested=requested))
+
+    after = discovery.observe()
+
+    assert after["infrastructure"] == before["infrastructure"]
+    assert list(after["subnet_resources"]) == ["gateway-subnet", "workload-subnet"]
+
+
+@pytest.mark.parametrize(
+    ("index", "requested", "attached", "default"),
+    [
+        (1, "other-table", "workload-table", "default-table"),
+        (1, "workload-table", "", "default-table"),
+        (0, "workload-table", "gateway-table", "default-table"),
+        (0, "other-table", "workload-table", "default-table"),
+        (0, "workload-table", "", "default-table"),
+        (0, "other-table", "", "workload-table"),
+    ],
+    ids=[
+        "selected-disagreeing",
+        "selected-pending",
+        "unselected-disagreeing-requested-table-observed",
+        "unselected-disagreeing-attached-table-observed",
+        "unselected-pending-requested-table-observed",
+        "unselected-pending-default-table-observed",
+    ],
+)
+def test_an_unsettled_route_table_attachment_fails_closed(
+    scope, index, requested, attached, default
+):
+    """D-b: an unsettled attachment that can involve an observed table is not evidence.
+
+    A selected workload subnet always fails closed. An unselected gateway-project
+    subnet does when the table it asks for, the table it is attached to, or (with
+    nothing attached) the VPC default is one vpngw observes this tick; the
+    observed table here is ``workload-table``.
+    """
+
+    state, discovery = scope
+    state.network.status.default_route_table_id = default
+    state.subnets[index].spec.route_table_id = requested
+    state.subnets[index].status.route_table.id = attached
+
+    with pytest.raises(RuntimeError) as raised:
+        discovery.observe()
+
+    assert type(raised.value) is RuntimeError
+    assert str(raised.value) == "Route table assignment evidence is incomplete"
+    assert raised.value.__context__ is None
+    assert not discovery.journal.root.exists()
+
+
+@pytest.mark.parametrize(
+    ("requested", "attached"),
+    [
+        ("other-table", "gateway-table"),
+        ("other-table", ""),
+        ("", "gateway-table"),
+    ],
+    ids=["moving-between-unobserved-tables", "pending-onto-unobserved-table", "pending-detachment"],
+)
+def test_an_unsettled_attachment_between_unobserved_tables_does_not_fail_the_tick(
+    scope, requested, attached
+):
+    """A subnet that cannot involve an observed table is no evidence about one (as at HEAD).
+
+    The gateway subnet is unselected; ``gateway-table``, ``other-table`` and the
+    VPC default (``default-table``) are all unobserved. HEAD computed
+    ``status.route_table.id or default`` for it and compared that with each
+    observed table, so the answer is unchanged. A pending DETACHMENT (spec
+    cleared, status still the old explicit table) was always accepted.
+    """
+
+    state, discovery = scope
+    before = discovery.observe()
+    state.subnets[0].spec.route_table_id = requested
+    state.subnets[0].status.route_table.id = attached
+
+    after = discovery.observe()
+
+    assert after["infrastructure"] == before["infrastructure"]
+    assert after["active_tables"] == before["active_tables"] == ("workload-table",)
+
+
+def test_a_subnet_with_no_route_table_and_no_vpc_default_keeps_its_outcomes(scope):
+    state, discovery = scope
+    state.network.status.default_route_table_id = ""
+    state.subnets[0].spec.route_table_id = ""
+    state.subnets[0].status.route_table.id = ""
+
+    # An unselected subnet without any table is in no table's consumers.
+    assert discovery.observe()["active_tables"] == ("workload-table",)
+
+    state.subnets[1].spec.route_table_id = ""
+    state.subnets[1].status.route_table.id = ""
+    with pytest.raises(RuntimeError) as raised:
+        discovery.observe()
+    assert str(raised.value) == "Workload subnet has no exact current route table"
+
+
+@pytest.mark.parametrize(
+    "client", ["NetworkServiceClient", "PoolServiceClient", "RouteTableServiceClient"]
+)
+def test_a_failed_single_read_raises_the_sdk_error_itself(scope, monkeypatch, client):
+    """Callers classify raw SDK errors (pair readiness retries only RuntimeError).
+
+    Pins the raw-error surface of every exact read by id in discovery: the
+    network, a VPC private pool and a route table. Each goes through
+    ``VM_HA_EXACT_READ``; a policy without a runner would wrap the SDK error in
+    ``NebiusReadUnavailable`` and break these callers.
+    """
+
+    import grpc
+    from nebius.aio.service_error import RequestError, RequestStatusExtended
+
+    state, discovery = scope
+    error = RequestError(
+        RequestStatusExtended(grpc.StatusCode.UNAVAILABLE, "m", [], "request", "trace", [])
+    )
+    if client == "PoolServiceClient":
+        # Give the network one private pool so the pool read is reached.
+        state.network.spec = NS(ipv4_private_pools=NS(pools=[NS(id="pool")]))
+
+    def unavailable(request, **kwargs):
+        raise error
+
+    monkeypatch.setattr(vpc, client, lambda sdk: NS(get=unavailable))
+
+    with pytest.raises(RequestError) as raised:
+        discovery.observe()
+
+    assert raised.value is error
+    assert raised.value.__cause__ is None
+
+
+@pytest.mark.parametrize(
+    ("client", "message"),
+    [
+        ("NetworkServiceClient", "Ordinary route network identity changed"),
+        ("RouteTableServiceClient", "Route table inventory crossed approved project or VPC"),
+    ],
+)
+def test_a_read_returning_another_object_keeps_its_message(scope, monkeypatch, client, message):
+    state, discovery = scope
+    other = NS(metadata=ResourceMetadata(id="other", parent_id="project"))
+    monkeypatch.setattr(
+        vpc, client, lambda sdk: NS(get=lambda request, **kwargs: NS(wait=lambda: other))
+    )
+
+    with pytest.raises(RuntimeError) as raised:
+        discovery.observe()
+
+    assert type(raised.value) is RuntimeError
+    assert str(raised.value) == message
+    assert raised.value.__context__ is None
+
+
+@pytest.mark.parametrize("listing", ["subnet-on-another-network", "route-of-another-table"])
+def test_a_malformed_listing_is_an_unavailable_inventory(scope, monkeypatch, listing):
+    from nebius_vpngw.nebius.errors import NebiusIdentityError
+
+    state, discovery = scope
+    stray = NS(
+        metadata=ResourceMetadata(id="stray", parent_id="other-table"),
+        spec=vpc.SubnetSpec(network_id="other-network"),
+    )
+    page = NS(wait=lambda: NS(items=[stray], next_page_token=""))
+    if listing == "subnet-on-another-network":
+        monkeypatch.setattr(
+            vpc, "SubnetServiceClient", lambda sdk: NS(list_by_network=lambda r, **kw: page)
+        )
+    else:
+        monkeypatch.setattr(vpc, "RouteServiceClient", lambda sdk: NS(list=lambda r, **kw: page))
+
+    with pytest.raises(NebiusPaginationError) as raised:
+        discovery.observe()
+
+    assert str(raised.value) == "Ordinary route resource inventory is unavailable"
+    assert isinstance(raised.value.__cause__, NebiusIdentityError)

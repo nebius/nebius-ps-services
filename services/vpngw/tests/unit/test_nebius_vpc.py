@@ -927,21 +927,83 @@ def test_runner_policy_owns_the_retries_of_an_exact_read(lab: Lab) -> None:
     assert lab.call_kwargs() == [{"timeout": 5.0}, {"timeout": 4.0}]
 
 
-def test_runner_failure_is_unavailable_and_chained(lab: Lab) -> None:
-    # A runner failure that is not an expired deadline (a TimeoutError now
-    # propagates unwrapped; see the R4 tests).
-    deadline = ConnectionError("VM-HA cloud read failed")
+def test_runner_failure_propagates_unwrapped(lab: Lab) -> None:
+    # Stage 3 (D-c), deliberate: this test used to expect NebiusReadUnavailable
+    # chained from the runner's error. A runner (read_vm_ha_cloud) is the error
+    # authority and its VM-HA callers classify what it raises, so the same
+    # object now propagates, untouched. Without a runner, failures are still
+    # wrapped (test_other_failures_that_are_not_timeouts_are_still_wrapped).
+    failure = ConnectionError("VM-HA cloud read failed")
 
-    def expired(call: Callable[[Mapping[str, Any]], Any]) -> Any:
-        raise deadline
+    def failing(call: Callable[[Mapping[str, Any]], Any]) -> Any:
+        raise failure
 
-    with pytest.raises(NebiusReadUnavailable) as raised:
-        vpc.get_route_table(SDK, route_table_id="table-1", policy=ReadPolicy(runner=expired))
+    with pytest.raises(ConnectionError) as raised:
+        vpc.get_route_table(SDK, route_table_id="table-1", policy=ReadPolicy(runner=failing))
 
-    assert raised.value.__cause__ is deadline
-    assert raised.value.code is None
-    assert str(raised.value) == "Route table could not be read"
+    assert raised.value is failure
+    assert raised.value.__cause__ is None
+    assert not isinstance(raised.value, NebiusReadUnavailable)
     assert lab.calls == []
+
+
+def test_a_runner_failure_of_a_name_read_propagates_and_not_found_is_still_none(
+    lab: Lab,
+) -> None:
+    policy = ReadPolicy(runner=lambda call: call({}))
+    lab.network.script("get_by_name", NOT_FOUND, PERMISSION_DENIED)
+
+    assert (
+        vpc.get_network_by_name(SDK, project_id=PROJECT, name="default-network", policy=policy)
+        is None
+    )
+    with pytest.raises(RequestError) as raised:
+        vpc.get_network_by_name(SDK, project_id=PROJECT, name="default-network", policy=policy)
+
+    assert raised.value is PERMISSION_DENIED
+
+
+@pytest.mark.parametrize(
+    ("returned", "field"),
+    [
+        (net("", "default-network"), "id-missing"),
+        (net("network-other", "default-network"), "id"),
+    ],
+)
+def test_identity_checks_still_apply_after_a_successful_runner_read(
+    lab: Lab, returned: SimpleNamespace, field: str
+) -> None:
+    lab.network.script("get", returned)
+
+    with pytest.raises(NebiusIdentityError) as raised:
+        vpc.get_network(SDK, network_id="network-1", policy=ReadPolicy(runner=lambda c: c({})))
+
+    assert raised.value.kind == "Network"
+    assert raised.value.field == field
+
+
+@pytest.mark.parametrize(
+    ("returned", "field"),
+    [
+        (net("", "default-network"), "id-missing"),
+        (net("n1", "other-name"), "name"),
+        (net("n1", "default-network", "project-other"), "parent"),
+    ],
+)
+def test_name_identity_checks_still_apply_after_a_successful_runner_read(
+    lab: Lab, returned: SimpleNamespace, field: str
+) -> None:
+    lab.network.script("get_by_name", returned)
+
+    with pytest.raises(NebiusIdentityError) as raised:
+        vpc.get_network_by_name(
+            SDK,
+            project_id=PROJECT,
+            name="default-network",
+            policy=ReadPolicy(runner=lambda call: call({})),
+        )
+
+    assert raised.value.field == field
 
 
 def test_runner_attempt_covers_the_whole_list_page_request(lab: Lab) -> None:
@@ -1600,6 +1662,24 @@ def test_a_runner_that_raises_timeout_before_the_call_propagates_unwrapped(lab: 
     assert by_id.value is _EXPIRED
     assert by_name.value is _EXPIRED
     assert lab.calls == []
+
+
+@pytest.mark.parametrize("kind", sorted(_KINDS))
+@pytest.mark.parametrize("code", [grpc.StatusCode.NOT_FOUND, grpc.StatusCode.PERMISSION_DENIED])
+def test_a_runner_reraising_an_sdk_error_reaches_the_caller_as_that_error(
+    lab: Lab, kind: str, code: grpc.StatusCode
+) -> None:
+    # read_vm_ha_cloud re-raises a non-transient RequestError unchanged; a
+    # getter under that runner must hand the caller the very same object.
+    error = _status_error(code)
+    getattr(lab, _KINDS[kind][0]).script("get", error)
+
+    with pytest.raises(RequestError) as raised:
+        vpc.get_vpc_object(SDK, kind, "wanted-1", policy=ReadPolicy(runner=lambda call: call({})))
+
+    assert raised.value is error
+    assert raised.value.__cause__ is None
+    assert nebius_request_error_code(raised.value) == code.name
 
 
 def test_an_expired_deadline_during_gateway_resolution_propagates(lab: Lab) -> None:

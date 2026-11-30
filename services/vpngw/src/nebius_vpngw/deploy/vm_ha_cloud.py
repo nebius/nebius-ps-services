@@ -28,6 +28,7 @@ from ..nebius.policy import (
     VM_HA_PER_RETRY_TIMEOUT_SECONDS,
     VM_HA_REQUEST_RETRIES,
     VM_HA_REQUEST_TIMEOUT_SECONDS,
+    ReadPolicy,
 )
 from ..nebius_pagination import NebiusPaginationError
 
@@ -196,6 +197,12 @@ def vm_ha_request_kwargs(operation_id: str | None = None) -> dict[str, t.Any]:
     if operation_id:
         value["metadata"] = (("x-idempotency-key", vm_ha_idempotency_key(operation_id)),)
     return value
+
+
+# Exact reads by id send the bounded options once, with no retries, and let SDK
+# errors (and an expired deadline's TimeoutError) reach callers unwrapped: the
+# runner rule. The lambda resolves ``vm_ha_request_kwargs`` at call time.
+VM_HA_EXACT_READ = ReadPolicy(runner=lambda call: call(vm_ha_request_kwargs()))
 
 
 def wait_vm_ha_operation(operation: t.Any) -> None:
