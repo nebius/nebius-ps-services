@@ -883,7 +883,7 @@ FROZEN_INPUTS = {
     "tests/unit/test_package.py": "b07fc0cf21175c24f07a2e12b959455cc0c61d2411a433afa4e85bd0e3add37c",
     "tests/unit/test_prompt_cache_contracts_oracle.py": "a36614ee3fb314bf7da71508bf51a39d00360610de7d7d5861a3a48bcecefd19",
     "tests/unit/test_prompt_cache_profile_oracle.py": "6dc1f3049c30a37b04f1a5b9a807c941c49c30cba6b019ee6de455ff948efbc9",
-    "tools/foundation-validation/check.py": "a593bb237ef9ffb984b90a017eec7e8b83343bba8fdc82edc29b354ef120756c",
+    "tools/foundation-validation/check.py": "1115b463a7ef385f360a8d11cf5f2e5139d6387e9e0617624ca879949dc11452",
     "uv.lock": "c5377604525bea02d5bb779e9230dc15097d95404715a0767be96c1914cc7f26",
 }
 ENCLOSING_FIELDS = [

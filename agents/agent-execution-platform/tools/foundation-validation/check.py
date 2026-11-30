@@ -263,7 +263,15 @@ def validate(root, mode):
         run(
             root,
             "backend-independent-oracle",
-            [*python, "python", "-B", str(driver), "_pytest", "tests"],
+            [
+                *python,
+                "python",
+                "-B",
+                str(driver),
+                "_pytest",
+                "tests",
+                "--allow-unix-socket",
+            ],
             json_output=True,
         )
         run(root, "backend-build", [*python, "python", "-m", "build", "--wheel", "--no-isolation"])
