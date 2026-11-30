@@ -1831,7 +1831,11 @@ print(outcome)
         private_json(current_path, current)
         private_json(self.run / "checkpoints" / (current["checkpoint_id"] + ".json"), current)
         from test_workflow_fixture import phase_checkpoint
-        phase_checkpoint(self.run, current, execution_id="FEAT-001", session="target-root")
+        phase_checkpoint(
+            self.run,
+            {"current_phase": "sdlc-implement-plan", "fingerprint_ids": current["fingerprint_ids"]},
+            execution_id="FEAT-001", session="target-root",
+        )
         worker = GitLifecycleTests()
         worker.run_dir, worker.session = self.run, "target-root"
         worker.result_start(assignment)
@@ -1862,6 +1866,8 @@ print(outcome)
             self.run, "FEAT-001", "WAVE-001", "TASK-001", native,
             Path(assignment["scope_cwd"]), expected_attempt=1, confirmed_stopped=True)
         private_json(current_path, {**read(current_path), "current_phase": "sdlc-validate-codes"})
+        phase_checkpoint(self.run, {"current_phase": "sdlc-validate-codes"},
+                         execution_id="FEAT-001", session="target-root")
         assignment_path = execution.assignment_path(self.run, "FEAT-001", "WAVE-001", "TASK-001")
         resource = "sdlc-three-tier-" + self.state["verification_id"]
         resources.acquire(self.home, assignment_path, resource, native)
