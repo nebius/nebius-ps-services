@@ -8,8 +8,8 @@ All notable changes to the reusable Agent Skills are tracked here.
   repair, retaining original merge identity, failed history and publication gates.
 
 - Repair CI fixtures to use execution-scoped phase state, authenticated impact
-  ancestry, explicit worker ceilings and owner-private locks without weakening
-  production validation or cleanup guards.
+  ancestry, explicit worker ceilings, per-issue repair budgets and owner-private
+  locks without weakening production validation or cleanup guards.
 
 - Verify retained resource-isolation source through its complete owning proof
   during readiness, preserving original byte hashes and detecting proof drift.

@@ -98,7 +98,7 @@ class BrowserRepairAuthorityTests(unittest.TestCase):
         return target.browser_revalidation(self.state, self.target, skills_root=ROOT, agent="codex",
                                            binding=binding, require_complete=complete)
 
-    def test_fourth_dispatch_evaluation_and_completed_historical_binding(self):
+    def test_independent_repairs_invalidate_completed_historical_binding(self):
         for ordinal in range(1, 5):
             self.repair(ordinal)
         before = self.owner._load_control(self.run, "FEAT-001")
@@ -122,10 +122,18 @@ class BrowserRepairAuthorityTests(unittest.TestCase):
         self.assertEqual(self.owner._load_control(self.run, "FEAT-001")["feature_dispatches"], 4)
         with self.assertRaises(target.TargetError):
             self.observe({**binding, "repair_dispatch_id": "f" * 64}, complete=True)
-        with self.assertRaises(self.owner.RepairControlError):
-            self.repair(5)
-        self.assertEqual(self.owner._load_control(self.run, "FEAT-001")["feature_dispatches"], 4)
-        self.assertEqual(self.observe(binding, complete=True), binding)
+        self.repair(5)
+        self.assertEqual(self.owner._load_control(self.run, "FEAT-001")["feature_dispatches"], 5)
+        with self.assertRaises(target.TargetError):
+            self.observe(binding, complete=True)
+        self.gate("validation", 0)
+        self.gate("tests", 1)
+        replacement = self.observe()
+        self.assertNotEqual(replacement, binding)
+        self.gate("evaluation", 2)
+        self.assertEqual(self.observe(replacement, complete=True), replacement)
+        with self.assertRaises(target.TargetError):
+            self.observe(binding, complete=True)
 
     def test_stale_target_and_missing_gate_source_cannot_qualify(self):
         self.repair(1)
