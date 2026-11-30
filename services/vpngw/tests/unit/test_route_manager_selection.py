@@ -274,9 +274,14 @@ def test_status_subnet_cidrs_support_legacy_sdk_shape() -> None:
     ]
 
 
-def _fake_route(*, route_id: str, name: str, cidr: str, allocation_id: str) -> SimpleNamespace:
+def _fake_route(
+    *, route_id: str, name: str, cidr: str, allocation_id: str, parent_id: str | None = None
+) -> SimpleNamespace:
+    metadata = SimpleNamespace(id=route_id, name=name)
+    if parent_id is not None:
+        metadata.parent_id = parent_id
     return SimpleNamespace(
-        metadata=SimpleNamespace(id=route_id, name=name),
+        metadata=metadata,
         spec=SimpleNamespace(
             destination=SimpleNamespace(cidr=cidr),
             next_hop=SimpleNamespace(
@@ -311,11 +316,16 @@ def test_list_routes_uses_public_sdk_clients_and_reads_all_pages(
             self.by_name = by_name
             self.page_tokens: list[str] = []
             self.requested_names: list[str] = []
+            self.network_ids: list[str] = []
 
         def list(self, request: object) -> FakeRequest:
             page_token = str(getattr(request, "page_token", "") or "")
             self.page_tokens.append(page_token)
             return FakeRequest(self.pages[page_token])
+
+        def list_by_network(self, request: object, **_options: object) -> FakeRequest:
+            self.network_ids.append(str(getattr(request, "network_id", "") or ""))
+            return self.list(request)
 
         def get_by_name(self, request: object) -> FakeRequest:
             self.requested_names.append(str(getattr(request, "name", "") or ""))
@@ -350,9 +360,10 @@ def test_list_routes_uses_public_sdk_clients_and_reads_all_pages(
         name="vpngw-10-50-0-0-16",
         cidr="10.50.0.0/16",
         allocation_id="allocation-gateway-0",
+        parent_id="route-table-1",
     )
     default_route = SimpleNamespace(
-        metadata=SimpleNamespace(id="route-2", name="default-egress"),
+        metadata=SimpleNamespace(id="route-2", name="default-egress", parent_id="route-table-1"),
         spec=SimpleNamespace(
             destination=SimpleNamespace(cidr="0.0.0.0/0"),
             next_hop=SimpleNamespace(
@@ -422,6 +433,7 @@ def test_list_routes_uses_public_sdk_clients_and_reads_all_pages(
     assert "default-egress" in output
     assert allocation_client.page_tokens == ["", "allocations-2"]
     assert subnet_client.page_tokens == ["", "subnets-2"]
+    assert subnet_client.network_ids == ["network-1", "network-1"]
     assert network_client.requested_names == ["default-network"]
     assert subnet_client.requested_names == ["vpngw-subnet"]
     assert route_client.page_tokens == ["", "routes-2"]
@@ -460,7 +472,7 @@ def test_list_routes_buffers_all_nebius_route_tables_before_rendering(
             return Request(SimpleNamespace(items=[], next_page_token=""))
 
     class SubnetClient:
-        def list(self, _request: object) -> Request:
+        def list_by_network(self, _request: object, **_options: object) -> Request:
             return Request(
                 SimpleNamespace(
                     items=[first_subnet, second_subnet],
@@ -469,7 +481,7 @@ def test_list_routes_buffers_all_nebius_route_tables_before_rendering(
             )
 
     class RouteClient:
-        def list(self, request: object) -> Request:
+        def list(self, request: object, **_options: object) -> Request:
             parent_id = str(getattr(request, "parent_id", "") or "")
             page_token = str(getattr(request, "page_token", "") or "")
             if parent_id == "route-table-1":
@@ -481,6 +493,7 @@ def test_list_routes_buffers_all_nebius_route_tables_before_rendering(
                                 name="route-one",
                                 cidr="10.50.0.0/16",
                                 allocation_id="allocation-one",
+                                parent_id="route-table-1",
                             )
                         ],
                         next_page_token="",
@@ -495,6 +508,7 @@ def test_list_routes_buffers_all_nebius_route_tables_before_rendering(
                                 name="route-two",
                                 cidr="10.60.0.0/16",
                                 allocation_id="allocation-two",
+                                parent_id="route-table-2",
                             )
                         ],
                         next_page_token="next",
@@ -530,6 +544,250 @@ def test_list_routes_buffers_all_nebius_route_tables_before_rendering(
     assert "Subnet:" not in capsys.readouterr().out
     bgp.assert_not_called()
     sdk.sync_close.assert_called_once_with()
+
+
+def test_list_routes_ignores_a_foreign_project_subnet_on_the_same_vpc(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    import nebius.api.nebius.vpc.v1 as vpc_v1
+
+    class Request:
+        def __init__(self, response: object) -> None:
+            self.response = response
+
+        def wait(self) -> object:
+            return self.response
+
+    def run(subnets: list[SimpleNamespace]) -> tuple[str, list[str]]:
+        route_tables_read: list[str] = []
+
+        class AllocationClient:
+            def list(self, _request: object) -> Request:
+                return Request(SimpleNamespace(items=[], next_page_token=""))
+
+        class SubnetClient:
+            def list_by_network(self, request: t.Any, **_options: object) -> Request:
+                assert request.network_id == "network-1"
+                return Request(SimpleNamespace(items=subnets, next_page_token=""))
+
+        class RouteClient:
+            def list(self, request: object, **_options: object) -> Request:
+                parent_id = str(getattr(request, "parent_id", "") or "")
+                route_tables_read.append(parent_id)
+                return Request(
+                    SimpleNamespace(
+                        items=[
+                            _fake_route(
+                                route_id="route-one",
+                                name="route-one",
+                                cidr="10.50.0.0/16",
+                                allocation_id="allocation-one",
+                                parent_id=parent_id,
+                            )
+                        ],
+                        next_page_token="",
+                    )
+                )
+
+        route_manager = RouteManager(project_id="project-test", auth_token="token-test")
+        monkeypatch.setattr(
+            route_manager, "_create_read_sdk", lambda: SimpleNamespace(sync_close=Mock())
+        )
+        monkeypatch.setattr(
+            route_manager,
+            "_resolve_target_network_id_with_sdk",
+            lambda *_args, **_kwargs: "network-1",
+        )
+        monkeypatch.setattr(route_manager, "_list_bgp_advertised_routes", Mock())
+        monkeypatch.setattr(vpc_v1, "AllocationServiceClient", lambda _sdk: AllocationClient())
+        monkeypatch.setattr(vpc_v1, "SubnetServiceClient", lambda _sdk: SubnetClient())
+        monkeypatch.setattr(vpc_v1, "RouteServiceClient", lambda _sdk: RouteClient())
+        route_manager.list_routes(
+            _three_vm_plan(),
+            {
+                "gateway": {"local_prefixes": ["10.20.0.0/16"]},
+                "gateway_group": {"subnet": {"name": "vpngw-subnet"}},
+            },
+        )
+        return capsys.readouterr().out, route_tables_read
+
+    own = _fake_subnet(name="workload-one", network_id="network-1", explicit_cidrs=["10.20.0.0/16"])
+    own.status.route_table = SimpleNamespace(id="route-table-1", default=False)
+    foreign = _fake_subnet(
+        name="workload-foreign", network_id="network-1", explicit_cidrs=["10.20.0.0/16"]
+    )
+    foreign.metadata.parent_id = "other-project"
+    foreign.status.route_table = SimpleNamespace(id="route-table-foreign", default=False)
+
+    baseline_output, baseline_tables = run([own])
+    output, tables = run([foreign, own])
+
+    assert "Subnet: workload-one" in output
+    assert output == baseline_output
+    assert "workload-foreign" not in output
+    assert tables == baseline_tables == ["route-table-1"]
+
+
+class _ListRoutesRun(t.NamedTuple):
+    output: str
+    tables_read: list[str]
+    sdk: SimpleNamespace
+
+
+def _run_list_routes(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    subnets: list[SimpleNamespace],
+    *,
+    local_prefixes: list[str],
+    route_parent: t.Callable[[str], str] = lambda table: table,
+) -> _ListRoutesRun:
+    """Run ``list_routes`` on network-1 with fake subnet/route services.
+
+    ``route_parent`` maps the requested route table to the ``parent_id`` the
+    fake route claims, so a test can make a route come back from another table.
+    """
+
+    import nebius.api.nebius.vpc.v1 as vpc_v1
+
+    class Request:
+        def __init__(self, response: object) -> None:
+            self.response = response
+
+        def wait(self) -> object:
+            return self.response
+
+    tables_read: list[str] = []
+
+    class AllocationClient:
+        def list(self, _request: object) -> Request:
+            return Request(SimpleNamespace(items=[], next_page_token=""))
+
+    class SubnetClient:
+        def list_by_network(self, request: t.Any, **_options: object) -> Request:
+            assert request.network_id == "network-1"
+            return Request(SimpleNamespace(items=subnets, next_page_token=""))
+
+    class RouteClient:
+        def list(self, request: object, **_options: object) -> Request:
+            parent_id = str(getattr(request, "parent_id", "") or "")
+            tables_read.append(parent_id)
+            return Request(
+                SimpleNamespace(
+                    items=[
+                        _fake_route(
+                            route_id="route-one",
+                            name="route-one",
+                            cidr="10.50.0.0/16",
+                            allocation_id="allocation-one",
+                            parent_id=route_parent(parent_id),
+                        )
+                    ],
+                    next_page_token="",
+                )
+            )
+
+    sdk = SimpleNamespace(sync_close=Mock())
+    route_manager = RouteManager(project_id="project-test", auth_token="token-test")
+    monkeypatch.setattr(route_manager, "_create_read_sdk", lambda: sdk)
+    monkeypatch.setattr(
+        route_manager, "_resolve_target_network_id_with_sdk", lambda *_args, **_kwargs: "network-1"
+    )
+    monkeypatch.setattr(route_manager, "_list_bgp_advertised_routes", Mock())
+    monkeypatch.setattr(vpc_v1, "AllocationServiceClient", lambda _sdk: AllocationClient())
+    monkeypatch.setattr(vpc_v1, "SubnetServiceClient", lambda _sdk: SubnetClient())
+    monkeypatch.setattr(vpc_v1, "RouteServiceClient", lambda _sdk: RouteClient())
+    try:
+        route_manager.list_routes(
+            _three_vm_plan(),
+            {
+                "gateway": {"local_prefixes": local_prefixes},
+                "gateway_group": {"subnet": {"name": "vpngw-subnet"}},
+            },
+        )
+    finally:
+        output = capsys.readouterr().out
+    return _ListRoutesRun(output, tables_read, sdk)
+
+
+def test_list_routes_subnet_listed_on_another_network_is_an_inventory_failure(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from nebius_vpngw.nebius_pagination import NebiusPaginationError
+
+    own = _fake_subnet(name="workload-one", network_id="network-1", explicit_cidrs=["10.20.0.0/16"])
+    stray = _fake_subnet(
+        name="workload-stray", network_id="network-other", explicit_cidrs=["10.20.0.0/16"]
+    )
+
+    with pytest.raises(NebiusPaginationError) as raised:
+        _run_list_routes(monkeypatch, capsys, [own, stray], local_prefixes=["10.20.0.0/16"])
+
+    assert type(raised.value) is NebiusPaginationError
+    assert str(raised.value) == "VPC route resource inventory is unavailable"
+    assert "network-other" not in str(raised.value)
+
+
+def test_list_routes_route_listed_from_another_table_is_an_inventory_failure(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from nebius_vpngw.nebius_pagination import NebiusPaginationError
+
+    own = _fake_subnet(name="workload-one", network_id="network-1", explicit_cidrs=["10.20.0.0/16"])
+    own.status.route_table = SimpleNamespace(id="route-table-1", default=False)
+
+    with pytest.raises(NebiusPaginationError) as raised:
+        _run_list_routes(
+            monkeypatch,
+            capsys,
+            [own],
+            local_prefixes=["10.20.0.0/16"],
+            route_parent=lambda _table: "route-table-other",
+        )
+
+    assert type(raised.value) is NebiusPaginationError
+    assert str(raised.value) == "VPC route resource inventory is unavailable"
+    assert "route-table-other" not in str(raised.value)
+
+
+def test_list_routes_inherited_pools_ignore_a_foreign_project_subnet_on_the_same_vpc(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    inherited = _fake_subnet(
+        name="default-subnet",
+        network_id="network-1",
+        status_cidrs=["10.48.0.0/13", "172.16.10.0/24"],
+        use_network_pools=True,
+    )
+    inherited.status.route_table = SimpleNamespace(id="route-table-1", default=True)
+    own = _fake_subnet(
+        name="workload-one", network_id="network-1", explicit_cidrs=["172.16.10.0/24"]
+    )
+    # Were it counted, this explicit CIDR would be sanitized out of the inherited
+    # subnet's status CIDRs and change what is selected and printed.
+    foreign = _fake_subnet(
+        name="workload-foreign", network_id="network-1", explicit_cidrs=["10.48.0.0/13"]
+    )
+    foreign.metadata.parent_id = "other-project"
+    foreign.status.route_table = SimpleNamespace(id="route-table-foreign", default=False)
+
+    baseline = _run_list_routes(
+        monkeypatch, capsys, [inherited, own], local_prefixes=["10.48.0.0/13"]
+    )
+    with_foreign = _run_list_routes(
+        monkeypatch, capsys, [foreign, inherited, own], local_prefixes=["10.48.0.0/13"]
+    )
+
+    assert "Subnet: default-subnet" in baseline.output
+    assert "10.48.0.0/13" in baseline.output
+    assert "Ignoring inherited subnet" not in with_foreign.output
+    assert with_foreign.output == baseline.output
+    assert "workload-foreign" not in with_foreign.output
+    assert with_foreign.tables_read == baseline.tables_read == ["route-table-1"]
 
 
 def _metadata_name(resource: object) -> str:

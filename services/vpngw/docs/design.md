@@ -14899,18 +14899,30 @@ Landing-zone configurations should set `network_id`.
 The caller owns the deadline: an agent tick, a VM-HA controller action or a CLI
 command. Delivered so far: `ReadPolicy` forwards the caller's per-request options,
 recomputed for every request and every page, so a bounded caller's timeout shrinks
-as its deadline is consumed. Planned for a later stage: deriving each request's
+as its deadline is consumed; a caller may instead supply a runner such as
+`read_vm_ha_cloud`, which then owns retries inside its deadline for that one
+request or page. An expired deadline (`TimeoutError`) propagates unwrapped.
+Planned for a later stage: deriving each request's
 timeout from the time left inside the package, and retrying only inside that
 deadline. Workstation commands set no deadline. Composite reads run in sequence
 under it, return a complete result or raise, and are never cached. Collection uses
 `collect_nebius_pages`; exact-name lookups validate id, name and parent; only typed
 NOT_FOUND means absent.
 
-Later delivery steps extend the same package without changing this contract:
-`VpcObservation` and `Scope` for subnet, route-table and route inventories, the
-remaining reads (allocations, security groups, compute, IAM, operations), and SDK
-construction, operation settling and write submission. Each step moves calls
-only; journals and receipts keep their formats.
+Delivered in the second step: exact reads of pools, subnets, route tables and
+routes; complete subnet-by-VPC and route-by-table listings that reject foreign
+items; `Scope` (gateway project only for now); and `VpcObservation`, one fresh
+read of a VPC's subnets per command or tick, never cached. Its effective route
+table is the subnet's settled `status.route_table.id`, else the VPC default when
+nothing is attached; a pending or disagreeing attachment fails closed, so table
+consumers are computed VPC-wide or not at all. Route listing, provisioning
+inventory and the support bundle's subnet, route-table and network reads use it.
+
+Later delivery steps extend the same package without changing this contract: the
+ordinary, VM-HA and enforced route paths, the remaining reads (allocations,
+security groups, compute, IAM, operations), and SDK construction, operation
+settling and write submission. Each step moves calls only; journals and receipts
+keep their formats.
 
 Every managed workload subnet gets its own non-default route table in all modes. One
 isolation predicate serves ordinary, VM-HA and enforced routing, reusing the

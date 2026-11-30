@@ -1,7 +1,12 @@
-"""Exact VPC reads and the single gateway-network resolver (fakes only, no network)."""
+"""Exact VPC reads, collection loaders, VPC observation and the gateway-network resolver.
+
+Fakes only, no network.
+"""
 
 from __future__ import annotations
 
+import dataclasses
+from collections.abc import Callable, Mapping
 from types import SimpleNamespace
 from typing import Any
 
@@ -15,6 +20,8 @@ from nebius_vpngw.nebius.errors import (
     NebiusIdentityError,
     NebiusReadUnavailable,
     NetworkResolutionError,
+    nebius_request_error_code,
+    nebius_request_error_code_is,
 )
 from nebius_vpngw.nebius.policy import WORKSTATION_READ, ReadPolicy
 from nebius_vpngw.nebius_pagination import NebiusPaginationError
@@ -29,6 +36,12 @@ _REQUEST_FIELDS = {
     "GetNetworkByNameRequest": ("parent_id", "name"),
     "ListNetworksRequest": ("parent_id", "page_size", "page_token"),
     "GetSubnetByNameRequest": ("parent_id", "name"),
+    "GetPoolRequest": ("id",),
+    "GetSubnetRequest": ("id",),
+    "GetRouteTableRequest": ("id",),
+    "GetRouteRequest": ("id",),
+    "ListSubnetsByNetworkRequest": ("network_id", "page_size", "page_token"),
+    "ListRoutesRequest": ("parent_id", "page_size", "page_token"),
 }
 
 
@@ -93,14 +106,20 @@ class FakeService:
     def list(self, request: object, **kwargs: Any) -> _Waitable:
         return self._call("list", request, kwargs)
 
+    def list_by_network(self, request: object, **kwargs: Any) -> _Waitable:
+        return self._call("list_by_network", request, kwargs)
+
 
 class Lab:
-    """Network and subnet fakes sharing one ordered call log."""
+    """VPC service fakes sharing one ordered call log."""
 
     def __init__(self) -> None:
         self.calls: list[tuple[str, str, object, dict[str, Any]]] = []
         self.network = FakeService("network", self.calls)
         self.subnet = FakeService("subnet", self.calls)
+        self.pool = FakeService("pool", self.calls)
+        self.table = FakeService("table", self.calls)
+        self.route = FakeService("route", self.calls)
         self.sdks: list[object] = []
 
     def sequence(self) -> list[tuple[str, str, str, dict[str, Any]]]:
@@ -129,8 +148,18 @@ def lab(monkeypatch: pytest.MonkeyPatch) -> Lab:
         fake.sdks.append(sdk)
         return fake.subnet
 
+    def client_for(service: FakeService) -> Callable[[object], FakeService]:
+        def client(sdk: object) -> FakeService:
+            fake.sdks.append(sdk)
+            return service
+
+        return client
+
     monkeypatch.setattr(vpc_v1, "NetworkServiceClient", network_client)
     monkeypatch.setattr(vpc_v1, "SubnetServiceClient", subnet_client)
+    monkeypatch.setattr(vpc_v1, "PoolServiceClient", client_for(fake.pool))
+    monkeypatch.setattr(vpc_v1, "RouteTableServiceClient", client_for(fake.table))
+    monkeypatch.setattr(vpc_v1, "RouteServiceClient", client_for(fake.route))
     return fake
 
 
@@ -213,17 +242,25 @@ def test_typed_not_found_by_id_is_unavailable_not_absent(lab: Lab) -> None:
         vpc.get_network(SDK, network_id="network-secret-1")
 
     assert raised.value.kind == "Network"
+    assert raised.value.code == "NOT_FOUND"
     assert raised.value.__cause__ is NOT_FOUND
-    assert str(raised.value) == "Network could not be read"
+    assert str(raised.value) == "Network could not be read (NOT_FOUND)"
     assert "network-secret-1" not in str(raised.value)
 
 
 @pytest.mark.parametrize(
-    "error",
-    [PERMISSION_DENIED, UNAVAILABLE, RuntimeError("NOT_FOUND"), OSError("socket closed")],
+    ("error", "code"),
+    [
+        (PERMISSION_DENIED, "PERMISSION_DENIED"),
+        (UNAVAILABLE, "UNAVAILABLE"),
+        (RuntimeError("NOT_FOUND"), None),
+        (OSError("socket closed"), None),
+    ],
     ids=["typed-permission-denied", "typed-unavailable", "untyped-not-found-text", "untyped-os"],
 )
-def test_other_read_failures_are_unavailable_and_chained(lab: Lab, error: BaseException) -> None:
+def test_other_read_failures_are_unavailable_and_chained(
+    lab: Lab, error: BaseException, code: str | None
+) -> None:
     lab.network.script("get", error)
     lab.network.script("get_by_name", error)
     lab.subnet.script("get_by_name", error)
@@ -239,7 +276,10 @@ def test_other_read_failures_are_unavailable_and_chained(lab: Lab, error: BaseEx
     assert network_by_name.value.__cause__ is error
     assert subnet_by_name.value.__cause__ is error
     assert subnet_by_name.value.kind == "Subnet"
-    assert str(subnet_by_name.value) == "Subnet could not be read"
+    for raised in (by_id.value, network_by_name.value, subnet_by_name.value):
+        assert raised.code == code
+    suffix = f" ({code})" if code else ""
+    assert str(subnet_by_name.value) == f"Subnet could not be read{suffix}"
 
 
 @pytest.mark.parametrize(
@@ -832,3 +872,836 @@ def test_other_network_names_propagates_pagination_failure(lab: Lab) -> None:
 
     with pytest.raises(NebiusPaginationError):
         vpc.other_network_names(SDK, project_id=PROJECT, selected_id="sel")
+
+
+# --- ReadPolicy.issue ----------------------------------------------------------
+
+
+def test_issue_without_a_runner_calls_once_with_the_request_kwargs() -> None:
+    seen: list[Mapping[str, Any]] = []
+    policy = ReadPolicy(request_kwargs=lambda: {"timeout": 3})
+
+    assert policy.issue(lambda kwargs: seen.append(kwargs) or "result") == "result"
+    assert seen == [{"timeout": 3}]
+
+
+def test_issue_with_the_default_policy_passes_empty_kwargs_once() -> None:
+    seen: list[Mapping[str, Any]] = []
+
+    WORKSTATION_READ.issue(lambda kwargs: seen.append(kwargs))
+
+    assert seen == [{}]
+
+
+def test_issue_with_a_runner_hands_the_call_to_the_runner() -> None:
+    seen: list[Mapping[str, Any]] = []
+
+    def runner(call: Callable[[Mapping[str, Any]], Any]) -> Any:
+        call({"timeout": 1})
+        return call({"timeout": 2})
+
+    policy = ReadPolicy(runner=runner)
+
+    assert policy.issue(lambda kwargs: seen.append(kwargs) or len(seen)) == 2
+    assert seen == [{"timeout": 1}, {"timeout": 2}]
+    assert policy.request_kwargs() == {}
+
+
+def test_a_policy_with_both_request_kwargs_and_a_runner_is_rejected() -> None:
+    with pytest.raises(ValueError, match="not both"):
+        ReadPolicy(request_kwargs=lambda: {"timeout": 1}, runner=lambda call: call({}))
+
+
+def test_runner_policy_owns_the_retries_of_an_exact_read(lab: Lab) -> None:
+    lab.subnet.script("get", UNAVAILABLE, subnet("subnet-1", "s", "n1"))
+
+    def retry_once(call: Callable[[Mapping[str, Any]], Any]) -> Any:
+        try:
+            return call({"timeout": 5.0})
+        except RequestError:
+            return call({"timeout": 4.0})
+
+    found = vpc.get_subnet(SDK, subnet_id="subnet-1", policy=ReadPolicy(runner=retry_once))
+
+    assert vpc.nebius_resource_id(found) == "subnet-1"
+    assert lab.call_kwargs() == [{"timeout": 5.0}, {"timeout": 4.0}]
+
+
+def test_runner_failure_is_unavailable_and_chained(lab: Lab) -> None:
+    # A runner failure that is not an expired deadline (a TimeoutError now
+    # propagates unwrapped; see the R4 tests).
+    deadline = ConnectionError("VM-HA cloud read failed")
+
+    def expired(call: Callable[[Mapping[str, Any]], Any]) -> Any:
+        raise deadline
+
+    with pytest.raises(NebiusReadUnavailable) as raised:
+        vpc.get_route_table(SDK, route_table_id="table-1", policy=ReadPolicy(runner=expired))
+
+    assert raised.value.__cause__ is deadline
+    assert raised.value.code is None
+    assert str(raised.value) == "Route table could not be read"
+    assert lab.calls == []
+
+
+def test_runner_attempt_covers_the_whole_list_page_request(lab: Lab) -> None:
+    """The page's wait() runs inside the runner, so a retried page is a real retry."""
+
+    lab.subnet.script(
+        "list_by_network",
+        UNAVAILABLE,
+        page(subnet("s1", "a", "net-1"), token="t"),
+        page(subnet("s2", "b", "net-1")),
+    )
+    attempts: list[int] = []
+
+    def retry_once(call: Callable[[Mapping[str, Any]], Any]) -> Any:
+        attempts.append(1)
+        try:
+            return call({"timeout": 5.0})
+        except RequestError:
+            return call({"timeout": 4.0})
+
+    subnets = vpc.list_subnets_on(SDK, network_id="net-1", policy=ReadPolicy(runner=retry_once))
+
+    assert [vpc.nebius_resource_id(item) for item in subnets] == ["s1", "s2"]
+    assert len(attempts) == 2  # one runner call per page
+    assert lab.call_kwargs() == [{"timeout": 5.0}, {"timeout": 4.0}, {"timeout": 5.0}]
+
+
+def test_runner_policy_reaches_name_reads_and_project_lists(lab: Lab) -> None:
+    lab.network.script("get_by_name", net("n1", "default-network"))
+    lab.network.script("list", page(net("n1", "x")))
+    runner_kwargs = {"timeout": 9.0}
+    policy = ReadPolicy(runner=lambda call: call(runner_kwargs))
+
+    vpc.get_network_by_name(SDK, project_id=PROJECT, name="default-network", policy=policy)
+    vpc.list_networks(SDK, project_id=PROJECT, policy=policy)
+
+    assert lab.call_kwargs() == [runner_kwargs, runner_kwargs]
+
+
+# --- NebiusReadUnavailable.code --------------------------------------------------
+
+
+def test_read_unavailable_code_comes_only_from_a_typed_request_error() -> None:
+    lookalike = RuntimeError("NOT_FOUND")
+    lookalike.status = SimpleNamespace(code=SimpleNamespace(name="NOT_FOUND"))  # type: ignore[attr-defined]
+
+    assert NebiusReadUnavailable("Pool", cause=NOT_FOUND).code == "NOT_FOUND"
+    assert NebiusReadUnavailable("Pool", cause=PERMISSION_DENIED).code == "PERMISSION_DENIED"
+    assert NebiusReadUnavailable("Pool", cause=lookalike).code is None
+    assert NebiusReadUnavailable("Pool", cause=OSError("closed")).code is None
+    assert NebiusReadUnavailable("Pool").code is None
+    assert str(NebiusReadUnavailable("Pool")) == "Pool could not be read"
+    assert (
+        str(NebiusReadUnavailable("Pool", cause=NOT_FOUND)) == "Pool could not be read (NOT_FOUND)"
+    )
+    assert nebius_request_error_code(None) is None
+    assert nebius_request_error_code(UNAVAILABLE) == "UNAVAILABLE"
+
+
+def test_read_unavailable_message_never_carries_the_requested_id(lab: Lab) -> None:
+    lab.pool.script("get", NOT_FOUND)
+
+    with pytest.raises(NebiusReadUnavailable) as raised:
+        vpc.get_pool(SDK, pool_id="pool-secret-1")
+
+    assert str(raised.value) == "Pool could not be read (NOT_FOUND)"
+    assert "pool-secret-1" not in str(raised.value)
+
+
+# --- exact reads by id for every VPC kind ----------------------------------------
+
+_KINDS = {
+    # provisioning kind: (fake service, request type, error kind label, getter, id argument)
+    "network": ("network", "GetNetworkRequest", "Network", "get_network", "network_id"),
+    "pool": ("pool", "GetPoolRequest", "Pool", "get_pool", "pool_id"),
+    "subnet": ("subnet", "GetSubnetRequest", "Subnet", "get_subnet", "subnet_id"),
+    "table": ("table", "GetRouteTableRequest", "Route table", "get_route_table", "route_table_id"),
+    "route": ("route", "GetRouteRequest", "Route", "get_route", "route_id"),
+}
+
+
+def _obj(identifier: str) -> SimpleNamespace:
+    return SimpleNamespace(metadata=SimpleNamespace(id=identifier, parent_id=PROJECT))
+
+
+@pytest.mark.parametrize("kind", sorted(_KINDS))
+def test_typed_getter_reads_the_exact_object_with_one_request(lab: Lab, kind: str) -> None:
+    attribute, request_type, _label, getter, argument = _KINDS[kind]
+    found = _obj("wanted-1")
+    getattr(lab, attribute).script("get", found)
+
+    result = getattr(vpc, getter)(SDK, **{argument: "wanted-1"}, policy=BOUNDED)
+
+    assert result is found
+    assert lab.sequence() == [(attribute, "get", request_type, {"id": "wanted-1"})]
+    assert lab.call_kwargs() == [BOUNDED_KWARGS]
+    assert lab.sdks == [SDK]
+
+
+@pytest.mark.parametrize("kind", sorted(_KINDS))
+def test_dispatcher_reads_each_kind_like_its_typed_getter(lab: Lab, kind: str) -> None:
+    attribute, request_type, _label, _getter, _argument = _KINDS[kind]
+    found = _obj("wanted-1")
+    getattr(lab, attribute).script("get", found)
+
+    assert vpc.get_vpc_object(SDK, kind, "wanted-1", policy=BOUNDED) is found
+    assert lab.sequence() == [(attribute, "get", request_type, {"id": "wanted-1"})]
+    assert lab.call_kwargs() == [BOUNDED_KWARGS]
+
+
+@pytest.mark.parametrize("kind", sorted(_KINDS))
+def test_dispatcher_default_policy_issues_a_bare_get(lab: Lab, kind: str) -> None:
+    attribute = _KINDS[kind][0]
+    getattr(lab, attribute).script("get", _obj("wanted-1"))
+
+    vpc.get_vpc_object(SDK, kind, "wanted-1")
+
+    assert lab.call_kwargs() == [{}]
+
+
+@pytest.mark.parametrize("kind", sorted(_KINDS))
+@pytest.mark.parametrize(
+    ("returned", "field"),
+    [(_obj("other-1"), "id"), (_obj(""), "id-missing"), (None, "id-missing")],
+    ids=["different-id", "empty-id", "no-object"],
+)
+def test_dispatcher_inexact_identity_fails_with_the_kind_label(
+    lab: Lab, kind: str, returned: object, field: str
+) -> None:
+    attribute, _request_type, label, _getter, _argument = _KINDS[kind]
+    getattr(lab, attribute).script("get", returned)
+
+    with pytest.raises(NebiusIdentityError) as raised:
+        vpc.get_vpc_object(SDK, kind, "wanted-1")
+
+    assert (raised.value.kind, raised.value.field) == (label, field)
+    assert "wanted-1" not in str(raised.value)
+    assert "other-1" not in str(raised.value)
+
+
+@pytest.mark.parametrize("kind", sorted(_KINDS))
+def test_dispatcher_read_failure_is_unavailable_with_the_kind_label(lab: Lab, kind: str) -> None:
+    attribute, _request_type, label, _getter, _argument = _KINDS[kind]
+    getattr(lab, attribute).script("get", PERMISSION_DENIED)
+
+    with pytest.raises(NebiusReadUnavailable) as raised:
+        vpc.get_vpc_object(SDK, kind, "wanted-1")
+
+    assert raised.value.kind == label
+    assert raised.value.code == "PERMISSION_DENIED"
+    assert raised.value.__cause__ is PERMISSION_DENIED
+    assert str(raised.value) == f"{label} could not be read (PERMISSION_DENIED)"
+
+
+def test_dispatcher_empty_id_is_never_accepted(lab: Lab) -> None:
+    lab.subnet.script("get", _obj(""))
+
+    with pytest.raises(NebiusIdentityError) as raised:
+        vpc.get_vpc_object(SDK, "subnet", "")
+
+    assert raised.value.field == "id-missing"
+
+
+@pytest.mark.parametrize("kind", ["allocation", "security-group", "route-table", "Network", ""])
+def test_dispatcher_rejects_an_unknown_kind_before_any_read(lab: Lab, kind: str) -> None:
+    with pytest.raises(ValueError, match="Unknown VPC object kind"):
+        vpc.get_vpc_object(SDK, kind, "wanted-1")
+
+    assert lab.calls == []
+    assert lab.sdks == []
+
+
+def test_vpc_object_kinds_are_the_provisioning_kind_names() -> None:
+    assert {"network", "pool", "subnet", "table", "route"} == vpc.VPC_OBJECT_KINDS
+
+
+# --- collection loaders -----------------------------------------------------------
+
+
+def routed(
+    identifier: str,
+    *,
+    network_id: str = "net-1",
+    parent: str = PROJECT,
+    table: str = "",
+    spec_table: str = "",
+) -> SimpleNamespace:
+    return SimpleNamespace(
+        metadata=SimpleNamespace(id=identifier, name=identifier, parent_id=parent),
+        spec=SimpleNamespace(network_id=network_id, route_table_id=spec_table),
+        status=SimpleNamespace(route_table=SimpleNamespace(id=table)),
+    )
+
+
+def route(identifier: str, table: str) -> SimpleNamespace:
+    return SimpleNamespace(metadata=SimpleNamespace(id=identifier, parent_id=table))
+
+
+def _subnet_page_read(token: str, network_id: str = "net-1") -> tuple[str, str, str, dict]:
+    return (
+        "subnet",
+        "list_by_network",
+        "ListSubnetsByNetworkRequest",
+        {"network_id": network_id, "page_size": 1000, "page_token": token},
+    )
+
+
+def _route_page_read(token: str, table: str = "table-1") -> tuple[str, str, str, dict]:
+    return (
+        "route",
+        "list",
+        "ListRoutesRequest",
+        {"parent_id": table, "page_size": 1000, "page_token": token},
+    )
+
+
+def test_list_subnets_on_collects_every_page_from_every_project(lab: Lab) -> None:
+    lab.subnet.script(
+        "list_by_network",
+        page(routed("s1"), routed("s2", parent="project-peer"), token="next"),
+        page(routed("s3")),
+    )
+
+    subnets = vpc.list_subnets_on(SDK, network_id="net-1", policy=BOUNDED)
+
+    assert [vpc.nebius_resource_id(item) for item in subnets] == ["s1", "s2", "s3"]
+    assert isinstance(subnets, tuple)
+    assert lab.sequence() == [_subnet_page_read(""), _subnet_page_read("next")]
+    assert lab.call_kwargs() == [BOUNDED_KWARGS, BOUNDED_KWARGS]
+
+
+@pytest.mark.parametrize("network_id", ["net-other", ""], ids=["other-network", "no-network"])
+def test_list_subnets_on_rejects_a_subnet_of_another_network(lab: Lab, network_id: str) -> None:
+    lab.subnet.script(
+        "list_by_network",
+        page(routed("s1"), token="next"),
+        page(routed("s2", network_id=network_id)),
+    )
+
+    with pytest.raises(NebiusIdentityError) as raised:
+        vpc.list_subnets_on(SDK, network_id="net-1")
+
+    assert (raised.value.kind, raised.value.field) == ("Subnet", "network")
+    assert "net-other" not in str(raised.value)
+    assert "net-1" not in str(raised.value)
+
+
+def test_list_subnets_on_pagination_failure_uses_the_list_context(lab: Lab) -> None:
+    lab.subnet.script("list_by_network", page(routed("s1"), token="next"), RuntimeError("boom"))
+
+    with pytest.raises(NebiusPaginationError) as raised:
+        vpc.list_subnets_on(SDK, network_id="net-1", list_context="Provisioning inventory")
+
+    assert str(raised.value) == "Provisioning inventory inventory is unavailable"
+
+
+def test_list_subnets_on_default_context_is_subnet(lab: Lab) -> None:
+    lab.subnet.script("list_by_network", SimpleNamespace(next_page_token=""))
+
+    with pytest.raises(NebiusPaginationError, match="^Subnet inventory is unavailable$"):
+        vpc.list_subnets_on(SDK, network_id="net-1")
+
+
+def test_list_routes_in_collects_every_page_of_only_the_requested_table(lab: Lab) -> None:
+    lab.route.script(
+        "list",
+        page(route("r1", "table-1"), token="next"),
+        page(route("r2", "table-1")),
+    )
+
+    routes = vpc.list_routes_in(SDK, route_table_id="table-1", policy=BOUNDED)
+
+    assert [vpc.nebius_resource_id(item) for item in routes] == ["r1", "r2"]
+    assert lab.sequence() == [_route_page_read(""), _route_page_read("next")]
+    assert lab.call_kwargs() == [BOUNDED_KWARGS, BOUNDED_KWARGS]
+
+
+@pytest.mark.parametrize("parent", ["table-other", ""], ids=["other-table", "no-parent"])
+def test_list_routes_in_rejects_a_route_of_another_table(lab: Lab, parent: str) -> None:
+    lab.route.script("list", page(route("r1", "table-1"), route("r2", parent)))
+
+    with pytest.raises(NebiusIdentityError) as raised:
+        vpc.list_routes_in(SDK, route_table_id="table-1")
+
+    assert (raised.value.kind, raised.value.field) == ("Route", "parent")
+    assert "table-other" not in str(raised.value)
+
+
+def test_list_routes_in_pagination_failure_uses_the_list_context(lab: Lab) -> None:
+    lab.route.script("list", page(route("r1", "table-1"), token="next"), UNAVAILABLE)
+
+    with pytest.raises(NebiusPaginationError) as raised:
+        vpc.list_routes_in(SDK, route_table_id="table-1", list_context="VPC route resource")
+
+    assert str(raised.value) == "VPC route resource inventory is unavailable"
+    assert raised.value.__cause__ is UNAVAILABLE
+
+
+def test_list_routes_in_default_context_is_route(lab: Lab) -> None:
+    lab.route.script("list", RuntimeError("boom"))
+
+    with pytest.raises(NebiusPaginationError, match="^Route inventory is unavailable$"):
+        vpc.list_routes_in(SDK, route_table_id="table-1")
+
+
+@pytest.mark.parametrize("loader", ["subnets", "routes"])
+def test_loader_policy_kwargs_are_recomputed_for_every_page(lab: Lab, loader: str) -> None:
+    clock = [0.0]
+
+    def remaining_timeout() -> dict[str, Any]:
+        return {"timeout": 30.0 - clock[0]}
+
+    class TickingService(FakeService):
+        def _call(self, method: str, request: object, kwargs: dict[str, Any]) -> _Waitable:
+            reply = super()._call(method, request, kwargs)
+            clock[0] += 12.0  # each page takes 12 seconds
+            return reply
+
+    policy = ReadPolicy(request_kwargs=remaining_timeout)
+    if loader == "subnets":
+        lab.subnet.__class__ = TickingService
+        lab.subnet.script(
+            "list_by_network",
+            page(routed("s1"), token="t1"),
+            page(routed("s2"), token="t2"),
+            page(),
+        )
+        vpc.list_subnets_on(SDK, network_id="net-1", policy=policy)
+    else:
+        lab.route.__class__ = TickingService
+        lab.route.script(
+            "list",
+            page(route("r1", "table-1"), token="t1"),
+            page(route("r2", "table-1"), token="t2"),
+            page(),
+        )
+        vpc.list_routes_in(SDK, route_table_id="table-1", policy=policy)
+
+    assert [kwargs["timeout"] for kwargs in lab.call_kwargs()] == [30.0, 18.0, 6.0]
+
+
+# --- Scope -------------------------------------------------------------------------
+
+
+def test_scope_owns_only_resources_of_its_project() -> None:
+    scope = vpc.Scope(PROJECT)
+
+    assert scope.owns(routed("s1"))
+    assert scope.owns(net("n1", "x"))
+    assert not scope.owns(routed("s2", parent="project-peer"))
+    assert not scope.owns(routed("s3", parent=""))
+    assert not scope.owns(SimpleNamespace())
+    assert not scope.owns(None)
+
+
+def test_scope_includes_exactly_the_subnets_it_owns_in_stage_two() -> None:
+    scope = vpc.Scope(PROJECT)
+
+    for candidate in (routed("s1"), routed("s2", parent="project-peer"), SimpleNamespace()):
+        assert scope.includes_subnet(candidate) is scope.owns(candidate)
+
+
+def test_an_empty_scope_owns_nothing_not_even_parentless_resources() -> None:
+    scope = vpc.Scope("")
+
+    assert not scope.owns(routed("s1", parent=""))
+    assert not scope.owns(SimpleNamespace())
+    assert not scope.includes_subnet(routed("s1", parent=""))
+
+
+# --- VpcObservation ----------------------------------------------------------------
+
+
+def _observed(*subnets: SimpleNamespace) -> vpc.VpcObservation:
+    return vpc.VpcObservation(network_id="net-1", subnets=tuple(subnets))
+
+
+def test_observe_vpc_subnets_reads_only_the_vpc_subnet_list(lab: Lab) -> None:
+    lab.subnet.script(
+        "list_by_network",
+        page(routed("s1", table="table-a"), routed("peer", parent="project-peer"), token="next"),
+        page(routed("s2")),
+    )
+
+    observation = vpc.observe_vpc_subnets(
+        SDK, network_id="net-1", policy=BOUNDED, list_context="VPC route resource"
+    )
+
+    assert observation.network_id == "net-1"
+    assert [vpc.nebius_resource_id(item) for item in observation.subnets] == ["s1", "peer", "s2"]
+    # No route table, route, network or pool reads: only the subnet pages.
+    assert lab.sequence() == [_subnet_page_read(""), _subnet_page_read("next")]
+    assert lab.call_kwargs() == [BOUNDED_KWARGS, BOUNDED_KWARGS]
+
+
+def test_observe_vpc_subnets_reads_again_on_every_call(lab: Lab) -> None:
+    lab.subnet.script("list_by_network", page(routed("s1")), page(routed("s1"), routed("s2")))
+
+    first = vpc.observe_vpc_subnets(SDK, network_id="net-1")
+    second = vpc.observe_vpc_subnets(SDK, network_id="net-1")
+
+    assert first is not second
+    assert len(first.subnets) == 1
+    assert len(second.subnets) == 2
+    assert lab.sequence() == [_subnet_page_read(""), _subnet_page_read("")]
+
+
+def test_observe_vpc_subnets_propagates_loader_errors(lab: Lab) -> None:
+    lab.subnet.script("list_by_network", page(routed("s1", network_id="net-other")), UNAVAILABLE)
+
+    with pytest.raises(NebiusIdentityError):
+        vpc.observe_vpc_subnets(SDK, network_id="net-1")
+    with pytest.raises(NebiusPaginationError, match="^VPC route resource inventory"):
+        vpc.observe_vpc_subnets(SDK, network_id="net-1", list_context="VPC route resource")
+
+
+def test_observation_is_frozen() -> None:
+    observation = _observed(routed("s1"))
+
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        observation.subnets = ()  # type: ignore[misc]
+
+
+def test_subnets_in_keeps_listed_order_and_filters_out_foreign_project_subnets() -> None:
+    observation = _observed(
+        routed("s3"),
+        routed("peer-1", parent="project-peer"),
+        routed("s1"),
+        routed("peer-2", parent="project-peer"),
+        routed("s2"),
+    )
+
+    selected = observation.subnets_in(vpc.Scope(PROJECT))
+
+    assert [vpc.nebius_resource_id(item) for item in selected] == ["s3", "s1", "s2"]
+    assert isinstance(selected, tuple)
+    assert len(observation.subnets) == 5  # the observation itself still holds every subnet
+    assert observation.subnets_in(vpc.Scope("project-none")) == ()
+
+
+def test_effective_route_table_is_the_attached_table_else_the_vpc_default() -> None:
+    observation = _observed()
+
+    assert (
+        observation.effective_route_table_id(
+            routed("s1", table="table-a"), default_route_table_id="table-default"
+        )
+        == "table-a"
+    )
+    assert (
+        observation.effective_route_table_id(routed("s2"), default_route_table_id="table-default")
+        == "table-default"
+    )
+
+
+def test_route_table_consumers_are_network_wide_including_out_of_scope_subnets() -> None:
+    observation = _observed(
+        routed("s1", table="table-a"),
+        routed("s2"),
+        routed("peer-1", parent="project-peer", table="table-a"),
+        routed("peer-2", parent="project-peer"),
+        routed("s3", table="table-b"),
+    )
+
+    assert observation.route_table_consumers(
+        "table-a", default_route_table_id="table-default"
+    ) == frozenset({"s1", "peer-1"})
+    assert observation.route_table_consumers(
+        "table-default", default_route_table_id="table-default"
+    ) == frozenset({"s2", "peer-2"})
+    assert observation.route_table_consumers(
+        "table-b", default_route_table_id="table-default"
+    ) == frozenset({"s3"})
+    assert (
+        observation.route_table_consumers("table-unused", default_route_table_id="table-default")
+        == frozenset()
+    )
+
+
+def test_route_table_consumer_without_an_id_fails_closed() -> None:
+    observation = _observed(routed("s1", table="table-a"), routed("", table="table-a"), routed(""))
+
+    with pytest.raises(NebiusIdentityError) as raised:
+        observation.route_table_consumers("table-a", default_route_table_id="table-default")
+
+    assert (raised.value.kind, raised.value.field) == ("Subnet", "id-missing")
+    # An id-less subnet that does not use the table does not matter.
+    assert (
+        observation.route_table_consumers("table-b", default_route_table_id="table-default")
+        == frozenset()
+    )
+
+
+def test_observation_answers_without_any_further_reads(lab: Lab) -> None:
+    lab.subnet.script(
+        "list_by_network",
+        page(routed("s1", table="table-a"), routed("s2"), token=""),
+    )
+
+    observation = vpc.observe_vpc_subnets(SDK, network_id="net-1")
+    calls_after_observe = len(lab.calls)
+    observation.subnets_in(vpc.Scope(PROJECT))
+    observation.route_table_consumers("table-a", default_route_table_id="table-default")
+    observation.effective_route_table_id(
+        observation.subnets[1], default_route_table_id="table-default"
+    )
+
+    assert len(lab.calls) == calls_after_observe == 1
+
+
+# --- R1: an unsettled route table fails closed -------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("status_table", "spec_table", "default", "expected"),
+    [
+        ("table-a", "", "table-default", "table-a"),
+        ("table-a", "table-a", "table-default", "table-a"),
+        ("table-a", "", "", "table-a"),
+        ("", "", "table-default", "table-default"),
+    ],
+    ids=["status-only", "status-equals-spec", "status-without-default", "default-fallback"],
+)
+def test_settled_route_table_attachments_resolve(
+    status_table: str, spec_table: str, default: str, expected: str
+) -> None:
+    subnet_ = routed("s1", table=status_table, spec_table=spec_table)
+
+    assert _observed().effective_route_table_id(subnet_, default_route_table_id=default) == expected
+
+
+@pytest.mark.parametrize(
+    ("status_table", "spec_table", "default"),
+    [
+        ("table-a", "table-b", "table-default"),
+        ("", "table-b", "table-default"),
+        ("", "table-b", ""),
+        ("", "", ""),
+    ],
+    ids=[
+        "status-and-spec-differ",
+        "spec-not-yet-in-status",
+        "spec-pending-no-default",
+        "no-default",
+    ],
+)
+def test_unsettled_route_table_attachments_fail_closed(
+    status_table: str, spec_table: str, default: str
+) -> None:
+    subnet_ = routed("s1", table=status_table, spec_table=spec_table)
+
+    with pytest.raises(NebiusIdentityError) as raised:
+        _observed().effective_route_table_id(subnet_, default_route_table_id=default)
+
+    assert (raised.value.kind, raised.value.field) == ("Subnet", "route-table")
+    assert "s1" not in str(raised.value)
+
+
+def test_a_subnet_without_status_or_spec_uses_the_default_table() -> None:
+    bare = SimpleNamespace(metadata=SimpleNamespace(id="s1"))
+
+    assert (
+        _observed().effective_route_table_id(bare, default_route_table_id="table-default")
+        == "table-default"
+    )
+
+
+def test_one_unsettled_subnet_anywhere_fails_the_whole_consumer_answer() -> None:
+    observation = _observed(
+        routed("s1", table="table-a"),
+        routed("peer-1", parent="project-peer", table="table-x", spec_table="table-y"),
+    )
+
+    # The unsettled subnet is in another project and would not use table-a: still fail closed.
+    with pytest.raises(NebiusIdentityError) as raised:
+        observation.route_table_consumers("table-a", default_route_table_id="table-default")
+
+    assert (raised.value.kind, raised.value.field) == ("Subnet", "route-table")
+
+
+def test_a_pending_attachment_fails_the_consumer_answer_for_any_table() -> None:
+    observation = _observed(routed("s1", table="table-a"), routed("s2", spec_table="table-b"))
+
+    for table in ("table-a", "table-b", "table-default"):
+        with pytest.raises(NebiusIdentityError):
+            observation.route_table_consumers(table, default_route_table_id="table-default")
+
+
+def test_route_table_consumers_need_a_table_id() -> None:
+    observation = _observed(routed("s1", table="table-a"))
+
+    with pytest.raises(ValueError):
+        observation.route_table_consumers("", default_route_table_id="table-default")
+
+
+def test_consumers_without_a_default_work_when_every_subnet_has_a_table() -> None:
+    observation = _observed(routed("s1", table="table-a"), routed("s2", table="table-b"))
+
+    assert observation.route_table_consumers("table-a", default_route_table_id="") == frozenset(
+        {"s1"}
+    )
+    with pytest.raises(NebiusIdentityError):
+        _observed(routed("s3")).route_table_consumers("table-a", default_route_table_id="")
+
+
+# --- R4: an expired caller deadline is not a read failure --------------------------
+
+
+_EXPIRED = TimeoutError("observation budget expired")
+
+
+def test_get_by_id_lets_an_expired_deadline_propagate_unwrapped(lab: Lab) -> None:
+    lab.network.script("get", _EXPIRED)
+
+    with pytest.raises(TimeoutError) as raised:
+        vpc.get_network(SDK, network_id="network-1")
+
+    assert raised.value is _EXPIRED
+    assert not isinstance(raised.value, NebiusReadUnavailable)
+
+
+def test_get_by_name_lets_an_expired_deadline_propagate_unwrapped(lab: Lab) -> None:
+    lab.network.script("get_by_name", _EXPIRED)
+    lab.subnet.script("get_by_name", _EXPIRED)
+
+    with pytest.raises(TimeoutError) as network_raised:
+        vpc.get_network_by_name(SDK, project_id=PROJECT, name="default-network")
+    with pytest.raises(TimeoutError) as subnet_raised:
+        vpc.get_subnet_by_name(SDK, project_id=PROJECT, name="gateway")
+
+    assert network_raised.value is _EXPIRED
+    assert subnet_raised.value is _EXPIRED
+
+
+@pytest.mark.parametrize("kind", sorted(_KINDS))
+def test_every_typed_getter_lets_an_expired_deadline_propagate(lab: Lab, kind: str) -> None:
+    getattr(lab, _KINDS[kind][0]).script("get", _EXPIRED)
+
+    with pytest.raises(TimeoutError) as raised:
+        vpc.get_vpc_object(SDK, kind, "wanted-1")
+
+    assert raised.value is _EXPIRED
+
+
+def test_a_runner_that_raises_timeout_before_the_call_propagates_unwrapped(lab: Lab) -> None:
+    def expired_runner(call: Callable[[Mapping[str, Any]], Any]) -> Any:
+        raise _EXPIRED
+
+    policy = ReadPolicy(runner=expired_runner)
+
+    with pytest.raises(TimeoutError) as by_id:
+        vpc.get_network(SDK, network_id="network-1", policy=policy)
+    with pytest.raises(TimeoutError) as by_name:
+        vpc.get_network_by_name(SDK, project_id=PROJECT, name="default-network", policy=policy)
+
+    assert by_id.value is _EXPIRED
+    assert by_name.value is _EXPIRED
+    assert lab.calls == []
+
+
+def test_an_expired_deadline_during_gateway_resolution_propagates(lab: Lab) -> None:
+    lab.network.script("get_by_name", _EXPIRED)
+
+    with pytest.raises(TimeoutError):
+        resolve(lab)
+
+
+def test_other_failures_that_are_not_timeouts_are_still_wrapped(lab: Lab) -> None:
+    error = ConnectionError("reset")
+    lab.network.script("get", error)
+    lab.network.script("get_by_name", error)
+
+    with pytest.raises(NebiusReadUnavailable) as by_id:
+        vpc.get_network(SDK, network_id="network-1")
+    with pytest.raises(NebiusReadUnavailable) as by_name:
+        vpc.get_network_by_name(SDK, project_id=PROJECT, name="default-network")
+
+    assert by_id.value.__cause__ is error
+    assert by_name.value.__cause__ is error
+
+
+def test_a_timeout_on_a_list_page_keeps_the_paginators_wrapping(lab: Lab) -> None:
+    lab.network.script("list", _EXPIRED)
+    lab.subnet.script("list_by_network", _EXPIRED)
+
+    with pytest.raises(NebiusPaginationError, match="^Network inventory") as networks:
+        vpc.list_networks(SDK, project_id=PROJECT)
+    with pytest.raises(NebiusPaginationError, match="^Subnet inventory") as subnets:
+        vpc.list_subnets_on(SDK, network_id="net-1")
+
+    assert networks.value.__cause__ is _EXPIRED
+    assert subnets.value.__cause__ is _EXPIRED
+
+
+# --- R5: identity is metadata.id only -----------------------------------------------
+
+
+def _top_level_id(identifier: str, *, name: str = "custom", parent: str = PROJECT) -> Any:
+    """An object whose metadata has no id but whose top level ``id`` matches."""
+
+    return SimpleNamespace(
+        metadata=SimpleNamespace(id="", name=name, parent_id=parent),
+        id=identifier,
+    )
+
+
+@pytest.mark.parametrize("kind", sorted(_KINDS))
+def test_get_by_id_does_not_accept_a_top_level_id(lab: Lab, kind: str) -> None:
+    getattr(lab, _KINDS[kind][0]).script("get", _top_level_id("wanted-1"))
+
+    with pytest.raises(NebiusIdentityError) as raised:
+        vpc.get_vpc_object(SDK, kind, "wanted-1")
+
+    assert raised.value.field == "id-missing"
+
+
+def test_get_by_name_does_not_accept_a_top_level_id(lab: Lab) -> None:
+    lab.network.script("get_by_name", _top_level_id("network-1", name="wanted"))
+    lab.subnet.script("get_by_name", _top_level_id("subnet-1", name="wanted"))
+
+    with pytest.raises(NebiusIdentityError) as network_raised:
+        vpc.get_network_by_name(SDK, project_id=PROJECT, name="wanted")
+    with pytest.raises(NebiusIdentityError) as subnet_raised:
+        vpc.get_subnet_by_name(SDK, project_id=PROJECT, name="wanted")
+
+    assert network_raised.value.field == "id-missing"
+    assert subnet_raised.value.field == "id-missing"
+
+
+def test_explicit_selection_does_not_accept_a_top_level_id(lab: Lab) -> None:
+    lab.network.script("get", _top_level_id("network-explicit"))
+
+    error = failure(lab, network_id="network-explicit")
+
+    assert (error.reason, error.source) == ("missing-id", "explicit")
+
+
+def test_default_network_selection_does_not_accept_a_top_level_id(lab: Lab) -> None:
+    lab.network.script("get_by_name", _top_level_id("network-1", name="default-network"))
+
+    error = failure(lab)
+
+    assert (error.reason, error.source) == ("missing-id", "default-network")
+
+
+def test_only_network_selection_does_not_accept_a_top_level_id(lab: Lab) -> None:
+    lab.network.script("get_by_name", NOT_FOUND)
+    lab.network.script("list", page(_top_level_id("network-1")))
+
+    error = failure(lab)
+
+    assert (error.reason, error.source) == ("missing-id", "only-network")
+
+
+def test_request_error_code_is_matches_only_the_typed_status_name() -> None:
+    assert nebius_request_error_code_is(NOT_FOUND, "NOT_FOUND")
+    assert not nebius_request_error_code_is(NOT_FOUND, "UNAVAILABLE")
+    assert not nebius_request_error_code_is(NOT_FOUND, "")
+    # Untyped errors never match, whatever their attributes or text say.
+    lookalike = RuntimeError("NOT_FOUND")
+    lookalike.status = SimpleNamespace(code=SimpleNamespace(name="NOT_FOUND"))  # type: ignore[attr-defined]
+    assert not nebius_request_error_code_is(lookalike, "NOT_FOUND")
+    assert not nebius_request_error_code_is(OSError("NOT_FOUND"), "NOT_FOUND")

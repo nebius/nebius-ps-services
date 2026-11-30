@@ -6,13 +6,16 @@ name, or parent differs from what was asked for is an error, never a match.
 
 Layering: this package must not import ``nebius_vpngw.deploy``, ``agent``,
 ``cli`` or any other vpngw module except ``nebius_vpngw.nebius_pagination``.
-Callers choose how a read is issued (for example bounded VM-HA requests)
-through a ``ReadPolicy``. SDK clients and requests are imported and built
-inside each function so tests can monkeypatch the SDK classes.
+Callers choose how a read is issued (bounded VM-HA request options, or a
+runner that owns retries inside a deadline) through a ``ReadPolicy``; every
+SDK request here goes through ``ReadPolicy.issue``, one request at a time, so
+each page of a list gets fresh options. SDK clients and requests are imported
+and built inside each function so tests can monkeypatch the SDK classes.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -28,8 +31,26 @@ from .policy import WORKSTATION_READ, ReadPolicy
 DEFAULT_NETWORK_NAME = "default-network"
 
 
+def _text(owner: Any, field: str) -> str:
+    return str(getattr(owner, field, "") or "")
+
+
 def _metadata_text(resource: Any, field: str) -> str:
-    return str(getattr(getattr(resource, "metadata", None), field, "") or "")
+    return _text(getattr(resource, "metadata", None), field)
+
+
+def _resolved(value: Any) -> Any:
+    """Wait for an SDK request, so a policy runner's attempt covers the whole RPC.
+
+    List pages are fetched as ``policy.issue(lambda kwargs:
+    _resolved(service.list(..., **kwargs)))`` written inline in each
+    ``collect_nebius_pages`` call (the pagination audit requires the SDK list
+    call to sit lexically inside it): one ``issue`` per page, so every page
+    gets fresh request options.
+    """
+
+    wait = getattr(value, "wait", None)
+    return wait() if callable(wait) else value
 
 
 def get_by_id(
@@ -43,14 +64,19 @@ def get_by_id(
     """Read one object by id; it must come back with that same id.
 
     Every failure, ``NOT_FOUND`` included, raises ``NebiusReadUnavailable``:
-    a caller that holds an id cannot treat its absence as an answer.
+    a caller that holds an id cannot treat its absence as an answer. The one
+    exception is ``TimeoutError``, which propagates unwrapped: it means the
+    caller's own deadline (a ``ReadPolicy`` budget) expired, not that the read
+    failed. The id is ``metadata.id`` only, never a top-level ``id``.
     """
 
     try:
-        resource = service.get(request, **policy.request_kwargs()).wait()
+        resource = policy.issue(lambda kwargs: service.get(request, **kwargs).wait())
+    except TimeoutError:
+        raise
     except Exception as error:
-        raise NebiusReadUnavailable(kind) from error
-    returned_id = nebius_resource_id(resource)
+        raise NebiusReadUnavailable(kind, cause=error) from error
+    returned_id = _metadata_text(resource, "id")
     if not returned_id:
         raise NebiusIdentityError(kind, "id-missing")
     if returned_id != expected_id:
@@ -71,16 +97,20 @@ def get_by_name_or_none(
 
     A found object must have a non-empty id, the requested name, and the
     requested project as its parent; ``NebiusIdentityError.field`` says which
-    check failed (checked in that order: id, name, parent).
+    check failed (checked in that order: id, name, parent). The id is
+    ``metadata.id`` only. ``TimeoutError`` (an expired caller deadline)
+    propagates unwrapped, as in ``get_by_id``.
     """
 
     try:
-        resource = service.get_by_name(request, **policy.request_kwargs()).wait()
+        resource = policy.issue(lambda kwargs: service.get_by_name(request, **kwargs).wait())
+    except TimeoutError:
+        raise
     except Exception as error:
         if nebius_request_error_code_is(error, "NOT_FOUND"):
             return None
-        raise NebiusReadUnavailable(kind) from error
-    if not nebius_resource_id(resource):
+        raise NebiusReadUnavailable(kind, cause=error) from error
+    if not _metadata_text(resource, "id"):
         raise NebiusIdentityError(kind, "id-missing")
     if _metadata_text(resource, "name") != name:
         raise NebiusIdentityError(kind, "name")
@@ -100,20 +130,25 @@ def list_in_project(
     """Read every page of one project's collection, or fail without a partial result.
 
     ``context`` is a fixed safe label (for example ``"Network"``); pagination
-    problems surface as ``NebiusPaginationError``. The policy's request
-    options are read again for every page, so a per-request deadline shrinks
-    as the pages go by.
+    problems surface as ``NebiusPaginationError``. Every page is its own
+    ``policy.issue``, so request options are read again for every page and a
+    per-request deadline shrinks as the pages go by.
     """
 
-    items = collect_nebius_pages(
-        lambda token: service.list(
-            request_type(parent_id=project_id, page_size=1000, page_token=token),
-            **policy.request_kwargs(),
-        ),
-        context=context,
-        item_identity=nebius_resource_id,
+    return tuple(
+        collect_nebius_pages(
+            lambda token: policy.issue(
+                lambda kwargs: _resolved(
+                    service.list(
+                        request_type(parent_id=project_id, page_size=1000, page_token=token),
+                        **kwargs,
+                    )
+                )
+            ),
+            context=context,
+            item_identity=nebius_resource_id,
+        )
     )
-    return tuple(items)
 
 
 def get_network(
@@ -133,6 +168,94 @@ def get_network(
         expected_id=network_id,
         policy=policy,
     )
+
+
+def get_pool(sdk: Any, *, pool_id: str, policy: ReadPolicy = WORKSTATION_READ) -> Any:
+    """Read one pool by id and prove the returned id matches."""
+
+    from nebius.api.nebius.vpc.v1 import GetPoolRequest, PoolServiceClient
+
+    return get_by_id(
+        PoolServiceClient(sdk),
+        GetPoolRequest(id=pool_id),
+        kind="Pool",
+        expected_id=pool_id,
+        policy=policy,
+    )
+
+
+def get_subnet(sdk: Any, *, subnet_id: str, policy: ReadPolicy = WORKSTATION_READ) -> Any:
+    """Read one subnet by id and prove the returned id matches."""
+
+    from nebius.api.nebius.vpc.v1 import GetSubnetRequest, SubnetServiceClient
+
+    return get_by_id(
+        SubnetServiceClient(sdk),
+        GetSubnetRequest(id=subnet_id),
+        kind="Subnet",
+        expected_id=subnet_id,
+        policy=policy,
+    )
+
+
+def get_route_table(sdk: Any, *, route_table_id: str, policy: ReadPolicy = WORKSTATION_READ) -> Any:
+    """Read one route table by id and prove the returned id matches."""
+
+    from nebius.api.nebius.vpc.v1 import GetRouteTableRequest, RouteTableServiceClient
+
+    return get_by_id(
+        RouteTableServiceClient(sdk),
+        GetRouteTableRequest(id=route_table_id),
+        kind="Route table",
+        expected_id=route_table_id,
+        policy=policy,
+    )
+
+
+def get_route(sdk: Any, *, route_id: str, policy: ReadPolicy = WORKSTATION_READ) -> Any:
+    """Read one route by id and prove the returned id matches."""
+
+    from nebius.api.nebius.vpc.v1 import GetRouteRequest, RouteServiceClient
+
+    return get_by_id(
+        RouteServiceClient(sdk),
+        GetRouteRequest(id=route_id),
+        kind="Route",
+        expected_id=route_id,
+        policy=policy,
+    )
+
+
+_VPC_OBJECT_READS: dict[str, Callable[..., Any]] = {
+    "network": lambda sdk, identifier, policy: get_network(
+        sdk, network_id=identifier, policy=policy
+    ),
+    "pool": lambda sdk, identifier, policy: get_pool(sdk, pool_id=identifier, policy=policy),
+    "subnet": lambda sdk, identifier, policy: get_subnet(sdk, subnet_id=identifier, policy=policy),
+    "table": lambda sdk, identifier, policy: get_route_table(
+        sdk, route_table_id=identifier, policy=policy
+    ),
+    "route": lambda sdk, identifier, policy: get_route(sdk, route_id=identifier, policy=policy),
+}
+
+VPC_OBJECT_KINDS = frozenset(_VPC_OBJECT_READS)
+
+
+def get_vpc_object(
+    sdk: Any, kind: str, identifier: str, *, policy: ReadPolicy = WORKSTATION_READ
+) -> Any:
+    """Read one VPC object by its provisioning kind name and id, exactly.
+
+    ``kind`` is one of ``VPC_OBJECT_KINDS`` (``"network"``, ``"pool"``,
+    ``"subnet"``, ``"table"``, ``"route"``); any other kind is a
+    ``ValueError`` before any read. Same contract as ``get_network``.
+    """
+
+    try:
+        reader = _VPC_OBJECT_READS[kind]
+    except KeyError:
+        raise ValueError("Unknown VPC object kind") from None
+    return reader(sdk, identifier, policy)
 
 
 def get_network_by_name(
@@ -201,6 +324,209 @@ def get_subnet_by_name(
     )
 
 
+def list_subnets_on(
+    sdk: Any,
+    *,
+    network_id: str,
+    policy: ReadPolicy = WORKSTATION_READ,
+    list_context: str = "Subnet",
+) -> tuple[Any, ...]:
+    """Read every subnet on one network, from any project, in listed order.
+
+    All pages or nothing: a pagination problem is a ``NebiusPaginationError``
+    whose message is ``"<list_context> inventory is unavailable"``. A listed
+    subnet whose ``spec.network_id`` is not ``network_id`` is a
+    ``NebiusIdentityError("Subnet", "network")``. Every page is its own
+    ``policy.issue`` with fresh request options.
+    """
+
+    from nebius.api.nebius.vpc.v1 import ListSubnetsByNetworkRequest, SubnetServiceClient
+
+    service = SubnetServiceClient(sdk)
+    subnets = tuple(
+        collect_nebius_pages(
+            lambda token: policy.issue(
+                lambda kwargs: _resolved(
+                    service.list_by_network(
+                        ListSubnetsByNetworkRequest(
+                            network_id=network_id, page_size=1000, page_token=token
+                        ),
+                        **kwargs,
+                    )
+                )
+            ),
+            context=list_context,
+            item_identity=nebius_resource_id,
+        )
+    )
+    for subnet in subnets:
+        if _subnet_network_id(subnet) != network_id:
+            raise NebiusIdentityError("Subnet", "network")
+    return subnets
+
+
+def list_routes_in(
+    sdk: Any,
+    *,
+    route_table_id: str,
+    policy: ReadPolicy = WORKSTATION_READ,
+    list_context: str = "Route",
+) -> tuple[Any, ...]:
+    """Read every route of one route table, in listed order.
+
+    All pages or nothing, as ``list_subnets_on``. A listed route whose
+    ``metadata.parent_id`` is not ``route_table_id`` is a
+    ``NebiusIdentityError("Route", "parent")``. Only this table is read.
+    """
+
+    from nebius.api.nebius.vpc.v1 import ListRoutesRequest, RouteServiceClient
+
+    service = RouteServiceClient(sdk)
+    routes = tuple(
+        collect_nebius_pages(
+            lambda token: policy.issue(
+                lambda kwargs: _resolved(
+                    service.list(
+                        ListRoutesRequest(
+                            parent_id=route_table_id, page_size=1000, page_token=token
+                        ),
+                        **kwargs,
+                    )
+                )
+            ),
+            context=list_context,
+            item_identity=nebius_resource_id,
+        )
+    )
+    for route in routes:
+        if _metadata_text(route, "parent_id") != route_table_id:
+            raise NebiusIdentityError("Route", "parent")
+    return routes
+
+
+def _subnet_network_id(subnet: Any) -> str:
+    return str(getattr(getattr(subnet, "spec", None), "network_id", "") or "")
+
+
+@dataclass(frozen=True)
+class Scope:
+    """Which projects vpngw may act in.
+
+    Stage 2: the gateway project only; ``includes_subnet`` is the same test as
+    ``owns`` until cross-project subnets are admitted (stage 4b widens it).
+    An empty ``project_id`` owns nothing.
+    """
+
+    project_id: str
+
+    def owns(self, resource: Any) -> bool:
+        """True when ``resource.metadata.parent_id`` is this scope's project."""
+
+        return bool(self.project_id) and _metadata_text(resource, "parent_id") == self.project_id
+
+    def includes_subnet(self, subnet: Any) -> bool:
+        """True when vpngw may treat ``subnet`` as its own (stage 2: ``owns``)."""
+
+        return self.owns(subnet)
+
+
+@dataclass(frozen=True)
+class VpcObservation:
+    """One fresh, frozen read of a VPC's subnets for one command or one agent tick.
+
+    Built per call by ``observe_vpc_subnets`` and never cached or reused
+    across commands or ticks (REQ-009): a later decision reads again.
+    ``subnets`` is every subnet on the VPC, from any project, as listed;
+    callers narrow it with ``subnets_in(scope)``.
+    """
+
+    network_id: str
+    subnets: tuple[Any, ...]
+
+    def subnets_in(self, scope: Scope) -> tuple[Any, ...]:
+        """The subnets ``scope`` includes, in listed order."""
+
+        return tuple(subnet for subnet in self.subnets if scope.includes_subnet(subnet))
+
+    def effective_route_table_id(self, subnet: Any, *, default_route_table_id: str) -> str:
+        """The route table a subnet uses, or a ``NebiusIdentityError`` while that is unsettled.
+
+        Ordinary route discovery uses ``status.route_table.id`` or the VPC
+        default; this adds a fail-closed check on ``spec.route_table_id``, the
+        table the subnet has been asked to use:
+
+        - status and spec both set and different: the attachment is settling,
+          so the answer is unknown (``NebiusIdentityError("Subnet",
+          "route-table")``);
+        - status set (spec empty or equal): that table;
+        - status empty and spec set: the attachment has not landed yet, the
+          same error;
+        - both empty: ``default_route_table_id``, which must be non-empty,
+          else the same error.
+        """
+
+        status_table = _text(getattr(getattr(subnet, "status", None), "route_table", None), "id")
+        spec_table = _text(getattr(subnet, "spec", None), "route_table_id")
+        if spec_table and spec_table != status_table:
+            raise NebiusIdentityError("Subnet", "route-table")
+        if status_table:
+            return status_table
+        if not default_route_table_id:
+            raise NebiusIdentityError("Subnet", "route-table")
+        return default_route_table_id
+
+    def route_table_consumers(
+        self, route_table_id: str, *, default_route_table_id: str
+    ) -> frozenset[str]:
+        """Ids of every subnet on the VPC, any project, whose effective table is this one.
+
+        Not narrowed by any scope: a table is shared if any subnet uses it.
+        Every subnet on the VPC is evaluated, so one subnet whose route table
+        is unsettled (``effective_route_table_id`` raises) makes the whole
+        answer fail closed, even when that subnet is in another project or
+        would not have used this table. A consuming subnet without an id is a
+        ``NebiusIdentityError("Subnet", "id-missing")``, never silently left
+        out. An empty ``route_table_id`` is a ``ValueError``. (Stage 3 will
+        require the consumers to equal the table's ``status.assignment.subnets``.)
+        """
+
+        if not route_table_id:
+            raise ValueError("route_table_id is required")
+        consumers: set[str] = set()
+        for subnet in self.subnets:
+            effective = self.effective_route_table_id(
+                subnet, default_route_table_id=default_route_table_id
+            )
+            if effective != route_table_id:
+                continue
+            subnet_id = nebius_resource_id(subnet)
+            if not subnet_id:
+                raise NebiusIdentityError("Subnet", "id-missing")
+            consumers.add(subnet_id)
+        return frozenset(consumers)
+
+
+def observe_vpc_subnets(
+    sdk: Any,
+    *,
+    network_id: str,
+    policy: ReadPolicy = WORKSTATION_READ,
+    list_context: str = "Subnet",
+) -> VpcObservation:
+    """Read a fresh ``VpcObservation`` of one VPC: every subnet on it, any project.
+
+    One ``list_subnets_on`` read and nothing else (no route table or route
+    reads); its errors propagate unchanged.
+    """
+
+    return VpcObservation(
+        network_id=network_id,
+        subnets=list_subnets_on(
+            sdk, network_id=network_id, policy=policy, list_context=list_context
+        ),
+    )
+
+
 @dataclass(frozen=True)
 class NetworkSelection:
     """The one network a gateway uses, as read and checked."""
@@ -222,7 +548,7 @@ def _selection(
     project_id: str,
     source: Literal["explicit", "default-network", "only-network"],
 ) -> NetworkSelection:
-    network_id = nebius_resource_id(network) or ""
+    network_id = _metadata_text(network, "id")
     if not network_id:
         raise NetworkResolutionError("missing-id", source=source)
     if _metadata_text(network, "parent_id") != project_id:

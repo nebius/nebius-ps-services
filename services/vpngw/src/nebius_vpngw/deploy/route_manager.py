@@ -17,10 +17,15 @@ if t.TYPE_CHECKING:
     from nebius.api.nebius.vpc.v1 import Route, Subnet
 
 from ..config_loader import ResolvedDeploymentPlan, connection_static_remote_prefixes
-from ..nebius.errors import NetworkResolutionError
+from ..nebius.errors import NebiusIdentityError, NetworkResolutionError
 from ..nebius.policy import WORKSTATION_READ
-from ..nebius.vpc import resolve_gateway_network
-from ..nebius_pagination import collect_nebius_pages, nebius_resource_id
+from ..nebius.vpc import (
+    Scope,
+    list_routes_in,
+    observe_vpc_subnets,
+    resolve_gateway_network,
+)
+from ..nebius_pagination import NebiusPaginationError, collect_nebius_pages, nebius_resource_id
 from ..schema import VMHAMigrationRouteBinding, VMHARouteTarget
 from .ssh_client_auth import SSHClientAuth, operator_identity, resolve_ssh_client_auth
 from .ssh_policy import SSHTrustPolicy, build_openssh_base_command
@@ -4070,10 +4075,6 @@ class RouteManager:
         from nebius.api.nebius.vpc.v1 import (  # type: ignore[attr-defined]
             AllocationServiceClient,
             ListAllocationsRequest,
-            ListRoutesRequest,
-            ListSubnetsRequest,
-            RouteServiceClient,
-            SubnetServiceClient,
         )
         from rich.console import Console
         from rich.table import Table
@@ -4089,8 +4090,6 @@ class RouteManager:
         console = Console()
         try:
             allocation_client = AllocationServiceClient(sdk)
-            subnet_client = SubnetServiceClient(sdk)
-            route_client = RouteServiceClient(sdk)
 
             alloc_to_ip = self._list_allocations_with_sdk(
                 allocation_client,
@@ -4105,11 +4104,17 @@ class RouteManager:
                 )
                 return
 
-            subnets = self._list_sdk_items(
-                subnet_client,
-                ListSubnetsRequest,
-                parent_id=self.project_id or "",
-            )
+            try:
+                subnets = observe_vpc_subnets(
+                    sdk,
+                    network_id=target_network_id,
+                    policy=WORKSTATION_READ,
+                    list_context="VPC route resource",
+                ).subnets_in(Scope(self.project_id or ""))
+            except NebiusIdentityError as error:
+                raise NebiusPaginationError(
+                    "VPC route resource inventory is unavailable"
+                ) from error
             selected_subnets, subnet_selection_diagnostics = self._select_local_prefix_subnets(
                 subnets,
                 gateway_prefixes,
@@ -4130,15 +4135,21 @@ class RouteManager:
                 route_table = self._subnet_route_table(subnet)
                 route_table_id = str(getattr(route_table, "id", "") or "")
                 route_table_default = bool(getattr(route_table, "default", False))
-                routes = (
-                    self._list_sdk_items(
-                        route_client,
-                        ListRoutesRequest,
-                        parent_id=route_table_id,
+                try:
+                    routes = (
+                        list_routes_in(
+                            sdk,
+                            route_table_id=route_table_id,
+                            policy=WORKSTATION_READ,
+                            list_context="VPC route resource",
+                        )
+                        if route_table_id
+                        else ()
                     )
-                    if route_table_id
-                    else ()
-                )
+                except NebiusIdentityError as error:
+                    raise NebiusPaginationError(
+                        "VPC route resource inventory is unavailable"
+                    ) from error
                 route_inventories.append(
                     (
                         subnet,
