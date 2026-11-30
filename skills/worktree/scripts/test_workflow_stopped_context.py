@@ -155,7 +155,7 @@ class StoppedContextTests(unittest.TestCase):
         wave_path = engine.wave_path(f.run_dir, "FEAT-001", "WAVE-001")
         wave = read(wave_path)
         write(wave_path, {**wave, "active_task_ids": ["TASK-001", "TASK-002"]})
-        with self.assertRaisesRegex(WorkflowError, "exclusive task"):
+        with self.assertRaisesRegex(WorkflowError, "wave membership is invalid"):
             self.context(fx)
         write(wave_path, wave)
         pointer = f.run_dir / "objective-impact/execution/FEAT-001.json"

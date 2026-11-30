@@ -197,11 +197,11 @@ class IntegratedPlanRevisionTests(unittest.TestCase):
         combined = validation.produce(self.run_dir, "FEAT-001", "WAVE-002", session="deterministic-coordinator")
         self.assertEqual(combined["outcome"], "passed")
         with self.assertRaisesRegex(Exception, "repair authority is invalid"):
-            engine.complete_wave(self.run_dir, "FEAT-001", "WAVE-002", combined["receipt_path"])
+            engine.complete_wave(self.run_dir, "FEAT-001", "WAVE-002", combined["receipt_path"], session="deterministic-coordinator")
         resumed = repair_control.complete_remediation(self.run_dir, "FEAT-001", attempt["dispatch_id"],
             "succeeded", "evidence/fresh-review-and-task-verification.json")
         self.assertEqual(resumed["resumed_dispatch_id"], self.attempt["dispatch_id"])
-        engine.complete_wave(self.run_dir, "FEAT-001", "WAVE-002", combined["receipt_path"])
+        engine.complete_wave(self.run_dir, "FEAT-001", "WAVE-002", combined["receipt_path"], session="deterministic-coordinator")
         self.assertEqual(self.failed_path.read_bytes(), self.failed_bytes)
         old = read(engine.wave_path(self.run_dir, "FEAT-001", "WAVE-001"))
         self.assertEqual(old["status"], "failed")

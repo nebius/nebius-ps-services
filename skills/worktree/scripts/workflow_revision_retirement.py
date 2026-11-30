@@ -1147,12 +1147,14 @@ def isolation_checkout(run_dir, execution, wave_id, task_id, sealed_sha256):
         _identity(repo, worktree, branch, binding["head"])
         if snapshot.exists():
             saved, snapshot_sha256 = _verify_archive(snapshot, binding, repo)
-            if _snapshot(worktree) != saved["candidate"]:
-                _fail("candidate drifted before isolated retirement")
+            # Authenticate the archive against its published receipt before
+            # trusting its contents for the live-worktree drift comparison.
             receipt = {"schema": "workflow/revision-candidate-archived-v1", "binding": binding,
                        "snapshot_sha256": snapshot_sha256}
             if ready.exists() and read(ready) != receipt:
                 _fail("immutable candidate archive receipt changed")
+            if _snapshot(worktree) != saved["candidate"]:
+                _fail("candidate drifted before isolated retirement")
         return False
     # A missing path alone never proves removal. It must follow exact verified
     # archive publication, including a cut before branch/resource release.

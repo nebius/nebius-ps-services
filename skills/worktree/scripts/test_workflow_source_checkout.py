@@ -39,7 +39,7 @@ class SourceCheckoutTests(unittest.TestCase):
                 {"project_root": str(fixture.project)}, {}, snapshot)), \
                 mock.patch("workflow_impact.spec_checkout", return_value=integration) as resolve:
             observed = program.verify_inputs(run, fixture.project)
-        resolve.assert_called_once_with(run, fixture.project)
+        resolve.assert_called_once_with(run, fixture.project, execution_id=None)
         self.assertEqual(observed["definition"], definition)
         self.assertEqual(observed["bundle"]["sha256"], inputs["manifest_sha256"])
         self.assertFalse((fixture.project / relative).exists())

@@ -10,6 +10,7 @@ import unittest
 import threading
 import venv
 from concurrent.futures import ThreadPoolExecutor
+import contextlib
 from contextlib import contextmanager
 from unittest import mock
 from datetime import datetime, timedelta, timezone
@@ -17,10 +18,40 @@ from datetime import datetime, timedelta, timezone
 import workflow_execution as engine
 import workflow_capacity as capacity
 import workflow_validation as validation
+import workflow_validation_isolation as validation_isolation
 import workflow_process
 import test_workflow_execution as fixture_module
 from test_workflow_execution import finish_task, write_private, git  # noqa: E402
 from test_workflow_fixture import seed_validation  # noqa: E402
+
+
+def _final_producer_mocks(root, identity, plan):
+    """Faithful seams for _produce's final-stage helpers over a synthetic root.
+
+    The writer's _produce routes the final producer through
+    workflow_validation_isolation (producer_target/reserve/validation_subject/
+    release); these unit tests exercise the contention loop, not coordinator IO.
+    """
+    reservation = {"schema": "workflow/validation-operation-v2", "target": identity,
+                   "plan_sha256": validation.digest(plan), "coordinator_session_sha256": "d" * 64}
+
+    def reserve(run, ident, cwd, reserved_plan, *, coordinator_sha):
+        operation = Path(run) / "execution/FEAT-001/validation/operations" / (validation.digest(ident) + ".json")
+        operation.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        write_private(operation, reservation)
+        return reservation
+
+    def subject(run, execution, wave, task, *, target, cwd, plan):
+        return {"kind": "final", "execution_id": execution, "cwd": str(cwd), "branch": "integration",
+                "target": target, "checks_sha256": "e" * 64, "plan_sha256": validation.digest(plan),
+                "commands": []}
+
+    return (mock.patch.object(validation_isolation, "producer_target", return_value=(identity, root)),
+            mock.patch.object(validation_isolation, "reserve", side_effect=reserve),
+            mock.patch.object(validation_isolation, "validation_subject", side_effect=subject),
+            mock.patch.object(validation_isolation, "effect_binding", return_value=None),
+            mock.patch.object(validation_isolation, "verify_operation", return_value=None),
+            mock.patch.object(validation_isolation, "release", return_value=None))
 
 
 class ValidationInvocationTests(unittest.TestCase):
@@ -57,13 +88,16 @@ class ValidationInvocationTests(unittest.TestCase):
                         raise error
                     return outcome
 
-                with mock.patch.object(engine, "_execution_transition_lock", transition), \
-                        mock.patch.object(validation, "load_plan", return_value=plan), \
-                        mock.patch.object(validation, "load_frozen_plan", return_value=plan), \
-                        mock.patch.object(validation, "target", return_value=(identity, root)), \
-                        mock.patch.object(validation, "_run_check", side_effect=run_check), \
-                        mock.patch.object(workflow_objectives, "authorize_coordinator", return_value=(
-                            {"coordinator_session_sha256": "d" * 64}, {})):
+                with contextlib.ExitStack() as _stack:
+                    _stack.enter_context(mock.patch.object(engine, "_execution_transition_lock", transition))
+                    _stack.enter_context(mock.patch.object(validation, "load_plan", return_value=plan))
+                    _stack.enter_context(mock.patch.object(validation, "load_frozen_plan", return_value=plan))
+                    _stack.enter_context(mock.patch.object(validation, "target", return_value=(identity, root)))
+                    for _patcher in _final_producer_mocks(root, identity, plan):
+                        _stack.enter_context(_patcher)
+                    _stack.enter_context(mock.patch.object(validation, "_run_check", side_effect=run_check))
+                    _stack.enter_context(mock.patch.object(workflow_objectives, "authorize_coordinator",
+                                         return_value=({"coordinator_session_sha256": "d" * 64}, {})))
                     if interrupted:
                         with self.assertRaisesRegex(ValueError, "original evaluator boundary failure"):
                             validation._produce(root, "FEAT-001", None, session="synthetic")
@@ -105,12 +139,15 @@ class ValidationInvocationTests(unittest.TestCase):
                         raise error_type(code, "synthetic observation failure")
                     yield
 
-                with mock.patch.object(engine, "_execution_transition_lock", transition), \
-                        mock.patch.object(validation, "load_plan", return_value=plan), \
-                        mock.patch.object(validation, "load_frozen_plan", return_value=plan), \
-                        mock.patch.object(validation, "target", return_value=(identity, root)), \
-                        mock.patch.object(workflow_objectives, "authorize_coordinator", return_value=(
-                            {"coordinator_session_sha256": "d" * 64}, {})):
+                with contextlib.ExitStack() as _stack:
+                    _stack.enter_context(mock.patch.object(engine, "_execution_transition_lock", transition))
+                    _stack.enter_context(mock.patch.object(validation, "load_plan", return_value=plan))
+                    _stack.enter_context(mock.patch.object(validation, "load_frozen_plan", return_value=plan))
+                    _stack.enter_context(mock.patch.object(validation, "target", return_value=(identity, root)))
+                    for _patcher in _final_producer_mocks(root, identity, plan):
+                        _stack.enter_context(_patcher)
+                    _stack.enter_context(mock.patch.object(workflow_objectives, "authorize_coordinator",
+                                         return_value=({"coordinator_session_sha256": "d" * 64}, {})))
                     if code == "WORKFLOW_BUSY":
                         result = validation._produce(root, "FEAT-001", "WAVE-001", session="synthetic")
                         self.assertEqual(result["outcome"], "passed")
@@ -534,8 +571,17 @@ class WaveContractTests(unittest.TestCase):
         engine.seal_tdd_base(self.run, "FEAT-001", "test: base")
         limits = capacity.policy(self.run)
         other = self.run / "execution" / "FEAT-002"
-        write_private(other / "coordinator.json", {**coordinator, "execution_id": "FEAT-002", "status": "done"})
-        write_private(other / "waves" / "WAVE-001.json", {"status": "planned", "task_ids": [f"TASK-{i:03}" for i in range(1, limits["worker_worktree_limit"])]})
+        peer_task_ids = [f"TASK-{i:03}" for i in range(1, limits["worker_worktree_limit"])]
+        write_private(other / "coordinator.json", {**coordinator, "execution_id": "FEAT-002", "status": "waves_running",
+            "wave_ids": ["WAVE-001"],
+            "task_waves": {task_id: "WAVE-001" for task_id in peer_task_ids}})
+        write_private(other / "waves" / "WAVE-001.json", {"schema": engine.WAVE_SCHEMA,
+            "execution_id": "FEAT-002", "wave_id": "WAVE-001", "status": "planned",
+            "task_ids": peer_task_ids, "ready_task_ids": peer_task_ids,
+            "active_task_ids": [], "admitted_task_ids": []})
+        for task_id in peer_task_ids:
+            write_private(engine.task_path(self.run, "FEAT-002", "WAVE-001", task_id),
+                          {"status": "planned", "assignment_digest": None})
         write_private(self.run / "resource-reservations" / "FEAT-002-WAVE-001.json", {
             "schema": "workflow/wave-reservation-v1", "execution_id": "FEAT-002", "wave_id": "WAVE-001",
             "task_ids": [f"TASK-{i:03}" for i in range(1, limits["worker_worktree_limit"])],
@@ -571,9 +617,9 @@ class WaveContractTests(unittest.TestCase):
         original = json.loads(receipt.read_text())
         write_private(receipt, {**original, "target": {**original["target"], "head": "f" * 40}})
         with self.assertRaises(engine.ExecutionError):
-            engine.complete_wave(self.run, "FEAT-001", "WAVE-001", receipt)
+            engine.complete_wave(self.run, "FEAT-001", "WAVE-001", receipt, session="deterministic-coordinator")
         write_private(receipt, original)
-        self.assertEqual(engine.complete_wave(self.run, "FEAT-001", "WAVE-001", receipt)["status"], "done")
+        self.assertEqual(engine.complete_wave(self.run, "FEAT-001", "WAVE-001", receipt, session="deterministic-coordinator")["status"], "done")
 
     def test_failed_combined_check_cannot_complete_wave(self):
         seed_validation(self.fixture.plan)
@@ -585,7 +631,7 @@ class WaveContractTests(unittest.TestCase):
         produced = validation.produce(self.run, "FEAT-001", "WAVE-001", session="deterministic-coordinator")
         self.assertEqual(produced["outcome"], "failed")
         with self.assertRaisesRegex(engine.ExecutionError, "did not pass"):
-            engine.complete_wave(self.run, "FEAT-001", "WAVE-001", Path(produced["receipt_path"]))
+            engine.complete_wave(self.run, "FEAT-001", "WAVE-001", Path(produced["receipt_path"]), session="deterministic-coordinator")
         self.assertTrue((self.run / "worktrees" / "FEAT-001" / "waves" / "WAVE-001" / "TASK-001").exists())
 
 

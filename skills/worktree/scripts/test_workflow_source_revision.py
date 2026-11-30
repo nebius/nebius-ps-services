@@ -53,7 +53,7 @@ class SourceFixture(unittest.TestCase):
                      "slices": [{"id": "SLICE-001", "phase": "P1", "depends_on": [],
                                  "feature_ids": ["FEAT-001"], "requirement_ids": ["REQ-001"],
                                  "criteria": ids, "regression_criteria": [], "change_kind": "non-runtime",
-                                 "implementation_coverage": {identity: ["core-check"] for identity in ids}}]}
+                                 "implementation_coverage": {identity: ["fixture-readme"] for identity in ids}}]}
         extra_files = self.extra_bundle_files()
         raw = json.dumps(self.manifest).encode()
         f.objective["inputs"] = {"manifest": self.manifest_name, "manifest_sha256": hashlib.sha256(raw).hexdigest(),

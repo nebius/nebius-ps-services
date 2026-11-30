@@ -40,6 +40,8 @@ def _fixture_cli():
             mock.patch("workflow_objectives.check_dispatch"),
             mock.patch.object(composition, "admission"),
             mock.patch("workflow_continuation.feature_ids", side_effect=lambda r, e: [e.replace("SLICE", "FEAT")]),
+            mock.patch.object(composition, "candidate_admission", side_effect=lambda _r, ex: {
+                **config["binding"], "execution_id": ex}),
             mock.patch.object(composition, "binding", side_effect=lambda _r, ex: {
                 **config["binding"], "execution_id": ex}),
             mock.patch.object(composition, "execution_quiescent"),

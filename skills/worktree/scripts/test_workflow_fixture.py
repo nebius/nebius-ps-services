@@ -69,6 +69,26 @@ def phase_checkpoint(run_dir, value, *, execution_id=None, session=None):
     return publish(run_dir, execution_id, state, fingerprints, expected_sha256=digest(old), session=session)
 
 
+def fake_author_native(testcase):
+    """Deterministic in-process author identity; the macOS ABI is a seam.
+
+    The product keeps its no-fallback platform contract; portable suites fake
+    the observation exactly like the author-native unit tests do.
+    """
+    import os
+    from unittest import mock
+    import workflow_author_native as native
+
+    def observe(pid):
+        return {"pid": pid, "boot_id": "00000000-0000-4000-8000-00000f1c7042",
+                "start_identity": f"fixture-proc-bsdinfo:{pid}:000001"}
+
+    for patcher in (mock.patch.object(native, "observe_owned_process", side_effect=observe),
+                    mock.patch.object(native, "self_process_identity", side_effect=lambda: observe(os.getpid()))):
+        patcher.start()
+        testcase.addCleanup(patcher.stop)
+
+
 def seed_validation(plan):
     from workflow_validation import plan_path
     from workflow_execution import parse_locked_plan

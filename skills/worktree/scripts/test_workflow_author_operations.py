@@ -204,6 +204,7 @@ class AuthorPreflightTests(unittest.TestCase):
 
 
 class AuthorCLITests(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == "darwin", "actual macOS child custody qualification")
     def test_executable_entry_admits_the_canonical_data_subject(self):
         from test_workflow_tdd_authoring import InitialTDDAuthoringTests
         fixture, checkout, _ = InitialTDDAuthoringTests.fixture(self, domain="runtime:test-a")
@@ -242,6 +243,10 @@ class AuthorCLITests(unittest.TestCase):
 
 
 class AuthorLifecycleTests(unittest.TestCase):
+    def setUp(self):
+        from test_workflow_fixture import fake_author_native
+        fake_author_native(self)
+
     def test_corrected_delivered_wave_history_uses_real_ancestry_recorder(self):
         from test_workflow_execution import GitLifecycleTests
         from workflow_objectives import _authorize_preflight_custody

@@ -73,7 +73,7 @@ class StagedLifecycleTests(unittest.TestCase):
         engine.integrate_wave(self.run, "FEAT-001", "WAVE-002")
         wave = validation.produce(self.run, "FEAT-001", "WAVE-002", session=self.session)
         self.assertEqual(wave["outcome"], "passed")
-        engine.complete_wave(self.run, "FEAT-001", "WAVE-002", Path(wave["receipt_path"]))
+        engine.complete_wave(self.run, "FEAT-001", "WAVE-002", Path(wave["receipt_path"]), session=self.session)
         final = validation.produce(self.run, "FEAT-001", None, session=self.session)
         self.assertEqual(final["outcome"], "passed")
         receipt = read(Path(final["receipt_path"]))

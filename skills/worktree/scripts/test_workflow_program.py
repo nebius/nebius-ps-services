@@ -569,16 +569,23 @@ class SourceTests(unittest.TestCase):
         }
         from workflow_program import admit_inputs
 
+        # The run home lives outside the git project, as on a real SDLC run, so
+        # the admission lock in run_dir.parent is never scanned as an untracked
+        # repository change.
+        run_home = tempfile.TemporaryDirectory()
+        self.addCleanup(run_home.cleanup)
+        run_dir = Path(run_home.name).resolve() / "private"
+
         with (
             mock.patch("workflow_program.accepted", return_value=(run, {}, snapshot)),
             mock.patch("workflow_objectives.check_dispatch"),
         ):
             (self.project / "unrelated.txt").write_text("preserve\n")
             with self.assertRaisesRegex(WorkflowError, "unrelated"):
-                admit_inputs(self.project / "private")
+                admit_inputs(run_dir)
             self.assertEqual(git("diff", "--cached", "--name-only"), "")
             (self.project / "unrelated.txt").unlink()
-            result = admit_inputs(self.project / "private")
+            result = admit_inputs(run_dir)
         self.assertEqual(git("rev-parse", "HEAD"), head)
         self.assertEqual(
             set(git("diff", "--cached", "--name-only").splitlines()),

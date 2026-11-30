@@ -15,7 +15,12 @@ class PreparationRetirementTests(unittest.TestCase):
         fixture = candidates.CandidateAdmissionTests.fixture(self)
         plan = candidates.CandidateAdmissionTests.next_plan(self, fixture, "a.txt")
         seed_readiness(fixture.run_dir, "FEAT-002", plan, session=fixture.session)
-        with self.assertRaises(engine.ExecutionError) as failed:
+        # Overlapping future claims are retained at dispatch, not refused at
+        # admission; a deterministic headroom denial produces the refused
+        # preparation this recovery suite exercises.
+        import workflow_capacity as capacity
+        with mock.patch.object(capacity, "resource_capacity", return_value=0), \
+                self.assertRaises(engine.ExecutionError) as failed:
             prepare_execution(fixture.run_dir, fixture.project, "FEAT-002", plan, 4, session=fixture.session)
         self.assertEqual(failed.exception.code, "RESOURCE_LIMIT")
         base = fixture.run_dir / "prepared-bases/FEAT-002.json"

@@ -12,7 +12,7 @@ import re
 import time
 
 from workflow_state import WorkflowError, digest, lock, read, write
-from workflow_factory import immutable, binding, candidate_admission
+from workflow_factory import admission, immutable, binding, candidate_admission
 
 SHA = re.compile(r"[0-9a-f]{64}\Z")
 

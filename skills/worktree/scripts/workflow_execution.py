@@ -128,7 +128,7 @@ def _impact(action: str, callback, *args, **kwargs):
 
 
 def _verify_execution_objective_impact(
-    run_dir: Path, execution_id: str, coordinator: dict[str, Any]
+    run_dir: Path, execution_id: str, coordinator: dict[str, Any], *, strict_head: bool = True
 ) -> dict[str, Any]:
     return _impact(
         "objective impact execution basis is stale",
@@ -137,6 +137,7 @@ def _verify_execution_objective_impact(
         execution_id,
         str(coordinator.get("plan_digest") or ""),
         Path(str(coordinator["selected_project_root"])),
+        strict_head=strict_head,
     )
 
 
@@ -1787,6 +1788,15 @@ def _replan_future_locked(
         run_dir, execution_id, plan_path, tasks,
         previous_plan=Path(coordinator["plan_path"]) if digest != coordinator.get("plan_digest") else None,
     )
+    # Dropping started work is the primary refusal; a derived validation-plan
+    # task-set mismatch must not mask it.
+    replacement_ids = {task.task_id for task in tasks}
+    for _wave_id in coordinator["wave_ids"]:
+        _wave = read_json(wave_path(run_dir, execution_id, _wave_id))
+        if _wave.get("status") == "planned":
+            break
+        if any(task_id not in replacement_ids for task_id in _wave["task_ids"]):
+            raise ExecutionError("REPLAN_REQUIRED", "replacement plan removes active history")
     from workflow_validation import validate_plan, plan_path as validation_path, review_plan_revision
     replacement_validation = validate_plan(read_json(validation_path(plan_path)), [task.task_id for task in tasks])
     from workflow_completed_test_revision import review_replan as review_completed_test_replan
@@ -4545,6 +4555,8 @@ def _split_nul(value: str) -> list[str]:
 
 def integrate_wave(run_dir: Path, execution_id: str, wave_id: str) -> dict[str, Any]:
     coordinator = _load_coordinator(run_dir, execution_id)
+    # Merge recovery adopts a journaled merge completed before the state
+    # write; wave integration below owns the exact HEAD reconciliation.
     basis = _impact(
         "objective impact execution basis is stale",
         verify_objective_impact_execution,
@@ -4552,6 +4564,7 @@ def integrate_wave(run_dir: Path, execution_id: str, wave_id: str) -> dict[str, 
         execution_id,
         str(coordinator.get("plan_digest") or ""),
         Path(str(coordinator["selected_project_root"])),
+        strict_head=False,
     )
     wave_file = wave_path(run_dir, execution_id, wave_id)
     wave = read_json(wave_file)
@@ -5194,7 +5207,9 @@ def _seal_feature_locked(
     _reject_sensitive_evidence(evidence, message)
     coordinator = _load_coordinator(run_dir, execution_id)
     _prerequisite_work("require_gates_available", run_dir, execution_id)
-    _verify_execution_objective_impact(run_dir, execution_id, coordinator)
+    # Seal recovery adopts a journaled commit completed before the state
+    # write; this function's own reconciliation below owns the HEAD binding.
+    _verify_execution_objective_impact(run_dir, execution_id, coordinator, strict_head=False)
     _require_resolved_failures(run_dir, execution_id, coordinator)
     from workflow_completed_test_revision import require_final_validation as require_completed_test_validation
     require_completed_test_validation(run_dir, execution_id, coordinator)

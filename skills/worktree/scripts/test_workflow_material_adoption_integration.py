@@ -22,6 +22,10 @@ from workflow_state import digest, read, write
 
 
 class MaterialIntegrationTests(unittest.TestCase):
+    def setUp(self):
+        from test_workflow_fixture import fake_author_native
+        fake_author_native(self)
+
     def artifact(self, name, value):
         path = self.run / "context/material-fixture" / name
         path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)

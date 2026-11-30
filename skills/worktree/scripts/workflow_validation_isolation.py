@@ -43,12 +43,17 @@ def _immutable(path, value):
         write(path, value, exclusive=True)
 
 
-def _regular_hash(path, *, limit=64 * 1024 * 1024):
+def _regular_hash(path, *, limit=64 * 1024 * 1024, tool=False):
     path = Path(path)
     require(path.is_absolute() and path == path.resolve(), "isolation evidence path is not physical")
     before = path.lstat()
+    # Shared tool binaries under CI caches are commonly root-owned and left
+    # permissive by the image (hosted runners chmod -R 777 /opt). Tool
+    # identity is bound by digest plus inode/mtime stability below, so only
+    # owner-written evidence keeps the strict owner and write-bit gate.
     require(stat.S_ISREG(before.st_mode) and before.st_nlink == 1
-            and before.st_uid == os.getuid() and not before.st_mode & 0o022
+            and (before.st_uid in (os.getuid(), 0) if tool
+                 else before.st_uid == os.getuid() and not before.st_mode & 0o022)
             and before.st_size <= limit, "unsafe isolation evidence file")
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
     try:
@@ -209,7 +214,7 @@ def _validate_review(run, value, *, subject=None):
             if field == "files":
                 require(not Path(name).is_absolute() and ".." not in Path(name).parts
                         and path.is_relative_to(cwd), "source evidence escapes checkout")
-            require(_regular_hash(path) == expected, "isolation source or executable changed")
+            require(_regular_hash(path, tool=field == "tools") == expected, "isolation source or executable changed")
     return value
 
 

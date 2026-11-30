@@ -27,7 +27,7 @@ import test_workflow_execution as fixtures
 
 def review(subject):
     cwd = Path(subject["cwd"])
-    tools = {str(Path(sys.executable).resolve()): owner._regular_hash(Path(sys.executable).resolve())}
+    tools = {str(Path(sys.executable).resolve()): owner._regular_hash(Path(sys.executable).resolve(), tool=True)}
     return {"schema": owner.SCHEMA, "subject": subject,
             "files": {"README.md": owner._regular_hash(cwd / "README.md")}, "tools": tools,
             "effects": {"reads": [str(cwd)], "writes": [], "network": "none",
@@ -381,7 +381,7 @@ class RealGitIsolationLifecycle(unittest.TestCase):
         declaration = review(subject)
         import shutil
         tool = Path(shutil.which("git")).resolve()
-        declaration["tools"][str(tool)] = owner._regular_hash(tool)
+        declaration["tools"][str(tool)] = owner._regular_hash(tool, tool=True)
         owner.admit_review(f.run_dir, "FEAT-001", declaration, session="deterministic-coordinator")
         with mock.patch.object(validation, "_publish", side_effect=OSError("synthetic receipt publication cut")):
             with self.assertRaisesRegex(OSError, "publication cut"):
@@ -444,7 +444,7 @@ class RealGitIsolationLifecycle(unittest.TestCase):
         declaration = review(subject)
         import shutil
         tool = Path(shutil.which("git")).resolve()
-        declaration["tools"][str(tool)] = owner._regular_hash(tool)
+        declaration["tools"][str(tool)] = owner._regular_hash(tool, tool=True)
         owner.admit_review(f.run_dir, "FEAT-001", declaration, session=session)
         original = peer.read_bytes()
         worker_root = Path(assignment["worktree"])
@@ -490,7 +490,7 @@ class RealGitIsolationLifecycle(unittest.TestCase):
         declaration = review(subject)
         import shutil
         tool = Path(shutil.which("git")).resolve()
-        declaration["tools"][str(tool)] = owner._regular_hash(tool)
+        declaration["tools"][str(tool)] = owner._regular_hash(tool, tool=True)
         owner.admit_review(run, execution, declaration, session=session)
         original_write = validation.write
         def cut(path, value, **kwargs):

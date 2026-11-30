@@ -847,6 +847,7 @@ class DirectExecutionTests(WorkerResultContractCases, unittest.TestCase):
             "worktree", "implement", "sdlc-start", "sdlc-prepare-execution",
             "sdlc-implement-plan", "maintain-project-specs",
             "global-context-management", "code-review", "align",
+            "merge-pr", "sdlc-classify-failure",
         ):
             shutil.copytree(
                 Path(__file__).resolve().parents[2] / name,

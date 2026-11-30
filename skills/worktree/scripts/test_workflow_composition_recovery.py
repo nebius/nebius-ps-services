@@ -60,6 +60,12 @@ class CompositionHelperRecoveryTests(unittest.TestCase):
         for patch in (
             mock.patch("workflow_support_revision._basis", side_effect=lambda r, e, c, o: copy.deepcopy(self.new[e])),
             mock.patch("workflow_validation.require_quiescent"), mock.patch("workflow_resources.require_released"),
+            mock.patch.object(composition, "admission"),
+            # Faithful to the product: historical checks rebuild from the
+            # intent's frozen basis fingerprints, never current pointers.
+            mock.patch.object(composition, "_historical_checks", side_effect=lambda _r, intent: [
+                {**self.f.checks[row["execution_id"]], "basis_sha256": row["basis_sha256"]}
+                for row in intent["checks"]]),
         ):
             patch.start()
             self.addCleanup(patch.stop)

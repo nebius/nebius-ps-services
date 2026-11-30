@@ -373,7 +373,13 @@ def _unpack(run, reference):
             and basis["task_acceptance_policy_sha256"] == acceptance_digest(record("policy"))
             and record("policy")["tasks"][a["task_id"]] == policy, "packed donor policy changed")
     require(record("produced") == {"sha256": acceptance_digest(accepted)}, "packed donor produced marker changed")
-    require(record("operation") == {"status": "verified", "target": accepted["target"], "receipt_sha256": acceptance_digest(accepted)},
+    operation = record("operation")
+    # The acceptance owner merges verification into its original operation
+    # intent; the authoritative fields are the verified subset.
+    require(type(operation) is dict
+            and all(operation.get(key) == expected for key, expected in (
+                ("status", "verified"), ("target", accepted["target"]),
+                ("receipt_sha256", acceptance_digest(accepted)))),
             "packed donor operation changed")
     require(record("acceptance_index") == {"path": str(run / value["roles"]["acceptance"]), "sha256": acceptance_digest(accepted)},
             "packed donor acceptance index changed")
