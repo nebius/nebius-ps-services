@@ -17,6 +17,7 @@ Nebius Security Groups attached to the gateway VMs. See [SSH access](#ssh-access
 - [Architecture](#architecture)
 - [Configuration](#configuration)
   - [Enforced Routing](#enforced-routing)
+    - [Configure enforced routing in an existing YAML](#configure-enforced-routing-in-an-existing-yaml)
 - [Commands](#commands)
 - [Routing Modes](#routing-modes)
 - [BGP Configuration](#bgp-configuration)
@@ -99,8 +100,14 @@ timers and services must stop before removal, including units whose files were
 already deleted.
 
 `status` displays installed release alignment separately from runtime health.
-Metadata alignment does not prove installed file hashes or running-process
-identity. SSH 22 is operator-to-gateway access; gateway peers use mTLS on 9443.
+Metadata alignment does not prove installed file hashes, but running-process
+identity is now checked: an active product service that started before the
+installed release, or a running VM-HA agent reporting a different release than
+the installed metadata, flags the member as `(restart pending)` in the
+alignment column. Every automatic failover decision is also persisted to the
+member's durable `failover-trigger.json` (collected by support bundles) naming
+the exact trigger beside the `[VM-HA-DECISION]` journal record.
+SSH 22 is operator-to-gateway access; gateway peers use mTLS on 9443.
 Peer SSH is not required. Peer-channel observations use fresh heartbeat evidence;
 a local listener alone does not establish reachability or authentication.
 
@@ -208,7 +215,56 @@ state through the same apply transaction. Both gateways use the exact CLI releas
 a stopped standby is restored through the serving owner's rearm service before
 its package upgrade. No separate state-migration command is needed. An unchanged apply reconciles supported drift or
 succeeds without unnecessary package installation or service restart. A release
-change alone does not require `--repair`. Interrupted updates keep their original
+change alone does not require `--repair`. When the only change on a healthy
+retained VM-HA pair is a supported release upgrade, plain `apply` performs a
+rolling release transition: it upgrades and verifies the standby in place while
+the owner keeps forwarding, performs one planned coordinated failover (the only
+traffic interruption), waits for automatic restoration of the former owner and
+upgrades it in place, and leaves ownership on the newly upgraded member with no
+automatic fail-back (`failback vm` remains the operator's tool). The plan
+impact names each retained member's recorded installed release (from the
+durable per-member release record, written after each member's installation
+verifies) and states the rolling legs before approval. A change that is not
+release-only — or a pair that fails a rolling precondition (heartbeat wire
+compatibility, healthy cross-pinned managed mTLS, enabled two-member standby
+auto-healing, healthy owner/standby baseline) — keeps the coordinated
+stopped-pair upgrade, which interrupts VPN traffic on both members until
+activation completes, and the plan states why. If the freshly upgraded standby
+renders divergent generation digests, the transaction completes through the
+disclosed coordinated tail. Interrupted rolling transitions resume with their
+original artifact through the same `apply`.
+
+Each rolling leg fences its target behind a protocol: an unlocked pre-lock
+probe proves the target is still passive under the expected owner, and a
+post-lock verify releases the just-installed lock and refuses with the typed
+`rolling-target-promoted` cause if an automatic failover promoted the target in
+between, so forwarding resumes immediately and rerunning the same `apply`
+continues cleanly. When the promotion happened before any leg effect, the
+transition refreshes the planned roles in place (auditable as
+`rolling-roles-refreshed-<n>`) and restarts the legs. Coordinated stopped-pair
+effects and rolling transitions exclude each other at write time: a recovery
+that must leave an interrupted rolling transaction (member loss, approved
+recreate, planned replacement) first retires the marker through an
+evidence-backed supersession (auditable as `rolling-upgrade-superseded-<n>`);
+anything else refuses with `rolling-transition-pinned` and resumes the rolling
+transition instead. A configuration change on a marker-less pair falls back to
+the coordinated path immediately, before any baseline wait.
+
+When a new workload subnet appears under `gateway.local_prefixes` (or a covered
+subnet is removed and its route table holds no managed routes), plain `apply`
+now plans an explicit `adopt-managed-route-scope` effect naming the change and,
+behind interactive approval, adopts it into the managed route targets so the
+owner reconciles routes in the adopted tables. The adoption is never
+auto-admitted; resume and corrective paths keep refusing unapproved drift with
+the `managed-route-scope-changed` cause.
+
+Removing a covered subnet is disruptive until the retirement apply completes:
+the member controllers fail closed when a route table bound to their installed
+runtime vanishes, so delete the managed route and the subnet's route table and
+run `apply` (approving the planned retirement) immediately after deleting the
+subnet. If a member fences itself during that window, `apply --repair` rebinds
+the pair from the current cloud state and restores service.
+Interrupted updates keep their original
 artifact and operation records; apply settles the prior owners before admitting a
 new package update. Changes to resources, credentials, trust or interruption scope
 still require review. Uncertain writers and cloud operations remain explicit
@@ -335,8 +391,17 @@ nebius-vpngw apply --local-config-file my-vpn.config.yaml --repair
 ```
 
 After prerequisite checks pass, repair recommends normal apply for routine
-convergence, lists the exact VM/disk targets, and explains the rebuild, retained
-resources and absence of an overall outage limit. It asks
+convergence, lists the exact VM/disk targets, and explains the clean-slate
+uninstall-and-reinstall, retained resources and absence of an overall outage
+limit. Repair is the last resort and runs at any version, even when installed
+releases already match: it purges exactly the product-exclusive strongSwan and
+FRR packages behind an `apt-get purge` simulation that aborts on any removal
+outside that set (shared infrastructure such as nftables and the Python
+packaging tools is reinstalled, never removed), replaces the product Python
+distribution, and reinstalls configuration, certificates and operational state
+from scratch. Repair archives and payloads are retained for the current and one
+previous operation only, and each member's verified release is recorded in the
+lifecycle. It asks
 `Continue with software repair? [y/N]:`; answering Yes starts repair in the same
 invocation. No or Enter cancels, and EOF or interruption never authorizes repair.
 Regional pair repair groups the targets by region and asks once:
@@ -3426,27 +3491,132 @@ connections:
 Use `enforced_routing` on a connection to send selected workload traffic through
 that connection. Internet forwarding through a customer firewall is commonly
 called **forced tunneling** or **full tunneling**. Multiple private or public
-destination CIDRs are supported as well:
+destination CIDRs are supported as well.
+
+#### Configure enforced routing in an existing YAML
+
+The following procedure routes Internet traffic from selected workload subnets
+through an existing VPN connection to an on-premises firewall. The subnet CIDRs,
+connection name and file name below are examples; use your own existing values.
+
+**1. Prepare the peer and management access.**
+
+For a BGP connection, configure the on-premises firewall to advertise the exact
+default route, `0.0.0.0/0`, to VPNGW. A BGP session can be established without
+this advertisement, but enforced Internet routing requires the route to be
+learned and accepted. Scope the advertisement to the intended VPN peers; where
+supported, make it conditional on the firewall's upstream Internet reachability.
+The firewall must provide Internet forwarding, NAT where needed, and return
+routes to the selected workload subnets through the VPN. With HA, those return
+routes must follow the active peer.
+
+Run the CLI from a management host with SSH access to the gateway's public IP
+over the Internet, without relying on the VPN tunnel or the workload routing
+being changed. For HA, ensure access to both gateway public IPs. Keep the existing
+SSH keys and Security Group access rules. Enforcement preserves the gateway's
+physical Internet path and does not select gateway-originated SSH replies;
+`apply` can still interrupt VPN traffic during activation.
+
+**2. Add the block to the existing connection.**
+
+In your YAML, find the intended item under `connections`. Add `enforced_routing`
+at the same indentation as `routing_mode`, `bgp` and `tunnels`, not inside any of
+them. Keep the existing connection name, peer settings and tunnels. This is a
+merge example, not a complete replacement configuration:
 
 ```yaml
 connections:
-  - name: customer-firewall
-    # Existing routing, peer and tunnel configuration goes here.
+  - name: on-prem-firewall  # Keep your existing connection name.
+    # Keep the existing routing_mode, bgp, tunnels and other settings here.
     enforced_routing:
       source_subnets:
         - "10.100.0.0/24"
         - "10.101.0.0/24"
       destinations:
         - "0.0.0.0/0"
-        - "192.0.2.0/24"
 ```
 
 Each source applies to every listed destination. Sources must identify whole,
 explicit Nebius workload subnets covered by `gateway.local_prefixes`. They cannot
 select the gateway subnet or a subnet that inherits the network's address pools.
+Use each actual workload subnet CIDR, not a partial range or an aggregate spanning
+multiple subnets. Selecting a source does not select every subnet in
+`gateway.local_prefixes`. To enforce only specific destinations, replace the
+default with the required IPv4 CIDRs; multiple destinations are supported.
+
+The block accepts an optional `enabled` flag that defaults to `true`. Set
+`enabled: false` to turn enforcement off without deleting the block: the next
+normal `apply` retires the installed enforcement exactly as if the block were
+removed, restoring the recorded unchanged predecessor routes, while the YAML
+keeps your source and destination declaration for later. Setting it back to
+`true` (or removing the flag) re-applies enforcement through a fresh normal
+`apply` with the usual approval. A disabled block is still fully validated, but
+it releases its destination ownership and does not require the BGP allowlist
+entry below.
+
+**3. For BGP, permit the default in the effective inbound allowlist.**
+
+Keep all currently required prefixes and add `"0.0.0.0/0"` to the allowlist used
+by this connection. A nonempty connection-level `remote_prefixes` list takes
+precedence over `bgp.remote_prefixes`; update that list if present. Otherwise,
+update the existing `bgp.remote_prefixes` list. For example, this fragment belongs
+inside the same connection when its allowlist is under `bgp`:
+
+```yaml
+bgp:
+  # Keep the existing enabled, remote_asn and other BGP settings.
+  remote_prefixes:
+    - "192.0.2.0/24"  # Example only: retain your existing permitted prefixes.
+    - "0.0.0.0/0"     # Permit the exact default-route advertisement.
+```
+
+This entry permits the exact BGP default route; it does not permit every
+more-specific advertised prefix. If neither list is nonempty, there is no
+`remote_prefixes` inbound filter to extend. Adding an allowlist then restricts
+imports, so include every route you still need. `enforced_routing` neither
+widens an allowlist nor creates a missing BGP advertisement.
+
+For an existing **static** connection, keep `routing_mode: static` and
+`bgp.enabled: false`. The enforced destination list supplies the static route
+intent; no BGP default advertisement or duplicate `remote_prefixes` entry is
+required. The remote firewall still needs Internet forwarding, NAT where needed,
+and return routes. Do not add manual gateway routes to supplement a BGP policy.
+
+**4. Validate, preview, apply and verify.**
+
+Use the existing YAML file throughout:
+
+```bash
+nebius-vpngw validate-config gateway.config.yaml
+nebius-vpngw apply -c gateway.config.yaml --dry-run
+```
+
+Review the selected workload subnets, default-egress replacement and route-table
+changes in the preview, then run normal `apply`:
+
+```bash
+nebius-vpngw apply -c gateway.config.yaml
+nebius-vpngw status -c gateway.config.yaml
+```
+
+If the plan requires approval, follow the CLI's prompt or use its printed digest
+with `--approve` for HA or `--approve-disruption` for a single gateway. Do not
+use `--repair` for routine configuration changes. No separate manual cloud or
+guest route installation is required.
+
+Confirm the tunnel and routing health, then test Internet access from a selected
+workload subnet and verify that its public egress IP belongs to the on-premises
+firewall or its upstream NAT. A healthy SSH connection alone does not establish
+that workload forwarding works. If the required route or tunnel is unavailable,
+selected traffic drops rather than using Nebius Internet egress.
+
+#### Routing behavior and recovery
+
 The block is optional; `create-config` asks for it per connection with default
-**No** and omits it when declined. Selecting a source on one connection does not
-select every subnet in `local_prefixes`.
+**No** and omits it when declined. When accepted, the wizard collects the
+source and destination lists and then asks whether to enable enforcement now;
+declining that activation keeps the block in the generated YAML with
+`enabled: false` so a later `apply` can activate it by flipping the flag.
 
 Run normal `apply` after enabling, changing or removing the block. It prepares
 guest rules and drop protection, copies and verifies subnet route tables, then
@@ -3510,12 +3680,13 @@ owned path and protocol. Sharing a destination with the new policy does not
 preserve an obsolete route. The guest commits the new ownership record only
 after verifying that every remaining route belongs to the new policy.
 
-Removing the declaration with `apply`, or destroying the deployment, restores
+Removing the declaration with `apply`, setting its `enabled` flag to `false`,
+or destroying the deployment, restores
 only a recorded unchanged predecessor route. A drifted predecessor blocks
 restoration. Removing enforcement preserves ordinary routing and BGP import
 policies. To return to direct Internet egress, also withdraw or explicitly filter
-unwanted Internet routes advertised by the peer; omitting the block does not
-withdraw those routes.
+unwanted Internet routes advertised by the peer; omitting or disabling the block
+does not withdraw those routes.
 
 Keep the private operator journals and resume an interrupted apply
 with the same declaration. If route preparation times out before subnet cutover,

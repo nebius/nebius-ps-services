@@ -1,0 +1,6 @@
+interface:
+  display_name: "Support General Troubleshooting"
+  short_description: "Evidence-led general troubleshooting"
+  default_prompt: "Use $support-general-troubleshooting to investigate the admitted task and report evidence and uncertainty."
+policy:
+  allow_implicit_invocation: true

@@ -43,11 +43,17 @@ def discover(project=None, profile=None):
 
 
 def validate_catalog(profile):
+    from tsc_support.native_contract import validate_native, validate_scenarios
+
+    if "native" in profile:
+        validate_native(profile["native"], complete=False)
     catalog = object_value(profile.get("suites", {}), "suites")
     for name, suite in catalog.items():
         identifier(name, "suite")
         require(name != "auto", "auto is a reserved selector")
         object_value(suite, "suite")
+        if "native_scenarios" in suite:
+            validate_scenarios(suite["native_scenarios"])
         identifier(suite.get("kind"), "suite category")
         string(suite.get("purpose"), "suite purpose")
         string(suite.get("origin"), "suite origin")

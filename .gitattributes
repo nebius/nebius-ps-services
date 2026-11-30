@@ -1,2 +1,10 @@
 # Preserve manifest-hashed CSV evidence, including its standard CRLF records.
 courses/*/reference/lab-results/**/summary.csv -text whitespace=trailing-space,space-before-tab,cr-at-eol
+
+# AEP Edition 1.41 archive/report bytes are bound by extraction provenance.
+# Preserve CSV record endings; continue checking spaces before CRLF and tabs.
+agents/agent-execution-platform/docs/contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/*/evals/trigger-prompts.csv -text whitespace=trailing-space,space-before-tab,cr-at-eol
+agents/agent-execution-platform/docs/reports/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/traceability.csv -text whitespace=trailing-space,space-before-tab,cr-at-eol
+# These two frozen Markdown documents use intentional two-space line breaks.
+agents/agent-execution-platform/docs/contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/Agent-Execution-Platform-Design.md -text whitespace=-blank-at-eol,blank-at-eof,space-before-tab
+agents/agent-execution-platform/docs/contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/Agent-Execution-Platform-Design-Validation.md -text whitespace=-blank-at-eol,blank-at-eof,space-before-tab

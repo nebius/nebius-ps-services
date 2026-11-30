@@ -3288,3 +3288,107 @@ def test_suspicion_survives_same_boot_process_restart():
     result = restarted.decide(_snapshot(now=105.0, peer_received_at=0), first.checkpoint)
     assert result.action is not None
     assert result.action.kind is ActionKind.STOP_FORMER_OWNER
+
+
+def test_suspicion_evidence_names_transport_staleness(policy):
+    missing = policy.suspicion_evidence(_snapshot(peer_heartbeat=None, peer_received_at=None))
+    assert missing["trigger"] == "peer-transport-stale"
+    stale = policy.suspicion_evidence(_snapshot(peer_received_at=80))
+    assert stale["trigger"] == "peer-transport-stale"
+    assert any(item.startswith("receive-age-seconds=") for item in stale["evidence"])
+
+
+def test_suspicion_evidence_decomposes_presence_and_fallback(policy):
+    peer = replace(
+        _peer(),
+        evidence=HeartbeatEvidence(state="unknown", cloud_status="complete", cloud_age_seconds=1),
+        authority_ready=True,
+        observation_valid_until=104,
+        authority_valid_until=104,
+        route_ready=False,
+        promotion_ready=False,
+    )
+    present = _snapshot(
+        peer_heartbeat=peer,
+        cloud=replace(_cloud(), former_attachment_exact=True, candidate_attachment_absent=True),
+    )
+    assert policy.suspicion_evidence(present)["trigger"] == "owner-appears-fresh"
+
+    authority_stale = policy.suspicion_evidence(
+        replace(present, peer_heartbeat=replace(peer, authority_ready=False))
+    )
+    assert authority_stale["trigger"] == "owner-authority-stale"
+    assert "owner-authority-fresh=False" in authority_stale["evidence"]
+    assert "fallback-promotion-ready=False" in authority_stale["evidence"]
+
+    drifted = policy.suspicion_evidence(
+        replace(present, cloud=replace(present.cloud, authoritative=False))
+    )
+    assert drifted["trigger"] == "cloud-attachment-drift"
+
+
+def test_suspicion_evidence_is_pure_presentation(policy):
+    snapshot = _snapshot(peer_received_at=80)
+    first = policy.decide(snapshot, ControllerCheckpoint())
+    policy.suspicion_evidence(snapshot)
+    second = policy.decide(snapshot, ControllerCheckpoint())
+    assert first.reasons == second.reasons
+    assert first.checkpoint == second.checkpoint
+
+
+def test_decision_event_builder_fires_only_on_suspicion_and_stop(policy):
+    from nebius_vpngw.agent.main import vm_ha_decision_event
+
+    unhealthy = replace(_peer(), route_ready=False, promotion_ready=False)
+    first = policy.decide(
+        _snapshot(peer_heartbeat=unhealthy, peer_received_at=99.0), ControllerCheckpoint()
+    )
+    started = vm_ha_decision_event(
+        policy,
+        _snapshot(peer_heartbeat=unhealthy, peer_received_at=99.0),
+        ControllerCheckpoint(),
+        first,
+    )
+    assert started is not None
+    assert started["event"] == "suspicion-started"
+    assert started["schema"] == "nebius-vpngw/vm-ha-decision-event-v1"
+    assert isinstance(started["trigger"], str) and started["trigger"]
+    assert all(isinstance(item, str) and "=" in item for item in started["evidence"])
+
+    transfer_snapshot = _snapshot(now=105.0, peer_heartbeat=unhealthy, peer_received_at=104.0)
+    transfer = policy.decide(transfer_snapshot, first.checkpoint)
+    assert transfer.action is not None
+    admitted = vm_ha_decision_event(policy, transfer_snapshot, first.checkpoint, transfer)
+    assert admitted is not None
+    assert admitted["event"] == "automatic-stop-admitted"
+    assert admitted["operation_id"] == transfer.action.operation_id
+
+    steady = policy.decide(_snapshot(), ControllerCheckpoint())
+    assert vm_ha_decision_event(policy, _snapshot(), ControllerCheckpoint(), steady) is None
+
+
+def test_persist_failover_trigger_writes_strict_durable_evidence(tmp_path):
+    import json
+
+    from nebius_vpngw.agent.main import persist_failover_trigger
+
+    payload = {
+        "event": "automatic-stop-admitted",
+        "evidence": ["peer_fresh=False age=12.0"],
+        "monotonic_ms": 100.0,
+        "reasons": ["peer-heartbeat-stale"],
+        "schema": "nebius-vpngw/vm-ha-decision-event-v1",
+        "target_node_id": "node-0",
+        "trigger": "peer-transport-stale",
+    }
+    path = persist_failover_trigger(tmp_path, payload, "boot-a", now=lambda: 123.5)
+    value = json.loads(path.read_text())
+    assert value == {
+        "schema": "nebius-vpngw/vm-ha-failover-trigger-v1",
+        "recorded_at": 123.5,
+        "boot_id": "boot-a",
+        "decision": payload,
+    }
+    # The latest decision replaces the file atomically.
+    persist_failover_trigger(tmp_path, {**payload, "event": "suspicion-started"}, "boot-a")
+    assert json.loads(path.read_text())["decision"]["event"] == "suspicion-started"

@@ -1,0 +1,3415 @@
+{
+  "schema_version": 1,
+  "evidence_boundary": "Synthetic contract evidence only; no live OIDC, SQL RLS, DNS, workload isolation or concurrency proof.",
+  "schema_fixtures": [
+    {
+      "name": "scope-tenant-None",
+      "definition": "AccessScope",
+      "value": {
+        "kind": "tenant",
+        "application_project_id": null
+      },
+      "expected_valid": true
+    },
+    {
+      "name": "scope-tenant-p-a",
+      "definition": "AccessScope",
+      "value": {
+        "kind": "tenant",
+        "application_project_id": "p-a"
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "scope-project-p-a",
+      "definition": "AccessScope",
+      "value": {
+        "kind": "project",
+        "application_project_id": "p-a"
+      },
+      "expected_valid": true
+    },
+    {
+      "name": "scope-project-None",
+      "definition": "AccessScope",
+      "value": {
+        "kind": "project",
+        "application_project_id": null
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "history-input-{'limit': 20}",
+      "definition": "TaskObservationListInput",
+      "value": {
+        "limit": 20
+      },
+      "expected_valid": true
+    },
+    {
+      "name": "history-input-{'limit': 51}",
+      "definition": "TaskObservationListInput",
+      "value": {
+        "limit": 51
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "history-input-{'application_project_id': 'p-a'}",
+      "definition": "TaskObservationListInput",
+      "value": {
+        "application_project_id": "p-a"
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "project-valid",
+      "definition": "AccessProject",
+      "value": {
+        "tenant_id": "t-a",
+        "application_project_id": "p-a",
+        "display_name": "Support",
+        "status": "provisioning",
+        "revision": 1,
+        "authorization_revision": 1,
+        "creation_receipt_id": "receipt-a",
+        "execution_binding_id": null,
+        "blocking_codes": []
+      },
+      "expected_valid": true
+    },
+    {
+      "name": "project-missing-boundary",
+      "definition": "AccessProject",
+      "value": {
+        "tenant_id": "t-a",
+        "display_name": "Support",
+        "status": "provisioning",
+        "revision": 1,
+        "authorization_revision": 1,
+        "creation_receipt_id": "receipt-a",
+        "execution_binding_id": null,
+        "blocking_codes": []
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "assignment-valid",
+      "definition": "AccessRoleAssignment",
+      "value": {
+        "tenant_id": "t-a",
+        "assignment_id": "assign-a",
+        "group_id": "group-a",
+        "role_id": "user",
+        "scope": {
+          "kind": "project",
+          "application_project_id": "p-a"
+        },
+        "revision": 1
+      },
+      "expected_valid": true
+    },
+    {
+      "name": "custom-scope-mismatch",
+      "definition": "AccessRoleCreate",
+      "value": {
+        "name": "Wrong",
+        "scope": "tenant",
+        "permissions": [
+          "case.read"
+        ]
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "observation-valid",
+      "definition": "TaskObservationView",
+      "value": {
+        "observation_id": "ob-a",
+        "tool_name": "inspect",
+        "observed_at": "2026-10-31T00:00:00Z",
+        "outcome": "completed",
+        "summary": "Bounded evidence",
+        "truncated": false,
+        "evidence": [],
+        "trust": "untrusted_observation",
+        "producer_receipt_id": "receipt-a"
+      },
+      "expected_valid": true
+    },
+    {
+      "name": "no-public-sequence",
+      "definition": "TaskObservationView",
+      "value": {
+        "observation_id": "ob-a",
+        "tool_name": "inspect",
+        "observed_at": "2026-10-31T00:00:00Z",
+        "outcome": "completed",
+        "summary": "Bounded evidence",
+        "truncated": false,
+        "evidence": [],
+        "trust": "untrusted_observation",
+        "publication_sequence": 42,
+        "producer_receipt_id": "receipt-a"
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "provider-options",
+      "definition": "LoginConnectionOptions",
+      "value": {
+        "connections": [
+          {
+            "connection_id": "c-a",
+            "display_name": "Corporate"
+          },
+          {
+            "connection_id": "c-b",
+            "display_name": "Partner"
+          }
+        ]
+      },
+      "expected_valid": true
+    },
+    {
+      "name": "provider-options-no-endpoint",
+      "definition": "LoginConnectionOptions",
+      "value": {
+        "connections": [
+          {
+            "connection_id": "c-a",
+            "display_name": "Corporate",
+            "issuer": "https://id.example.test"
+          }
+        ]
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "generic-oidc-draft-opaque-client",
+      "definition": "FederationDraftCommand",
+      "value": {
+        "display_name": "Partner",
+        "client_id": "partner-client",
+        "expected_revision": 1,
+        "provider_profile_id": "approved-partner"
+      },
+      "expected_valid": true
+    },
+    {
+      "name": "suspend-receipt",
+      "definition": "ProjectProvisioningReceipt",
+      "value": {
+        "tenant_id": "t-a",
+        "application_project_id": "p-a",
+        "receipt_id": "r-a",
+        "request_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "requester_id": "u-a",
+        "expected_project_revision": 2,
+        "expected_authorization_revision": 3,
+        "state": "suspended",
+        "bootstrap_assignment_ids": [],
+        "blocking_codes": [],
+        "operation": "suspend"
+      },
+      "expected_valid": true
+    },
+    {
+      "name": "suspend-no-activation",
+      "definition": "ProjectProvisioningReceipt",
+      "value": {
+        "tenant_id": "t-a",
+        "application_project_id": "p-a",
+        "receipt_id": "r-a",
+        "request_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "requester_id": "u-a",
+        "expected_project_revision": 2,
+        "expected_authorization_revision": 3,
+        "state": "active",
+        "bootstrap_assignment_ids": [],
+        "blocking_codes": [],
+        "operation": "suspend"
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "finite-tenant-budget-policy",
+      "definition": "TenantBudgetPolicy",
+      "value": {
+        "policy_id": "policy-example",
+        "revision": 1,
+        "tenant_id": "tenant-example",
+        "deployment_id": "deployment-example",
+        "window_id": "window-example",
+        "dimensions": [
+          {
+            "dimension": "tokens",
+            "tenant_limit": 100,
+            "domain_allocations": {
+              "application_db": 60,
+              "knowledge_db": 25,
+              "memory_db": 15
+            }
+          },
+          {
+            "dimension": "tool_calls",
+            "tenant_limit": 100,
+            "domain_allocations": {
+              "application_db": 60,
+              "knowledge_db": 25,
+              "memory_db": 15
+            }
+          },
+          {
+            "dimension": "cost_microunits",
+            "tenant_limit": 100,
+            "domain_allocations": {
+              "application_db": 60,
+              "knowledge_db": 25,
+              "memory_db": 15
+            }
+          },
+          {
+            "dimension": "execution_cpu_millicores",
+            "tenant_limit": 100,
+            "domain_allocations": {
+              "application_db": 60,
+              "knowledge_db": 0,
+              "memory_db": 0
+            }
+          },
+          {
+            "dimension": "execution_memory_bytes",
+            "tenant_limit": 100,
+            "domain_allocations": {
+              "application_db": 60,
+              "knowledge_db": 0,
+              "memory_db": 0
+            }
+          },
+          {
+            "dimension": "execution_pods",
+            "tenant_limit": 100,
+            "domain_allocations": {
+              "application_db": 60,
+              "knowledge_db": 0,
+              "memory_db": 0
+            }
+          }
+        ]
+      },
+      "expected_valid": true
+    }
+  ],
+  "families": {
+    "access": {
+      "base": {
+        "authority": {
+          "tenant_id": "t-a",
+          "application_project_id": "p-a"
+        },
+        "project_status": "active",
+        "observed_revisions": [
+          3,
+          5
+        ],
+        "current_revisions": [
+          3,
+          5
+        ],
+        "published": [
+          {
+            "id": "case-a"
+          }
+        ],
+        "stored_ownership": {
+          "case-a": {
+            "tenant_id": "t-a",
+            "application_project_id": "p-a"
+          }
+        },
+        "admin_only": false,
+        "task_resumed": false,
+        "resume_command_authorized": false
+      },
+      "cases": [
+        {
+          "name": "valid",
+          "patches": [],
+          "expected_errors": []
+        },
+        {
+          "name": "missing-project",
+          "patches": [
+            {
+              "path": [
+                "authority",
+                "application_project_id"
+              ],
+              "value": null
+            }
+          ],
+          "expected_errors": [
+            "PROJECT_CROSS_SCOPE",
+            "PROJECT_REQUIRED"
+          ]
+        },
+        {
+          "name": "other-project",
+          "patches": [
+            {
+              "path": [
+                "stored_ownership",
+                "case-a",
+                "application_project_id"
+              ],
+              "value": "p-b"
+            }
+          ],
+          "expected_errors": [
+            "PROJECT_CROSS_SCOPE"
+          ]
+        },
+        {
+          "name": "other-tenant",
+          "patches": [
+            {
+              "path": [
+                "stored_ownership",
+                "case-a",
+                "tenant_id"
+              ],
+              "value": "t-b"
+            }
+          ],
+          "expected_errors": [
+            "PROJECT_CROSS_SCOPE"
+          ]
+        },
+        {
+          "name": "suspended",
+          "patches": [
+            {
+              "path": [
+                "project_status"
+              ],
+              "value": "suspended"
+            }
+          ],
+          "expected_errors": [
+            "PROJECT_SUSPENDED"
+          ]
+        },
+        {
+          "name": "revoked",
+          "patches": [
+            {
+              "path": [
+                "current_revisions"
+              ],
+              "value": [
+                3,
+                6
+              ]
+            }
+          ],
+          "expected_errors": [
+            "PROJECT_STALE_AUTHORITY"
+          ]
+        },
+        {
+          "name": "admin-content",
+          "patches": [
+            {
+              "path": [
+                "admin_only"
+              ],
+              "value": true
+            }
+          ],
+          "expected_errors": [
+            "PROJECT_ADMIN_CONTENT"
+          ]
+        },
+        {
+          "name": "login-resume",
+          "patches": [
+            {
+              "path": [
+                "task_resumed"
+              ],
+              "value": true
+            }
+          ],
+          "expected_errors": [
+            "PROJECT_IMPLICIT_RESUME"
+          ]
+        },
+        {
+          "name": "cross-project-write",
+          "patches": [
+            {
+              "path": [
+                "published"
+              ],
+              "value": [
+                {
+                  "id": "write"
+                }
+              ]
+            },
+            {
+              "path": [
+                "stored_ownership"
+              ],
+              "value": {
+                "write": {
+                  "tenant_id": "t-a",
+                  "application_project_id": "p-b"
+                }
+              }
+            }
+          ],
+          "expected_errors": [
+            "PROJECT_CROSS_SCOPE"
+          ]
+        },
+        {
+          "name": "cross-project-retrieval",
+          "patches": [
+            {
+              "path": [
+                "published"
+              ],
+              "value": [
+                {
+                  "id": "retrieval"
+                }
+              ]
+            },
+            {
+              "path": [
+                "stored_ownership"
+              ],
+              "value": {
+                "retrieval": {
+                  "tenant_id": "t-a",
+                  "application_project_id": "p-b"
+                }
+              }
+            }
+          ],
+          "expected_errors": [
+            "PROJECT_CROSS_SCOPE"
+          ]
+        },
+        {
+          "name": "cross-project-memory",
+          "patches": [
+            {
+              "path": [
+                "published"
+              ],
+              "value": [
+                {
+                  "id": "memory"
+                }
+              ]
+            },
+            {
+              "path": [
+                "stored_ownership"
+              ],
+              "value": {
+                "memory": {
+                  "tenant_id": "t-a",
+                  "application_project_id": "p-b"
+                }
+              }
+            }
+          ],
+          "expected_errors": [
+            "PROJECT_CROSS_SCOPE"
+          ]
+        },
+        {
+          "name": "cross-project-artifact",
+          "patches": [
+            {
+              "path": [
+                "published"
+              ],
+              "value": [
+                {
+                  "id": "artifact"
+                }
+              ]
+            },
+            {
+              "path": [
+                "stored_ownership"
+              ],
+              "value": {
+                "artifact": {
+                  "tenant_id": "t-a",
+                  "application_project_id": "p-b"
+                }
+              }
+            }
+          ],
+          "expected_errors": [
+            "PROJECT_CROSS_SCOPE"
+          ]
+        },
+        {
+          "name": "cross-project-cache",
+          "patches": [
+            {
+              "path": [
+                "published"
+              ],
+              "value": [
+                {
+                  "id": "cache"
+                }
+              ]
+            },
+            {
+              "path": [
+                "stored_ownership"
+              ],
+              "value": {
+                "cache": {
+                  "tenant_id": "t-a",
+                  "application_project_id": "p-b"
+                }
+              }
+            }
+          ],
+          "expected_errors": [
+            "PROJECT_CROSS_SCOPE"
+          ]
+        },
+        {
+          "name": "cross-project-workflow-retry",
+          "patches": [
+            {
+              "path": [
+                "published"
+              ],
+              "value": [
+                {
+                  "id": "workflow-retry"
+                }
+              ]
+            },
+            {
+              "path": [
+                "stored_ownership"
+              ],
+              "value": {
+                "workflow-retry": {
+                  "tenant_id": "t-a",
+                  "application_project_id": "p-b"
+                }
+              }
+            }
+          ],
+          "expected_errors": [
+            "PROJECT_CROSS_SCOPE"
+          ]
+        },
+        {
+          "name": "cross-project-history-page",
+          "patches": [
+            {
+              "path": [
+                "published"
+              ],
+              "value": [
+                {
+                  "id": "history-page"
+                }
+              ]
+            },
+            {
+              "path": [
+                "stored_ownership"
+              ],
+              "value": {
+                "history-page": {
+                  "tenant_id": "t-a",
+                  "application_project_id": "p-b"
+                }
+              }
+            }
+          ],
+          "expected_errors": [
+            "PROJECT_CROSS_SCOPE"
+          ]
+        }
+      ]
+    },
+    "provisioning": {
+      "base": {
+        "activated": true,
+        "expected_revision": 2,
+        "current_revision": 2,
+        "expected_authorization_revision": 5,
+        "current_authorization_revision": 5,
+        "desired_status": "provisioning",
+        "creator_authorized": true,
+        "namespace_binding": [
+          "deployment-a",
+          "t-a",
+          "p-a",
+          "uid-a"
+        ],
+        "observed_binding": [
+          "deployment-a",
+          "t-a",
+          "p-a",
+          "uid-a"
+        ],
+        "policies_verified": true,
+        "quota_verified": true,
+        "namespace_writers": [
+          "project-lifecycle"
+        ],
+        "creation_transaction_ids": [
+          "tx-a",
+          "tx-a",
+          "tx-a",
+          "tx-a"
+        ],
+        "retry": false,
+        "new_project_count": 1,
+        "reseeded_assignment_count": 0,
+        "cloud_iam_created": false,
+        "caller_namespace_template": false,
+        "tenant_reserved": 3,
+        "new_reservation": 1,
+        "tenant_limit": 5,
+        "unknown_reservation_released": false,
+        "admitted_operation": "create",
+        "initiator_authorized": true,
+        "suspension_fence_committed": true
+      },
+      "cases": [
+        {
+          "name": "valid",
+          "patches": [],
+          "expected_errors": []
+        },
+        {
+          "name": "suspension-race",
+          "patches": [
+            {
+              "path": [
+                "desired_status"
+              ],
+              "value": "suspended"
+            }
+          ],
+          "expected_errors": [
+            "PROJECT_ACTIVATION_FENCE"
+          ]
+        },
+        {
+          "name": "upgrade-race",
+          "patches": [
+            {
+              "path": [
+                "current_revision"
+              ],
+              "value": 3
+            }
+          ],
+          "expected_errors": [
+            "PROJECT_ACTIVATION_FENCE"
+          ]
+        },
+        {
+          "name": "creator-revoked",
+          "patches": [
+            {
+              "path": [
+                "creator_authorized"
+              ],
+              "value": false
+            }
+          ],
+          "expected_errors": [
+            "PROJECT_ACTIVATION_FENCE"
+          ]
+        },
+        {
+          "name": "auth-revision-race",
+          "patches": [
+            {
+              "path": [
+                "current_authorization_revision"
+              ],
+              "value": 6
+            }
+          ],
+          "expected_errors": [
+            "PROJECT_ACTIVATION_FENCE"
+          ]
+        },
+        {
+          "name": "foreign-namespace",
+          "patches": [
+            {
+              "path": [
+                "observed_binding"
+              ],
+              "value": [
+                "deployment-b",
+                "t-a",
+                "p-a",
+                "uid-b"
+              ]
+            }
+          ],
+          "expected_errors": [
+            "PROJECT_NAMESPACE_READINESS"
+          ]
+        },
+        {
+          "name": "policy-drift",
+          "patches": [
+            {
+              "path": [
+                "policies_verified"
+              ],
+              "value": false
+            }
+          ],
+          "expected_errors": [
+            "PROJECT_NAMESPACE_READINESS"
+          ]
+        },
+        {
+          "name": "task-controller-namespace",
+          "patches": [
+            {
+              "path": [
+                "namespace_writers"
+              ],
+              "value": [
+                "task-controller"
+              ]
+            }
+          ],
+          "expected_errors": [
+            "PROJECT_NAMESPACE_OWNER"
+          ]
+        },
+        {
+          "name": "partial-bootstrap",
+          "patches": [
+            {
+              "path": [
+                "creation_transaction_ids"
+              ],
+              "value": [
+                "tx-a",
+                "tx-b"
+              ]
+            }
+          ],
+          "expected_errors": [
+            "PROJECT_BOOTSTRAP_ATOMICITY"
+          ]
+        },
+        {
+          "name": "retry-creates",
+          "patches": [
+            {
+              "path": [
+                "retry"
+              ],
+              "value": true
+            }
+          ],
+          "expected_errors": [
+            "PROJECT_RETRY_MUTATION"
+          ]
+        },
+        {
+          "name": "retry-regrants",
+          "patches": [
+            {
+              "path": [
+                "retry"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "new_project_count"
+              ],
+              "value": 0
+            },
+            {
+              "path": [
+                "reseeded_assignment_count"
+              ],
+              "value": 1
+            }
+          ],
+          "expected_errors": [
+            "PROJECT_RETRY_MUTATION"
+          ]
+        },
+        {
+          "name": "retry-clean",
+          "patches": [
+            {
+              "path": [
+                "retry"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "new_project_count"
+              ],
+              "value": 0
+            }
+          ],
+          "expected_errors": []
+        },
+        {
+          "name": "cloud-iam-sideeffect",
+          "patches": [
+            {
+              "path": [
+                "cloud_iam_created"
+              ],
+              "value": true
+            }
+          ],
+          "expected_errors": [
+            "PROJECT_AUTHORITY_EXPANSION"
+          ]
+        },
+        {
+          "name": "tenant-budget",
+          "patches": [
+            {
+              "path": [
+                "tenant_reserved"
+              ],
+              "value": 5
+            }
+          ],
+          "expected_errors": [
+            "PROJECT_AGGREGATE_QUOTA"
+          ]
+        },
+        {
+          "name": "unknown-release",
+          "patches": [
+            {
+              "path": [
+                "unknown_reservation_released"
+              ],
+              "value": true
+            }
+          ],
+          "expected_errors": [
+            "PROJECT_UNKNOWN_CAPACITY"
+          ]
+        },
+        {
+          "name": "enable-by-current-admin",
+          "patches": [
+            {
+              "path": [
+                "admitted_operation"
+              ],
+              "value": "enable"
+            },
+            {
+              "path": [
+                "creator_authorized"
+              ],
+              "value": false
+            }
+          ],
+          "expected_errors": []
+        },
+        {
+          "name": "enable-admin-revoked",
+          "patches": [
+            {
+              "path": [
+                "admitted_operation"
+              ],
+              "value": "enable"
+            },
+            {
+              "path": [
+                "creator_authorized"
+              ],
+              "value": false
+            },
+            {
+              "path": [
+                "initiator_authorized"
+              ],
+              "value": false
+            }
+          ],
+          "expected_errors": [
+            "PROJECT_ACTIVATION_FENCE"
+          ]
+        },
+        {
+          "name": "suspend-committed",
+          "patches": [
+            {
+              "path": [
+                "admitted_operation"
+              ],
+              "value": "suspend"
+            },
+            {
+              "path": [
+                "activated"
+              ],
+              "value": false
+            }
+          ],
+          "expected_errors": []
+        },
+        {
+          "name": "suspend-uncommitted",
+          "patches": [
+            {
+              "path": [
+                "admitted_operation"
+              ],
+              "value": "suspend"
+            },
+            {
+              "path": [
+                "activated"
+              ],
+              "value": false
+            },
+            {
+              "path": [
+                "suspension_fence_committed"
+              ],
+              "value": false
+            }
+          ],
+          "expected_errors": [
+            "PROJECT_SUSPEND_FENCE"
+          ]
+        },
+        {
+          "name": "suspend-cannot-activate",
+          "patches": [
+            {
+              "path": [
+                "admitted_operation"
+              ],
+              "value": "suspend"
+            }
+          ],
+          "expected_errors": [
+            "PROJECT_SUSPEND_FENCE"
+          ]
+        }
+      ]
+    },
+    "groups": {
+      "base": {
+        "actor_scope": "project",
+        "actor_project": "p-a",
+        "group_owner_project": "p-a",
+        "assignment_project": "p-a",
+        "role_scope": "project",
+        "role_definition_edited": false,
+        "group_tenant": "t-a",
+        "member_tenant": "t-a",
+        "remaining_usable_admins": 1,
+        "qualified_recovery": false
+      },
+      "cases": [
+        {
+          "name": "valid",
+          "patches": [],
+          "expected_errors": []
+        },
+        {
+          "name": "tenant-group",
+          "patches": [
+            {
+              "path": [
+                "group_owner_project"
+              ],
+              "value": null
+            }
+          ],
+          "expected_errors": [
+            "PROJECT_GROUP_OWNER"
+          ]
+        },
+        {
+          "name": "other-project-group",
+          "patches": [
+            {
+              "path": [
+                "group_owner_project"
+              ],
+              "value": "p-b"
+            }
+          ],
+          "expected_errors": [
+            "PROJECT_GROUP_OWNER"
+          ]
+        },
+        {
+          "name": "tenant-role",
+          "patches": [
+            {
+              "path": [
+                "role_scope"
+              ],
+              "value": "tenant"
+            }
+          ],
+          "expected_errors": [
+            "PROJECT_ROLE_ESCALATION"
+          ]
+        },
+        {
+          "name": "other-project-grant",
+          "patches": [
+            {
+              "path": [
+                "assignment_project"
+              ],
+              "value": "p-b"
+            }
+          ],
+          "expected_errors": [
+            "PROJECT_ROLE_ESCALATION"
+          ]
+        },
+        {
+          "name": "edit-definition",
+          "patches": [
+            {
+              "path": [
+                "role_definition_edited"
+              ],
+              "value": true
+            }
+          ],
+          "expected_errors": [
+            "PROJECT_ROLE_ESCALATION"
+          ]
+        },
+        {
+          "name": "foreign-member",
+          "patches": [
+            {
+              "path": [
+                "member_tenant"
+              ],
+              "value": "t-b"
+            }
+          ],
+          "expected_errors": [
+            "PROJECT_MEMBER_TENANT"
+          ]
+        },
+        {
+          "name": "last-admin-race",
+          "patches": [
+            {
+              "path": [
+                "remaining_usable_admins"
+              ],
+              "value": 0
+            }
+          ],
+          "expected_errors": [
+            "PROJECT_LAST_ADMIN"
+          ]
+        },
+        {
+          "name": "recovery-path",
+          "patches": [
+            {
+              "path": [
+                "remaining_usable_admins"
+              ],
+              "value": 0
+            },
+            {
+              "path": [
+                "qualified_recovery"
+              ],
+              "value": true
+            }
+          ],
+          "expected_errors": []
+        }
+      ]
+    },
+    "oidc": {
+      "base": {
+        "transaction": {
+          "tenant": "t-a",
+          "connection": "c-a",
+          "revision": 2,
+          "issuer": "https://id.example.test",
+          "client": "client-a",
+          "callback": "https://app.example.test/auth/callback/c-a",
+          "purpose": "login",
+          "browser": "browser-a",
+          "state": "state-a",
+          "nonce": "nonce-a",
+          "token_endpoint": "https://id.example.test/token"
+        },
+        "observed": {
+          "tenant": "t-a",
+          "connection": "c-a",
+          "revision": 2,
+          "issuer": "https://id.example.test",
+          "client": "client-a",
+          "callback": "https://app.example.test/auth/callback/c-a",
+          "purpose": "login",
+          "browser": "browser-a",
+          "state": "state-a",
+          "nonce": "nonce-a",
+          "token_endpoint": "https://id.example.test/token"
+        },
+        "single_use": true,
+        "pkce_s256_verified": true,
+        "response_iss_supported": true,
+        "response_iss": "https://id.example.test",
+        "distinct_callback_qualified": true,
+        "verified_token_checks": {
+          "signature": true,
+          "issuer": true,
+          "audience": true,
+          "azp": true,
+          "nonce": true,
+          "expiry": true,
+          "iat": true,
+          "nbf": true,
+          "subject": true,
+          "directory": true,
+          "object": true
+        },
+        "algorithm": "RS256",
+        "approved_algorithms": [
+          "RS256"
+        ],
+        "fetched_endpoints": [
+          {
+            "url": "https://id.example.test/keys",
+            "resolved_addresses": [
+              "8.8.8.8"
+            ],
+            "purpose": "jwks"
+          }
+        ],
+        "approved_hosts": [
+          "id.example.test"
+        ],
+        "redirect_count": 0,
+        "response_bytes": 2048,
+        "elapsed_ms": 100,
+        "jwks_key_count": 2,
+        "metadata_digest": "digest-a",
+        "tested_metadata_digest": "digest-a",
+        "email_linked": false,
+        "provider_claim_granted_role": false,
+        "session_issued": false,
+        "exchange_ambiguous": false,
+        "provider_kind": "entra",
+        "transaction_started_at": 100,
+        "now": 150,
+        "transaction_expires_at": 400,
+        "approved_endpoints": {
+          "jwks": "https://id.example.test/keys"
+        }
+      },
+      "cases": [
+        {
+          "name": "valid",
+          "patches": [],
+          "expected_errors": []
+        },
+        {
+          "name": "swap-tenant",
+          "patches": [
+            {
+              "path": [
+                "observed",
+                "tenant"
+              ],
+              "value": "other"
+            }
+          ],
+          "expected_errors": [
+            "OIDC_TRANSACTION_BINDING"
+          ]
+        },
+        {
+          "name": "swap-connection",
+          "patches": [
+            {
+              "path": [
+                "observed",
+                "connection"
+              ],
+              "value": "other"
+            }
+          ],
+          "expected_errors": [
+            "OIDC_TRANSACTION_BINDING"
+          ]
+        },
+        {
+          "name": "swap-revision",
+          "patches": [
+            {
+              "path": [
+                "observed",
+                "revision"
+              ],
+              "value": "other"
+            }
+          ],
+          "expected_errors": [
+            "OIDC_TRANSACTION_BINDING"
+          ]
+        },
+        {
+          "name": "swap-issuer",
+          "patches": [
+            {
+              "path": [
+                "observed",
+                "issuer"
+              ],
+              "value": "other"
+            }
+          ],
+          "expected_errors": [
+            "OIDC_TRANSACTION_BINDING"
+          ]
+        },
+        {
+          "name": "swap-client",
+          "patches": [
+            {
+              "path": [
+                "observed",
+                "client"
+              ],
+              "value": "other"
+            }
+          ],
+          "expected_errors": [
+            "OIDC_TRANSACTION_BINDING"
+          ]
+        },
+        {
+          "name": "swap-callback",
+          "patches": [
+            {
+              "path": [
+                "observed",
+                "callback"
+              ],
+              "value": "other"
+            }
+          ],
+          "expected_errors": [
+            "OIDC_TRANSACTION_BINDING"
+          ]
+        },
+        {
+          "name": "swap-purpose",
+          "patches": [
+            {
+              "path": [
+                "observed",
+                "purpose"
+              ],
+              "value": "other"
+            }
+          ],
+          "expected_errors": [
+            "OIDC_TRANSACTION_BINDING"
+          ]
+        },
+        {
+          "name": "swap-browser",
+          "patches": [
+            {
+              "path": [
+                "observed",
+                "browser"
+              ],
+              "value": "other"
+            }
+          ],
+          "expected_errors": [
+            "OIDC_TRANSACTION_BINDING"
+          ]
+        },
+        {
+          "name": "swap-state",
+          "patches": [
+            {
+              "path": [
+                "observed",
+                "state"
+              ],
+              "value": "other"
+            }
+          ],
+          "expected_errors": [
+            "OIDC_TRANSACTION_BINDING"
+          ]
+        },
+        {
+          "name": "swap-nonce",
+          "patches": [
+            {
+              "path": [
+                "observed",
+                "nonce"
+              ],
+              "value": "other"
+            }
+          ],
+          "expected_errors": [
+            "OIDC_TRANSACTION_BINDING"
+          ]
+        },
+        {
+          "name": "swap-token_endpoint",
+          "patches": [
+            {
+              "path": [
+                "observed",
+                "token_endpoint"
+              ],
+              "value": "other"
+            }
+          ],
+          "expected_errors": [
+            "OIDC_TRANSACTION_BINDING"
+          ]
+        },
+        {
+          "name": "replay",
+          "patches": [
+            {
+              "path": [
+                "single_use"
+              ],
+              "value": false
+            }
+          ],
+          "expected_errors": [
+            "OIDC_REPLAY_OR_PKCE"
+          ]
+        },
+        {
+          "name": "no-pkce",
+          "patches": [
+            {
+              "path": [
+                "pkce_s256_verified"
+              ],
+              "value": false
+            }
+          ],
+          "expected_errors": [
+            "OIDC_REPLAY_OR_PKCE"
+          ]
+        },
+        {
+          "name": "wrong-issuer",
+          "patches": [
+            {
+              "path": [
+                "response_iss"
+              ],
+              "value": "https://wrong.example.test"
+            }
+          ],
+          "expected_errors": [
+            "OIDC_RESPONSE_ISSUER"
+          ]
+        },
+        {
+          "name": "qualified-callback-defense",
+          "patches": [
+            {
+              "path": [
+                "response_iss_supported"
+              ],
+              "value": false
+            },
+            {
+              "path": [
+                "response_iss"
+              ],
+              "value": null
+            }
+          ],
+          "expected_errors": []
+        },
+        {
+          "name": "unqualified-callback",
+          "patches": [
+            {
+              "path": [
+                "response_iss_supported"
+              ],
+              "value": false
+            },
+            {
+              "path": [
+                "response_iss"
+              ],
+              "value": null
+            },
+            {
+              "path": [
+                "distinct_callback_qualified"
+              ],
+              "value": false
+            }
+          ],
+          "expected_errors": [
+            "OIDC_MIXUP_DEFENSE"
+          ]
+        },
+        {
+          "name": "unknown-key",
+          "patches": [
+            {
+              "path": [
+                "verified_token_checks",
+                "signature"
+              ],
+              "value": false
+            }
+          ],
+          "expected_errors": [
+            "OIDC_TOKEN_VALIDATION"
+          ]
+        },
+        {
+          "name": "bad-audience",
+          "patches": [
+            {
+              "path": [
+                "verified_token_checks",
+                "audience"
+              ],
+              "value": false
+            }
+          ],
+          "expected_errors": [
+            "OIDC_TOKEN_VALIDATION"
+          ]
+        },
+        {
+          "name": "bad-algorithm",
+          "patches": [
+            {
+              "path": [
+                "algorithm"
+              ],
+              "value": "none"
+            }
+          ],
+          "expected_errors": [
+            "OIDC_ALGORITHM"
+          ]
+        },
+        {
+          "name": "redirect",
+          "patches": [
+            {
+              "path": [
+                "redirect_count"
+              ],
+              "value": 1
+            }
+          ],
+          "expected_errors": [
+            "OIDC_FETCH_LIMIT"
+          ]
+        },
+        {
+          "name": "oversize",
+          "patches": [
+            {
+              "path": [
+                "response_bytes"
+              ],
+              "value": 262145
+            }
+          ],
+          "expected_errors": [
+            "OIDC_FETCH_LIMIT"
+          ]
+        },
+        {
+          "name": "too-many-keys",
+          "patches": [
+            {
+              "path": [
+                "jwks_key_count"
+              ],
+              "value": 33
+            }
+          ],
+          "expected_errors": [
+            "OIDC_FETCH_LIMIT"
+          ]
+        },
+        {
+          "name": "endpoint-drift",
+          "patches": [
+            {
+              "path": [
+                "metadata_digest"
+              ],
+              "value": "digest-b"
+            }
+          ],
+          "expected_errors": [
+            "OIDC_METADATA_DRIFT"
+          ]
+        },
+        {
+          "name": "email-link",
+          "patches": [
+            {
+              "path": [
+                "email_linked"
+              ],
+              "value": true
+            }
+          ],
+          "expected_errors": [
+            "OIDC_IDENTITY_ESCALATION"
+          ]
+        },
+        {
+          "name": "claim-grant",
+          "patches": [
+            {
+              "path": [
+                "provider_claim_granted_role"
+              ],
+              "value": true
+            }
+          ],
+          "expected_errors": [
+            "OIDC_IDENTITY_ESCALATION"
+          ]
+        },
+        {
+          "name": "ambiguous-session",
+          "patches": [
+            {
+              "path": [
+                "session_issued"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "exchange_ambiguous"
+              ],
+              "value": true
+            }
+          ],
+          "expected_errors": [
+            "OIDC_INVALID_SESSION"
+          ]
+        },
+        {
+          "name": "fetch-127.0.0.1",
+          "patches": [
+            {
+              "path": [
+                "fetched_endpoints"
+              ],
+              "value": [
+                {
+                  "url": "https://id.example.test/keys",
+                  "resolved_addresses": [
+                    "127.0.0.1"
+                  ],
+                  "purpose": "jwks"
+                }
+              ]
+            }
+          ],
+          "expected_errors": [
+            "OIDC_FETCH_DESTINATION"
+          ]
+        },
+        {
+          "name": "fetch-169.254.169.254",
+          "patches": [
+            {
+              "path": [
+                "fetched_endpoints"
+              ],
+              "value": [
+                {
+                  "url": "https://id.example.test/keys",
+                  "resolved_addresses": [
+                    "169.254.169.254"
+                  ],
+                  "purpose": "jwks"
+                }
+              ]
+            }
+          ],
+          "expected_errors": [
+            "OIDC_FETCH_DESTINATION"
+          ]
+        },
+        {
+          "name": "fetch-10.0.0.1",
+          "patches": [
+            {
+              "path": [
+                "fetched_endpoints"
+              ],
+              "value": [
+                {
+                  "url": "https://id.example.test/keys",
+                  "resolved_addresses": [
+                    "10.0.0.1"
+                  ],
+                  "purpose": "jwks"
+                }
+              ]
+            }
+          ],
+          "expected_errors": [
+            "OIDC_FETCH_DESTINATION"
+          ]
+        },
+        {
+          "name": "fetch-::1",
+          "patches": [
+            {
+              "path": [
+                "fetched_endpoints"
+              ],
+              "value": [
+                {
+                  "url": "https://id.example.test/keys",
+                  "resolved_addresses": [
+                    "::1"
+                  ],
+                  "purpose": "jwks"
+                }
+              ]
+            }
+          ],
+          "expected_errors": [
+            "OIDC_FETCH_DESTINATION"
+          ]
+        },
+        {
+          "name": "fetch-fc00::1",
+          "patches": [
+            {
+              "path": [
+                "fetched_endpoints"
+              ],
+              "value": [
+                {
+                  "url": "https://id.example.test/keys",
+                  "resolved_addresses": [
+                    "fc00::1"
+                  ],
+                  "purpose": "jwks"
+                }
+              ]
+            }
+          ],
+          "expected_errors": [
+            "OIDC_FETCH_DESTINATION"
+          ]
+        },
+        {
+          "name": "fetch-not-an-ip",
+          "patches": [
+            {
+              "path": [
+                "fetched_endpoints"
+              ],
+              "value": [
+                {
+                  "url": "https://id.example.test/keys",
+                  "resolved_addresses": [
+                    "not-an-ip"
+                  ],
+                  "purpose": "jwks"
+                }
+              ]
+            }
+          ],
+          "expected_errors": [
+            "OIDC_FETCH_DESTINATION"
+          ]
+        },
+        {
+          "name": "dns-rebinding",
+          "patches": [
+            {
+              "path": [
+                "fetched_endpoints"
+              ],
+              "value": [
+                {
+                  "url": "https://id.example.test/keys",
+                  "resolved_addresses": [
+                    "8.8.8.8",
+                    "10.0.0.1"
+                  ],
+                  "purpose": "jwks"
+                }
+              ]
+            }
+          ],
+          "expected_errors": [
+            "OIDC_FETCH_DESTINATION"
+          ]
+        },
+        {
+          "name": "missing-all",
+          "patches": [
+            {
+              "path": [
+                "verified_token_checks"
+              ],
+              "value": {}
+            }
+          ],
+          "expected_errors": [
+            "OIDC_TOKEN_VALIDATION"
+          ]
+        },
+        {
+          "name": "missing-signature",
+          "patches": [
+            {
+              "path": [
+                "verified_token_checks"
+              ],
+              "value": {
+                "issuer": true,
+                "audience": true,
+                "azp": true,
+                "nonce": true,
+                "expiry": true,
+                "iat": true,
+                "nbf": true,
+                "subject": true,
+                "directory": true,
+                "object": true
+              }
+            }
+          ],
+          "expected_errors": [
+            "OIDC_TOKEN_VALIDATION"
+          ]
+        },
+        {
+          "name": "nonboolean",
+          "patches": [
+            {
+              "path": [
+                "verified_token_checks"
+              ],
+              "value": {
+                "signature": "true",
+                "issuer": true,
+                "audience": true,
+                "azp": true,
+                "nonce": true,
+                "expiry": true,
+                "iat": true,
+                "nbf": true,
+                "subject": true,
+                "directory": true,
+                "object": true
+              }
+            }
+          ],
+          "expected_errors": [
+            "OIDC_TOKEN_VALIDATION"
+          ]
+        },
+        {
+          "name": "expired-transaction",
+          "patches": [
+            {
+              "path": [
+                "now"
+              ],
+              "value": 400
+            }
+          ],
+          "expected_errors": [
+            "OIDC_TRANSACTION_EXPIRED"
+          ]
+        },
+        {
+          "name": "endpoint-path",
+          "patches": [
+            {
+              "path": [
+                "fetched_endpoints"
+              ],
+              "value": [
+                {
+                  "purpose": "jwks",
+                  "url": "https://id.example.test/unapproved",
+                  "resolved_addresses": [
+                    "8.8.8.8"
+                  ]
+                }
+              ]
+            }
+          ],
+          "expected_errors": [
+            "OIDC_FETCH_ENDPOINT"
+          ]
+        },
+        {
+          "name": "endpoint-port",
+          "patches": [
+            {
+              "path": [
+                "fetched_endpoints"
+              ],
+              "value": [
+                {
+                  "purpose": "jwks",
+                  "url": "https://id.example.test:9443/keys",
+                  "resolved_addresses": [
+                    "8.8.8.8"
+                  ]
+                }
+              ]
+            }
+          ],
+          "expected_errors": [
+            "OIDC_FETCH_ENDPOINT"
+          ]
+        },
+        {
+          "name": "endpoint-query",
+          "patches": [
+            {
+              "path": [
+                "fetched_endpoints"
+              ],
+              "value": [
+                {
+                  "purpose": "jwks",
+                  "url": "https://id.example.test/keys?other=1",
+                  "resolved_addresses": [
+                    "8.8.8.8"
+                  ]
+                }
+              ]
+            }
+          ],
+          "expected_errors": [
+            "OIDC_FETCH_ENDPOINT"
+          ]
+        }
+      ]
+    },
+    "observations": {
+      "base": {
+        "cursor_scope": {
+          "data_scope": [
+            "t-a",
+            "p-a",
+            "task-a"
+          ],
+          "principal": "u-a",
+          "authorization_revision": 5,
+          "snapshot_id": "s-a"
+        },
+        "current_scope": {
+          "data_scope": [
+            "t-a",
+            "p-a",
+            "task-a"
+          ],
+          "principal": "u-a",
+          "authorization_revision": 5,
+          "snapshot_id": "s-a"
+        },
+        "now": 100,
+        "cursor_expires_at": 400,
+        "source_rows": [
+          {
+            "id": "o1",
+            "sequence": 1,
+            "scope": [
+              "t-a",
+              "p-a",
+              "task-a"
+            ],
+            "published": true,
+            "lineage_authorized": true,
+            "exposable": true,
+            "producer_class": "investigative_tool"
+          },
+          {
+            "id": "o2",
+            "sequence": 2,
+            "scope": [
+              "t-a",
+              "p-a",
+              "task-a"
+            ],
+            "published": true,
+            "lineage_authorized": true,
+            "exposable": true,
+            "producer_class": "investigative_tool"
+          },
+          {
+            "id": "o3",
+            "sequence": 3,
+            "scope": [
+              "t-a",
+              "p-a",
+              "task-a"
+            ],
+            "published": true,
+            "lineage_authorized": true,
+            "exposable": true,
+            "producer_class": "history_reader"
+          },
+          {
+            "id": "o4",
+            "sequence": 4,
+            "scope": [
+              "t-a",
+              "p-a",
+              "task-a"
+            ],
+            "published": true,
+            "lineage_authorized": true,
+            "exposable": false,
+            "producer_class": "investigative_tool"
+          },
+          {
+            "id": "o5",
+            "sequence": 5,
+            "scope": [
+              "t-a",
+              "p-a",
+              "task-a"
+            ],
+            "published": true,
+            "lineage_authorized": false,
+            "exposable": true,
+            "producer_class": "investigative_tool"
+          },
+          {
+            "id": "o6",
+            "sequence": 6,
+            "scope": [
+              "t-a",
+              "p-a",
+              "task-a"
+            ],
+            "published": true,
+            "lineage_authorized": true,
+            "exposable": true,
+            "producer_class": "investigative_tool"
+          }
+        ],
+        "after_sequence": 0,
+        "snapshot_high_water": 5,
+        "returned_ids": [
+          "o1",
+          "o2"
+        ],
+        "limit": 20,
+        "output_bytes": 300,
+        "token_parts": [
+          25,
+          30
+        ],
+        "scanned_bytes": 1000,
+        "elapsed_ms": 10,
+        "scan_truncated": false,
+        "coverage": "complete",
+        "raw_continuation_exposed": false,
+        "hidden_count_exposed": false,
+        "persisted_receipts": [
+          "o1",
+          "o2",
+          "o3",
+          "o4",
+          "o5",
+          "o6"
+        ],
+        "unready_artifact_published": false,
+        "receipt_disposition_atomic": true
+      },
+      "cases": [
+        {
+          "name": "valid",
+          "patches": [],
+          "expected_errors": []
+        },
+        {
+          "name": "expired",
+          "patches": [
+            {
+              "path": [
+                "now"
+              ],
+              "value": 400
+            }
+          ],
+          "expected_errors": [
+            "OBSERVATION_CURSOR"
+          ]
+        },
+        {
+          "name": "revoked",
+          "patches": [
+            {
+              "path": [
+                "current_scope",
+                "authorization_revision"
+              ],
+              "value": 6
+            }
+          ],
+          "expected_errors": [
+            "OBSERVATION_CURSOR"
+          ]
+        },
+        {
+          "name": "recursive-history",
+          "patches": [
+            {
+              "path": [
+                "returned_ids"
+              ],
+              "value": [
+                "o1",
+                "o2",
+                "o3"
+              ]
+            }
+          ],
+          "expected_errors": [
+            "OBSERVATION_ELIGIBILITY"
+          ]
+        },
+        {
+          "name": "private-outcome",
+          "patches": [
+            {
+              "path": [
+                "returned_ids"
+              ],
+              "value": [
+                "o1",
+                "o2",
+                "o4"
+              ]
+            }
+          ],
+          "expected_errors": [
+            "OBSERVATION_ELIGIBILITY"
+          ]
+        },
+        {
+          "name": "revoked-evidence",
+          "patches": [
+            {
+              "path": [
+                "returned_ids"
+              ],
+              "value": [
+                "o1",
+                "o2",
+                "o5"
+              ]
+            }
+          ],
+          "expected_errors": [
+            "OBSERVATION_ELIGIBILITY"
+          ]
+        },
+        {
+          "name": "new-row-after-snapshot",
+          "patches": [
+            {
+              "path": [
+                "returned_ids"
+              ],
+              "value": [
+                "o1",
+                "o2",
+                "o6"
+              ]
+            }
+          ],
+          "expected_errors": [
+            "OBSERVATION_ELIGIBILITY"
+          ]
+        },
+        {
+          "name": "stable-next-page",
+          "patches": [
+            {
+              "path": [
+                "after_sequence"
+              ],
+              "value": 1
+            },
+            {
+              "path": [
+                "returned_ids"
+              ],
+              "value": [
+                "o2"
+              ]
+            }
+          ],
+          "expected_errors": []
+        },
+        {
+          "name": "limit",
+          "patches": [
+            {
+              "path": [
+                "limit"
+              ],
+              "value": 51
+            }
+          ],
+          "expected_errors": [
+            "OBSERVATION_PAGE_LIMIT"
+          ]
+        },
+        {
+          "name": "partial-unreported",
+          "patches": [
+            {
+              "path": [
+                "scan_truncated"
+              ],
+              "value": true
+            }
+          ],
+          "expected_errors": [
+            "OBSERVATION_COVERAGE"
+          ]
+        },
+        {
+          "name": "partial-reported",
+          "patches": [
+            {
+              "path": [
+                "scan_truncated"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "coverage"
+              ],
+              "value": "partial"
+            }
+          ],
+          "expected_errors": []
+        },
+        {
+          "name": "raw-continuation",
+          "patches": [
+            {
+              "path": [
+                "raw_continuation_exposed"
+              ],
+              "value": true
+            }
+          ],
+          "expected_errors": [
+            "OBSERVATION_CONFIDENTIALITY"
+          ]
+        },
+        {
+          "name": "hidden-count",
+          "patches": [
+            {
+              "path": [
+                "hidden_count_exposed"
+              ],
+              "value": true
+            }
+          ],
+          "expected_errors": [
+            "OBSERVATION_CONFIDENTIALITY"
+          ]
+        },
+        {
+          "name": "missing-private-receipt",
+          "patches": [
+            {
+              "path": [
+                "persisted_receipts"
+              ],
+              "value": [
+                "o1",
+                "o2",
+                "o3",
+                "o5",
+                "o6"
+              ]
+            }
+          ],
+          "expected_errors": [
+            "OBSERVATION_OUTCOME_DURABILITY"
+          ]
+        },
+        {
+          "name": "unready-artifact",
+          "patches": [
+            {
+              "path": [
+                "unready_artifact_published"
+              ],
+              "value": true
+            }
+          ],
+          "expected_errors": [
+            "OBSERVATION_PUBLICATION"
+          ]
+        },
+        {
+          "name": "split-publication",
+          "patches": [
+            {
+              "path": [
+                "receipt_disposition_atomic"
+              ],
+              "value": false
+            }
+          ],
+          "expected_errors": [
+            "OBSERVATION_PUBLICATION"
+          ]
+        },
+        {
+          "name": "token-overflow",
+          "patches": [
+            {
+              "path": [
+                "token_parts"
+              ],
+              "value": [
+                1001,
+                1000
+              ]
+            }
+          ],
+          "expected_errors": [
+            "OBSERVATION_BOUNDS"
+          ]
+        },
+        {
+          "name": "byte-overflow",
+          "patches": [
+            {
+              "path": [
+                "output_bytes"
+              ],
+              "value": 16385
+            }
+          ],
+          "expected_errors": [
+            "OBSERVATION_BOUNDS"
+          ]
+        },
+        {
+          "name": "valid-bounded-short-page",
+          "patches": [
+            {
+              "path": [
+                "returned_ids"
+              ],
+              "value": [
+                "o1"
+              ]
+            },
+            {
+              "path": [
+                "scan_truncated"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "coverage"
+              ],
+              "value": "partial"
+            }
+          ],
+          "expected_errors": []
+        },
+        {
+          "name": "skipped-authorized-row",
+          "patches": [
+            {
+              "path": [
+                "returned_ids"
+              ],
+              "value": [
+                "o2"
+              ]
+            },
+            {
+              "path": [
+                "scan_truncated"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "coverage"
+              ],
+              "value": "partial"
+            }
+          ],
+          "expected_errors": [
+            "OBSERVATION_ELIGIBILITY"
+          ]
+        }
+      ]
+    },
+    "integration": {
+      "base": {
+        "authenticated_scope": [
+          "t-a",
+          "p-a"
+        ],
+        "project_admin_grant": true,
+        "configuration_owners": [
+          [
+            "t-a",
+            "p-a"
+          ],
+          [
+            "t-a",
+            "p-a"
+          ],
+          [
+            "t-a",
+            "p-a"
+          ],
+          [
+            "t-a",
+            "p-a"
+          ],
+          [
+            "t-a",
+            "p-a"
+          ]
+        ],
+        "source_owners": [
+          [
+            "t-a",
+            "p-a"
+          ],
+          [
+            "t-a",
+            "p-a"
+          ],
+          [
+            "t-a",
+            "p-a"
+          ]
+        ],
+        "graph_owners": [
+          [
+            "t-a",
+            "p-a"
+          ],
+          [
+            "t-a",
+            "p-a"
+          ],
+          [
+            "t-a",
+            "p-a"
+          ]
+        ],
+        "source_records": [
+          {
+            "tenant": "t-a",
+            "project": "p-a",
+            "connection": "connection-p-a",
+            "provider_object": "same-object"
+          },
+          {
+            "tenant": "t-a",
+            "project": "p-b",
+            "connection": "connection-p-b",
+            "provider_object": "same-object"
+          }
+        ],
+        "stored_source_keys": [
+          [
+            "t-a",
+            "p-a",
+            "connection-p-a",
+            "same-object"
+          ],
+          [
+            "t-a",
+            "p-b",
+            "connection-p-b",
+            "same-object"
+          ]
+        ],
+        "deleted_projects": [
+          "p-a"
+        ],
+        "deletion_project": "p-a",
+        "member_candidates": [
+          {
+            "tenant": "t-a",
+            "user_id": "pending-a",
+            "display_name": "Teammate"
+          }
+        ]
+      },
+      "cases": [
+        {
+          "name": "project-workflow-authorized",
+          "patches": [],
+          "expected_errors": []
+        },
+        {
+          "name": "foreign-candidate",
+          "patches": [
+            {
+              "path": [
+                "configuration_owners"
+              ],
+              "value": [
+                [
+                  "t-a",
+                  "p-a"
+                ],
+                [
+                  "t-a",
+                  "p-b"
+                ]
+              ]
+            }
+          ],
+          "expected_errors": [
+            "PROJECT_CONFIG_SCOPE"
+          ]
+        },
+        {
+          "name": "foreign-source-connection",
+          "patches": [
+            {
+              "path": [
+                "source_owners"
+              ],
+              "value": [
+                [
+                  "t-a",
+                  "p-a"
+                ],
+                [
+                  "t-a",
+                  "p-b"
+                ]
+              ]
+            }
+          ],
+          "expected_errors": [
+            "PROJECT_SOURCE_SCOPE"
+          ]
+        },
+        {
+          "name": "foreign-graph-seed-acl-insufficient",
+          "patches": [
+            {
+              "path": [
+                "graph_owners"
+              ],
+              "value": [
+                [
+                  "t-a",
+                  "p-a"
+                ],
+                [
+                  "t-a",
+                  "p-b"
+                ]
+              ]
+            }
+          ],
+          "expected_errors": [
+            "PROJECT_GRAPH_SCOPE"
+          ]
+        },
+        {
+          "name": "tenant-admin-without-project",
+          "patches": [
+            {
+              "path": [
+                "project_admin_grant"
+              ],
+              "value": false
+            }
+          ],
+          "expected_errors": [
+            "PROJECT_CONFIG_GRANT"
+          ]
+        },
+        {
+          "name": "tenant-only-source-key",
+          "patches": [
+            {
+              "path": [
+                "stored_source_keys"
+              ],
+              "value": [
+                [
+                  "t-a",
+                  "same-object"
+                ]
+              ]
+            }
+          ],
+          "expected_errors": [
+            "PROJECT_SOURCE_IDENTITY"
+          ]
+        },
+        {
+          "name": "cross-project-deletion",
+          "patches": [
+            {
+              "path": [
+                "deleted_projects"
+              ],
+              "value": [
+                "p-a",
+                "p-b"
+              ]
+            }
+          ],
+          "expected_errors": [
+            "PROJECT_SOURCE_DELETION"
+          ]
+        },
+        {
+          "name": "foreign-member",
+          "patches": [
+            {
+              "path": [
+                "member_candidates"
+              ],
+              "value": [
+                {
+                  "tenant": "t-b",
+                  "user_id": "other",
+                  "display_name": "Other"
+                }
+              ]
+            }
+          ],
+          "expected_errors": [
+            "PROJECT_MEMBER_DISCLOSURE"
+          ]
+        },
+        {
+          "name": "member-provider-disclosure",
+          "patches": [
+            {
+              "path": [
+                "member_candidates"
+              ],
+              "value": [
+                {
+                  "tenant": "t-a",
+                  "user_id": "pending",
+                  "display_name": "Teammate",
+                  "issuer": "https://private.example.test"
+                }
+              ]
+            }
+          ],
+          "expected_errors": [
+            "PROJECT_MEMBER_DISCLOSURE"
+          ]
+        }
+      ]
+    },
+    "slack_selection": {
+      "base": {
+        "transaction": {
+          "tenant": "t-a",
+          "user": "u-a",
+          "installation": "i-a",
+          "channel_user": "su-a",
+          "channel": "dm-a",
+          "event": "event-a",
+          "message_digest": "digest-a"
+        },
+        "request": {
+          "tenant": "t-a",
+          "user": "u-a",
+          "installation": "i-a",
+          "channel_user": "su-a",
+          "channel": "dm-a",
+          "event": "event-a",
+          "message_digest": "digest-a"
+        },
+        "now": 100,
+        "expires_at": 400,
+        "identity_current": true,
+        "selected_project": "p-a",
+        "authorized_projects": [
+          "p-a"
+        ],
+        "project_status": "active",
+        "admitted_project": "p-a",
+        "committed_before_ack": true,
+        "commit_ids": [
+          "tx-a",
+          "tx-a",
+          "tx-a"
+        ],
+        "prior_case_id": null,
+        "case_id": "case-a",
+        "same_intent": true,
+        "run_id": "run-example"
+      },
+      "cases": [
+        {
+          "name": "selected-message-admission",
+          "patches": [],
+          "expected_errors": []
+        },
+        {
+          "name": "swapped-tenant",
+          "patches": [
+            {
+              "path": [
+                "request",
+                "tenant"
+              ],
+              "value": "other"
+            }
+          ],
+          "expected_errors": [
+            "SLACK_SELECTION_BINDING"
+          ]
+        },
+        {
+          "name": "swapped-user",
+          "patches": [
+            {
+              "path": [
+                "request",
+                "user"
+              ],
+              "value": "other"
+            }
+          ],
+          "expected_errors": [
+            "SLACK_SELECTION_BINDING"
+          ]
+        },
+        {
+          "name": "swapped-installation",
+          "patches": [
+            {
+              "path": [
+                "request",
+                "installation"
+              ],
+              "value": "other"
+            }
+          ],
+          "expected_errors": [
+            "SLACK_SELECTION_BINDING"
+          ]
+        },
+        {
+          "name": "swapped-channel_user",
+          "patches": [
+            {
+              "path": [
+                "request",
+                "channel_user"
+              ],
+              "value": "other"
+            }
+          ],
+          "expected_errors": [
+            "SLACK_SELECTION_BINDING"
+          ]
+        },
+        {
+          "name": "swapped-channel",
+          "patches": [
+            {
+              "path": [
+                "request",
+                "channel"
+              ],
+              "value": "other"
+            }
+          ],
+          "expected_errors": [
+            "SLACK_SELECTION_BINDING"
+          ]
+        },
+        {
+          "name": "swapped-event",
+          "patches": [
+            {
+              "path": [
+                "request",
+                "event"
+              ],
+              "value": "other"
+            }
+          ],
+          "expected_errors": [
+            "SLACK_SELECTION_BINDING"
+          ]
+        },
+        {
+          "name": "swapped-message_digest",
+          "patches": [
+            {
+              "path": [
+                "request",
+                "message_digest"
+              ],
+              "value": "other"
+            }
+          ],
+          "expected_errors": [
+            "SLACK_SELECTION_BINDING"
+          ]
+        },
+        {
+          "name": "expired",
+          "patches": [
+            {
+              "path": [
+                "now"
+              ],
+              "value": 400
+            }
+          ],
+          "expected_errors": [
+            "SLACK_SELECTION_EXPIRED"
+          ]
+        },
+        {
+          "name": "revoked-project",
+          "patches": [
+            {
+              "path": [
+                "authorized_projects"
+              ],
+              "value": []
+            }
+          ],
+          "expected_errors": [
+            "SLACK_SELECTION_AUTHORITY"
+          ]
+        },
+        {
+          "name": "suspended-project",
+          "patches": [
+            {
+              "path": [
+                "project_status"
+              ],
+              "value": "suspended"
+            }
+          ],
+          "expected_errors": [
+            "SLACK_SELECTION_AUTHORITY"
+          ]
+        },
+        {
+          "name": "browser-current-project-ignored",
+          "patches": [
+            {
+              "path": [
+                "admitted_project"
+              ],
+              "value": "p-b"
+            }
+          ],
+          "expected_errors": [
+            "SLACK_SELECTION_PROJECT"
+          ]
+        },
+        {
+          "name": "premature-ack",
+          "patches": [
+            {
+              "path": [
+                "committed_before_ack"
+              ],
+              "value": false
+            }
+          ],
+          "expected_errors": [
+            "SLACK_SELECTION_ATOMICITY"
+          ]
+        },
+        {
+          "name": "split-commit",
+          "patches": [
+            {
+              "path": [
+                "commit_ids"
+              ],
+              "value": [
+                "tx-a",
+                "tx-b"
+              ]
+            }
+          ],
+          "expected_errors": [
+            "SLACK_SELECTION_ATOMICITY"
+          ]
+        },
+        {
+          "name": "committed-retry",
+          "patches": [
+            {
+              "path": [
+                "prior_case_id"
+              ],
+              "value": "case-a"
+            }
+          ],
+          "expected_errors": []
+        },
+        {
+          "name": "duplicate-case",
+          "patches": [
+            {
+              "path": [
+                "prior_case_id"
+              ],
+              "value": "case-old"
+            }
+          ],
+          "expected_errors": [
+            "SLACK_SELECTION_REPLAY"
+          ]
+        },
+        {
+          "name": "different-selection-replay",
+          "patches": [
+            {
+              "path": [
+                "prior_case_id"
+              ],
+              "value": "case-a"
+            },
+            {
+              "path": [
+                "same_intent"
+              ],
+              "value": false
+            }
+          ],
+          "expected_errors": [
+            "SLACK_SELECTION_REPLAY"
+          ]
+        }
+      ]
+    },
+    "budgets": {
+      "base": {
+        "tenant_limit": 100,
+        "allocations": {
+          "application_db": 60,
+          "knowledge_db": 25,
+          "memory_db": 15
+        },
+        "domain": "application_db",
+        "projects": {
+          "p-a": {
+            "settled": 20,
+            "held": 15
+          },
+          "p-b": {
+            "settled": 5,
+            "held": 10
+          }
+        },
+        "proposed": 10,
+        "project_limit": 45,
+        "selected_project": "p-a",
+        "allocation_revision": 4,
+        "current_revision": 4,
+        "restore_tail_replayed": true,
+        "unknown_released": false,
+        "namespace_total": 8,
+        "namespace_proposed": 2,
+        "namespace_limit": 10,
+        "project_states": [
+          "provisioning",
+          "active",
+          "suspended",
+          "provisioning_failed"
+        ],
+        "new_projects": 0,
+        "max_projects": 4,
+        "lifecycle_allowance_before": 100,
+        "lifecycle_allowance_after": 100,
+        "donor_reduction_acknowledged": true,
+        "recipient_increase": false
+      },
+      "cases": [
+        {
+          "name": "two-projects-share-domain-ceiling",
+          "patches": [],
+          "expected_errors": []
+        },
+        {
+          "name": "two-project-concurrent-reservation",
+          "patches": [
+            {
+              "path": [
+                "proposed"
+              ],
+              "value": 11
+            }
+          ],
+          "expected_errors": [
+            "BUDGET_DOMAIN_EXHAUSTED",
+            "BUDGET_PROJECT_EXHAUSTED"
+          ]
+        },
+        {
+          "name": "three-domain-allocations-exceed-tenant",
+          "patches": [
+            {
+              "path": [
+                "allocations",
+                "memory_db"
+              ],
+              "value": 16
+            }
+          ],
+          "expected_errors": [
+            "BUDGET_TENANT_ALLOCATION"
+          ]
+        },
+        {
+          "name": "settled-spend-not-reset",
+          "patches": [
+            {
+              "path": [
+                "projects",
+                "p-b",
+                "settled"
+              ],
+              "value": 20
+            }
+          ],
+          "expected_errors": [
+            "BUDGET_DOMAIN_EXHAUSTED"
+          ]
+        },
+        {
+          "name": "project-lifecycle-cannot-replenish",
+          "patches": [
+            {
+              "path": [
+                "lifecycle_allowance_after"
+              ],
+              "value": 200
+            }
+          ],
+          "expected_errors": [
+            "BUDGET_LIFECYCLE_RESET"
+          ]
+        },
+        {
+          "name": "unknown-provisioning-reservation-held",
+          "patches": [
+            {
+              "path": [
+                "unknown_released"
+              ],
+              "value": true
+            }
+          ],
+          "expected_errors": [
+            "BUDGET_UNKNOWN_RELEASE"
+          ]
+        },
+        {
+          "name": "restore-revision-fenced",
+          "patches": [
+            {
+              "path": [
+                "allocation_revision"
+              ],
+              "value": 3
+            }
+          ],
+          "expected_errors": [
+            "BUDGET_REVISION"
+          ]
+        },
+        {
+          "name": "restore-tail-required",
+          "patches": [
+            {
+              "path": [
+                "restore_tail_replayed"
+              ],
+              "value": false
+            }
+          ],
+          "expected_errors": [
+            "BUDGET_REVISION"
+          ]
+        },
+        {
+          "name": "all-project-states-consume-slot",
+          "patches": [
+            {
+              "path": [
+                "new_projects"
+              ],
+              "value": 1
+            }
+          ],
+          "expected_errors": [
+            "BUDGET_PROJECT_COUNT"
+          ]
+        },
+        {
+          "name": "namespace-ceiling-across-projects",
+          "patches": [
+            {
+              "path": [
+                "namespace_proposed"
+              ],
+              "value": 3
+            }
+          ],
+          "expected_errors": [
+            "BUDGET_NAMESPACE_EXHAUSTED"
+          ]
+        },
+        {
+          "name": "transfer-donor-must-acknowledge",
+          "patches": [
+            {
+              "path": [
+                "recipient_increase"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "donor_reduction_acknowledged"
+              ],
+              "value": false
+            }
+          ],
+          "expected_errors": [
+            "BUDGET_TRANSFER"
+          ]
+        }
+      ]
+    },
+    "budget_policy": {
+      "base": {
+        "policy": {
+          "policy_id": "policy-example",
+          "revision": 1,
+          "tenant_id": "tenant-example",
+          "deployment_id": "deployment-example",
+          "window_id": "window-example",
+          "dimensions": [
+            {
+              "dimension": "tokens",
+              "tenant_limit": 100,
+              "domain_allocations": {
+                "application_db": 60,
+                "knowledge_db": 25,
+                "memory_db": 15
+              }
+            },
+            {
+              "dimension": "tool_calls",
+              "tenant_limit": 100,
+              "domain_allocations": {
+                "application_db": 60,
+                "knowledge_db": 25,
+                "memory_db": 15
+              }
+            },
+            {
+              "dimension": "cost_microunits",
+              "tenant_limit": 100,
+              "domain_allocations": {
+                "application_db": 60,
+                "knowledge_db": 25,
+                "memory_db": 15
+              }
+            },
+            {
+              "dimension": "execution_cpu_millicores",
+              "tenant_limit": 100,
+              "domain_allocations": {
+                "application_db": 60,
+                "knowledge_db": 0,
+                "memory_db": 0
+              }
+            },
+            {
+              "dimension": "execution_memory_bytes",
+              "tenant_limit": 100,
+              "domain_allocations": {
+                "application_db": 60,
+                "knowledge_db": 0,
+                "memory_db": 0
+              }
+            },
+            {
+              "dimension": "execution_pods",
+              "tenant_limit": 100,
+              "domain_allocations": {
+                "application_db": 60,
+                "knowledge_db": 0,
+                "memory_db": 0
+              }
+            }
+          ]
+        },
+        "global_limits": {
+          "tokens": 200,
+          "tool_calls": 200,
+          "cost_microunits": 200,
+          "execution_cpu_millicores": 200,
+          "execution_memory_bytes": 200,
+          "execution_pods": 200
+        },
+        "tenant_reservations": {
+          "tokens": [
+            100,
+            100
+          ],
+          "tool_calls": [
+            100,
+            100
+          ],
+          "cost_microunits": [
+            100,
+            100
+          ],
+          "execution_cpu_millicores": [
+            100,
+            100
+          ],
+          "execution_memory_bytes": [
+            100,
+            100
+          ],
+          "execution_pods": [
+            100,
+            100
+          ]
+        }
+      },
+      "cases": [
+        {
+          "name": "finite-policy-composition",
+          "patches": [],
+          "expected_errors": []
+        },
+        {
+          "name": "duplicate-dimension",
+          "patches": [
+            {
+              "path": [
+                "policy",
+                "dimensions",
+                1,
+                "dimension"
+              ],
+              "value": "tokens"
+            }
+          ],
+          "expected_errors": [
+            "BUDGET_POLICY_DIMENSIONS"
+          ]
+        },
+        {
+          "name": "missing-dimension",
+          "patches": [
+            {
+              "path": [
+                "policy",
+                "dimensions"
+              ],
+              "value": [
+                {
+                  "dimension": "tokens",
+                  "tenant_limit": 100,
+                  "domain_allocations": {
+                    "application_db": 60,
+                    "knowledge_db": 25,
+                    "memory_db": 15
+                  }
+                },
+                {
+                  "dimension": "tool_calls",
+                  "tenant_limit": 100,
+                  "domain_allocations": {
+                    "application_db": 60,
+                    "knowledge_db": 25,
+                    "memory_db": 15
+                  }
+                },
+                {
+                  "dimension": "cost_microunits",
+                  "tenant_limit": 100,
+                  "domain_allocations": {
+                    "application_db": 60,
+                    "knowledge_db": 25,
+                    "memory_db": 15
+                  }
+                },
+                {
+                  "dimension": "execution_cpu_millicores",
+                  "tenant_limit": 100,
+                  "domain_allocations": {
+                    "application_db": 60,
+                    "knowledge_db": 0,
+                    "memory_db": 0
+                  }
+                },
+                {
+                  "dimension": "execution_memory_bytes",
+                  "tenant_limit": 100,
+                  "domain_allocations": {
+                    "application_db": 60,
+                    "knowledge_db": 0,
+                    "memory_db": 0
+                  }
+                }
+              ]
+            }
+          ],
+          "expected_errors": [
+            "BUDGET_POLICY_DIMENSIONS"
+          ]
+        },
+        {
+          "name": "namespace-wrong-domain",
+          "patches": [
+            {
+              "path": [
+                "policy",
+                "dimensions",
+                3,
+                "domain_allocations",
+                "knowledge_db"
+              ],
+              "value": 5
+            }
+          ],
+          "expected_errors": [
+            "BUDGET_NAMESPACE_OWNER"
+          ]
+        },
+        {
+          "name": "tenant-sum-exceeds-global",
+          "patches": [
+            {
+              "path": [
+                "tenant_reservations",
+                "tokens"
+              ],
+              "value": [
+                100,
+                101
+              ]
+            }
+          ],
+          "expected_errors": [
+            "BUDGET_GLOBAL_ALLOCATION"
+          ]
+        },
+        {
+          "name": "domain-sum-exceeds-tenant",
+          "patches": [
+            {
+              "path": [
+                "policy",
+                "dimensions",
+                0,
+                "domain_allocations",
+                "application_db"
+              ],
+              "value": 61
+            }
+          ],
+          "expected_errors": [
+            "BUDGET_TENANT_ALLOCATION"
+          ]
+        }
+      ]
+    }
+  }
+}

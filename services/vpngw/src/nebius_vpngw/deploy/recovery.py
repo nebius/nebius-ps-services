@@ -47,6 +47,10 @@ class ArgumentFailure(click.BadParameter):
         super().__init__(self.explanation)
 
 
+class WorkloadCoverageUnavailable(DiagnosticFailure):
+    first = Failure("planning", "no-covered-workload-subnets")
+
+
 class WriterBusy(DiagnosticFailure):
     first = Failure("command-lock", "deployment-writer-active")
 
@@ -76,6 +80,7 @@ class PackagePreparationFailure(DiagnosticFailure):
     """Marker for product-owned member and sanitized package detail."""
 
     member: int
+    member_label: str
     detail: str | None
 
 
@@ -852,12 +857,86 @@ CAUSES = {
     ),
     **{
         f"package-preparation-failed-member-{member}": (
-            f"Package preparation failed on member {member}.",
+            f"Package preparation failed on member index {member}.",
             "Inspect the retained member package diagnostic, resolve its blocker, then resume the same command.",
             "Settle the original package worker and restore package preparation prerequisites first.",
         )
-        for member in (1, 2)
+        for member in (0, 1)
     },
+    "package-worker-failed": (
+        "The guest package worker failed before completing preparation.",
+        "Inspect the member's reported cause, its journaled worker output "
+        "(collected by support-bundle), or the failure log retained in the member's "
+        "worker directory, resolve the blocker, then resume the same command.",
+        "Settle the original package worker and restore package preparation prerequisites first.",
+    ),
+    "agent-wheel-source-mismatch": (
+        "The selected agent wheel does not match this CLI's exact package sources.",
+        "Unset VPNGW_AGENT_WHEEL to build the wheel from the current sources, or "
+        "select a wheel built from this exact CLI; an interrupted rolling release "
+        "transition instead resumes with its original pinned artifact.",
+        "The deployed agent artifact must be byte-identical to this CLI's package owner.",
+    ),
+    "no-covered-workload-subnets": (
+        "No existing workload subnets are covered by gateway.local_prefixes.",
+        "Create or include at least one workload subnet whose CIDR falls inside "
+        "gateway.local_prefixes, or correct local_prefixes to the intended "
+        "workload subnet CIDRs, then rerun the same command.",
+        "Ordinary route planning requires at least one covered workload subnet.",
+    ),
+    "managed-route-scope-changed": (
+        "Workload subnets covered by gateway.local_prefixes changed since the last apply.",
+        "Rerun apply and approve the planned managed route-scope adoption, or remove the "
+        "new subnet, or select exact retained subnet CIDRs in local_prefixes.",
+        "The retained managed route targets must match the observed workload subnets, or "
+        "the drift must be adopted through an approved plan first.",
+    ),
+    "rolling-artifact-pinned": (
+        "An interrupted rolling release transition is pinned to its original artifact.",
+        "Resume apply with the exact original artifact: reinstall the CLI release that "
+        "started the transition, or point VPNGW_AGENT_WHEEL at the retained wheel in the "
+        "artifact cache; software repair remains the last resort.",
+        "The rolling transition completes only with the artifact it staged and verified.",
+    ),
+    "rolling-transfer-incomplete": (
+        "The rolling upgrade's planned failover did not reach a verified cutover.",
+        "Run status; when both members are reachable, rerun the same apply to resume "
+        "the rolling release transition with its original artifact.",
+        "The planned ownership transfer must settle before the former owner is upgraded.",
+    ),
+    "rolling-restoration-incomplete": (
+        "The rolling upgrade's cutover committed, but the former owner is not yet "
+        "restored as standby.",
+        "Automatic background restoration may still be running; run status, then rerun "
+        "the same apply to resume the rolling release transition.",
+        "Standby redundancy must be restored before the former owner's in-place upgrade.",
+    ),
+    "rolling-target-promoted": (
+        "The rolling leg's target member serves (or was just promoted) as the "
+        "owner, so fencing it would interrupt traffic.",
+        "Run status to confirm the pair settled, then rerun the same apply: the "
+        "legs re-derive their roles (or refresh them automatically before any "
+        "fencing effect) and resume with the original artifact.",
+        "A rolling leg only ever fences the member that is passive under the "
+        "expected owner; a promoted target's apply lock is released on refusal.",
+    ),
+    "rolling-transition-pinned": (
+        "A rolling release transition still owns this transaction, and the requested "
+        "coordinated work carries no recovery evidence that retires its marker.",
+        "Rerun the same apply with the retained pair and the original artifact to "
+        "resume the rolling transition, or recover the missing member first; member "
+        "loss, an approved recreate or a planned replacement supersede the marker "
+        "automatically.",
+        "The rolling marker guards a half-upgraded pair; coordinated stopped-pair "
+        "effects must not mix into its transaction.",
+    ),
+    "repair_purge_blocked": (
+        "The repair purge simulation proposed a package change outside the "
+        "product-exclusive strongSwan and FRR set.",
+        "Inspect the member's APT state for held or dependent foreign packages, resolve "
+        "that dependency, then rerun apply --repair.",
+        "The clean-slate purge may only remove the product-exclusive native packages.",
+    ),
     "attached-boot-disk-unavailable": (
         "A configured gateway's attached boot disk is unavailable.",
         "Restore authoritative access to the exact attached disk and verify its identity, then retry.",
@@ -1344,15 +1423,16 @@ def advice(
         if isinstance(item, PackagePreparationFailure):
             cause_code = code
             code = f"package-preparation-failed-member-{item.member}"
+            label = getattr(item, "member_label", None) or f"index {item.member}"
             if cause_code != "unknown-failure" and not cause_code.startswith(
                 "package-preparation-failed-member-"
             ):
                 if item.detail:
                     reason = item.detail + ". " + reason
-                reason = f"Package preparation failed on member {item.member}. {reason}"
+                reason = f"Package preparation failed on member {label}. {reason}"
             else:
                 detail = item.detail or "unexpected package-preparation error; the cause is unknown"
-                reason = f"Package preparation failed on member {item.member}. {detail}"
+                reason = f"Package preparation failed on member {label}. {detail}"
                 action = detail + "; correct the reported problem and resume the same command."
             break
         if isinstance(item, ArgumentFailure):

@@ -1,0 +1,1039 @@
+{
+  "schema_version": 2,
+  "status": "design-only",
+  "boundaries": [
+    {
+      "id": "public_product",
+      "responsibility": "Reusable product source rooted at agents/agent-execution-platform/ in the public nebius-ps-services repository, and non-OCI public distributions"
+    },
+    {
+      "id": "infrastructure",
+      "responsibility": "Physical platform and protected runtime stores, including independent recovery"
+    },
+    {
+      "id": "private_deployment",
+      "responsibility": "Reviewed nonsecret environment configuration and infrastructure artifacts; the internal Nebius deployment retains the private ai-support-agent repository on internal GitLab"
+    },
+    {
+      "id": "postgresql",
+      "responsibility": "Logical application, knowledge, memory and separate Temporal authorities"
+    },
+    {
+      "id": "public_registry",
+      "responsibility": "Release-owner published container images, Helm charts and qualified OCI evidence in Nebius Container Registry"
+    }
+  ],
+  "locations": {
+    "public_git": "public_product",
+    "public_artifacts": "public_product",
+    "private_git": "private_deployment",
+    "runtime_config": "infrastructure",
+    "secrets": "infrastructure",
+    "objects": "infrastructure",
+    "workspaces": "infrastructure",
+    "telemetry": "infrastructure",
+    "cache": "infrastructure",
+    "infrastructure_state": "infrastructure",
+    "recovery": "infrastructure",
+    "application_db": "postgresql",
+    "knowledge_db": "postgresql",
+    "memory_db": "postgresql",
+    "temporal_db": "postgresql",
+    "observability_db": "postgresql",
+    "public_registry": "public_registry"
+  },
+  "private_environment_roots": {
+    "dev": "clusters/dev",
+    "prod": "clusters/prod"
+  },
+  "dev_data_policy": "synthetic-by-default; reviewed real-data imports; no content-based real-customer classifier",
+  "information_classes": [
+    {
+      "id": "product_source",
+      "authoritative_owner": "product maintainers",
+      "allowed_locations": [
+        "public_git",
+        "public_artifacts",
+        "public_registry"
+      ],
+      "prohibited_locations": [
+        "private_git"
+      ],
+      "permitted_git_form": "public-source",
+      "environment_scope": "neutral",
+      "acceptance_ids": [
+        "P-03",
+        "P-04",
+        "P-05",
+        "P-06",
+        "P-01",
+        "P-02",
+        "CAP-01",
+        "P-32",
+        "P-35",
+        "P-37"
+      ],
+      "contract_ref": "behavior/packaging-configuration-and-deployment.md",
+      "contents": "Reusable product code, schemas, generic infrastructure/chart templates, skills and unbound dashboard assets; synthetic fixtures are product source. Built public container images and packaged Helm charts are derived distributions in public_registry; Git remains the source authority."
+    },
+    {
+      "id": "infrastructure_definitions",
+      "authoritative_owner": "platform operator",
+      "allowed_locations": [
+        "private_git"
+      ],
+      "prohibited_locations": [
+        "public_git",
+        "public_artifacts",
+        "public_registry"
+      ],
+      "permitted_git_form": "nonsecret-configuration",
+      "environment_scope": "environment",
+      "acceptance_ids": [
+        "P-03",
+        "P-04",
+        "P-05",
+        "P-06",
+        "P-01"
+      ],
+      "contract_ref": "behavior/packaging-configuration-and-deployment.md",
+      "contents": "Reviewed nonsecret environment-specific platform definitions and sanitized generated artifacts; excludes state, plans and application bundle inputs."
+    },
+    {
+      "id": "deployment_identity",
+      "authoritative_owner": "platform operator",
+      "allowed_locations": [
+        "private_git",
+        "runtime_config",
+        "application_db"
+      ],
+      "prohibited_locations": [
+        "public_git",
+        "public_artifacts",
+        "public_registry"
+      ],
+      "permitted_git_form": "nonsecret-configuration",
+      "environment_scope": "environment",
+      "acceptance_ids": [
+        "P-03",
+        "P-04",
+        "P-05",
+        "P-06",
+        "TP-02"
+      ],
+      "contract_ref": "behavior/packaging-configuration-and-deployment.md",
+      "contents": "Actual environment resource identities, topology and confidential endpoints; runtime observations do not replace desired Git bindings. Registry tenant/project/resource IDs and their mapping to an approved public prefix belong only to private publisher infrastructure configuration; the ordinary ID-derived registry path is also confidential."
+    },
+    {
+      "id": "desired_settings",
+      "authoritative_owner": "deployment configuration owner",
+      "allowed_locations": [
+        "private_git",
+        "runtime_config"
+      ],
+      "prohibited_locations": [
+        "public_git",
+        "public_artifacts",
+        "public_registry"
+      ],
+      "permitted_git_form": "nonsecret-configuration",
+      "environment_scope": "environment",
+      "acceptance_ids": [
+        "P-03",
+        "P-04",
+        "P-05",
+        "P-06",
+        "CAP-10",
+        "CAP-12",
+        "OBS-12"
+      ],
+      "contract_ref": "behavior/packaging-configuration-and-deployment.md",
+      "contents": "Desired deployment policy/settings and bound dashboard exports, including schema-validated nonsecret projections on private review branches. Review projections are proposals only; protected reviewed merge establishes desired authority and lifecycle activation establishes runtime authority."
+    },
+    {
+      "id": "active_configuration",
+      "authoritative_owner": "application configuration owner",
+      "allowed_locations": [
+        "application_db",
+        "runtime_config"
+      ],
+      "prohibited_locations": [
+        "public_git",
+        "public_artifacts",
+        "private_git",
+        "public_registry"
+      ],
+      "permitted_git_form": "references-only",
+      "environment_scope": "environment",
+      "acceptance_ids": [
+        "P-03",
+        "P-04",
+        "P-05",
+        "P-06",
+        "CAP-12",
+        "CAP-16",
+        "X-36"
+      ],
+      "contract_ref": "behavior/packaging-configuration-and-deployment.md",
+      "contents": "Activated configuration revisions, provenance and selected runtime projections; not an alternative desired-state editor."
+    },
+    {
+      "id": "application_settings",
+      "authoritative_owner": "application domain owner",
+      "allowed_locations": [
+        "application_db"
+      ],
+      "prohibited_locations": [
+        "public_git",
+        "public_artifacts",
+        "private_git",
+        "public_registry"
+      ],
+      "permitted_git_form": "none",
+      "environment_scope": "environment",
+      "acceptance_ids": [
+        "P-03",
+        "P-04",
+        "P-05",
+        "P-06",
+        "ADM-04",
+        "ADM-05"
+      ],
+      "contract_ref": "behavior/administration-and-connections.md",
+      "contents": "Domain-managed settings and current narrowing/availability overlays; excludes Git-owned desired deployment fields."
+    },
+    {
+      "id": "human_identity",
+      "authoritative_owner": "identity domain owner",
+      "allowed_locations": [
+        "application_db"
+      ],
+      "prohibited_locations": [
+        "public_git",
+        "public_artifacts",
+        "private_git",
+        "public_registry"
+      ],
+      "permitted_git_form": "none",
+      "environment_scope": "environment",
+      "acceptance_ids": [
+        "P-03",
+        "P-04",
+        "P-05",
+        "P-06",
+        "IAM-10",
+        "IAM-11",
+        "IAM-17"
+      ],
+      "contract_ref": "behavior/human-access-and-federation.md",
+      "contents": "Users, groups, roles, federation metadata, access decisions and identity lifecycle records."
+    },
+    {
+      "id": "authentication_verifiers",
+      "authoritative_owner": "identity domain owner",
+      "allowed_locations": [
+        "application_db"
+      ],
+      "prohibited_locations": [
+        "public_git",
+        "public_artifacts",
+        "private_git",
+        "public_registry"
+      ],
+      "permitted_git_form": "none",
+      "environment_scope": "environment",
+      "acceptance_ids": [
+        "P-03",
+        "P-04",
+        "P-05",
+        "P-06",
+        "IAM-01",
+        "IAM-18"
+      ],
+      "contract_ref": "behavior/human-access-and-federation.md",
+      "contents": "One-way password and recovery-code verifiers only; not recoverable passwords or MFA seeds."
+    },
+    {
+      "id": "credential_values",
+      "authoritative_owner": "credential custodian",
+      "allowed_locations": [
+        "secrets",
+        "recovery"
+      ],
+      "prohibited_locations": [
+        "public_git",
+        "public_artifacts",
+        "private_git",
+        "public_registry"
+      ],
+      "permitted_git_form": "references-only",
+      "environment_scope": "environment",
+      "acceptance_ids": [
+        "P-03",
+        "P-04",
+        "P-05",
+        "P-06",
+        "ADM-24",
+        "P-11",
+        "P-20",
+        "TP-09"
+      ],
+      "contract_ref": "behavior/integrations-and-credentials.md",
+      "contents": "Usable credentials, OAuth tokens, MFA seeds and private keys, including reversibly encrypted copies; independently protected recovery custody applies."
+    },
+    {
+      "id": "desired_credential_references",
+      "authoritative_owner": "deployment configuration owner",
+      "allowed_locations": [
+        "private_git"
+      ],
+      "prohibited_locations": [
+        "public_git",
+        "public_artifacts",
+        "public_registry"
+      ],
+      "permitted_git_form": "nonsecret-configuration",
+      "environment_scope": "environment",
+      "acceptance_ids": [
+        "P-03",
+        "P-04",
+        "P-05",
+        "P-06",
+        "CAP-06"
+      ],
+      "contract_ref": "behavior/information-boundaries.md",
+      "contents": "Nonsecret desired Secret names/keys and intended consumer bindings; no value materialization."
+    },
+    {
+      "id": "case_records",
+      "authoritative_owner": "application domain owner",
+      "allowed_locations": [
+        "application_db"
+      ],
+      "prohibited_locations": [
+        "public_git",
+        "public_artifacts",
+        "private_git",
+        "public_registry"
+      ],
+      "permitted_git_form": "none",
+      "environment_scope": "environment",
+      "acceptance_ids": [
+        "P-03",
+        "P-04",
+        "P-05",
+        "P-06",
+        "X-02",
+        "X-13",
+        "X-21"
+      ],
+      "contract_ref": "behavior/workflows-and-effects.md",
+      "contents": "Application cases, conversations, tasks, approvals, action receipts and audit/control records; large payloads use protected object references."
+    },
+    {
+      "id": "knowledge",
+      "authoritative_owner": "Knowledge Service",
+      "allowed_locations": [
+        "knowledge_db",
+        "objects"
+      ],
+      "prohibited_locations": [
+        "public_git",
+        "public_artifacts",
+        "private_git",
+        "public_registry"
+      ],
+      "permitted_git_form": "references-only",
+      "environment_scope": "environment",
+      "acceptance_ids": [
+        "P-03",
+        "P-04",
+        "P-05",
+        "P-06",
+        "G-25",
+        "G-29",
+        "M-19"
+      ],
+      "contract_ref": "behavior/knowledge-retrieval-and-memory.md",
+      "contents": "Governed source captures, chunks, embeddings and graph records with Knowledge-owned metadata and protected source objects."
+    },
+    {
+      "id": "memory",
+      "authoritative_owner": "Memory Service",
+      "allowed_locations": [
+        "memory_db",
+        "objects"
+      ],
+      "prohibited_locations": [
+        "public_git",
+        "public_artifacts",
+        "private_git",
+        "public_registry"
+      ],
+      "permitted_git_form": "references-only",
+      "environment_scope": "environment",
+      "acceptance_ids": [
+        "P-03",
+        "P-04",
+        "P-05",
+        "P-06",
+        "M-19",
+        "M-21",
+        "M-24",
+        "G-56"
+      ],
+      "contract_ref": "behavior/knowledge-retrieval-and-memory.md",
+      "contents": "Memory-owned records, projections and authorized exports with lineage, audience and deletion obligations; no runtime memory export to either Git repository."
+    },
+    {
+      "id": "workflow_history",
+      "authoritative_owner": "Temporal",
+      "allowed_locations": [
+        "temporal_db"
+      ],
+      "prohibited_locations": [
+        "public_git",
+        "public_artifacts",
+        "private_git",
+        "public_registry"
+      ],
+      "permitted_git_form": "none",
+      "environment_scope": "environment",
+      "acceptance_ids": [
+        "P-03",
+        "P-04",
+        "P-05",
+        "P-06",
+        "T-24"
+      ],
+      "contract_ref": "behavior/operations-ha-and-recovery.md",
+      "contents": "Temporal-owned workflow persistence and visibility, kept separate from application records and credential values."
+    },
+    {
+      "id": "evidence",
+      "authoritative_owner": "domain evidence owner",
+      "allowed_locations": [
+        "objects",
+        "application_db"
+      ],
+      "prohibited_locations": [
+        "public_git",
+        "public_artifacts",
+        "private_git",
+        "public_registry"
+      ],
+      "permitted_git_form": "references-only",
+      "environment_scope": "environment",
+      "acceptance_ids": [
+        "P-03",
+        "P-04",
+        "P-05",
+        "P-06",
+        "X-18",
+        "G-22",
+        "TP-16"
+      ],
+      "contract_ref": "behavior/knowledge-retrieval-and-memory.md",
+      "contents": "Evidence metadata and protected attachments, investigation outputs and bounded artifact retrieval; no raw payload in Git."
+    },
+    {
+      "id": "agent_context",
+      "authoritative_owner": "task context owner",
+      "allowed_locations": [
+        "workspaces",
+        "objects",
+        "application_db"
+      ],
+      "prohibited_locations": [
+        "public_git",
+        "public_artifacts",
+        "private_git",
+        "public_registry"
+      ],
+      "permitted_git_form": "none",
+      "environment_scope": "environment",
+      "acceptance_ids": [
+        "P-03",
+        "P-04",
+        "P-05",
+        "P-06",
+        "G-51",
+        "A-20",
+        "TP-14",
+        "TP-15"
+      ],
+      "contract_ref": "behavior/agent-execution-and-skills.md",
+      "contents": "Task context/checkpoints, prepared/final model request manifests and bytes, registered unverified continuation/local-tool observations and workspace artifacts with task scope, complete lineage, revocation and retention. No native session snapshots or runtime data in either Git boundary."
+    },
+    {
+      "id": "operational_telemetry",
+      "authoritative_owner": "observability owner",
+      "allowed_locations": [
+        "telemetry"
+      ],
+      "prohibited_locations": [
+        "public_git",
+        "public_artifacts",
+        "private_git",
+        "public_registry"
+      ],
+      "permitted_git_form": "none",
+      "environment_scope": "environment",
+      "acceptance_ids": [
+        "P-03",
+        "P-04",
+        "P-05",
+        "P-06",
+        "OBS-05",
+        "OBS-06",
+        "OBS-07",
+        "X-38"
+      ],
+      "contract_ref": "behavior/observability.md",
+      "contents": "Product metrics/logs/traces, persistent export queues, backend WAL and quarantined buffered records; protected telemetry retention applies."
+    },
+    {
+      "id": "cache_data",
+      "authoritative_owner": "cache owner; no durable authority",
+      "allowed_locations": [
+        "cache"
+      ],
+      "prohibited_locations": [
+        "public_git",
+        "public_artifacts",
+        "private_git",
+        "public_registry"
+      ],
+      "permitted_git_form": "none",
+      "environment_scope": "environment",
+      "acceptance_ids": [
+        "P-03",
+        "P-04",
+        "P-05",
+        "P-06",
+        "R-01",
+        "R-05",
+        "R-08"
+      ],
+      "contract_ref": "behavior/cache-and-redis.md",
+      "contents": "Derived bounded-loss cache entries and hints; never authoritative business or permission state."
+    },
+    {
+      "id": "infrastructure_state",
+      "authoritative_owner": "platform state owner",
+      "allowed_locations": [
+        "infrastructure_state"
+      ],
+      "prohibited_locations": [
+        "public_git",
+        "public_artifacts",
+        "private_git",
+        "public_registry"
+      ],
+      "permitted_git_form": "none",
+      "environment_scope": "environment",
+      "acceptance_ids": [
+        "P-03",
+        "P-04",
+        "P-05",
+        "P-06",
+        "P-20"
+      ],
+      "contract_ref": "behavior/operations-ha-and-recovery.md",
+      "contents": "Terraform state, saved plans and provider lifecycle state; sensitive regardless of display redaction."
+    },
+    {
+      "id": "backups_and_recovery",
+      "authoritative_owner": "recovery custodian",
+      "allowed_locations": [
+        "recovery"
+      ],
+      "prohibited_locations": [
+        "public_git",
+        "public_artifacts",
+        "private_git",
+        "public_registry"
+      ],
+      "permitted_git_form": "references-only",
+      "environment_scope": "environment",
+      "acceptance_ids": [
+        "P-03",
+        "P-04",
+        "P-05",
+        "P-06",
+        "P-20",
+        "P-21",
+        "G-24",
+        "G-50"
+      ],
+      "contract_ref": "behavior/operations-ha-and-recovery.md",
+      "contents": "Backups, WAL and independent recovery material inherit source classification, denial barriers and custody restrictions."
+    },
+    {
+      "id": "public_release_evidence",
+      "authoritative_owner": "release owner",
+      "allowed_locations": [
+        "public_git",
+        "public_artifacts",
+        "public_registry"
+      ],
+      "prohibited_locations": [
+        "private_git"
+      ],
+      "permitted_git_form": "public-source",
+      "environment_scope": "neutral",
+      "acceptance_ids": [
+        "P-03",
+        "P-04",
+        "P-05",
+        "P-06",
+        "P-01",
+        "P-02",
+        "P-37"
+      ],
+      "contract_ref": "behavior/qualification-and-delivery.md",
+      "contents": "Reviewed generic or synthetic qualification, SBOM, license and provenance outputs without actual environment bindings or confidential evidence. Detached evidence remains at the configured public evidence location; public_registry custody applies only to separately qualified OCI evidence support."
+    },
+    {
+      "id": "private_qualification",
+      "authoritative_owner": "deployment qualification owner",
+      "allowed_locations": [
+        "objects",
+        "application_db"
+      ],
+      "prohibited_locations": [
+        "public_git",
+        "public_artifacts",
+        "private_git",
+        "public_registry"
+      ],
+      "permitted_git_form": "references-only",
+      "environment_scope": "environment",
+      "acceptance_ids": [
+        "P-03",
+        "P-04",
+        "P-05",
+        "P-06",
+        "X-37",
+        "P-37"
+      ],
+      "contract_ref": "behavior/qualification-and-delivery.md",
+      "contents": "Environment-specific trial payloads and acceptance records; private Git holds content-free references only."
+    },
+    {
+      "id": "operational_contacts",
+      "authoritative_owner": "platform operator",
+      "allowed_locations": [
+        "private_git",
+        "runtime_config"
+      ],
+      "prohibited_locations": [
+        "public_git",
+        "public_artifacts",
+        "public_registry"
+      ],
+      "permitted_git_form": "nonsecret-configuration",
+      "environment_scope": "environment",
+      "acceptance_ids": [
+        "P-03",
+        "P-04",
+        "P-05",
+        "P-06"
+      ],
+      "contract_ref": "behavior/packaging-configuration-and-deployment.md",
+      "contents": "Minimized necessary platform contacts and public SSH keys: desired values in private Git and only the intended-consumer projection in protected runtime configuration. Prefer team contacts and omit identifying comments; neither destination permits publication."
+    },
+    {
+      "id": "connection_runtime_metadata",
+      "authoritative_owner": "connection domain owner",
+      "allowed_locations": [
+        "application_db"
+      ],
+      "prohibited_locations": [
+        "public_git",
+        "public_artifacts",
+        "private_git",
+        "public_registry"
+      ],
+      "permitted_git_form": "none",
+      "environment_scope": "environment",
+      "acceptance_ids": [
+        "P-03",
+        "P-04",
+        "P-05",
+        "P-06",
+        "ADM-13",
+        "ADM-15",
+        "ADM-24"
+      ],
+      "contract_ref": "behavior/administration-and-connections.md",
+      "contents": "Promoted credential references/generations, expiry, verification, status and connection receipts; no reusable credential values."
+    },
+    {
+      "id": "verified_tool_mirror",
+      "authoritative_owner": "public tool maintainer; private copy must match reviewed public digest",
+      "allowed_locations": [
+        "private_git"
+      ],
+      "prohibited_locations": [
+        "public_registry"
+      ],
+      "permitted_git_form": "verified-public-distribution",
+      "environment_scope": "neutral",
+      "acceptance_ids": [
+        "P-03",
+        "P-04",
+        "P-05",
+        "P-06",
+        "P-01"
+      ],
+      "contract_ref": "behavior/information-boundaries.md",
+      "contents": "Exact reviewed public verifier bytes copied under private .ci with checksum pin; never privately extended or included in application bundles."
+    },
+    {
+      "id": "configuration_drafts",
+      "authoritative_owner": "configuration change owner",
+      "allowed_locations": [
+        "application_db"
+      ],
+      "prohibited_locations": [
+        "public_git",
+        "public_artifacts",
+        "private_git",
+        "public_registry"
+      ],
+      "permitted_git_form": "none",
+      "environment_scope": "environment",
+      "acceptance_ids": [
+        "P-03",
+        "P-04",
+        "P-05",
+        "P-06",
+        "CAP-09",
+        "CAP-10",
+        "CAP-12"
+      ],
+      "contract_ref": "behavior/capability-registration-and-configuration.md",
+      "contents": "Application-owned draft envelopes, immutable candidate revisions and operation/review records in PostgreSQL. Only their schema-validated nonsecret configuration projection may be published to a private review branch under desired_settings; the draft envelope and runtime records never enter Git."
+    },
+    {
+      "id": "capability_quarantine",
+      "authoritative_owner": "capability submission owner",
+      "allowed_locations": [
+        "objects",
+        "application_db"
+      ],
+      "prohibited_locations": [
+        "public_git",
+        "public_artifacts",
+        "private_git",
+        "public_registry"
+      ],
+      "permitted_git_form": "none",
+      "environment_scope": "environment",
+      "acceptance_ids": [
+        "P-03",
+        "P-04",
+        "P-05",
+        "P-06",
+        "ADM-20",
+        "ADM-21"
+      ],
+      "contract_ref": "behavior/administration-and-connections.md",
+      "contents": "Unadmitted skill/server candidate bytes in protected objects and submission/claim/review metadata in application PostgreSQL; publication requires explicit authorization and content/rights review."
+    },
+    {
+      "id": "observability_metadata",
+      "authoritative_owner": "observability owner",
+      "allowed_locations": [
+        "observability_db"
+      ],
+      "prohibited_locations": [
+        "public_git",
+        "public_artifacts",
+        "private_git",
+        "public_registry"
+      ],
+      "permitted_git_form": "none",
+      "environment_scope": "environment",
+      "acceptance_ids": [
+        "P-03",
+        "P-04",
+        "P-05",
+        "P-06",
+        "OBS-12",
+        "OBS-14"
+      ],
+      "contract_ref": "behavior/observability.md",
+      "contents": "Optional Grafana-owned control/settings metadata in its separate PostgreSQL authority; no reusable credential values, including encrypted data-source or alert-contact secrets."
+    },
+    {
+      "id": "hosted_extension_artifacts",
+      "authoritative_owner": "tenant/project installation service",
+      "allowed_locations": [
+        "objects",
+        "application_db"
+      ],
+      "prohibited_locations": [
+        "public_git",
+        "public_artifacts",
+        "public_registry",
+        "private_git"
+      ],
+      "permitted_git_form": "none",
+      "environment_scope": "environment",
+      "acceptance_ids": [
+        "EX-01",
+        "EX-02",
+        "EX-03",
+        "EX-04",
+        "GRA-06",
+        "GRA-14"
+      ],
+      "contract_ref": "behavior/hosted-extensions.md",
+      "contents": "Private uploaded skills, MCP packages, hooks, dependency bundles and provenance; immutable scoped objects, never public product code. Metadata and activation receipts in PostgreSQL; credentials only in Secrets. Protected customer source checkouts, build inputs/results, logs, layers, charts, SBOM and provenance use the same protected stores; separately authorized publication exports only reviewed bytes, never reclassifies source custody."
+    }
+  ],
+  "component_coverage": [
+    {
+      "component_id": "C-01",
+      "information_class_ids": [
+        "infrastructure_definitions",
+        "deployment_identity",
+        "infrastructure_state"
+      ]
+    },
+    {
+      "component_id": "C-02",
+      "information_class_ids": [
+        "desired_settings",
+        "credential_values",
+        "hosted_extension_artifacts"
+      ]
+    },
+    {
+      "component_id": "C-03",
+      "information_class_ids": [
+        "infrastructure_state"
+      ]
+    },
+    {
+      "component_id": "C-04",
+      "information_class_ids": [
+        "backups_and_recovery"
+      ]
+    },
+    {
+      "component_id": "C-05",
+      "information_class_ids": [
+        "case_records",
+        "human_identity",
+        "authentication_verifiers",
+        "active_configuration",
+        "application_settings",
+        "configuration_drafts",
+        "capability_quarantine",
+        "connection_runtime_metadata",
+        "hosted_extension_artifacts"
+      ]
+    },
+    {
+      "component_id": "C-06",
+      "information_class_ids": [
+        "credential_values"
+      ]
+    },
+    {
+      "component_id": "C-07",
+      "information_class_ids": [
+        "workflow_history"
+      ]
+    },
+    {
+      "component_id": "C-08",
+      "information_class_ids": [
+        "workflow_history"
+      ]
+    },
+    {
+      "component_id": "C-09",
+      "information_class_ids": [
+        "workflow_history"
+      ]
+    },
+    {
+      "component_id": "C-10",
+      "information_class_ids": [
+        "desired_settings"
+      ]
+    },
+    {
+      "component_id": "C-11",
+      "information_class_ids": [
+        "cache_data"
+      ]
+    },
+    {
+      "component_id": "C-12",
+      "information_class_ids": [
+        "case_records"
+      ]
+    },
+    {
+      "component_id": "C-13",
+      "information_class_ids": [
+        "case_records",
+        "human_identity",
+        "configuration_drafts",
+        "capability_quarantine",
+        "application_settings",
+        "connection_runtime_metadata",
+        "hosted_extension_artifacts"
+      ]
+    },
+    {
+      "component_id": "C-14",
+      "information_class_ids": [
+        "case_records"
+      ]
+    },
+    {
+      "component_id": "C-15",
+      "information_class_ids": [
+        "case_records",
+        "credential_values",
+        "configuration_drafts",
+        "capability_quarantine"
+      ]
+    },
+    {
+      "component_id": "C-16",
+      "information_class_ids": [
+        "workflow_history",
+        "case_records"
+      ]
+    },
+    {
+      "component_id": "C-17",
+      "information_class_ids": [
+        "knowledge"
+      ]
+    },
+    {
+      "component_id": "C-18",
+      "information_class_ids": [
+        "knowledge",
+        "credential_values"
+      ]
+    },
+    {
+      "component_id": "C-19",
+      "information_class_ids": [
+        "knowledge"
+      ]
+    },
+    {
+      "component_id": "C-20",
+      "information_class_ids": [
+        "agent_context",
+        "hosted_extension_artifacts"
+      ]
+    },
+    {
+      "component_id": "C-21",
+      "information_class_ids": [
+        "agent_context",
+        "evidence",
+        "hosted_extension_artifacts"
+      ]
+    },
+    {
+      "component_id": "C-22",
+      "information_class_ids": [
+        "credential_values",
+        "evidence"
+      ]
+    },
+    {
+      "component_id": "C-23",
+      "information_class_ids": [
+        "product_source"
+      ]
+    },
+    {
+      "component_id": "C-24",
+      "information_class_ids": [
+        "evidence",
+        "desired_credential_references",
+        "connection_runtime_metadata",
+        "hosted_extension_artifacts"
+      ]
+    },
+    {
+      "component_id": "C-25",
+      "information_class_ids": [
+        "evidence",
+        "credential_values"
+      ]
+    },
+    {
+      "component_id": "C-26",
+      "information_class_ids": [
+        "operational_telemetry",
+        "product_source",
+        "desired_settings",
+        "observability_metadata",
+        "credential_values"
+      ]
+    },
+    {
+      "component_id": "C-27",
+      "information_class_ids": [
+        "desired_settings",
+        "active_configuration",
+        "private_qualification",
+        "configuration_drafts"
+      ]
+    },
+    {
+      "component_id": "C-28",
+      "information_class_ids": [
+        "backups_and_recovery"
+      ]
+    },
+    {
+      "component_id": "C-29",
+      "information_class_ids": [
+        "desired_credential_references",
+        "evidence",
+        "connection_runtime_metadata"
+      ]
+    },
+    {
+      "component_id": "C-30",
+      "information_class_ids": [
+        "memory"
+      ]
+    },
+    {
+      "component_id": "C-31",
+      "information_class_ids": [
+        "memory"
+      ]
+    },
+    {
+      "component_id": "C-32",
+      "information_class_ids": [
+        "memory"
+      ]
+    },
+    {
+      "component_id": "C-33",
+      "information_class_ids": [
+        "agent_context",
+        "evidence",
+        "hosted_extension_artifacts"
+      ]
+    }
+  ]
+}

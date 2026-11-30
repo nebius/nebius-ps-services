@@ -29,6 +29,12 @@ class VMHAAgentPackageError(DiagnosticFailure):
     """
 
 
+class VMHAAgentWheelMismatch(VMHAAgentPackageError):
+    """The selected wheel's package sources differ from this CLI's own."""
+
+    first = Failure("package-admission", "agent-wheel-source-mismatch")
+
+
 @contextmanager
 def package_step(step: str) -> Iterator[None]:
     """Preserve the first package boundary; never project arbitrary remote text."""
@@ -85,13 +91,17 @@ def artifact(wheel: Path, config: str) -> dict[str, Any]:
                 archive.read("nebius_vpngw/" + relative)
                 != (Path(__file__).parents[1] / relative).read_bytes()
             ):
-                raise VMHAAgentPackageError("HA wheel must contain this CLI's exact package owner")
+                raise VMHAAgentWheelMismatch(
+                    "HA wheel must contain this CLI's exact package owner"
+                )
         codec = "agent/vm_ha_checkpoint.py"
         if (
             archive.read("nebius_vpngw/" + codec)
             != (Path(__file__).parents[1] / codec).read_bytes()
         ):
-            raise VMHAAgentPackageError("HA wheel must contain this CLI's current checkpoint codec")
+            raise VMHAAgentWheelMismatch(
+                "HA wheel must contain this CLI's current checkpoint codec"
+            )
         destinations = (
             *_VM_HA_SERVICE_ASSET_DESTINATIONS,
             (

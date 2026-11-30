@@ -1,0 +1,7 @@
+id,should_trigger,prompt
+true-01,true,"Object reads regressed; compare client, network and service time."
+true-02,true,Investigate high fsync latency under this declared durability contract.
+true-03,true,Investigate low IOPS with serialized application I/O.
+false-01,false,Tune a known TCP congestion issue after storage is ruled out.
+false-02,false,Explain an object API default without an incident.
+false-03,false,Run destructive raw-device write tests on production.

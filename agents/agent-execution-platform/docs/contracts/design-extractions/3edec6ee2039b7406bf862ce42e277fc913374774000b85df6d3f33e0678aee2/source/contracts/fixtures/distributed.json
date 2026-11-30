@@ -1,0 +1,1596 @@
+{
+  "schema_version": 1,
+  "evidence_boundary": "Synthetic shape and predicate checks only. No installed code, secrets, provider calls, isolation or fleet qualification.",
+  "schemas": [
+    {
+      "name": "standalone run has no fabricated case",
+      "definition": "Run",
+      "value": {
+        "run_id": "run-example",
+        "tenant_id": "tenant-a",
+        "application_project_id": "project-a",
+        "case_id": null,
+        "case_generation": null,
+        "objective": "Investigate distributed GPU training throughput",
+        "objective_revision": 1,
+        "graph_revision": 1,
+        "state": "active",
+        "cancellation_generation": 0,
+        "budget_ledger_id": "ledger-a",
+        "effective_bundle_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "projection_version": 1,
+        "created_at": "2026-11-06T12:00:00Z",
+        "updated_at": "2026-11-06T12:00:00Z",
+        "result_artifact_id": null,
+        "agent_definition_id": "agent-a",
+        "agent_revision": 1,
+        "execution_snapshot_id": "snapshot-a",
+        "events_cursor": "opaque_run_cursor_0001",
+        "cleanup_pending": false,
+        "wait_reason": null,
+        "authorization": {
+          "state": "authorized",
+          "reason": null,
+          "revision": 0,
+          "initiating_user_id": "synthetic-user",
+          "lease_expires_at": "2026-11-16T20:00:00Z"
+        },
+        "steering": null
+      },
+      "valid": true
+    },
+    {
+      "name": "case pair required",
+      "definition": "Run",
+      "value": {
+        "run_id": "run-example",
+        "tenant_id": "tenant-a",
+        "application_project_id": "project-a",
+        "case_id": "case-a",
+        "case_generation": null,
+        "objective": "Investigate distributed GPU training throughput",
+        "objective_revision": 1,
+        "graph_revision": 1,
+        "state": "active",
+        "cancellation_generation": 0,
+        "budget_ledger_id": "ledger-a",
+        "effective_bundle_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "projection_version": 1,
+        "created_at": "2026-11-06T12:00:00Z",
+        "updated_at": "2026-11-06T12:00:00Z",
+        "result_artifact_id": null,
+        "agent_definition_id": "agent-a",
+        "agent_revision": 1,
+        "execution_snapshot_id": "snapshot-a",
+        "events_cursor": "opaque_run_cursor_0001",
+        "cleanup_pending": false,
+        "wait_reason": null,
+        "authorization": {
+          "state": "authorized",
+          "reason": null,
+          "revision": 0,
+          "initiating_user_id": "synthetic-user",
+          "lease_expires_at": "2026-11-16T20:00:00Z"
+        },
+        "steering": null
+      },
+      "valid": false
+    },
+    {
+      "name": "case-linked run",
+      "definition": "Run",
+      "value": {
+        "run_id": "run-example",
+        "tenant_id": "tenant-a",
+        "application_project_id": "project-a",
+        "case_id": "case-a",
+        "case_generation": 1,
+        "objective": "Investigate distributed GPU training throughput",
+        "objective_revision": 1,
+        "graph_revision": 1,
+        "state": "active",
+        "cancellation_generation": 0,
+        "budget_ledger_id": "ledger-a",
+        "effective_bundle_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "projection_version": 1,
+        "created_at": "2026-11-06T12:00:00Z",
+        "updated_at": "2026-11-06T12:00:00Z",
+        "result_artifact_id": null,
+        "agent_definition_id": "agent-a",
+        "agent_revision": 1,
+        "execution_snapshot_id": "snapshot-a",
+        "events_cursor": "opaque_run_cursor_0001",
+        "cleanup_pending": false,
+        "wait_reason": null,
+        "authorization": {
+          "state": "authorized",
+          "reason": null,
+          "revision": 0,
+          "initiating_user_id": "synthetic-user",
+          "lease_expires_at": "2026-11-16T20:00:00Z"
+        },
+        "steering": null
+      },
+      "valid": true
+    },
+    {
+      "name": "100 task group",
+      "definition": "TaskGroup",
+      "value": {
+        "task_group_id": "group-a",
+        "run_id": "run-example",
+        "graph_revision": 1,
+        "task_ids": [
+          "task-0",
+          "task-1",
+          "task-2",
+          "task-3",
+          "task-4",
+          "task-5",
+          "task-6",
+          "task-7",
+          "task-8",
+          "task-9",
+          "task-10",
+          "task-11",
+          "task-12",
+          "task-13",
+          "task-14",
+          "task-15",
+          "task-16",
+          "task-17",
+          "task-18",
+          "task-19",
+          "task-20",
+          "task-21",
+          "task-22",
+          "task-23",
+          "task-24",
+          "task-25",
+          "task-26",
+          "task-27",
+          "task-28",
+          "task-29",
+          "task-30",
+          "task-31",
+          "task-32",
+          "task-33",
+          "task-34",
+          "task-35",
+          "task-36",
+          "task-37",
+          "task-38",
+          "task-39",
+          "task-40",
+          "task-41",
+          "task-42",
+          "task-43",
+          "task-44",
+          "task-45",
+          "task-46",
+          "task-47",
+          "task-48",
+          "task-49",
+          "task-50",
+          "task-51",
+          "task-52",
+          "task-53",
+          "task-54",
+          "task-55",
+          "task-56",
+          "task-57",
+          "task-58",
+          "task-59",
+          "task-60",
+          "task-61",
+          "task-62",
+          "task-63",
+          "task-64",
+          "task-65",
+          "task-66",
+          "task-67",
+          "task-68",
+          "task-69",
+          "task-70",
+          "task-71",
+          "task-72",
+          "task-73",
+          "task-74",
+          "task-75",
+          "task-76",
+          "task-77",
+          "task-78",
+          "task-79",
+          "task-80",
+          "task-81",
+          "task-82",
+          "task-83",
+          "task-84",
+          "task-85",
+          "task-86",
+          "task-87",
+          "task-88",
+          "task-89",
+          "task-90",
+          "task-91",
+          "task-92",
+          "task-93",
+          "task-94",
+          "task-95",
+          "task-96",
+          "task-97",
+          "task-98",
+          "task-99"
+        ],
+        "dependency_group_ids": [],
+        "budget_reservation_id": "reservation-a",
+        "state": "active"
+      },
+      "valid": true
+    },
+    {
+      "name": "101 tasks rejected",
+      "definition": "TaskGroup",
+      "value": {
+        "task_group_id": "group-a",
+        "run_id": "run-example",
+        "graph_revision": 1,
+        "task_ids": [
+          "task-0",
+          "task-1",
+          "task-2",
+          "task-3",
+          "task-4",
+          "task-5",
+          "task-6",
+          "task-7",
+          "task-8",
+          "task-9",
+          "task-10",
+          "task-11",
+          "task-12",
+          "task-13",
+          "task-14",
+          "task-15",
+          "task-16",
+          "task-17",
+          "task-18",
+          "task-19",
+          "task-20",
+          "task-21",
+          "task-22",
+          "task-23",
+          "task-24",
+          "task-25",
+          "task-26",
+          "task-27",
+          "task-28",
+          "task-29",
+          "task-30",
+          "task-31",
+          "task-32",
+          "task-33",
+          "task-34",
+          "task-35",
+          "task-36",
+          "task-37",
+          "task-38",
+          "task-39",
+          "task-40",
+          "task-41",
+          "task-42",
+          "task-43",
+          "task-44",
+          "task-45",
+          "task-46",
+          "task-47",
+          "task-48",
+          "task-49",
+          "task-50",
+          "task-51",
+          "task-52",
+          "task-53",
+          "task-54",
+          "task-55",
+          "task-56",
+          "task-57",
+          "task-58",
+          "task-59",
+          "task-60",
+          "task-61",
+          "task-62",
+          "task-63",
+          "task-64",
+          "task-65",
+          "task-66",
+          "task-67",
+          "task-68",
+          "task-69",
+          "task-70",
+          "task-71",
+          "task-72",
+          "task-73",
+          "task-74",
+          "task-75",
+          "task-76",
+          "task-77",
+          "task-78",
+          "task-79",
+          "task-80",
+          "task-81",
+          "task-82",
+          "task-83",
+          "task-84",
+          "task-85",
+          "task-86",
+          "task-87",
+          "task-88",
+          "task-89",
+          "task-90",
+          "task-91",
+          "task-92",
+          "task-93",
+          "task-94",
+          "task-95",
+          "task-96",
+          "task-97",
+          "task-98",
+          "task-99",
+          "task-100"
+        ],
+        "dependency_group_ids": [],
+        "budget_reservation_id": "reservation-a",
+        "state": "active"
+      },
+      "valid": false
+    },
+    {
+      "name": "duplicate task rejected",
+      "definition": "TaskGroup",
+      "value": {
+        "task_group_id": "group-a",
+        "run_id": "run-example",
+        "graph_revision": 1,
+        "task_ids": [
+          "task-a",
+          "task-a"
+        ],
+        "dependency_group_ids": [],
+        "budget_reservation_id": "reservation-a",
+        "state": "active"
+      },
+      "valid": false
+    },
+    {
+      "name": "bounded executable hook",
+      "definition": "HookManifest",
+      "value": {
+        "schema_version": 1,
+        "hook_id": "project/p/gpu-evidence",
+        "events": [
+          "before-tool"
+        ],
+        "mode": "blocking",
+        "entrypoint": "scripts/check.py",
+        "dependency_bundle_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "timeout_ms": 30000,
+        "max_output_bytes": 65536,
+        "max_retries": 3,
+        "max_recursion_depth": 0,
+        "eligible_role_ids": [
+          "gpu-specialist"
+        ],
+        "input_schema_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "network_policy": "mediated-only",
+        "external_effects": "domain-owner-only",
+        "retry_policy": "reconcile-before-retry"
+      },
+      "valid": true
+    },
+    {
+      "name": "path escape",
+      "definition": "HookManifest",
+      "value": {
+        "schema_version": 1,
+        "hook_id": "project/p/gpu-evidence",
+        "events": [
+          "before-tool"
+        ],
+        "mode": "blocking",
+        "entrypoint": "../escape.py",
+        "dependency_bundle_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "timeout_ms": 30000,
+        "max_output_bytes": 65536,
+        "max_retries": 3,
+        "max_recursion_depth": 0,
+        "eligible_role_ids": [
+          "gpu-specialist"
+        ],
+        "input_schema_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "network_policy": "mediated-only",
+        "external_effects": "domain-owner-only",
+        "retry_policy": "reconcile-before-retry"
+      },
+      "valid": false
+    },
+    {
+      "name": "unbounded recursion",
+      "definition": "HookManifest",
+      "value": {
+        "schema_version": 1,
+        "hook_id": "project/p/gpu-evidence",
+        "events": [
+          "before-tool"
+        ],
+        "mode": "blocking",
+        "entrypoint": "scripts/check.py",
+        "dependency_bundle_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "timeout_ms": 30000,
+        "max_output_bytes": 65536,
+        "max_retries": 3,
+        "max_recursion_depth": 1,
+        "eligible_role_ids": [
+          "gpu-specialist"
+        ],
+        "input_schema_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "network_policy": "mediated-only",
+        "external_effects": "domain-owner-only",
+        "retry_policy": "reconcile-before-retry"
+      },
+      "valid": false
+    },
+    {
+      "name": "unsupported event",
+      "definition": "HookManifest",
+      "value": {
+        "schema_version": 1,
+        "hook_id": "project/p/gpu-evidence",
+        "events": [
+          "grant-permission"
+        ],
+        "mode": "blocking",
+        "entrypoint": "scripts/check.py",
+        "dependency_bundle_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "timeout_ms": 30000,
+        "max_output_bytes": 65536,
+        "max_retries": 3,
+        "max_recursion_depth": 0,
+        "eligible_role_ids": [
+          "gpu-specialist"
+        ],
+        "input_schema_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "network_policy": "mediated-only",
+        "external_effects": "domain-owner-only",
+        "retry_policy": "reconcile-before-retry"
+      },
+      "valid": false
+    },
+    {
+      "name": "excessive runtime",
+      "definition": "HookManifest",
+      "value": {
+        "schema_version": 1,
+        "hook_id": "project/p/gpu-evidence",
+        "events": [
+          "before-tool"
+        ],
+        "mode": "blocking",
+        "entrypoint": "scripts/check.py",
+        "dependency_bundle_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "timeout_ms": 30001,
+        "max_output_bytes": 65536,
+        "max_retries": 3,
+        "max_recursion_depth": 0,
+        "eligible_role_ids": [
+          "gpu-specialist"
+        ],
+        "input_schema_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "network_policy": "mediated-only",
+        "external_effects": "domain-owner-only",
+        "retry_policy": "reconcile-before-retry"
+      },
+      "valid": false
+    },
+    {
+      "name": "upload source",
+      "definition": "ExtensionSource",
+      "value": {
+        "kind": "upload",
+        "reference": "artifact-a",
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "commit": null
+      },
+      "valid": true
+    },
+    {
+      "name": "unbound upload rejected",
+      "definition": "ExtensionSource",
+      "value": {
+        "kind": "upload",
+        "reference": "artifact-a",
+        "digest": null,
+        "commit": null
+      },
+      "valid": false
+    },
+    {
+      "name": "mutable repository rejected",
+      "definition": "ExtensionSource",
+      "value": {
+        "kind": "repository",
+        "reference": "artifact-a",
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "commit": "main"
+      },
+      "valid": false
+    },
+    {
+      "name": "project hook installation",
+      "definition": "ExtensionInstallation",
+      "value": {
+        "installation_id": "installation-a",
+        "tenant_id": "tenant-a",
+        "application_project_id": "project-a",
+        "scope": "project",
+        "kind": "hook",
+        "revision": 1,
+        "scope_revision": 1,
+        "state": "ready",
+        "package_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "bundle_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "policy_revision": 1,
+        "source": {
+          "kind": "upload",
+          "reference": "artifact-a",
+          "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "commit": null
+        },
+        "access": {
+          "eligible_role_ids": [
+            "gpu-specialist"
+          ],
+          "destination_binding_ids": [],
+          "credential_connection_ids": [],
+          "execution_profile_id": "isolated-python"
+        },
+        "mandatory": false,
+        "evidence_ids": [
+          "test-a"
+        ],
+        "reason_code": null,
+        "created_at": "2026-11-06T12:00:00Z",
+        "updated_at": "2026-11-06T12:00:00Z",
+        "display_name": "Example hook",
+        "version": "1.0.0",
+        "component_ids": [
+          "project/a/hook"
+        ]
+      },
+      "valid": true
+    },
+    {
+      "name": "mandatory tenant foundation",
+      "definition": "ExtensionInstallation",
+      "value": {
+        "installation_id": "installation-a",
+        "tenant_id": "tenant-a",
+        "application_project_id": null,
+        "scope": "tenant",
+        "kind": "hook",
+        "revision": 1,
+        "scope_revision": 1,
+        "state": "ready",
+        "package_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "bundle_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "policy_revision": 1,
+        "source": {
+          "kind": "upload",
+          "reference": "artifact-a",
+          "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "commit": null
+        },
+        "access": {
+          "eligible_role_ids": [
+            "gpu-specialist"
+          ],
+          "destination_binding_ids": [],
+          "credential_connection_ids": [],
+          "execution_profile_id": "isolated-python"
+        },
+        "mandatory": true,
+        "evidence_ids": [
+          "test-a"
+        ],
+        "reason_code": null,
+        "created_at": "2026-11-06T12:00:00Z",
+        "updated_at": "2026-11-06T12:00:00Z",
+        "display_name": "Example hook",
+        "version": "1.0.0",
+        "component_ids": [
+          "tenant/a/hook"
+        ]
+      },
+      "valid": true
+    },
+    {
+      "name": "tenant foundation cannot be optional",
+      "definition": "ExtensionInstallation",
+      "value": {
+        "installation_id": "installation-a",
+        "tenant_id": "tenant-a",
+        "application_project_id": null,
+        "scope": "tenant",
+        "kind": "hook",
+        "revision": 1,
+        "scope_revision": 1,
+        "state": "ready",
+        "package_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "bundle_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "policy_revision": 1,
+        "source": {
+          "kind": "upload",
+          "reference": "artifact-a",
+          "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "commit": null
+        },
+        "access": {
+          "eligible_role_ids": [
+            "gpu-specialist"
+          ],
+          "destination_binding_ids": [],
+          "credential_connection_ids": [],
+          "execution_profile_id": "isolated-python"
+        },
+        "mandatory": false,
+        "evidence_ids": [
+          "test-a"
+        ],
+        "reason_code": null,
+        "created_at": "2026-11-06T12:00:00Z",
+        "updated_at": "2026-11-06T12:00:00Z",
+        "display_name": "Example hook",
+        "version": "1.0.0",
+        "component_ids": [
+          "tenant/a/hook"
+        ]
+      },
+      "valid": false
+    },
+    {
+      "name": "ready must bind package",
+      "definition": "ExtensionInstallation",
+      "value": {
+        "installation_id": "installation-a",
+        "tenant_id": "tenant-a",
+        "application_project_id": "project-a",
+        "scope": "project",
+        "kind": "hook",
+        "revision": 1,
+        "scope_revision": 1,
+        "state": "ready",
+        "package_digest": null,
+        "bundle_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "policy_revision": 1,
+        "source": {
+          "kind": "upload",
+          "reference": "artifact-a",
+          "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "commit": null
+        },
+        "access": {
+          "eligible_role_ids": [
+            "gpu-specialist"
+          ],
+          "destination_binding_ids": [],
+          "credential_connection_ids": [],
+          "execution_profile_id": "isolated-python"
+        },
+        "mandatory": false,
+        "evidence_ids": [
+          "test-a"
+        ],
+        "reason_code": null,
+        "created_at": "2026-11-06T12:00:00Z",
+        "updated_at": "2026-11-06T12:00:00Z",
+        "display_name": "Example hook",
+        "version": "1.0.0",
+        "component_ids": [
+          "project/a/hook"
+        ]
+      },
+      "valid": false
+    },
+    {
+      "name": "explicit no change",
+      "definition": "RepositoryTaskResult",
+      "value": {
+        "repository_id": "repo-a",
+        "assignment_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "proposed_commit": null,
+        "proposed_tree": null,
+        "changed_paths": [],
+        "artifact_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "validation_evidence_ids": [
+          "evidence-a"
+        ],
+        "writer_quiescence_receipt_id": "quiescence-a",
+        "outcome": "verified_no_change"
+      },
+      "valid": true
+    },
+    {
+      "name": "false no change rejected",
+      "definition": "RepositoryTaskResult",
+      "value": {
+        "repository_id": "repo-a",
+        "assignment_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "proposed_commit": null,
+        "proposed_tree": null,
+        "changed_paths": [
+          "src/app.py"
+        ],
+        "artifact_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "validation_evidence_ids": [
+          "evidence-a"
+        ],
+        "writer_quiescence_receipt_id": "quiescence-a",
+        "outcome": "verified_no_change"
+      },
+      "valid": false
+    },
+    {
+      "name": "changed result",
+      "definition": "RepositoryTaskResult",
+      "value": {
+        "repository_id": "repo-a",
+        "assignment_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "proposed_commit": "cccccccccccccccccccccccccccccccccccccccc",
+        "proposed_tree": "dddddddddddddddddddddddddddddddddddddddd",
+        "changed_paths": [
+          "src/app.py"
+        ],
+        "artifact_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "validation_evidence_ids": [
+          "evidence-a"
+        ],
+        "writer_quiescence_receipt_id": "quiescence-a",
+        "outcome": "change"
+      },
+      "valid": true
+    },
+    {
+      "name": "standalone task binding",
+      "definition": "Binding",
+      "value": {
+        "tenant_id": "synthetic-example",
+        "case_id": null,
+        "generation": null,
+        "task_id": "synthetic-example",
+        "objective_revision": 1,
+        "execution_epoch": 1,
+        "recovery_generation": "synthetic-example",
+        "principal_id": "synthetic-example",
+        "audience_id": "synthetic-example",
+        "application_project_id": "project-example",
+        "project_authorization_revision": 1,
+        "run_id": "run-example"
+      },
+      "valid": true
+    },
+    {
+      "name": "missing run identity",
+      "definition": "Binding",
+      "value": {
+        "tenant_id": "synthetic-example",
+        "case_id": null,
+        "generation": null,
+        "task_id": "synthetic-example",
+        "objective_revision": 1,
+        "execution_epoch": 1,
+        "recovery_generation": "synthetic-example",
+        "principal_id": "synthetic-example",
+        "audience_id": "synthetic-example",
+        "application_project_id": "project-example",
+        "project_authorization_revision": 1
+      },
+      "valid": false
+    },
+    {
+      "name": "executable without isolated profile",
+      "definition": "SkillDefinition",
+      "value": {
+        "skill_id": "sample-skill",
+        "version": "1.0.0",
+        "metadata": {
+          "owner": "synthetic-product-team",
+          "source_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "license": "Apache-2.0",
+          "provenance_ref": "synthetic-provenance",
+          "compatibility_evidence_ids": [
+            "synthetic-compatibility"
+          ],
+          "evaluation_evidence_ids": [
+            "synthetic-evaluation"
+          ],
+          "revocation_key": "synthetic-capability"
+        },
+        "artifact_id": "bundle:skills",
+        "artifact_digest": "32c1cf49a2feee269ed74dd860f72644ac71029839b21b1ce0c212efafa9ef07",
+        "entrypoint": "sample-skill/SKILL.md",
+        "files": [
+          {
+            "path": "sample-skill/SKILL.md",
+            "sha256": "19754cc6c3669e5af39c6a4c6759576d194138d19c317e088737c2ec86ede8a5"
+          }
+        ],
+        "depends_on_skill_ids": [],
+        "required_tool_profile_ids": [
+          "sample-read"
+        ],
+        "allow_implicit_invocation": true,
+        "content_kind": "executable"
+      },
+      "valid": false
+    },
+    {
+      "name": "executable with profile",
+      "definition": "SkillDefinition",
+      "value": {
+        "skill_id": "sample-skill",
+        "version": "1.0.0",
+        "metadata": {
+          "owner": "synthetic-product-team",
+          "source_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "license": "Apache-2.0",
+          "provenance_ref": "synthetic-provenance",
+          "compatibility_evidence_ids": [
+            "synthetic-compatibility"
+          ],
+          "evaluation_evidence_ids": [
+            "synthetic-evaluation"
+          ],
+          "revocation_key": "synthetic-capability"
+        },
+        "artifact_id": "bundle:skills",
+        "artifact_digest": "32c1cf49a2feee269ed74dd860f72644ac71029839b21b1ce0c212efafa9ef07",
+        "entrypoint": "sample-skill/SKILL.md",
+        "files": [
+          {
+            "path": "sample-skill/SKILL.md",
+            "sha256": "19754cc6c3669e5af39c6a4c6759576d194138d19c317e088737c2ec86ede8a5"
+          }
+        ],
+        "depends_on_skill_ids": [],
+        "required_tool_profile_ids": [
+          "sample-read"
+        ],
+        "allow_implicit_invocation": true,
+        "content_kind": "executable",
+        "execution_profile_id": "isolated-python"
+      },
+      "valid": true
+    },
+    {
+      "name": "standalone model service owner",
+      "definition": "ServiceModelBinding",
+      "value": {
+        "tenant_id": "synthetic-tenant",
+        "principal_id": "synthetic-principal",
+        "audience_id": "synthetic-audience",
+        "recovery_generation": "synthetic-recovery",
+        "admission_id": "synthetic-admission",
+        "policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "owner": {
+          "kind": "run",
+          "run_id": "run-example",
+          "objective_revision": 1
+        },
+        "owner_binding_id": "synthetic-case-stream",
+        "authority_domain": "application",
+        "application_project_id": "project-example"
+      },
+      "valid": true
+    },
+    {
+      "name": "tenant cannot embed project credential binding",
+      "definition": "ExtensionInstallation",
+      "value": {
+        "installation_id": "installation-a",
+        "tenant_id": "tenant-a",
+        "application_project_id": null,
+        "scope": "tenant",
+        "kind": "hook",
+        "revision": 1,
+        "scope_revision": 1,
+        "state": "ready",
+        "package_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "bundle_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "policy_revision": 1,
+        "source": {
+          "kind": "upload",
+          "reference": "artifact-a",
+          "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "commit": null
+        },
+        "access": {
+          "eligible_role_ids": [
+            "gpu-specialist"
+          ],
+          "destination_binding_ids": [],
+          "credential_connection_ids": [
+            "foreign-project-credential"
+          ],
+          "execution_profile_id": "isolated-python"
+        },
+        "mandatory": true,
+        "evidence_ids": [
+          "test-a"
+        ],
+        "reason_code": null,
+        "created_at": "2026-11-06T12:00:00Z",
+        "updated_at": "2026-11-06T12:00:00Z",
+        "display_name": "Example hook",
+        "version": "1.0.0",
+        "component_ids": [
+          "tenant/a/hook"
+        ]
+      },
+      "valid": false
+    },
+    {
+      "name": "failed upload can be removed without artifact digest",
+      "definition": "ExtensionLifecycleCommand",
+      "value": {
+        "expected_revision": 1
+      },
+      "valid": true
+    },
+    {
+      "name": "bounded blocking hook result",
+      "definition": "HookResult",
+      "value": {
+        "invocation_id": "hook-a",
+        "input_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "mode": "blocking",
+        "outcome": "deny",
+        "context": "Missing required evidence",
+        "reason_code": "required_evidence_missing",
+        "attempt_id": "attempt-test"
+      },
+      "valid": true
+    },
+    {
+      "name": "hook cannot grant authority",
+      "definition": "HookResult",
+      "value": {
+        "invocation_id": "hook-a",
+        "input_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "mode": "blocking",
+        "outcome": "grant_permission",
+        "context": "Missing required evidence",
+        "reason_code": "required_evidence_missing",
+        "attempt_id": "attempt-test"
+      },
+      "valid": false
+    },
+    {
+      "name": "observational hook cannot deny",
+      "definition": "HookResult",
+      "value": {
+        "invocation_id": "hook-a",
+        "input_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "mode": "observational",
+        "outcome": "deny",
+        "context": "Missing required evidence",
+        "reason_code": "required_evidence_missing",
+        "attempt_id": "attempt-test"
+      },
+      "valid": false
+    },
+    {
+      "name": "hook state mutation rejected",
+      "definition": "HookResult",
+      "value": {
+        "invocation_id": "hook-a",
+        "input_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "mode": "blocking",
+        "outcome": "deny",
+        "context": "Missing required evidence",
+        "reason_code": "required_evidence_missing",
+        "task_state": "completed",
+        "attempt_id": "attempt-test"
+      },
+      "valid": false
+    },
+    {
+      "name": "distributed-policy-valid",
+      "definition": "DistributedExecutionPolicy",
+      "valid": true,
+      "value": {
+        "max_tasks_per_run": 10000,
+        "max_groups_per_run": 100,
+        "max_dependency_edges_per_run": 40000,
+        "max_dependency_depth": 32,
+        "max_graph_revisions_per_run": 100,
+        "max_pending_runs_per_project": 1000,
+        "max_pending_runs_global": 2000,
+        "max_pending_runs_per_tenant": 1000
+      }
+    },
+    {
+      "name": "distributed-policy-extra",
+      "definition": "DistributedExecutionPolicy",
+      "valid": false,
+      "value": {
+        "max_tasks_per_run": 10000,
+        "max_groups_per_run": 100,
+        "max_dependency_edges_per_run": 40000,
+        "max_dependency_depth": 32,
+        "max_graph_revisions_per_run": 100,
+        "max_pending_runs_per_project": 1000,
+        "max_pending_runs_global": 2000,
+        "max_pending_runs_per_tenant": 1000,
+        "extra": true
+      }
+    },
+    {
+      "name": "distributed-policy-exceeds-release",
+      "definition": "DistributedExecutionPolicy",
+      "valid": false,
+      "value": {
+        "max_tasks_per_run": 10001,
+        "max_groups_per_run": 100,
+        "max_dependency_edges_per_run": 40000,
+        "max_dependency_depth": 32,
+        "max_graph_revisions_per_run": 100,
+        "max_pending_runs_per_project": 1000,
+        "max_pending_runs_global": 2000,
+        "max_pending_runs_per_tenant": 1000
+      }
+    }
+  ],
+  "base_snapshot": {
+    "groups": [
+      {
+        "tasks": [
+          "task-a"
+        ],
+        "reservation": 40
+      },
+      {
+        "tasks": [
+          "task-b"
+        ],
+        "reservation": 60
+      }
+    ],
+    "parent_remaining": 100,
+    "result_epoch": 2,
+    "current_epoch": 2,
+    "promote": true,
+    "writer_quiescent": true,
+    "combined_validation": true,
+    "expected_head": "head-a",
+    "current_head": "head-a",
+    "cleanup_unknown": false,
+    "reservation_released": false,
+    "artifact_project": "project-a",
+    "task_project": "project-a",
+    "artifact_tenant": "tenant-a",
+    "task_tenant": "tenant-a",
+    "activate": true,
+    "installer_authorized": true,
+    "tested_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "tested_policy": 1,
+    "current_policy": 1,
+    "mandatory_components": [
+      "tenant/a/check"
+    ],
+    "effective_components": [
+      "tenant/a/check",
+      "project/a/tool"
+    ],
+    "dispatch": true,
+    "revoked": false,
+    "core_authorized_after_hooks": true,
+    "required_hook_failed": false,
+    "session_bundle": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "current_bundle": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "result_run": "run-a",
+    "current_run": "run-a",
+    "result_assignment": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "current_assignment": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "snapshots": [
+    {
+      "name": "baseline",
+      "changes": {},
+      "errors": []
+    },
+    {
+      "name": "parent budget copied",
+      "changes": {
+        "groups": [
+          {
+            "tasks": [
+              "task-a"
+            ],
+            "reservation": 100
+          },
+          {
+            "tasks": [
+              "task-b"
+            ],
+            "reservation": 100
+          }
+        ]
+      },
+      "errors": [
+        "BUDGET_OVERALLOCATION"
+      ]
+    },
+    {
+      "name": "stale worker",
+      "changes": {
+        "result_epoch": 1
+      },
+      "errors": [
+        "STALE_OWNER"
+      ]
+    },
+    {
+      "name": "writer still running",
+      "changes": {
+        "writer_quiescent": false
+      },
+      "errors": [
+        "INTEGRATION_FENCE"
+      ]
+    },
+    {
+      "name": "combined tests failed",
+      "changes": {
+        "combined_validation": false
+      },
+      "errors": [
+        "INTEGRATION_FENCE"
+      ]
+    },
+    {
+      "name": "base moved",
+      "changes": {
+        "current_head": "head-b"
+      },
+      "errors": [
+        "INTEGRATION_FENCE"
+      ]
+    },
+    {
+      "name": "unknown cleanup releases capacity",
+      "changes": {
+        "cleanup_unknown": true,
+        "reservation_released": true
+      },
+      "errors": [
+        "UNCERTAIN_CAPACITY"
+      ]
+    },
+    {
+      "name": "foreign project artifact",
+      "changes": {
+        "artifact_project": "project-b"
+      },
+      "errors": [
+        "PROJECT_BOUNDARY"
+      ]
+    },
+    {
+      "name": "foreign tenant artifact",
+      "changes": {
+        "artifact_tenant": "tenant-b"
+      },
+      "errors": [
+        "TENANT_BOUNDARY"
+      ]
+    },
+    {
+      "name": "permission removed during install",
+      "changes": {
+        "installer_authorized": false
+      },
+      "errors": [
+        "ACTIVATION_FENCE"
+      ]
+    },
+    {
+      "name": "package changed after test",
+      "changes": {
+        "candidate_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      },
+      "errors": [
+        "ACTIVATION_FENCE"
+      ]
+    },
+    {
+      "name": "policy changed after test",
+      "changes": {
+        "current_policy": 2
+      },
+      "errors": [
+        "ACTIVATION_FENCE"
+      ]
+    },
+    {
+      "name": "mandatory omitted",
+      "changes": {
+        "effective_components": [
+          "project/a/tool"
+        ]
+      },
+      "errors": [
+        "MANDATORY_COMPONENT"
+      ]
+    },
+    {
+      "name": "shadow identity",
+      "changes": {
+        "effective_components": [
+          "tenant/a/check",
+          "tenant/a/check"
+        ]
+      },
+      "errors": [
+        "IDENTITY_COLLISION",
+        "MANDATORY_ORDER"
+      ]
+    },
+    {
+      "name": "revoke during active task",
+      "changes": {
+        "revoked": true
+      },
+      "errors": [
+        "DISPATCH_FENCE"
+      ]
+    },
+    {
+      "name": "hook cannot grant rights",
+      "changes": {
+        "core_authorized_after_hooks": false
+      },
+      "errors": [
+        "DISPATCH_FENCE"
+      ]
+    },
+    {
+      "name": "mandatory hook unavailable",
+      "changes": {
+        "required_hook_failed": true
+      },
+      "errors": [
+        "DISPATCH_FENCE"
+      ]
+    },
+    {
+      "name": "old bundle after checkpoint",
+      "changes": {
+        "session_bundle": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      },
+      "errors": [
+        "DISPATCH_FENCE"
+      ]
+    },
+    {
+      "name": "foreign Run result",
+      "changes": {
+        "result_run": "run-b"
+      },
+      "errors": [
+        "RUN_BOUNDARY"
+      ]
+    },
+    {
+      "name": "changed assignment",
+      "changes": {
+        "result_assignment": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      },
+      "errors": [
+        "ASSIGNMENT_FENCE"
+      ]
+    },
+    {
+      "name": "tenant hook reorder",
+      "changes": {
+        "mandatory_components": [
+          "tenant/a/first",
+          "tenant/a/second"
+        ],
+        "effective_components": [
+          "tenant/a/second",
+          "tenant/a/first"
+        ]
+      },
+      "errors": [
+        "MANDATORY_ORDER"
+      ]
+    },
+    {
+      "name": "group overflow",
+      "changes": {
+        "groups": [
+          {
+            "tasks": [
+              "task-0",
+              "task-1",
+              "task-2",
+              "task-3",
+              "task-4",
+              "task-5",
+              "task-6",
+              "task-7",
+              "task-8",
+              "task-9",
+              "task-10",
+              "task-11",
+              "task-12",
+              "task-13",
+              "task-14",
+              "task-15",
+              "task-16",
+              "task-17",
+              "task-18",
+              "task-19",
+              "task-20",
+              "task-21",
+              "task-22",
+              "task-23",
+              "task-24",
+              "task-25",
+              "task-26",
+              "task-27",
+              "task-28",
+              "task-29",
+              "task-30",
+              "task-31",
+              "task-32",
+              "task-33",
+              "task-34",
+              "task-35",
+              "task-36",
+              "task-37",
+              "task-38",
+              "task-39",
+              "task-40",
+              "task-41",
+              "task-42",
+              "task-43",
+              "task-44",
+              "task-45",
+              "task-46",
+              "task-47",
+              "task-48",
+              "task-49",
+              "task-50",
+              "task-51",
+              "task-52",
+              "task-53",
+              "task-54",
+              "task-55",
+              "task-56",
+              "task-57",
+              "task-58",
+              "task-59",
+              "task-60",
+              "task-61",
+              "task-62",
+              "task-63",
+              "task-64",
+              "task-65",
+              "task-66",
+              "task-67",
+              "task-68",
+              "task-69",
+              "task-70",
+              "task-71",
+              "task-72",
+              "task-73",
+              "task-74",
+              "task-75",
+              "task-76",
+              "task-77",
+              "task-78",
+              "task-79",
+              "task-80",
+              "task-81",
+              "task-82",
+              "task-83",
+              "task-84",
+              "task-85",
+              "task-86",
+              "task-87",
+              "task-88",
+              "task-89",
+              "task-90",
+              "task-91",
+              "task-92",
+              "task-93",
+              "task-94",
+              "task-95",
+              "task-96",
+              "task-97",
+              "task-98",
+              "task-99",
+              "task-100"
+            ],
+            "reservation": 100
+          }
+        ]
+      },
+      "errors": [
+        "GROUP_LIMIT"
+      ]
+    }
+  ],
+  "graph_cases": [
+    {
+      "name": "within-bounds",
+      "counts": {
+        "tasks": 10000,
+        "groups": 100,
+        "edges": 40000,
+        "depth": 32,
+        "revisions": 100,
+        "pending_runs": 1000
+      },
+      "expected_codes": []
+    },
+    {
+      "name": "tasks-overflow",
+      "counts": {
+        "tasks": 10001,
+        "groups": 100,
+        "edges": 40000,
+        "depth": 32,
+        "revisions": 100,
+        "pending_runs": 1000
+      },
+      "expected_codes": [
+        "GRAPH_BOUND"
+      ]
+    },
+    {
+      "name": "groups-overflow",
+      "counts": {
+        "tasks": 10000,
+        "groups": 101,
+        "edges": 40000,
+        "depth": 32,
+        "revisions": 100,
+        "pending_runs": 1000
+      },
+      "expected_codes": [
+        "GRAPH_BOUND"
+      ]
+    },
+    {
+      "name": "edges-overflow",
+      "counts": {
+        "tasks": 10000,
+        "groups": 100,
+        "edges": 40001,
+        "depth": 32,
+        "revisions": 100,
+        "pending_runs": 1000
+      },
+      "expected_codes": [
+        "GRAPH_BOUND"
+      ]
+    },
+    {
+      "name": "depth-overflow",
+      "counts": {
+        "tasks": 10000,
+        "groups": 100,
+        "edges": 40000,
+        "depth": 33,
+        "revisions": 100,
+        "pending_runs": 1000
+      },
+      "expected_codes": [
+        "GRAPH_BOUND"
+      ]
+    },
+    {
+      "name": "revisions-overflow",
+      "counts": {
+        "tasks": 10000,
+        "groups": 100,
+        "edges": 40000,
+        "depth": 32,
+        "revisions": 101,
+        "pending_runs": 1000
+      },
+      "expected_codes": [
+        "GRAPH_BOUND"
+      ]
+    },
+    {
+      "name": "pending_runs-overflow",
+      "counts": {
+        "tasks": 10000,
+        "groups": 100,
+        "edges": 40000,
+        "depth": 32,
+        "revisions": 100,
+        "pending_runs": 1001
+      },
+      "expected_codes": [
+        "GRAPH_BOUND"
+      ]
+    }
+  ],
+  "deployment_policy": {
+    "max_tasks_per_run": 10000,
+    "max_groups_per_run": 100,
+    "max_dependency_edges_per_run": 40000,
+    "max_dependency_depth": 32,
+    "max_graph_revisions_per_run": 100,
+    "max_pending_runs_per_project": 1000,
+    "max_pending_runs_global": 2000,
+    "max_pending_runs_per_tenant": 1000
+  },
+  "deployment_policy_cases": [
+    {
+      "name": "explicit-release-ceilings",
+      "changes": {},
+      "errors": []
+    },
+    {
+      "name": "lower-cap",
+      "changes": {
+        "max_tasks_per_run": 1000
+      },
+      "errors": []
+    },
+    {
+      "name": "raised-cap",
+      "changes": {
+        "max_tasks_per_run": 10001
+      },
+      "errors": [
+        "GRAPH_POLICY_LIMIT"
+      ]
+    },
+    {
+      "name": "project-over-tenant",
+      "changes": {
+        "max_pending_runs_per_tenant": 500
+      },
+      "errors": [
+        "GRAPH_QUEUE_ORDER"
+      ]
+    },
+    {
+      "name": "tenant-over-global",
+      "changes": {
+        "max_pending_runs_global": 500
+      },
+      "errors": [
+        "GRAPH_QUEUE_ORDER"
+      ]
+    },
+    {
+      "name": "zero-cap",
+      "changes": {
+        "max_dependency_depth": 0
+      },
+      "errors": [
+        "GRAPH_POLICY_LIMIT"
+      ]
+    }
+  ]
+}

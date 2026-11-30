@@ -11,6 +11,7 @@ from typing import Any
 from ..agent.vm_ha.progress import validate_transfer_progress
 from ..checkpoint_upgrade import inspect_checkpoint
 from ..schema import VMHARouteTarget, VMHARuntimeBinding
+from .apply_diagnostics import DiagnosticFailure, Failure
 from .vm_ha_lifecycle import (
     VMHALifecycleState,
     VMHALifecycleStatus,
@@ -48,8 +49,139 @@ def _digest(value: object) -> str:
     ).hexdigest()
 
 
-def validate_retained_route_scope(
+class RetainedRouteScopeChanged(DiagnosticFailure, ValueError):
+    """The workload subnets covered by local_prefixes drifted from the retained targets."""
+
+    first = Failure("preflight", "managed-route-scope-changed")
+
+
+ADOPTION = "route-scope-adoption"
+ADOPTION_SCHEMA = "nebius-vpngw/route-scope-adoption-v1"
+_ADOPTION_KEYS = frozenset(
+    {
+        "schema",
+        "predecessor_sha256",
+        "predecessor_route_runtime_id",
+        "route_runtime_id",
+        "targets",
+        "added",
+        "removed",
+    }
+)
+
+
+def route_scope_transition(
     state: VMHALifecycleState, observation: Mapping[str, object]
+) -> dict[str, Any] | None:
+    """Plan one explicit adoption of observed covered-subnet drift, or None.
+
+    A removed target is adoptable only when no observed managed route still
+    references its route table; otherwise the typed refusal stands so stale
+    managed routes cannot be silently orphaned.
+    """
+
+    if not state.route_runtime_id or state.status is not VMHALifecycleStatus.ACTIVE:
+        return None
+    raw = observation.get("route_targets")
+    if not isinstance(raw, list):
+        raise ValueError("VM-HA authoritative route targets are unavailable")
+    targets = tuple(VMHARouteTarget.model_validate(item) for item in raw)
+    serialized = _serialized_targets(targets)
+    runtime_id = VMHARuntimeBinding.derive_route_runtime_id(
+        state.cluster_id, state.allocation_id, targets
+    )
+    if serialized == state.route_targets and runtime_id == state.route_runtime_id:
+        return None
+    added = sorted(set(serialized) - set(state.route_targets))
+    removed = sorted(set(state.route_targets) - set(serialized))
+    if removed:
+        routes = observation.get("routes")
+        if not isinstance(routes, list):
+            raise RetainedRouteScopeChanged(
+                "VM-HA managed route scope shrank, but the observed routes are "
+                "unavailable to prove the removed route tables hold no managed routes"
+            )
+        removed_tables = {json.loads(item)["route_table_id"] for item in removed}
+        for route in routes:
+            if not isinstance(route, Mapping):
+                continue
+            if route.get("route_table_id") not in removed_tables:
+                continue
+            # A route is managed when it carries this product's authority
+            # labels or next-hops the deployment's shared allocation; a
+            # customer-owned route never blocks retiring the table. The VPC
+            # NextHop oneof admits only allocation/default-egress variants
+            # (no raw IP), so steering at the shared IP always carries the
+            # allocation id; a canary test pins that SDK invariant.
+            if route.get("authority_labels") or (
+                state.allocation_id and route.get("allocation_id") == state.allocation_id
+            ):
+                raise RetainedRouteScopeChanged(
+                    "VM-HA managed routes remain in a route table that is no longer "
+                    "covered by local_prefixes; remove those routes or restore the "
+                    "subnet coverage before apply"
+                )
+    return {
+        "schema": ADOPTION_SCHEMA,
+        "predecessor_sha256": state.record_sha256,
+        "predecessor_route_runtime_id": state.route_runtime_id,
+        "route_runtime_id": runtime_id,
+        "targets": list(serialized),
+        "added": added,
+        "removed": removed,
+    }
+
+
+def validate_route_scope_adoption_successor(
+    previous: VMHALifecycleState, successor: VMHALifecycleState
+) -> bool:
+    """Admit one approved ACTIVE->PROVISIONING route-scope adoption transition."""
+
+    tx = successor.transaction
+    if tx is None:
+        return False
+    raw = dict(tx.resource_bindings).get(ADOPTION)
+    if raw is None:
+        return False
+    try:
+        value = json.loads(raw)
+    except ValueError as error:
+        raise ValueError("VM-HA route scope adoption record is invalid") from error
+    if (
+        not isinstance(value, dict)
+        or set(value) != _ADOPTION_KEYS
+        or value["schema"] != ADOPTION_SCHEMA
+        or not all(isinstance(value[key], list) for key in ("targets", "added", "removed"))
+    ):
+        raise ValueError("VM-HA route scope adoption record is invalid")
+    expected_targets = tuple(sorted(str(item) for item in value["targets"]))
+    if (
+        previous.status is not VMHALifecycleStatus.ACTIVE
+        or successor.status is not VMHALifecycleStatus.PROVISIONING
+        or value["predecessor_sha256"] != previous.record_sha256
+        or value["predecessor_route_runtime_id"] != previous.route_runtime_id
+        or successor.route_runtime_id != value["route_runtime_id"]
+        or successor.route_targets != expected_targets
+        or set(expected_targets)
+        != (set(previous.route_targets) - set(map(str, value["removed"])))
+        | set(map(str, value["added"]))
+    ):
+        raise ValueError("VM-HA route scope adoption successor is invalid")
+    aligned = replace(
+        previous,
+        route_runtime_id=successor.route_runtime_id,
+        route_targets=successor.route_targets,
+    )
+    if not aligned.has_same_identity(successor):
+        raise ValueError("VM-HA route scope adoption cannot change any other identity")
+    return True
+
+
+def validate_retained_route_scope(
+    state: VMHALifecycleState,
+    observation: Mapping[str, object],
+    *,
+    adoption: Mapping[str, Any] | None = None,
 ) -> None:
     """Refuse route identity drift before starting any managed reapply effects."""
 
@@ -69,13 +201,30 @@ def validate_retained_route_scope(
         )
         != state.route_runtime_id
     ):
-        from .ha_enforced_resume import admit
-
-        if admit(state, observation):
+        if (
+            adoption is not None
+            and adoption.get("schema") == ADOPTION_SCHEMA
+            and adoption.get("predecessor_route_runtime_id") == state.route_runtime_id
+            and adoption.get("route_runtime_id")
+            == VMHARuntimeBinding.derive_route_runtime_id(
+                state.cluster_id, state.allocation_id, targets
+            )
+        ):
+            # The exact drift was planned and explicitly approved as an
+            # adoption in this invocation; the new transaction carries it.
             return
-        raise ValueError(
-            "VM-HA managed route scope cannot change during apply; "
-            "restore the local prefixes selecting the retained route targets"
+        if state.status in {VMHALifecycleStatus.PROVISIONING, VMHALifecycleStatus.ACTIVATING}:
+            # The enforced-table escape admits only a mid-transition resume; a
+            # settled ACTIVE record keeps the typed refusal so planning can
+            # offer the explicit adoption instead.
+            from .ha_enforced_resume import admit
+
+            if admit(state, observation):
+                return
+        raise RetainedRouteScopeChanged(
+            "VM-HA managed route scope cannot change during apply; remove the new "
+            "workload subnet, select exact retained subnet CIDRs in local_prefixes, "
+            "or approve the planned route-scope adoption with a fresh apply"
         )
 
 

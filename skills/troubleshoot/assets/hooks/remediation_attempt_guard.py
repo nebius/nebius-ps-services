@@ -4,8 +4,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from dataclasses import replace
 from datetime import datetime, timezone
 import hashlib
+import fcntl
 from html import unescape as html_unescape
 import ipaddress
 import json
@@ -126,7 +128,7 @@ def _load_skill_support(group, anchor_file, declared_path, *, source_only=False)
 # END shared runtime bootstrap
 _load_skill_support('runtime', __file__, 'troubleshoot/assets/hooks/remediation_attempt_guard.py')
 
-from agent_runtime import agent_home, state_edit_only  # noqa: E402
+from agent_runtime import agent_home, state_edit_only, REPAIR_ATTEMPTS_PER_ISSUE  # noqa: E402
 
 
 SCHEMA = "codex/remediation-budget-v4"
@@ -139,7 +141,7 @@ PREVIOUS_REPORT_OBLIGATION_SCHEMA = "codex/troubleshoot-report-obligation-v2"
 REPORT_OBLIGATION_FILE_NAME = "troubleshoot-report-obligation.json"
 MARKER_START = "<!-- codex-remediation-budget:v1\n"
 MARKER_END = "\n-->"
-MAX_MARKER_PREFIX_BYTES = 12 * 1024
+MAX_MARKER_PREFIX_BYTES = 64 * 1024
 MAX_TASK_STATE_BYTES = 1024 * 1024
 MAX_AUTHORIZATION_BYTES = 4096
 MAX_REPORT_OBLIGATION_BYTES = 2048
@@ -148,10 +150,10 @@ MAX_FALLBACK_PREVIEW_CHARS = 9000
 REPORT_READY_FIELD = "_troubleshootReportReady"
 REPORT_FINALIZE_FIELD = "_troubleshootFinalizeReport"
 REPORT_FINALIZED_FIELD = "_troubleshootReportFinalized"
-DEFAULT_ATTEMPT_LIMIT = 5
-MAX_ATTEMPT_LIMIT = 10
-MAX_RECORDED_ATTEMPTS = 10
-DEFAULT_TIME_LIMIT_MINUTES = 120
+DEFAULT_ATTEMPT_LIMIT = REPAIR_ATTEMPTS_PER_ISSUE
+MAX_ATTEMPT_LIMIT = REPAIR_ATTEMPTS_PER_ISSUE
+MAX_RECORDED_ATTEMPTS = REPAIR_ATTEMPTS_PER_ISSUE
+DEFAULT_TIME_LIMIT_MINUTES = None
 MAX_TIME_LIMIT_MINUTES = 180
 HISTORICAL_MAX_ATTEMPT_LIMIT = 3
 HISTORICAL_DEFAULT_TIME_LIMIT_MINUTES = 60
@@ -336,6 +338,9 @@ class GuardState:
     reason: str | None = None
     exhausted: bool = False
     stop_trigger: str | None = None
+    issue_attempts: int | None = None
+    issue_active_seconds: int | None = None
+    issue_profile: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -984,7 +989,9 @@ def _attempt_limit(value: object) -> int:
     return value
 
 
-def _time_limit(value: object) -> int:
+def _time_limit(value: object) -> int | None:
+    if value is None:
+        return None
     if (
         isinstance(value, bool)
         or not isinstance(value, int)
@@ -1364,14 +1371,14 @@ def load_guard_state(
         if start < 0:
             if raw.find(marker_start, MAX_MARKER_PREFIX_BYTES) >= 0:
                 raise GuardStateError(
-                    "remediation marker begins after the first 12 KiB"
+                    "remediation marker begins after the first 64 KiB"
                 )
             return GuardState("missing", state_file)
         body_start = start + len(marker_start)
         end = prefix.find(marker_end, body_start)
         if end < 0:
             raise GuardStateError(
-                "remediation marker is not terminated within the first 12 KiB"
+                "remediation marker is not terminated within the first 64 KiB"
             )
         if raw.find(marker_start, body_start) >= 0:
             raise GuardStateError("multiple remediation markers are not allowed")
@@ -2417,7 +2424,9 @@ def _fallback_report(
             "- Classification: UNRESOLVED",
             "- Confidence: Unknown",
             "- Fixed scope: No fixed scope was proven before budget exhaustion.",
-            "- Current state: The bounded tranche is exhausted; further tools are denied.",
+            ("- Current state: The issue is in Unresolved-queue; independent work may continue."
+             if state.issue_attempts is not None else
+             "- Current state: The bounded tranche is exhausted; further tools are denied."),
             f"- {REPORT_MARKER}",
             f"- Stop trigger: {state.stop_trigger or 'unknown'}",
             "## Root Cause And Fix",
@@ -2431,8 +2440,8 @@ def _fallback_report(
             "- Not verified: A durable repair and end-to-end recovery remain unverified.",
             "## Next Action",
             "- Owner: User",
-            "- Action: Review the evidence before authorizing another bounded tranche.",
-            "- Done when: A new explicit instruction authorizes the next safe action.",
+            "- Action: Review retained evidence and plan reimplementation without resetting attempts.",
+            "- Done when: The unresolved issue has an evidence-backed reimplementation plan.",
         ]
     )
 
@@ -2585,14 +2594,14 @@ def _profile_from_authorization(
         if isinstance(current, dict):
             return (
                 int(current["attempt_limit"]),
-                int(current["time_limit_minutes"]),
+                _time_limit(current["time_limit_minutes"]),
                 str(current["authorization_id"]),
             )
     return DEFAULT_ATTEMPT_LIMIT, DEFAULT_TIME_LIMIT_MINUTES, None
 
 
 def _new_authorization_record(
-    payload: dict[str, Any], attempt_limit: int, time_limit_minutes: int
+    payload: dict[str, Any], attempt_limit: int, time_limit_minutes: int | None
 ) -> dict[str, Any]:
     return {
         "authorization_id": secrets.token_hex(16),
@@ -2606,7 +2615,7 @@ def _save_current_profile(
     payload: dict[str, Any],
     authorization: AuthorizationState,
     attempt_limit: int,
-    time_limit_minutes: int,
+    time_limit_minutes: int | None,
 ) -> AuthorizationState:
     data = _authorization_base_data(payload, authorization)
     data["current"] = _new_authorization_record(
@@ -2622,7 +2631,7 @@ def _save_pending_profile(
     authorization: AuthorizationState,
     state: GuardState,
     attempt_limit: int,
-    time_limit_minutes: int,
+    time_limit_minutes: int | None,
     mode: str,
 ) -> AuthorizationState:
     if state.kind != "valid" or state.data is None:
@@ -2755,14 +2764,14 @@ def _prompt_context(message: str) -> dict[str, Any]:
 
 def _profile_context(
     attempt_limit: int,
-    time_limit_minutes: int,
+    time_limit_minutes: int | None,
     authorization_id: str | None,
 ) -> str:
     marker_id = "null" if authorization_id is None else authorization_id
     return (
         "Troubleshoot remediation profile for this session: "
         f"attempt_limit={attempt_limit}, "
-        f"time_limit_minutes={time_limit_minutes}, "
+        f"time_limit_minutes={json.dumps(time_limit_minutes)}, "
         f"budget_authorization_id={marker_id}. New markers must use schema "
         f"{SCHEMA} and these exact values."
     )
@@ -2820,7 +2829,7 @@ def _pending_context(
     return (
         f"{issue_context}{patch_contract}{action} schema={SCHEMA}; "
         f"attempt_limit={pending['attempt_limit']}; "
-        f"time_limit_minutes={pending['time_limit_minutes']}; "
+        f"time_limit_minutes={json.dumps(pending['time_limit_minutes'])}; "
         f"budget_authorization_id={pending['authorization_id']}."
     )
 
@@ -2874,7 +2883,7 @@ def _pending_prompt_context(
     return (
         f"{issue_context}{action} schema={SCHEMA};"
         f"attempt_limit={pending['attempt_limit']};"
-        f"time_limit_minutes={pending['time_limit_minutes']};"
+        f"time_limit_minutes={json.dumps(pending['time_limit_minutes'])};"
         f"budget_authorization_id={pending['authorization_id']}."
     )
 
@@ -2958,6 +2967,9 @@ def evaluate_user_prompt(
     supplied_fields: frozenset[str] = frozenset()
     if invocation is not None:
         supplied_fields = invocation.supplied_fields
+        if supplied_fields and state.issue_profile is not None:
+            requested_attempts = state.issue_profile["attempt_limit"]
+            requested_minutes = state.issue_profile["time_limit_minutes"]
         if invocation.attempt_limit is not None:
             requested_attempts = invocation.attempt_limit
         if invocation.time_limit_minutes is not None:
@@ -3014,8 +3026,8 @@ def evaluate_user_prompt(
             return prompt_context(
                 _profile_context(current_attempts, current_minutes, current_id)
             )
-        consumed_attempts = len(state.data["attempts"])
-        consumed_seconds = state.data["active_seconds"]
+        consumed_attempts = state.issue_attempts if state.issue_attempts is not None else len(state.data["attempts"])
+        consumed_seconds = state.issue_active_seconds if state.issue_active_seconds is not None else state.data["active_seconds"]
         if requested_attempts <= consumed_attempts:
             return {
                 "decision": "block",
@@ -3024,7 +3036,7 @@ def evaluate_user_prompt(
                     f"{consumed_attempts} completed attempts"
                 ),
             }
-        if requested_minutes * 60 <= consumed_seconds:
+        if requested_minutes is not None and requested_minutes * 60 <= consumed_seconds:
             return {
                 "decision": "block",
                 "reason": (
@@ -3301,9 +3313,6 @@ def evaluate(payload: dict[str, Any]) -> dict[str, Any]:
     authorization = load_authorization_state(payload)
     report_obligation = load_report_obligation_state(payload)
     state = load_guard_state(payload, authorization)
-    if state.kind == "valid" and state.exhausted:
-        authorization = _ensure_terminal_lock(payload, state, authorization)
-        state = load_guard_state(payload, authorization)
     if event in {"PreToolUse", "Stop"} and authorization.kind == "valid":
         pending = (authorization.data or {}).get("pending")
         if (
@@ -3312,13 +3321,191 @@ def evaluate(payload: dict[str, Any]) -> dict[str, Any]:
         ):
             authorization = _promote_pending_authorization(payload, authorization)
             state = load_guard_state(payload, authorization)
+    queued = False
+    if (state.kind == "valid" and state.data.get("schema") == SCHEMA
+            and not (authorization.data or {}).get("pending")):
+        try:
+            state, queued = reconcile_issue_history(payload, state)
+        except (GuardStateError, OSError, ValueError, KeyError) as error:
+            state = GuardState("invalid", state.state_file, reason=_public_reason(str(error)))
+    if state.kind == "valid" and state.exhausted and not queued:
+        authorization = _ensure_terminal_lock(payload, state, authorization)
+        state = load_guard_state(payload, authorization)
     if event == "UserPromptSubmit":
+        if queued:
+            return {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit",
+                    "additionalContext": "The selected issue remains in Unresolved-queue at its recorded issue limit. "
+                    "This prompt does not renew its budget. Continue independent authorized work; "
+                    "preserve the issue history and prepare its final review."}}
         return evaluate_user_prompt(payload, state, authorization, report_obligation)
+    if queued:
+        # No semantic guessing about shell commands. The selected exhausted issue
+        # remains fenced until the agent replaces its marker with a distinct issue.
+        if event == "PreToolUse":
+            if _patch_updates_only_state(payload, state.state_file):
+                return {}
+            return _deny("This issue is in the private Unresolved-queue. Preserve its evidence; "
+                         "select independent work by updating current.md before more tools. "
+                         "Do not retry or reset this issue. Review it at the end.")
     if event == "PreToolUse":
         return evaluate_pre_tool(payload, state, authorization, report_obligation)
     if event == "Stop":
         return evaluate_stop(payload, state, authorization, report_obligation)
     return {"continue": True}
+
+
+def reconcile_issue_history(payload, state):
+    """Persist issue spend across marker replacement and fresh sessions.
+
+    The blocker key includes the feature/project scope. This owner is standalone
+    only: nested SDLC diagnostics do not create a standalone marker.
+    """
+    data = state.data
+    binding = _payload_binding_hashes(payload)
+    if binding is None or state.state_file is None:
+        raise GuardStateError("issue history requires a workspace binding")
+    _assert_safe_state_file(state.state_file)
+    # Explicit profile authority may constrain an episode; it never changes the
+    # lifetime identity or replenishes the issue's ten-attempt allowance.
+    if data["tranche"] > 1:
+        if data["budget_authorization_id"] is None:
+            raise GuardStateError("another tranche requires explicit user authorization")
+    identity = hashlib.sha256(json.dumps([binding[0], data["blocker_key"]]).encode()).hexdigest()
+    root = state.state_file.parent.parent / "remediation-issues"
+    root.mkdir(mode=0o700, exist_ok=True)
+    metadata = root.lstat()
+    if (not stat.S_ISDIR(metadata.st_mode) or metadata.st_uid != os.getuid()
+            or stat.S_IMODE(metadata.st_mode) != 0o700):
+        raise GuardStateError("unsafe issue history directory")
+    directory = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    lock_fd = os.open(".lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600, dir_fd=directory)
+    try:
+        meta = os.fstat(lock_fd)
+        if not stat.S_ISREG(meta.st_mode) or meta.st_nlink != 1 or meta.st_uid != os.getuid():
+            raise GuardStateError("unsafe issue history lock")
+        fcntl.flock(lock_fd, fcntl.LOCK_EX)
+        name = identity + ".json"
+        record = {"schema": "troubleshoot/issue-history-v1", "issue_id": identity,
+                  "workspace_sha256": binding[0], "attempts": {}, "episodes": {}, "queued": False}
+        try:
+            fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
+        except FileNotFoundError:
+            fd = None
+        if fd is not None:
+            try:
+                meta = os.fstat(fd)
+                if (not stat.S_ISREG(meta.st_mode) or meta.st_uid != os.getuid()
+                        or meta.st_nlink != 1 or stat.S_IMODE(meta.st_mode) != 0o600 or meta.st_size > 65536):
+                    raise GuardStateError("unsafe issue history record")
+                record = _load_json_without_duplicate_keys(os.read(fd, 65537).decode(), "issue history")
+            finally:
+                os.close(fd)
+            if (record.get("schema") != "troubleshoot/issue-history-v1" or record.get("issue_id") != identity
+                    or record.get("workspace_sha256") != binding[0]
+                    or not isinstance(record.get("attempts"), dict) or len(record["attempts"]) > 10
+                    or not isinstance(record.get("episodes"), dict) or type(record.get("queued")) is not bool):
+                raise GuardStateError("invalid issue history record")
+        def hashed(value):
+            return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        if fd is not None and record.get("record_sha256") != hashed({k: v for k, v in record.items() if k != "record_sha256"}):
+            raise GuardStateError("issue history content changed")
+        episode = hashed([data["started_at"], data["tranche"]])
+        previous = record["episodes"].get(episode, {"attempts": [], "active_seconds": 0})
+        selected = [hashed(attempt["distinct_key"]) for attempt in data["attempts"]]
+        if (selected[:len(previous["attempts"])] != previous["attempts"]
+                or data["active_seconds"] < previous["active_seconds"]):
+            raise GuardStateError("issue history cannot truncate attempts or active time")
+        additions = {}
+        for key, attempt in zip(selected, data["attempts"], strict=True):
+            value = {"sha256": hashed(attempt), "episode": episode, "result": attempt["result"]}
+            if key in record["attempts"] and record["attempts"][key] != value:
+                raise GuardStateError("issue attempt changed or was replayed in another episode")
+            additions[key] = value
+        merged = dict(record["attempts"], **additions)
+        if len(merged) > REPAIR_ATTEMPTS_PER_ISSUE:
+            raise GuardStateError("issue already used its ten repair attempts")
+        if record["queued"] and merged != record["attempts"]:
+            raise GuardStateError("queued issue cannot accept another repair")
+        profile = record.get("profile", {"attempt_limit": data["attempt_limit"],
+            "time_limit_minutes": data["time_limit_minutes"], "authorization_id": data["budget_authorization_id"]})
+        if (not record["queued"] and data["budget_authorization_id"] is not None
+                and data["budget_authorization_id"] != profile["authorization_id"]):
+            profile = {"attempt_limit": data["attempt_limit"], "time_limit_minutes": data["time_limit_minutes"],
+                       "authorization_id": data["budget_authorization_id"]}
+        if not record["queued"]:
+            record["profile"] = profile
+            record["attempts"] = merged
+            record["episodes"][episode] = {"attempts": selected, "active_seconds": data["active_seconds"]}
+            record["total_active_seconds"] = sum(value["active_seconds"] for value in record["episodes"].values())
+            expired = profile["time_limit_minutes"] is not None and record["total_active_seconds"] >= profile["time_limit_minutes"] * 60
+            record["queued"] = expired or (len(merged) >= profile["attempt_limit"] and data["status"] != "resolved")
+            record["stop_trigger"] = "time_limit" if expired else "attempt_limit" if record["queued"] else None
+        record.setdefault("issue", {
+            "blocker_key": _bounded_report_value(data["blocker_key"], "Issue identity redacted.",
+                limit=256, project_root=payload.get("cwd")),
+            "summary": _bounded_report_value(data["blocker_summary"], "Issue summary redacted.",
+                limit=512, project_root=payload.get("cwd"))})
+        evidence = record.setdefault("evidence", {})
+        for key, attempt in zip(selected, data["attempts"], strict=True):
+            safe = {field: _bounded_report_value(attempt.get(field), "Summary redacted or unavailable.",
+                    limit=768, project_root=payload.get("cwd")) for field in CANONICAL_ATTEMPT_FIELDS}
+            safe["blocker_summary"] = _bounded_report_value(data["blocker_summary"], "Issue summary redacted.",
+                limit=512, project_root=payload.get("cwd"))
+            if key not in evidence:
+                if record["queued"] and key not in additions:
+                    raise GuardStateError("queued evidence is incomplete")
+                evidence[key] = safe
+        record["record_sha256"] = hashed({k: v for k, v in record.items() if k != "record_sha256"})
+        def save(target, value, *, immutable=False):
+            raw = (json.dumps(value, sort_keys=True) + "\n").encode()
+            if len(raw) > 65536:
+                raise GuardStateError("issue history exceeds bounded storage")
+            if immutable:
+                try:
+                    old = os.open(target, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
+                except FileNotFoundError:
+                    old = None
+                if old is not None:
+                    try:
+                        meta = os.fstat(old)
+                        if (not stat.S_ISREG(meta.st_mode) or meta.st_uid != os.getuid() or meta.st_nlink != 1
+                                or stat.S_IMODE(meta.st_mode) != 0o600 or meta.st_size != len(raw)
+                                or os.read(old, len(raw) + 1) != raw):
+                            raise GuardStateError("immutable issue evidence changed")
+                        return
+                    finally:
+                        os.close(old)
+            temporary = ".issue-" + secrets.token_hex(12)
+            descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=directory)
+            try:
+                with os.fdopen(descriptor, "wb") as stream:
+                    stream.write(raw)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                os.replace(temporary, target, src_dir_fd=directory, dst_dir_fd=directory)
+                os.fsync(directory)
+            finally:
+                try:
+                    os.unlink(temporary, dir_fd=directory)
+                except FileNotFoundError:
+                    pass
+        for value in evidence.values():
+            save("evidence-" + hashed(value) + ".json", value, immutable=True)
+        save(name, record)
+        if record["queued"]:
+            save("Unresolved-queue-" + name, {"schema": "troubleshoot/unresolved-issue-v1",
+                 "issue_id": identity, "issue": record["issue"], "history_sha256": hashed(record), "attempts": len(merged),
+                 "stop_trigger": record["stop_trigger"],
+                 "evidence": sorted("evidence-" + hashed(value) + ".json" for value in evidence.values()),
+                 "next_action": "Review evidence and plan reimplementation; no automatic budget renewal."})
+        return replace(state, exhausted=state.exhausted or record["queued"],
+                       issue_attempts=len(merged),
+                       issue_active_seconds=record["total_active_seconds"],
+                       issue_profile=profile,
+                       stop_trigger=record["stop_trigger"] if record["queued"] else state.stop_trigger), record["queued"]
+    finally:
+        os.close(lock_fd)
+        os.close(directory)
 
 
 def main() -> int:

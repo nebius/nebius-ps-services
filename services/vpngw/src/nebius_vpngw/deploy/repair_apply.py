@@ -624,8 +624,16 @@ class Coordinator:
                         # stopped, unproven member takes the quarantine path.
         from . import repair_retirement
 
+        # Owner-last ordering is best effort; fencing authority stays with the
+        # per-member Stopped readbacks inside stop_all. A failed ownership
+        # observation must not add a new stop-path failure mode, and the
+        # Nebius SDK raises its own Exception subtypes, so the guard is broad.
+        try:
+            stop_order = self.inhibition_order()
+        except Exception:
+            stop_order = sorted(self.instances)
         with repair_progress.step(Phase.STOP):
-            self.cloud.stop_all()
+            self.cloud.stop_all(stop_order)
         for name in sorted(self.instances):
             if name in self.context["guards"] and name in self.context["staged"]:
                 continue
@@ -647,14 +655,15 @@ class Coordinator:
                 self.wait_access(name)
             self.stage(name)
             with repair_progress.step(Phase.STOP):
-                self.cloud.stop_all()
-        repair_retirement.retire(self)
+                self.cloud.stop_all(stop_order)
+        with repair_progress.step(Phase.RETIRE):
+            repair_retirement.retire(self)
         for name in sorted(self.instances):
             if name not in self.context["guards"]:
                 self.guard(name)
         self.journal.effect("cold-stop", self.admission.bindings)
-        with repair_progress.step(Phase.STOP):
-            self.cloud.stop_all()
+        with repair_progress.step(Phase.STOP_VERIFY):
+            self.cloud.stop_all(stop_order)
         self.journal.effect(
             "cold-stop",
             self.admission.bindings,

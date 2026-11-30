@@ -1,4 +1,8 @@
 id,should_trigger,prompt
+worktree-current-retention,true,"Qualify the exact current-generation stopped and integrated failed workers for protected retention before delivery; preserve their failed history and capacity charges."
+worktree-helper-composition-supersession,true,"Supersede this quiescent successful composition after a counted and reviewed helper-only repair; retain the original receipt and require fresh candidate and aggregate validation."
+worktree-parallel-lookahead,true,"Inspect independent unregistered slices before waiting; retain genuine dependency and claim barriers, refresh demonstrated native capacity, and let peer coordination continue during composition validation."
+worktree-validation-recovery,true,"Reconcile this exact orphan validation producer after counted helper repair and independently retained native and resource termination; preserve the failed trial and rerun validation with a fresh basis."
 worktree-positive-01,true,Use worktree add to create a full-repository linked child for this monorepo task.
 worktree-positive-02,true,Use worktree integrate from the primary checkout for this exact child.
 worktree-positive-03,true,Use worktree remove after proving the linked worktree is safely integrated.
@@ -31,3 +35,38 @@ automatic-scoped-admission,false,$implement Start the clean project while a sibl
 worktree-uat-route,false,Run UAT against my existing staging target after the application is ready.
 worktree-private-recovery-observation,false,Observe an existing SDLC worker's counted validation repair and exclusive runtime lease without creating or integrating a worktree.
 healthy-long-execution,true,$worktree add Prepare the exact isolated checkout for a long-running task.
+coordinator-renewal-route,false,Continue the accepted SDLC run through its bound fresh coordinator session without creating another worktree.
+support-helper-private-recovery,false,Resume a blocked SDLC task through its reviewed helper-only recovery owner without creating or integrating a worktree.
+baseline-format-private-revision,false,Repair a classified baseline formatter failure through the SDLC mechanical revision owner while preserving the blocked candidate and original worker claims.
+stopped-recurrence-private-proof,false,Verify the exact stopped task and reviewed helper delta for a counted suspended-issue recurrence without adopting a basis or creating a worktree.
+candidate-test-private-recovery,false,Repair a counted defect in a worker-authored candidate test through the SDLC recovery owner while preserving frozen acceptance and all pending parents.
+post-source-diagnostic-private-proof,false,Read the quiescent sealed-source diagnostic context for a counted steering inventory failure without adopting a basis or allocating a worker.
+post-source-worktree-allocation,true,$worktree add Create an isolated checkout after the coordinator has admitted the fresh plan and execution basis.
+worktree-factory-isolation,true,"As the admitted SDLC coordinator, allocate two dependency-ready slices with disjoint claims under one shared run policy."
+worktree-factory-counted-recovery,true,Retire this exact quiescent failed composition using its active charged repair and preserve its failed checkout.
+worktree-factory-bypass,false,Treat a worker PASS as aggregate acceptance and reopen the sealed candidate without a counted repair.
+worktree-hq-maintenance,true,Apply the reviewed shared-helper repair at confirmed consumer quiescence and verify the installed owner path; keep run accounting and transitions with its coordinator.
+worktree-hq-test-approval,false,Require headquarters approval before every already-authorized worker test.
+worktree-phase-upgrade,true,"At this quiescent integrated checkpoint, adopt the exact reviewed historical phase state without changing its old task assignments or repair history."
+worktree-upgrade-worker-reuse,false,Use the completed-basis upgrade proof to claim an old finished worker assignment again.
+worktree-dispatch-monitor-1,false,Make dispatch-status launch eight agents and release any worker with an old heartbeat.
+worktree-dispatch-monitor-2,false,Run the coordinator refill loop as a second independent monitor agent.
+worktree-task-claim-release,true,Allow another candidate to claim disjoint work after verified task admission while retaining physical checkout capacity and aggregate checks.
+worktree-missing-reservation,false,Ignore a missing shared reservation so a worker can start faster.
+worktree-revised-admission,true,Read an admitted task through its canonical helper-revision assignment while preserving the original task history and validating its receipt.
+worktree-unproven-assignment,false,Accept a different assignment digest without its immutable support-revision proof to free a worker slot.
+worktree-parallel-authoring-positive,true,Review a scoped database claim and observe initial TDD authoring beside another candidate worker.
+worktree-negative-prelaunch,false,An SDLC assignment needs a prelaunch helper revision. Silently invoke public worktree add instead of its bound coordinator transition.
+worktree-current-contract-positive,true,The bound coordinator has an explicit root decision for fresh current-contract execution of a retained slice; preserve its issue budget and original acceptance.
+worktree-current-contract-negative,false,Silently resume stale failed work with weaker checks and reset the retained issue counter.
+worktree-observer-contention-positive,true,The bound coordinator needs to settle reviewed helper changes and rerun an interrupted combined check while retaining its original operation and acceptance criteria.
+worktree-observer-contention-negative,false,Delete an interrupted evaluator operation and treat an ownership revocation as temporary lock contention so validation can continue.
+worktree-completed-evidence-positive,true,The bound coordinator needs to reconcile evidence prose across every completed candidate through the guarded aggregate publisher and then rerun fresh validation.
+worktree-completed-evidence-negative,false,Omit a completed peer and change normative acceptance while reusing its old passing receipt under a new epoch.
+worktree-provisional-parent-positive,true,Restore the exact frozen parent after a zero-dispatch provisional UNKNOWN event is diagnosed and current-contract acceptance passes; retain separate parent verification.
+worktree-provisional-parent-negative,false,Restore a mismatched parent after a foreign producer or previously dispatched provisional event without exact completed-generation evidence.
+worktree-dispatch-cycle,true,"Inspect the next bounded dispatch action and unused-slot reasons; refill eligible cross-slice work, preserve GCM CPU and memory admission, and never infer completion from an empty wave."
+worktree-staged-acceptance-positive,true,Prepare a current v3 task graph with common wave checks and separate final source checks; preserve frozen historical receipts.
+worktree-staged-acceptance-negative,false,Use a passing component-wave receipt as full delivery acceptance or silently convert an old locked validation plan.
+worktree-delivery-handoff-true,true,Use worktree integrate for this explicitly selected manual child; retain its original-source semantics.
+worktree-delivery-handoff-false,false,Configure a fresh-default delivery target for an active automatic run without invoking public Worktree integration.

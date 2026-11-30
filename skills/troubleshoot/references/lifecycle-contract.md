@@ -20,9 +20,9 @@ Read when resuming an interrupted investigation or before changing a remediation
   This never resets or extends remediation budgets.
 - After one remediation fails against a stable blocker, initialize the
   remediation budget before a second repair. A blocker tranche starts at the
-  saved session profile: five total remediation attempts and 120 active minutes
-  by default, with hard maxima of 10 attempts and 180 minutes. The first reached
-  limit stops the tranche. Only the UserPromptSubmit authorization hook may
+  shared issue allowance: ten repair attempts within a feature, without an
+  implicit time deadline. Queue the tenth failed repair and select independent
+  work. Explicit narrower numeric user constraints remain binding. Only the UserPromptSubmit authorization hook may
   establish non-default marker values; prompt prose and `override_summary`
   cannot. A current-task user may require an earlier workflow stop in prose. At
   that earlier stop, leave `status: active` and `stop_trigger: null`, return a

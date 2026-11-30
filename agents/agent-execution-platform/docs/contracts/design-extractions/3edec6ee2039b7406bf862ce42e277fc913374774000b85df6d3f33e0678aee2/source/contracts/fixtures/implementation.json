@@ -1,0 +1,412 @@
+{
+  "schema_version": 1,
+  "evidence_boundary": "Synthetic metadata checks only; package ownership and scoped exits do not prove runtime acceptance.",
+  "cases": [
+    {
+      "name": "complete-owned-catalog",
+      "mutations": [],
+      "expected_codes": []
+    },
+    {
+      "name": "orphan-acceptance",
+      "mutations": [
+        {
+          "target": "catalog",
+          "path": [
+            "packages",
+            0,
+            "conformance_obligations",
+            27
+          ],
+          "op": "remove"
+        }
+      ],
+      "expected_codes": [
+        "DELIVERY_UNOWNED_ACCEPTANCE"
+      ]
+    },
+    {
+      "name": "duplicate-test-owner",
+      "mutations": [
+        {
+          "target": "catalog",
+          "path": [
+            "packages",
+            7,
+            "conformance_obligations"
+          ],
+          "value": [
+            "P-09",
+            "P-10",
+            "P-13",
+            "P-18",
+            "P-20",
+            "P-21",
+            "P-23",
+            "P-24",
+            "P-25",
+            "X-09",
+            "OBS-03",
+            "OBS-04",
+            "OBS-05",
+            "OBS-06",
+            "OBS-12",
+            "OBS-13",
+            "OBS-14",
+            "OBS-15",
+            "OBS-16",
+            "P-39",
+            "P-40",
+            "P-45",
+            "P-47",
+            "CAP-14",
+            "CAP-15",
+            "CAP-16",
+            "CAP-17",
+            "X-37",
+            "X-38",
+            "G-24",
+            "G-50",
+            "T-23",
+            "T-24",
+            "P-19",
+            "P-22",
+            "PW-15",
+            "PW-16",
+            "ADM-05",
+            "ADM-24",
+            "IAM-17",
+            "IAM-20",
+            "TP-15",
+            "TP-16",
+            "TEN-08",
+            "OIDC-05",
+            "WI-06",
+            "WI-07",
+            "WI-09",
+            "WI-10",
+            "RM-12",
+            "DW-05",
+            "DW-06",
+            "GRA-16",
+            "AEP-12",
+            "CW-16",
+            "WT-14",
+            "PC-11",
+            "PC-12",
+            "SA-12",
+            "X-01"
+          ]
+        }
+      ],
+      "expected_codes": [
+        "DELIVERY_OWNER_DUPLICATE"
+      ]
+    },
+    {
+      "name": "unknown-test",
+      "mutations": [
+        {
+          "target": "catalog",
+          "path": [
+            "packages",
+            7,
+            "conformance_obligations"
+          ],
+          "value": [
+            "P-09",
+            "P-10",
+            "P-13",
+            "P-18",
+            "P-20",
+            "P-21",
+            "P-23",
+            "P-24",
+            "P-25",
+            "X-09",
+            "OBS-03",
+            "OBS-04",
+            "OBS-05",
+            "OBS-06",
+            "OBS-12",
+            "OBS-13",
+            "OBS-14",
+            "OBS-15",
+            "OBS-16",
+            "P-39",
+            "P-40",
+            "P-45",
+            "P-47",
+            "CAP-14",
+            "CAP-15",
+            "CAP-16",
+            "CAP-17",
+            "X-37",
+            "X-38",
+            "G-24",
+            "G-50",
+            "T-23",
+            "T-24",
+            "P-19",
+            "P-22",
+            "PW-15",
+            "PW-16",
+            "ADM-05",
+            "ADM-24",
+            "IAM-17",
+            "IAM-20",
+            "TP-15",
+            "TP-16",
+            "TEN-08",
+            "OIDC-05",
+            "WI-06",
+            "WI-07",
+            "WI-09",
+            "WI-10",
+            "RM-12",
+            "DW-05",
+            "DW-06",
+            "GRA-16",
+            "AEP-12",
+            "CW-16",
+            "WT-14",
+            "PC-11",
+            "PC-12",
+            "SA-12",
+            "UNKNOWN-01"
+          ]
+        }
+      ],
+      "expected_codes": [
+        "DELIVERY_UNKNOWN_ACCEPTANCE"
+      ]
+    },
+    {
+      "name": "no-package-exit",
+      "mutations": [
+        {
+          "target": "catalog",
+          "path": [
+            "packages",
+            0,
+            "completion_checks"
+          ],
+          "value": []
+        }
+      ],
+      "expected_codes": [
+        "DELIVERY_EXIT_MISSING"
+      ]
+    },
+    {
+      "name": "exit-needs-future-owner",
+      "mutations": [
+        {
+          "target": "catalog",
+          "path": [
+            "packages",
+            0,
+            "completion_checks",
+            0,
+            "acceptance_ids"
+          ],
+          "value": [
+            "A-01"
+          ]
+        }
+      ],
+      "expected_codes": [
+        "DELIVERY_FUTURE_OWNER"
+      ]
+    },
+    {
+      "name": "exit-without-evidence",
+      "mutations": [
+        {
+          "target": "catalog",
+          "path": [
+            "packages",
+            0,
+            "completion_checks",
+            0,
+            "required_evidence"
+          ],
+          "value": ""
+        }
+      ],
+      "expected_codes": [
+        "DELIVERY_EXIT_EVIDENCE"
+      ]
+    },
+    {
+      "name": "legacy-runtime-list",
+      "mutations": [
+        {
+          "target": "catalog",
+          "path": [
+            "packages",
+            0,
+            "completion_evidence"
+          ],
+          "value": [
+            "X-01"
+          ]
+        }
+      ],
+      "expected_codes": [
+        "DELIVERY_LEGACY_COMPLETION"
+      ]
+    },
+    {
+      "name": "unresolved-package-order",
+      "mutations": [
+        {
+          "target": "catalog",
+          "path": [
+            "packages",
+            0,
+            "depends_on"
+          ],
+          "value": [
+            "W-08"
+          ]
+        }
+      ],
+      "expected_codes": [
+        "DELIVERY_ORDER"
+      ]
+    },
+    {
+      "name": "unknown-component",
+      "mutations": [
+        {
+          "target": "catalog",
+          "path": [
+            "packages",
+            0,
+            "components"
+          ],
+          "value": [
+            "unknown-component"
+          ]
+        }
+      ],
+      "expected_codes": [
+        "DELIVERY_COMPONENT"
+      ]
+    },
+    {
+      "name": "release-cannot-select-only-listed-tests",
+      "mutations": [
+        {
+          "target": "catalog",
+          "path": [
+            "release_gate",
+            "selection"
+          ],
+          "value": "listed_only"
+        }
+      ],
+      "expected_codes": [
+        "DELIVERY_RELEASE_CLOSURE"
+      ]
+    },
+    {
+      "name": "unknown-applicability",
+      "mutations": [
+        {
+          "target": "acceptance",
+          "path": [
+            0,
+            "applies_to"
+          ],
+          "value": "unreviewed"
+        }
+      ],
+      "expected_codes": [
+        "DELIVERY_APPLICABILITY"
+      ]
+    },
+    {
+      "name": "missing-applicability",
+      "mutations": [
+        {
+          "target": "acceptance",
+          "path": [
+            0,
+            "applies_to"
+          ],
+          "op": "remove"
+        }
+      ],
+      "expected_codes": [
+        "DELIVERY_APPLICABILITY"
+      ]
+    },
+    {
+      "name": "cache-benefit-must-follow-enabled-profile",
+      "mutations": [
+        {
+          "target": "acceptance",
+          "path": [
+            83,
+            "applies_to"
+          ],
+          "value": "baseline"
+        }
+      ],
+      "expected_codes": [
+        "DELIVERY_APPLICABILITY"
+      ]
+    },
+    {
+      "name": "safety-cannot-be-waived-as-cache-benefit",
+      "mutations": [
+        {
+          "target": "acceptance",
+          "path": [
+            171,
+            "applies_to"
+          ],
+          "value": "enabled-cache-class"
+        }
+      ],
+      "expected_codes": [
+        "DELIVERY_APPLICABILITY"
+      ]
+    },
+    {
+      "name": "missing-public-web-applicability",
+      "mutations": [
+        {
+          "target": "catalog",
+          "path": [
+            "release_gate",
+            "applicability",
+            "enabled-public-web"
+          ],
+          "op": "remove"
+        }
+      ],
+      "expected_codes": [
+        "DELIVERY_RELEASE_CLOSURE"
+      ]
+    },
+    {
+      "name": "research-cannot-be-baseline-by-accident",
+      "mutations": [
+        {
+          "target": "acceptance",
+          "path": [
+            290,
+            "applies_to"
+          ],
+          "value": "baseline"
+        }
+      ],
+      "expected_codes": [
+        "DELIVERY_APPLICABILITY"
+      ]
+    }
+  ]
+}

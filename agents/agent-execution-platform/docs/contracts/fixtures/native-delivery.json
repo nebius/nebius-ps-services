@@ -1,0 +1,2687 @@
+{
+  "evidence": "Synthetic contract checks only; no actual authentication, isolation or publication.",
+  "schemas": [
+    {
+      "name": "CredentialConnection-valid",
+      "definition": "CredentialConnection",
+      "value": {
+        "connection_id": "connection-git",
+        "tenant_id": "tenant-fixture",
+        "environment_id": "test",
+        "integration_profile_id": "profile-git",
+        "identity_id": "identity-tavily",
+        "authentication_profile_id": "auth-git",
+        "auth_profile": "service_api_key",
+        "destination_binding_id": "docs-destination",
+        "approved_configuration_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "generation": 1,
+        "authorization_generation": 1,
+        "credential_generation": 1,
+        "credential_ref": {
+          "namespace_ref": "integration-fixture",
+          "secret_name": "synthetic-generation-1",
+          "key": "credential",
+          "consumer_id": "trusted-adapter"
+        },
+        "state": "active",
+        "granted_scopes": [
+          "read_repository"
+        ],
+        "verified_subject": "service-subject",
+        "verified_provider_tenant": "organization-fixture",
+        "expires_at": null,
+        "last_verified_at": "2026-10-22T00:00:00Z",
+        "refresh_supported": false,
+        "upstream_revocation": "not_requested",
+        "blocking_codes": [],
+        "application_project_id": "project-fixture",
+        "workload_identity_binding_id": null,
+        "owner_scope": "project",
+        "target": {
+          "kind": "git",
+          "definition_id": "generic-git-https"
+        },
+        "smtp_profile": null
+      },
+      "valid": true
+    },
+    {
+      "name": "ProviderAuthenticationProfile-valid",
+      "definition": "ProviderAuthenticationProfile",
+      "value": {
+        "profile_id": "auth-git",
+        "auth_profile": "service_api_key",
+        "credential_scheme": "basic_user_token",
+        "identity_verifier_id": "verifier-fixture",
+        "issuer_binding_id": "synthetic-issuer",
+        "client_registration": "pre_registered",
+        "allowed_destination_binding_ids": [
+          "docs-destination"
+        ],
+        "allowed_resource_ids": [
+          "repo-fixture"
+        ],
+        "scope_ceiling": [
+          "read_repository"
+        ],
+        "refresh_policy": "none",
+        "qualification_evidence_ref": "synthetic-not-runtime-evidence",
+        "target": {
+          "kind": "git",
+          "definition_id": "generic-git-https"
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "NativeIntegrationProfile-valid",
+      "definition": "NativeIntegrationProfile",
+      "value": {
+        "profile_id": "profile-git",
+        "target": {
+          "kind": "git",
+          "definition_id": "generic-git-https"
+        },
+        "transport": "https",
+        "authentication_profile_id": "auth-git",
+        "connection_id": "connection-git",
+        "endpoint_policy": {
+          "destination_binding_id": "docs-destination",
+          "approved_origin_ids": [
+            "origin-fixture"
+          ],
+          "trust_bundle_ref": "trust-fixture",
+          "ssh_host_key_fingerprints": [],
+          "authentication_origin_ids": [],
+          "private_route_binding_id": null,
+          "credentials_in_urls": false,
+          "unapproved_redirects": false,
+          "metadata_access": false
+        },
+        "resource_allowlist": [
+          "repo-fixture"
+        ],
+        "operations": [
+          "fetch"
+        ],
+        "max_concurrency": 2,
+        "deadline_seconds": 300,
+        "qualification_evidence_ref": "synthetic-only",
+        "state": "active",
+        "tenant_id": "tenant-fixture",
+        "application_project_id": "project-fixture",
+        "environment_id": "test",
+        "revision": 1,
+        "configuration_digest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "configuration_review_evidence_ref": "review-fixture"
+      },
+      "valid": true
+    },
+    {
+      "name": "RepositoryBinding-valid",
+      "definition": "RepositoryBinding",
+      "value": {
+        "tenant_id": "tenant-fixture",
+        "application_project_id": "project-fixture",
+        "environment_id": "test",
+        "repository_id": "repo-binding",
+        "revision": 1,
+        "connection_id": "connection-git",
+        "provider_api_connection_id": null,
+        "repository_resource_id": "repo-fixture",
+        "allowed_refs": [
+          "refs/heads/main"
+        ],
+        "state": "active",
+        "configuration_digest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "configuration_review_evidence_ref": "review-fixture"
+      },
+      "valid": true
+    },
+    {
+      "name": "ArtifactDestination-valid",
+      "definition": "ArtifactDestination",
+      "value": {
+        "tenant_id": "tenant-fixture",
+        "application_project_id": "project-fixture",
+        "environment_id": "test",
+        "destination_id": "destination-fixture",
+        "revision": 1,
+        "connection_id": "connection-registry",
+        "repository_resource_id": "image-fixture",
+        "artifact_kind": "oci_image",
+        "visibility": "private",
+        "conflict_control": "server_immutable",
+        "conflict_evidence_ref": "synthetic-conflict-proof",
+        "publisher_ownership_evidence_ref": "synthetic-owner-proof",
+        "state": "active",
+        "configuration_digest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "configuration_review_evidence_ref": "review-fixture"
+      },
+      "valid": true
+    },
+    {
+      "name": "BuildRequest-valid",
+      "definition": "BuildRequest",
+      "value": {
+        "run_id": "run-fixture",
+        "repository_id": "repo-binding",
+        "repository_revision": 1,
+        "source_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "skill_installation_id": "skill-fixture",
+        "skill_revision_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "input_manifest_id": "input-fixture",
+        "input_manifest_digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "builder_profile_id": "builder-fixture",
+        "resource_profile_id": "resource-fixture",
+        "artifact_kind": "oci_image"
+      },
+      "valid": true
+    },
+    {
+      "name": "BuildRecord-valid",
+      "definition": "BuildRecord",
+      "value": {
+        "tenant_id": "tenant-fixture",
+        "application_project_id": "project-fixture",
+        "environment_id": "test",
+        "build_id": "build-fixture",
+        "revision": 1,
+        "request": {
+          "run_id": "run-fixture",
+          "repository_id": "repo-binding",
+          "repository_revision": 1,
+          "source_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "skill_installation_id": "skill-fixture",
+          "skill_revision_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "input_manifest_id": "input-fixture",
+          "input_manifest_digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "builder_profile_id": "builder-fixture",
+          "resource_profile_id": "resource-fixture",
+          "artifact_kind": "oci_image"
+        },
+        "state": "verified",
+        "blocking_codes": [],
+        "result_id": "result-fixture",
+        "created_at": "2026-11-09T12:00:00Z",
+        "request_digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "toolchain_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "policy_digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "hosted_skill_manifest_digest": "9999999999999999999999999999999999999999999999999999999999999999",
+        "build_execution_profile": {
+          "profile_id": "builder-fixture",
+          "revision": 1,
+          "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "BuildResult-valid",
+      "definition": "BuildResult",
+      "value": {
+        "tenant_id": "tenant-fixture",
+        "application_project_id": "project-fixture",
+        "environment_id": "test",
+        "result_id": "result-fixture",
+        "build_id": "build-fixture",
+        "run_id": "run-fixture",
+        "repository_id": "repo-binding",
+        "source_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "input_manifest_digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "skill_revision_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "policy_digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "task_id": "task-fixture",
+        "execution_epoch": 1,
+        "artifacts": [
+          {
+            "artifact_id": "artifact-fixture",
+            "artifact_kind": "oci_image",
+            "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "size_bytes": 2048,
+            "media_type": "application/vnd.oci.image.manifest.v1+json",
+            "provenance_artifact_id": "provenance-fixture"
+          }
+        ],
+        "verification_evidence_ids": [
+          "synthetic-verification"
+        ],
+        "writer_quiescence_receipt_id": "synthetic-quiescence",
+        "request_digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "toolchain_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "hosted_skill_manifest_digest": "9999999999999999999999999999999999999999999999999999999999999999"
+      },
+      "valid": true
+    },
+    {
+      "name": "PublicationIntent-valid",
+      "definition": "PublicationIntent",
+      "value": {
+        "build_result_id": "result-fixture",
+        "artifact_id": "artifact-fixture",
+        "artifact_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "source_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "destination_id": "destination-fixture",
+        "destination_revision": 1,
+        "version": "1.0.0",
+        "action_id": "action-fixture",
+        "disclosure_evidence_ref": null
+      },
+      "valid": true
+    },
+    {
+      "name": "ArtifactPublication-valid",
+      "definition": "ArtifactPublication",
+      "value": {
+        "tenant_id": "tenant-fixture",
+        "application_project_id": "project-fixture",
+        "environment_id": "test",
+        "publication_id": "publication-fixture",
+        "revision": 1,
+        "intent": {
+          "build_result_id": "result-fixture",
+          "artifact_id": "artifact-fixture",
+          "artifact_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "source_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "destination_id": "destination-fixture",
+          "destination_revision": 1,
+          "version": "1.0.0",
+          "action_id": "action-fixture",
+          "disclosure_evidence_ref": null
+        },
+        "state": "pending",
+        "effect_receipt_id": null,
+        "remote_resource_id": null,
+        "verified_digest": null,
+        "verification_evidence_ids": [],
+        "blocking_codes": [],
+        "created_at": "2026-11-09T12:00:00Z"
+      },
+      "valid": true
+    },
+    {
+      "name": "target-mcp",
+      "definition": "ServiceTarget",
+      "value": {
+        "kind": "mcp",
+        "definition_id": "definition-fixture"
+      },
+      "valid": true
+    },
+    {
+      "name": "target-git",
+      "definition": "ServiceTarget",
+      "value": {
+        "kind": "git",
+        "definition_id": "definition-fixture"
+      },
+      "valid": true
+    },
+    {
+      "name": "target-provider_api",
+      "definition": "ServiceTarget",
+      "value": {
+        "kind": "provider_api",
+        "definition_id": "definition-fixture"
+      },
+      "valid": true
+    },
+    {
+      "name": "target-oci_registry",
+      "definition": "ServiceTarget",
+      "value": {
+        "kind": "oci_registry",
+        "definition_id": "definition-fixture"
+      },
+      "valid": true
+    },
+    {
+      "name": "target-helm_repository",
+      "definition": "ServiceTarget",
+      "value": {
+        "kind": "helm_repository",
+        "definition_id": "definition-fixture"
+      },
+      "valid": true
+    },
+    {
+      "name": "target-model_provider",
+      "definition": "ServiceTarget",
+      "value": {
+        "kind": "model_provider",
+        "definition_id": "definition-fixture"
+      },
+      "valid": true
+    },
+    {
+      "name": "unknown-target",
+      "definition": "ServiceTarget",
+      "value": {
+        "kind": "arbitrary",
+        "definition_id": "generic-git-https"
+      },
+      "valid": false
+    },
+    {
+      "name": "retired-connection-server",
+      "definition": "CredentialConnection",
+      "value": {
+        "connection_id": "connection-git",
+        "tenant_id": "tenant-fixture",
+        "environment_id": "test",
+        "integration_profile_id": "profile-git",
+        "identity_id": "identity-tavily",
+        "authentication_profile_id": "auth-git",
+        "auth_profile": "service_api_key",
+        "destination_binding_id": "docs-destination",
+        "approved_configuration_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "generation": 1,
+        "authorization_generation": 1,
+        "credential_generation": 1,
+        "credential_ref": {
+          "namespace_ref": "integration-fixture",
+          "secret_name": "synthetic-generation-1",
+          "key": "credential",
+          "consumer_id": "trusted-adapter"
+        },
+        "state": "active",
+        "granted_scopes": [
+          "read_repository"
+        ],
+        "verified_subject": "service-subject",
+        "verified_provider_tenant": "organization-fixture",
+        "expires_at": null,
+        "last_verified_at": "2026-10-22T00:00:00Z",
+        "refresh_supported": false,
+        "upstream_revocation": "not_requested",
+        "blocking_codes": [],
+        "application_project_id": "project-fixture",
+        "workload_identity_binding_id": null,
+        "owner_scope": "project",
+        "target": {
+          "kind": "git",
+          "definition_id": "generic-git-https"
+        },
+        "server_id": "fake-server",
+        "smtp_profile": null
+      },
+      "valid": false
+    },
+    {
+      "name": "retired-auth-server",
+      "definition": "ProviderAuthenticationProfile",
+      "value": {
+        "profile_id": "auth-git",
+        "auth_profile": "service_api_key",
+        "credential_scheme": "basic_user_token",
+        "identity_verifier_id": "verifier-fixture",
+        "issuer_binding_id": "synthetic-issuer",
+        "client_registration": "pre_registered",
+        "allowed_destination_binding_ids": [
+          "docs-destination"
+        ],
+        "allowed_resource_ids": [
+          "repo-fixture"
+        ],
+        "scope_ceiling": [
+          "read_repository"
+        ],
+        "refresh_policy": "none",
+        "qualification_evidence_ref": "synthetic-not-runtime-evidence",
+        "target": {
+          "kind": "git",
+          "definition_id": "generic-git-https"
+        },
+        "server_id": "fake-server"
+      },
+      "valid": false
+    },
+    {
+      "name": "native-tenant-credential",
+      "definition": "CredentialConnection",
+      "value": {
+        "connection_id": "connection-git",
+        "tenant_id": "tenant-fixture",
+        "environment_id": "test",
+        "integration_profile_id": "profile-git",
+        "identity_id": "identity-tavily",
+        "authentication_profile_id": "auth-git",
+        "auth_profile": "service_api_key",
+        "destination_binding_id": "docs-destination",
+        "approved_configuration_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "generation": 1,
+        "authorization_generation": 1,
+        "credential_generation": 1,
+        "credential_ref": {
+          "namespace_ref": "integration-fixture",
+          "secret_name": "synthetic-generation-1",
+          "key": "credential",
+          "consumer_id": "trusted-adapter"
+        },
+        "state": "active",
+        "granted_scopes": [
+          "read_repository"
+        ],
+        "verified_subject": "service-subject",
+        "verified_provider_tenant": "organization-fixture",
+        "expires_at": null,
+        "last_verified_at": "2026-10-22T00:00:00Z",
+        "refresh_supported": false,
+        "upstream_revocation": "not_requested",
+        "blocking_codes": [],
+        "application_project_id": "project-fixture",
+        "workload_identity_binding_id": null,
+        "owner_scope": "tenant",
+        "target": {
+          "kind": "git",
+          "definition_id": "generic-git-https"
+        },
+        "smtp_profile": null
+      },
+      "valid": false
+    },
+    {
+      "name": "active-destination-unqualified",
+      "definition": "ArtifactDestination",
+      "value": {
+        "tenant_id": "tenant-fixture",
+        "application_project_id": "project-fixture",
+        "environment_id": "test",
+        "destination_id": "destination-fixture",
+        "revision": 1,
+        "connection_id": "connection-registry",
+        "repository_resource_id": "image-fixture",
+        "artifact_kind": "oci_image",
+        "visibility": "private",
+        "conflict_control": "unqualified",
+        "conflict_evidence_ref": "synthetic-conflict-proof",
+        "publisher_ownership_evidence_ref": "synthetic-owner-proof",
+        "state": "active",
+        "configuration_digest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "configuration_review_evidence_ref": "review-fixture"
+      },
+      "valid": false
+    },
+    {
+      "name": "active-destination-missing-proof",
+      "definition": "ArtifactDestination",
+      "value": {
+        "tenant_id": "tenant-fixture",
+        "application_project_id": "project-fixture",
+        "environment_id": "test",
+        "destination_id": "destination-fixture",
+        "revision": 1,
+        "connection_id": "connection-registry",
+        "repository_resource_id": "image-fixture",
+        "artifact_kind": "oci_image",
+        "visibility": "private",
+        "conflict_control": "server_immutable",
+        "conflict_evidence_ref": null,
+        "publisher_ownership_evidence_ref": "synthetic-owner-proof",
+        "state": "active",
+        "configuration_digest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "configuration_review_evidence_ref": "review-fixture"
+      },
+      "valid": false
+    },
+    {
+      "name": "active-profile-missing-proof",
+      "definition": "NativeIntegrationProfile",
+      "value": {
+        "profile_id": "profile-git",
+        "target": {
+          "kind": "git",
+          "definition_id": "generic-git-https"
+        },
+        "transport": "https",
+        "authentication_profile_id": "auth-git",
+        "connection_id": "connection-git",
+        "endpoint_policy": {
+          "destination_binding_id": "docs-destination",
+          "approved_origin_ids": [
+            "origin-fixture"
+          ],
+          "trust_bundle_ref": "trust-fixture",
+          "ssh_host_key_fingerprints": [],
+          "authentication_origin_ids": [],
+          "private_route_binding_id": null,
+          "credentials_in_urls": false,
+          "unapproved_redirects": false,
+          "metadata_access": false
+        },
+        "resource_allowlist": [
+          "repo-fixture"
+        ],
+        "operations": [
+          "fetch"
+        ],
+        "max_concurrency": 2,
+        "deadline_seconds": 300,
+        "qualification_evidence_ref": null,
+        "state": "active",
+        "tenant_id": "tenant-fixture",
+        "application_project_id": "project-fixture",
+        "environment_id": "test",
+        "revision": 1,
+        "configuration_digest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "configuration_review_evidence_ref": "review-fixture"
+      },
+      "valid": false
+    },
+    {
+      "name": "unknown-build-backend",
+      "definition": "BuildRequest",
+      "value": {
+        "run_id": "run-fixture",
+        "repository_id": "repo-binding",
+        "repository_revision": 1,
+        "source_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "skill_installation_id": "skill-fixture",
+        "skill_revision_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "input_manifest_id": "input-fixture",
+        "input_manifest_digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "builder_profile_id": "builder-fixture",
+        "resource_profile_id": "resource-fixture",
+        "artifact_kind": "oci_image",
+        "execution_backend": "github-actions"
+      },
+      "valid": false
+    },
+    {
+      "name": "client-result-in-request",
+      "definition": "BuildRequest",
+      "value": {
+        "run_id": "run-fixture",
+        "repository_id": "repo-binding",
+        "repository_revision": 1,
+        "source_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "skill_installation_id": "skill-fixture",
+        "skill_revision_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "input_manifest_id": "input-fixture",
+        "input_manifest_digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "builder_profile_id": "builder-fixture",
+        "resource_profile_id": "resource-fixture",
+        "artifact_kind": "oci_image",
+        "result_id": "forged"
+      },
+      "valid": false
+    },
+    {
+      "name": "source-not-commit",
+      "definition": "BuildRequest",
+      "value": {
+        "run_id": "run-fixture",
+        "repository_id": "repo-binding",
+        "repository_revision": 1,
+        "source_commit": "main",
+        "skill_installation_id": "skill-fixture",
+        "skill_revision_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "input_manifest_id": "input-fixture",
+        "input_manifest_digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "builder_profile_id": "builder-fixture",
+        "resource_profile_id": "resource-fixture",
+        "artifact_kind": "oci_image"
+      },
+      "valid": false
+    },
+    {
+      "name": "verified-without-proof",
+      "definition": "ArtifactPublication",
+      "value": {
+        "tenant_id": "tenant-fixture",
+        "application_project_id": "project-fixture",
+        "environment_id": "test",
+        "publication_id": "publication-fixture",
+        "revision": 1,
+        "intent": {
+          "build_result_id": "result-fixture",
+          "artifact_id": "artifact-fixture",
+          "artifact_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "source_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "destination_id": "destination-fixture",
+          "destination_revision": 1,
+          "version": "1.0.0",
+          "action_id": "action-fixture",
+          "disclosure_evidence_ref": null
+        },
+        "state": "verified",
+        "effect_receipt_id": null,
+        "remote_resource_id": null,
+        "verified_digest": null,
+        "verification_evidence_ids": [],
+        "blocking_codes": [],
+        "created_at": "2026-11-09T12:00:00Z"
+      },
+      "valid": false
+    },
+    {
+      "name": "empty-build-output",
+      "definition": "BuildResult",
+      "value": {
+        "tenant_id": "tenant-fixture",
+        "application_project_id": "project-fixture",
+        "environment_id": "test",
+        "result_id": "result-fixture",
+        "build_id": "build-fixture",
+        "run_id": "run-fixture",
+        "repository_id": "repo-binding",
+        "source_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "input_manifest_digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "skill_revision_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "policy_digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "task_id": "task-fixture",
+        "execution_epoch": 1,
+        "artifacts": [],
+        "verification_evidence_ids": [
+          "synthetic-verification"
+        ],
+        "writer_quiescence_receipt_id": "synthetic-quiescence",
+        "request_digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "toolchain_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "hosted_skill_manifest_digest": "9999999999999999999999999999999999999999999999999999999999999999"
+      },
+      "valid": false
+    },
+    {
+      "name": "active-ssh",
+      "definition": "CredentialConnection",
+      "value": {
+        "connection_id": "connection-git",
+        "tenant_id": "tenant-fixture",
+        "environment_id": "test",
+        "integration_profile_id": "profile-git",
+        "identity_id": "identity-tavily",
+        "authentication_profile_id": "auth-git",
+        "auth_profile": "ssh_key",
+        "destination_binding_id": "docs-destination",
+        "approved_configuration_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "generation": 1,
+        "authorization_generation": 1,
+        "credential_generation": 1,
+        "credential_ref": {
+          "namespace_ref": "integration-fixture",
+          "secret_name": "synthetic-generation-1",
+          "key": "credential",
+          "consumer_id": "trusted-adapter"
+        },
+        "state": "active",
+        "granted_scopes": [
+          "read_repository"
+        ],
+        "verified_subject": "service-subject",
+        "verified_provider_tenant": "organization-fixture",
+        "expires_at": null,
+        "last_verified_at": "2026-10-22T00:00:00Z",
+        "refresh_supported": false,
+        "upstream_revocation": "not_requested",
+        "blocking_codes": [],
+        "application_project_id": "project-fixture",
+        "workload_identity_binding_id": null,
+        "owner_scope": "project",
+        "target": {
+          "kind": "git",
+          "definition_id": "generic-git-https"
+        },
+        "smtp_profile": null
+      },
+      "valid": true
+    },
+    {
+      "name": "ssh-no-key",
+      "definition": "CredentialConnection",
+      "value": {
+        "connection_id": "connection-git",
+        "tenant_id": "tenant-fixture",
+        "environment_id": "test",
+        "integration_profile_id": "profile-git",
+        "identity_id": "identity-tavily",
+        "authentication_profile_id": "auth-git",
+        "auth_profile": "ssh_key",
+        "destination_binding_id": "docs-destination",
+        "approved_configuration_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "generation": 1,
+        "authorization_generation": 1,
+        "credential_generation": 1,
+        "credential_ref": null,
+        "state": "active",
+        "granted_scopes": [
+          "read_repository"
+        ],
+        "verified_subject": "service-subject",
+        "verified_provider_tenant": "organization-fixture",
+        "expires_at": null,
+        "last_verified_at": "2026-10-22T00:00:00Z",
+        "refresh_supported": false,
+        "upstream_revocation": "not_requested",
+        "blocking_codes": [],
+        "application_project_id": "project-fixture",
+        "workload_identity_binding_id": null,
+        "owner_scope": "project",
+        "target": {
+          "kind": "git",
+          "definition_id": "generic-git-https"
+        },
+        "smtp_profile": null
+      },
+      "valid": false
+    },
+    {
+      "name": "ssh-wrong-service",
+      "definition": "CredentialConnection",
+      "value": {
+        "connection_id": "connection-git",
+        "tenant_id": "tenant-fixture",
+        "environment_id": "test",
+        "integration_profile_id": "profile-git",
+        "identity_id": "identity-tavily",
+        "authentication_profile_id": "auth-git",
+        "auth_profile": "ssh_key",
+        "destination_binding_id": "docs-destination",
+        "approved_configuration_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "generation": 1,
+        "authorization_generation": 1,
+        "credential_generation": 1,
+        "credential_ref": {
+          "namespace_ref": "integration-fixture",
+          "secret_name": "synthetic-generation-1",
+          "key": "credential",
+          "consumer_id": "trusted-adapter"
+        },
+        "state": "active",
+        "granted_scopes": [
+          "read_repository"
+        ],
+        "verified_subject": "service-subject",
+        "verified_provider_tenant": "organization-fixture",
+        "expires_at": null,
+        "last_verified_at": "2026-10-22T00:00:00Z",
+        "refresh_supported": false,
+        "upstream_revocation": "not_requested",
+        "blocking_codes": [],
+        "application_project_id": "project-fixture",
+        "workload_identity_binding_id": null,
+        "owner_scope": "project",
+        "target": {
+          "kind": "oci_registry",
+          "definition_id": "generic-git-https"
+        },
+        "smtp_profile": null
+      },
+      "valid": false
+    },
+    {
+      "name": "ssh-auth",
+      "definition": "ProviderAuthenticationProfile",
+      "value": {
+        "profile_id": "auth-git",
+        "auth_profile": "ssh_key",
+        "credential_scheme": "ssh_private_key",
+        "identity_verifier_id": "verifier-fixture",
+        "issuer_binding_id": "synthetic-issuer",
+        "client_registration": "none",
+        "allowed_destination_binding_ids": [
+          "docs-destination"
+        ],
+        "allowed_resource_ids": [
+          "repo-fixture"
+        ],
+        "scope_ceiling": [
+          "read_repository"
+        ],
+        "refresh_policy": "none",
+        "qualification_evidence_ref": "synthetic-not-runtime-evidence",
+        "target": {
+          "kind": "git",
+          "definition_id": "generic-git-https"
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "ssh-wrong-scheme",
+      "definition": "ProviderAuthenticationProfile",
+      "value": {
+        "profile_id": "auth-git",
+        "auth_profile": "ssh_key",
+        "credential_scheme": "basic_user_token",
+        "identity_verifier_id": "verifier-fixture",
+        "issuer_binding_id": "synthetic-issuer",
+        "client_registration": "none",
+        "allowed_destination_binding_ids": [
+          "docs-destination"
+        ],
+        "allowed_resource_ids": [
+          "repo-fixture"
+        ],
+        "scope_ceiling": [
+          "read_repository"
+        ],
+        "refresh_policy": "none",
+        "qualification_evidence_ref": "synthetic-not-runtime-evidence",
+        "target": {
+          "kind": "git",
+          "definition_id": "generic-git-https"
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "ssh-without-host-key",
+      "definition": "NativeIntegrationProfile",
+      "value": {
+        "profile_id": "profile-git",
+        "target": {
+          "kind": "git",
+          "definition_id": "generic-git-https"
+        },
+        "transport": "ssh",
+        "authentication_profile_id": "auth-git",
+        "connection_id": "connection-git",
+        "endpoint_policy": {
+          "destination_binding_id": "docs-destination",
+          "approved_origin_ids": [
+            "origin-fixture"
+          ],
+          "trust_bundle_ref": "trust-fixture",
+          "ssh_host_key_fingerprints": [],
+          "authentication_origin_ids": [],
+          "private_route_binding_id": null,
+          "credentials_in_urls": false,
+          "unapproved_redirects": false,
+          "metadata_access": false
+        },
+        "resource_allowlist": [
+          "repo-fixture"
+        ],
+        "operations": [
+          "fetch"
+        ],
+        "max_concurrency": 2,
+        "deadline_seconds": 300,
+        "qualification_evidence_ref": "synthetic-only",
+        "state": "active",
+        "tenant_id": "tenant-fixture",
+        "application_project_id": "project-fixture",
+        "environment_id": "test",
+        "revision": 1,
+        "configuration_digest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "configuration_review_evidence_ref": "review-fixture"
+      },
+      "valid": false
+    },
+    {
+      "name": "ssh-profile",
+      "definition": "NativeIntegrationProfile",
+      "value": {
+        "profile_id": "profile-git",
+        "target": {
+          "kind": "git",
+          "definition_id": "generic-git-https"
+        },
+        "transport": "ssh",
+        "authentication_profile_id": "auth-git",
+        "connection_id": "connection-git",
+        "endpoint_policy": {
+          "destination_binding_id": "docs-destination",
+          "approved_origin_ids": [
+            "origin-fixture"
+          ],
+          "trust_bundle_ref": "trust-fixture",
+          "ssh_host_key_fingerprints": [
+            "SHA256:synthetic"
+          ],
+          "authentication_origin_ids": [],
+          "private_route_binding_id": null,
+          "credentials_in_urls": false,
+          "unapproved_redirects": false,
+          "metadata_access": false
+        },
+        "resource_allowlist": [
+          "repo-fixture"
+        ],
+        "operations": [
+          "fetch"
+        ],
+        "max_concurrency": 2,
+        "deadline_seconds": 300,
+        "qualification_evidence_ref": "synthetic-only",
+        "state": "active",
+        "tenant_id": "tenant-fixture",
+        "application_project_id": "project-fixture",
+        "environment_id": "test",
+        "revision": 1,
+        "configuration_digest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "configuration_review_evidence_ref": "review-fixture"
+      },
+      "valid": true
+    },
+    {
+      "name": "verify_native_resource-native_integration_profile",
+      "definition": "AdminOperation",
+      "value": {
+        "operation_id": "native-fixture",
+        "tenant_id": "tenant-fixture",
+        "application_project_id": "project-fixture",
+        "environment_id": "environment-fixture",
+        "resource_id": "resource-fixture",
+        "kind": "verify_native_resource",
+        "native_resource_kind": "native_integration_profile",
+        "expected_revision": 1,
+        "state": "accepted",
+        "blocking_codes": [],
+        "created_at": "2026-11-09T00:00:00Z"
+      },
+      "valid": true
+    },
+    {
+      "name": "verify_native_resource-repository_binding",
+      "definition": "AdminOperation",
+      "value": {
+        "operation_id": "native-fixture",
+        "tenant_id": "tenant-fixture",
+        "application_project_id": "project-fixture",
+        "environment_id": "environment-fixture",
+        "resource_id": "resource-fixture",
+        "kind": "verify_native_resource",
+        "native_resource_kind": "repository_binding",
+        "expected_revision": 1,
+        "state": "accepted",
+        "blocking_codes": [],
+        "created_at": "2026-11-09T00:00:00Z"
+      },
+      "valid": true
+    },
+    {
+      "name": "verify_native_resource-artifact_destination",
+      "definition": "AdminOperation",
+      "value": {
+        "operation_id": "native-fixture",
+        "tenant_id": "tenant-fixture",
+        "application_project_id": "project-fixture",
+        "environment_id": "environment-fixture",
+        "resource_id": "resource-fixture",
+        "kind": "verify_native_resource",
+        "native_resource_kind": "artifact_destination",
+        "expected_revision": 1,
+        "state": "accepted",
+        "blocking_codes": [],
+        "created_at": "2026-11-09T00:00:00Z"
+      },
+      "valid": true
+    },
+    {
+      "name": "activate_native_resource-native_integration_profile",
+      "definition": "AdminOperation",
+      "value": {
+        "operation_id": "native-fixture",
+        "tenant_id": "tenant-fixture",
+        "application_project_id": "project-fixture",
+        "environment_id": "environment-fixture",
+        "resource_id": "resource-fixture",
+        "kind": "activate_native_resource",
+        "native_resource_kind": "native_integration_profile",
+        "expected_revision": 1,
+        "state": "accepted",
+        "blocking_codes": [],
+        "created_at": "2026-11-09T00:00:00Z"
+      },
+      "valid": true
+    },
+    {
+      "name": "activate_native_resource-repository_binding",
+      "definition": "AdminOperation",
+      "value": {
+        "operation_id": "native-fixture",
+        "tenant_id": "tenant-fixture",
+        "application_project_id": "project-fixture",
+        "environment_id": "environment-fixture",
+        "resource_id": "resource-fixture",
+        "kind": "activate_native_resource",
+        "native_resource_kind": "repository_binding",
+        "expected_revision": 1,
+        "state": "accepted",
+        "blocking_codes": [],
+        "created_at": "2026-11-09T00:00:00Z"
+      },
+      "valid": true
+    },
+    {
+      "name": "activate_native_resource-artifact_destination",
+      "definition": "AdminOperation",
+      "value": {
+        "operation_id": "native-fixture",
+        "tenant_id": "tenant-fixture",
+        "application_project_id": "project-fixture",
+        "environment_id": "environment-fixture",
+        "resource_id": "resource-fixture",
+        "kind": "activate_native_resource",
+        "native_resource_kind": "artifact_destination",
+        "expected_revision": 1,
+        "state": "accepted",
+        "blocking_codes": [],
+        "created_at": "2026-11-09T00:00:00Z"
+      },
+      "valid": true
+    },
+    {
+      "name": "disable_native_resource-native_integration_profile",
+      "definition": "AdminOperation",
+      "value": {
+        "operation_id": "native-fixture",
+        "tenant_id": "tenant-fixture",
+        "application_project_id": "project-fixture",
+        "environment_id": "environment-fixture",
+        "resource_id": "resource-fixture",
+        "kind": "disable_native_resource",
+        "native_resource_kind": "native_integration_profile",
+        "expected_revision": 1,
+        "state": "accepted",
+        "blocking_codes": [],
+        "created_at": "2026-11-09T00:00:00Z"
+      },
+      "valid": true
+    },
+    {
+      "name": "disable_native_resource-repository_binding",
+      "definition": "AdminOperation",
+      "value": {
+        "operation_id": "native-fixture",
+        "tenant_id": "tenant-fixture",
+        "application_project_id": "project-fixture",
+        "environment_id": "environment-fixture",
+        "resource_id": "resource-fixture",
+        "kind": "disable_native_resource",
+        "native_resource_kind": "repository_binding",
+        "expected_revision": 1,
+        "state": "accepted",
+        "blocking_codes": [],
+        "created_at": "2026-11-09T00:00:00Z"
+      },
+      "valid": true
+    },
+    {
+      "name": "disable_native_resource-artifact_destination",
+      "definition": "AdminOperation",
+      "value": {
+        "operation_id": "native-fixture",
+        "tenant_id": "tenant-fixture",
+        "application_project_id": "project-fixture",
+        "environment_id": "environment-fixture",
+        "resource_id": "resource-fixture",
+        "kind": "disable_native_resource",
+        "native_resource_kind": "artifact_destination",
+        "expected_revision": 1,
+        "state": "accepted",
+        "blocking_codes": [],
+        "created_at": "2026-11-09T00:00:00Z"
+      },
+      "valid": true
+    },
+    {
+      "name": "revoke_native_resource-native_integration_profile",
+      "definition": "AdminOperation",
+      "value": {
+        "operation_id": "native-fixture",
+        "tenant_id": "tenant-fixture",
+        "application_project_id": "project-fixture",
+        "environment_id": "environment-fixture",
+        "resource_id": "resource-fixture",
+        "kind": "revoke_native_resource",
+        "native_resource_kind": "native_integration_profile",
+        "expected_revision": 1,
+        "state": "accepted",
+        "blocking_codes": [],
+        "created_at": "2026-11-09T00:00:00Z"
+      },
+      "valid": true
+    },
+    {
+      "name": "revoke_native_resource-repository_binding",
+      "definition": "AdminOperation",
+      "value": {
+        "operation_id": "native-fixture",
+        "tenant_id": "tenant-fixture",
+        "application_project_id": "project-fixture",
+        "environment_id": "environment-fixture",
+        "resource_id": "resource-fixture",
+        "kind": "revoke_native_resource",
+        "native_resource_kind": "repository_binding",
+        "expected_revision": 1,
+        "state": "accepted",
+        "blocking_codes": [],
+        "created_at": "2026-11-09T00:00:00Z"
+      },
+      "valid": true
+    },
+    {
+      "name": "revoke_native_resource-artifact_destination",
+      "definition": "AdminOperation",
+      "value": {
+        "operation_id": "native-fixture",
+        "tenant_id": "tenant-fixture",
+        "application_project_id": "project-fixture",
+        "environment_id": "environment-fixture",
+        "resource_id": "resource-fixture",
+        "kind": "revoke_native_resource",
+        "native_resource_kind": "artifact_destination",
+        "expected_revision": 1,
+        "state": "accepted",
+        "blocking_codes": [],
+        "created_at": "2026-11-09T00:00:00Z"
+      },
+      "valid": true
+    },
+    {
+      "name": "native-operation-missing-resource-kind",
+      "definition": "AdminOperation",
+      "value": {
+        "operation_id": "native-fixture",
+        "tenant_id": "tenant-fixture",
+        "application_project_id": "project-fixture",
+        "environment_id": "environment-fixture",
+        "resource_id": "resource-fixture",
+        "kind": "revoke_native_resource",
+        "expected_revision": 1,
+        "state": "accepted",
+        "blocking_codes": [],
+        "created_at": "2026-11-09T00:00:00Z"
+      },
+      "valid": false
+    },
+    {
+      "name": "NativeReleaseManifest-valid",
+      "definition": "NativeReleaseManifest",
+      "value": {
+        "schema_version": 1,
+        "tenant_id": "tenant-fixture",
+        "application_project_id": "project-fixture",
+        "environment_id": "test",
+        "run_id": "run-native",
+        "repository_id": "repo-fixture",
+        "repository_revision": 1,
+        "provider_api_connection_id": "provider-fixture",
+        "authorization_generation": 1,
+        "source_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "tag_ref": "refs/tags/v1.0.0",
+        "tag_object_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "tag_artifact_id": "tag-fixture",
+        "tag_artifact_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "review_evidence_artifact_id": "review-fixture",
+        "required_check_snapshot_id": "checks-fixture",
+        "required_check_snapshot_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "build_result_id": "result-fixture",
+        "release_key": "repo-fixture/v1.0.0",
+        "version": "v1.0.0",
+        "visibility": "private",
+        "release_notes_artifact_id": "notes-fixture",
+        "release_notes_digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "assets": [
+          {
+            "artifact_id": "image-fixture",
+            "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "destination_id": "dest-fixture",
+            "destination_revision": 1,
+            "asset_name": "release.tar",
+            "publication_id": "publication-fixture"
+          }
+        ],
+        "hosted_skill_manifest_digest": "9999999999999999999999999999999999999999999999999999999999999999"
+      },
+      "valid": true
+    },
+    {
+      "name": "HostedPublishingSkillManifest-valid",
+      "definition": "HostedPublishingSkillManifest",
+      "value": {
+        "schema_version": 1,
+        "installation_id": "skill-fixture",
+        "installation_revision": 1,
+        "package_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "dependency_bundle_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "required_tool_ids": [
+          "native.release.create.v1",
+          "native.inspect_release.v1"
+        ],
+        "invocation": "explicit-only",
+        "execution_backend": "aep",
+        "credential_access": "typed-tools-only",
+        "state_owner": "application_db/Temporal"
+      },
+      "valid": true
+    },
+    {
+      "name": "NativeResourceReviewBinding-valid",
+      "definition": "NativeResourceReviewBinding",
+      "value": {
+        "tenant_id": "tenant-fixture",
+        "application_project_id": "project-fixture",
+        "environment_id": "test",
+        "resource_kind": "native_integration_profile",
+        "resource_id": "profile-fixture",
+        "revision": 1,
+        "configuration_digest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+      },
+      "valid": true
+    },
+    {
+      "name": "NativeResourceCommand-valid",
+      "definition": "NativeResourceCommand",
+      "value": {
+        "expected_revision": 1
+      },
+      "valid": true
+    },
+    {
+      "name": "release-tag-not-tag-ref",
+      "definition": "NativeReleaseManifest",
+      "value": {
+        "schema_version": 1,
+        "tenant_id": "tenant-fixture",
+        "application_project_id": "project-fixture",
+        "environment_id": "test",
+        "run_id": "run-native",
+        "repository_id": "repo-fixture",
+        "repository_revision": 1,
+        "provider_api_connection_id": "provider-fixture",
+        "authorization_generation": 1,
+        "source_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "tag_ref": "main",
+        "tag_object_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "tag_artifact_id": "tag-fixture",
+        "tag_artifact_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "review_evidence_artifact_id": "review-fixture",
+        "required_check_snapshot_id": "checks-fixture",
+        "required_check_snapshot_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "build_result_id": "result-fixture",
+        "release_key": "repo-fixture/v1.0.0",
+        "version": "v1.0.0",
+        "visibility": "private",
+        "release_notes_artifact_id": "notes-fixture",
+        "release_notes_digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "assets": [
+          {
+            "artifact_id": "image-fixture",
+            "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "destination_id": "dest-fixture",
+            "destination_revision": 1,
+            "asset_name": "release.tar",
+            "publication_id": "publication-fixture"
+          }
+        ],
+        "hosted_skill_manifest_digest": "9999999999999999999999999999999999999999999999999999999999999999"
+      },
+      "valid": false
+    },
+    {
+      "name": "host-manifest-desktop-forbidden",
+      "definition": "HostedPublishingSkillManifest",
+      "value": {
+        "schema_version": 1,
+        "installation_id": "skill-fixture",
+        "installation_revision": 1,
+        "package_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "dependency_bundle_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "required_tool_ids": [
+          "native.release.create.v1",
+          "native.inspect_release.v1"
+        ],
+        "invocation": "explicit-only",
+        "execution_backend": "aep",
+        "credential_access": "desktop",
+        "state_owner": "application_db/Temporal"
+      },
+      "valid": false
+    },
+    {
+      "name": "BuildRecord-verified-without-result",
+      "definition": "BuildRecord",
+      "value": {
+        "tenant_id": "tenant-fixture",
+        "application_project_id": "project-fixture",
+        "environment_id": "test",
+        "build_id": "build-fixture",
+        "revision": 1,
+        "request": {
+          "run_id": "run-fixture",
+          "repository_id": "repo-binding",
+          "repository_revision": 1,
+          "source_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "skill_installation_id": "skill-fixture",
+          "skill_revision_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "input_manifest_id": "input-fixture",
+          "input_manifest_digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "builder_profile_id": "builder-fixture",
+          "resource_profile_id": "resource-fixture",
+          "artifact_kind": "oci_image"
+        },
+        "state": "verified",
+        "blocking_codes": [],
+        "result_id": null,
+        "created_at": "2026-11-09T12:00:00Z",
+        "request_digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "toolchain_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "policy_digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "hosted_skill_manifest_digest": "9999999999999999999999999999999999999999999999999999999999999999",
+        "build_execution_profile": {
+          "profile_id": "builder-example",
+          "revision": 1,
+          "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "BuildRecord-queued-without-result",
+      "definition": "BuildRecord",
+      "value": {
+        "tenant_id": "tenant-fixture",
+        "application_project_id": "project-fixture",
+        "environment_id": "test",
+        "build_id": "build-fixture",
+        "revision": 1,
+        "request": {
+          "run_id": "run-fixture",
+          "repository_id": "repo-binding",
+          "repository_revision": 1,
+          "source_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "skill_installation_id": "skill-fixture",
+          "skill_revision_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "input_manifest_id": "input-fixture",
+          "input_manifest_digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "builder_profile_id": "builder-fixture",
+          "resource_profile_id": "resource-fixture",
+          "artifact_kind": "oci_image"
+        },
+        "state": "queued",
+        "blocking_codes": [],
+        "result_id": null,
+        "created_at": "2026-11-09T12:00:00Z",
+        "request_digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "toolchain_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "policy_digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "hosted_skill_manifest_digest": "9999999999999999999999999999999999999999999999999999999999999999",
+        "build_execution_profile": {
+          "profile_id": "builder-fixture",
+          "revision": 1,
+          "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      },
+      "valid": true
+    }
+  ],
+  "connection": {
+    "base": {
+      "connection": {
+        "connection_id": "connection-git",
+        "tenant_id": "tenant-fixture",
+        "environment_id": "test",
+        "integration_profile_id": "profile-git",
+        "identity_id": "identity-tavily",
+        "authentication_profile_id": "auth-git",
+        "auth_profile": "service_api_key",
+        "destination_binding_id": "docs-destination",
+        "approved_configuration_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "generation": 1,
+        "authorization_generation": 1,
+        "credential_generation": 1,
+        "credential_ref": {
+          "namespace_ref": "integration-fixture",
+          "secret_name": "synthetic-generation-1",
+          "key": "credential",
+          "consumer_id": "trusted-adapter"
+        },
+        "state": "active",
+        "granted_scopes": [
+          "read_repository"
+        ],
+        "verified_subject": "service-subject",
+        "verified_provider_tenant": "organization-fixture",
+        "expires_at": null,
+        "last_verified_at": "2026-10-22T00:00:00Z",
+        "refresh_supported": false,
+        "upstream_revocation": "not_requested",
+        "blocking_codes": [],
+        "application_project_id": "project-fixture",
+        "workload_identity_binding_id": null,
+        "owner_scope": "project",
+        "target": {
+          "kind": "git",
+          "definition_id": "generic-git-https"
+        }
+      },
+      "profile": {
+        "profile_id": "profile-git",
+        "target": {
+          "kind": "git",
+          "definition_id": "generic-git-https"
+        },
+        "transport": "https",
+        "authentication_profile_id": "auth-git",
+        "connection_id": "connection-git",
+        "endpoint_policy": {
+          "destination_binding_id": "docs-destination",
+          "approved_origin_ids": [
+            "origin-fixture"
+          ],
+          "trust_bundle_ref": "trust-fixture",
+          "ssh_host_key_fingerprints": [],
+          "authentication_origin_ids": [],
+          "private_route_binding_id": null,
+          "credentials_in_urls": false,
+          "unapproved_redirects": false,
+          "metadata_access": false
+        },
+        "resource_allowlist": [
+          "repo-fixture"
+        ],
+        "operations": [
+          "fetch"
+        ],
+        "max_concurrency": 2,
+        "deadline_seconds": 300,
+        "qualification_evidence_ref": "synthetic-only",
+        "state": "active",
+        "tenant_id": "tenant-fixture",
+        "application_project_id": "project-fixture",
+        "environment_id": "test",
+        "revision": 1,
+        "configuration_digest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "configuration_review_evidence_ref": "review-fixture"
+      },
+      "auth": {
+        "profile_id": "auth-git",
+        "auth_profile": "service_api_key",
+        "credential_scheme": "basic_user_token",
+        "identity_verifier_id": "verifier-fixture",
+        "issuer_binding_id": "synthetic-issuer",
+        "client_registration": "pre_registered",
+        "allowed_destination_binding_ids": [
+          "docs-destination"
+        ],
+        "allowed_resource_ids": [
+          "repo-fixture"
+        ],
+        "scope_ceiling": [
+          "read_repository"
+        ],
+        "refresh_policy": "none",
+        "qualification_evidence_ref": "synthetic-not-runtime-evidence",
+        "target": {
+          "kind": "git",
+          "definition_id": "generic-git-https"
+        }
+      },
+      "repository": {
+        "tenant_id": "tenant-fixture",
+        "application_project_id": "project-fixture",
+        "environment_id": "test",
+        "repository_id": "repo-binding",
+        "revision": 1,
+        "connection_id": "connection-git",
+        "provider_api_connection_id": null,
+        "repository_resource_id": "repo-fixture",
+        "allowed_refs": [
+          "refs/heads/main"
+        ],
+        "state": "active",
+        "configuration_digest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "configuration_review_evidence_ref": "review-fixture"
+      },
+      "observed_authorization_generation": 1,
+      "requested_operation": "fetch"
+    },
+    "cases": [
+      {
+        "name": "valid",
+        "mutations": [],
+        "errors": []
+      },
+      {
+        "name": "target-mismatch",
+        "mutations": [
+          {
+            "path": [
+              "auth",
+              "target",
+              "kind"
+            ],
+            "value": "oci_registry"
+          }
+        ],
+        "errors": [
+          "GRA_TARGET"
+        ]
+      },
+      {
+        "name": "wrong-profile",
+        "mutations": [
+          {
+            "path": [
+              "connection",
+              "integration_profile_id"
+            ],
+            "value": "other"
+          }
+        ],
+        "errors": [
+          "GRA_PROFILE"
+        ]
+      },
+      {
+        "name": "other-project",
+        "mutations": [
+          {
+            "path": [
+              "repository",
+              "application_project_id"
+            ],
+            "value": "other"
+          }
+        ],
+        "errors": [
+          "GRA_SCOPE"
+        ]
+      },
+      {
+        "name": "destination-redirect",
+        "mutations": [
+          {
+            "path": [
+              "profile",
+              "endpoint_policy",
+              "destination_binding_id"
+            ],
+            "value": "other"
+          }
+        ],
+        "errors": [
+          "GRA_DESTINATION"
+        ]
+      },
+      {
+        "name": "unapproved-repository",
+        "mutations": [
+          {
+            "path": [
+              "repository",
+              "repository_resource_id"
+            ],
+            "value": "other"
+          }
+        ],
+        "errors": [
+          "GRA_RESOURCE"
+        ]
+      },
+      {
+        "name": "stale-generation",
+        "mutations": [
+          {
+            "path": [
+              "observed_authorization_generation"
+            ],
+            "value": 99
+          }
+        ],
+        "errors": [
+          "GRA_CONNECTION_FENCE"
+        ]
+      },
+      {
+        "name": "expired-connection",
+        "mutations": [
+          {
+            "path": [
+              "connection",
+              "state"
+            ],
+            "value": "reconnect_required"
+          }
+        ],
+        "errors": [
+          "GRA_CONNECTION_FENCE"
+        ]
+      },
+      {
+        "name": "unexpected-scope",
+        "mutations": [
+          {
+            "path": [
+              "connection",
+              "granted_scopes"
+            ],
+            "value": [
+              "admin"
+            ]
+          }
+        ],
+        "errors": [
+          "GRA_SCOPE_CEILING"
+        ]
+      },
+      {
+        "name": "generic-git-not-merge",
+        "mutations": [
+          {
+            "path": [
+              "requested_operation"
+            ],
+            "value": "merge"
+          }
+        ],
+        "errors": [
+          "GRA_OPERATION"
+        ]
+      },
+      {
+        "name": "wrong-repository-connection",
+        "mutations": [
+          {
+            "path": [
+              "repository",
+              "connection_id"
+            ],
+            "value": "other"
+          }
+        ],
+        "errors": [
+          "GRA_PROFILE"
+        ]
+      },
+      {
+        "name": "revoked-repository",
+        "mutations": [
+          {
+            "path": [
+              "repository",
+              "state"
+            ],
+            "value": "revoked"
+          }
+        ],
+        "errors": [
+          "GRA_CONNECTION_FENCE"
+        ]
+      },
+      {
+        "name": "auth-resource-excluded",
+        "mutations": [
+          {
+            "path": [
+              "auth",
+              "allowed_resource_ids"
+            ],
+            "value": [
+              "other"
+            ]
+          }
+        ],
+        "errors": [
+          "GRA_RESOURCE"
+        ]
+      },
+      {
+        "name": "cross-project-profile",
+        "mutations": [
+          {
+            "path": [
+              "profile",
+              "application_project_id"
+            ],
+            "value": "other"
+          }
+        ],
+        "errors": [
+          "GRA_SCOPE"
+        ]
+      },
+      {
+        "name": "generic-git-claims-merge",
+        "mutations": [
+          {
+            "path": [
+              "profile",
+              "operations"
+            ],
+            "value": [
+              "fetch",
+              "merge"
+            ]
+          },
+          {
+            "path": [
+              "requested_operation"
+            ],
+            "value": "merge"
+          }
+        ],
+        "errors": [
+          "GRA_ADAPTER"
+        ]
+      },
+      {
+        "name": "unknown-adapter-definition",
+        "mutations": [
+          {
+            "path": [
+              "connection",
+              "target",
+              "definition_id"
+            ],
+            "value": "unknown"
+          },
+          {
+            "path": [
+              "profile",
+              "target",
+              "definition_id"
+            ],
+            "value": "unknown"
+          },
+          {
+            "path": [
+              "auth",
+              "target",
+              "definition_id"
+            ],
+            "value": "unknown"
+          }
+        ],
+        "errors": [
+          "GRA_ADAPTER"
+        ]
+      }
+    ]
+  },
+  "publication": {
+    "base": {
+      "build": {
+        "tenant_id": "tenant-fixture",
+        "application_project_id": "project-fixture",
+        "environment_id": "test",
+        "build_id": "build-fixture",
+        "revision": 1,
+        "request": {
+          "run_id": "run-fixture",
+          "repository_id": "repo-binding",
+          "repository_revision": 1,
+          "source_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "skill_installation_id": "skill-fixture",
+          "skill_revision_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "input_manifest_id": "input-fixture",
+          "input_manifest_digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "builder_profile_id": "builder-fixture",
+          "resource_profile_id": "resource-fixture",
+          "artifact_kind": "oci_image"
+        },
+        "state": "verified",
+        "blocking_codes": [],
+        "result_id": "result-fixture",
+        "created_at": "2026-11-09T12:00:00Z",
+        "request_digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "toolchain_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "policy_digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "hosted_skill_manifest_digest": "9999999999999999999999999999999999999999999999999999999999999999"
+      },
+      "result": {
+        "tenant_id": "tenant-fixture",
+        "application_project_id": "project-fixture",
+        "environment_id": "test",
+        "result_id": "result-fixture",
+        "build_id": "build-fixture",
+        "run_id": "run-fixture",
+        "repository_id": "repo-binding",
+        "source_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "input_manifest_digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "skill_revision_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "policy_digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "task_id": "task-fixture",
+        "execution_epoch": 1,
+        "artifacts": [
+          {
+            "artifact_id": "artifact-fixture",
+            "artifact_kind": "oci_image",
+            "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "size_bytes": 2048,
+            "media_type": "application/vnd.oci.image.manifest.v1+json",
+            "provenance_artifact_id": "provenance-fixture"
+          }
+        ],
+        "verification_evidence_ids": [
+          "synthetic-verification"
+        ],
+        "writer_quiescence_receipt_id": "synthetic-quiescence",
+        "request_digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "toolchain_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "hosted_skill_manifest_digest": "9999999999999999999999999999999999999999999999999999999999999999"
+      },
+      "destination": {
+        "tenant_id": "tenant-fixture",
+        "application_project_id": "project-fixture",
+        "environment_id": "test",
+        "destination_id": "destination-fixture",
+        "revision": 1,
+        "connection_id": "connection-registry",
+        "repository_resource_id": "image-fixture",
+        "artifact_kind": "oci_image",
+        "visibility": "private",
+        "conflict_control": "server_immutable",
+        "conflict_evidence_ref": "synthetic-conflict-proof",
+        "publisher_ownership_evidence_ref": "synthetic-owner-proof",
+        "state": "active",
+        "configuration_digest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "configuration_review_evidence_ref": "review-fixture"
+      },
+      "publication": {
+        "tenant_id": "tenant-fixture",
+        "application_project_id": "project-fixture",
+        "environment_id": "test",
+        "publication_id": "publication-fixture",
+        "revision": 1,
+        "intent": {
+          "build_result_id": "result-fixture",
+          "artifact_id": "artifact-fixture",
+          "artifact_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "source_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "destination_id": "destination-fixture",
+          "destination_revision": 1,
+          "version": "1.0.0",
+          "action_id": "action-fixture",
+          "disclosure_evidence_ref": null
+        },
+        "state": "pending",
+        "effect_receipt_id": null,
+        "remote_resource_id": null,
+        "verified_digest": null,
+        "verification_evidence_ids": [],
+        "blocking_codes": [],
+        "created_at": "2026-11-09T12:00:00Z"
+      },
+      "current_release_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "current_policy_digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "permissions": [
+        "project.artifacts.publish"
+      ],
+      "action_authorized": true,
+      "authorized_action_id": "action-fixture",
+      "action_arguments_match": true,
+      "independent_verification": true,
+      "builder_qualified": true,
+      "writer_quiescent": true,
+      "server_conflict_protection": true,
+      "competing_automatic_publisher": false,
+      "complete_output_disclosure": false,
+      "retry_requested": false,
+      "prior_effect_reconciled": false,
+      "authoritative_remote_readback": true,
+      "upstream_credentials_in_workspace": false,
+      "build_network_enabled": false
+    },
+    "cases": [
+      {
+        "name": "valid-private",
+        "mutations": [],
+        "errors": []
+      },
+      {
+        "name": "other-project",
+        "mutations": [
+          {
+            "path": [
+              "destination",
+              "application_project_id"
+            ],
+            "value": "other"
+          }
+        ],
+        "errors": [
+          "GRA_SCOPE"
+        ]
+      },
+      {
+        "name": "stale-destination",
+        "mutations": [
+          {
+            "path": [
+              "destination",
+              "revision"
+            ],
+            "value": 2
+          }
+        ],
+        "errors": [
+          "GRA_DESTINATION_REVISION"
+        ]
+      },
+      {
+        "name": "wrong-result",
+        "mutations": [
+          {
+            "path": [
+              "publication",
+              "intent",
+              "build_result_id"
+            ],
+            "value": "other"
+          }
+        ],
+        "errors": [
+          "GRA_RESULT_BINDING"
+        ]
+      },
+      {
+        "name": "merge-result-changed",
+        "mutations": [
+          {
+            "path": [
+              "current_release_commit"
+            ],
+            "value": "ffffffffffffffffffffffffffffffffffffffff"
+          }
+        ],
+        "errors": [
+          "GRA_SOURCE_CHANGED"
+        ]
+      },
+      {
+        "name": "input-closure-changed",
+        "mutations": [
+          {
+            "path": [
+              "result",
+              "input_manifest_digest"
+            ],
+            "value": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+          }
+        ],
+        "errors": [
+          "GRA_BUILD_INPUT_CHANGED"
+        ]
+      },
+      {
+        "name": "skill-changed",
+        "mutations": [
+          {
+            "path": [
+              "result",
+              "skill_revision_digest"
+            ],
+            "value": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+          }
+        ],
+        "errors": [
+          "GRA_BUILD_INPUT_CHANGED"
+        ]
+      },
+      {
+        "name": "policy-changed",
+        "mutations": [
+          {
+            "path": [
+              "current_policy_digest"
+            ],
+            "value": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+          }
+        ],
+        "errors": [
+          "GRA_BUILD_INPUT_CHANGED"
+        ]
+      },
+      {
+        "name": "artifact-changed",
+        "mutations": [
+          {
+            "path": [
+              "publication",
+              "intent",
+              "artifact_digest"
+            ],
+            "value": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+          }
+        ],
+        "errors": [
+          "GRA_ARTIFACT"
+        ]
+      },
+      {
+        "name": "no-publish-grant",
+        "mutations": [
+          {
+            "path": [
+              "permissions"
+            ],
+            "value": [
+              "project.integrations.manage"
+            ]
+          }
+        ],
+        "errors": [
+          "GRA_AUTHORITY"
+        ]
+      },
+      {
+        "name": "approval-missing",
+        "mutations": [
+          {
+            "path": [
+              "action_authorized"
+            ],
+            "value": false
+          }
+        ],
+        "errors": [
+          "GRA_AUTHORITY"
+        ]
+      },
+      {
+        "name": "different-action",
+        "mutations": [
+          {
+            "path": [
+              "authorized_action_id"
+            ],
+            "value": "other"
+          }
+        ],
+        "errors": [
+          "GRA_ACTION_BINDING"
+        ]
+      },
+      {
+        "name": "changed-action-arguments",
+        "mutations": [
+          {
+            "path": [
+              "action_arguments_match"
+            ],
+            "value": false
+          }
+        ],
+        "errors": [
+          "GRA_ACTION_BINDING"
+        ]
+      },
+      {
+        "name": "unqualified-builder",
+        "mutations": [
+          {
+            "path": [
+              "builder_qualified"
+            ],
+            "value": false
+          }
+        ],
+        "errors": [
+          "GRA_BUILD_UNVERIFIED"
+        ]
+      },
+      {
+        "name": "writer-still-running",
+        "mutations": [
+          {
+            "path": [
+              "writer_quiescent"
+            ],
+            "value": false
+          }
+        ],
+        "errors": [
+          "GRA_BUILD_UNVERIFIED"
+        ]
+      },
+      {
+        "name": "local-lock-only",
+        "mutations": [
+          {
+            "path": [
+              "server_conflict_protection"
+            ],
+            "value": false
+          }
+        ],
+        "errors": [
+          "GRA_CONFLICT_CONTROL"
+        ]
+      },
+      {
+        "name": "automatic-publisher",
+        "mutations": [
+          {
+            "path": [
+              "competing_automatic_publisher"
+            ],
+            "value": true
+          }
+        ],
+        "errors": [
+          "GRA_CONFLICT_CONTROL"
+        ]
+      },
+      {
+        "name": "public-without-disclosure",
+        "mutations": [
+          {
+            "path": [
+              "destination",
+              "visibility"
+            ],
+            "value": "public"
+          }
+        ],
+        "errors": [
+          "GRA_DISCLOSURE"
+        ]
+      },
+      {
+        "name": "unknown-effect-retry",
+        "mutations": [
+          {
+            "path": [
+              "retry_requested"
+            ],
+            "value": true
+          }
+        ],
+        "errors": [
+          "GRA_UNKNOWN_EFFECT"
+        ]
+      },
+      {
+        "name": "secret-mounted",
+        "mutations": [
+          {
+            "path": [
+              "upstream_credentials_in_workspace"
+            ],
+            "value": true
+          }
+        ],
+        "errors": [
+          "GRA_BUILD_BOUNDARY"
+        ]
+      },
+      {
+        "name": "online-build",
+        "mutations": [
+          {
+            "path": [
+              "build_network_enabled"
+            ],
+            "value": true
+          }
+        ],
+        "errors": [
+          "GRA_BUILD_BOUNDARY"
+        ]
+      },
+      {
+        "name": "public-authorized",
+        "mutations": [
+          {
+            "path": [
+              "destination",
+              "visibility"
+            ],
+            "value": "public"
+          },
+          {
+            "path": [
+              "publication",
+              "intent",
+              "disclosure_evidence_ref"
+            ],
+            "value": "synthetic-disclosure"
+          },
+          {
+            "path": [
+              "complete_output_disclosure"
+            ],
+            "value": true
+          }
+        ],
+        "errors": []
+      },
+      {
+        "name": "retry-after-reconciliation",
+        "mutations": [
+          {
+            "path": [
+              "retry_requested"
+            ],
+            "value": true
+          },
+          {
+            "path": [
+              "prior_effect_reconciled"
+            ],
+            "value": true
+          }
+        ],
+        "errors": []
+      },
+      {
+        "name": "request_digest-changed",
+        "mutations": [
+          {
+            "path": [
+              "result",
+              "request_digest"
+            ],
+            "value": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+          }
+        ],
+        "errors": [
+          "GRA_BUILD_INPUT_CHANGED"
+        ]
+      },
+      {
+        "name": "toolchain_digest-changed",
+        "mutations": [
+          {
+            "path": [
+              "result",
+              "toolchain_digest"
+            ],
+            "value": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+          }
+        ],
+        "errors": [
+          "GRA_BUILD_INPUT_CHANGED"
+        ]
+      },
+      {
+        "name": "build-kind-mismatch",
+        "mutations": [
+          {
+            "path": [
+              "build",
+              "request",
+              "artifact_kind"
+            ],
+            "value": "helm_chart"
+          }
+        ],
+        "errors": [
+          "GRA_ARTIFACT"
+        ]
+      },
+      {
+        "name": "mutable-alias",
+        "mutations": [
+          {
+            "path": [
+              "publication",
+              "intent",
+              "version"
+            ],
+            "value": "latest"
+          }
+        ],
+        "errors": [
+          "GRA_MUTABLE_ALIAS"
+        ]
+      },
+      {
+        "name": "host-manifest-changed",
+        "mutations": [
+          {
+            "path": [
+              "result",
+              "hosted_skill_manifest_digest"
+            ],
+            "value": "8888888888888888888888888888888888888888888888888888888888888888"
+          }
+        ],
+        "errors": [
+          "GRA_BUILD_INPUT_CHANGED"
+        ]
+      }
+    ]
+  },
+  "activation": {
+    "base": {
+      "binding": {
+        "tenant_id": "tenant-fixture",
+        "application_project_id": "project-fixture",
+        "environment_id": "test",
+        "resource_kind": "native_integration_profile",
+        "resource_id": "profile-fixture",
+        "revision": 1,
+        "configuration_digest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+      },
+      "reviewed_binding": {
+        "tenant_id": "tenant-fixture",
+        "application_project_id": "project-fixture",
+        "environment_id": "test",
+        "resource_kind": "native_integration_profile",
+        "resource_id": "profile-fixture",
+        "revision": 1,
+        "configuration_digest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+      },
+      "review_status": "approved",
+      "review_scope": {
+        "kind": "project",
+        "tenant_id": "tenant-fixture",
+        "application_project_id": "project-fixture"
+      },
+      "review_evidence_ref": "review-fixture",
+      "current_review_evidence_ref": "review-fixture",
+      "credential_generation": 2,
+      "verified_credential_generation": 2,
+      "independent_review": true
+    },
+    "cases": [
+      {
+        "name": "approved",
+        "mutations": [],
+        "errors": []
+      },
+      {
+        "name": "stale-revision",
+        "mutations": [
+          {
+            "path": [
+              "reviewed_binding",
+              "revision"
+            ],
+            "value": 2
+          }
+        ],
+        "errors": [
+          "GRA_REVIEW_BINDING"
+        ]
+      },
+      {
+        "name": "changed-config",
+        "mutations": [
+          {
+            "path": [
+              "reviewed_binding",
+              "configuration_digest"
+            ],
+            "value": "0000000000000000000000000000000000000000000000000000000000000000"
+          }
+        ],
+        "errors": [
+          "GRA_REVIEW_BINDING"
+        ]
+      },
+      {
+        "name": "wrong-project-review",
+        "mutations": [
+          {
+            "path": [
+              "review_scope",
+              "application_project_id"
+            ],
+            "value": "other"
+          }
+        ],
+        "errors": [
+          "GRA_SCOPE"
+        ]
+      },
+      {
+        "name": "unapproved",
+        "mutations": [
+          {
+            "path": [
+              "review_status"
+            ],
+            "value": "unverified"
+          }
+        ],
+        "errors": [
+          "GRA_REVIEW"
+        ]
+      },
+      {
+        "name": "self-reviewed",
+        "mutations": [
+          {
+            "path": [
+              "independent_review"
+            ],
+            "value": false
+          }
+        ],
+        "errors": [
+          "GRA_REVIEW"
+        ]
+      },
+      {
+        "name": "rotated-after-verification",
+        "mutations": [
+          {
+            "path": [
+              "credential_generation"
+            ],
+            "value": 3
+          }
+        ],
+        "errors": [
+          "GRA_CONNECTION_FENCE"
+        ]
+      }
+    ]
+  },
+  "release": {
+    "base": {
+      "manifest": {
+        "schema_version": 1,
+        "tenant_id": "tenant-fixture",
+        "application_project_id": "project-fixture",
+        "environment_id": "test",
+        "run_id": "run-native",
+        "repository_id": "repo-fixture",
+        "repository_revision": 1,
+        "provider_api_connection_id": "provider-fixture",
+        "authorization_generation": 1,
+        "source_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "tag_ref": "refs/tags/v1.0.0",
+        "tag_object_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "tag_artifact_id": "tag-fixture",
+        "tag_artifact_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "review_evidence_artifact_id": "review-fixture",
+        "required_check_snapshot_id": "checks-fixture",
+        "required_check_snapshot_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "build_result_id": "result-fixture",
+        "release_key": "repo-fixture/v1.0.0",
+        "version": "v1.0.0",
+        "visibility": "private",
+        "release_notes_artifact_id": "notes-fixture",
+        "release_notes_digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "assets": [
+          {
+            "artifact_id": "image-fixture",
+            "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "destination_id": "dest-fixture",
+            "destination_revision": 1,
+            "asset_name": "release.tar",
+            "publication_id": "publication-fixture"
+          }
+        ],
+        "hosted_skill_manifest_digest": "9999999999999999999999999999999999999999999999999999999999999999"
+      },
+      "current_release_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "tag_target_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "observed_tag_object_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "verified_notes_digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "observed_release_key": "repo-fixture/v1.0.0",
+      "action_manifest_digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "stored_manifest_digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "asset_digests": {
+        "image-fixture": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+      },
+      "observed_authorization_generation": 1,
+      "required_checks_current": true
+    },
+    "cases": [
+      {
+        "name": "complete",
+        "mutations": [],
+        "errors": []
+      },
+      {
+        "name": "changed-tag-target",
+        "mutations": [
+          {
+            "path": [
+              "tag_target_commit"
+            ],
+            "value": "cccccccccccccccccccccccccccccccccccccccc"
+          }
+        ],
+        "errors": [
+          "GRA_RELEASE_SOURCE"
+        ]
+      },
+      {
+        "name": "changed-tag-object",
+        "mutations": [
+          {
+            "path": [
+              "observed_tag_object_id"
+            ],
+            "value": "cccccccccccccccccccccccccccccccccccccccc"
+          }
+        ],
+        "errors": [
+          "GRA_RELEASE_SOURCE"
+        ]
+      },
+      {
+        "name": "changed-notes",
+        "mutations": [
+          {
+            "path": [
+              "verified_notes_digest"
+            ],
+            "value": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+          }
+        ],
+        "errors": [
+          "GRA_RELEASE_MANIFEST"
+        ]
+      },
+      {
+        "name": "wrong-release",
+        "mutations": [
+          {
+            "path": [
+              "observed_release_key"
+            ],
+            "value": "other"
+          }
+        ],
+        "errors": [
+          "GRA_RELEASE_MANIFEST"
+        ]
+      },
+      {
+        "name": "changed-authorized-manifest",
+        "mutations": [
+          {
+            "path": [
+              "action_manifest_digest"
+            ],
+            "value": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+          }
+        ],
+        "errors": [
+          "GRA_RELEASE_MANIFEST"
+        ]
+      },
+      {
+        "name": "wrong-asset",
+        "mutations": [
+          {
+            "path": [
+              "asset_digests",
+              "image-fixture"
+            ],
+            "value": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+          }
+        ],
+        "errors": [
+          "GRA_RELEASE_ASSET"
+        ]
+      },
+      {
+        "name": "stale-checks",
+        "mutations": [
+          {
+            "path": [
+              "required_checks_current"
+            ],
+            "value": false
+          }
+        ],
+        "errors": [
+          "GRA_RELEASE_AUTHORITY"
+        ]
+      },
+      {
+        "name": "revoked-release-connection",
+        "mutations": [
+          {
+            "path": [
+              "observed_authorization_generation"
+            ],
+            "value": 2
+          }
+        ],
+        "errors": [
+          "GRA_RELEASE_AUTHORITY"
+        ]
+      },
+      {
+        "name": "duplicate-publication-receipt",
+        "mutations": [
+          {
+            "path": [
+              "manifest",
+              "assets"
+            ],
+            "value": [
+              {
+                "artifact_id": "image-fixture",
+                "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+                "destination_id": "dest-fixture",
+                "destination_revision": 1,
+                "asset_name": "release.tar",
+                "publication_id": "publication-fixture"
+              },
+              {
+                "artifact_id": "image-fixture",
+                "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+                "destination_id": "dest-fixture",
+                "destination_revision": 1,
+                "asset_name": "another.tar",
+                "publication_id": "publication-fixture"
+              }
+            ]
+          }
+        ],
+        "errors": [
+          "GRA_RELEASE_ASSET"
+        ]
+      },
+      {
+        "name": "mutable-release-alias",
+        "mutations": [
+          {
+            "path": [
+              "manifest",
+              "version"
+            ],
+            "value": "latest"
+          }
+        ],
+        "errors": [
+          "GRA_MUTABLE_ALIAS"
+        ]
+      }
+    ]
+  }
+}

@@ -688,10 +688,31 @@ class SchedulerTests(unittest.TestCase):
             parse_locked_plan(text)
         self.assertEqual(raised.exception.code, "DEPENDENCY_CYCLE")
 
-    def test_task_ids_must_be_contiguous(self) -> None:
+    def test_task_ids_must_be_in_numeric_order(self) -> None:
         with self.assertRaises(ExecutionError) as raised:
             parse_locked_plan(PLAN.replace("TASK-002", "TASK-004"))
         self.assertEqual(raised.exception.code, "PLAN_INVALID")
+
+    def test_stable_task_ids_allow_gaps_without_changing_dependencies(self) -> None:
+        text = PLAN.replace("TASK-003", "TASK-004").replace("TASK-002", "TASK-003")
+        tasks = parse_locked_plan(text)
+        self.assertEqual([task.task_id for task in tasks], ["TASK-001", "TASK-003", "TASK-004"])
+        self.assertEqual(tasks[-1].dependencies, ("TASK-001", "TASK-003"))
+        self.assertEqual([[task.task_id for task in wave] for wave in build_dependency_waves(tasks)],
+                         [["TASK-001", "TASK-003"], ["TASK-004"]])
+        high = PLAN.replace("TASK-001", "TASK-999").replace("TASK-002", "TASK-1000").replace("TASK-003", "TASK-1002")
+        self.assertEqual([task.task_id for task in parse_locked_plan(high)], ["TASK-999", "TASK-1000", "TASK-1002"])
+
+    def test_noncanonical_zero_and_duplicate_task_ids_remain_invalid(self) -> None:
+        for identifier in ("TASK-000", "TASK-0001", "TASK-01", "TASK-002"):
+            with self.subTest(identifier=identifier), self.assertRaises(ExecutionError) as raised:
+                parse_locked_plan(PLAN.replace("TASK-001", identifier))
+            self.assertEqual(raised.exception.code, "PLAN_INVALID")
+
+    def test_gaps_do_not_resolve_missing_dependencies(self) -> None:
+        text = PLAN.replace("### TASK-002", "### TASK-004").replace("### TASK-003", "### TASK-005")
+        with self.assertRaises(ExecutionError):
+            parse_locked_plan(text)
 
     def test_requirement_ids_must_be_canonical(self) -> None:
         with self.assertRaises(ExecutionError) as raised:
@@ -778,7 +799,7 @@ class GitLifecycleTests(WorkerResultContractCases, unittest.TestCase):
         wave = json.loads(wave_path(self.run_dir, "FEAT-001", "WAVE-001").read_text())
         self.assertEqual(wave["status"], "integrated")
 
-    def integrated_failure_fixture(self):
+    def integrated_failure_fixture(self, *, deferred=False):
         self.complete_first_wave()
         assignment = prepare_wave(self.run_dir, "FEAT-001", "WAVE-002")[0]
         self.start_assignment(assignment, "WAVE-002")
@@ -789,15 +810,16 @@ class GitLifecycleTests(WorkerResultContractCases, unittest.TestCase):
         integrated = integrate_wave(self.run_dir, "FEAT-001", "WAVE-002")
         sys.path.insert(0, str(SCRIPT_DIR.parents[1] / "sdlc-classify-failure/scripts"))
         import repair_control
-        from test_repair_control import failure_payload, localized_diagnosis
+        from test_repair_control import failure_payload, localized_diagnosis, unresolved_diagnosis
         event = repair_control.record_failure_event(self.run_dir, failure_payload(
             commit=integrated["integration_head"], lifecycle="integrated_wave",
         ))["event"]
-        diagnosis = repair_control.record_diagnosis(self.run_dir, localized_diagnosis(event))["diagnosis"]
+        diagnosis = repair_control.record_diagnosis(self.run_dir,
+            (unresolved_diagnosis if deferred else localized_diagnosis)(event))["diagnosis"]
         classification = repair_control.classify_failure(
             self.run_dir, "FEAT-001", event["event_id"], diagnosis["diagnosis_id"],
         )["classification"]
-        attempt = repair_control.begin_remediation(
+        attempt = None if deferred else repair_control.begin_remediation(
             self.run_dir, "FEAT-001", classification["classification_id"],
             "localized", "Correct the proven mapping at its owner.", "evidence/new-localization.md",
         )["attempt"]
@@ -931,6 +953,16 @@ class GitLifecycleTests(WorkerResultContractCases, unittest.TestCase):
         )
 
     def setUp(self) -> None:
+        import workflow_capacity
+        memory = mock.patch.object(workflow_capacity, "_memory_sample", side_effect=lambda: {
+            "status": "normal", "available_bytes": 16 * 2**30,
+            "observed_at": datetime.now(timezone.utc).isoformat(), "method": "linux_memavailable"})
+        memory.start()
+        self.addCleanup(memory.stop)
+        from test_workflow_fixture import cpu_observation
+        cpu = mock.patch.object(workflow_capacity, "_cpu_sample", side_effect=lambda *args: cpu_observation())
+        cpu.start()
+        self.addCleanup(cpu.stop)
         probe = mock.patch.object(execution_core, "_liveness_clock", wraps=execution_core._liveness_clock)
         self.liveness_clock = probe.start()
         self.addCleanup(probe.stop)
@@ -2871,6 +2903,8 @@ class GitLifecycleTests(WorkerResultContractCases, unittest.TestCase):
 
     def test_prepare_recovers_branch_created_before_integration_worktree(self) -> None:
         seed_validation(self.plan)
+        from test_workflow_fixture import seed_readiness
+        seed_readiness(self.run_dir, "FEAT-001", self.plan)
         from workflow_capacity import policy
         limits = policy(self.run_dir, worker_limit=2, initialize=True)
         common_raw = git(self.project, "rev-parse", "--git-common-dir")

@@ -231,15 +231,23 @@ def legacy_canonical_markers(kind: str) -> tuple[str, str]:
     )
 
 
+def _owned_git(argv, **options):
+    """Use the existing workflow process owner for canonical Git preflight."""
+    import sys
+    scripts = str(Path(__file__).resolve().parents[3] / "worktree" / "scripts")
+    if scripts not in sys.path:
+        sys.path.insert(0, scripts)
+    from workflow_process import _git_completed
+    return _git_completed(argv, **options)
+
+
 def _run_git(root: Path, *arguments: str, check: bool = True) -> str:
     try:
-        completed = subprocess.run(
+        completed = _owned_git(
             ["git", "-C", str(root), *arguments],
             env=git_environment(root),
             check=False,
             text=True,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
             timeout=20,
         )
     except (OSError, subprocess.TimeoutExpired) as error:
@@ -903,12 +911,10 @@ def inspect_pair_bytes(
 def _tracked(git_root: Path, path: Path) -> bool:
     relative = path.relative_to(git_root).as_posix()
     try:
-        completed = subprocess.run(
+        completed = _owned_git(
             ["git", "-C", str(git_root), "ls-files", "--error-unmatch", "--", relative],
             env=git_environment(git_root),
             check=False,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
             timeout=20,
         )
     except (OSError, subprocess.TimeoutExpired) as error:
@@ -919,12 +925,10 @@ def _tracked(git_root: Path, path: Path) -> bool:
 def _committed_exact(git_root: Path, path: Path, expected: bytes) -> bool:
     relative = path.relative_to(git_root).as_posix()
     try:
-        completed = subprocess.run(
+        completed = _owned_git(
             ["git", "-C", str(git_root), "show", f"HEAD:{relative}"],
             env=git_environment(git_root),
             check=False,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
             timeout=20,
         )
     except (OSError, subprocess.TimeoutExpired) as error:

@@ -1,9 +1,59 @@
 # Start SDLC
 
+Run messages follow HQ, current coordinator and assigned-worker ownership.
+Workers report to their assigning coordinator; support helpers report to their
+parent. Only HQ may open a bounded outside-session shared-file coordination
+exception. Verify native identity and current scope before acting on messages;
+no message grants authority or proves transport isolation. The software-factory
+reference defines the exact exception and receiver rules.
+
+Headquarters owns shared SDLC skill/helper maintenance and post-install
+observation through `troubleshoot`; this run's coordinator retains failure
+capture, classification, accounting and live transitions. Preserve original
+evidence and allowances, quiesce affected consumers before installation, and
+verify declared installed owner operations separately from file parity. One
+session may fill both roles. Routine authorized worker tests require no HQ
+approval; the Worktree software-factory reference defines the bounded handoff.
+
+Native safety hooks share Worktree's narrow recognition of standard OAuth
+field-list prose. Ordinary credential assignments and fixed provider/key patterns
+remain blocked; this adds no fixture or file exemption. Hook installation and
+observed native activation remain separate from product acceptance.
+
+The [shared continuation policy](../sdlc-start/references/continuation-policy.md)
+allows ten repair attempts per distinct issue within a feature across repair
+owners and fresh sessions. Exhausted issues retain their evidence in the private
+Unresolved-queue while eligible independent work continues. Deferred candidates
+remain frozen and consume resource capacity; unresolved required work cannot be
+reported complete. Existing runs adopt the policy without resetting history.
+
+The classifier retains up to sixteen suspended repair contexts with bounded
+serialized evidence. This resource limit does not increase any issue's
+ten-attempt allowance. Missing-owner repairs preserve their actual source-first
+bootstrap chronology; installed typed intake must record and charge the exact
+workflow cause before native recovery or product retry.
+
+For user-authorized long-running work, use
+[fresh coordinator sessions](../worktree/references/session-renewal.md) after
+completed delivery slices. The handoff preserves the same run and its evidence,
+fences the predecessor before a single native launch, and verifies the exact
+successor. The iteration observation checkpoint and native compaction do not
+start fresh sessions. Hooks continue to enforce and observe rather than launch.
+
 Start with `$sdlc-start <objective>` or `$sdlc-start` for the current unambiguous
 plan. The same session continues its explicit binding; a new session uses
 `$sdlc-start continue [project-folder]`. Use `$sdlc-start status [project-folder]`
 for read-only discovery. Help is read-only.
+
+Start and continue accept `--max-parallel-workers N` and
+`--min-available-memory-gib GiB`. New SDLC runs default to a run-wide ceiling of
+eight workers (guardrail 64) and 4 GiB of available host memory before new heavy
+admission. Native capacity, independent work and resource isolation may lower
+concurrency. Missing host visibility pauses admission; the existing 2 GiB
+emergency stop remains separate. Omitted continuation options preserve the
+selected policy. Changes require the canonical quiescent future-work revision,
+retaining old assignments and evidence. These options never authorize extra
+product effects or skip validation.
 
 The coordinator persists normalized objectives and immutable execution bases,
 keeps one accepted objective and its dependent feature queue, and routes existing
@@ -36,6 +86,20 @@ Remote publication still requires its existing authorization and exact-commit ch
 Automatic objectives use one outer per project and the shared admission/capacity
 registry. Start separate project sessions, then use `$sdlc-start status` or
 `$sdlc-start continue <original-folder>` without remembering checkout names.
+The coordinator refills current task reservations across eligible candidates
+after verified result admission, including while another candidate is validating.
+Physical worktree limits, singleton/shared-file claims and immutable dependency
+checks still apply; a free policy slot does not establish eligible work.
+Stop continuation honors the validated original-folder binding even when the
+execution checkout is a managed worktree. A completed, blocked, paused or
+human-waiting selected slice returns to indexed coordination so independent
+work can proceed. Run-wide pause, completion, cancellation, human-input controls
+and explicit outer-integration authorization still stop continuation. Running
+selected repairs keep their own checks; returning to coordination grants no
+repair or execution authority. Repeated unchanged observations request a bounded
+dispatch/reconciliation checkpoint, fresh capacity checks and waits of at most
+30 seconds while active. Hooks do not launch a background scheduler or resume a
+closed native session.
 After final inner gates, the coordinator validates a candidate against the
 current aggregate, promotes it under the shared source lock, and removes exact
 owned resources. Durable completion proof remains after cleanup. Manually

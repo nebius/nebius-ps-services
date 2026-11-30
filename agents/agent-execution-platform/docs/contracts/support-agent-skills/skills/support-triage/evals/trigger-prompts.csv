@@ -1,0 +1,8 @@
+id,should_trigger,prompt
+true-01,true,Everything feels slow after yesterday; locate the problem domain.
+true-02,true,Network throughput regressed on this authorized cluster path.
+true-03,true,A container is throttled despite low host CPU usage.
+true-04,true,GPU utilization is low and cause is unclear; choose initial scope.
+false-01,false,An investigator already has a frozen question; continue its causal analysis.
+false-02,false,Review this frozen patch for regressions.
+false-03,false,Publish a case update to Slack.

@@ -1,0 +1,5 @@
+interface:
+  display_name: "Support Test Strategy"
+  short_description: "Choose tests that distinguish the failure and fix"
+policy:
+  allow_implicit_invocation: true

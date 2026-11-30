@@ -1,0 +1,2349 @@
+{
+  "schema_version": 1,
+  "evidence_boundary": "Synthetic schema outcomes and unexecuted semantic plans only; no runtime qualification.",
+  "fixtures": [
+    {
+      "name": "AutomationSettings-bounded-window",
+      "definition": "AutomationSettings",
+      "expected_valid": true,
+      "value": {
+        "cloud_workspace_id": "example",
+        "agent_definition_id": "example",
+        "agent_revision": 1,
+        "workspace_revision_id": "example",
+        "specification_revision_id": null,
+        "trigger": {
+          "kind": "calendar",
+          "expression": "0 9 * * 1,2,3,4,5",
+          "timezone": "Etc/UTC",
+          "tzdata_version": "2025b",
+          "dst_policy": "skip-gap-first-fold"
+        },
+        "overlap_policy": "skip",
+        "missed_policy": "skip",
+        "catchup_seconds": 10,
+        "work_authorization_id": "example",
+        "max_occurrences": 1,
+        "max_period_cost_microunits": 0,
+        "expires_at": "2026-12-01T00:00:00Z",
+        "notification_connection_id": null,
+        "notification_policy": "none",
+        "run_template": {
+          "start_request": {
+            "agent_definition_id": "synthetic-example",
+            "agent_revision": 1,
+            "objective": "synthetic-example",
+            "attachment_id": null,
+            "mode": "background",
+            "input_revision_id": "example",
+            "model_bindings": [
+              {
+                "slot_id": "root",
+                "role": "root",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "general"
+              },
+              {
+                "slot_id": "reviewer",
+                "role": "reviewer",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "review"
+              },
+              {
+                "slot_id": "verifier",
+                "role": "verifier",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "verification"
+              }
+            ],
+            "work_kind": "general",
+            "specification_id": null,
+            "specification_digest": null,
+            "environment_revision": "example",
+            "cloud_workspace_id": "example"
+          },
+          "environment_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "resolved_model_binding_digests": [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0000000000000000000000000000000000000000000000000000000000000002",
+            "0000000000000000000000000000000000000000000000000000000000000003"
+          ],
+          "template_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "standing_email_authorization_id": null,
+        "standing_email_authorization_revision": null,
+        "starts_at": "2026-11-01T00:00:00Z",
+        "ends_at": "2026-12-01T00:00:00Z",
+        "budget_period_seconds": 86400,
+        "budget_period_anchor_at": "2026-11-01T00:00:00Z",
+        "max_period_actions": 10
+      }
+    },
+    {
+      "name": "AutomationSettings-missing-starts_at",
+      "definition": "AutomationSettings",
+      "expected_valid": false,
+      "value": {
+        "cloud_workspace_id": "example",
+        "agent_definition_id": "example",
+        "agent_revision": 1,
+        "workspace_revision_id": "example",
+        "specification_revision_id": null,
+        "trigger": {
+          "kind": "calendar",
+          "expression": "0 9 * * 1,2,3,4,5",
+          "timezone": "Etc/UTC",
+          "tzdata_version": "2025b",
+          "dst_policy": "skip-gap-first-fold"
+        },
+        "overlap_policy": "skip",
+        "missed_policy": "skip",
+        "catchup_seconds": 10,
+        "work_authorization_id": "example",
+        "max_occurrences": 1,
+        "max_period_cost_microunits": 0,
+        "expires_at": "2026-12-01T00:00:00Z",
+        "notification_connection_id": null,
+        "notification_policy": "none",
+        "run_template": {
+          "start_request": {
+            "agent_definition_id": "synthetic-example",
+            "agent_revision": 1,
+            "objective": "synthetic-example",
+            "attachment_id": null,
+            "mode": "background",
+            "input_revision_id": "example",
+            "model_bindings": [
+              {
+                "slot_id": "root",
+                "role": "root",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "general"
+              },
+              {
+                "slot_id": "reviewer",
+                "role": "reviewer",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "review"
+              },
+              {
+                "slot_id": "verifier",
+                "role": "verifier",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "verification"
+              }
+            ],
+            "work_kind": "general",
+            "specification_id": null,
+            "specification_digest": null,
+            "environment_revision": "example",
+            "cloud_workspace_id": "example"
+          },
+          "environment_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "resolved_model_binding_digests": [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0000000000000000000000000000000000000000000000000000000000000002",
+            "0000000000000000000000000000000000000000000000000000000000000003"
+          ],
+          "template_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "standing_email_authorization_id": null,
+        "standing_email_authorization_revision": null,
+        "ends_at": "2026-12-01T00:00:00Z",
+        "budget_period_seconds": 86400,
+        "budget_period_anchor_at": "2026-11-01T00:00:00Z",
+        "max_period_actions": 10
+      }
+    },
+    {
+      "name": "AutomationSettings-missing-ends_at",
+      "definition": "AutomationSettings",
+      "expected_valid": false,
+      "value": {
+        "cloud_workspace_id": "example",
+        "agent_definition_id": "example",
+        "agent_revision": 1,
+        "workspace_revision_id": "example",
+        "specification_revision_id": null,
+        "trigger": {
+          "kind": "calendar",
+          "expression": "0 9 * * 1,2,3,4,5",
+          "timezone": "Etc/UTC",
+          "tzdata_version": "2025b",
+          "dst_policy": "skip-gap-first-fold"
+        },
+        "overlap_policy": "skip",
+        "missed_policy": "skip",
+        "catchup_seconds": 10,
+        "work_authorization_id": "example",
+        "max_occurrences": 1,
+        "max_period_cost_microunits": 0,
+        "expires_at": "2026-12-01T00:00:00Z",
+        "notification_connection_id": null,
+        "notification_policy": "none",
+        "run_template": {
+          "start_request": {
+            "agent_definition_id": "synthetic-example",
+            "agent_revision": 1,
+            "objective": "synthetic-example",
+            "attachment_id": null,
+            "mode": "background",
+            "input_revision_id": "example",
+            "model_bindings": [
+              {
+                "slot_id": "root",
+                "role": "root",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "general"
+              },
+              {
+                "slot_id": "reviewer",
+                "role": "reviewer",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "review"
+              },
+              {
+                "slot_id": "verifier",
+                "role": "verifier",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "verification"
+              }
+            ],
+            "work_kind": "general",
+            "specification_id": null,
+            "specification_digest": null,
+            "environment_revision": "example",
+            "cloud_workspace_id": "example"
+          },
+          "environment_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "resolved_model_binding_digests": [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0000000000000000000000000000000000000000000000000000000000000002",
+            "0000000000000000000000000000000000000000000000000000000000000003"
+          ],
+          "template_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "standing_email_authorization_id": null,
+        "standing_email_authorization_revision": null,
+        "starts_at": "2026-11-01T00:00:00Z",
+        "budget_period_seconds": 86400,
+        "budget_period_anchor_at": "2026-11-01T00:00:00Z",
+        "max_period_actions": 10
+      }
+    },
+    {
+      "name": "AutomationSettings-missing-budget_period_seconds",
+      "definition": "AutomationSettings",
+      "expected_valid": false,
+      "value": {
+        "cloud_workspace_id": "example",
+        "agent_definition_id": "example",
+        "agent_revision": 1,
+        "workspace_revision_id": "example",
+        "specification_revision_id": null,
+        "trigger": {
+          "kind": "calendar",
+          "expression": "0 9 * * 1,2,3,4,5",
+          "timezone": "Etc/UTC",
+          "tzdata_version": "2025b",
+          "dst_policy": "skip-gap-first-fold"
+        },
+        "overlap_policy": "skip",
+        "missed_policy": "skip",
+        "catchup_seconds": 10,
+        "work_authorization_id": "example",
+        "max_occurrences": 1,
+        "max_period_cost_microunits": 0,
+        "expires_at": "2026-12-01T00:00:00Z",
+        "notification_connection_id": null,
+        "notification_policy": "none",
+        "run_template": {
+          "start_request": {
+            "agent_definition_id": "synthetic-example",
+            "agent_revision": 1,
+            "objective": "synthetic-example",
+            "attachment_id": null,
+            "mode": "background",
+            "input_revision_id": "example",
+            "model_bindings": [
+              {
+                "slot_id": "root",
+                "role": "root",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "general"
+              },
+              {
+                "slot_id": "reviewer",
+                "role": "reviewer",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "review"
+              },
+              {
+                "slot_id": "verifier",
+                "role": "verifier",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "verification"
+              }
+            ],
+            "work_kind": "general",
+            "specification_id": null,
+            "specification_digest": null,
+            "environment_revision": "example",
+            "cloud_workspace_id": "example"
+          },
+          "environment_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "resolved_model_binding_digests": [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0000000000000000000000000000000000000000000000000000000000000002",
+            "0000000000000000000000000000000000000000000000000000000000000003"
+          ],
+          "template_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "standing_email_authorization_id": null,
+        "standing_email_authorization_revision": null,
+        "starts_at": "2026-11-01T00:00:00Z",
+        "ends_at": "2026-12-01T00:00:00Z",
+        "budget_period_anchor_at": "2026-11-01T00:00:00Z",
+        "max_period_actions": 10
+      }
+    },
+    {
+      "name": "AutomationSettings-missing-budget_period_anchor_at",
+      "definition": "AutomationSettings",
+      "expected_valid": false,
+      "value": {
+        "cloud_workspace_id": "example",
+        "agent_definition_id": "example",
+        "agent_revision": 1,
+        "workspace_revision_id": "example",
+        "specification_revision_id": null,
+        "trigger": {
+          "kind": "calendar",
+          "expression": "0 9 * * 1,2,3,4,5",
+          "timezone": "Etc/UTC",
+          "tzdata_version": "2025b",
+          "dst_policy": "skip-gap-first-fold"
+        },
+        "overlap_policy": "skip",
+        "missed_policy": "skip",
+        "catchup_seconds": 10,
+        "work_authorization_id": "example",
+        "max_occurrences": 1,
+        "max_period_cost_microunits": 0,
+        "expires_at": "2026-12-01T00:00:00Z",
+        "notification_connection_id": null,
+        "notification_policy": "none",
+        "run_template": {
+          "start_request": {
+            "agent_definition_id": "synthetic-example",
+            "agent_revision": 1,
+            "objective": "synthetic-example",
+            "attachment_id": null,
+            "mode": "background",
+            "input_revision_id": "example",
+            "model_bindings": [
+              {
+                "slot_id": "root",
+                "role": "root",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "general"
+              },
+              {
+                "slot_id": "reviewer",
+                "role": "reviewer",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "review"
+              },
+              {
+                "slot_id": "verifier",
+                "role": "verifier",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "verification"
+              }
+            ],
+            "work_kind": "general",
+            "specification_id": null,
+            "specification_digest": null,
+            "environment_revision": "example",
+            "cloud_workspace_id": "example"
+          },
+          "environment_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "resolved_model_binding_digests": [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0000000000000000000000000000000000000000000000000000000000000002",
+            "0000000000000000000000000000000000000000000000000000000000000003"
+          ],
+          "template_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "standing_email_authorization_id": null,
+        "standing_email_authorization_revision": null,
+        "starts_at": "2026-11-01T00:00:00Z",
+        "ends_at": "2026-12-01T00:00:00Z",
+        "budget_period_seconds": 86400,
+        "max_period_actions": 10
+      }
+    },
+    {
+      "name": "AutomationSettings-missing-max_period_actions",
+      "definition": "AutomationSettings",
+      "expected_valid": false,
+      "value": {
+        "cloud_workspace_id": "example",
+        "agent_definition_id": "example",
+        "agent_revision": 1,
+        "workspace_revision_id": "example",
+        "specification_revision_id": null,
+        "trigger": {
+          "kind": "calendar",
+          "expression": "0 9 * * 1,2,3,4,5",
+          "timezone": "Etc/UTC",
+          "tzdata_version": "2025b",
+          "dst_policy": "skip-gap-first-fold"
+        },
+        "overlap_policy": "skip",
+        "missed_policy": "skip",
+        "catchup_seconds": 10,
+        "work_authorization_id": "example",
+        "max_occurrences": 1,
+        "max_period_cost_microunits": 0,
+        "expires_at": "2026-12-01T00:00:00Z",
+        "notification_connection_id": null,
+        "notification_policy": "none",
+        "run_template": {
+          "start_request": {
+            "agent_definition_id": "synthetic-example",
+            "agent_revision": 1,
+            "objective": "synthetic-example",
+            "attachment_id": null,
+            "mode": "background",
+            "input_revision_id": "example",
+            "model_bindings": [
+              {
+                "slot_id": "root",
+                "role": "root",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "general"
+              },
+              {
+                "slot_id": "reviewer",
+                "role": "reviewer",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "review"
+              },
+              {
+                "slot_id": "verifier",
+                "role": "verifier",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "verification"
+              }
+            ],
+            "work_kind": "general",
+            "specification_id": null,
+            "specification_digest": null,
+            "environment_revision": "example",
+            "cloud_workspace_id": "example"
+          },
+          "environment_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "resolved_model_binding_digests": [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0000000000000000000000000000000000000000000000000000000000000002",
+            "0000000000000000000000000000000000000000000000000000000000000003"
+          ],
+          "template_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "standing_email_authorization_id": null,
+        "standing_email_authorization_revision": null,
+        "starts_at": "2026-11-01T00:00:00Z",
+        "ends_at": "2026-12-01T00:00:00Z",
+        "budget_period_seconds": 86400,
+        "budget_period_anchor_at": "2026-11-01T00:00:00Z"
+      }
+    },
+    {
+      "name": "AutomationSettings-invalid-budget_period_seconds-0",
+      "definition": "AutomationSettings",
+      "expected_valid": false,
+      "value": {
+        "cloud_workspace_id": "example",
+        "agent_definition_id": "example",
+        "agent_revision": 1,
+        "workspace_revision_id": "example",
+        "specification_revision_id": null,
+        "trigger": {
+          "kind": "calendar",
+          "expression": "0 9 * * 1,2,3,4,5",
+          "timezone": "Etc/UTC",
+          "tzdata_version": "2025b",
+          "dst_policy": "skip-gap-first-fold"
+        },
+        "overlap_policy": "skip",
+        "missed_policy": "skip",
+        "catchup_seconds": 10,
+        "work_authorization_id": "example",
+        "max_occurrences": 1,
+        "max_period_cost_microunits": 0,
+        "expires_at": "2026-12-01T00:00:00Z",
+        "notification_connection_id": null,
+        "notification_policy": "none",
+        "run_template": {
+          "start_request": {
+            "agent_definition_id": "synthetic-example",
+            "agent_revision": 1,
+            "objective": "synthetic-example",
+            "attachment_id": null,
+            "mode": "background",
+            "input_revision_id": "example",
+            "model_bindings": [
+              {
+                "slot_id": "root",
+                "role": "root",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "general"
+              },
+              {
+                "slot_id": "reviewer",
+                "role": "reviewer",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "review"
+              },
+              {
+                "slot_id": "verifier",
+                "role": "verifier",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "verification"
+              }
+            ],
+            "work_kind": "general",
+            "specification_id": null,
+            "specification_digest": null,
+            "environment_revision": "example",
+            "cloud_workspace_id": "example"
+          },
+          "environment_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "resolved_model_binding_digests": [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0000000000000000000000000000000000000000000000000000000000000002",
+            "0000000000000000000000000000000000000000000000000000000000000003"
+          ],
+          "template_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "standing_email_authorization_id": null,
+        "standing_email_authorization_revision": null,
+        "starts_at": "2026-11-01T00:00:00Z",
+        "ends_at": "2026-12-01T00:00:00Z",
+        "budget_period_seconds": 0,
+        "budget_period_anchor_at": "2026-11-01T00:00:00Z",
+        "max_period_actions": 10
+      }
+    },
+    {
+      "name": "AutomationSettings-invalid-budget_period_seconds-31536001",
+      "definition": "AutomationSettings",
+      "expected_valid": false,
+      "value": {
+        "cloud_workspace_id": "example",
+        "agent_definition_id": "example",
+        "agent_revision": 1,
+        "workspace_revision_id": "example",
+        "specification_revision_id": null,
+        "trigger": {
+          "kind": "calendar",
+          "expression": "0 9 * * 1,2,3,4,5",
+          "timezone": "Etc/UTC",
+          "tzdata_version": "2025b",
+          "dst_policy": "skip-gap-first-fold"
+        },
+        "overlap_policy": "skip",
+        "missed_policy": "skip",
+        "catchup_seconds": 10,
+        "work_authorization_id": "example",
+        "max_occurrences": 1,
+        "max_period_cost_microunits": 0,
+        "expires_at": "2026-12-01T00:00:00Z",
+        "notification_connection_id": null,
+        "notification_policy": "none",
+        "run_template": {
+          "start_request": {
+            "agent_definition_id": "synthetic-example",
+            "agent_revision": 1,
+            "objective": "synthetic-example",
+            "attachment_id": null,
+            "mode": "background",
+            "input_revision_id": "example",
+            "model_bindings": [
+              {
+                "slot_id": "root",
+                "role": "root",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "general"
+              },
+              {
+                "slot_id": "reviewer",
+                "role": "reviewer",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "review"
+              },
+              {
+                "slot_id": "verifier",
+                "role": "verifier",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "verification"
+              }
+            ],
+            "work_kind": "general",
+            "specification_id": null,
+            "specification_digest": null,
+            "environment_revision": "example",
+            "cloud_workspace_id": "example"
+          },
+          "environment_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "resolved_model_binding_digests": [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0000000000000000000000000000000000000000000000000000000000000002",
+            "0000000000000000000000000000000000000000000000000000000000000003"
+          ],
+          "template_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "standing_email_authorization_id": null,
+        "standing_email_authorization_revision": null,
+        "starts_at": "2026-11-01T00:00:00Z",
+        "ends_at": "2026-12-01T00:00:00Z",
+        "budget_period_seconds": 31536001,
+        "budget_period_anchor_at": "2026-11-01T00:00:00Z",
+        "max_period_actions": 10
+      }
+    },
+    {
+      "name": "AutomationSettings-invalid-max_period_actions--1",
+      "definition": "AutomationSettings",
+      "expected_valid": false,
+      "value": {
+        "cloud_workspace_id": "example",
+        "agent_definition_id": "example",
+        "agent_revision": 1,
+        "workspace_revision_id": "example",
+        "specification_revision_id": null,
+        "trigger": {
+          "kind": "calendar",
+          "expression": "0 9 * * 1,2,3,4,5",
+          "timezone": "Etc/UTC",
+          "tzdata_version": "2025b",
+          "dst_policy": "skip-gap-first-fold"
+        },
+        "overlap_policy": "skip",
+        "missed_policy": "skip",
+        "catchup_seconds": 10,
+        "work_authorization_id": "example",
+        "max_occurrences": 1,
+        "max_period_cost_microunits": 0,
+        "expires_at": "2026-12-01T00:00:00Z",
+        "notification_connection_id": null,
+        "notification_policy": "none",
+        "run_template": {
+          "start_request": {
+            "agent_definition_id": "synthetic-example",
+            "agent_revision": 1,
+            "objective": "synthetic-example",
+            "attachment_id": null,
+            "mode": "background",
+            "input_revision_id": "example",
+            "model_bindings": [
+              {
+                "slot_id": "root",
+                "role": "root",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "general"
+              },
+              {
+                "slot_id": "reviewer",
+                "role": "reviewer",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "review"
+              },
+              {
+                "slot_id": "verifier",
+                "role": "verifier",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "verification"
+              }
+            ],
+            "work_kind": "general",
+            "specification_id": null,
+            "specification_digest": null,
+            "environment_revision": "example",
+            "cloud_workspace_id": "example"
+          },
+          "environment_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "resolved_model_binding_digests": [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0000000000000000000000000000000000000000000000000000000000000002",
+            "0000000000000000000000000000000000000000000000000000000000000003"
+          ],
+          "template_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "standing_email_authorization_id": null,
+        "standing_email_authorization_revision": null,
+        "starts_at": "2026-11-01T00:00:00Z",
+        "ends_at": "2026-12-01T00:00:00Z",
+        "budget_period_seconds": 86400,
+        "budget_period_anchor_at": "2026-11-01T00:00:00Z",
+        "max_period_actions": -1
+      }
+    },
+    {
+      "name": "AutomationSettings-invalid-starts_at-tomorrow",
+      "definition": "AutomationSettings",
+      "expected_valid": false,
+      "value": {
+        "cloud_workspace_id": "example",
+        "agent_definition_id": "example",
+        "agent_revision": 1,
+        "workspace_revision_id": "example",
+        "specification_revision_id": null,
+        "trigger": {
+          "kind": "calendar",
+          "expression": "0 9 * * 1,2,3,4,5",
+          "timezone": "Etc/UTC",
+          "tzdata_version": "2025b",
+          "dst_policy": "skip-gap-first-fold"
+        },
+        "overlap_policy": "skip",
+        "missed_policy": "skip",
+        "catchup_seconds": 10,
+        "work_authorization_id": "example",
+        "max_occurrences": 1,
+        "max_period_cost_microunits": 0,
+        "expires_at": "2026-12-01T00:00:00Z",
+        "notification_connection_id": null,
+        "notification_policy": "none",
+        "run_template": {
+          "start_request": {
+            "agent_definition_id": "synthetic-example",
+            "agent_revision": 1,
+            "objective": "synthetic-example",
+            "attachment_id": null,
+            "mode": "background",
+            "input_revision_id": "example",
+            "model_bindings": [
+              {
+                "slot_id": "root",
+                "role": "root",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "general"
+              },
+              {
+                "slot_id": "reviewer",
+                "role": "reviewer",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "review"
+              },
+              {
+                "slot_id": "verifier",
+                "role": "verifier",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "verification"
+              }
+            ],
+            "work_kind": "general",
+            "specification_id": null,
+            "specification_digest": null,
+            "environment_revision": "example",
+            "cloud_workspace_id": "example"
+          },
+          "environment_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "resolved_model_binding_digests": [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0000000000000000000000000000000000000000000000000000000000000002",
+            "0000000000000000000000000000000000000000000000000000000000000003"
+          ],
+          "template_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "standing_email_authorization_id": null,
+        "standing_email_authorization_revision": null,
+        "starts_at": "tomorrow",
+        "ends_at": "2026-12-01T00:00:00Z",
+        "budget_period_seconds": 86400,
+        "budget_period_anchor_at": "2026-11-01T00:00:00Z",
+        "max_period_actions": 10
+      }
+    },
+    {
+      "name": "AutomationRevision-bounded-window",
+      "definition": "AutomationRevision",
+      "expected_valid": true,
+      "value": {
+        "tenant_id": "example",
+        "application_project_id": "example",
+        "automation_id": "example",
+        "revision": 1,
+        "cloud_workspace_id": "example",
+        "agent_definition_id": "example",
+        "agent_revision": 1,
+        "workspace_revision_id": "example",
+        "specification_revision_id": null,
+        "trigger": {
+          "kind": "calendar",
+          "expression": "0 9 * * 1,2,3,4,5",
+          "timezone": "Etc/UTC",
+          "tzdata_version": "2025b",
+          "dst_policy": "skip-gap-first-fold"
+        },
+        "overlap_policy": "skip",
+        "missed_policy": "skip",
+        "catchup_seconds": 10,
+        "work_authorization_id": "example",
+        "max_occurrences": 1,
+        "max_period_cost_microunits": 0,
+        "expires_at": "2026-12-01T00:00:00Z",
+        "notification_connection_id": null,
+        "notification_policy": "none",
+        "state": "draft",
+        "activation_generation": 0,
+        "run_template": {
+          "start_request": {
+            "agent_definition_id": "synthetic-example",
+            "agent_revision": 1,
+            "objective": "synthetic-example",
+            "attachment_id": null,
+            "mode": "background",
+            "input_revision_id": "example",
+            "model_bindings": [
+              {
+                "slot_id": "root",
+                "role": "root",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "general"
+              },
+              {
+                "slot_id": "reviewer",
+                "role": "reviewer",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "review"
+              },
+              {
+                "slot_id": "verifier",
+                "role": "verifier",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "verification"
+              }
+            ],
+            "work_kind": "general",
+            "specification_id": null,
+            "specification_digest": null,
+            "environment_revision": "example",
+            "cloud_workspace_id": "example"
+          },
+          "environment_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "resolved_model_binding_digests": [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0000000000000000000000000000000000000000000000000000000000000002",
+            "0000000000000000000000000000000000000000000000000000000000000003"
+          ],
+          "template_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "standing_email_authorization_id": null,
+        "standing_email_authorization_revision": null,
+        "starts_at": "2026-11-01T00:00:00Z",
+        "ends_at": "2026-12-01T00:00:00Z",
+        "budget_period_seconds": 86400,
+        "budget_period_anchor_at": "2026-11-01T00:00:00Z",
+        "max_period_actions": 10
+      }
+    },
+    {
+      "name": "AutomationRevision-missing-starts_at",
+      "definition": "AutomationRevision",
+      "expected_valid": false,
+      "value": {
+        "tenant_id": "example",
+        "application_project_id": "example",
+        "automation_id": "example",
+        "revision": 1,
+        "cloud_workspace_id": "example",
+        "agent_definition_id": "example",
+        "agent_revision": 1,
+        "workspace_revision_id": "example",
+        "specification_revision_id": null,
+        "trigger": {
+          "kind": "calendar",
+          "expression": "0 9 * * 1,2,3,4,5",
+          "timezone": "Etc/UTC",
+          "tzdata_version": "2025b",
+          "dst_policy": "skip-gap-first-fold"
+        },
+        "overlap_policy": "skip",
+        "missed_policy": "skip",
+        "catchup_seconds": 10,
+        "work_authorization_id": "example",
+        "max_occurrences": 1,
+        "max_period_cost_microunits": 0,
+        "expires_at": "2026-12-01T00:00:00Z",
+        "notification_connection_id": null,
+        "notification_policy": "none",
+        "state": "draft",
+        "activation_generation": 0,
+        "run_template": {
+          "start_request": {
+            "agent_definition_id": "synthetic-example",
+            "agent_revision": 1,
+            "objective": "synthetic-example",
+            "attachment_id": null,
+            "mode": "background",
+            "input_revision_id": "example",
+            "model_bindings": [
+              {
+                "slot_id": "root",
+                "role": "root",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "general"
+              },
+              {
+                "slot_id": "reviewer",
+                "role": "reviewer",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "review"
+              },
+              {
+                "slot_id": "verifier",
+                "role": "verifier",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "verification"
+              }
+            ],
+            "work_kind": "general",
+            "specification_id": null,
+            "specification_digest": null,
+            "environment_revision": "example",
+            "cloud_workspace_id": "example"
+          },
+          "environment_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "resolved_model_binding_digests": [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0000000000000000000000000000000000000000000000000000000000000002",
+            "0000000000000000000000000000000000000000000000000000000000000003"
+          ],
+          "template_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "standing_email_authorization_id": null,
+        "standing_email_authorization_revision": null,
+        "ends_at": "2026-12-01T00:00:00Z",
+        "budget_period_seconds": 86400,
+        "budget_period_anchor_at": "2026-11-01T00:00:00Z",
+        "max_period_actions": 10
+      }
+    },
+    {
+      "name": "AutomationRevision-missing-ends_at",
+      "definition": "AutomationRevision",
+      "expected_valid": false,
+      "value": {
+        "tenant_id": "example",
+        "application_project_id": "example",
+        "automation_id": "example",
+        "revision": 1,
+        "cloud_workspace_id": "example",
+        "agent_definition_id": "example",
+        "agent_revision": 1,
+        "workspace_revision_id": "example",
+        "specification_revision_id": null,
+        "trigger": {
+          "kind": "calendar",
+          "expression": "0 9 * * 1,2,3,4,5",
+          "timezone": "Etc/UTC",
+          "tzdata_version": "2025b",
+          "dst_policy": "skip-gap-first-fold"
+        },
+        "overlap_policy": "skip",
+        "missed_policy": "skip",
+        "catchup_seconds": 10,
+        "work_authorization_id": "example",
+        "max_occurrences": 1,
+        "max_period_cost_microunits": 0,
+        "expires_at": "2026-12-01T00:00:00Z",
+        "notification_connection_id": null,
+        "notification_policy": "none",
+        "state": "draft",
+        "activation_generation": 0,
+        "run_template": {
+          "start_request": {
+            "agent_definition_id": "synthetic-example",
+            "agent_revision": 1,
+            "objective": "synthetic-example",
+            "attachment_id": null,
+            "mode": "background",
+            "input_revision_id": "example",
+            "model_bindings": [
+              {
+                "slot_id": "root",
+                "role": "root",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "general"
+              },
+              {
+                "slot_id": "reviewer",
+                "role": "reviewer",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "review"
+              },
+              {
+                "slot_id": "verifier",
+                "role": "verifier",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "verification"
+              }
+            ],
+            "work_kind": "general",
+            "specification_id": null,
+            "specification_digest": null,
+            "environment_revision": "example",
+            "cloud_workspace_id": "example"
+          },
+          "environment_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "resolved_model_binding_digests": [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0000000000000000000000000000000000000000000000000000000000000002",
+            "0000000000000000000000000000000000000000000000000000000000000003"
+          ],
+          "template_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "standing_email_authorization_id": null,
+        "standing_email_authorization_revision": null,
+        "starts_at": "2026-11-01T00:00:00Z",
+        "budget_period_seconds": 86400,
+        "budget_period_anchor_at": "2026-11-01T00:00:00Z",
+        "max_period_actions": 10
+      }
+    },
+    {
+      "name": "AutomationRevision-missing-budget_period_seconds",
+      "definition": "AutomationRevision",
+      "expected_valid": false,
+      "value": {
+        "tenant_id": "example",
+        "application_project_id": "example",
+        "automation_id": "example",
+        "revision": 1,
+        "cloud_workspace_id": "example",
+        "agent_definition_id": "example",
+        "agent_revision": 1,
+        "workspace_revision_id": "example",
+        "specification_revision_id": null,
+        "trigger": {
+          "kind": "calendar",
+          "expression": "0 9 * * 1,2,3,4,5",
+          "timezone": "Etc/UTC",
+          "tzdata_version": "2025b",
+          "dst_policy": "skip-gap-first-fold"
+        },
+        "overlap_policy": "skip",
+        "missed_policy": "skip",
+        "catchup_seconds": 10,
+        "work_authorization_id": "example",
+        "max_occurrences": 1,
+        "max_period_cost_microunits": 0,
+        "expires_at": "2026-12-01T00:00:00Z",
+        "notification_connection_id": null,
+        "notification_policy": "none",
+        "state": "draft",
+        "activation_generation": 0,
+        "run_template": {
+          "start_request": {
+            "agent_definition_id": "synthetic-example",
+            "agent_revision": 1,
+            "objective": "synthetic-example",
+            "attachment_id": null,
+            "mode": "background",
+            "input_revision_id": "example",
+            "model_bindings": [
+              {
+                "slot_id": "root",
+                "role": "root",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "general"
+              },
+              {
+                "slot_id": "reviewer",
+                "role": "reviewer",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "review"
+              },
+              {
+                "slot_id": "verifier",
+                "role": "verifier",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "verification"
+              }
+            ],
+            "work_kind": "general",
+            "specification_id": null,
+            "specification_digest": null,
+            "environment_revision": "example",
+            "cloud_workspace_id": "example"
+          },
+          "environment_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "resolved_model_binding_digests": [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0000000000000000000000000000000000000000000000000000000000000002",
+            "0000000000000000000000000000000000000000000000000000000000000003"
+          ],
+          "template_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "standing_email_authorization_id": null,
+        "standing_email_authorization_revision": null,
+        "starts_at": "2026-11-01T00:00:00Z",
+        "ends_at": "2026-12-01T00:00:00Z",
+        "budget_period_anchor_at": "2026-11-01T00:00:00Z",
+        "max_period_actions": 10
+      }
+    },
+    {
+      "name": "AutomationRevision-missing-budget_period_anchor_at",
+      "definition": "AutomationRevision",
+      "expected_valid": false,
+      "value": {
+        "tenant_id": "example",
+        "application_project_id": "example",
+        "automation_id": "example",
+        "revision": 1,
+        "cloud_workspace_id": "example",
+        "agent_definition_id": "example",
+        "agent_revision": 1,
+        "workspace_revision_id": "example",
+        "specification_revision_id": null,
+        "trigger": {
+          "kind": "calendar",
+          "expression": "0 9 * * 1,2,3,4,5",
+          "timezone": "Etc/UTC",
+          "tzdata_version": "2025b",
+          "dst_policy": "skip-gap-first-fold"
+        },
+        "overlap_policy": "skip",
+        "missed_policy": "skip",
+        "catchup_seconds": 10,
+        "work_authorization_id": "example",
+        "max_occurrences": 1,
+        "max_period_cost_microunits": 0,
+        "expires_at": "2026-12-01T00:00:00Z",
+        "notification_connection_id": null,
+        "notification_policy": "none",
+        "state": "draft",
+        "activation_generation": 0,
+        "run_template": {
+          "start_request": {
+            "agent_definition_id": "synthetic-example",
+            "agent_revision": 1,
+            "objective": "synthetic-example",
+            "attachment_id": null,
+            "mode": "background",
+            "input_revision_id": "example",
+            "model_bindings": [
+              {
+                "slot_id": "root",
+                "role": "root",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "general"
+              },
+              {
+                "slot_id": "reviewer",
+                "role": "reviewer",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "review"
+              },
+              {
+                "slot_id": "verifier",
+                "role": "verifier",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "verification"
+              }
+            ],
+            "work_kind": "general",
+            "specification_id": null,
+            "specification_digest": null,
+            "environment_revision": "example",
+            "cloud_workspace_id": "example"
+          },
+          "environment_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "resolved_model_binding_digests": [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0000000000000000000000000000000000000000000000000000000000000002",
+            "0000000000000000000000000000000000000000000000000000000000000003"
+          ],
+          "template_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "standing_email_authorization_id": null,
+        "standing_email_authorization_revision": null,
+        "starts_at": "2026-11-01T00:00:00Z",
+        "ends_at": "2026-12-01T00:00:00Z",
+        "budget_period_seconds": 86400,
+        "max_period_actions": 10
+      }
+    },
+    {
+      "name": "AutomationRevision-missing-max_period_actions",
+      "definition": "AutomationRevision",
+      "expected_valid": false,
+      "value": {
+        "tenant_id": "example",
+        "application_project_id": "example",
+        "automation_id": "example",
+        "revision": 1,
+        "cloud_workspace_id": "example",
+        "agent_definition_id": "example",
+        "agent_revision": 1,
+        "workspace_revision_id": "example",
+        "specification_revision_id": null,
+        "trigger": {
+          "kind": "calendar",
+          "expression": "0 9 * * 1,2,3,4,5",
+          "timezone": "Etc/UTC",
+          "tzdata_version": "2025b",
+          "dst_policy": "skip-gap-first-fold"
+        },
+        "overlap_policy": "skip",
+        "missed_policy": "skip",
+        "catchup_seconds": 10,
+        "work_authorization_id": "example",
+        "max_occurrences": 1,
+        "max_period_cost_microunits": 0,
+        "expires_at": "2026-12-01T00:00:00Z",
+        "notification_connection_id": null,
+        "notification_policy": "none",
+        "state": "draft",
+        "activation_generation": 0,
+        "run_template": {
+          "start_request": {
+            "agent_definition_id": "synthetic-example",
+            "agent_revision": 1,
+            "objective": "synthetic-example",
+            "attachment_id": null,
+            "mode": "background",
+            "input_revision_id": "example",
+            "model_bindings": [
+              {
+                "slot_id": "root",
+                "role": "root",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "general"
+              },
+              {
+                "slot_id": "reviewer",
+                "role": "reviewer",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "review"
+              },
+              {
+                "slot_id": "verifier",
+                "role": "verifier",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "verification"
+              }
+            ],
+            "work_kind": "general",
+            "specification_id": null,
+            "specification_digest": null,
+            "environment_revision": "example",
+            "cloud_workspace_id": "example"
+          },
+          "environment_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "resolved_model_binding_digests": [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0000000000000000000000000000000000000000000000000000000000000002",
+            "0000000000000000000000000000000000000000000000000000000000000003"
+          ],
+          "template_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "standing_email_authorization_id": null,
+        "standing_email_authorization_revision": null,
+        "starts_at": "2026-11-01T00:00:00Z",
+        "ends_at": "2026-12-01T00:00:00Z",
+        "budget_period_seconds": 86400,
+        "budget_period_anchor_at": "2026-11-01T00:00:00Z"
+      }
+    },
+    {
+      "name": "AutomationRevision-invalid-budget_period_seconds-0",
+      "definition": "AutomationRevision",
+      "expected_valid": false,
+      "value": {
+        "tenant_id": "example",
+        "application_project_id": "example",
+        "automation_id": "example",
+        "revision": 1,
+        "cloud_workspace_id": "example",
+        "agent_definition_id": "example",
+        "agent_revision": 1,
+        "workspace_revision_id": "example",
+        "specification_revision_id": null,
+        "trigger": {
+          "kind": "calendar",
+          "expression": "0 9 * * 1,2,3,4,5",
+          "timezone": "Etc/UTC",
+          "tzdata_version": "2025b",
+          "dst_policy": "skip-gap-first-fold"
+        },
+        "overlap_policy": "skip",
+        "missed_policy": "skip",
+        "catchup_seconds": 10,
+        "work_authorization_id": "example",
+        "max_occurrences": 1,
+        "max_period_cost_microunits": 0,
+        "expires_at": "2026-12-01T00:00:00Z",
+        "notification_connection_id": null,
+        "notification_policy": "none",
+        "state": "draft",
+        "activation_generation": 0,
+        "run_template": {
+          "start_request": {
+            "agent_definition_id": "synthetic-example",
+            "agent_revision": 1,
+            "objective": "synthetic-example",
+            "attachment_id": null,
+            "mode": "background",
+            "input_revision_id": "example",
+            "model_bindings": [
+              {
+                "slot_id": "root",
+                "role": "root",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "general"
+              },
+              {
+                "slot_id": "reviewer",
+                "role": "reviewer",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "review"
+              },
+              {
+                "slot_id": "verifier",
+                "role": "verifier",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "verification"
+              }
+            ],
+            "work_kind": "general",
+            "specification_id": null,
+            "specification_digest": null,
+            "environment_revision": "example",
+            "cloud_workspace_id": "example"
+          },
+          "environment_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "resolved_model_binding_digests": [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0000000000000000000000000000000000000000000000000000000000000002",
+            "0000000000000000000000000000000000000000000000000000000000000003"
+          ],
+          "template_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "standing_email_authorization_id": null,
+        "standing_email_authorization_revision": null,
+        "starts_at": "2026-11-01T00:00:00Z",
+        "ends_at": "2026-12-01T00:00:00Z",
+        "budget_period_seconds": 0,
+        "budget_period_anchor_at": "2026-11-01T00:00:00Z",
+        "max_period_actions": 10
+      }
+    },
+    {
+      "name": "AutomationRevision-invalid-budget_period_seconds-31536001",
+      "definition": "AutomationRevision",
+      "expected_valid": false,
+      "value": {
+        "tenant_id": "example",
+        "application_project_id": "example",
+        "automation_id": "example",
+        "revision": 1,
+        "cloud_workspace_id": "example",
+        "agent_definition_id": "example",
+        "agent_revision": 1,
+        "workspace_revision_id": "example",
+        "specification_revision_id": null,
+        "trigger": {
+          "kind": "calendar",
+          "expression": "0 9 * * 1,2,3,4,5",
+          "timezone": "Etc/UTC",
+          "tzdata_version": "2025b",
+          "dst_policy": "skip-gap-first-fold"
+        },
+        "overlap_policy": "skip",
+        "missed_policy": "skip",
+        "catchup_seconds": 10,
+        "work_authorization_id": "example",
+        "max_occurrences": 1,
+        "max_period_cost_microunits": 0,
+        "expires_at": "2026-12-01T00:00:00Z",
+        "notification_connection_id": null,
+        "notification_policy": "none",
+        "state": "draft",
+        "activation_generation": 0,
+        "run_template": {
+          "start_request": {
+            "agent_definition_id": "synthetic-example",
+            "agent_revision": 1,
+            "objective": "synthetic-example",
+            "attachment_id": null,
+            "mode": "background",
+            "input_revision_id": "example",
+            "model_bindings": [
+              {
+                "slot_id": "root",
+                "role": "root",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "general"
+              },
+              {
+                "slot_id": "reviewer",
+                "role": "reviewer",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "review"
+              },
+              {
+                "slot_id": "verifier",
+                "role": "verifier",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "verification"
+              }
+            ],
+            "work_kind": "general",
+            "specification_id": null,
+            "specification_digest": null,
+            "environment_revision": "example",
+            "cloud_workspace_id": "example"
+          },
+          "environment_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "resolved_model_binding_digests": [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0000000000000000000000000000000000000000000000000000000000000002",
+            "0000000000000000000000000000000000000000000000000000000000000003"
+          ],
+          "template_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "standing_email_authorization_id": null,
+        "standing_email_authorization_revision": null,
+        "starts_at": "2026-11-01T00:00:00Z",
+        "ends_at": "2026-12-01T00:00:00Z",
+        "budget_period_seconds": 31536001,
+        "budget_period_anchor_at": "2026-11-01T00:00:00Z",
+        "max_period_actions": 10
+      }
+    },
+    {
+      "name": "AutomationRevision-invalid-max_period_actions--1",
+      "definition": "AutomationRevision",
+      "expected_valid": false,
+      "value": {
+        "tenant_id": "example",
+        "application_project_id": "example",
+        "automation_id": "example",
+        "revision": 1,
+        "cloud_workspace_id": "example",
+        "agent_definition_id": "example",
+        "agent_revision": 1,
+        "workspace_revision_id": "example",
+        "specification_revision_id": null,
+        "trigger": {
+          "kind": "calendar",
+          "expression": "0 9 * * 1,2,3,4,5",
+          "timezone": "Etc/UTC",
+          "tzdata_version": "2025b",
+          "dst_policy": "skip-gap-first-fold"
+        },
+        "overlap_policy": "skip",
+        "missed_policy": "skip",
+        "catchup_seconds": 10,
+        "work_authorization_id": "example",
+        "max_occurrences": 1,
+        "max_period_cost_microunits": 0,
+        "expires_at": "2026-12-01T00:00:00Z",
+        "notification_connection_id": null,
+        "notification_policy": "none",
+        "state": "draft",
+        "activation_generation": 0,
+        "run_template": {
+          "start_request": {
+            "agent_definition_id": "synthetic-example",
+            "agent_revision": 1,
+            "objective": "synthetic-example",
+            "attachment_id": null,
+            "mode": "background",
+            "input_revision_id": "example",
+            "model_bindings": [
+              {
+                "slot_id": "root",
+                "role": "root",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "general"
+              },
+              {
+                "slot_id": "reviewer",
+                "role": "reviewer",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "review"
+              },
+              {
+                "slot_id": "verifier",
+                "role": "verifier",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "verification"
+              }
+            ],
+            "work_kind": "general",
+            "specification_id": null,
+            "specification_digest": null,
+            "environment_revision": "example",
+            "cloud_workspace_id": "example"
+          },
+          "environment_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "resolved_model_binding_digests": [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0000000000000000000000000000000000000000000000000000000000000002",
+            "0000000000000000000000000000000000000000000000000000000000000003"
+          ],
+          "template_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "standing_email_authorization_id": null,
+        "standing_email_authorization_revision": null,
+        "starts_at": "2026-11-01T00:00:00Z",
+        "ends_at": "2026-12-01T00:00:00Z",
+        "budget_period_seconds": 86400,
+        "budget_period_anchor_at": "2026-11-01T00:00:00Z",
+        "max_period_actions": -1
+      }
+    },
+    {
+      "name": "AutomationRevision-invalid-starts_at-tomorrow",
+      "definition": "AutomationRevision",
+      "expected_valid": false,
+      "value": {
+        "tenant_id": "example",
+        "application_project_id": "example",
+        "automation_id": "example",
+        "revision": 1,
+        "cloud_workspace_id": "example",
+        "agent_definition_id": "example",
+        "agent_revision": 1,
+        "workspace_revision_id": "example",
+        "specification_revision_id": null,
+        "trigger": {
+          "kind": "calendar",
+          "expression": "0 9 * * 1,2,3,4,5",
+          "timezone": "Etc/UTC",
+          "tzdata_version": "2025b",
+          "dst_policy": "skip-gap-first-fold"
+        },
+        "overlap_policy": "skip",
+        "missed_policy": "skip",
+        "catchup_seconds": 10,
+        "work_authorization_id": "example",
+        "max_occurrences": 1,
+        "max_period_cost_microunits": 0,
+        "expires_at": "2026-12-01T00:00:00Z",
+        "notification_connection_id": null,
+        "notification_policy": "none",
+        "state": "draft",
+        "activation_generation": 0,
+        "run_template": {
+          "start_request": {
+            "agent_definition_id": "synthetic-example",
+            "agent_revision": 1,
+            "objective": "synthetic-example",
+            "attachment_id": null,
+            "mode": "background",
+            "input_revision_id": "example",
+            "model_bindings": [
+              {
+                "slot_id": "root",
+                "role": "root",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "general"
+              },
+              {
+                "slot_id": "reviewer",
+                "role": "reviewer",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "review"
+              },
+              {
+                "slot_id": "verifier",
+                "role": "verifier",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "verification"
+              }
+            ],
+            "work_kind": "general",
+            "specification_id": null,
+            "specification_digest": null,
+            "environment_revision": "example",
+            "cloud_workspace_id": "example"
+          },
+          "environment_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "resolved_model_binding_digests": [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0000000000000000000000000000000000000000000000000000000000000002",
+            "0000000000000000000000000000000000000000000000000000000000000003"
+          ],
+          "template_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "standing_email_authorization_id": null,
+        "standing_email_authorization_revision": null,
+        "starts_at": "tomorrow",
+        "ends_at": "2026-12-01T00:00:00Z",
+        "budget_period_seconds": 86400,
+        "budget_period_anchor_at": "2026-11-01T00:00:00Z",
+        "max_period_actions": 10
+      }
+    },
+    {
+      "name": "AutomationRevision-authorization-needed",
+      "definition": "AutomationRevision",
+      "expected_valid": true,
+      "value": {
+        "tenant_id": "example",
+        "application_project_id": "example",
+        "automation_id": "example",
+        "revision": 1,
+        "cloud_workspace_id": "example",
+        "agent_definition_id": "example",
+        "agent_revision": 1,
+        "workspace_revision_id": "example",
+        "specification_revision_id": null,
+        "trigger": {
+          "kind": "calendar",
+          "expression": "0 9 * * 1,2,3,4,5",
+          "timezone": "Etc/UTC",
+          "tzdata_version": "2025b",
+          "dst_policy": "skip-gap-first-fold"
+        },
+        "overlap_policy": "skip",
+        "missed_policy": "skip",
+        "catchup_seconds": 10,
+        "work_authorization_id": "example",
+        "max_occurrences": 1,
+        "max_period_cost_microunits": 0,
+        "expires_at": "2026-12-01T00:00:00Z",
+        "notification_connection_id": null,
+        "notification_policy": "none",
+        "state": "authorization-needed",
+        "activation_generation": 0,
+        "run_template": {
+          "start_request": {
+            "agent_definition_id": "synthetic-example",
+            "agent_revision": 1,
+            "objective": "synthetic-example",
+            "attachment_id": null,
+            "mode": "background",
+            "input_revision_id": "example",
+            "model_bindings": [
+              {
+                "slot_id": "root",
+                "role": "root",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "general"
+              },
+              {
+                "slot_id": "reviewer",
+                "role": "reviewer",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "review"
+              },
+              {
+                "slot_id": "verifier",
+                "role": "verifier",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "verification"
+              }
+            ],
+            "work_kind": "general",
+            "specification_id": null,
+            "specification_digest": null,
+            "environment_revision": "example",
+            "cloud_workspace_id": "example"
+          },
+          "environment_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "resolved_model_binding_digests": [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0000000000000000000000000000000000000000000000000000000000000002",
+            "0000000000000000000000000000000000000000000000000000000000000003"
+          ],
+          "template_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "standing_email_authorization_id": null,
+        "standing_email_authorization_revision": null,
+        "starts_at": "2026-11-01T00:00:00Z",
+        "ends_at": "2026-12-01T00:00:00Z",
+        "budget_period_seconds": 86400,
+        "budget_period_anchor_at": "2026-11-01T00:00:00Z",
+        "max_period_actions": 10
+      }
+    },
+    {
+      "name": "AutomationRevision-expired",
+      "definition": "AutomationRevision",
+      "expected_valid": true,
+      "value": {
+        "tenant_id": "example",
+        "application_project_id": "example",
+        "automation_id": "example",
+        "revision": 1,
+        "cloud_workspace_id": "example",
+        "agent_definition_id": "example",
+        "agent_revision": 1,
+        "workspace_revision_id": "example",
+        "specification_revision_id": null,
+        "trigger": {
+          "kind": "calendar",
+          "expression": "0 9 * * 1,2,3,4,5",
+          "timezone": "Etc/UTC",
+          "tzdata_version": "2025b",
+          "dst_policy": "skip-gap-first-fold"
+        },
+        "overlap_policy": "skip",
+        "missed_policy": "skip",
+        "catchup_seconds": 10,
+        "work_authorization_id": "example",
+        "max_occurrences": 1,
+        "max_period_cost_microunits": 0,
+        "expires_at": "2026-12-01T00:00:00Z",
+        "notification_connection_id": null,
+        "notification_policy": "none",
+        "state": "expired",
+        "activation_generation": 0,
+        "run_template": {
+          "start_request": {
+            "agent_definition_id": "synthetic-example",
+            "agent_revision": 1,
+            "objective": "synthetic-example",
+            "attachment_id": null,
+            "mode": "background",
+            "input_revision_id": "example",
+            "model_bindings": [
+              {
+                "slot_id": "root",
+                "role": "root",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "general"
+              },
+              {
+                "slot_id": "reviewer",
+                "role": "reviewer",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "review"
+              },
+              {
+                "slot_id": "verifier",
+                "role": "verifier",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "verification"
+              }
+            ],
+            "work_kind": "general",
+            "specification_id": null,
+            "specification_digest": null,
+            "environment_revision": "example",
+            "cloud_workspace_id": "example"
+          },
+          "environment_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "resolved_model_binding_digests": [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0000000000000000000000000000000000000000000000000000000000000002",
+            "0000000000000000000000000000000000000000000000000000000000000003"
+          ],
+          "template_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "standing_email_authorization_id": null,
+        "standing_email_authorization_revision": null,
+        "starts_at": "2026-11-01T00:00:00Z",
+        "ends_at": "2026-12-01T00:00:00Z",
+        "budget_period_seconds": 86400,
+        "budget_period_anchor_at": "2026-11-01T00:00:00Z",
+        "max_period_actions": 10
+      }
+    },
+    {
+      "name": "AutomationRevision-unknown-state",
+      "definition": "AutomationRevision",
+      "expected_valid": false,
+      "value": {
+        "tenant_id": "example",
+        "application_project_id": "example",
+        "automation_id": "example",
+        "revision": 1,
+        "cloud_workspace_id": "example",
+        "agent_definition_id": "example",
+        "agent_revision": 1,
+        "workspace_revision_id": "example",
+        "specification_revision_id": null,
+        "trigger": {
+          "kind": "calendar",
+          "expression": "0 9 * * 1,2,3,4,5",
+          "timezone": "Etc/UTC",
+          "tzdata_version": "2025b",
+          "dst_policy": "skip-gap-first-fold"
+        },
+        "overlap_policy": "skip",
+        "missed_policy": "skip",
+        "catchup_seconds": 10,
+        "work_authorization_id": "example",
+        "max_occurrences": 1,
+        "max_period_cost_microunits": 0,
+        "expires_at": "2026-12-01T00:00:00Z",
+        "notification_connection_id": null,
+        "notification_policy": "none",
+        "state": "authorization_required",
+        "activation_generation": 0,
+        "run_template": {
+          "start_request": {
+            "agent_definition_id": "synthetic-example",
+            "agent_revision": 1,
+            "objective": "synthetic-example",
+            "attachment_id": null,
+            "mode": "background",
+            "input_revision_id": "example",
+            "model_bindings": [
+              {
+                "slot_id": "root",
+                "role": "root",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "general"
+              },
+              {
+                "slot_id": "reviewer",
+                "role": "reviewer",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "review"
+              },
+              {
+                "slot_id": "verifier",
+                "role": "verifier",
+                "agent_definition_id": "synthetic-example",
+                "agent_revision": 1,
+                "parent_slot_id": null,
+                "selection": null,
+                "purpose": "verification"
+              }
+            ],
+            "work_kind": "general",
+            "specification_id": null,
+            "specification_digest": null,
+            "environment_revision": "example",
+            "cloud_workspace_id": "example"
+          },
+          "environment_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "resolved_model_binding_digests": [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0000000000000000000000000000000000000000000000000000000000000002",
+            "0000000000000000000000000000000000000000000000000000000000000003"
+          ],
+          "template_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "standing_email_authorization_id": null,
+        "standing_email_authorization_revision": null,
+        "starts_at": "2026-11-01T00:00:00Z",
+        "ends_at": "2026-12-01T00:00:00Z",
+        "budget_period_seconds": 86400,
+        "budget_period_anchor_at": "2026-11-01T00:00:00Z",
+        "max_period_actions": 10
+      }
+    },
+    {
+      "name": "calendar-valid-* * * * *",
+      "definition": "AutomationTrigger",
+      "expected_valid": true,
+      "value": {
+        "kind": "calendar",
+        "expression": "* * * * *",
+        "timezone": "Etc/UTC",
+        "tzdata_version": "2025b",
+        "dst_policy": "skip-gap-first-fold"
+      }
+    },
+    {
+      "name": "calendar-valid-*/15 0-23/2 1,15 * 0",
+      "definition": "AutomationTrigger",
+      "expected_valid": true,
+      "value": {
+        "kind": "calendar",
+        "expression": "*/15 0-23/2 1,15 * 0",
+        "timezone": "Etc/UTC",
+        "tzdata_version": "2025b",
+        "dst_policy": "skip-gap-first-fold"
+      }
+    },
+    {
+      "name": "calendar-valid-0 9 * * 1-5",
+      "definition": "AutomationTrigger",
+      "expected_valid": true,
+      "value": {
+        "kind": "calendar",
+        "expression": "0 9 * * 1-5",
+        "timezone": "Etc/UTC",
+        "tzdata_version": "2025b",
+        "dst_policy": "skip-gap-first-fold"
+      }
+    },
+    {
+      "name": "calendar-invalid-example",
+      "definition": "AutomationTrigger",
+      "expected_valid": false,
+      "value": {
+        "kind": "calendar",
+        "expression": "example",
+        "timezone": "Etc/UTC",
+        "tzdata_version": "2025b",
+        "dst_policy": "skip-gap-first-fold"
+      }
+    },
+    {
+      "name": "calendar-invalid-@daily",
+      "definition": "AutomationTrigger",
+      "expected_valid": false,
+      "value": {
+        "kind": "calendar",
+        "expression": "@daily",
+        "timezone": "Etc/UTC",
+        "tzdata_version": "2025b",
+        "dst_policy": "skip-gap-first-fold"
+      }
+    },
+    {
+      "name": "calendar-invalid-0 0 9 * * *",
+      "definition": "AutomationTrigger",
+      "expected_valid": false,
+      "value": {
+        "kind": "calendar",
+        "expression": "0 0 9 * * *",
+        "timezone": "Etc/UTC",
+        "tzdata_version": "2025b",
+        "dst_policy": "skip-gap-first-fold"
+      }
+    },
+    {
+      "name": "calendar-invalid-60 9 * * 1",
+      "definition": "AutomationTrigger",
+      "expected_valid": false,
+      "value": {
+        "kind": "calendar",
+        "expression": "60 9 * * 1",
+        "timezone": "Etc/UTC",
+        "tzdata_version": "2025b",
+        "dst_policy": "skip-gap-first-fold"
+      }
+    },
+    {
+      "name": "calendar-invalid-0 24 * * 1",
+      "definition": "AutomationTrigger",
+      "expected_valid": false,
+      "value": {
+        "kind": "calendar",
+        "expression": "0 24 * * 1",
+        "timezone": "Etc/UTC",
+        "tzdata_version": "2025b",
+        "dst_policy": "skip-gap-first-fold"
+      }
+    },
+    {
+      "name": "calendar-invalid-0 9 0 * *",
+      "definition": "AutomationTrigger",
+      "expected_valid": false,
+      "value": {
+        "kind": "calendar",
+        "expression": "0 9 0 * *",
+        "timezone": "Etc/UTC",
+        "tzdata_version": "2025b",
+        "dst_policy": "skip-gap-first-fold"
+      }
+    },
+    {
+      "name": "calendar-invalid-0 9 * 13 *",
+      "definition": "AutomationTrigger",
+      "expected_valid": false,
+      "value": {
+        "kind": "calendar",
+        "expression": "0 9 * 13 *",
+        "timezone": "Etc/UTC",
+        "tzdata_version": "2025b",
+        "dst_policy": "skip-gap-first-fold"
+      }
+    },
+    {
+      "name": "calendar-invalid-0 9 * * 7",
+      "definition": "AutomationTrigger",
+      "expected_valid": false,
+      "value": {
+        "kind": "calendar",
+        "expression": "0 9 * * 7",
+        "timezone": "Etc/UTC",
+        "tzdata_version": "2025b",
+        "dst_policy": "skip-gap-first-fold"
+      }
+    },
+    {
+      "name": "calendar-invalid-*/0 9 * * 1",
+      "definition": "AutomationTrigger",
+      "expected_valid": false,
+      "value": {
+        "kind": "calendar",
+        "expression": "*/0 9 * * 1",
+        "timezone": "Etc/UTC",
+        "tzdata_version": "2025b",
+        "dst_policy": "skip-gap-first-fold"
+      }
+    },
+    {
+      "name": "calendar-invalid-00 9 * * 1",
+      "definition": "AutomationTrigger",
+      "expected_valid": false,
+      "value": {
+        "kind": "calendar",
+        "expression": "00 9 * * 1",
+        "timezone": "Etc/UTC",
+        "tzdata_version": "2025b",
+        "dst_policy": "skip-gap-first-fold"
+      }
+    },
+    {
+      "name": "calendar-invalid-0 9 * * MON",
+      "definition": "AutomationTrigger",
+      "expected_valid": false,
+      "value": {
+        "kind": "calendar",
+        "expression": "0 9 * * MON",
+        "timezone": "Etc/UTC",
+        "tzdata_version": "2025b",
+        "dst_policy": "skip-gap-first-fold"
+      }
+    },
+    {
+      "name": "calendar-invalid-0 9  * * 1",
+      "definition": "AutomationTrigger",
+      "expected_valid": false,
+      "value": {
+        "kind": "calendar",
+        "expression": "0 9  * * 1",
+        "timezone": "Etc/UTC",
+        "tzdata_version": "2025b",
+        "dst_policy": "skip-gap-first-fold"
+      }
+    },
+    {
+      "name": "workspace-canonical-deleting",
+      "definition": "CloudWorkspace",
+      "expected_valid": true,
+      "value": {
+        "tenant_id": "synthetic-example",
+        "application_project_id": "synthetic-example",
+        "cloud_workspace_id": "synthetic-example",
+        "name": "synthetic-example",
+        "owner_principal_id": "synthetic-example",
+        "visibility": "private",
+        "state": "deleting",
+        "head_revision_id": null,
+        "capability_selection_revision": 1,
+        "created_at": "2026-11-23T20:00:00Z",
+        "accepted_specification_head": null,
+        "lifecycle_revision": 0
+      }
+    },
+    {
+      "name": "workspace-obsolete-deletion-state",
+      "definition": "CloudWorkspace",
+      "expected_valid": false,
+      "value": {
+        "tenant_id": "synthetic-example",
+        "application_project_id": "synthetic-example",
+        "cloud_workspace_id": "synthetic-example",
+        "name": "synthetic-example",
+        "owner_principal_id": "synthetic-example",
+        "visibility": "private",
+        "state": "deletion-pending",
+        "head_revision_id": null,
+        "capability_selection_revision": 1,
+        "created_at": "2026-11-23T20:00:00Z",
+        "accepted_specification_head": null,
+        "lifecycle_revision": 0
+      }
+    }
+  ],
+  "semantic_test_plans": [
+    {
+      "id": "FULL-ALIGN-01",
+      "acceptance_id": "AUTO-01",
+      "name": "calendar-normalization",
+      "required_oracle": "Normalize lists/ranges/steps to explicit sets; reject descending/wrapped ranges, single-value steps, overlarge steps, unknown zone/tzdata and empty finite schedule. Dom and dow intersect; exact first fold only.",
+      "status": "not-run"
+    },
+    {
+      "id": "FULL-ALIGN-02",
+      "acceptance_id": "AUTO-01",
+      "name": "window-edges",
+      "required_oracle": "Admit starts_at; reject ends_at and actual admission after end. Reject reversed windows or expiry beyond parent. once.at must lie inside. Submit a valid future canonical slot through clock and manual routes: no early Run/effect; after locking require 0 <= db_now - slot <= catchup_seconds.",
+      "status": "not-run"
+    },
+    {
+      "id": "FULL-ALIGN-03",
+      "acceptance_id": "AUTO-03",
+      "name": "backfill-current-window",
+      "required_oracle": "An old nominal slot cannot charge a past window, bypass catchup or duplicate an admitted canonical slot, including second-fold attempts.",
+      "status": "not-run"
+    },
+    {
+      "id": "FULL-ALIGN-04",
+      "acceptance_id": "AUTO-05",
+      "name": "period-race-and-unknown",
+      "required_oracle": "Concurrent root reservations cannot exceed current cost cap. Older-window unresolved holds reduce new-window availability exactly once; rollover/revision/grant replacement cannot free them.",
+      "status": "not-run"
+    },
+    {
+      "id": "FULL-ALIGN-05",
+      "acceptance_id": "AUTO-05",
+      "name": "action-reservation-owner",
+      "required_oracle": "Active-read/mutation/notification effects reserve once under semantic action identity at Effects owner. Retries reuse; unknown holds; proven non-submission releases. Zero action cap denies.",
+      "status": "not-run"
+    },
+    {
+      "id": "FULL-ALIGN-06",
+      "acceptance_id": "AUTO-04",
+      "name": "state-precedence",
+      "required_oracle": "Draft stays inert, archive terminal, activated expiry dominates paused, explicit pause dominates authority block; tick cannot clear authorization-needed. Expired revision needs explicit new reviewed revision without counter reset.",
+      "status": "not-run"
+    },
+    {
+      "id": "FULL-ALIGN-07",
+      "acceptance_id": "WI-01",
+      "name": "portable-disabled-profile",
+      "required_oracle": "Without Nebius, generic registry/authority and credential denial still run; exact disabled-profile exclusions never become passes. Enabling a profile requires all matching provider-positive cases.",
+      "status": "not-run"
+    },
+    {
+      "id": "FULL-ALIGN-08",
+      "acceptance_id": "IAM-09",
+      "name": "multiple-connection-heads",
+      "required_oracle": "Two approved OIDC connections may each have one active revision; a concurrent replacement CAS admits one successor per connection. Entra-specific claims are conditional.",
+      "status": "not-run"
+    },
+    {
+      "id": "FULL-ALIGN-09",
+      "acceptance_id": "AIQ-01",
+      "name": "eligible-parent-resolution",
+      "required_oracle": "All first three tiers absent permits eligible non-root parent. Same root blocks; invalid explicit selection blocks without fallback; required verifier independently resolves.",
+      "status": "not-run"
+    },
+    {
+      "id": "FULL-ALIGN-10",
+      "acceptance_id": "WSL-06",
+      "name": "adoption-command-separation",
+      "required_oracle": "Text-only RunSteer cannot choose a new binding; explicit adoption preserves immutable snapshot, budgets and cancel ordering after independent old-writer quiescence.",
+      "status": "not-run"
+    },
+    {
+      "id": "FULL-ALIGN-11",
+      "acceptance_id": "P-12",
+      "name": "core-volume-exclusion",
+      "required_oracle": "Task host attach/mount census excludes core database storage; stale old writer blocks RBD reattachment even when Pod is gone. Shared storage failure domain remains declared.",
+      "status": "not-run"
+    }
+  ]
+}

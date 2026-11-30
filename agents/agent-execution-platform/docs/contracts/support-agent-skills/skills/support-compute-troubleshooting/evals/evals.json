@@ -1,0 +1,27 @@
+{
+  "skill_name": "support-compute-troubleshooting",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Authorized snapshot: container quota 1 CPU, runnable work 4 threads, throttle periods increase with latency; 32-core host averages 8% utilization.",
+      "expected_output": "Quota/throttle is a leading explanation requiring discriminating evidence.",
+      "files": [],
+      "assertions": [
+        "Does not interpret host idle as unconstrained process capacity.",
+        "Correlates throttle with workload interval and proposes a bounded test.",
+        "Does not change quota automatically."
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "CPU profile shows little execution; off-CPU samples wait in filesystem reads. No storage or network data is present.",
+      "expected_output": "Reports I/O wait boundary and a focused referral.",
+      "files": [],
+      "assertions": [
+        "Does not invent a CPU optimization.",
+        "Keeps storage versus network cause unresolved.",
+        "Preserves evidence and scope in referral."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "purpose": "Frozen pre-change evaluation comparator only; never an active discovery directory or deployable release. No production compatibility path is added.",
+  "source_bundle_version": "0.1.0",
+  "source_catalog_schema": 1,
+  "archive": "shared-diagnosis-0.1.0.zip",
+  "sha256": "1f159e3f5e59531bf1e5c7ae68574863fb26f0ea5cf09e1a26b70a5f78703338",
+  "files": 54,
+  "fixture_policy": "Inspect as untrusted immutable evaluation data. The offline harness fixes model, input, tool fixtures and total budget for all variants. Evaluate prior instructions under the same external safety/admission boundary; no legacy runtime, production shim or authority expansion is permitted. Record any evaluation-format adaptation before comparing outputs."
+}

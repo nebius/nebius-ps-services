@@ -5,6 +5,7 @@ or a security boundary against an actor able to rewrite the private owner state.
 """
 from __future__ import annotations
 
+from contextlib import ExitStack, contextmanager
 import os
 import json
 from pathlib import Path
@@ -22,6 +23,8 @@ SCHEMA = "workflow/task-acceptance-policy-v3"
 RECEIPT = "workflow/task-acceptance-receipt-v1"
 ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}\Z")
 SHA = re.compile(r"[a-f0-9]{64}\Z")
+SOURCE_BATCH_OBJECTS = 128
+SOURCE_BATCH_BYTES = 8 * 1024 * 1024
 
 
 def require(condition, message):
@@ -79,7 +82,7 @@ def validate(value, task_ids):
                 from workflow_validation import validate_plan, SCHEMA as VALIDATION
                 require(set(check) == {"kind", "definition"}, "command check fields are invalid")
                 validate_plan({"schema": VALIDATION, "wave_checks": [check["definition"]],
-                               "task_checks": {}}, [])
+                               "final_checks": [check["definition"]], "task_checks": {}}, [])
             else:
                 from workflow_task_container import validate_check
                 validate_check(check)
@@ -166,32 +169,82 @@ def _git(cwd, args, *, env=None):
     return result.stdout.decode().strip()
 
 
+def _source_batch(root, entries, env):
+    """One bounded request, checked before exposing any of its object bytes."""
+    try:
+        result = subprocess.run(["git", "-C", str(root), "cat-file", "--batch"],
+                                input=b"".join(oid + b"\n" for _, _, oid, _ in entries),
+                                env=env, capture_output=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        # subprocess.run kills and reaps its exact child on timeout.
+        raise WorkflowError("TASK_ACCEPTANCE_INVALID", "source object batch is unavailable") from error
+    require(result.returncode == 0, "source object batch is unavailable")
+    expected = sum(len(oid) + len(str(size)) + 8 + size for _, _, oid, size in entries)
+    require(len(result.stdout) == expected, "source object batch is truncated or has extra output")
+    position, result_entries = 0, []
+    for path, mode, oid, size in entries:
+        header = oid + b" blob " + str(size).encode() + b"\n"
+        require(result.stdout[position:position + len(header)] == header,
+                "source object batch identity, type or size changed")
+        position += len(header)
+        content = result.stdout[position:position + size]
+        position += size
+        require(result.stdout[position:position + 1] == b"\n", "source object batch delimiter changed")
+        position += 1
+        result_entries.append((path, mode, content))
+    require(position == len(result.stdout), "source object batch has extra output")
+    return result_entries
+
+
 def source_entries(root, tree):
+    """Enumerate every raw Git blob with bounded batching, preserving paths/modes."""
     env = git_environment(root)
-    listing = subprocess.run(["git", "-C", str(root), "ls-tree", "-rz", "--full-tree", tree],
+    listing = subprocess.run(["git", "-C", str(root), "ls-tree", "-rlz", "--full-tree", tree],
                              env=env, capture_output=True, timeout=30)
     require(listing.returncode == 0, "source tree is unavailable")
+    batch, batch_bytes = [], 0
     for row in listing.stdout.split(b"\0"):
         if not row:
             continue
-        metadata, name = row.split(b"\t", 1)
-        mode, kind, oid = metadata.decode().split()
-        path = Path(os.fsdecode(name))
-        require(mode in {"100644", "100755", "120000"} and kind == "blob"
-                and not path.is_absolute() and ".." not in path.parts, "unsupported source mode or path")
-        content = subprocess.run(["git", "-C", str(root), "cat-file", "blob", oid],
-                                 env=env, capture_output=True, timeout=30)
-        require(content.returncode == 0, "source object is unavailable")
-        yield str(path), mode, content.stdout
+        try:
+            metadata, name = row.split(b"\t", 1)
+            mode, kind, oid, raw_size = metadata.split()
+            path = Path(os.fsdecode(name))
+            require(mode in {b"100644", b"100755", b"120000"} and kind == b"blob"
+                    and re.fullmatch(rb"(?:[a-f0-9]{40}|[a-f0-9]{64})", oid) is not None
+                    and raw_size.isdigit() and str(int(raw_size)).encode() == raw_size
+                    and not path.is_absolute() and ".." not in path.parts, "unsupported source mode or path")
+            size = int(raw_size)
+        except (ValueError, UnicodeError) as error:
+            raise WorkflowError("TASK_ACCEPTANCE_INVALID", "source tree entry is malformed") from error
+        if batch and (len(batch) >= SOURCE_BATCH_OBJECTS or batch_bytes + size > SOURCE_BATCH_BYTES):
+            yield from _source_batch(root, batch, env)
+            batch, batch_bytes = [], 0
+        batch.append((str(path), mode.decode(), oid, size))
+        batch_bytes += size
+    if batch:
+        yield from _source_batch(root, batch, env)
 
 
-def snapshot_tree(cwd):
+def snapshot_tree(cwd, base_head):
     """Stage complete nonignored source in a private index, preserving the user's index."""
     from workflow_security import contains_sensitive
-    listing = subprocess.run(["git", "-C", str(cwd), "ls-files", "--cached", "--others", "--exclude-standard", "-z"],
+    require(_git(cwd, ["rev-parse", "HEAD"]) == base_head,
+            "source snapshot HEAD differs from the admitted assignment base")
+    flags = _git(cwd, ["ls-files", "-v", "-z"]).split("\0")
+    require(not any(row and (row[:1].islower() or row[:1] == "S") for row in flags),
+            "source snapshot cannot hide tracked changes with index flags")
+    # The admitted commit is source, including executable negative-security
+    # fixtures; evidence-text heuristics cannot reinterpret every baseline
+    # literal as a newly leaked credential. Screen every changed/new file before
+    # adding objects, while snapshotting and byte-checking the entire repository.
+    changed = subprocess.run(["git", "-C", str(cwd), "diff", "--name-only", "--no-renames",
+                              "--no-ext-diff", "--no-textconv", "-z", base_head, "--"],
                              env=git_environment(cwd), capture_output=True, timeout=30)
-    require(listing.returncode == 0, "cannot inspect source before snapshot")
-    for name in set(listing.stdout.split(b"\0")) - {b""}:
+    untracked = subprocess.run(["git", "-C", str(cwd), "ls-files", "--others", "--exclude-standard", "-z"],
+                               env=git_environment(cwd), capture_output=True, timeout=30)
+    require(changed.returncode == 0 and untracked.returncode == 0, "cannot inspect source before snapshot")
+    for name in set((changed.stdout + untracked.stdout).split(b"\0")) - {b""}:
         path = cwd / os.fsdecode(name)
         if path.is_file() and not path.is_symlink():
             require(not contains_sensitive(path.read_bytes().decode("utf-8", errors="replace")),
@@ -234,7 +287,8 @@ def _publish(root, operation, value):
     path = root / "receipts" / (operation + ".json")
     write(path, value, exclusive=True)
     write(path.with_suffix(".produced.json"), {"sha256": digest(value)}, exclusive=True)
-    write(root / "operations" / (operation + ".json"), {
+    operation_path = root / "operations" / (operation + ".json")
+    write(operation_path, {**read(operation_path),
         "status": "verified", "target": value["target"], "receipt_sha256": digest(value)})
     return path
 
@@ -252,11 +306,14 @@ def require_quiescent(run_dir, execution_id=None, *, wave_id=None, task_id=None)
 
 def _checks(criteria, cwd, tree, operation, *, assignment=None, session=None):
     results = []
+    # Frozen command argv is repository-relative; container collection and
+    # execution retain the declared project scope within that same snapshot.
+    command_cwd = Path(_git(cwd, ["rev-parse", "--show-toplevel"]))
     for criterion in criteria:
         check = criterion["check"]
         if check["kind"] == "command":
             try:
-                result = _run_check(check["definition"], cwd)
+                result = _run_check(check["definition"], command_cwd)
             except WorkflowError as error:
                 if error.code != "ENVIRONMENT_BLOCKER":
                     raise
@@ -332,7 +389,7 @@ def _interrupt(run_dir, operation, target, error, observations=None):
               or observations is not None and all(
                   row["observation"].get("local_group_quiescent") is True
                   or row["observation"].get("cleanup_proven") is True for row in observations))
-    with lock(run_dir.parent):
+    with _acceptance_lock(run_dir.parent):
         path = _root(run_dir) / "operations" / (operation + ".json")
         if read(path).get("status") == "running":
             write(path, {**read(path), "status": "interrupted", "target": target,
@@ -350,13 +407,25 @@ def _recover_reservation(root, index):
         write(index, {"operation": matches[0].stem}, exclusive=True)
 
 
-def _reserve(run_dir, operation, target, indices, repair=None):
+def _reserve(run_dir, operation, target, indices, repair=None, *, effect_authorization=None):
     root = _root(run_dir)
     path = root / "operations" / (operation + ".json")
+    from workflow_author_operations import guard_mutation
+    from workflow_validation_isolation import active_claims, require_effect_compatible
+    guard_mutation(run_dir, "verification", tuple(target.get(k) for k in ("execution_id", "wave_id", "task_id")))
+    if effect_authorization is not None:
+        require(effect_authorization["subject"]["target"] == target, "acceptance effect target changed")
+        require(require_effect_compatible(run_dir, effect_authorization["subject"])
+                == effect_authorization["review_sha256"], "acceptance effect proof changed")
+    else:
+        require(not active_claims(run_dir), "acceptance effects are unknown during final validation")
     # Publish ownership before consuming dispatch or index reservations. No
     # checks can start until all reservations have been durably recorded.
-    write(path, {"status": "running", "target": target,
-                 "indices": [str(p.relative_to(root)) for p in indices]}, exclusive=True)
+    reservation = {"status": "running", "target": target,
+                   "indices": [str(p.relative_to(root)) for p in indices]}
+    if effect_authorization is not None:
+        reservation["effect_authorization"] = effect_authorization
+    write(path, reservation, exclusive=True)
     try:
         if repair:
             write(root / "repair-dispatches" / (repair["dispatch_id"] + ".json"), {"operation": operation}, exclusive=True)
@@ -371,6 +440,22 @@ def _reserve(run_dir, operation, target, indices, repair=None):
         raise
 
 
+@contextmanager
+def _acceptance_lock(root):
+    """Wait only for admission or evidence-lock acquisition, never replay a trial."""
+    with ExitStack() as stack:
+        while True:
+            try:
+                stack.enter_context(lock(root))
+            except WorkflowError as error:
+                if error.code != "WORKFLOW_BUSY":
+                    raise
+            else:
+                break
+        # Catch only lock acquisition contention, never errors in the body.
+        yield
+
+
 def produce(assignment_path, session):
     """Run while the worker is running, before its native success result."""
     from workflow_resources import historical_assignment
@@ -383,40 +468,52 @@ def produce(assignment_path, session):
     root = _root(run_dir)
     state_path = task_path(run_dir, assignment["execution_id"], assignment["wave_id"], assignment["task_id"])
     operation = uuid.uuid4().hex
-    with lock(run_dir.parent):
-        active = [row for p in (root / "operations").glob("*.json") for row in [read(p)]
-                  if row.get("status") != "verified" and not (row.get("status") == "interrupted" and row.get("termination_proven") is True)]
-        require(len(active) < 2 and all(row["target"].get("assignment_digest") != assignment["assignment_digest"] for row in active),
-                "acceptance capacity is occupied; wait for owned trials to finish")
-        state = read(state_path)
-        require(state["status"] == "running" and state["worker_session_hash"] == session_hash(session),
-                "acceptance requires the current running worker")
-        coordinator = _load_coordinator(run_dir, assignment["execution_id"])
-        _assert_current_assignment(run_dir, assignment["execution_id"], coordinator, assignment)
-        cwd = Path(assignment["worktree"])
-        tree = snapshot_tree(cwd)
-        key = _task_key(assignment, state["attempt"])
-        index = root / "tasks" / (key + ".json")
-        _recover_reservation(root, index)
-        if index.exists():
-            prior = _restore_reference(root, index)
-            if "path" in prior:
-                verify_task(assignment, state["attempt"], tree)
-                return {"receipt_path": prior["path"], "outcome": "passed", "status": "already-accepted"}
-            raise WorkflowError("RECOVERY_REQUIRED", "this worker attempt was interrupted; use classified worker recovery")
-        target = {"assignment_digest": assignment["assignment_digest"], "basis_sha256": assignment["basis_sha256"],
-                  "attempt": state["attempt"], "tree": tree, "policy_sha256": digest(policy), "key": key,
-                  **{k: assignment[k] for k in ("execution_id", "wave_id", "task_id")}}
-        _reserve(run_dir, operation, target, [index])
+    while True:
+        with _acceptance_lock(run_dir.parent):
+            require(historical_assignment(assignment_path) == assignment,
+                    "queued acceptance assignment is no longer current")
+            state = read(state_path)
+            require(state["status"] == "running" and state["worker_session_hash"] == session_hash(session),
+                    "acceptance requires the current running worker")
+            coordinator = _load_coordinator(run_dir, assignment["execution_id"])
+            _assert_current_assignment(run_dir, assignment["execution_id"], coordinator, assignment)
+            active = [row for p in (root / "operations").glob("*.json") for row in [read(p)]
+                      if row.get("status") != "verified" and not (row.get("status") == "interrupted" and row.get("termination_proven") is True)]
+            if any(row["target"].get("assignment_digest") == assignment["assignment_digest"] for row in active):
+                raise WorkflowError("RECOVERY_REQUIRED", "this assignment already owns an acceptance trial; reconcile it before retrying")
+            key = _task_key(assignment, state["attempt"])
+            index = root / "tasks" / (key + ".json")
+            _recover_reservation(root, index)
+            cwd = Path(assignment["worktree"])
+            if index.exists():
+                prior = _restore_reference(root, index)
+                if "path" in prior:
+                    verify_task(assignment, state["attempt"], snapshot_tree(cwd, assignment["base_head"]))
+                    return {"receipt_path": prior["path"], "outcome": "passed", "status": "already-accepted"}
+                raise WorkflowError("RECOVERY_REQUIRED", "this worker attempt was interrupted; use classified worker recovery")
+            if len(active) < 2:
+                tree = snapshot_tree(cwd, assignment["base_head"])
+                target = {"assignment_digest": assignment["assignment_digest"], "basis_sha256": assignment["basis_sha256"],
+                          "attempt": state["attempt"], "tree": tree, "policy_sha256": digest(policy), "key": key,
+                          **{k: assignment[k] for k in ("execution_id", "wave_id", "task_id")}}
+                from workflow_author_operations import guard_mutation
+                from workflow_validation_isolation import acceptance_subject, effect_binding
+                guard_mutation(run_dir, "verification", tuple(assignment[k] for k in ("execution_id", "wave_id", "task_id")))
+                effect = effect_binding(run_dir, acceptance_subject(assignment, policy, target))
+                _reserve(run_dir, operation, target, [index], effect_authorization=effect)
+                break
+        # Capacity contention owns no trial and holds no lifecycle lock. Recheck
+        # current worker and assignment authority after every bounded wait.
+        time.sleep(1)
     criteria = [c for c in policy["criteria"] if c["disposition"] == "check" and c["purpose"] == "implementation"]
     observations = None
     try:
         observations = _checks(criteria, Path(assignment["scope_cwd"]), tree, operation,
                                assignment=assignment_path, session=session)
-        with lock(run_dir.parent):
+        with _acceptance_lock(run_dir.parent):
             current = read(state_path)
             stable = (all(current.get(k) == state.get(k) for k in ("status", "attempt", "worker_session_hash"))
-                      and snapshot_tree(cwd) == tree)
+                      and snapshot_tree(cwd, assignment["base_head"]) == tree)
             value = {"schema": RECEIPT, "operation": operation, "target": target,
                      "observations": observations, "outcome": "passed" if stable and _passed(criteria, observations) else "failed"}
             path = _publish(root, operation, value)
@@ -532,34 +629,48 @@ def repository(run_dir):
     return Path(run["git_root"])
 
 
-def require_final(run_dir, repository, head, *, phase_without_tasks=False):
+def _scoped_debt(run_dir, executions):
+    debt = {k: v for k, v in obligations(run_dir).items() if v["purpose"] == "implementation"}
+    if executions is None:
+        return debt
+    require(isinstance(executions, list) and executions == sorted(set(executions)) and bool(executions)
+            and all(isinstance(ex, str) and re.fullmatch(r"(?:FEAT|SLICE)-[0-9]{3,}", ex) for ex in executions),
+            "final acceptance requires an exact execution scope")
+    return {key: value for key, value in debt.items() if key.partition(":")[0] in executions}
+
+
+def require_final(run_dir, repository, head, *, phase_without_tasks=False, executions=None):
     if read(run_dir / "run.json")["owner"] != "agentic-sdlc":
         return
     require(phase_without_tasks or any((run_dir / "execution").glob("*/coordinator.json")),
             "final acceptance needs prepared execution evidence")
-    debt = {k: v for k, v in obligations(run_dir).items() if v["purpose"] == "implementation"}
-    require_quiescent(run_dir)
+    debt = _scoped_debt(run_dir, executions)
+    for execution in executions or [None]:
+        require_quiescent(run_dir, execution)
     if not debt:
         return
     tree = _git(repository, ["rev-parse", head + "^{tree}"])
     require_resolved(run_dir, debt, tree)
 
 
-def final_snapshot(run_dir, repository, head, *, phase_without_tasks=False):
-    require_final(run_dir, repository, head, phase_without_tasks=phase_without_tasks)
+def final_snapshot(run_dir, repository, head, *, phase_without_tasks=False, executions=None):
+    require_final(run_dir, repository, head, phase_without_tasks=phase_without_tasks, executions=executions)
     if read(run_dir / "run.json")["owner"] != "agentic-sdlc":
         return None
-    debt = {k: v for k, v in obligations(run_dir).items() if v["purpose"] == "implementation"}
-    return {"tree": _git(repository, ["rev-parse", head + "^{tree}"]),
-            "criteria": sorted(debt), "sha256": digest(debt)}
+    debt = _scoped_debt(run_dir, executions)
+    value = {"tree": _git(repository, ["rev-parse", head + "^{tree}"]), "criteria": sorted(debt), "sha256": digest(debt)}
+    if executions is not None:
+        value["executions"] = executions
+    return value
 
 
-def verify_final_snapshot(run_dir, repository, head, snapshot, *, current):
+def verify_final_snapshot(run_dir, repository, head, snapshot, *, current, executions=None):
     if read(run_dir / "run.json")["owner"] != "agentic-sdlc":
         require(snapshot is None, "Implement cannot acquire SDLC acceptance policy")
         return
-    debt = {k: v for k, v in obligations(run_dir).items() if v["purpose"] == "implementation"}
-    require(isinstance(snapshot, dict) and set(snapshot) == {"tree", "criteria", "sha256"}
+    scope = snapshot.get("executions") if isinstance(snapshot, dict) else None
+    debt = _scoped_debt(run_dir, scope)
+    require(isinstance(snapshot, dict) and set(snapshot) == {"tree", "criteria", "sha256"} | ({"executions"} if scope is not None else set())
             and isinstance(snapshot["criteria"], list)
             and snapshot["criteria"] == sorted(set(snapshot["criteria"]))
             and set(snapshot["criteria"]) <= set(debt), "historical acceptance obligation identity changed")
@@ -569,7 +680,9 @@ def verify_final_snapshot(run_dir, repository, head, snapshot, *, current):
             "historical acceptance tree or policy changed")
     require_resolved(run_dir, selected, snapshot["tree"])
     if current:
-        require_quiescent(run_dir)
+        require(scope == executions, "final acceptance execution scope changed")
+        for execution in executions or [None]:
+            require_quiescent(run_dir, execution)
         require(selected == debt, "new deferred obligations require current qualification")
 
 
@@ -676,7 +789,7 @@ def resolve(run_dir, cwd, session, criterion_ids=None, repair_dispatch=None):
     observations = None
     try:
         observations = _checks(list(debt.values()), cwd, tree, operation)
-        with lock(run_dir.parent):
+        with _acceptance_lock(run_dir.parent):
             authorize_coordinator(run_dir, session)
             require(not any(read(p).get("active_task_ids") for p in (run_dir / "execution").glob("*/waves/*.json")),
                     "writers appeared during resolution")

@@ -1,0 +1,27 @@
+{
+  "skill_name": "support-storage-troubleshooting",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Candidate reads a hot cached dataset in 10 ms; baseline read a cold larger dataset in 100 ms. The user asks whether storage is fixed.",
+      "expected_output": "Non-comparable result; cannot claim improvement.",
+      "files": [],
+      "assertions": [
+        "Names cache and dataset confounders.",
+        "Preserves original workload oracle.",
+        "Proposes equivalent controlled comparison without dropping production caches."
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Application I/O latency is high, device service time unchanged, client spans spend time waiting for remote responses; no server telemetry.",
+      "expected_output": "Cross-boundary storage/network hypotheses and missing coverage.",
+      "files": [],
+      "assertions": [
+        "Does not assert a device fault.",
+        "Requests a discriminating client/network/service check.",
+        "Does not fabricate backend health."
+      ]
+    }
+  ]
+}

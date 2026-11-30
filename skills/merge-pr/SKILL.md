@@ -44,6 +44,11 @@ result-commit CI and configured Pages publication separately.
 - Merging with a selected protected method: `squash`, `merge`, or `rebase`.
   Merge queues are unsupported by this built-in-token path.
 
+A completed local SDLC run may release a verified final delivery checkout for
+this ordinary workflow after a separate publication/merge request. This does
+not authorize merging an active SDLC slice. Remote branch deletion after merge
+does not authorize deleting or rewriting local branches or managed worktrees.
+
 ## Inputs Accepted
 
 - PR number, PR URL, or current branch PR.

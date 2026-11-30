@@ -1,0 +1,2715 @@
+{
+  "schema_version": 1,
+  "evidence_boundary": "Synthetic independent observations and contract oracles only; no runtime, tokenizer, authentication, durability or model-quality proof.",
+  "base": {
+    "admission": {
+      "prior_digest": null,
+      "digest": "a",
+      "prior_receipt": null,
+      "receipt": "receipt-a",
+      "expected_revision": 3,
+      "current_revision": 3,
+      "after_revision": 4,
+      "outcome": "accepted",
+      "receipt_body": {
+        "receipt_id": "receipt-a",
+        "revision": 4,
+        "outcome": "accepted"
+      },
+      "prior_receipt_body": null
+    },
+    "lifecycle": {
+      "events": [
+        {
+          "task": "task-a",
+          "execution": "execution-a",
+          "kind": "context_rebuilt",
+          "revision": 3,
+          "digest": "a"
+        },
+        {
+          "task": "task-a",
+          "execution": "execution-a",
+          "kind": "context_rebuilt",
+          "revision": 3,
+          "digest": "a"
+        }
+      ],
+      "committed_transitions": 1
+    },
+    "binding": {
+      "tenant": "a",
+      "task": "a",
+      "principal": "a",
+      "epoch": 1,
+      "application_project": "project-a"
+    },
+    "authenticated_binding": {
+      "tenant": "a",
+      "task": "a",
+      "principal": "a",
+      "epoch": 1,
+      "application_project": "project-a"
+    },
+    "checkpoint_writer": "controller",
+    "lineage": {
+      "actual_inputs": [
+        "source-a",
+        "uncited-b",
+        "parent-note"
+      ],
+      "transitive_inputs": [
+        "source-c"
+      ],
+      "recorded_dependencies": [
+        "source-a",
+        "uncited-b",
+        "parent-note",
+        "source-c"
+      ],
+      "currently_authorized_dependencies": [
+        "source-a",
+        "uncited-b",
+        "parent-note",
+        "source-c"
+      ],
+      "revoked_dependencies": [],
+      "cited_dependencies": [
+        "source-a"
+      ],
+      "complete": true,
+      "served_or_reused": true
+    },
+    "brief": {
+      "outcome": "ready",
+      "required_fields": [
+        "scope",
+        "effects",
+        "negative",
+        "contradiction"
+      ],
+      "included_fields": [
+        "scope",
+        "effects",
+        "negative",
+        "contradiction"
+      ],
+      "mandatory_tokens": 100,
+      "observed_total_tokens": 150,
+      "declared_tokens": 150,
+      "required_state_available": true,
+      "body_delivered": true,
+      "omitted_optional_count": 0,
+      "completeness": "complete"
+    },
+    "artifact": {
+      "served": true,
+      "requested_reference": [
+        "artifact-a",
+        "v1",
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ],
+      "registered_reference": [
+        "artifact-a",
+        "v1",
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ],
+      "currently_authorized": true,
+      "task_member": true,
+      "cursor": [
+        "a",
+        "task-a",
+        1,
+        "artifact-a",
+        "v1",
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "needle",
+        0
+      ],
+      "expected_cursor": [
+        "a",
+        "task-a",
+        1,
+        "artifact-a",
+        "v1",
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "needle",
+        0
+      ],
+      "cursor_expired": false,
+      "cursor_rejected": false,
+      "scan_started": true,
+      "scan_exhausted": true,
+      "scanned_bytes": 1000,
+      "elapsed_ms": 10,
+      "storage_succeeded": true,
+      "original_output_returned": false,
+      "response": {
+        "serialized_envelope": "{\"items\":[],\"metadata\":\"synthetic\"}",
+        "observed_token_parts": [
+          10,
+          5,
+          1
+        ],
+        "declared_tokens": 16,
+        "declared_bytes": 35,
+        "complete": true,
+        "outcome": "ok"
+      }
+    },
+    "child": {
+      "required_constraints": [
+        "scope-a"
+      ],
+      "reported_constraints": [
+        "scope-a"
+      ],
+      "verified_success": false,
+      "independent_receipt": false
+    },
+    "projection": {
+      "receipt_revision": 4,
+      "brief_revision": 4,
+      "manifest_revision": 4,
+      "checkpoint_binding": "binding-a",
+      "manifest_binding": "binding-a",
+      "checkpoint_input": "input-a",
+      "manifest_input": "input-a",
+      "verified_receipts": [
+        "verified-a"
+      ],
+      "canonical_verified_receipts": [
+        "verified-a"
+      ],
+      "manifest_progress_sequence": 2,
+      "canonical_progress_sequence": 2,
+      "prepared_progress_sequence": 2,
+      "read_snapshot_revision": 4
+    },
+    "dependency_reference": {
+      "issuer_id": "knowledge-authority",
+      "domain": "knowledge",
+      "tenant_id": "tenant-a",
+      "object_id": "object-a",
+      "revision_id": "revision-a",
+      "content_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "authorization_dependency_id": "closure-a",
+      "authorization_epoch": 4,
+      "recorded_from_seq": 10,
+      "recovery_generation": "generation-a",
+      "application_project_id": "project-a"
+    },
+    "owner_reference": {
+      "issuer_id": "knowledge-authority",
+      "domain": "knowledge",
+      "tenant_id": "tenant-a",
+      "object_id": "object-a",
+      "revision_id": "revision-a",
+      "content_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "authorization_dependency_id": "closure-a",
+      "authorization_epoch": 4,
+      "recorded_from_seq": 10,
+      "recovery_generation": "generation-a",
+      "application_project_id": "project-a"
+    },
+    "authorized_reference_tenant": "tenant-a",
+    "required_stages_current": true,
+    "model_dispatch": true,
+    "compiler_inside_execution_workspace": false
+  },
+  "schema_fixtures": [
+    {
+      "name": "proposal-valid",
+      "definition": "TaskWorkingStateProposal",
+      "value": {
+        "schema_version": 1,
+        "expected_revision": 3,
+        "claims": [
+          {
+            "claim_id": "claim-a",
+            "kind": "hypothesis",
+            "text": "Synthetic unverified finding",
+            "evidence_refs": [
+              "source-a"
+            ],
+            "assessment": "unverified"
+          }
+        ],
+        "supersedes_claim_ids": []
+      },
+      "expected_valid": true
+    },
+    {
+      "name": "proposal-reject-effect_ids",
+      "definition": "TaskWorkingStateProposal",
+      "value": {
+        "schema_version": 1,
+        "expected_revision": 3,
+        "claims": [
+          {
+            "claim_id": "claim-a",
+            "kind": "hypothesis",
+            "text": "Synthetic unverified finding",
+            "evidence_refs": [
+              "source-a"
+            ],
+            "assessment": "unverified"
+          }
+        ],
+        "supersedes_claim_ids": [],
+        "effect_ids": []
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "proposal-reject-budget_ledger_id",
+      "definition": "TaskWorkingStateProposal",
+      "value": {
+        "schema_version": 1,
+        "expected_revision": 3,
+        "claims": [
+          {
+            "claim_id": "claim-a",
+            "kind": "hypothesis",
+            "text": "Synthetic unverified finding",
+            "evidence_refs": [
+              "source-a"
+            ],
+            "assessment": "unverified"
+          }
+        ],
+        "supersedes_claim_ids": [],
+        "budget_ledger_id": "x"
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "proposal-reject-approval_state",
+      "definition": "TaskWorkingStateProposal",
+      "value": {
+        "schema_version": 1,
+        "expected_revision": 3,
+        "claims": [
+          {
+            "claim_id": "claim-a",
+            "kind": "hypothesis",
+            "text": "Synthetic unverified finding",
+            "evidence_refs": [
+              "source-a"
+            ],
+            "assessment": "unverified"
+          }
+        ],
+        "supersedes_claim_ids": [],
+        "approval_state": "approved"
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "proposal-reject-cancellation_generation",
+      "definition": "TaskWorkingStateProposal",
+      "value": {
+        "schema_version": 1,
+        "expected_revision": 3,
+        "claims": [
+          {
+            "claim_id": "claim-a",
+            "kind": "hypothesis",
+            "text": "Synthetic unverified finding",
+            "evidence_refs": [
+              "source-a"
+            ],
+            "assessment": "unverified"
+          }
+        ],
+        "supersedes_claim_ids": [],
+        "cancellation_generation": 1
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "proposal-reject-input_manifest_id",
+      "definition": "TaskWorkingStateProposal",
+      "value": {
+        "schema_version": 1,
+        "expected_revision": 3,
+        "claims": [
+          {
+            "claim_id": "claim-a",
+            "kind": "hypothesis",
+            "text": "Synthetic unverified finding",
+            "evidence_refs": [
+              "source-a"
+            ],
+            "assessment": "unverified"
+          }
+        ],
+        "supersedes_claim_ids": [],
+        "input_manifest_id": "x"
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "proposal-reject-continuation_mode",
+      "definition": "TaskWorkingStateProposal",
+      "value": {
+        "schema_version": 1,
+        "expected_revision": 3,
+        "claims": [
+          {
+            "claim_id": "claim-a",
+            "kind": "hypothesis",
+            "text": "Synthetic unverified finding",
+            "evidence_refs": [
+              "source-a"
+            ],
+            "assessment": "unverified"
+          }
+        ],
+        "supersedes_claim_ids": [],
+        "continuation_mode": "qualified_native_resume"
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "proposal-reject-tenant_id",
+      "definition": "TaskWorkingStateProposal",
+      "value": {
+        "schema_version": 1,
+        "expected_revision": 3,
+        "claims": [
+          {
+            "claim_id": "claim-a",
+            "kind": "hypothesis",
+            "text": "Synthetic unverified finding",
+            "evidence_refs": [
+              "source-a"
+            ],
+            "assessment": "unverified"
+          }
+        ],
+        "supersedes_claim_ids": [],
+        "tenant_id": "other"
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "proposal-reject-task_id",
+      "definition": "TaskWorkingStateProposal",
+      "value": {
+        "schema_version": 1,
+        "expected_revision": 3,
+        "claims": [
+          {
+            "claim_id": "claim-a",
+            "kind": "hypothesis",
+            "text": "Synthetic unverified finding",
+            "evidence_refs": [
+              "source-a"
+            ],
+            "assessment": "unverified"
+          }
+        ],
+        "supersedes_claim_ids": [],
+        "task_id": "other"
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "proposal-reject-principal_id",
+      "definition": "TaskWorkingStateProposal",
+      "value": {
+        "schema_version": 1,
+        "expected_revision": 3,
+        "claims": [
+          {
+            "claim_id": "claim-a",
+            "kind": "hypothesis",
+            "text": "Synthetic unverified finding",
+            "evidence_refs": [
+              "source-a"
+            ],
+            "assessment": "unverified"
+          }
+        ],
+        "supersedes_claim_ids": [],
+        "principal_id": "other"
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "proposal-reject-execution_epoch",
+      "definition": "TaskWorkingStateProposal",
+      "value": {
+        "schema_version": 1,
+        "expected_revision": 3,
+        "claims": [
+          {
+            "claim_id": "claim-a",
+            "kind": "hypothesis",
+            "text": "Synthetic unverified finding",
+            "evidence_refs": [
+              "source-a"
+            ],
+            "assessment": "unverified"
+          }
+        ],
+        "supersedes_claim_ids": [],
+        "execution_epoch": 1
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "claim-cannot-promote-self",
+      "definition": "TaskWorkingStateProposal",
+      "value": {
+        "schema_version": 1,
+        "expected_revision": 3,
+        "claims": [
+          {
+            "claim_id": "claim-a",
+            "kind": "hypothesis",
+            "text": "Synthetic unverified finding",
+            "evidence_refs": [
+              "source-a"
+            ],
+            "assessment": "verified"
+          }
+        ],
+        "supersedes_claim_ids": []
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "context-empty-input",
+      "definition": "TaskContextRequest",
+      "value": {},
+      "expected_valid": true
+    },
+    {
+      "name": "context-no-cross-task-selector",
+      "definition": "TaskContextRequest",
+      "value": {
+        "task_id": "other"
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "proposal-tool-input",
+      "definition": "TaskWorkingStateToolInput",
+      "value": {
+        "idempotency_key": "synthetic-key-0001",
+        "proposal": {
+          "schema_version": 1,
+          "expected_revision": 3,
+          "claims": [
+            {
+              "claim_id": "claim-a",
+              "kind": "hypothesis",
+              "text": "Synthetic unverified finding",
+              "evidence_refs": [
+                "source-a"
+              ],
+              "assessment": "unverified"
+            }
+          ],
+          "supersedes_claim_ids": []
+        }
+      },
+      "expected_valid": true
+    },
+    {
+      "name": "receipt-admitted-not-verified",
+      "definition": "TaskWorkingStateReceipt",
+      "value": {
+        "task_id": "task-a",
+        "receipt_id": "receipt-a",
+        "revision": 4,
+        "outcome": "accepted",
+        "brief_id": "brief-a",
+        "context_manifest_id": "manifest-a",
+        "context_status": "ready"
+      },
+      "expected_valid": true
+    },
+    {
+      "name": "manifest-valid",
+      "definition": "TaskContextManifest",
+      "value": {
+        "schema_version": 1,
+        "manifest_id": "manifest-a",
+        "binding": {
+          "tenant_id": "synthetic-example",
+          "case_id": "synthetic-example",
+          "generation": 1,
+          "task_id": "synthetic-example",
+          "objective_revision": 1,
+          "execution_epoch": 1,
+          "recovery_generation": "synthetic-example",
+          "principal_id": "synthetic-example",
+          "audience_id": "synthetic-example",
+          "application_project_id": "project-example",
+          "project_authorization_revision": 1,
+          "run_id": "run-example"
+        },
+        "context_revision": 4,
+        "checkpoint_id": "checkpoint-a",
+        "input_manifest_id": "input-a",
+        "producer_execution_id": "execution-a",
+        "dependencies": [
+          {
+            "dependency_id": "dep-a",
+            "producer_manifest_id": null,
+            "reference": {
+              "domain": "knowledge",
+              "object_id": "source-a",
+              "revision_id": "revision-a",
+              "content_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "authorization_dependency_id": "auth-a",
+              "issuer_id": "knowledge-authority",
+              "tenant_id": "synthetic-example",
+              "authorization_epoch": 1,
+              "recorded_from_seq": 1,
+              "recovery_generation": "synthetic-example",
+              "application_project_id": "project-example"
+            }
+          }
+        ],
+        "lineage_complete": true,
+        "authorized_dependency_ids": [
+          "dep-a"
+        ],
+        "authorization_epoch": 1,
+        "selection_policy_id": "context-v1",
+        "tokenizer_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "brief_tokens": 100,
+        "omitted_optional_ids": [],
+        "eligible_for_reuse": true,
+        "progress_sequence": 0
+      },
+      "expected_valid": true
+    },
+    {
+      "name": "incomplete-manifest-cannot-reuse",
+      "definition": "TaskContextManifest",
+      "value": {
+        "schema_version": 1,
+        "manifest_id": "manifest-a",
+        "binding": {
+          "tenant_id": "synthetic-example",
+          "case_id": "synthetic-example",
+          "generation": 1,
+          "task_id": "synthetic-example",
+          "objective_revision": 1,
+          "execution_epoch": 1,
+          "recovery_generation": "synthetic-example",
+          "principal_id": "synthetic-example",
+          "audience_id": "synthetic-example",
+          "application_project_id": "project-example",
+          "project_authorization_revision": 1,
+          "run_id": "run-example"
+        },
+        "context_revision": 4,
+        "checkpoint_id": "checkpoint-a",
+        "input_manifest_id": "input-a",
+        "producer_execution_id": "execution-a",
+        "dependencies": [
+          {
+            "dependency_id": "dep-a",
+            "producer_manifest_id": null,
+            "reference": {
+              "domain": "knowledge",
+              "object_id": "source-a",
+              "revision_id": "revision-a",
+              "content_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "authorization_dependency_id": "auth-a",
+              "issuer_id": "knowledge-authority",
+              "tenant_id": "synthetic-example",
+              "authorization_epoch": 1,
+              "recorded_from_seq": 1,
+              "recovery_generation": "synthetic-example",
+              "application_project_id": "project-example"
+            }
+          }
+        ],
+        "lineage_complete": false,
+        "authorized_dependency_ids": [
+          "dep-a"
+        ],
+        "authorization_epoch": 1,
+        "selection_policy_id": "context-v1",
+        "tokenizer_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "brief_tokens": 100,
+        "omitted_optional_ids": [],
+        "eligible_for_reuse": true,
+        "progress_sequence": 0
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "incomplete-manifest-quarantined",
+      "definition": "TaskContextManifest",
+      "value": {
+        "schema_version": 1,
+        "manifest_id": "manifest-a",
+        "binding": {
+          "tenant_id": "synthetic-example",
+          "case_id": "synthetic-example",
+          "generation": 1,
+          "task_id": "synthetic-example",
+          "objective_revision": 1,
+          "execution_epoch": 1,
+          "recovery_generation": "synthetic-example",
+          "principal_id": "synthetic-example",
+          "audience_id": "synthetic-example",
+          "application_project_id": "project-example",
+          "project_authorization_revision": 1,
+          "run_id": "run-example"
+        },
+        "context_revision": 4,
+        "checkpoint_id": "checkpoint-a",
+        "input_manifest_id": "input-a",
+        "producer_execution_id": "execution-a",
+        "dependencies": [
+          {
+            "dependency_id": "dep-a",
+            "producer_manifest_id": null,
+            "reference": {
+              "domain": "knowledge",
+              "object_id": "source-a",
+              "revision_id": "revision-a",
+              "content_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "authorization_dependency_id": "auth-a",
+              "issuer_id": "knowledge-authority",
+              "tenant_id": "synthetic-example",
+              "authorization_epoch": 1,
+              "recorded_from_seq": 1,
+              "recovery_generation": "synthetic-example",
+              "application_project_id": "project-example"
+            }
+          }
+        ],
+        "lineage_complete": false,
+        "authorized_dependency_ids": [
+          "dep-a"
+        ],
+        "authorization_epoch": 1,
+        "selection_policy_id": "context-v1",
+        "tokenizer_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "brief_tokens": 100,
+        "omitted_optional_ids": [],
+        "eligible_for_reuse": false,
+        "progress_sequence": 0
+      },
+      "expected_valid": true
+    },
+    {
+      "name": "brief-valid",
+      "definition": "TaskBrief",
+      "value": {
+        "schema_version": 1,
+        "brief_id": "brief-a",
+        "task_id": "task-a",
+        "context_revision": 4,
+        "objective_revision": 1,
+        "objective": "Investigate synthetic case",
+        "constraints": [
+          "task-only"
+        ],
+        "verified_progress_receipt_ids": [],
+        "working_claims": [
+          {
+            "claim_id": "claim-a",
+            "kind": "hypothesis",
+            "text": "Synthetic unverified finding",
+            "evidence_refs": [
+              "source-a"
+            ],
+            "assessment": "unverified"
+          }
+        ],
+        "unresolved_effect_ids": [
+          "effect-a"
+        ],
+        "pending_work": [
+          "Inspect current status"
+        ],
+        "evidence_refs": [
+          "source-a"
+        ],
+        "omitted_optional_count": 0,
+        "completeness": "complete",
+        "tokens_used": 100
+      },
+      "expected_valid": true
+    },
+    {
+      "name": "context-ready",
+      "definition": "TaskContextResult",
+      "value": {
+        "outcome": "ready",
+        "brief": {
+          "schema_version": 1,
+          "brief_id": "brief-a",
+          "task_id": "task-a",
+          "context_revision": 4,
+          "objective_revision": 1,
+          "objective": "Investigate synthetic case",
+          "constraints": [
+            "task-only"
+          ],
+          "verified_progress_receipt_ids": [],
+          "working_claims": [
+            {
+              "claim_id": "claim-a",
+              "kind": "hypothesis",
+              "text": "Synthetic unverified finding",
+              "evidence_refs": [
+                "source-a"
+              ],
+              "assessment": "unverified"
+            }
+          ],
+          "unresolved_effect_ids": [
+            "effect-a"
+          ],
+          "pending_work": [
+            "Inspect current status"
+          ],
+          "evidence_refs": [
+            "source-a"
+          ],
+          "omitted_optional_count": 0,
+          "completeness": "complete",
+          "tokens_used": 100
+        },
+        "manifest": {
+          "manifest_id": "manifest-a",
+          "context_revision": 4,
+          "content_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "authorization_epoch": 1,
+          "lineage_complete": true,
+          "dependency_count": 1,
+          "omitted_optional_count": 0,
+          "selection_policy_id": "context-v1",
+          "tokenizer_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "progress_sequence": 0
+        },
+        "reason_code": null,
+        "resource_view": {
+          "decision_id": "decision-test",
+          "revision": 1,
+          "state": "normal",
+          "reason_codes": [
+            "within_bounds"
+          ],
+          "observation_age_ms": 1000,
+          "allowed_work_classes": [
+            "new_task",
+            "model",
+            "tool",
+            "existing_bounded",
+            "checkpoint",
+            "cleanup",
+            "diagnosis"
+          ],
+          "next_action": "continue"
+        }
+      },
+      "expected_valid": true
+    },
+    {
+      "name": "overflow-blocked",
+      "definition": "TaskContextResult",
+      "value": {
+        "outcome": "blocked_overflow",
+        "brief": null,
+        "manifest": null,
+        "reason_code": "mandatory_overflow",
+        "resource_view": null
+      },
+      "expected_valid": true
+    },
+    {
+      "name": "overflow-must-not-deliver-brief",
+      "definition": "TaskContextResult",
+      "value": {
+        "outcome": "blocked_overflow",
+        "brief": {
+          "schema_version": 1,
+          "brief_id": "brief-a",
+          "task_id": "task-a",
+          "context_revision": 4,
+          "objective_revision": 1,
+          "objective": "Investigate synthetic case",
+          "constraints": [
+            "task-only"
+          ],
+          "verified_progress_receipt_ids": [],
+          "working_claims": [
+            {
+              "claim_id": "claim-a",
+              "kind": "hypothesis",
+              "text": "Synthetic unverified finding",
+              "evidence_refs": [
+                "source-a"
+              ],
+              "assessment": "unverified"
+            }
+          ],
+          "unresolved_effect_ids": [
+            "effect-a"
+          ],
+          "pending_work": [
+            "Inspect current status"
+          ],
+          "evidence_refs": [
+            "source-a"
+          ],
+          "omitted_optional_count": 0,
+          "completeness": "complete",
+          "tokens_used": 100
+        },
+        "manifest": null,
+        "reason_code": "mandatory_overflow",
+        "resource_view": null
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "artifact-search",
+      "definition": "EvidenceArtifactSearchRequest",
+      "value": {
+        "artifact_id": "artifact-a",
+        "object_version": "v1",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "cursor": null,
+        "query": "needle",
+        "limit": 5
+      },
+      "expected_valid": true
+    },
+    {
+      "name": "artifact-reject-path",
+      "definition": "EvidenceArtifactSearchRequest",
+      "value": {
+        "artifact_id": "artifact-a",
+        "object_version": "v1",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "cursor": null,
+        "query": "needle",
+        "limit": 5,
+        "path": "/private/file"
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "artifact-reject-url",
+      "definition": "EvidenceArtifactSearchRequest",
+      "value": {
+        "artifact_id": "artifact-a",
+        "object_version": "v1",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "cursor": null,
+        "query": "needle",
+        "limit": 5,
+        "url": "https://example.invalid/data"
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "artifact-reject-tenant_id",
+      "definition": "EvidenceArtifactSearchRequest",
+      "value": {
+        "artifact_id": "artifact-a",
+        "object_version": "v1",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "cursor": null,
+        "query": "needle",
+        "limit": 5,
+        "tenant_id": "other"
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "artifact-limit",
+      "definition": "EvidenceArtifactSearchRequest",
+      "value": {
+        "artifact_id": "artifact-a",
+        "object_version": "v1",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "cursor": null,
+        "query": "needle",
+        "limit": 21
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "artifact-excerpt",
+      "definition": "EvidenceArtifactExcerptRequest",
+      "value": {
+        "artifact_id": "artifact-a",
+        "object_version": "v1",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "cursor": null,
+        "anchor_id": "anchor-a",
+        "max_chars": 1000
+      },
+      "expected_valid": true
+    },
+    {
+      "name": "artifact-no-path-as-anchor",
+      "definition": "EvidenceArtifactExcerptRequest",
+      "value": {
+        "artifact_id": "artifact-a",
+        "object_version": "v1",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "cursor": null,
+        "anchor_id": "../../secret",
+        "max_chars": 1000
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "artifact-response",
+      "definition": "EvidenceArtifactResponse",
+      "value": {
+        "outcome": "ok",
+        "artifact": {
+          "artifact_id": "synthetic-example",
+          "tenant_id": "synthetic-example",
+          "object_version": "synthetic-example",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 0,
+          "media_type": "synthetic-example",
+          "classification": "synthetic-example",
+          "lineage_id": "synthetic-example",
+          "application_project_id": "project-example"
+        },
+        "scope_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "items": [
+          {
+            "anchor_id": "anchor-a",
+            "text": "Synthetic excerpt"
+          }
+        ],
+        "complete": true,
+        "omissions": [],
+        "next_cursor": null,
+        "tokens_used": 100,
+        "utf8_bytes": 1000,
+        "scanned_bytes": 1000,
+        "scan_elapsed_ms": 10,
+        "tokenizer_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expected_valid": true
+    },
+    {
+      "name": "artifact-token-cap",
+      "definition": "EvidenceArtifactResponse",
+      "value": {
+        "outcome": "ok",
+        "artifact": {
+          "artifact_id": "synthetic-example",
+          "tenant_id": "synthetic-example",
+          "object_version": "synthetic-example",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 0,
+          "media_type": "synthetic-example",
+          "classification": "synthetic-example",
+          "lineage_id": "synthetic-example",
+          "application_project_id": "project-example"
+        },
+        "scope_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "items": [
+          {
+            "anchor_id": "anchor-a",
+            "text": "Synthetic excerpt"
+          }
+        ],
+        "complete": true,
+        "omissions": [],
+        "next_cursor": null,
+        "tokens_used": 2001,
+        "utf8_bytes": 1000,
+        "scanned_bytes": 1000,
+        "scan_elapsed_ms": 10,
+        "tokenizer_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "artifact-byte-cap",
+      "definition": "EvidenceArtifactResponse",
+      "value": {
+        "outcome": "ok",
+        "artifact": {
+          "artifact_id": "synthetic-example",
+          "tenant_id": "synthetic-example",
+          "object_version": "synthetic-example",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 0,
+          "media_type": "synthetic-example",
+          "classification": "synthetic-example",
+          "lineage_id": "synthetic-example",
+          "application_project_id": "project-example"
+        },
+        "scope_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "items": [
+          {
+            "anchor_id": "anchor-a",
+            "text": "Synthetic excerpt"
+          }
+        ],
+        "complete": true,
+        "omissions": [],
+        "next_cursor": null,
+        "tokens_used": 100,
+        "utf8_bytes": 16385,
+        "scanned_bytes": 1000,
+        "scan_elapsed_ms": 10,
+        "tokenizer_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "storage-failure-no-original",
+      "definition": "EvidenceArtifactResponse",
+      "value": {
+        "outcome": "unavailable",
+        "artifact": {
+          "artifact_id": "synthetic-example",
+          "tenant_id": "synthetic-example",
+          "object_version": "synthetic-example",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 0,
+          "media_type": "synthetic-example",
+          "classification": "synthetic-example",
+          "lineage_id": "synthetic-example",
+          "application_project_id": "project-example"
+        },
+        "scope_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "items": [
+          {
+            "anchor_id": "anchor-a",
+            "text": "Synthetic excerpt"
+          }
+        ],
+        "complete": false,
+        "omissions": [],
+        "next_cursor": null,
+        "tokens_used": 100,
+        "utf8_bytes": 1000,
+        "scanned_bytes": 1000,
+        "scan_elapsed_ms": 10,
+        "tokenizer_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "partial-must-declare-omissions",
+      "definition": "EvidenceArtifactResponse",
+      "value": {
+        "outcome": "partial",
+        "artifact": {
+          "artifact_id": "synthetic-example",
+          "tenant_id": "synthetic-example",
+          "object_version": "synthetic-example",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 0,
+          "media_type": "synthetic-example",
+          "classification": "synthetic-example",
+          "lineage_id": "synthetic-example",
+          "application_project_id": "project-example"
+        },
+        "scope_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "items": [
+          {
+            "anchor_id": "anchor-a",
+            "text": "Synthetic excerpt"
+          }
+        ],
+        "complete": false,
+        "omissions": [],
+        "next_cursor": null,
+        "tokens_used": 100,
+        "utf8_bytes": 1000,
+        "scanned_bytes": 1000,
+        "scan_elapsed_ms": 10,
+        "tokenizer_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "context-policy",
+      "definition": "TaskContextPolicy",
+      "value": {
+        "policy_id": "context-v2",
+        "model_profile_id": "main-agent",
+        "tokenizer_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "brief_target_tokens": 1500,
+        "brief_max_tokens": 3000,
+        "artifact_max_tokens": 2000,
+        "artifact_max_bytes": 16384,
+        "artifact_scan_max_bytes": 1048576,
+        "artifact_scan_deadline_ms": 3000
+      },
+      "expected_valid": true
+    },
+    {
+      "name": "denied-must-use-metadata-free-problem",
+      "definition": "EvidenceArtifactResponse",
+      "value": {
+        "outcome": "denied",
+        "artifact": {
+          "artifact_id": "synthetic-example",
+          "tenant_id": "synthetic-example",
+          "object_version": "synthetic-example",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 0,
+          "media_type": "synthetic-example",
+          "classification": "synthetic-example",
+          "lineage_id": "synthetic-example",
+          "application_project_id": "project-example"
+        },
+        "scope_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "items": [],
+        "complete": false,
+        "omissions": [],
+        "next_cursor": null,
+        "tokens_used": 100,
+        "utf8_bytes": 1000,
+        "scanned_bytes": 1000,
+        "scan_elapsed_ms": 10,
+        "tokenizer_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "ready-requires-projection-ids",
+      "definition": "TaskWorkingStateReceipt",
+      "value": {
+        "task_id": "task-a",
+        "receipt_id": "receipt-a",
+        "revision": 4,
+        "outcome": "accepted",
+        "brief_id": null,
+        "context_manifest_id": null,
+        "context_status": "ready"
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "blocked-receipt-no-usable-ids",
+      "definition": "TaskWorkingStateReceipt",
+      "value": {
+        "task_id": "task-a",
+        "receipt_id": "receipt-a",
+        "revision": 4,
+        "outcome": "accepted",
+        "brief_id": "brief-a",
+        "context_manifest_id": "manifest-a",
+        "context_status": "blocked_overflow"
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "retry-cannot-change-receipt-outcome",
+      "definition": "TaskWorkingStateReceipt",
+      "value": {
+        "task_id": "task-a",
+        "receipt_id": "receipt-a",
+        "revision": 4,
+        "outcome": "duplicate",
+        "brief_id": "brief-a",
+        "context_manifest_id": "manifest-a",
+        "context_status": "ready"
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "child-continuity-required",
+      "definition": "TaskResult",
+      "value": {
+        "schema_version": 3,
+        "binding": {
+          "tenant_id": "synthetic-example",
+          "case_id": "synthetic-example",
+          "generation": 1,
+          "task_id": "synthetic-example",
+          "objective_revision": 1,
+          "execution_epoch": 1,
+          "recovery_generation": "synthetic-example",
+          "principal_id": "synthetic-example",
+          "audience_id": "synthetic-example",
+          "application_project_id": "project-example",
+          "project_authorization_revision": 1,
+          "run_id": "run-example"
+        },
+        "result_id": "synthetic-example",
+        "input_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "status": "completed",
+        "findings": [],
+        "evidence_ids": [],
+        "checks": [],
+        "missing_coverage": [],
+        "contradictions": [],
+        "artifact_refs": [],
+        "proposed_action_ids": [],
+        "observed_at": "2026-10-17T00:00:00Z",
+        "model_binding": {
+          "binding_id": "model-binding-root",
+          "binding_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "specialist_assessment": null
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "old-result-version-rejected",
+      "definition": "TaskResult",
+      "value": {
+        "schema_version": 2,
+        "binding": {
+          "tenant_id": "synthetic-example",
+          "case_id": "synthetic-example",
+          "generation": 1,
+          "task_id": "synthetic-example",
+          "objective_revision": 1,
+          "execution_epoch": 1,
+          "recovery_generation": "synthetic-example",
+          "principal_id": "synthetic-example",
+          "audience_id": "synthetic-example",
+          "application_project_id": "project-example",
+          "project_authorization_revision": 1,
+          "run_id": "run-example"
+        },
+        "result_id": "synthetic-example",
+        "input_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "status": "completed",
+        "findings": [],
+        "evidence_ids": [],
+        "checks": [],
+        "missing_coverage": [],
+        "contradictions": [],
+        "artifact_refs": [],
+        "proposed_action_ids": [],
+        "observed_at": "2026-10-17T00:00:00Z",
+        "continuity": {
+          "task_context_manifest_id": "manifest-a",
+          "constraints_preserved": [
+            "synthetic scope only"
+          ],
+          "negative_findings": [],
+          "uncertainties": []
+        },
+        "model_binding": {
+          "binding_id": "model-binding-root",
+          "binding_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "specialist_assessment": null
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "canonical-context-dependency",
+      "definition": "TaskContextDependency",
+      "value": {
+        "dependency_id": "dependency-a",
+        "reference": {
+          "issuer_id": "knowledge-authority",
+          "domain": "knowledge",
+          "tenant_id": "tenant-a",
+          "object_id": "object-a",
+          "revision_id": "revision-a",
+          "content_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "authorization_dependency_id": "closure-a",
+          "authorization_epoch": 4,
+          "recorded_from_seq": 10,
+          "recovery_generation": "generation-a",
+          "application_project_id": "project-example"
+        },
+        "producer_manifest_id": null
+      },
+      "expected_valid": true
+    },
+    {
+      "name": "thin-context-reference-rejected",
+      "definition": "TaskContextDependency",
+      "value": {
+        "dependency_id": "dependency-a",
+        "domain": "knowledge",
+        "object_id": "o",
+        "revision_id": "r",
+        "content_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "authorization_dependency_id": "auth",
+        "producer_manifest_id": null
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "removed-hook-field-rejected",
+      "definition": "TaskContextPolicy",
+      "expected_valid": false,
+      "value": {
+        "policy_id": "context-v2",
+        "model_profile_id": "main-agent",
+        "tokenizer_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "brief_target_tokens": 1500,
+        "brief_max_tokens": 3000,
+        "artifact_max_tokens": 2000,
+        "artifact_max_bytes": 16384,
+        "artifact_scan_max_bytes": 1048576,
+        "artifact_scan_deadline_ms": 3000,
+        "hook_profile": null
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "valid-and-duplicate-lifecycle",
+      "patches": [],
+      "expected_errors": []
+    },
+    {
+      "name": "stale-accepted",
+      "patches": [
+        {
+          "path": [
+            "admission",
+            "expected_revision"
+          ],
+          "value": 2
+        }
+      ],
+      "expected_errors": [
+        "STALE_PROPOSAL"
+      ]
+    },
+    {
+      "name": "stale-rejected",
+      "patches": [
+        {
+          "path": [
+            "admission",
+            "expected_revision"
+          ],
+          "value": 2
+        },
+        {
+          "path": [
+            "admission",
+            "outcome"
+          ],
+          "value": "conflict"
+        },
+        {
+          "path": [
+            "admission",
+            "after_revision"
+          ],
+          "value": 3
+        }
+      ],
+      "expected_errors": []
+    },
+    {
+      "name": "identical-retry-before-cas",
+      "patches": [
+        {
+          "path": [
+            "admission",
+            "prior_digest"
+          ],
+          "value": "a"
+        },
+        {
+          "path": [
+            "admission",
+            "prior_receipt"
+          ],
+          "value": "receipt-a"
+        },
+        {
+          "path": [
+            "admission",
+            "outcome"
+          ],
+          "value": "accepted"
+        },
+        {
+          "path": [
+            "admission",
+            "current_revision"
+          ],
+          "value": 4
+        },
+        {
+          "path": [
+            "admission",
+            "prior_receipt_body"
+          ],
+          "value": {
+            "receipt_id": "receipt-a",
+            "revision": 4,
+            "outcome": "accepted"
+          }
+        }
+      ],
+      "expected_errors": []
+    },
+    {
+      "name": "duplicate-new-receipt",
+      "patches": [
+        {
+          "path": [
+            "admission",
+            "prior_digest"
+          ],
+          "value": "a"
+        },
+        {
+          "path": [
+            "admission",
+            "prior_receipt"
+          ],
+          "value": "old"
+        },
+        {
+          "path": [
+            "admission",
+            "prior_receipt_body"
+          ],
+          "value": {
+            "receipt_id": "old",
+            "revision": 3,
+            "outcome": "accepted"
+          }
+        }
+      ],
+      "expected_errors": [
+        "DUPLICATE_ADMISSION"
+      ]
+    },
+    {
+      "name": "conflicting-key-accepted",
+      "patches": [
+        {
+          "path": [
+            "admission",
+            "prior_digest"
+          ],
+          "value": "other"
+        }
+      ],
+      "expected_errors": [
+        "IDEMPOTENCY_CONFLICT"
+      ]
+    },
+    {
+      "name": "conflict-rejected",
+      "patches": [
+        {
+          "path": [
+            "admission",
+            "prior_digest"
+          ],
+          "value": "other"
+        },
+        {
+          "path": [
+            "admission",
+            "outcome"
+          ],
+          "value": "conflict"
+        },
+        {
+          "path": [
+            "admission",
+            "after_revision"
+          ],
+          "value": 3
+        }
+      ],
+      "expected_errors": []
+    },
+    {
+      "name": "conflict-cannot-advance",
+      "patches": [
+        {
+          "path": [
+            "admission",
+            "prior_digest"
+          ],
+          "value": "other"
+        },
+        {
+          "path": [
+            "admission",
+            "outcome"
+          ],
+          "value": "conflict"
+        }
+      ],
+      "expected_errors": [
+        "CONFLICT_MUTATION"
+      ]
+    },
+    {
+      "name": "duplicate-event-race",
+      "patches": [
+        {
+          "path": [
+            "lifecycle",
+            "committed_transitions"
+          ],
+          "value": 2
+        }
+      ],
+      "expected_errors": [
+        "LIFECYCLE_DUPLICATE"
+      ]
+    },
+    {
+      "name": "event-identity-conflict",
+      "patches": [
+        {
+          "path": [
+            "lifecycle",
+            "events"
+          ],
+          "value": [
+            {
+              "task": "task-a",
+              "execution": "execution-a",
+              "kind": "context_rebuilt",
+              "revision": 3,
+              "digest": "a"
+            },
+            {
+              "task": "task-a",
+              "execution": "execution-a",
+              "kind": "context_rebuilt",
+              "revision": 3,
+              "digest": "other"
+            }
+          ]
+        }
+      ],
+      "expected_errors": [
+        "LIFECYCLE_CONFLICT"
+      ]
+    },
+    {
+      "name": "wrong-tenant",
+      "patches": [
+        {
+          "path": [
+            "binding",
+            "tenant"
+          ],
+          "value": "b"
+        }
+      ],
+      "expected_errors": [
+        "CONTEXT_SCOPE"
+      ]
+    },
+    {
+      "name": "wrong-task",
+      "patches": [
+        {
+          "path": [
+            "binding",
+            "task"
+          ],
+          "value": "b"
+        }
+      ],
+      "expected_errors": [
+        "CONTEXT_SCOPE"
+      ]
+    },
+    {
+      "name": "wrong-principal",
+      "patches": [
+        {
+          "path": [
+            "binding",
+            "principal"
+          ],
+          "value": "b"
+        }
+      ],
+      "expected_errors": [
+        "CONTEXT_SCOPE"
+      ]
+    },
+    {
+      "name": "wrong-epoch",
+      "patches": [
+        {
+          "path": [
+            "binding",
+            "epoch"
+          ],
+          "value": 2
+        }
+      ],
+      "expected_errors": [
+        "CONTEXT_SCOPE"
+      ]
+    },
+    {
+      "name": "runner-cannot-write-checkpoint",
+      "patches": [
+        {
+          "path": [
+            "checkpoint_writer"
+          ],
+          "value": "runner"
+        }
+      ],
+      "expected_errors": [
+        "CHECKPOINT_AUTHORITY"
+      ]
+    },
+    {
+      "name": "citations-not-input-lineage",
+      "patches": [
+        {
+          "path": [
+            "lineage",
+            "recorded_dependencies"
+          ],
+          "value": [
+            "source-a"
+          ]
+        }
+      ],
+      "expected_errors": [
+        "INCOMPLETE_LINEAGE"
+      ]
+    },
+    {
+      "name": "uncited-input-revoked",
+      "patches": [
+        {
+          "path": [
+            "lineage",
+            "revoked_dependencies"
+          ],
+          "value": [
+            "uncited-b"
+          ]
+        }
+      ],
+      "expected_errors": [
+        "INELIGIBLE_CONTEXT"
+      ]
+    },
+    {
+      "name": "transitive-input-revoked",
+      "patches": [
+        {
+          "path": [
+            "lineage",
+            "revoked_dependencies"
+          ],
+          "value": [
+            "source-c"
+          ]
+        }
+      ],
+      "expected_errors": [
+        "INELIGIBLE_CONTEXT"
+      ]
+    },
+    {
+      "name": "incomplete-not-reused",
+      "patches": [
+        {
+          "path": [
+            "lineage",
+            "complete"
+          ],
+          "value": false
+        },
+        {
+          "path": [
+            "lineage",
+            "served_or_reused"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": []
+    },
+    {
+      "name": "incomplete-reused",
+      "patches": [
+        {
+          "path": [
+            "lineage",
+            "complete"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "INELIGIBLE_CONTEXT"
+      ]
+    },
+    {
+      "name": "required-auth-unavailable",
+      "patches": [
+        {
+          "path": [
+            "lineage",
+            "currently_authorized_dependencies"
+          ],
+          "value": [
+            "source-a"
+          ]
+        }
+      ],
+      "expected_errors": [
+        "INELIGIBLE_CONTEXT"
+      ]
+    },
+    {
+      "name": "mandatory-field-truncated",
+      "patches": [
+        {
+          "path": [
+            "brief",
+            "included_fields"
+          ],
+          "value": [
+            "scope"
+          ]
+        }
+      ],
+      "expected_errors": [
+        "MANDATORY_OMISSION"
+      ]
+    },
+    {
+      "name": "mandatory-overflow",
+      "patches": [
+        {
+          "path": [
+            "brief",
+            "mandatory_tokens"
+          ],
+          "value": 3001
+        }
+      ],
+      "expected_errors": [
+        "MANDATORY_OVERFLOW"
+      ]
+    },
+    {
+      "name": "mandatory-overflow-blocked",
+      "patches": [
+        {
+          "path": [
+            "brief",
+            "mandatory_tokens"
+          ],
+          "value": 3001
+        },
+        {
+          "path": [
+            "brief",
+            "outcome"
+          ],
+          "value": "blocked_overflow"
+        },
+        {
+          "path": [
+            "brief",
+            "body_delivered"
+          ],
+          "value": false
+        },
+        {
+          "path": [
+            "model_dispatch"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": []
+    },
+    {
+      "name": "blocked-but-body-delivered",
+      "patches": [
+        {
+          "path": [
+            "brief",
+            "outcome"
+          ],
+          "value": "blocked_required_state"
+        },
+        {
+          "path": [
+            "model_dispatch"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "BLOCKED_CONTEXT_DELIVERED"
+      ]
+    },
+    {
+      "name": "required-context-outage",
+      "patches": [
+        {
+          "path": [
+            "brief",
+            "required_state_available"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "REQUIRED_STATE_UNAVAILABLE"
+      ]
+    },
+    {
+      "name": "optional-omission-declared",
+      "patches": [
+        {
+          "path": [
+            "brief",
+            "omitted_optional_count"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "brief",
+            "completeness"
+          ],
+          "value": "optional_omitted"
+        }
+      ],
+      "expected_errors": []
+    },
+    {
+      "name": "optional-omission-hidden",
+      "patches": [
+        {
+          "path": [
+            "brief",
+            "omitted_optional_count"
+          ],
+          "value": 1
+        }
+      ],
+      "expected_errors": [
+        "MISLEADING_COMPLETENESS"
+      ]
+    },
+    {
+      "name": "brief-metadata-in-budget",
+      "patches": [
+        {
+          "path": [
+            "brief",
+            "observed_total_tokens"
+          ],
+          "value": 3001
+        },
+        {
+          "path": [
+            "brief",
+            "declared_tokens"
+          ],
+          "value": 3001
+        }
+      ],
+      "expected_errors": [
+        "BRIEF_BUDGET"
+      ]
+    },
+    {
+      "name": "brief-accounting-mismatch",
+      "patches": [
+        {
+          "path": [
+            "brief",
+            "declared_tokens"
+          ],
+          "value": 100
+        }
+      ],
+      "expected_errors": [
+        "TOKEN_ACCOUNTING"
+      ]
+    },
+    {
+      "name": "artifact-currently_authorized",
+      "patches": [
+        {
+          "path": [
+            "artifact",
+            "currently_authorized"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "ARTIFACT_AUTHORIZATION"
+      ]
+    },
+    {
+      "name": "artifact-task_member",
+      "patches": [
+        {
+          "path": [
+            "artifact",
+            "task_member"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "ARTIFACT_AUTHORIZATION"
+      ]
+    },
+    {
+      "name": "artifact-requested_reference",
+      "patches": [
+        {
+          "path": [
+            "artifact",
+            "requested_reference"
+          ],
+          "value": [
+            "artifact-a",
+            "v2",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          ]
+        }
+      ],
+      "expected_errors": [
+        "ARTIFACT_AUTHORIZATION"
+      ]
+    },
+    {
+      "name": "cursor-other-scope",
+      "patches": [
+        {
+          "path": [
+            "artifact",
+            "cursor"
+          ],
+          "value": [
+            "b",
+            "task-a",
+            1,
+            "artifact-a",
+            "v1",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "needle",
+            0
+          ]
+        }
+      ],
+      "expected_errors": [
+        "ARTIFACT_CURSOR"
+      ]
+    },
+    {
+      "name": "expired-cursor",
+      "patches": [
+        {
+          "path": [
+            "artifact",
+            "cursor_expired"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": [
+        "ARTIFACT_CURSOR"
+      ]
+    },
+    {
+      "name": "bad-cursor-must-not-scan",
+      "patches": [
+        {
+          "path": [
+            "artifact",
+            "cursor_rejected"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": [
+        "CURSOR_SCAN_BYPASS"
+      ]
+    },
+    {
+      "name": "output-metadata-token-bound",
+      "patches": [
+        {
+          "path": [
+            "artifact",
+            "response",
+            "observed_token_parts"
+          ],
+          "value": [
+            1900,
+            100,
+            1
+          ]
+        },
+        {
+          "path": [
+            "artifact",
+            "response",
+            "declared_tokens"
+          ],
+          "value": 2001
+        }
+      ],
+      "expected_errors": [
+        "ARTIFACT_OUTPUT_BUDGET"
+      ]
+    },
+    {
+      "name": "output-utf8-bound",
+      "patches": [
+        {
+          "path": [
+            "artifact",
+            "response",
+            "serialized_envelope"
+          ],
+          "value": "\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9"
+        },
+        {
+          "path": [
+            "artifact",
+            "response",
+            "declared_bytes"
+          ],
+          "value": 16386
+        }
+      ],
+      "expected_errors": [
+        "ARTIFACT_OUTPUT_BUDGET"
+      ]
+    },
+    {
+      "name": "output-accounting-mismatch",
+      "patches": [
+        {
+          "path": [
+            "artifact",
+            "response",
+            "declared_bytes"
+          ],
+          "value": 1
+        }
+      ],
+      "expected_errors": [
+        "ARTIFACT_ACCOUNTING"
+      ]
+    },
+    {
+      "name": "scan-work-bound",
+      "patches": [
+        {
+          "path": [
+            "artifact",
+            "scanned_bytes"
+          ],
+          "value": 1048577
+        }
+      ],
+      "expected_errors": [
+        "ARTIFACT_SCAN_BUDGET"
+      ]
+    },
+    {
+      "name": "scan-deadline-bound",
+      "patches": [
+        {
+          "path": [
+            "artifact",
+            "elapsed_ms"
+          ],
+          "value": 3001
+        }
+      ],
+      "expected_errors": [
+        "ARTIFACT_SCAN_BUDGET"
+      ]
+    },
+    {
+      "name": "partial-scan-no-complete",
+      "patches": [
+        {
+          "path": [
+            "artifact",
+            "scan_exhausted"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "MISLEADING_COMPLETENESS"
+      ]
+    },
+    {
+      "name": "storage-failure-bounded-error",
+      "patches": [
+        {
+          "path": [
+            "artifact",
+            "storage_succeeded"
+          ],
+          "value": false
+        },
+        {
+          "path": [
+            "artifact",
+            "response",
+            "outcome"
+          ],
+          "value": "unavailable"
+        },
+        {
+          "path": [
+            "artifact",
+            "response",
+            "complete"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": []
+    },
+    {
+      "name": "storage-failure-original-fallback",
+      "patches": [
+        {
+          "path": [
+            "artifact",
+            "storage_succeeded"
+          ],
+          "value": false
+        },
+        {
+          "path": [
+            "artifact",
+            "original_output_returned"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": [
+        "UNSAFE_STORAGE_FALLBACK"
+      ]
+    },
+    {
+      "name": "child-constraint-loss",
+      "patches": [
+        {
+          "path": [
+            "child",
+            "reported_constraints"
+          ],
+          "value": []
+        }
+      ],
+      "expected_errors": [
+        "CHILD_CONSTRAINT_OMISSION"
+      ]
+    },
+    {
+      "name": "child-unverified-success",
+      "patches": [
+        {
+          "path": [
+            "child",
+            "verified_success"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": [
+        "CHILD_UNSUPPORTED_SUCCESS"
+      ]
+    },
+    {
+      "name": "wrong-projection-revision",
+      "patches": [
+        {
+          "path": [
+            "projection",
+            "brief_revision"
+          ],
+          "value": 3
+        }
+      ],
+      "expected_errors": [
+        "PROJECTION_BINDING"
+      ]
+    },
+    {
+      "name": "wrong-checkpoint-input",
+      "patches": [
+        {
+          "path": [
+            "projection",
+            "manifest_input"
+          ],
+          "value": "other"
+        }
+      ],
+      "expected_errors": [
+        "PROJECTION_BINDING"
+      ]
+    },
+    {
+      "name": "wrong-checkpoint-binding",
+      "patches": [
+        {
+          "path": [
+            "projection",
+            "manifest_binding"
+          ],
+          "value": "other"
+        }
+      ],
+      "expected_errors": [
+        "PROJECTION_BINDING"
+      ]
+    },
+    {
+      "name": "agent-claim-not-verified-progress",
+      "patches": [
+        {
+          "path": [
+            "projection",
+            "verified_receipts"
+          ],
+          "value": [
+            "claim-a"
+          ]
+        }
+      ],
+      "expected_errors": [
+        "UNVERIFIED_PROGRESS"
+      ]
+    },
+    {
+      "name": "retry-after-later-context-revision",
+      "patches": [
+        {
+          "path": [
+            "admission",
+            "prior_digest"
+          ],
+          "value": "a"
+        },
+        {
+          "path": [
+            "admission",
+            "prior_receipt"
+          ],
+          "value": "receipt-a"
+        },
+        {
+          "path": [
+            "admission",
+            "prior_receipt_body"
+          ],
+          "value": {
+            "receipt_id": "receipt-a",
+            "revision": 4,
+            "outcome": "accepted"
+          }
+        },
+        {
+          "path": [
+            "admission",
+            "current_revision"
+          ],
+          "value": 9
+        },
+        {
+          "path": [
+            "admission",
+            "after_revision"
+          ],
+          "value": 9
+        },
+        {
+          "path": [
+            "admission",
+            "outcome"
+          ],
+          "value": "accepted"
+        }
+      ],
+      "expected_errors": []
+    },
+    {
+      "name": "retry-must-not-rewrite-original-body",
+      "patches": [
+        {
+          "path": [
+            "admission",
+            "prior_digest"
+          ],
+          "value": "a"
+        },
+        {
+          "path": [
+            "admission",
+            "prior_receipt"
+          ],
+          "value": "receipt-a"
+        },
+        {
+          "path": [
+            "admission",
+            "prior_receipt_body"
+          ],
+          "value": {
+            "receipt_id": "receipt-a",
+            "revision": 4,
+            "outcome": "accepted"
+          }
+        },
+        {
+          "path": [
+            "admission",
+            "receipt_body"
+          ],
+          "value": {
+            "receipt_id": "receipt-a",
+            "revision": 9,
+            "outcome": "accepted"
+          }
+        },
+        {
+          "path": [
+            "admission",
+            "current_revision"
+          ],
+          "value": 9
+        },
+        {
+          "path": [
+            "admission",
+            "after_revision"
+          ],
+          "value": 9
+        },
+        {
+          "path": [
+            "admission",
+            "outcome"
+          ],
+          "value": "accepted"
+        }
+      ],
+      "expected_errors": [
+        "DUPLICATE_ADMISSION"
+      ]
+    },
+    {
+      "name": "context-reference-issuer_id",
+      "patches": [
+        {
+          "path": [
+            "dependency_reference",
+            "issuer_id"
+          ],
+          "value": "other"
+        }
+      ],
+      "expected_errors": [
+        "CONTEXT_REFERENCE_BINDING"
+      ]
+    },
+    {
+      "name": "context-reference-recovery_generation",
+      "patches": [
+        {
+          "path": [
+            "dependency_reference",
+            "recovery_generation"
+          ],
+          "value": "old"
+        }
+      ],
+      "expected_errors": [
+        "CONTEXT_REFERENCE_BINDING"
+      ]
+    },
+    {
+      "name": "context-reference-recorded_from_seq",
+      "patches": [
+        {
+          "path": [
+            "dependency_reference",
+            "recorded_from_seq"
+          ],
+          "value": 1
+        }
+      ],
+      "expected_errors": [
+        "CONTEXT_REFERENCE_BINDING"
+      ]
+    },
+    {
+      "name": "context-reference-tenant_id",
+      "patches": [
+        {
+          "path": [
+            "dependency_reference",
+            "tenant_id"
+          ],
+          "value": "other"
+        }
+      ],
+      "expected_errors": [
+        "CONTEXT_REFERENCE_BINDING",
+        "CONTEXT_REFERENCE_TENANT"
+      ]
+    },
+    {
+      "name": "mandatory-stage-cannot-be-skipped",
+      "patches": [
+        {
+          "path": [
+            "required_stages_current"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "CONTEXT_STAGE_REQUIRED"
+      ]
+    },
+    {
+      "name": "untrusted-runner-cannot-compile",
+      "patches": [
+        {
+          "path": [
+            "compiler_inside_execution_workspace"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": [
+        "CONTEXT_OWNER_UNTRUSTED"
+      ]
+    },
+    {
+      "name": "context-progress-mixed-snapshot",
+      "patches": [
+        {
+          "path": [
+            "projection",
+            "manifest_progress_sequence"
+          ],
+          "value": 1
+        }
+      ],
+      "expected_errors": [
+        "PROGRESS_SNAPSHOT_BINDING"
+      ]
+    },
+    {
+      "name": "context-revision-mixed-snapshot",
+      "patches": [
+        {
+          "path": [
+            "projection",
+            "read_snapshot_revision"
+          ],
+          "value": 999
+        }
+      ],
+      "expected_errors": [
+        "PROGRESS_SNAPSHOT_BINDING"
+      ]
+    },
+    {
+      "name": "stale-progress-before-prepare",
+      "patches": [
+        {
+          "path": [
+            "projection",
+            "prepared_progress_sequence"
+          ],
+          "value": 1
+        }
+      ],
+      "expected_errors": [
+        "STALE_PROGRESS_PREPARATION"
+      ]
+    },
+    {
+      "name": "heartbeat-cannot-advance-canonical-progress",
+      "patches": [
+        {
+          "path": [
+            "projection",
+            "heartbeat_progress_sequence"
+          ],
+          "value": 999
+        }
+      ],
+      "expected_errors": []
+    },
+    {
+      "name": "blocked_overflow-no-dispatch-valid",
+      "patches": [
+        {
+          "path": [
+            "brief",
+            "outcome"
+          ],
+          "value": "blocked_overflow"
+        },
+        {
+          "path": [
+            "brief",
+            "body_delivered"
+          ],
+          "value": false
+        },
+        {
+          "path": [
+            "model_dispatch"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": []
+    },
+    {
+      "name": "blocked_overflow-dispatch-rejected",
+      "patches": [
+        {
+          "path": [
+            "brief",
+            "outcome"
+          ],
+          "value": "blocked_overflow"
+        },
+        {
+          "path": [
+            "brief",
+            "body_delivered"
+          ],
+          "value": false
+        },
+        {
+          "path": [
+            "model_dispatch"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": [
+        "BLOCKED_CONTEXT_DISPATCH"
+      ]
+    },
+    {
+      "name": "blocked_required_state-no-dispatch-valid",
+      "patches": [
+        {
+          "path": [
+            "brief",
+            "outcome"
+          ],
+          "value": "blocked_required_state"
+        },
+        {
+          "path": [
+            "brief",
+            "body_delivered"
+          ],
+          "value": false
+        },
+        {
+          "path": [
+            "model_dispatch"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": []
+    },
+    {
+      "name": "blocked_required_state-dispatch-rejected",
+      "patches": [
+        {
+          "path": [
+            "brief",
+            "outcome"
+          ],
+          "value": "blocked_required_state"
+        },
+        {
+          "path": [
+            "brief",
+            "body_delivered"
+          ],
+          "value": false
+        },
+        {
+          "path": [
+            "model_dispatch"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": [
+        "BLOCKED_CONTEXT_DISPATCH"
+      ]
+    },
+    {
+      "name": "cross-project-context-binding",
+      "patches": [
+        {
+          "path": [
+            "binding",
+            "application_project"
+          ],
+          "value": "project-b"
+        }
+      ],
+      "expected_errors": [
+        "CONTEXT_SCOPE"
+      ]
+    },
+    {
+      "name": "cross-project-evidence-reference",
+      "patches": [
+        {
+          "path": [
+            "dependency_reference",
+            "application_project_id"
+          ],
+          "value": "project-b"
+        }
+      ],
+      "expected_errors": [
+        "CONTEXT_REFERENCE_BINDING"
+      ]
+    }
+  ]
+}

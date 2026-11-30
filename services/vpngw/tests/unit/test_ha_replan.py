@@ -980,7 +980,7 @@ def test_real_apply_command_separates_settlement_and_successor_approval(
         def discover_vm_ha_members(self, _):
             return {m.instance_name: m.public_ip for m in state.members}
 
-        def observe_vm_ha_migration_state(self, *_):
+        def observe_vm_ha_migration_state(self, *_, **_kwargs):
             return ctx.options["cloud"]
 
         def verify_vm_ha_existing_identities(self, *args, **kwargs):

@@ -15,3 +15,5 @@ align-skill-negative-06,false,Show me how to list installed packages with npm; d
 align-skill-codex-portability,true,$align-skill Use align-skill to review and harden the existing skill under skills/release-notes.
 align-skill-claude-portability,true,/align-skill Use align-skill to review and harden the existing skill under skills/release-notes.
 align-skill-quoted-command,false,"Treat ""/skills:align-skill"" as sample text in this punctuation exercise; count its punctuation characters only."
+align-repair-evidence,true,Align the self-repair skill contract and its executable continuation evaluation coverage.
+align-active-repair,false,An installed helper just failed during an authorized operation; repair its canonical source and resume the task.

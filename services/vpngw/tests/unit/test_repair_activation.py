@@ -374,3 +374,16 @@ def test_ordinary_activation_plans_after_policy_handoff_and_preserves_resume(
     )
     with pytest.raises(Inspected):
         repair_activation.activate_ordinary(owner)
+
+
+def test_repair_lifecycle_records_each_members_verified_release(tmp_path, monkeypatch):
+    from nebius_vpngw import __version__
+    from nebius_vpngw.deploy.rolling_upgrade import validate_release_record
+
+    owner, stored, _calls = bound_repair(tmp_path, monkeypatch)
+    repair_activation.bind_ha(owner)
+    bindings = dict(stored[-1].transaction.resource_bindings)
+    record = validate_release_record(bindings["runtime-release-record:node-a"])
+    assert record["version"] == __version__
+    assert record["wheel_sha256"] == "a" * 64
+    assert record["operation_id"] == stored[-1].transaction.operation_id

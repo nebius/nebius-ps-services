@@ -1026,7 +1026,7 @@ def browser_revalidation(state, target, *, skills_root, agent, binding=None, req
                         or cursor["required"][cursor["cursor"]]["surface"] != "evaluation"
                         or cursor.get("integration_commit") != target.get("head")):
                     raise TargetError("Repeated browser evaluation requires the current counted evaluation gate.")
-                fingerprints = owner._current_fingerprints(run_dir)
+                fingerprints = owner._current_fingerprints(run_dir, feature)
                 binding = {"schema": "agentic-sdlc/browser-revalidation-v1", "run_id": run_dir.name,
                            "execution_id": feature, "integration_commit": target["head"],
                            "fingerprints": fingerprints,

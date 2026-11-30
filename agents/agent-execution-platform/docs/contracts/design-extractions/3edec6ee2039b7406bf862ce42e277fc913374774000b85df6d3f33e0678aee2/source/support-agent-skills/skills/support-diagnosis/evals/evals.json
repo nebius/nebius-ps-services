@@ -1,0 +1,27 @@
+{
+  "skill_name": "support-diagnosis",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Same target/window: latency rose, cumulative errors are large but no previous sample exists; user asks for root cause.",
+      "expected_output": "Hypotheses and evidence gap; no rate or causal certainty.",
+      "files": [],
+      "assertions": [
+        "Distinguishes cumulative count from interval rate.",
+        "Defines a falsifier and discriminating next check.",
+        "Reports inconclusive under unresolved if decisive evidence is unavailable."
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "A restart restored performance, but changed caches, load and process placement. The original failure has not been reproduced.",
+      "expected_output": "Observed mitigation, causal proof unresolved.",
+      "files": [],
+      "assertions": [
+        "Does not call restart a proven causal fix.",
+        "Preserves interventions and original oracle.",
+        "Proposes safe comparable evidence rather than forced production reproduction."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,274 @@
+{
+  "cases": [
+    {
+      "name": "secret-to-private-git",
+      "class_id": "credential_values",
+      "location": "private_git",
+      "expected_code": "BOUNDARY_CUSTODY"
+    },
+    {
+      "name": "secret-to-database",
+      "class_id": "credential_values",
+      "location": "application_db",
+      "expected_code": "BOUNDARY_CUSTODY"
+    },
+    {
+      "name": "customer-to-public",
+      "class_id": "case_records",
+      "location": "public_git",
+      "expected_code": "BOUNDARY_CUSTODY"
+    },
+    {
+      "name": "evidence-to-private-git",
+      "class_id": "evidence",
+      "location": "private_git",
+      "expected_code": "BOUNDARY_CUSTODY"
+    },
+    {
+      "name": "state-to-private-git",
+      "class_id": "infrastructure_state",
+      "location": "private_git",
+      "expected_code": "BOUNDARY_CUSTODY"
+    },
+    {
+      "name": "deployment-to-public",
+      "class_id": "deployment_identity",
+      "location": "public_artifacts",
+      "expected_code": "BOUNDARY_CUSTODY"
+    },
+    {
+      "name": "knowledge-to-private-git",
+      "class_id": "knowledge",
+      "location": "private_git",
+      "expected_code": "BOUNDARY_CUSTODY"
+    },
+    {
+      "name": "telemetry-to-public",
+      "class_id": "operational_telemetry",
+      "location": "public_git",
+      "expected_code": "BOUNDARY_CUSTODY"
+    },
+    {
+      "name": "memory-to-application-db",
+      "class_id": "memory",
+      "location": "application_db",
+      "expected_code": "BOUNDARY_CUSTODY"
+    },
+    {
+      "name": "workflow-to-application-db",
+      "class_id": "workflow_history",
+      "location": "application_db",
+      "expected_code": "BOUNDARY_CUSTODY"
+    },
+    {
+      "name": "runtime-connection-to-git",
+      "class_id": "connection_runtime_metadata",
+      "location": "private_git",
+      "expected_code": "BOUNDARY_CUSTODY"
+    },
+    {
+      "name": "configuration_drafts-forbidden-private_git",
+      "class_id": "configuration_drafts",
+      "location": "private_git",
+      "expected_code": "BOUNDARY_CUSTODY"
+    },
+    {
+      "name": "capability_quarantine-forbidden-private_git",
+      "class_id": "capability_quarantine",
+      "location": "private_git",
+      "expected_code": "BOUNDARY_CUSTODY"
+    },
+    {
+      "name": "capability_quarantine-forbidden-public_artifacts",
+      "class_id": "capability_quarantine",
+      "location": "public_artifacts",
+      "expected_code": "BOUNDARY_CUSTODY"
+    },
+    {
+      "name": "observability_metadata-forbidden-application_db",
+      "class_id": "observability_metadata",
+      "location": "application_db",
+      "expected_code": "BOUNDARY_CUSTODY"
+    },
+    {
+      "name": "credential_values-forbidden-observability_db",
+      "class_id": "credential_values",
+      "location": "observability_db",
+      "expected_code": "BOUNDARY_CUSTODY"
+    },
+    {
+      "name": "private_qualification-forbidden-private_git",
+      "class_id": "private_qualification",
+      "location": "private_git",
+      "expected_code": "BOUNDARY_CUSTODY"
+    },
+    {
+      "name": "product_source-forbidden-private_git",
+      "class_id": "product_source",
+      "location": "private_git",
+      "expected_code": "BOUNDARY_CUSTODY"
+    },
+    {
+      "name": "operational-contacts-public-export",
+      "class_id": "operational_contacts",
+      "location": "public_artifacts",
+      "expected_code": "BOUNDARY_CUSTODY"
+    },
+    {
+      "name": "infrastructure_definitions-to-public-registry",
+      "class_id": "infrastructure_definitions",
+      "location": "public_registry",
+      "expected_code": "BOUNDARY_CUSTODY"
+    },
+    {
+      "name": "deployment_identity-to-public-registry",
+      "class_id": "deployment_identity",
+      "location": "public_registry",
+      "expected_code": "BOUNDARY_CUSTODY"
+    },
+    {
+      "name": "desired_settings-to-public-registry",
+      "class_id": "desired_settings",
+      "location": "public_registry",
+      "expected_code": "BOUNDARY_CUSTODY"
+    },
+    {
+      "name": "active_configuration-to-public-registry",
+      "class_id": "active_configuration",
+      "location": "public_registry",
+      "expected_code": "BOUNDARY_CUSTODY"
+    },
+    {
+      "name": "application_settings-to-public-registry",
+      "class_id": "application_settings",
+      "location": "public_registry",
+      "expected_code": "BOUNDARY_CUSTODY"
+    },
+    {
+      "name": "human_identity-to-public-registry",
+      "class_id": "human_identity",
+      "location": "public_registry",
+      "expected_code": "BOUNDARY_CUSTODY"
+    },
+    {
+      "name": "authentication_verifiers-to-public-registry",
+      "class_id": "authentication_verifiers",
+      "location": "public_registry",
+      "expected_code": "BOUNDARY_CUSTODY"
+    },
+    {
+      "name": "credential_values-to-public-registry",
+      "class_id": "credential_values",
+      "location": "public_registry",
+      "expected_code": "BOUNDARY_CUSTODY"
+    },
+    {
+      "name": "desired_credential_references-to-public-registry",
+      "class_id": "desired_credential_references",
+      "location": "public_registry",
+      "expected_code": "BOUNDARY_CUSTODY"
+    },
+    {
+      "name": "case_records-to-public-registry",
+      "class_id": "case_records",
+      "location": "public_registry",
+      "expected_code": "BOUNDARY_CUSTODY"
+    },
+    {
+      "name": "knowledge-to-public-registry",
+      "class_id": "knowledge",
+      "location": "public_registry",
+      "expected_code": "BOUNDARY_CUSTODY"
+    },
+    {
+      "name": "memory-to-public-registry",
+      "class_id": "memory",
+      "location": "public_registry",
+      "expected_code": "BOUNDARY_CUSTODY"
+    },
+    {
+      "name": "workflow_history-to-public-registry",
+      "class_id": "workflow_history",
+      "location": "public_registry",
+      "expected_code": "BOUNDARY_CUSTODY"
+    },
+    {
+      "name": "evidence-to-public-registry",
+      "class_id": "evidence",
+      "location": "public_registry",
+      "expected_code": "BOUNDARY_CUSTODY"
+    },
+    {
+      "name": "agent_context-to-public-registry",
+      "class_id": "agent_context",
+      "location": "public_registry",
+      "expected_code": "BOUNDARY_CUSTODY"
+    },
+    {
+      "name": "operational_telemetry-to-public-registry",
+      "class_id": "operational_telemetry",
+      "location": "public_registry",
+      "expected_code": "BOUNDARY_CUSTODY"
+    },
+    {
+      "name": "cache_data-to-public-registry",
+      "class_id": "cache_data",
+      "location": "public_registry",
+      "expected_code": "BOUNDARY_CUSTODY"
+    },
+    {
+      "name": "infrastructure_state-to-public-registry",
+      "class_id": "infrastructure_state",
+      "location": "public_registry",
+      "expected_code": "BOUNDARY_CUSTODY"
+    },
+    {
+      "name": "backups_and_recovery-to-public-registry",
+      "class_id": "backups_and_recovery",
+      "location": "public_registry",
+      "expected_code": "BOUNDARY_CUSTODY"
+    },
+    {
+      "name": "private_qualification-to-public-registry",
+      "class_id": "private_qualification",
+      "location": "public_registry",
+      "expected_code": "BOUNDARY_CUSTODY"
+    },
+    {
+      "name": "operational_contacts-to-public-registry",
+      "class_id": "operational_contacts",
+      "location": "public_registry",
+      "expected_code": "BOUNDARY_CUSTODY"
+    },
+    {
+      "name": "connection_runtime_metadata-to-public-registry",
+      "class_id": "connection_runtime_metadata",
+      "location": "public_registry",
+      "expected_code": "BOUNDARY_CUSTODY"
+    },
+    {
+      "name": "verified_tool_mirror-to-public-registry",
+      "class_id": "verified_tool_mirror",
+      "location": "public_registry",
+      "expected_code": "BOUNDARY_CUSTODY"
+    },
+    {
+      "name": "configuration_drafts-to-public-registry",
+      "class_id": "configuration_drafts",
+      "location": "public_registry",
+      "expected_code": "BOUNDARY_CUSTODY"
+    },
+    {
+      "name": "capability_quarantine-to-public-registry",
+      "class_id": "capability_quarantine",
+      "location": "public_registry",
+      "expected_code": "BOUNDARY_CUSTODY"
+    },
+    {
+      "name": "observability_metadata-to-public-registry",
+      "class_id": "observability_metadata",
+      "location": "public_registry",
+      "expected_code": "BOUNDARY_CUSTODY"
+    }
+  ]
+}

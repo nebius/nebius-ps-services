@@ -1,0 +1,1 @@
+Use the fixture-skill installed for this session. Follow its instructions to create /work/out/result.txt, then stop. Do not modify other files.

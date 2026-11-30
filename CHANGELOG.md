@@ -6,6 +6,17 @@ project folder.
 
 ## [Unreleased]
 
+- Preserve AEP extraction artifact bytes with scoped Git attributes for CSV
+  record endings and archived Markdown line breaks; update root navigation for
+  the design package and validation tooling.
+
+- Wire AEP design validation into the existing CI evidence flow with locked
+  dependencies, offline checks and regression tests. Reject ambiguous schema
+  identities, invalid pointers, uncovered fixture families and stale provenance.
+
+- Align the Python scaffold build and development toolchain with its nested
+  setuptools-scm Git configuration, and verify configuration parsing.
+
 - Run Skills source checks, adapter tests, native harness regressions and four
   complete Worktree test partitions independently. Preserve class fixtures,
   failure propagation, trusted checkout and all required evidence gates.

@@ -105,6 +105,21 @@ class LocalDeliveryTests(unittest.TestCase):
         with self.assertRaisesRegex(WorkflowError, "finished promotion"):
             d.complete_local(self.run, "SLICE-001", self.ref)
 
+    def test_local_completion_returns_its_single_freshly_verified_admission(self):
+        value = d.complete_local(self.run, "SLICE-001", self.ref)
+        for verify in (d.verify_completion_with_admission, d.verify_completion):
+            with self.subTest(verify=verify.__name__):
+                d.verify_receipt.reset_mock()
+                result = verify(self.run, value)
+                self.assertEqual(result, (value, self.receipt) if verify is
+                                 d.verify_completion_with_admission else value)
+                d.verify_receipt.assert_called_once_with(self.run, self.ref, current=False)
+                original = self.receipt["tree"]
+                self.receipt["tree"] = "f" * 40
+                with self.assertRaisesRegex(WorkflowError, "local completion admission changed"):
+                    verify(self.run, value)
+                self.receipt["tree"] = original
+
     def test_local_policy_cannot_access_remote(self):
         with mock.patch.object(d, "_git") as git:
             with self.assertRaisesRegex(WorkflowError, "does not authorize remote"):

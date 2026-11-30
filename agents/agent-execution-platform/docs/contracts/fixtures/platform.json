@@ -1,0 +1,3451 @@
+{
+  "schema_version": 1,
+  "evidence_boundary": "Synthetic deterministic contract predicates only; no provider, SDK, cluster, authority server or application execution. Runtime acceptance remains not-run.",
+  "admission": {
+    "base": {
+      "tenant": "tenant-a",
+      "project": "project-a",
+      "environment": "dev",
+      "project_active": true,
+      "permissions": [
+        "project.runs.create",
+        "project.models.use",
+        "project.agents.read"
+      ],
+      "entry_point": "project_run",
+      "support_case": null,
+      "agent": {
+        "tenant": "tenant-a",
+        "project": "project-a",
+        "environment": "dev",
+        "state": "active",
+        "template": "managed-agent",
+        "extensions": [],
+        "budget_profile_id": "standard-test",
+        "agent_definition_id": "agent-root",
+        "revision": 1,
+        "allowed_roles": [
+          "root",
+          "reviewer",
+          "verifier"
+        ],
+        "model_selection": null
+      },
+      "configurations": {
+        "config-tf": {
+          "tenant": "tenant-a",
+          "project": "project-a",
+          "environment": "dev",
+          "state": "active",
+          "qualified": true,
+          "availability": "available",
+          "policy_allowed": true,
+          "purpose": "general",
+          "connection_id": "tf",
+          "grant_id": "grant-tf",
+          "profile": "tf-synthetic",
+          "supported_roles": [
+            "root",
+            "helper",
+            "reviewer",
+            "verifier"
+          ]
+        },
+        "config-openai": {
+          "tenant": "tenant-a",
+          "project": "project-a",
+          "environment": "dev",
+          "state": "active",
+          "qualified": true,
+          "availability": "available",
+          "policy_allowed": true,
+          "purpose": "general",
+          "connection_id": "openai",
+          "grant_id": null,
+          "profile": "openai-synthetic",
+          "supported_roles": [
+            "root",
+            "helper",
+            "reviewer",
+            "verifier"
+          ]
+        }
+      },
+      "connections": {
+        "tf": {
+          "tenant": "tenant-a",
+          "project": null,
+          "environment": "dev",
+          "owner_scope": "tenant",
+          "state": "active"
+        },
+        "openai": {
+          "tenant": "tenant-a",
+          "project": "project-a",
+          "environment": "dev",
+          "owner_scope": "project",
+          "state": "active"
+        }
+      },
+      "grants": {
+        "grant-tf": {
+          "tenant": "tenant-a",
+          "project": "project-a",
+          "environment": "dev",
+          "connection_id": "tf",
+          "state": "active",
+          "allowed_profiles": [
+            "tf-synthetic"
+          ]
+        }
+      },
+      "requested": 10,
+      "budgets": {
+        "project": {
+          "spent": 20,
+          "held": 5,
+          "limit": 100
+        },
+        "tenant": {
+          "spent": 20,
+          "held": 5,
+          "limit": 100
+        },
+        "provider": {
+          "spent": 20,
+          "held": 5,
+          "limit": 100
+        },
+        "run": {
+          "spent": 20,
+          "held": 5,
+          "limit": 100
+        }
+      },
+      "mandatory_extensions": [
+        "policy"
+      ],
+      "effective_extensions": [
+        "policy"
+      ],
+      "extensions": {
+        "policy": {
+          "state": "active",
+          "validated": true,
+          "executable": false,
+          "execution_owner": "C-21"
+        }
+      },
+      "run_budget_profile_id": "standard-test",
+      "model_bindings": [
+        {
+          "slot_id": "root",
+          "parent_slot_id": null,
+          "selection": null,
+          "role": "root",
+          "agent_definition_id": "agent-root",
+          "agent_revision": 1,
+          "purpose": "general"
+        },
+        {
+          "slot_id": "reviewer",
+          "parent_slot_id": "root",
+          "selection": null,
+          "role": "reviewer",
+          "agent_definition_id": "agent-root",
+          "agent_revision": 1,
+          "purpose": "review"
+        },
+        {
+          "slot_id": "verifier",
+          "parent_slot_id": "root",
+          "selection": null,
+          "role": "verifier",
+          "agent_definition_id": "agent-root",
+          "agent_revision": 1,
+          "purpose": "verification"
+        }
+      ],
+      "agents": {},
+      "mandatory_overrides_allowed": true,
+      "project_defaults": {
+        "general": "config-tf",
+        "review": null,
+        "verification": null,
+        "investigation": "config-tf"
+      },
+      "assigned_helpers": {},
+      "mandatory_agents": {
+        "reviewer": {
+          "agent_definition_id": "agent-root",
+          "agent_revision": 1
+        },
+        "verifier": {
+          "agent_definition_id": "agent-root",
+          "agent_revision": 1
+        }
+      }
+    },
+    "cases": [
+      {
+        "name": "general-run-without-case-or-support-bundle",
+        "mutations": [],
+        "expected_codes": [],
+        "bindings": {
+          "root": {
+            "source": "project",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": "parent",
+            "selection": "config-tf"
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-tf"
+          }
+        }
+      },
+      {
+        "name": "saved-agent-choice",
+        "mutations": [
+          {
+            "path": [
+              "agent",
+              "model_selection"
+            ],
+            "value": "config-openai"
+          }
+        ],
+        "expected_codes": [],
+        "bindings": {
+          "root": {
+            "source": "agent",
+            "selection": "config-openai"
+          },
+          "reviewer": {
+            "source": "agent",
+            "selection": "config-openai"
+          },
+          "verifier": {
+            "source": "agent",
+            "selection": "config-openai"
+          }
+        }
+      },
+      {
+        "name": "explicit-run-wins",
+        "mutations": [
+          {
+            "path": [
+              "agent",
+              "model_selection"
+            ],
+            "value": "config-openai"
+          },
+          {
+            "path": [
+              "model_bindings",
+              0,
+              "selection"
+            ],
+            "value": "config-tf"
+          }
+        ],
+        "expected_codes": [],
+        "bindings": {
+          "root": {
+            "source": "run",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": "agent",
+            "selection": "config-openai"
+          },
+          "verifier": {
+            "source": "agent",
+            "selection": "config-openai"
+          }
+        }
+      },
+      {
+        "name": "invalid-explicit-never-falls-back",
+        "mutations": [
+          {
+            "path": [
+              "model_bindings",
+              0,
+              "selection"
+            ],
+            "value": "unknown"
+          }
+        ],
+        "expected_codes": [
+          "AEP_SELECTION_MISSING"
+        ],
+        "bindings": {
+          "root": {
+            "source": "run",
+            "selection": "unknown"
+          },
+          "reviewer": {
+            "source": "parent",
+            "selection": "unknown"
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "unknown"
+          }
+        }
+      },
+      {
+        "name": "no-selection",
+        "mutations": [
+          {
+            "path": [
+              "project_defaults",
+              "general"
+            ],
+            "value": null
+          }
+        ],
+        "expected_codes": [
+          "AEP_SELECTION_MISSING"
+        ],
+        "bindings": {
+          "root": {
+            "source": null,
+            "selection": null
+          },
+          "reviewer": {
+            "source": null,
+            "selection": null
+          },
+          "verifier": {
+            "source": null,
+            "selection": null
+          }
+        }
+      },
+      {
+        "name": "unauthorized-override",
+        "mutations": [
+          {
+            "path": [
+              "permissions"
+            ],
+            "value": [
+              "project.runs.create",
+              "project.agents.read"
+            ]
+          }
+        ],
+        "expected_codes": [
+          "AEP_PERMISSION"
+        ],
+        "bindings": {
+          "root": {
+            "source": "project",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": "parent",
+            "selection": "config-tf"
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-tf"
+          }
+        }
+      },
+      {
+        "name": "foreign-agent",
+        "mutations": [
+          {
+            "path": [
+              "agent",
+              "project"
+            ],
+            "value": "project-b"
+          }
+        ],
+        "expected_codes": [
+          "AEP_AGENT_SCOPE"
+        ],
+        "bindings": {
+          "root": {
+            "source": "project",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": "parent",
+            "selection": "config-tf"
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-tf"
+          }
+        }
+      },
+      {
+        "name": "disabled-agent",
+        "mutations": [
+          {
+            "path": [
+              "agent",
+              "state"
+            ],
+            "value": "disabled"
+          }
+        ],
+        "expected_codes": [
+          "AEP_INACTIVE"
+        ],
+        "bindings": {
+          "root": {
+            "source": "project",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": "parent",
+            "selection": "config-tf"
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-tf"
+          }
+        }
+      },
+      {
+        "name": "suspended-project",
+        "mutations": [
+          {
+            "path": [
+              "project_active"
+            ],
+            "value": false
+          }
+        ],
+        "expected_codes": [
+          "AEP_INACTIVE"
+        ],
+        "bindings": {
+          "root": {
+            "source": "project",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": "parent",
+            "selection": "config-tf"
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-tf"
+          }
+        }
+      },
+      {
+        "name": "foreign-project-config",
+        "mutations": [
+          {
+            "path": [
+              "configurations",
+              "config-tf",
+              "project"
+            ],
+            "value": "project-b"
+          }
+        ],
+        "expected_codes": [
+          "AEP_MODEL_SCOPE"
+        ],
+        "bindings": {
+          "root": {
+            "source": "project",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": "parent",
+            "selection": "config-tf"
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-tf"
+          }
+        }
+      },
+      {
+        "name": "foreign-tenant-config",
+        "mutations": [
+          {
+            "path": [
+              "configurations",
+              "config-tf",
+              "tenant"
+            ],
+            "value": "tenant-b"
+          }
+        ],
+        "expected_codes": [
+          "AEP_MODEL_SCOPE"
+        ],
+        "bindings": {
+          "root": {
+            "source": "project",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": "parent",
+            "selection": "config-tf"
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-tf"
+          }
+        }
+      },
+      {
+        "name": "unavailable-model",
+        "mutations": [
+          {
+            "path": [
+              "configurations",
+              "config-tf",
+              "availability"
+            ],
+            "value": "removed"
+          }
+        ],
+        "expected_codes": [
+          "AEP_MODEL_UNAVAILABLE"
+        ],
+        "bindings": {
+          "root": {
+            "source": "project",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": "parent",
+            "selection": "config-tf"
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-tf"
+          }
+        }
+      },
+      {
+        "name": "stale-model-availability",
+        "mutations": [
+          {
+            "path": [
+              "configurations",
+              "config-tf",
+              "availability"
+            ],
+            "value": "unknown"
+          }
+        ],
+        "expected_codes": [
+          "AEP_MODEL_UNAVAILABLE"
+        ],
+        "bindings": {
+          "root": {
+            "source": "project",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": "parent",
+            "selection": "config-tf"
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-tf"
+          }
+        }
+      },
+      {
+        "name": "unqualified-model",
+        "mutations": [
+          {
+            "path": [
+              "configurations",
+              "config-tf",
+              "qualified"
+            ],
+            "value": false
+          }
+        ],
+        "expected_codes": [
+          "AEP_MODEL_UNQUALIFIED"
+        ],
+        "bindings": {
+          "root": {
+            "source": "project",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": "parent",
+            "selection": "config-tf"
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-tf"
+          }
+        }
+      },
+      {
+        "name": "embedding-not-interactive",
+        "mutations": [
+          {
+            "path": [
+              "configurations",
+              "config-tf",
+              "purpose"
+            ],
+            "value": "embedding"
+          }
+        ],
+        "expected_codes": [
+          "AEP_MODEL_POLICY"
+        ],
+        "bindings": {
+          "root": {
+            "source": "project",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": "parent",
+            "selection": "config-tf"
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-tf"
+          }
+        }
+      },
+      {
+        "name": "residency-denied",
+        "mutations": [
+          {
+            "path": [
+              "configurations",
+              "config-tf",
+              "policy_allowed"
+            ],
+            "value": false
+          }
+        ],
+        "expected_codes": [
+          "AEP_MODEL_POLICY"
+        ],
+        "bindings": {
+          "root": {
+            "source": "project",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": "parent",
+            "selection": "config-tf"
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-tf"
+          }
+        }
+      },
+      {
+        "name": "cross-environment-connection",
+        "mutations": [
+          {
+            "path": [
+              "connections",
+              "tf",
+              "environment"
+            ],
+            "value": "prod"
+          }
+        ],
+        "expected_codes": [
+          "AEP_CONNECTION_SCOPE"
+        ],
+        "bindings": {
+          "root": {
+            "source": "project",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": "parent",
+            "selection": "config-tf"
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-tf"
+          }
+        }
+      },
+      {
+        "name": "disabled-connection",
+        "mutations": [
+          {
+            "path": [
+              "connections",
+              "tf",
+              "state"
+            ],
+            "value": "disabled"
+          }
+        ],
+        "expected_codes": [
+          "AEP_CONNECTION_INACTIVE"
+        ],
+        "bindings": {
+          "root": {
+            "source": "project",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": "parent",
+            "selection": "config-tf"
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-tf"
+          }
+        }
+      },
+      {
+        "name": "grant-revoked",
+        "mutations": [
+          {
+            "path": [
+              "grants",
+              "grant-tf",
+              "state"
+            ],
+            "value": "revoked"
+          }
+        ],
+        "expected_codes": [
+          "AEP_GRANT_DENIED"
+        ],
+        "bindings": {
+          "root": {
+            "source": "project",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": "parent",
+            "selection": "config-tf"
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-tf"
+          }
+        }
+      },
+      {
+        "name": "grant-other-project",
+        "mutations": [
+          {
+            "path": [
+              "grants",
+              "grant-tf",
+              "project"
+            ],
+            "value": "project-b"
+          }
+        ],
+        "expected_codes": [
+          "AEP_GRANT_DENIED"
+        ],
+        "bindings": {
+          "root": {
+            "source": "project",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": "parent",
+            "selection": "config-tf"
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-tf"
+          }
+        }
+      },
+      {
+        "name": "grant-other-tenant",
+        "mutations": [
+          {
+            "path": [
+              "grants",
+              "grant-tf",
+              "tenant"
+            ],
+            "value": "tenant-b"
+          }
+        ],
+        "expected_codes": [
+          "AEP_GRANT_DENIED"
+        ],
+        "bindings": {
+          "root": {
+            "source": "project",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": "parent",
+            "selection": "config-tf"
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-tf"
+          }
+        }
+      },
+      {
+        "name": "grant-other-environment",
+        "mutations": [
+          {
+            "path": [
+              "grants",
+              "grant-tf",
+              "environment"
+            ],
+            "value": "prod"
+          }
+        ],
+        "expected_codes": [
+          "AEP_GRANT_DENIED"
+        ],
+        "bindings": {
+          "root": {
+            "source": "project",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": "parent",
+            "selection": "config-tf"
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-tf"
+          }
+        }
+      },
+      {
+        "name": "grant-other-connection",
+        "mutations": [
+          {
+            "path": [
+              "grants",
+              "grant-tf",
+              "connection_id"
+            ],
+            "value": "openai"
+          }
+        ],
+        "expected_codes": [
+          "AEP_GRANT_DENIED"
+        ],
+        "bindings": {
+          "root": {
+            "source": "project",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": "parent",
+            "selection": "config-tf"
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-tf"
+          }
+        }
+      },
+      {
+        "name": "grant-model-denied",
+        "mutations": [
+          {
+            "path": [
+              "grants",
+              "grant-tf",
+              "allowed_profiles"
+            ],
+            "value": []
+          }
+        ],
+        "expected_codes": [
+          "AEP_GRANT_DENIED"
+        ],
+        "bindings": {
+          "root": {
+            "source": "project",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": "parent",
+            "selection": "config-tf"
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-tf"
+          }
+        }
+      },
+      {
+        "name": "mandatory-omitted",
+        "mutations": [
+          {
+            "path": [
+              "effective_extensions"
+            ],
+            "value": []
+          }
+        ],
+        "expected_codes": [
+          "AEP_MANDATORY_EXTENSION"
+        ],
+        "bindings": {
+          "root": {
+            "source": "project",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": "parent",
+            "selection": "config-tf"
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-tf"
+          }
+        }
+      },
+      {
+        "name": "extension-revoked",
+        "mutations": [
+          {
+            "path": [
+              "extensions",
+              "policy",
+              "state"
+            ],
+            "value": "revoked"
+          }
+        ],
+        "expected_codes": [
+          "AEP_EXTENSION_BLOCKED"
+        ],
+        "bindings": {
+          "root": {
+            "source": "project",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": "parent",
+            "selection": "config-tf"
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-tf"
+          }
+        }
+      },
+      {
+        "name": "malicious-package-rejected",
+        "mutations": [
+          {
+            "path": [
+              "extensions",
+              "policy",
+              "validated"
+            ],
+            "value": false
+          }
+        ],
+        "expected_codes": [
+          "AEP_EXTENSION_BLOCKED"
+        ],
+        "bindings": {
+          "root": {
+            "source": "project",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": "parent",
+            "selection": "config-tf"
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-tf"
+          }
+        }
+      },
+      {
+        "name": "project-aggregate-budget",
+        "mutations": [
+          {
+            "path": [
+              "budgets",
+              "project",
+              "held"
+            ],
+            "value": 80
+          }
+        ],
+        "expected_codes": [
+          "AEP_BUDGET"
+        ],
+        "bindings": {
+          "root": {
+            "source": "project",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": "parent",
+            "selection": "config-tf"
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-tf"
+          }
+        }
+      },
+      {
+        "name": "tenant-aggregate-budget",
+        "mutations": [
+          {
+            "path": [
+              "budgets",
+              "tenant",
+              "held"
+            ],
+            "value": 80
+          }
+        ],
+        "expected_codes": [
+          "AEP_BUDGET"
+        ],
+        "bindings": {
+          "root": {
+            "source": "project",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": "parent",
+            "selection": "config-tf"
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-tf"
+          }
+        }
+      },
+      {
+        "name": "provider-aggregate-budget",
+        "mutations": [
+          {
+            "path": [
+              "budgets",
+              "provider",
+              "held"
+            ],
+            "value": 80
+          }
+        ],
+        "expected_codes": [
+          "AEP_BUDGET"
+        ],
+        "bindings": {
+          "root": {
+            "source": "project",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": "parent",
+            "selection": "config-tf"
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-tf"
+          }
+        }
+      },
+      {
+        "name": "run-aggregate-budget",
+        "mutations": [
+          {
+            "path": [
+              "budgets",
+              "run",
+              "held"
+            ],
+            "value": 80
+          }
+        ],
+        "expected_codes": [
+          "AEP_BUDGET"
+        ],
+        "bindings": {
+          "root": {
+            "source": "project",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": "parent",
+            "selection": "config-tf"
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-tf"
+          }
+        }
+      },
+      {
+        "name": "executable-kept-out-of-trusted-runtime",
+        "mutations": [
+          {
+            "path": [
+              "extensions",
+              "policy",
+              "executable"
+            ],
+            "value": true
+          }
+        ],
+        "expected_codes": [
+          "AEP_EXECUTABLE_ISOLATION"
+        ],
+        "bindings": {
+          "root": {
+            "source": "project",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": "parent",
+            "selection": "config-tf"
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-tf"
+          }
+        }
+      },
+      {
+        "name": "support-linked-to-platform-run",
+        "mutations": [
+          {
+            "path": [
+              "entry_point"
+            ],
+            "value": "support_agent"
+          },
+          {
+            "path": [
+              "support_case"
+            ],
+            "value": {
+              "tenant": "tenant-a",
+              "project": "project-a",
+              "case_id": "case-synthetic",
+              "current_generation": true
+            }
+          },
+          {
+            "path": [
+              "agent",
+              "template"
+            ],
+            "value": "support-agent"
+          },
+          {
+            "path": [
+              "permissions"
+            ],
+            "value": [
+              "project.runs.create",
+              "project.models.use",
+              "project.agents.read",
+              "case.contribute",
+              "chat.use",
+              "task.start"
+            ]
+          },
+          {
+            "path": [
+              "model_bindings",
+              0,
+              "purpose"
+            ],
+            "value": "investigation"
+          }
+        ],
+        "expected_codes": [],
+        "bindings": {
+          "root": {
+            "source": "project",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": "parent",
+            "selection": "config-tf"
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-tf"
+          }
+        }
+      },
+      {
+        "name": "support-cannot-attach-foreign-case",
+        "mutations": [
+          {
+            "path": [
+              "entry_point"
+            ],
+            "value": "support_agent"
+          },
+          {
+            "path": [
+              "support_case"
+            ],
+            "value": {
+              "tenant": "tenant-a",
+              "project": "project-a",
+              "case_id": "case-synthetic",
+              "current_generation": true
+            }
+          },
+          {
+            "path": [
+              "agent",
+              "template"
+            ],
+            "value": "support-agent"
+          },
+          {
+            "path": [
+              "permissions"
+            ],
+            "value": [
+              "project.runs.create",
+              "project.models.use",
+              "project.agents.read",
+              "case.contribute",
+              "chat.use",
+              "task.start"
+            ]
+          },
+          {
+            "path": [
+              "support_case",
+              "project"
+            ],
+            "value": "project-b"
+          },
+          {
+            "path": [
+              "model_bindings",
+              0,
+              "purpose"
+            ],
+            "value": "investigation"
+          }
+        ],
+        "expected_codes": [
+          "AEP_SUPPORT_LINK"
+        ],
+        "bindings": {
+          "root": {
+            "source": "project",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": "parent",
+            "selection": "config-tf"
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-tf"
+          }
+        }
+      },
+      {
+        "name": "support-requires-current-case",
+        "mutations": [
+          {
+            "path": [
+              "entry_point"
+            ],
+            "value": "support_agent"
+          }
+        ],
+        "expected_codes": [
+          "AEP_SUPPORT_LINK"
+        ],
+        "bindings": {
+          "root": {
+            "source": "project",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": "parent",
+            "selection": "config-tf"
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-tf"
+          }
+        }
+      },
+      {
+        "name": "general-run-cannot-smuggle-case",
+        "mutations": [
+          {
+            "path": [
+              "support_case"
+            ],
+            "value": {
+              "tenant": "tenant-a",
+              "project": "project-a",
+              "case_id": "case-synthetic",
+              "current_generation": true
+            }
+          }
+        ],
+        "expected_codes": [
+          "AEP_SUPPORT_LINK"
+        ],
+        "bindings": {
+          "root": {
+            "source": "project",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": "parent",
+            "selection": "config-tf"
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-tf"
+          }
+        }
+      },
+      {
+        "name": "missing-provider-budget",
+        "mutations": [
+          {
+            "path": [
+              "budgets"
+            ],
+            "value": {
+              "project": {
+                "spent": 20,
+                "held": 5,
+                "limit": 100
+              },
+              "tenant": {
+                "spent": 20,
+                "held": 5,
+                "limit": 100
+              },
+              "run": {
+                "spent": 20,
+                "held": 5,
+                "limit": 100
+              }
+            }
+          }
+        ],
+        "expected_codes": [
+          "AEP_BUDGET"
+        ],
+        "bindings": {
+          "root": {
+            "source": "project",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": "parent",
+            "selection": "config-tf"
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-tf"
+          }
+        }
+      },
+      {
+        "name": "missing-connection",
+        "mutations": [
+          {
+            "path": [
+              "configurations",
+              "config-tf",
+              "connection_id"
+            ],
+            "value": "missing"
+          }
+        ],
+        "expected_codes": [
+          "AEP_CONNECTION_MISSING"
+        ],
+        "bindings": {
+          "root": {
+            "source": "project",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": "parent",
+            "selection": "config-tf"
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-tf"
+          }
+        }
+      },
+      {
+        "name": "project-connection-not-shareable",
+        "mutations": [
+          {
+            "path": [
+              "model_bindings",
+              0,
+              "selection"
+            ],
+            "value": "config-openai"
+          },
+          {
+            "path": [
+              "connections",
+              "openai",
+              "project"
+            ],
+            "value": "project-b"
+          }
+        ],
+        "expected_codes": [
+          "AEP_CONNECTION_SCOPE"
+        ],
+        "bindings": {
+          "root": {
+            "source": "run",
+            "selection": "config-openai"
+          },
+          "reviewer": {
+            "source": "parent",
+            "selection": "config-openai"
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-openai"
+          }
+        }
+      },
+      {
+        "name": "explicit-unavailable-not-default",
+        "mutations": [
+          {
+            "path": [
+              "model_bindings",
+              0,
+              "selection"
+            ],
+            "value": "config-openai"
+          },
+          {
+            "path": [
+              "configurations",
+              "config-openai",
+              "availability"
+            ],
+            "value": "removed"
+          }
+        ],
+        "expected_codes": [
+          "AEP_MODEL_UNAVAILABLE"
+        ],
+        "bindings": {
+          "root": {
+            "source": "run",
+            "selection": "config-openai"
+          },
+          "reviewer": {
+            "source": "parent",
+            "selection": "config-openai"
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-openai"
+          }
+        }
+      },
+      {
+        "name": "selected-extension-omitted",
+        "mutations": [
+          {
+            "path": [
+              "agent",
+              "extensions"
+            ],
+            "value": [
+              "policy"
+            ]
+          },
+          {
+            "path": [
+              "mandatory_extensions"
+            ],
+            "value": []
+          },
+          {
+            "path": [
+              "effective_extensions"
+            ],
+            "value": []
+          }
+        ],
+        "expected_codes": [
+          "AEP_EXTENSION_BINDING"
+        ],
+        "bindings": {
+          "root": {
+            "source": "project",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": "parent",
+            "selection": "config-tf"
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-tf"
+          }
+        }
+      },
+      {
+        "name": "Run-budget-cannot-override-agent",
+        "mutations": [
+          {
+            "path": [
+              "run_budget_profile_id"
+            ],
+            "value": "larger-profile"
+          }
+        ],
+        "expected_codes": [
+          "AEP_BUDGET_MISMATCH"
+        ],
+        "bindings": {
+          "root": {
+            "source": "project",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": "parent",
+            "selection": "config-tf"
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-tf"
+          }
+        }
+      },
+      {
+        "name": "independent-review-model",
+        "mutations": [
+          {
+            "path": [
+              "model_bindings",
+              1,
+              "selection"
+            ],
+            "value": "config-openai"
+          }
+        ],
+        "expected_codes": [],
+        "bindings": {
+          "root": {
+            "source": "project",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": "run",
+            "selection": "config-openai"
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-tf"
+          }
+        }
+      },
+      {
+        "name": "duplicate-role-binding",
+        "mutations": [
+          {
+            "path": [
+              "model_bindings",
+              1,
+              "slot_id"
+            ],
+            "value": "root"
+          }
+        ],
+        "expected_codes": [
+          "AEP_BINDING_SET"
+        ],
+        "bindings": {}
+      },
+      {
+        "name": "root-cannot-have-parent",
+        "mutations": [
+          {
+            "path": [
+              "model_bindings",
+              0,
+              "parent_slot_id"
+            ],
+            "value": "reviewer"
+          }
+        ],
+        "expected_codes": [
+          "AEP_BINDING_GRAPH"
+        ],
+        "bindings": {}
+      },
+      {
+        "name": "child-cannot-be-root",
+        "mutations": [
+          {
+            "path": [
+              "model_bindings",
+              1,
+              "parent_slot_id"
+            ],
+            "value": null
+          }
+        ],
+        "expected_codes": [
+          "AEP_BINDING_GRAPH"
+        ],
+        "bindings": {}
+      },
+      {
+        "name": "role-agent-revision-mismatch",
+        "mutations": [
+          {
+            "path": [
+              "model_bindings",
+              1,
+              "agent_revision"
+            ],
+            "value": 2
+          }
+        ],
+        "expected_codes": [
+          "AEP_BINDING_AGENT",
+          "AEP_BINDING_AUTHORITY"
+        ],
+        "bindings": {
+          "root": {
+            "source": "project",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": null,
+            "selection": null
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-tf"
+          }
+        }
+      },
+      {
+        "name": "mandatory-model-override-requires-policy",
+        "mutations": [
+          {
+            "path": [
+              "mandatory_overrides_allowed"
+            ],
+            "value": false
+          },
+          {
+            "path": [
+              "model_bindings",
+              1,
+              "selection"
+            ],
+            "value": "config-openai"
+          }
+        ],
+        "expected_codes": [
+          "AEP_DUTY_MODEL_AUTHORITY"
+        ],
+        "bindings": {
+          "root": {
+            "source": "project",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": "run",
+            "selection": "config-openai"
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-tf"
+          }
+        }
+      },
+      {
+        "name": "purpose-default-precedes-parent",
+        "mutations": [
+          {
+            "path": [
+              "project_defaults",
+              "review"
+            ],
+            "value": "config-openai"
+          }
+        ],
+        "expected_codes": [],
+        "bindings": {
+          "root": {
+            "source": "project",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": "project",
+            "selection": "config-openai"
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-tf"
+          }
+        }
+      },
+      {
+        "name": "invalid-purpose-default-no-parent-fallback",
+        "mutations": [
+          {
+            "path": [
+              "project_defaults",
+              "review"
+            ],
+            "value": "unknown"
+          }
+        ],
+        "expected_codes": [
+          "AEP_SELECTION_MISSING"
+        ],
+        "bindings": {
+          "root": {
+            "source": "project",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": "project",
+            "selection": "unknown"
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-tf"
+          }
+        }
+      },
+      {
+        "name": "root-cannot-substitute-agent",
+        "mutations": [
+          {
+            "path": [
+              "agents"
+            ],
+            "value": {
+              "other-agent": {
+                "tenant": "tenant-a",
+                "project": "project-a",
+                "environment": "dev",
+                "state": "active",
+                "template": "managed-agent",
+                "extensions": [],
+                "budget_profile_id": "standard-test",
+                "agent_definition_id": "other-agent",
+                "revision": 1,
+                "allowed_roles": [
+                  "root",
+                  "reviewer",
+                  "verifier"
+                ],
+                "model_selection": null
+              }
+            }
+          },
+          {
+            "path": [
+              "model_bindings",
+              0,
+              "agent_definition_id"
+            ],
+            "value": "other-agent"
+          }
+        ],
+        "expected_codes": [
+          "AEP_BINDING_AUTHORITY"
+        ],
+        "bindings": {
+          "root": {
+            "source": "project",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": "parent",
+            "selection": "config-tf"
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-tf"
+          }
+        }
+      },
+      {
+        "name": "helper-slot-cannot-substitute-agent",
+        "mutations": [
+          {
+            "path": [
+              "agents"
+            ],
+            "value": {
+              "other-agent": {
+                "tenant": "tenant-a",
+                "project": "project-a",
+                "environment": "dev",
+                "state": "active",
+                "template": "managed-agent",
+                "extensions": [],
+                "budget_profile_id": "standard-test",
+                "agent_definition_id": "other-agent",
+                "revision": 1,
+                "allowed_roles": [
+                  "helper"
+                ],
+                "model_selection": null
+              }
+            }
+          },
+          {
+            "path": [
+              "assigned_helpers"
+            ],
+            "value": {
+              "helper-a": {
+                "agent_definition_id": "authorized-helper",
+                "agent_revision": 1
+              }
+            }
+          },
+          {
+            "path": [
+              "model_bindings"
+            ],
+            "value": [
+              {
+                "slot_id": "root",
+                "parent_slot_id": null,
+                "selection": null,
+                "role": "root",
+                "agent_definition_id": "agent-root",
+                "agent_revision": 1,
+                "purpose": "general"
+              },
+              {
+                "slot_id": "reviewer",
+                "parent_slot_id": "root",
+                "selection": null,
+                "role": "reviewer",
+                "agent_definition_id": "agent-root",
+                "agent_revision": 1,
+                "purpose": "review"
+              },
+              {
+                "slot_id": "verifier",
+                "parent_slot_id": "root",
+                "selection": null,
+                "role": "verifier",
+                "agent_definition_id": "agent-root",
+                "agent_revision": 1,
+                "purpose": "verification"
+              },
+              {
+                "slot_id": "helper-a",
+                "role": "helper",
+                "parent_slot_id": "root",
+                "selection": null,
+                "agent_definition_id": "other-agent",
+                "agent_revision": 1,
+                "purpose": "general"
+              }
+            ]
+          }
+        ],
+        "expected_codes": [
+          "AEP_BINDING_AUTHORITY"
+        ],
+        "bindings": {
+          "root": {
+            "source": "project",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": "parent",
+            "selection": "config-tf"
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-tf"
+          },
+          "helper-a": {
+            "source": "project",
+            "selection": "config-tf"
+          }
+        }
+      },
+      {
+        "name": "reviewer-purpose-cannot-bypass-policy",
+        "mutations": [
+          {
+            "path": [
+              "mandatory_overrides_allowed"
+            ],
+            "value": false
+          },
+          {
+            "path": [
+              "project_defaults",
+              "review"
+            ],
+            "value": "config-openai"
+          },
+          {
+            "path": [
+              "model_bindings",
+              1,
+              "purpose"
+            ],
+            "value": "general"
+          }
+        ],
+        "expected_codes": [
+          "AEP_BINDING_PURPOSE"
+        ],
+        "bindings": {
+          "root": {
+            "source": "project",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": null,
+            "selection": null
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-tf"
+          }
+        }
+      },
+      {
+        "name": "verifier-purpose-cannot-bypass-policy",
+        "mutations": [
+          {
+            "path": [
+              "model_bindings",
+              2,
+              "purpose"
+            ],
+            "value": "general"
+          }
+        ],
+        "expected_codes": [
+          "AEP_BINDING_PURPOSE"
+        ],
+        "bindings": {
+          "root": {
+            "source": "project",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": "parent",
+            "selection": "config-tf"
+          },
+          "verifier": {
+            "source": null,
+            "selection": null
+          }
+        }
+      },
+      {
+        "name": "root-purpose-must-match-trusted-agent",
+        "mutations": [
+          {
+            "path": [
+              "model_bindings",
+              0,
+              "purpose"
+            ],
+            "value": "code"
+          }
+        ],
+        "expected_codes": [
+          "AEP_BINDING_PURPOSE",
+          "AEP_SELECTION_MISSING"
+        ],
+        "bindings": {
+          "root": {
+            "source": null,
+            "selection": null
+          },
+          "reviewer": {
+            "source": null,
+            "selection": null
+          },
+          "verifier": {
+            "source": null,
+            "selection": null
+          }
+        }
+      },
+      {
+        "name": "untrusted-agent-selection-cannot-override",
+        "mutations": [
+          {
+            "path": [
+              "model_bindings",
+              1,
+              "agent_selection"
+            ],
+            "value": "config-openai"
+          }
+        ],
+        "expected_codes": [],
+        "bindings": {
+          "root": {
+            "source": "project",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": "parent",
+            "selection": "config-tf"
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-tf"
+          }
+        }
+      }
+    ]
+  },
+  "runtime": {
+    "base": {
+      "bindings": [
+        {
+          "tenant": "tenant-a",
+          "project": "project-a",
+          "run": "run-a",
+          "epoch": 1,
+          "task": "root",
+          "role": "root",
+          "pod": "pod-root",
+          "workspace": "workspace-root",
+          "state": "active",
+          "provider_key_present": false,
+          "executable_upload_present": false
+        },
+        {
+          "tenant": "tenant-a",
+          "project": "project-a",
+          "run": "run-a",
+          "epoch": 1,
+          "task": "child",
+          "role": "child",
+          "pod": "pod-child",
+          "workspace": "workspace-child",
+          "state": "active",
+          "provider_key_present": false,
+          "executable_upload_present": false
+        },
+        {
+          "tenant": "tenant-a",
+          "project": "project-a",
+          "run": "run-a",
+          "epoch": 1,
+          "task": "reviewer",
+          "role": "reviewer",
+          "pod": "pod-reviewer",
+          "workspace": "workspace-reviewer",
+          "state": "active",
+          "provider_key_present": false,
+          "executable_upload_present": false
+        },
+        {
+          "tenant": "tenant-a",
+          "project": "project-a",
+          "run": "run-a",
+          "epoch": 1,
+          "task": "verifier",
+          "role": "verifier",
+          "pod": "pod-verifier",
+          "workspace": "workspace-verifier",
+          "state": "active",
+          "provider_key_present": false,
+          "executable_upload_present": false
+        }
+      ],
+      "recovery": {
+        "release_requested": true,
+        "resume_requested": true,
+        "checkpoint_committed": true,
+        "old_epoch_fenced": true,
+        "quiescent": true,
+        "cleanup_confirmed": true,
+        "effects_reconciled": true,
+        "current_authority": true,
+        "new_epoch_reserved": true,
+        "retry_effect": true,
+        "model_changed": false
+      }
+    },
+    "cases": [
+      {
+        "name": "dedicated-runtime-and-independent-duties",
+        "mutations": [],
+        "expected_codes": []
+      },
+      {
+        "name": "shared-reviewer-pod",
+        "mutations": [
+          {
+            "path": [
+              "bindings",
+              2,
+              "pod"
+            ],
+            "value": "pod-root"
+          }
+        ],
+        "expected_codes": [
+          "AEP_POD_SHARED"
+        ]
+      },
+      {
+        "name": "shared-reviewer-workspace",
+        "mutations": [
+          {
+            "path": [
+              "bindings",
+              2,
+              "workspace"
+            ],
+            "value": "workspace-root"
+          }
+        ],
+        "expected_codes": [
+          "AEP_REVIEW_WORKSPACE_SHARED"
+        ]
+      },
+      {
+        "name": "duplicate-root",
+        "mutations": [
+          {
+            "path": [
+              "bindings",
+              1,
+              "role"
+            ],
+            "value": "root"
+          }
+        ],
+        "expected_codes": [
+          "AEP_DUPLICATE_ROOT"
+        ]
+      },
+      {
+        "name": "provider-key-in-pod",
+        "mutations": [
+          {
+            "path": [
+              "bindings",
+              0,
+              "provider_key_present"
+            ],
+            "value": true
+          }
+        ],
+        "expected_codes": [
+          "AEP_SECRET_DISCLOSURE"
+        ]
+      },
+      {
+        "name": "uploaded-hook-in-trusted-runtime",
+        "mutations": [
+          {
+            "path": [
+              "bindings",
+              0,
+              "executable_upload_present"
+            ],
+            "value": true
+          }
+        ],
+        "expected_codes": [
+          "AEP_EXECUTABLE_ISOLATION"
+        ]
+      },
+      {
+        "name": "lost-pod-not-quiescence",
+        "mutations": [
+          {
+            "path": [
+              "recovery",
+              "quiescent"
+            ],
+            "value": false
+          }
+        ],
+        "expected_codes": [
+          "AEP_RELEASE_UNSAFE",
+          "AEP_RESUME_UNSAFE"
+        ]
+      },
+      {
+        "name": "checkpoint-missing",
+        "mutations": [
+          {
+            "path": [
+              "recovery",
+              "checkpoint_committed"
+            ],
+            "value": false
+          }
+        ],
+        "expected_codes": [
+          "AEP_RELEASE_UNSAFE",
+          "AEP_RESUME_UNSAFE"
+        ]
+      },
+      {
+        "name": "cancellation-not-fenced",
+        "mutations": [
+          {
+            "path": [
+              "recovery",
+              "old_epoch_fenced"
+            ],
+            "value": false
+          }
+        ],
+        "expected_codes": [
+          "AEP_RELEASE_UNSAFE",
+          "AEP_RESUME_UNSAFE"
+        ]
+      },
+      {
+        "name": "cleanup-uncertain",
+        "mutations": [
+          {
+            "path": [
+              "recovery",
+              "cleanup_confirmed"
+            ],
+            "value": false
+          }
+        ],
+        "expected_codes": [
+          "AEP_RELEASE_UNSAFE"
+        ]
+      },
+      {
+        "name": "effect-uncertain",
+        "mutations": [
+          {
+            "path": [
+              "recovery",
+              "effects_reconciled"
+            ],
+            "value": false
+          }
+        ],
+        "expected_codes": [
+          "AEP_RESUME_UNSAFE",
+          "AEP_EFFECT_UNCERTAIN"
+        ]
+      },
+      {
+        "name": "resume-revoked",
+        "mutations": [
+          {
+            "path": [
+              "recovery",
+              "current_authority"
+            ],
+            "value": false
+          }
+        ],
+        "expected_codes": [
+          "AEP_RESUME_UNSAFE"
+        ]
+      },
+      {
+        "name": "epoch-unreserved",
+        "mutations": [
+          {
+            "path": [
+              "recovery",
+              "new_epoch_reserved"
+            ],
+            "value": false
+          }
+        ],
+        "expected_codes": [
+          "AEP_RESUME_UNSAFE"
+        ]
+      },
+      {
+        "name": "defaults-must-not-change-pinned-model",
+        "mutations": [
+          {
+            "path": [
+              "recovery",
+              "model_changed"
+            ],
+            "value": true
+          }
+        ],
+        "expected_codes": [
+          "AEP_MODEL_PIN"
+        ]
+      }
+    ]
+  },
+  "schemas": [
+    {
+      "name": "general-agent-settings",
+      "definition": "AgentSettings",
+      "value": {
+        "name": "Synthetic agent",
+        "instructions": "Summarize authorized documents.",
+        "template_id": "managed-agent",
+        "runtime_profile_id": "managed-sdk",
+        "model_selection": null,
+        "extension_installation_ids": [],
+        "output_contract_id": "task-result",
+        "resource_profile_id": "bounded",
+        "budget_profile_id": "small",
+        "profile": null,
+        "description": null,
+        "examples": [],
+        "reference_selections": [],
+        "safeguards": {
+          "public_web": "off",
+          "private_connection_ids": [],
+          "workspace_files": "none",
+          "code_execution": "off",
+          "code_egress": "none",
+          "code_destination_ids": [],
+          "external_effects": "none",
+          "optional_helpers": false,
+          "max_helpers": 0,
+          "max_parallel_helpers": 0,
+          "max_depth": 0,
+          "max_model_calls": 20,
+          "max_cost_microunits": 1000000,
+          "max_duration_seconds": 900,
+          "memory": "off",
+          "background_eligible": false
+        },
+        "helpers": [],
+        "tool_selections": [],
+        "scorer_selection": null
+      },
+      "valid": true
+    },
+    {
+      "name": "reject-container_image",
+      "definition": "AgentSettings",
+      "value": {
+        "name": "Synthetic agent",
+        "instructions": "Summarize authorized documents.",
+        "template_id": "managed-agent",
+        "runtime_profile_id": "managed-sdk",
+        "model_selection": null,
+        "extension_installation_ids": [],
+        "output_contract_id": "task-result",
+        "resource_profile_id": "bounded",
+        "budget_profile_id": "small",
+        "container_image": "user/image",
+        "profile": null,
+        "description": null,
+        "examples": [],
+        "reference_selections": [],
+        "safeguards": {
+          "public_web": "off",
+          "private_connection_ids": [],
+          "workspace_files": "none",
+          "code_execution": "off",
+          "code_egress": "none",
+          "code_destination_ids": [],
+          "external_effects": "none",
+          "optional_helpers": false,
+          "max_helpers": 0,
+          "max_parallel_helpers": 0,
+          "max_depth": 0,
+          "max_model_calls": 20,
+          "max_cost_microunits": 1000000,
+          "max_duration_seconds": 900,
+          "memory": "off",
+          "background_eligible": false
+        },
+        "helpers": [],
+        "tool_selections": [],
+        "scorer_selection": null
+      },
+      "valid": false
+    },
+    {
+      "name": "reject-runtime_profile_id",
+      "definition": "AgentSettings",
+      "value": {
+        "name": "Synthetic agent",
+        "instructions": "Summarize authorized documents.",
+        "template_id": "managed-agent",
+        "runtime_profile_id": "uploaded-runtime",
+        "model_selection": null,
+        "extension_installation_ids": [],
+        "output_contract_id": "task-result",
+        "resource_profile_id": "bounded",
+        "budget_profile_id": "small",
+        "profile": null,
+        "description": null,
+        "examples": [],
+        "reference_selections": [],
+        "safeguards": {
+          "public_web": "off",
+          "private_connection_ids": [],
+          "workspace_files": "none",
+          "code_execution": "off",
+          "code_egress": "none",
+          "code_destination_ids": [],
+          "external_effects": "none",
+          "optional_helpers": false,
+          "max_helpers": 0,
+          "max_parallel_helpers": 0,
+          "max_depth": 0,
+          "max_model_calls": 20,
+          "max_cost_microunits": 1000000,
+          "max_duration_seconds": 900,
+          "memory": "off",
+          "background_eligible": false
+        },
+        "helpers": [],
+        "tool_selections": [],
+        "scorer_selection": null
+      },
+      "valid": false
+    },
+    {
+      "name": "reject-output_contract_id",
+      "definition": "AgentSettings",
+      "value": {
+        "name": "Synthetic agent",
+        "instructions": "Summarize authorized documents.",
+        "template_id": "managed-agent",
+        "runtime_profile_id": "managed-sdk",
+        "model_selection": null,
+        "extension_installation_ids": [],
+        "output_contract_id": "diagnostic-task-result",
+        "resource_profile_id": "bounded",
+        "budget_profile_id": "small",
+        "profile": null,
+        "description": null,
+        "examples": [],
+        "reference_selections": [],
+        "safeguards": {
+          "public_web": "off",
+          "private_connection_ids": [],
+          "workspace_files": "none",
+          "code_execution": "off",
+          "code_egress": "none",
+          "code_destination_ids": [],
+          "external_effects": "none",
+          "optional_helpers": false,
+          "max_helpers": 0,
+          "max_parallel_helpers": 0,
+          "max_depth": 0,
+          "max_model_calls": 20,
+          "max_cost_microunits": 1000000,
+          "max_duration_seconds": 900,
+          "memory": "off",
+          "background_eligible": false
+        },
+        "helpers": [],
+        "tool_selections": [],
+        "scorer_selection": null
+      },
+      "valid": false
+    },
+    {
+      "name": "reject-api_key",
+      "definition": "AgentSettings",
+      "value": {
+        "name": "Synthetic agent",
+        "instructions": "Summarize authorized documents.",
+        "template_id": "managed-agent",
+        "runtime_profile_id": "managed-sdk",
+        "model_selection": null,
+        "extension_installation_ids": [],
+        "output_contract_id": "task-result",
+        "resource_profile_id": "bounded",
+        "budget_profile_id": "small",
+        "api_key": "synthetic-must-be-rejected",
+        "profile": null,
+        "description": null,
+        "examples": [],
+        "reference_selections": [],
+        "safeguards": {
+          "public_web": "off",
+          "private_connection_ids": [],
+          "workspace_files": "none",
+          "code_execution": "off",
+          "code_egress": "none",
+          "code_destination_ids": [],
+          "external_effects": "none",
+          "optional_helpers": false,
+          "max_helpers": 0,
+          "max_parallel_helpers": 0,
+          "max_depth": 0,
+          "max_model_calls": 20,
+          "max_cost_microunits": 1000000,
+          "max_duration_seconds": 900,
+          "memory": "off",
+          "background_eligible": false
+        },
+        "helpers": [],
+        "tool_selections": [],
+        "scorer_selection": null
+      },
+      "valid": false
+    },
+    {
+      "name": "general-no-case",
+      "definition": "RunCreate",
+      "value": {
+        "objective": "Synthetic task",
+        "entry_point": "project_run",
+        "budget_profile_id": "small",
+        "agent_definition_id": "agent-a",
+        "agent_revision": 1,
+        "support_case": null,
+        "model_bindings": [
+          {
+            "slot_id": "root",
+            "role": "root",
+            "agent_definition_id": "agent-a",
+            "agent_revision": 1,
+            "parent_slot_id": null,
+            "selection": null,
+            "purpose": "general"
+          },
+          {
+            "slot_id": "reviewer",
+            "role": "reviewer",
+            "agent_definition_id": "agent-a",
+            "agent_revision": 1,
+            "parent_slot_id": "root",
+            "selection": null,
+            "purpose": "review"
+          },
+          {
+            "slot_id": "verifier",
+            "role": "verifier",
+            "agent_definition_id": "agent-a",
+            "agent_revision": 1,
+            "parent_slot_id": "root",
+            "selection": null,
+            "purpose": "verification"
+          }
+        ],
+        "workspace": {
+          "cloud_workspace_id": "workspace-example",
+          "attachment_id": "attachment-example",
+          "attachment_revision": 1,
+          "input_revision_id": "workspace-revision-example",
+          "specification_id": null,
+          "specification_digest": null,
+          "environment_revision": null,
+          "execution_mode": "interactive",
+          "work_kind": "general",
+          "work_authorization_id": null
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "support-link-required",
+      "definition": "RunCreate",
+      "value": {
+        "objective": "Synthetic task",
+        "entry_point": "support_agent",
+        "budget_profile_id": "small",
+        "agent_definition_id": "agent-a",
+        "agent_revision": 1,
+        "support_case": null,
+        "model_bindings": [
+          {
+            "slot_id": "root",
+            "role": "root",
+            "agent_definition_id": "agent-a",
+            "agent_revision": 1,
+            "parent_slot_id": null,
+            "selection": null,
+            "purpose": "general"
+          },
+          {
+            "slot_id": "reviewer",
+            "role": "reviewer",
+            "agent_definition_id": "agent-a",
+            "agent_revision": 1,
+            "parent_slot_id": "root",
+            "selection": null,
+            "purpose": "review"
+          },
+          {
+            "slot_id": "verifier",
+            "role": "verifier",
+            "agent_definition_id": "agent-a",
+            "agent_revision": 1,
+            "parent_slot_id": "root",
+            "selection": null,
+            "purpose": "verification"
+          }
+        ],
+        "workspace": null
+      },
+      "valid": false
+    },
+    {
+      "name": "support-link",
+      "definition": "RunCreate",
+      "value": {
+        "objective": "Synthetic task",
+        "entry_point": "support_agent",
+        "budget_profile_id": "small",
+        "agent_definition_id": "agent-a",
+        "agent_revision": 1,
+        "support_case": {
+          "case_id": "case-a",
+          "case_generation": 1
+        },
+        "model_bindings": [
+          {
+            "slot_id": "root",
+            "role": "root",
+            "agent_definition_id": "agent-a",
+            "agent_revision": 1,
+            "parent_slot_id": null,
+            "selection": null,
+            "purpose": "general"
+          },
+          {
+            "slot_id": "reviewer",
+            "role": "reviewer",
+            "agent_definition_id": "agent-a",
+            "agent_revision": 1,
+            "parent_slot_id": "root",
+            "selection": null,
+            "purpose": "review"
+          },
+          {
+            "slot_id": "verifier",
+            "role": "verifier",
+            "agent_definition_id": "agent-a",
+            "agent_revision": 1,
+            "parent_slot_id": "root",
+            "selection": null,
+            "purpose": "verification"
+          }
+        ],
+        "workspace": null
+      },
+      "valid": true
+    },
+    {
+      "name": "general-case-rejected",
+      "definition": "RunCreate",
+      "value": {
+        "objective": "Synthetic task",
+        "entry_point": "project_run",
+        "budget_profile_id": "small",
+        "agent_definition_id": "agent-a",
+        "agent_revision": 1,
+        "support_case": {
+          "case_id": "case-a",
+          "case_generation": 1
+        },
+        "model_bindings": [
+          {
+            "slot_id": "root",
+            "role": "root",
+            "agent_definition_id": "agent-a",
+            "agent_revision": 1,
+            "parent_slot_id": null,
+            "selection": null,
+            "purpose": "general"
+          },
+          {
+            "slot_id": "reviewer",
+            "role": "reviewer",
+            "agent_definition_id": "agent-a",
+            "agent_revision": 1,
+            "parent_slot_id": "root",
+            "selection": null,
+            "purpose": "review"
+          },
+          {
+            "slot_id": "verifier",
+            "role": "verifier",
+            "agent_definition_id": "agent-a",
+            "agent_revision": 1,
+            "parent_slot_id": "root",
+            "selection": null,
+            "purpose": "verification"
+          }
+        ],
+        "workspace": {
+          "cloud_workspace_id": "workspace-example",
+          "attachment_id": "attachment-example",
+          "attachment_revision": 1,
+          "input_revision_id": "workspace-revision-example",
+          "specification_id": null,
+          "specification_digest": null,
+          "environment_revision": null,
+          "execution_mode": "interactive",
+          "work_kind": "general",
+          "work_authorization_id": null
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "pinned-tenant-model",
+      "definition": "ResolvedModelSelection",
+      "value": {
+        "selection_source": "project",
+        "configuration_id": "config-example",
+        "configuration_revision": 1,
+        "connection_id": "tenant-tf",
+        "connection_owner_scope": "tenant",
+        "connection_grant_id": "grant-example",
+        "connection_grant_revision": 1,
+        "credential_generation": 1,
+        "provider_id": "token-factory",
+        "model_profile_id": "synthetic-profile",
+        "model_id": "synthetic/model",
+        "provider_revision": "synthetic-revision",
+        "deployment_mode": "serverless",
+        "routing_key": "synthetic/model",
+        "environment_id": "dev",
+        "connection_revision": 1,
+        "model_profile_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "provider_binding_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "qualification_record_id": "synthetic-qualification",
+        "caching": {
+          "option": {
+            "option_id": "automatic",
+            "label": "Automatic",
+            "mode": "automatic",
+            "wire_mode": "provider_default",
+            "ttl": "provider_managed",
+            "billing_basis": "token"
+          },
+          "capability_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "policy_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "selection_source": "configuration"
+        },
+        "settings": {
+          "reasoning_effort": null,
+          "temperature": null,
+          "max_output_tokens": null
+        },
+        "settings_capability_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "provider_metadata": {
+          "kind": "managed",
+          "provider_project_ref": "project-fixture",
+          "region": "synthetic-region",
+          "billing_owner_ref": "tenant-billing"
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "tenant-missing-grant",
+      "definition": "ResolvedModelSelection",
+      "value": {
+        "selection_source": "project",
+        "configuration_id": "config-example",
+        "configuration_revision": 1,
+        "connection_id": "tenant-tf",
+        "connection_owner_scope": "tenant",
+        "connection_grant_id": null,
+        "connection_grant_revision": 1,
+        "credential_generation": 1,
+        "provider_id": "token-factory",
+        "model_profile_id": "synthetic-profile",
+        "model_id": "synthetic/model",
+        "provider_revision": "synthetic-revision",
+        "deployment_mode": "serverless",
+        "routing_key": "synthetic/model",
+        "environment_id": "dev",
+        "connection_revision": 1,
+        "model_profile_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "provider_binding_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "qualification_record_id": "synthetic-qualification",
+        "caching": {
+          "option": {
+            "option_id": "automatic",
+            "label": "Automatic",
+            "mode": "automatic",
+            "wire_mode": "provider_default",
+            "ttl": "provider_managed",
+            "billing_basis": "token"
+          },
+          "capability_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "policy_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "selection_source": "configuration"
+        },
+        "settings": {
+          "reasoning_effort": null,
+          "temperature": null,
+          "max_output_tokens": null
+        },
+        "settings_capability_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "provider_metadata": {
+          "kind": "managed",
+          "provider_project_ref": "project-fixture",
+          "region": "synthetic-region",
+          "billing_owner_ref": "tenant-billing"
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "tenant-missing-grant-revision",
+      "definition": "ResolvedModelSelection",
+      "value": {
+        "selection_source": "project",
+        "configuration_id": "config-example",
+        "configuration_revision": 1,
+        "connection_id": "tenant-tf",
+        "connection_owner_scope": "tenant",
+        "connection_grant_id": "grant-example",
+        "connection_grant_revision": null,
+        "credential_generation": 1,
+        "provider_id": "token-factory",
+        "model_profile_id": "synthetic-profile",
+        "model_id": "synthetic/model",
+        "provider_revision": "synthetic-revision",
+        "deployment_mode": "serverless",
+        "routing_key": "synthetic/model",
+        "environment_id": "dev",
+        "connection_revision": 1,
+        "model_profile_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "provider_binding_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "qualification_record_id": "synthetic-qualification",
+        "caching": {
+          "option": {
+            "option_id": "automatic",
+            "label": "Automatic",
+            "mode": "automatic",
+            "wire_mode": "provider_default",
+            "ttl": "provider_managed",
+            "billing_basis": "token"
+          },
+          "capability_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "policy_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "selection_source": "configuration"
+        },
+        "settings": {
+          "reasoning_effort": null,
+          "temperature": null,
+          "max_output_tokens": null
+        },
+        "settings_capability_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "provider_metadata": {
+          "kind": "managed",
+          "provider_project_ref": "project-fixture",
+          "region": "synthetic-region",
+          "billing_owner_ref": "tenant-billing"
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "project-cannot-copy-grant",
+      "definition": "ResolvedModelSelection",
+      "value": {
+        "selection_source": "project",
+        "configuration_id": "config-example",
+        "configuration_revision": 1,
+        "connection_id": "tenant-tf",
+        "connection_owner_scope": "project",
+        "connection_grant_id": "grant-example",
+        "connection_grant_revision": 1,
+        "credential_generation": 1,
+        "provider_id": "token-factory",
+        "model_profile_id": "synthetic-profile",
+        "model_id": "synthetic/model",
+        "provider_revision": "synthetic-revision",
+        "deployment_mode": "serverless",
+        "routing_key": "synthetic/model",
+        "environment_id": "dev",
+        "connection_revision": 1,
+        "model_profile_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "provider_binding_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "qualification_record_id": "synthetic-qualification",
+        "caching": {
+          "option": {
+            "option_id": "automatic",
+            "label": "Automatic",
+            "mode": "automatic",
+            "wire_mode": "provider_default",
+            "ttl": "provider_managed",
+            "billing_basis": "token"
+          },
+          "capability_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "policy_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "selection_source": "configuration"
+        },
+        "settings": {
+          "reasoning_effort": null,
+          "temperature": null,
+          "max_output_tokens": null
+        },
+        "settings_capability_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "provider_metadata": {
+          "kind": "managed",
+          "provider_project_ref": "project-fixture",
+          "region": "synthetic-region",
+          "billing_owner_ref": "tenant-billing"
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "no-secrets-in-snapshot",
+      "definition": "ResolvedModelSelection",
+      "value": {
+        "selection_source": "project",
+        "configuration_id": "config-example",
+        "configuration_revision": 1,
+        "connection_id": "tenant-tf",
+        "connection_owner_scope": "tenant",
+        "connection_grant_id": "grant-example",
+        "connection_grant_revision": 1,
+        "credential_generation": 1,
+        "provider_id": "token-factory",
+        "model_profile_id": "synthetic-profile",
+        "model_id": "synthetic/model",
+        "provider_revision": "synthetic-revision",
+        "deployment_mode": "serverless",
+        "routing_key": "synthetic/model",
+        "environment_id": "dev",
+        "connection_revision": 1,
+        "model_profile_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "provider_binding_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "qualification_record_id": "synthetic-qualification",
+        "api_key": "synthetic-rejected-value",
+        "caching": {
+          "option": {
+            "option_id": "automatic",
+            "label": "Automatic",
+            "mode": "automatic",
+            "wire_mode": "provider_default",
+            "ttl": "provider_managed",
+            "billing_basis": "token"
+          },
+          "capability_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "policy_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "selection_source": "configuration"
+        },
+        "settings": {
+          "reasoning_effort": null,
+          "temperature": null,
+          "max_output_tokens": null
+        },
+        "settings_capability_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "provider_metadata": {
+          "kind": "managed",
+          "provider_project_ref": "project-fixture",
+          "region": "synthetic-region",
+          "billing_owner_ref": "tenant-billing"
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "project-model",
+      "definition": "ResolvedModelSelection",
+      "value": {
+        "selection_source": "project",
+        "configuration_id": "config-example",
+        "configuration_revision": 1,
+        "connection_id": "tenant-tf",
+        "connection_owner_scope": "project",
+        "connection_grant_id": null,
+        "connection_grant_revision": null,
+        "credential_generation": 1,
+        "provider_id": "token-factory",
+        "model_profile_id": "synthetic-profile",
+        "model_id": "synthetic/model",
+        "provider_revision": "synthetic-revision",
+        "deployment_mode": "serverless",
+        "routing_key": "synthetic/model",
+        "environment_id": "dev",
+        "connection_revision": 1,
+        "model_profile_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "provider_binding_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "qualification_record_id": "synthetic-qualification",
+        "caching": {
+          "option": {
+            "option_id": "automatic",
+            "label": "Automatic",
+            "mode": "automatic",
+            "wire_mode": "provider_default",
+            "ttl": "provider_managed",
+            "billing_basis": "token"
+          },
+          "capability_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "policy_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "selection_source": "configuration"
+        },
+        "settings": {
+          "reasoning_effort": null,
+          "temperature": null,
+          "max_output_tokens": null
+        },
+        "settings_capability_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "provider_metadata": {
+          "kind": "managed",
+          "provider_project_ref": "project-fixture",
+          "region": "synthetic-region",
+          "billing_owner_ref": "tenant-billing"
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "budget-profile-valid",
+      "definition": "AgentBudgetProfile",
+      "valid": true,
+      "value": {
+        "profile_id": "standard-test",
+        "max_tokens": 64000,
+        "max_tool_calls": 100,
+        "max_cost_microunits": 1000000,
+        "currency": "USD",
+        "max_children": 6,
+        "max_parallel_children": 3,
+        "max_model_steps": 20,
+        "max_duration_ms": 3600000
+      }
+    },
+    {
+      "name": "budget-profile-extra",
+      "definition": "AgentBudgetProfile",
+      "valid": false,
+      "value": {
+        "profile_id": "standard-test",
+        "max_tokens": 64000,
+        "max_tool_calls": 100,
+        "max_cost_microunits": 1000000,
+        "currency": "USD",
+        "max_children": 6,
+        "max_parallel_children": 3,
+        "max_model_steps": 20,
+        "max_duration_ms": 3600000,
+        "extra": true
+      }
+    },
+    {
+      "name": "case-free-resume",
+      "definition": "RunResumeAuthorization",
+      "valid": true,
+      "value": {
+        "expected_objective_revision": 1,
+        "expected_authorization_revision": 2,
+        "expected_cancellation_generation": 0
+      }
+    },
+    {
+      "name": "resume-missing-expected_objective_revision",
+      "definition": "RunResumeAuthorization",
+      "valid": false,
+      "value": {
+        "expected_authorization_revision": 2,
+        "expected_cancellation_generation": 0
+      }
+    },
+    {
+      "name": "resume-missing-expected_authorization_revision",
+      "definition": "RunResumeAuthorization",
+      "valid": false,
+      "value": {
+        "expected_objective_revision": 1,
+        "expected_cancellation_generation": 0
+      }
+    },
+    {
+      "name": "resume-missing-expected_cancellation_generation",
+      "definition": "RunResumeAuthorization",
+      "valid": false,
+      "value": {
+        "expected_objective_revision": 1,
+        "expected_authorization_revision": 2
+      }
+    },
+    {
+      "name": "resume-forbids-generation",
+      "definition": "RunResumeAuthorization",
+      "valid": false,
+      "value": {
+        "expected_objective_revision": 1,
+        "expected_authorization_revision": 2,
+        "expected_cancellation_generation": 0,
+        "generation": 1
+      }
+    },
+    {
+      "name": "resume-forbids-initiating_user_id",
+      "definition": "RunResumeAuthorization",
+      "valid": false,
+      "value": {
+        "expected_objective_revision": 1,
+        "expected_authorization_revision": 2,
+        "expected_cancellation_generation": 0,
+        "initiating_user_id": "other"
+      }
+    },
+    {
+      "name": "resume-forbids-budget_reset",
+      "definition": "RunResumeAuthorization",
+      "valid": false,
+      "value": {
+        "expected_objective_revision": 1,
+        "expected_authorization_revision": 2,
+        "expected_cancellation_generation": 0,
+        "budget_reset": true
+      }
+    }
+  ],
+  "budget_profile": {
+    "profile_id": "standard-test",
+    "max_tokens": 64000,
+    "max_tool_calls": 100,
+    "max_cost_microunits": 1000000,
+    "currency": "USD",
+    "max_children": 6,
+    "max_parallel_children": 3,
+    "max_model_steps": 20,
+    "max_duration_ms": 3600000
+  },
+  "profile_binding_base": {
+    "settings": {
+      "template_id": "managed-agent",
+      "runtime_profile_id": "managed-sdk",
+      "output_contract_id": "task-result",
+      "resource_profile_id": "runtime-test",
+      "budget_profile_id": "standard-test",
+      "profile": null,
+      "description": null,
+      "examples": [],
+      "reference_selections": [],
+      "connection_bindings": [],
+      "safeguards": {
+        "public_web": "off",
+        "private_connection_ids": [],
+        "workspace_files": "none",
+        "code_execution": "off",
+        "code_egress": "none",
+        "code_destination_ids": [],
+        "external_effects": "none",
+        "optional_helpers": false,
+        "max_helpers": 0,
+        "max_parallel_helpers": 0,
+        "max_depth": 0,
+        "max_model_calls": 20,
+        "max_cost_microunits": 1000000,
+        "max_duration_seconds": 900,
+        "memory": "off",
+        "background_eligible": false
+      },
+      "helpers": []
+    },
+    "resource_profiles": [
+      {
+        "profile_id": "runtime-test",
+        "workload_class": "runtime"
+      },
+      {
+        "profile_id": "workspace-test",
+        "workload_class": "workspace"
+      }
+    ],
+    "budget_profiles": [
+      {
+        "profile_id": "standard-test",
+        "max_tokens": 64000,
+        "max_tool_calls": 100,
+        "max_cost_microunits": 1000000,
+        "currency": "USD",
+        "max_children": 6,
+        "max_parallel_children": 3,
+        "max_model_steps": 20,
+        "max_duration_ms": 3600000
+      }
+    ]
+  },
+  "profile_binding_cases": [
+    {
+      "name": "registered-profiles",
+      "mutations": [],
+      "errors": []
+    },
+    {
+      "name": "template_id-unknown",
+      "mutations": [
+        {
+          "path": [
+            "settings",
+            "template_id"
+          ],
+          "value": "unknown"
+        }
+      ],
+      "errors": [
+        "AEP_TEMPLATE"
+      ]
+    },
+    {
+      "name": "runtime_profile_id-unknown",
+      "mutations": [
+        {
+          "path": [
+            "settings",
+            "runtime_profile_id"
+          ],
+          "value": "unknown"
+        }
+      ],
+      "errors": [
+        "AEP_RUNTIME_PROFILE"
+      ]
+    },
+    {
+      "name": "output_contract_id-diagnostic-task-result",
+      "mutations": [
+        {
+          "path": [
+            "settings",
+            "output_contract_id"
+          ],
+          "value": "diagnostic-task-result"
+        }
+      ],
+      "errors": [
+        "AEP_OUTPUT_CONTRACT"
+      ]
+    },
+    {
+      "name": "resource_profile_id-unknown",
+      "mutations": [
+        {
+          "path": [
+            "settings",
+            "resource_profile_id"
+          ],
+          "value": "unknown"
+        }
+      ],
+      "errors": [
+        "AEP_RESOURCE_PROFILE"
+      ]
+    },
+    {
+      "name": "resource_profile_id-workspace-test",
+      "mutations": [
+        {
+          "path": [
+            "settings",
+            "resource_profile_id"
+          ],
+          "value": "workspace-test"
+        }
+      ],
+      "errors": [
+        "AEP_RESOURCE_PROFILE"
+      ]
+    },
+    {
+      "name": "budget_profile_id-unknown",
+      "mutations": [
+        {
+          "path": [
+            "settings",
+            "budget_profile_id"
+          ],
+          "value": "unknown"
+        }
+      ],
+      "errors": [
+        "AEP_BUDGET_PROFILE"
+      ]
+    },
+    {
+      "name": "duplicate-budget-profile",
+      "mutations": [
+        {
+          "path": [
+            "budget_profiles"
+          ],
+          "value": [
+            {
+              "profile_id": "standard-test",
+              "max_tokens": 64000,
+              "max_tool_calls": 100,
+              "max_cost_microunits": 1000000,
+              "currency": "USD",
+              "max_children": 6,
+              "max_parallel_children": 3,
+              "max_model_steps": 20,
+              "max_duration_ms": 3600000
+            },
+            {
+              "profile_id": "standard-test",
+              "max_tokens": 64000,
+              "max_tool_calls": 100,
+              "max_cost_microunits": 1000000,
+              "currency": "USD",
+              "max_children": 6,
+              "max_parallel_children": 3,
+              "max_model_steps": 20,
+              "max_duration_ms": 3600000
+            }
+          ]
+        }
+      ],
+      "errors": [
+        "AEP_BUDGET_PROFILE"
+      ]
+    },
+    {
+      "name": "parallel-exceeds-total",
+      "mutations": [
+        {
+          "path": [
+            "budget_profiles",
+            0,
+            "max_children"
+          ],
+          "value": 1
+        }
+      ],
+      "errors": [
+        "AEP_BUDGET_ORDER"
+      ]
+    },
+    {
+      "name": "duplicate-unselected-budget",
+      "mutations": [
+        {
+          "path": [
+            "budget_profiles"
+          ],
+          "value": [
+            {
+              "profile_id": "standard-test",
+              "max_tokens": 64000,
+              "max_tool_calls": 100,
+              "max_cost_microunits": 1000000,
+              "currency": "USD",
+              "max_children": 6,
+              "max_parallel_children": 3,
+              "max_model_steps": 20,
+              "max_duration_ms": 3600000
+            },
+            {
+              "profile_id": "other",
+              "max_tokens": 64000,
+              "max_tool_calls": 100,
+              "max_cost_microunits": 1000000,
+              "currency": "USD",
+              "max_children": 6,
+              "max_parallel_children": 3,
+              "max_model_steps": 20,
+              "max_duration_ms": 3600000
+            },
+            {
+              "profile_id": "other",
+              "max_tokens": 64000,
+              "max_tool_calls": 100,
+              "max_cost_microunits": 1000000,
+              "currency": "USD",
+              "max_children": 6,
+              "max_parallel_children": 3,
+              "max_model_steps": 20,
+              "max_duration_ms": 3600000
+            }
+          ]
+        }
+      ],
+      "errors": [
+        "AEP_BUDGET_PROFILE"
+      ]
+    },
+    {
+      "name": "contradictory-unselected-budget",
+      "mutations": [
+        {
+          "path": [
+            "budget_profiles"
+          ],
+          "value": [
+            {
+              "profile_id": "standard-test",
+              "max_tokens": 64000,
+              "max_tool_calls": 100,
+              "max_cost_microunits": 1000000,
+              "currency": "USD",
+              "max_children": 6,
+              "max_parallel_children": 3,
+              "max_model_steps": 20,
+              "max_duration_ms": 3600000
+            },
+            {
+              "profile_id": "other",
+              "max_tokens": 64000,
+              "max_tool_calls": 100,
+              "max_cost_microunits": 1000000,
+              "currency": "USD",
+              "max_children": 1,
+              "max_parallel_children": 3,
+              "max_model_steps": 20,
+              "max_duration_ms": 3600000
+            }
+          ]
+        }
+      ],
+      "errors": [
+        "AEP_BUDGET_ORDER"
+      ]
+    }
+  ]
+}

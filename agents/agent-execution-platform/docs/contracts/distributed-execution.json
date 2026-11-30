@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "status": "specification-not-deployed",
+  "owner": "controller",
+  "qualification_target_active_agents": 10000,
+  "max_tasks_per_group": 100,
+  "initial_cluster_count": 1,
+  "code_workspace_capacity": "separately configured from measured profiles",
+  "admission_scopes": [
+    "fleet",
+    "tenant",
+    "project",
+    "run",
+    "case_when_linked",
+    "provider",
+    "workload_class"
+  ],
+  "counters": [
+    "active_agents",
+    "model_requests",
+    "reserved_workspaces",
+    "live_workspaces",
+    "draining_resources",
+    "uncertain_outcomes"
+  ],
+  "budget_rule": "Disjoint reservations; sums never exceed remaining parent authority; unknown outcomes hold reservations.",
+  "repository_rule": "Private repository per writer; immutable object caches only; fenced single integration owner and expected-old-head CAS.",
+  "recovery_capacity": "Explicit positive reservation required for cancellation/reconciliation/recovery; unavailable reservation blocks admission.",
+  "runtime_allocation": "one-root-pod-per-run-epoch; separate concurrent-child/reviewer/verifier pods",
+  "runtime_owner": "controller",
+  "unrelated_run_pooling": false,
+  "model_selection": "binding override > configured agent > purpose-specific project default > eligible parent inheritance for non-root bindings only; immutable admission pins; invalid explicit choice fails",
+  "support_case_required": false,
+  "graph_limits": {
+    "max_tasks_per_run": 10000,
+    "max_groups_per_run": 100,
+    "max_dependency_edges_per_run": 40000,
+    "max_dependency_depth": 32,
+    "max_graph_revisions_per_run": 100,
+    "max_pending_runs_per_project": 1000
+  },
+  "graph_limit_policy": "Finite release-owned admission ceilings; signed deployment may lower them. Counts include admitted, completed, canceled and superseded tasks/revisions for the Run lifetime; no reset on replanning. Raising a ceiling requires a newly qualified release/profile.",
+  "deployment_binding": "DeploymentProfile.spec.distributed_execution; strict DistributedExecutionPolicy, explicit project <= tenant <= global pending limits; RunExecutionSnapshot.distributed_policy_digest pins admitted policy."
+}

@@ -140,3 +140,27 @@ this policy. Native platform qualification is separate from parser tests.
 - [Codex global instructions](https://learn.chatgpt.com/docs/agent-configuration/agents-md)
   and [Claude personal instructions](https://code.claude.com/docs/en/memory)
   define their native loading paths.
+
+## CPU Load Admission
+
+This same resource owner provides `python3 -B scripts/host_load.py snapshot` for
+new heavy admissions. It first obtains trustworthy physical-host visibility from
+the memory owner, then reads logical CPU count and `os.getloadavg()` using only the
+standard library. The one-minute runnable-load average must be less than 0.8 times
+the logical CPU count. The 20 percent margin is a conservative operational policy,
+not a vendor guarantee or reserved cores; load average is not CPU utilization.
+
+Samples older than 60 seconds, future or invalid timestamps, unavailable host
+visibility, nonfinite/invalid counts or loads, and Python CPU-count overrides deny
+new admission. The helper reports `normal`, `busy` or `unknown`; snapshot exits 0
+only for current normal headroom and 75 otherwise. It does not start or stop jobs.
+Workflow admission calls the same observation and validation functions, reuses a
+fresh memory sample, and preserves frozen run policies and existing claims.
+
+Observe CPU headroom before each launch and again after bounded foreground waits
+while pressure prevents launches. Healthy existing workers can complete; CPU
+pressure never authorizes killing foreign or owned jobs. The memory watcher and
+2 GiB emergency cleanup rule remain in force throughout owned work. Neither CPU
+nor memory sampling can guarantee against sudden unrelated host load.
+
+Source: [Python load average and CPU count](https://docs.python.org/3.11/library/os.html#os.getloadavg).

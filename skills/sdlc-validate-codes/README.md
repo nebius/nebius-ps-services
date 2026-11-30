@@ -12,6 +12,12 @@ It runs project-native mechanical validation first, then uses `code-review`
 for the current feature diff and records that review decision in validation
 evidence.
 
+Whole-candidate validation uses the frozen producer at the current exact HEAD.
+Active factories reconcile completed-candidate evidence through the guarded
+[cohort owner](../worktree/references/factory-evidence.md), then require fresh
+semantic settlement, execution bases and validation. An individual authoring
+checkpoint cannot bypass aggregate publication or transfer an old passing check.
+
 ## Main Boundaries
 
 - Do not change requirements or design.

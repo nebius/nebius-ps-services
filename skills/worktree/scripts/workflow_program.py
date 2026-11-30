@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from pathlib import Path
 import re
-import subprocess
 import sys
 
 from workflow_state import git_environment, WorkflowError, digest, read, write
@@ -105,72 +104,79 @@ def accepted(run_dir):
 
 def admit_inputs(run_dir):
     """Stage only the exact validated portable snapshot and canonical pair."""
-    from workflow_objectives import _git, check_dispatch
-    check_dispatch(run_dir)
-    run, _latest, snapshot = accepted(run_dir)
-    inputs = snapshot["inputs"]
-    if run["owner"] != "agentic-sdlc" or inputs is None:
-        reject("document admission requires accepted SDLC inputs")
-    project, repo = Path(run["project_root"]), Path(run["git_root"])
-    bundle = validate_bundle(project, inputs["manifest"], inputs["manifest_sha256"])
-    allowed = {str(project.relative_to(repo) / p) for p in bundle["paths"] + ["docs/requirements.md", "docs/design.md"]}
-    head = _git(repo, "rev-parse", "HEAD")
-    changed = set()
-    for arguments in (("diff", "--name-only", "--no-renames", "-z"),
-                      ("diff", "--cached", "--name-only", "--no-renames", "-z"),
-                      ("ls-files", "--others", "--exclude-standard", "-z")):
-        result = subprocess.run(["git", "-C", str(repo), *arguments], capture_output=True, text=True, timeout=30, check=True, env=git_environment(repo))
-        changed.update(filter(None, result.stdout.split("\0")))
-    if changed - allowed:
-        reject("input admission contains unrelated repository changes")
-    _git(repo, "add", "-A")
-    staged = set(filter(None, _git(repo, "diff", "--cached", "--name-only", "--no-renames", "-z").split("\0")))
-    if staged - allowed or _git(repo, "rev-parse", "HEAD") != head:
-        reject("input admission scope or HEAD changed during staging")
-    for relative in allowed:
-        blob = subprocess.run(["git", "-C", str(repo), "show", ":" + relative], capture_output=True, timeout=30, check=True, env=git_environment(repo)).stdout
-        from project_specs_lib.source_bundle import read_source
-        if blob != read_source(repo, relative):
-            reject("admitted index bytes differ from the reviewed source")
-    return {"status": "INPUTS_ADMITTED", "paths": sorted(allowed), "head": head,
-            "manifest_sha256": inputs["manifest_sha256"]}
+    from workflow_state import lock
+    with lock(run_dir.parent):
+        from workflow_author_operations import guard_mutation
+        guard_mutation(run_dir, "source")
+        from workflow_objectives import _git, check_dispatch
+        from workflow_process import _git_completed
+        check_dispatch(run_dir)
+        run, _latest, snapshot = accepted(run_dir)
+        inputs = snapshot["inputs"]
+        if run["owner"] != "agentic-sdlc" or inputs is None:
+            reject("document admission requires accepted SDLC inputs")
+        project, repo = Path(run["project_root"]), Path(run["git_root"])
+        bundle = validate_bundle(project, inputs["manifest"], inputs["manifest_sha256"])
+        allowed = {str(project.relative_to(repo) / p) for p in bundle["paths"] + ["docs/requirements.md", "docs/design.md"]}
+        head = _git(repo, "rev-parse", "HEAD")
+        changed = set()
+        for arguments in (("diff", "--name-only", "--no-renames", "-z"),
+                          ("diff", "--cached", "--name-only", "--no-renames", "-z"),
+                          ("ls-files", "--others", "--exclude-standard", "-z")):
+            result = _git_completed(["git", "-C", str(repo), *arguments], text=True, timeout=30, check=True, env=git_environment(repo))
+            changed.update(filter(None, result.stdout.split("\0")))
+        if changed - allowed:
+            reject("input admission contains unrelated repository changes")
+        _git(repo, "add", "-A")
+        staged = set(filter(None, _git(repo, "diff", "--cached", "--name-only", "--no-renames", "-z").split("\0")))
+        if staged - allowed or _git(repo, "rev-parse", "HEAD") != head:
+            reject("input admission scope or HEAD changed during staging")
+        for relative in allowed:
+            blob = _git_completed(["git", "-C", str(repo), "show", ":" + relative], timeout=30, check=True, env=git_environment(repo)).stdout
+            from project_specs_lib.source_bundle import read_source
+            if blob != read_source(repo, relative):
+                reject("admitted index bytes differ from the reviewed source")
+        return {"status": "INPUTS_ADMITTED", "paths": sorted(allowed), "head": head,
+                "manifest_sha256": inputs["manifest_sha256"]}
 
 
-def admit(run_dir: Path, candidate: dict):
-    run, _latest, snapshot = accepted(run_dir)
-    if snapshot["completion"]["boundary"] == "local-promoted" and not run.get("automatic_outer"):
-        reject("local document programs require an automatic managed outer")
-    if run.get("status") in {"done", "cancelled"} or run.get("fence") not in {None, "steering"}:
-        reject("terminal or cancelled programs cannot be admitted")
-    if run.get("fence"):
-        from workflow_objectives import _writers_quiescent
-        _writers_quiescent(run_dir)
-    if run["owner"] != "agentic-sdlc" or snapshot["inputs"] is None:
-        reject("program admission requires accepted SDLC document inputs")
-    inputs = snapshot["inputs"]
-    from workflow_impact import spec_checkout
-    project = spec_checkout(run_dir, Path(run["project_root"]))
-    bundle = validate_bundle(project, inputs["manifest"], inputs["manifest_sha256"])
-    validate_definition(candidate, bundle["coverage"], bundle["planning"])
-    _preserve_delivered_slices(run_dir, candidate)
-    if digest(candidate) != inputs["program_sha256"]:
-        reject("program differs from the accepted objective; revise and replan")
-    path = run_dir / "program" / (inputs["program_sha256"] + ".json")
-    if path.exists():
-        if read(path) != candidate:
-            reject("immutable program definition changed")
-    else:
-        write(path, candidate, exclusive=True)
-    return {"status": "PROGRAM_ADMITTED", "program_sha256": inputs["program_sha256"], **bundle}
+def admit(run_dir: Path, candidate: dict, *, execution_id: str | None = None):
+    from workflow_state import lock
+    with lock(run_dir.parent):
+        from workflow_author_operations import guard_mutation
+        guard_mutation(run_dir, "program")
+        run, _latest, snapshot = accepted(run_dir)
+        if snapshot["completion"]["boundary"] == "local-promoted" and not run.get("automatic_outer"):
+            reject("local document programs require an automatic managed outer")
+        if run.get("status") in {"done", "cancelled"} or run.get("fence") not in {None, "steering"}:
+            reject("terminal or cancelled programs cannot be admitted")
+        if run.get("fence"):
+            from workflow_objectives import _writers_quiescent
+            _writers_quiescent(run_dir)
+        if run["owner"] != "agentic-sdlc" or snapshot["inputs"] is None:
+            reject("program admission requires accepted SDLC document inputs")
+        inputs = snapshot["inputs"]
+        from workflow_impact import spec_checkout
+        project = spec_checkout(run_dir, Path(run["project_root"]), execution_id=execution_id)
+        bundle = validate_bundle(project, inputs["manifest"], inputs["manifest_sha256"])
+        validate_definition(candidate, bundle["coverage"], bundle["planning"])
+        _preserve_delivered_slices(run_dir, candidate)
+        if digest(candidate) != inputs["program_sha256"]:
+            reject("program differs from the accepted objective; revise and replan")
+        path = run_dir / "program" / (inputs["program_sha256"] + ".json")
+        if path.exists():
+            if read(path) != candidate:
+                reject("immutable program definition changed")
+        else:
+            write(path, candidate, exclusive=True)
+        return {"status": "PROGRAM_ADMITTED", "program_sha256": inputs["program_sha256"], **bundle}
 
 
 def _preserve_delivered_slices(run_dir, candidate):
     """Completed slices cannot be relabeled as delivery of a changed contract."""
-    from workflow_delivery import verify_completion, completion_admission
-    from workflow_delivery_admission import verify_receipt
+    from workflow_delivery import verify_completion_with_admission
     for path in (run_dir / "delivery").glob("*/completion.json"):
-        completed = verify_completion(run_dir, read(path))
-        receipt = verify_receipt(run_dir, completion_admission(completed), current=False)
+        completed, receipt = verify_completion_with_admission(run_dir, read(path))
         prior_digest = receipt["inputs"]["program_sha256"]
         prior = read(run_dir / "program" / (prior_digest + ".json"))
         if digest(prior) != prior_digest:
@@ -179,10 +185,90 @@ def _preserve_delivered_slices(run_dir, candidate):
         index = next(i for i, row in enumerate(prior["slices"]) if row["id"] == selected)
         if len(candidate["slices"]) <= index or candidate["slices"][index] != prior["slices"][index]:
             reject("completed slice definitions and order are immutable; schedule a new corrective slice")
+    _preserve_started_slices(run_dir, candidate)
 
 
-def verify_inputs(run_dir: Path, project: Path, *, specs=True):
-    _run, _latest, snapshot = accepted(run_dir)
+def _preserve_started_slices(run_dir, candidate):
+    """Reservation freezes a row before resources or an assignment can exist."""
+    claimed = {}
+    for path in (run_dir / "program/claims").glob("*.json"):
+        value = read(path)
+        if (set(value) != {"schema", "execution_id", "program_sha256", "position", "slice"}
+                or value["schema"] != "workflow/program-claim-v1" or value["execution_id"] != path.stem
+                or SLICE.fullmatch(path.stem) is None or type(value["position"]) is not int
+                or value["position"] < 0 or not isinstance(value["program_sha256"], str)
+                or re.fullmatch(r"[0-9a-f]{64}", value["program_sha256"]) is None):
+            reject("reserved program row is invalid")
+        prior = read(run_dir / "program" / (value["program_sha256"] + ".json"))
+        if (digest(prior) != value["program_sha256"] or value["position"] >= len(prior["slices"])
+                or prior["slices"][value["position"]] != value["slice"] or value["slice"]["id"] != path.stem):
+            reject("reserved program source changed")
+        claimed[path.stem] = (value["position"], value["slice"])
+    # Existing immutable bases are historical evidence for executions prepared
+    # before program claims existed; never rewrite their assignments or bases.
+    for path in (run_dir / "execution").glob("SLICE-*/coordinator.json"):
+        execution = path.parent.name
+        if execution in claimed:
+            continue
+        from workflow_impact import canonical_digest
+        pointer = read(run_dir / "objective-impact/execution" / (execution + ".json"))
+        identity = pointer.get("sha256")
+        if (not isinstance(identity, str) or re.fullmatch(r"[0-9a-f]{64}", identity) is None
+                or pointer.get("path") != f"bases/{execution}/{identity}.json"):
+            reject("prepared program basis pointer is invalid")
+        basis = read(run_dir / pointer["path"])
+        if canonical_digest(basis) != identity or basis.get("execution_id") != execution:
+            reject("prepared program basis changed")
+        frozen = basis.get("program_basis")
+        if not isinstance(frozen, dict):
+            reject("prepared slice lost its program basis")
+        program_sha = frozen["inputs"]["program_sha256"]
+        if not isinstance(program_sha, str) or re.fullmatch(r"[0-9a-f]{64}", program_sha) is None:
+            reject("prepared program identity is invalid")
+        prior = read(run_dir / "program" / (program_sha + ".json"))
+        if digest(prior) != program_sha:
+            reject("prepared program definition changed")
+        position = next((i for i, row in enumerate(prior["slices"]) if row["id"] == execution), None)
+        if position is None or prior["slices"][position] != frozen["slice"]:
+            reject("prepared slice is absent from its original program")
+        claimed[execution] = (position, frozen["slice"])
+    for execution, (position, row) in claimed.items():
+        if len(candidate["slices"]) <= position or candidate["slices"][position] != row:
+            reject("prepared, reserved and started slice definitions and order are immutable")
+
+
+def claim_slice(run_dir, project, execution_id):
+    """Called under the coordinator project lock before phase/resource effects."""
+    from workflow_state import lock
+    with lock(run_dir.parent):
+        from workflow_author_operations import guard_mutation
+        guard_mutation(run_dir, "admission", execution_id)
+        if not SLICE.fullmatch(execution_id):
+            return None
+        # Before registration there is no candidate checkout to select. Freeze the
+        # aggregate program, then publish the phase registration under the same lock.
+        selected = execution_id if (run_dir / "execution" / execution_id).exists() else None
+        inputs = verify_inputs(run_dir, project, execution_id=selected)
+        basis = _slice_basis(run_dir, execution_id, inputs)
+        program = inputs["definition"]
+        value = {"schema": "workflow/program-claim-v1", "execution_id": execution_id,
+                 "program_sha256": inputs["inputs"]["program_sha256"],
+                 "position": program["slices"].index(basis["slice"]), "slice": basis["slice"]}
+        path = run_dir / "program/claims" / (execution_id + ".json")
+        if path.exists():
+            previous = read(path)
+            if previous["slice"] != value["slice"] or previous["position"] != value["position"]:
+                reject("program claim cannot be replaced")
+            return previous
+        write(path, value, exclusive=True)
+        return value
+
+
+def verify_inputs(run_dir: Path, project: Path, *, specs=True, execution_id=None):
+    run, _latest, snapshot = accepted(run_dir)
+    if snapshot["inputs"] is not None and project.absolute() == Path(run["project_root"]):
+        from workflow_impact import spec_checkout
+        project = spec_checkout(run_dir, project, execution_id=execution_id)
     return _verify_inputs(run_dir, project, snapshot["inputs"], specs=specs)
 
 
@@ -200,7 +286,14 @@ def _verify_inputs(run_dir: Path, project: Path, inputs, *, specs=True):
 
 
 def _delivery(run_dir, slice_id):
-    value = read(run_dir / "delivery" / slice_id / "completion.json")
+    try:
+        value = read(run_dir / "delivery" / slice_id / "completion.json")
+    except FileNotFoundError as error:
+        raise WorkflowError("DELIVERY_PENDING", "required predecessor has no completed delivery") from error
+    except WorkflowError as error:
+        if error.code == "UNSAFE_STATE" and isinstance(error.__cause__, FileNotFoundError):
+            raise WorkflowError("DELIVERY_PENDING", "required predecessor has no completed delivery") from error
+        raise
     if value.get("execution_id") != slice_id:
         raise WorkflowError("DELIVERY_PENDING", "prior slice completion belongs to another execution")
     from workflow_delivery import verify_completion
@@ -209,7 +302,7 @@ def _delivery(run_dir, slice_id):
 
 
 def slice_basis(run_dir: Path, project: Path, execution_id: str, tasks=None):
-    inputs = verify_inputs(run_dir, project)
+    inputs = verify_inputs(run_dir, project, execution_id=execution_id)
     return _slice_basis(run_dir, execution_id, inputs, tasks)
 
 
@@ -232,10 +325,16 @@ def _slice_basis(run_dir: Path, execution_id: str, inputs, tasks=None):
         from workflow_delivery import verify_phase_exit
         verify_phase_exit(run_dir, record, phases[phase_id])
         proofs[phase_id] = digest(record)
-    # One candidate at a time: declaration order is the stable delivery order.
-    position = program["slices"].index(selected)
-    for prior in program["slices"][:position]:
-        proofs[prior["id"]] = _delivery(run_dir, prior["id"])
+    # Declaration order is a stable scheduling preference, not a dependency.
+    # Only positive declared edges and phase exit proofs block an independent
+    # slice; retaining unresolved siblings never implies their acceptance.
+    from workflow_continuation import deferred, blocked_by_deferred
+    retained = deferred(run_dir)
+    from workflow_unresolved_recovery import _reviewing_own_deferred_basis
+    self_blocked = execution_id in retained and not _reviewing_own_deferred_basis(
+        run_dir, execution_id, retained[execution_id])
+    if self_blocked or blocked_by_deferred(selected, program, retained):
+        raise WorkflowError("DEPENDENCY_DEFERRED", "selected slice depends on unresolved work")
     for dependency in selected["depends_on"]:
         proofs[dependency] = _delivery(run_dir, dependency)
     if tasks is not None:
@@ -262,7 +361,7 @@ def completion_project(run_dir):
             from workflow_automatic import verify_delivery
             proof = verify_delivery(run_dir)
             project = Path(proof["project_root"])
-            repo = Path(row["source_root"])
+            repo = Path(_git(project, "rev-parse", "--show-toplevel"))
             suffix = "^{tree}" if row["scope"] == "." else ":" + row["scope"]
             if (_git(repo, "rev-parse", "HEAD" + suffix) != _git(repo, "rev-parse", proof["delivered_head"] + suffix)
                     or _git(repo, "status", "--porcelain", "--untracked-files=all", "--", row["scope"])):
@@ -273,6 +372,8 @@ def completion_project(run_dir):
 
 
 def require_complete(run_dir):
+    from workflow_continuation import require_resolved
+    require_resolved(run_dir)
     run, _latest, snapshot = accepted(run_dir)
     if snapshot["inputs"] is None:
         return

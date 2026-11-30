@@ -473,11 +473,41 @@ def defer_route_timer(*, run=command) -> bool:
     return True
 
 
+def prune_reconstruction_history(operation: str) -> dict[str, list[str]]:
+    """Bound repair archive and payload retention to the current and one
+    previous operation; everything else under the owned reconstruction root is
+    removed after verified completion."""
+
+    import shutil
+
+    removed: dict[str, list[str]] = {}
+    for base in (ROOT / "archives", ROOT / "payload"):
+        if not base.is_dir() or base.is_symlink():
+            continue
+        entries = [
+            entry for entry in base.iterdir() if entry.is_dir() and not entry.is_symlink()
+        ]
+        others = sorted(
+            (entry for entry in entries if entry.name != operation),
+            key=lambda entry: entry.stat().st_mtime,
+            reverse=True,
+        )
+        keep = {operation} | {entry.name for entry in others[:1]}
+        for entry in entries:
+            if entry.name not in keep:
+                shutil.rmtree(entry)
+                removed.setdefault(base.name, []).append(entry.name)
+        if removed.get(base.name):
+            storage.sync(base)
+    return removed
+
+
 def finish(operation: str, *, run=command) -> None:
     value = storage.Journal(ROOT).load()
     if value is None or value["id"] != operation or value["phase"] != "complete":
         raise RuntimeError("Repair boot guard cleanup requires exact completion")
     restore_package_policy(operation)
+    prune_reconstruction_history(operation)
     for unit in UNITS:
         path = SYSTEMD / (unit + ".d") / "00-vpngw-repair.conf"
         expected = (

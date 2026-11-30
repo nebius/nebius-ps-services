@@ -235,6 +235,7 @@ def expand(
     image=None,
     platform=None,
     test_target=None,
+    harness=None,
 ):
     object_value(profile, "profile")
     require(
@@ -301,6 +302,9 @@ def expand(
             )
         ]
     selected_suites = select_suites(profile, suites, applicable, target_kind)
+    from tsc_support.native_contract import admit
+
+    admit(profile, harness, chosen, target_kind, selected_suites)
     target_artifact = (
         profile.get("artifact") if set(chosen) & {"install", "upgrade"} else None
     )
@@ -548,6 +552,11 @@ def main():
         "--output",
         help="New private JSON file; default stdout (helper-only file semantics)",
     )
+    parser.add_argument(
+        "--harness",
+        choices=("codex", "claude"),
+        help="Explicit native source-suite admission; never runs an agent",
+    )
     args = parser.parse_args()
     try:
         result = expand(
@@ -563,6 +572,7 @@ def main():
             image=args.image,
             platform=args.platform,
             test_target=args.test_target,
+            harness=args.harness,
         )
         text = json.dumps(result, indent=2, allow_nan=False) + "\n"
         write_new(args.output, text) if args.output else print(text, end="")

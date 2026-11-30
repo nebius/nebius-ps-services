@@ -29,12 +29,16 @@ on:
     paths:
       - "README.md"
       - "agents/ai-support-agent/**"
+      - "agents/agent-execution-platform/**"
+      - ".github/merge-policy.json"
       - ".github/workflows/ai-support-agent-ci.yml"
   push:
     branches: [main]
     paths:
       - "README.md"
       - "agents/ai-support-agent/**"
+      - "agents/agent-execution-platform/**"
+      - ".github/merge-policy.json"
       - ".github/workflows/ai-support-agent-ci.yml"
 
 permissions:
@@ -95,7 +99,7 @@ jobs:
   contracts:
     needs: [merge-inputs]
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       contents: read
       pull-requests: read
@@ -135,6 +139,34 @@ jobs:
           if 'agents/agent-execution-platform' not in readme:
               raise SystemExit('Root navigation omits the intended public product root')
           PYTHON
+
+
+      - name: Install pinned validation toolchain
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.10"
+          python-version: "3.12.16"
+          enable-cache: true
+          cache-dependency-glob: agents/agent-execution-platform/tools/design-validation/uv.lock
+      - name: Install locked design validation dependencies
+        working-directory: agents/agent-execution-platform
+        run: uv sync --project tools/design-validation --locked
+      - name: Validate design and synthetic contracts offline
+        working-directory: agents/agent-execution-platform
+        run: |
+          set -euo pipefail
+          uv run --offline --project tools/design-validation --locked python tools/design-validation/validate.py --project-root . --json-output "$RUNNER_TEMP/aep-design-validation.json"
+          uv run --offline --project tools/design-validation --locked ruff check tools/design-validation
+          uv run --offline --project tools/design-validation --locked ruff format --check tools/design-validation
+          uv run --offline --project tools/design-validation --locked pytest tools/design-validation/tests
+      - name: Preserve design validation evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: aep-design-validation-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/aep-design-validation.json
+          retention-days: 30
+          if-no-files-found: warn
 
   result-evidence:
     name: Post-merge result evidence

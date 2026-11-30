@@ -232,6 +232,11 @@ Agentic SDLC checkpoints.
    - Report the branch name, commit hash and message when a commit was created,
      the validation performed, and whether the worktree is clean.
 
+A pending automatic delivery checkout remains coordinator-owned. Only its
+owner-verified release permits an ordinary commit there; preserve the exact
+delivery proof while allowing later reviewed descendant commits. Repository-root
+`git add -A` applies to that selected checkout, never to other worktrees.
+
 ## Calls From Other Skills
 
 A calling skill may use this shared transaction when the root user's authorized

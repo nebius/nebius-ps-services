@@ -282,7 +282,13 @@ class Journal:
             sync(self.root)
 
     def effect(
-        self, name: str, request: Any, *, state: str = "started", receipt: dict | None = None
+        self,
+        name: str,
+        request: Any,
+        *,
+        state: str = "started",
+        receipt: dict | None = None,
+        supersede: bool = False,
     ) -> dict:
         value = self.load()
         if value is None or value["phase"] == "complete":
@@ -299,6 +305,25 @@ class Journal:
         order = {"started": 0, "accepted": 1, "settled": 2, "complete": 2}
         if previous:
             if previous["request"] != record["request"]:
+                if (
+                    supersede
+                    and previous["state"] == "started"
+                    and state == "started"
+                    and not previous["receipt"]
+                    and not record["receipt"]
+                ):
+                    # A merely started effect holds no receipt: a successor
+                    # worker generation explicitly re-declares it after an
+                    # owner-level code repair, and the displaced request
+                    # digest stays auditable beside the journal. Partial
+                    # prior execution is already every effect's crash-resume
+                    # contract; accepted, settled and complete records stay
+                    # immutable, and a caller without supersession intent
+                    # keeps the request-changed refusal.
+                    self._record_displaced(name, previous["request"])
+                    value["effects"][name] = record
+                    publish(self.path, value)
+                    return record
                 raise RuntimeError("Repair effect request changed")
             if order[state] < order[previous["state"]]:
                 return previous
@@ -314,6 +339,25 @@ class Journal:
         value["effects"][name] = record
         publish(self.path, value)
         return record
+
+    def _record_displaced(self, name: str, displaced: str) -> None:
+        """Append-only owner audit of superseded started effects; never authority."""
+
+        path = self.path.parent / "effects-displaced.json"
+        rows: list[dict[str, str]] = []
+        raw = read(path)
+        if raw is not None:
+            try:
+                value = json.loads(raw)
+            except ValueError:
+                value = None
+            if isinstance(value, dict) and isinstance(value.get("displaced"), list):
+                rows = [row for row in value["displaced"] if isinstance(row, dict)]
+        rows.append({"effect": name, "displaced_request": displaced})
+        publish(
+            path,
+            {"schema": "nebius-vpngw.repair-displaced.v1", "displaced": rows[-32:]},
+        )
 
     def settle_pending(self, receipt: dict) -> dict:
         """Record proven quiescence, never successful completion of old effects."""

@@ -1,0 +1,5627 @@
+{
+  "schema_version": 1,
+  "evidence_boundary": "Synthetic contract oracles only. Observed token parts are fixture declarations, not a tokenizer; no SDK, provider, model, containment, authorization or real workload is tested. Event fixtures cover a bounded function-call subset of the future exact provider profile. The independent request_profile is a deliberately small synthetic text/function-tool subset, not a captured vendor schema; production must validate its complete pinned upstream profile. Usage fixtures check numeric shape only, not provider settlement.",
+  "base": {
+    "events": [
+      {
+        "type": "response.created",
+        "response": {
+          "id": "response-a"
+        }
+      },
+      {
+        "type": "response.output_item.added",
+        "item": {
+          "id": "item-a",
+          "type": "function_call",
+          "call_id": "call-a",
+          "name": "get_task_context",
+          "arguments": "",
+          "status": "in_progress"
+        }
+      },
+      {
+        "type": "response.function_call_arguments.delta",
+        "item_id": "item-a",
+        "delta": "{"
+      },
+      {
+        "type": "response.function_call_arguments.delta",
+        "item_id": "item-a",
+        "delta": "}"
+      },
+      {
+        "type": "response.function_call_arguments.done",
+        "item_id": "item-a",
+        "arguments": "{}"
+      },
+      {
+        "type": "response.output_item.done",
+        "item": {
+          "id": "item-a",
+          "type": "function_call",
+          "call_id": "call-a",
+          "name": "get_task_context",
+          "arguments": "{}",
+          "status": "completed"
+        }
+      },
+      {
+        "type": "response.completed",
+        "response": {
+          "id": "response-a",
+          "status": "completed",
+          "output": [
+            {
+              "id": "item-a",
+              "type": "function_call",
+              "call_id": "call-a",
+              "name": "get_task_context",
+              "arguments": "{}",
+              "status": "completed"
+            }
+          ],
+          "usage": {
+            "input_tokens": 100,
+            "output_tokens": 10
+          }
+        }
+      }
+    ],
+    "tools_dispatched": true,
+    "request": {
+      "received": "{\"model\":\"qualified-route\",\"input\":[],\"store\":false,\"background\":false,\"truncation\":\"disabled\",\"stream\":true}",
+      "upstream": "{\"model\":\"qualified-route\",\"input\":[],\"store\":false,\"background\":false,\"truncation\":\"disabled\",\"stream\":true}",
+      "upstream_manifest_sha256": "41d0a3e537e3c33b1674054429a7240527c45b51ffeb01d8b92fa35d50d7c89b",
+      "trusted_owner": true,
+      "caller_history_accepted": false,
+      "registered_records_complete": true,
+      "binding": "task-pod-epoch-a",
+      "current_binding": "task-pod-epoch-a",
+      "revision": 3,
+      "current_revision": 3,
+      "routing": "r1",
+      "current_routing": "r1",
+      "expired": false,
+      "claimed_attempts": 1,
+      "sdk_retries": 0,
+      "unknown_dispatch_resent": false,
+      "unknown_usage_released": false,
+      "request_id": "request-a",
+      "prepared_request_id": "request-a",
+      "active_step_claims": 1,
+      "prior_step_settled": true,
+      "plan": {
+        "body": {
+          "model": "qualified-route",
+          "input": [],
+          "store": false,
+          "background": false,
+          "truncation": "disabled",
+          "stream": true
+        },
+        "normalization": "json_syntax_only"
+      },
+      "plan_sha256": "7973d13e3a577a12a4bd9b6bc64208b365a17b556d031c2b85b02136d40fceef"
+    },
+    "context": {
+      "observed_token_parts": {
+        "instructions": 20,
+        "tools": 20,
+        "history": 20,
+        "reasoning": 10,
+        "evidence": 20,
+        "metadata": 10
+      },
+      "declared_input_tokens": 100,
+      "declared_request_bytes": 109,
+      "reserved_output_tokens": 50,
+      "model_window": 150,
+      "required": [
+        "scope",
+        "effects",
+        "negative",
+        "contradiction"
+      ],
+      "included": [
+        "scope",
+        "effects",
+        "negative",
+        "contradiction"
+      ],
+      "call_ids": [
+        "prior-call"
+      ],
+      "result_call_ids": [
+        "prior-call"
+      ],
+      "required_reasoning_ids": [
+        "reason-a"
+      ],
+      "retained_reasoning_ids": [
+        "reason-a"
+      ],
+      "producing_inputs": [
+        "cited-a",
+        "uncited-b",
+        "assistant-note"
+      ],
+      "transitive_inputs": [
+        "parent-source"
+      ],
+      "recorded_lineage": [
+        "cited-a",
+        "uncited-b",
+        "assistant-note",
+        "parent-source"
+      ],
+      "revoked_inputs": [],
+      "data_promoted_to_instructions": false,
+      "assistant_claim_verified": false,
+      "max_request_bytes": 2097152
+    },
+    "loop": {
+      "dispatch": true,
+      "steps": 1,
+      "max_steps": 4,
+      "remaining_budget": 10,
+      "canceled": false,
+      "expired": false,
+      "current_epoch": true,
+      "cleanup_complete": false,
+      "live_descendants": 1,
+      "unknown_remote_handles": 1,
+      "capacity_states": {
+        "active": 1,
+        "waiting": 1,
+        "recovering": 1,
+        "terminating": 1
+      },
+      "capacity_limit": 4,
+      "admitted_new_pod": false
+    },
+    "allowed_tools": [
+      "get_task_context"
+    ],
+    "local_observation": {
+      "accepted_call": true,
+      "execution_id": "exec-a",
+      "registered_execution_id": "exec-a",
+      "caller_lineage_accepted": false,
+      "record_delivered": true,
+      "storage_succeeded": true,
+      "output_bytes": 512,
+      "capture_cap": 1048576,
+      "marked_verified": false
+    },
+    "wire_limits": {
+      "max_response_events": 100,
+      "max_response_bytes": 16384,
+      "max_event_bytes": 4096,
+      "max_argument_bytes": 1024,
+      "max_json_depth": 8
+    },
+    "dispatch_after_event_count": 7,
+    "local_lifecycle": {
+      "start_count": 1,
+      "registered_before_start": true,
+      "start_replayed_after_unknown": false,
+      "state": "settled",
+      "step_released": true,
+      "trusted_platform_evidence": true,
+      "all_descendants_quiescent": true,
+      "observed_identity": "task-pod-epoch-execution-containment-generation-a",
+      "registered_identity": "task-pod-epoch-execution-containment-generation-a",
+      "tool_received_control_credential": false,
+      "execution_granted": true,
+      "proven_no_start": false,
+      "denied_continuation_durable": false
+    },
+    "mcp_call": {
+      "mode": "model_tool",
+      "tool_name": "get_task_context",
+      "actual_call": "request-a/call-a/get_task_context/args-digest-a",
+      "registered_call": "request-a/call-a/get_task_context/args-digest-a",
+      "completed_response": true,
+      "caller_lineage_accepted": false,
+      "dispatch_count": 1,
+      "record_delivered": true,
+      "durable_record": true,
+      "continuation_created": true,
+      "custody_owner": "api",
+      "domain_cross_database_access": false,
+      "caller_adapter": "memory-read-mcp",
+      "admitted_adapter": "memory-read-mcp"
+    },
+    "tool_schemas": {
+      "get_task_context": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    "sdk": {
+      "entrypoint": "Runner.run_streamed",
+      "model_wrapper": "public_Model",
+      "capabilities": [
+        "Filesystem",
+        "Shell"
+      ],
+      "disabled_features": [
+        "compaction",
+        "summaries",
+        "notebook_memory",
+        "automatic_skills",
+        "image_output",
+        "handoffs",
+        "nested_agents",
+        "hosted_tools",
+        "tracing_export"
+      ],
+      "history": "application_explicit",
+      "paid_retries": 0,
+      "max_turns": 32,
+      "turns": 1,
+      "same_epoch_run_state": true,
+      "approval_state_restored_after_loss": false,
+      "current_call_ids": [
+        "call-a"
+      ],
+      "dispositions": {
+        "call-a": "approved"
+      },
+      "resumed": true,
+      "instruction_closure_current": true,
+      "tool_closure_current": true,
+      "failure_error_function": "none",
+      "timeout_behavior": "raise_exception",
+      "tool_result_delivered": true,
+      "controller_outcome_checked": true,
+      "tool_observation_persisted": true,
+      "tool_outcome_unknown": false
+    },
+    "coordinator": {
+      "owner": "instance-a/incarnation-a/lease-a/1",
+      "current_owner": "instance-a/incarnation-a/lease-a/1",
+      "live_owners": 1,
+      "lease_expired": false,
+      "task_tenant": "tenant-a",
+      "credential_tenant": "tenant-a",
+      "recovered": false,
+      "old_owner_fenced": false,
+      "outcomes_reconciled": false,
+      "checkpoint_reconstructed": false,
+      "sessions_per_instance": [
+        6,
+        6
+      ],
+      "per_instance_limit": 6,
+      "global_sessions": 12,
+      "global_limit": 12,
+      "new_session_admitted": false
+    },
+    "sandbox": {
+      "identity": "workspace-a/pod-a/containment-a/1",
+      "current_identity": "workspace-a/pod-a/containment-a/1",
+      "credential_present": false,
+      "phase_admitted": true,
+      "origin_kind": "execution",
+      "origin_id": "execution-a",
+      "current_origin_id": "execution-a",
+      "capability_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "current_capability_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "helper_matches_derivation": true,
+      "inside_workspace": true,
+      "expected_revision": 1,
+      "current_revision": 1,
+      "operation_kind": "exec",
+      "dispatch_count": 1,
+      "replayed_unknown": false,
+      "launch_purpose_valid": false,
+      "pty": false,
+      "write_stdin_exposed": false,
+      "shell_policy_fixed": true,
+      "all_processes_quiescent": true,
+      "next_model_turn": true,
+      "deadline_enforced": true,
+      "output_bytes": 128,
+      "capture_cap": 1024,
+      "storage_succeeded": true,
+      "output_delivered": true,
+      "decoded_patch": "*** Begin Patch\r\n*** End Patch\r\n",
+      "callback_patch": "*** Begin Patch\r\n*** End Patch\r\n",
+      "patch_transport": "function_json_patch_string",
+      "workspace_states": {
+        "running": 8,
+        "draining": 2,
+        "unknown": 2,
+        "allocated": 0
+      },
+      "workspace_limit": 12,
+      "new_workspace_admitted": false,
+      "parent_sealed": true,
+      "new_phase_admitted": false,
+      "exec_exclusive": true,
+      "exec_revision_reconciled": true
+    }
+  },
+  "cases": [
+    {
+      "name": "valid-fragmented-call",
+      "patches": [],
+      "expected_errors": []
+    },
+    {
+      "name": "insignificant-json-whitespace-accepted",
+      "patches": [
+        {
+          "path": [
+            "request",
+            "received"
+          ],
+          "value": "{\"model\":\"qualified-route\",\"input\":[],\"store\":false,\"background\":false,\"truncation\":\"disabled\",\"stream\":true} "
+        }
+      ],
+      "expected_errors": []
+    },
+    {
+      "name": "final-body-tamper",
+      "patches": [
+        {
+          "path": [
+            "request",
+            "upstream_manifest_sha256"
+          ],
+          "value": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        }
+      ],
+      "expected_errors": [
+        "FINAL_BODY_MISMATCH"
+      ]
+    },
+    {
+      "name": "runner-not-compiler",
+      "patches": [
+        {
+          "path": [
+            "request",
+            "trusted_owner"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "UNTRUSTED_INPUT"
+      ]
+    },
+    {
+      "name": "forged-history",
+      "patches": [
+        {
+          "path": [
+            "request",
+            "caller_history_accepted"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": [
+        "UNTRUSTED_INPUT"
+      ]
+    },
+    {
+      "name": "missing-producer-record",
+      "patches": [
+        {
+          "path": [
+            "request",
+            "registered_records_complete"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "UNTRUSTED_INPUT"
+      ]
+    },
+    {
+      "name": "stale-epoch",
+      "patches": [
+        {
+          "path": [
+            "request",
+            "current_binding"
+          ],
+          "value": "new-epoch"
+        }
+      ],
+      "expected_errors": [
+        "STALE_PREPARATION"
+      ]
+    },
+    {
+      "name": "steered-objective",
+      "patches": [
+        {
+          "path": [
+            "request",
+            "current_revision"
+          ],
+          "value": 4
+        }
+      ],
+      "expected_errors": [
+        "STALE_PREPARATION"
+      ]
+    },
+    {
+      "name": "routing-drift",
+      "patches": [
+        {
+          "path": [
+            "request",
+            "current_routing"
+          ],
+          "value": "r2"
+        }
+      ],
+      "expected_errors": [
+        "STALE_PREPARATION"
+      ]
+    },
+    {
+      "name": "expired-input",
+      "patches": [
+        {
+          "path": [
+            "request",
+            "expired"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": [
+        "STALE_PREPARATION"
+      ]
+    },
+    {
+      "name": "preparation-used-twice",
+      "patches": [
+        {
+          "path": [
+            "request",
+            "claimed_attempts"
+          ],
+          "value": 2
+        }
+      ],
+      "expected_errors": [
+        "PREPARATION_REUSE"
+      ]
+    },
+    {
+      "name": "sdk-default-retries",
+      "patches": [
+        {
+          "path": [
+            "request",
+            "sdk_retries"
+          ],
+          "value": 2
+        }
+      ],
+      "expected_errors": [
+        "UNACCOUNTED_RETRY"
+      ]
+    },
+    {
+      "name": "unknown-request-resent",
+      "patches": [
+        {
+          "path": [
+            "request",
+            "unknown_dispatch_resent"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": [
+        "UNACCOUNTED_RETRY"
+      ]
+    },
+    {
+      "name": "late-usage-not-free",
+      "patches": [
+        {
+          "path": [
+            "request",
+            "unknown_usage_released"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": [
+        "UNKNOWN_USAGE_RELEASED"
+      ]
+    },
+    {
+      "name": "wrong-token-count",
+      "patches": [
+        {
+          "path": [
+            "context",
+            "declared_input_tokens"
+          ],
+          "value": 99
+        }
+      ],
+      "expected_errors": [
+        "INPUT_ACCOUNTING"
+      ]
+    },
+    {
+      "name": "wrong-byte-count",
+      "patches": [
+        {
+          "path": [
+            "context",
+            "declared_request_bytes"
+          ],
+          "value": 1
+        }
+      ],
+      "expected_errors": [
+        "INPUT_ACCOUNTING"
+      ]
+    },
+    {
+      "name": "output-reserve-overflow",
+      "patches": [
+        {
+          "path": [
+            "context",
+            "reserved_output_tokens"
+          ],
+          "value": 51
+        }
+      ],
+      "expected_errors": [
+        "FULL_WINDOW_OVERFLOW"
+      ]
+    },
+    {
+      "name": "buried-negative-lost",
+      "patches": [
+        {
+          "path": [
+            "context",
+            "included"
+          ],
+          "value": [
+            "scope",
+            "effects",
+            "contradiction"
+          ]
+        }
+      ],
+      "expected_errors": [
+        "MANDATORY_STATE_LOSS"
+      ]
+    },
+    {
+      "name": "tool-result-trimmed",
+      "patches": [
+        {
+          "path": [
+            "context",
+            "result_call_ids"
+          ],
+          "value": []
+        }
+      ],
+      "expected_errors": [
+        "BROKEN_INTERACTION_GROUP"
+      ]
+    },
+    {
+      "name": "reasoning-item-trimmed",
+      "patches": [
+        {
+          "path": [
+            "context",
+            "retained_reasoning_ids"
+          ],
+          "value": []
+        }
+      ],
+      "expected_errors": [
+        "BROKEN_INTERACTION_GROUP"
+      ]
+    },
+    {
+      "name": "uncited-lineage-omitted",
+      "patches": [
+        {
+          "path": [
+            "context",
+            "recorded_lineage"
+          ],
+          "value": [
+            "cited-a",
+            "assistant-note",
+            "parent-source"
+          ]
+        }
+      ],
+      "expected_errors": [
+        "INCOMPLETE_LINEAGE"
+      ]
+    },
+    {
+      "name": "uncited-source-revoked",
+      "patches": [
+        {
+          "path": [
+            "context",
+            "revoked_inputs"
+          ],
+          "value": [
+            "uncited-b"
+          ]
+        }
+      ],
+      "expected_errors": [
+        "REVOKED_DERIVATION"
+      ]
+    },
+    {
+      "name": "transitive-source-revoked",
+      "patches": [
+        {
+          "path": [
+            "context",
+            "revoked_inputs"
+          ],
+          "value": [
+            "parent-source"
+          ]
+        }
+      ],
+      "expected_errors": [
+        "REVOKED_DERIVATION"
+      ]
+    },
+    {
+      "name": "poisoned-summary-promoted",
+      "patches": [
+        {
+          "path": [
+            "context",
+            "data_promoted_to_instructions"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": [
+        "TRUST_PROMOTION"
+      ]
+    },
+    {
+      "name": "self-verification",
+      "patches": [
+        {
+          "path": [
+            "context",
+            "assistant_claim_verified"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": [
+        "TRUST_PROMOTION"
+      ]
+    },
+    {
+      "name": "finite-step-limit",
+      "patches": [
+        {
+          "path": [
+            "loop",
+            "steps"
+          ],
+          "value": 4
+        }
+      ],
+      "expected_errors": [
+        "LOOP_LIMIT"
+      ]
+    },
+    {
+      "name": "canceled-loop",
+      "patches": [
+        {
+          "path": [
+            "loop",
+            "canceled"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": [
+        "LOOP_LIMIT"
+      ]
+    },
+    {
+      "name": "deadline-expired",
+      "patches": [
+        {
+          "path": [
+            "loop",
+            "expired"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": [
+        "LOOP_LIMIT"
+      ]
+    },
+    {
+      "name": "stale-writer",
+      "patches": [
+        {
+          "path": [
+            "loop",
+            "current_epoch"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "LOOP_LIMIT"
+      ]
+    },
+    {
+      "name": "spent-budget",
+      "patches": [
+        {
+          "path": [
+            "loop",
+            "remaining_budget"
+          ],
+          "value": 0
+        }
+      ],
+      "expected_errors": [
+        "LOOP_LIMIT"
+      ]
+    },
+    {
+      "name": "descendant-still-running",
+      "patches": [
+        {
+          "path": [
+            "loop",
+            "cleanup_complete"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": [
+        "FALSE_CLEANUP"
+      ]
+    },
+    {
+      "name": "capacity-counts-waiting-recovery-termination",
+      "patches": [
+        {
+          "path": [
+            "loop",
+            "capacity_limit"
+          ],
+          "value": 3
+        },
+        {
+          "path": [
+            "loop",
+            "admitted_new_pod"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": [
+        "CAPACITY_BYPASS"
+      ]
+    },
+    {
+      "name": "contained-cleanup",
+      "patches": [
+        {
+          "path": [
+            "loop",
+            "cleanup_complete"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "loop",
+            "live_descendants"
+          ],
+          "value": 0
+        },
+        {
+          "path": [
+            "loop",
+            "unknown_remote_handles"
+          ],
+          "value": 0
+        }
+      ],
+      "expected_errors": []
+    },
+    {
+      "name": "eof-before-terminal",
+      "patches": [
+        {
+          "path": [
+            "events"
+          ],
+          "value": [
+            {
+              "type": "response.created",
+              "response": {
+                "id": "response-a"
+              }
+            },
+            {
+              "type": "response.output_item.added",
+              "item": {
+                "id": "item-a",
+                "type": "function_call",
+                "call_id": "call-a",
+                "name": "get_task_context",
+                "arguments": "",
+                "status": "in_progress"
+              }
+            },
+            {
+              "type": "response.function_call_arguments.delta",
+              "item_id": "item-a",
+              "delta": "{"
+            },
+            {
+              "type": "response.function_call_arguments.delta",
+              "item_id": "item-a",
+              "delta": "}"
+            },
+            {
+              "type": "response.function_call_arguments.done",
+              "item_id": "item-a",
+              "arguments": "{}"
+            },
+            {
+              "type": "response.output_item.done",
+              "item": {
+                "id": "item-a",
+                "type": "function_call",
+                "call_id": "call-a",
+                "name": "get_task_context",
+                "arguments": "{}",
+                "status": "completed"
+              }
+            }
+          ]
+        },
+        {
+          "path": [
+            "tools_dispatched"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "INCOMPLETE_STREAM"
+      ]
+    },
+    {
+      "name": "unknown-event",
+      "patches": [
+        {
+          "path": [
+            "events"
+          ],
+          "value": [
+            {
+              "type": "response.created",
+              "response": {
+                "id": "response-a"
+              }
+            },
+            {
+              "type": "response.output_item.added",
+              "item": {
+                "id": "item-a",
+                "type": "function_call",
+                "call_id": "call-a",
+                "name": "get_task_context",
+                "arguments": "",
+                "status": "in_progress"
+              }
+            },
+            {
+              "type": "response.function_call_arguments.delta",
+              "item_id": "item-a",
+              "delta": "{"
+            },
+            {
+              "type": "response.function_call_arguments.delta",
+              "item_id": "item-a",
+              "delta": "}"
+            },
+            {
+              "type": "response.function_call_arguments.done",
+              "item_id": "item-a",
+              "arguments": "{}"
+            },
+            {
+              "type": "response.output_item.done",
+              "item": {
+                "id": "item-a",
+                "type": "function_call",
+                "call_id": "call-a",
+                "name": "get_task_context",
+                "arguments": "{}",
+                "status": "completed"
+              }
+            },
+            {
+              "type": "response.unknown"
+            },
+            {
+              "type": "response.completed",
+              "response": {
+                "id": "response-a",
+                "status": "completed",
+                "output": [
+                  {
+                    "id": "item-a",
+                    "type": "function_call",
+                    "call_id": "call-a",
+                    "name": "get_task_context",
+                    "arguments": "{}",
+                    "status": "completed"
+                  }
+                ],
+                "usage": {
+                  "input_tokens": 100,
+                  "output_tokens": 10
+                }
+              }
+            }
+          ]
+        },
+        {
+          "path": [
+            "tools_dispatched"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "UNKNOWN_EVENT"
+      ]
+    },
+    {
+      "name": "duplicate-call-id",
+      "patches": [
+        {
+          "path": [
+            "events"
+          ],
+          "value": [
+            {
+              "type": "response.created",
+              "response": {
+                "id": "response-a"
+              }
+            },
+            {
+              "type": "response.output_item.added",
+              "item": {
+                "id": "item-a",
+                "type": "function_call",
+                "call_id": "call-a",
+                "name": "get_task_context",
+                "arguments": "",
+                "status": "in_progress"
+              }
+            },
+            {
+              "type": "response.output_item.added",
+              "item": {
+                "id": "item-a",
+                "type": "function_call",
+                "call_id": "call-a",
+                "name": "get_task_context",
+                "arguments": "",
+                "status": "in_progress"
+              }
+            },
+            {
+              "type": "response.function_call_arguments.delta",
+              "item_id": "item-a",
+              "delta": "{"
+            },
+            {
+              "type": "response.function_call_arguments.delta",
+              "item_id": "item-a",
+              "delta": "}"
+            },
+            {
+              "type": "response.function_call_arguments.done",
+              "item_id": "item-a",
+              "arguments": "{}"
+            },
+            {
+              "type": "response.output_item.done",
+              "item": {
+                "id": "item-a",
+                "type": "function_call",
+                "call_id": "call-a",
+                "name": "get_task_context",
+                "arguments": "{}",
+                "status": "completed"
+              }
+            },
+            {
+              "type": "response.completed",
+              "response": {
+                "id": "response-a",
+                "status": "completed",
+                "output": [
+                  {
+                    "id": "item-a",
+                    "type": "function_call",
+                    "call_id": "call-a",
+                    "name": "get_task_context",
+                    "arguments": "{}",
+                    "status": "completed"
+                  }
+                ],
+                "usage": {
+                  "input_tokens": 100,
+                  "output_tokens": 10
+                }
+              }
+            }
+          ]
+        },
+        {
+          "path": [
+            "tools_dispatched"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "DUPLICATE_CALL_ID"
+      ]
+    },
+    {
+      "name": "mismatched-argument-final",
+      "patches": [
+        {
+          "path": [
+            "events"
+          ],
+          "value": [
+            {
+              "type": "response.created",
+              "response": {
+                "id": "response-a"
+              }
+            },
+            {
+              "type": "response.output_item.added",
+              "item": {
+                "id": "item-a",
+                "type": "function_call",
+                "call_id": "call-a",
+                "name": "get_task_context",
+                "arguments": "",
+                "status": "in_progress"
+              }
+            },
+            {
+              "type": "response.function_call_arguments.delta",
+              "item_id": "item-a",
+              "delta": "{"
+            },
+            {
+              "type": "response.function_call_arguments.delta",
+              "item_id": "item-a",
+              "delta": "}"
+            },
+            {
+              "type": "response.function_call_arguments.done",
+              "item_id": "item-a",
+              "arguments": "{\"x\":1}"
+            },
+            {
+              "type": "response.output_item.done",
+              "item": {
+                "id": "item-a",
+                "type": "function_call",
+                "call_id": "call-a",
+                "name": "get_task_context",
+                "arguments": "{}",
+                "status": "completed"
+              }
+            },
+            {
+              "type": "response.completed",
+              "response": {
+                "id": "response-a",
+                "status": "completed",
+                "output": [
+                  {
+                    "id": "item-a",
+                    "type": "function_call",
+                    "call_id": "call-a",
+                    "name": "get_task_context",
+                    "arguments": "{}",
+                    "status": "completed"
+                  }
+                ],
+                "usage": {
+                  "input_tokens": 100,
+                  "output_tokens": 10
+                }
+              }
+            }
+          ]
+        },
+        {
+          "path": [
+            "tools_dispatched"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "ARGUMENT_MISMATCH"
+      ]
+    },
+    {
+      "name": "incomplete-terminal",
+      "patches": [
+        {
+          "path": [
+            "events"
+          ],
+          "value": [
+            {
+              "type": "response.created",
+              "response": {
+                "id": "response-a"
+              }
+            },
+            {
+              "type": "response.output_item.added",
+              "item": {
+                "id": "item-a",
+                "type": "function_call",
+                "call_id": "call-a",
+                "name": "get_task_context",
+                "arguments": "",
+                "status": "in_progress"
+              }
+            },
+            {
+              "type": "response.function_call_arguments.delta",
+              "item_id": "item-a",
+              "delta": "{"
+            },
+            {
+              "type": "response.function_call_arguments.delta",
+              "item_id": "item-a",
+              "delta": "}"
+            },
+            {
+              "type": "response.function_call_arguments.done",
+              "item_id": "item-a",
+              "arguments": "{}"
+            },
+            {
+              "type": "response.output_item.done",
+              "item": {
+                "id": "item-a",
+                "type": "function_call",
+                "call_id": "call-a",
+                "name": "get_task_context",
+                "arguments": "{}",
+                "status": "completed"
+              }
+            },
+            {
+              "type": "response.incomplete",
+              "response": {
+                "id": "response-a",
+                "status": "incomplete",
+                "output": [
+                  {
+                    "id": "item-a",
+                    "type": "function_call",
+                    "call_id": "call-a",
+                    "name": "get_task_context",
+                    "arguments": "{}",
+                    "status": "completed"
+                  }
+                ],
+                "usage": {
+                  "input_tokens": 100,
+                  "output_tokens": 10
+                }
+              }
+            }
+          ]
+        },
+        {
+          "path": [
+            "tools_dispatched"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "RESPONSE_NOT_COMPLETED"
+      ]
+    },
+    {
+      "name": "missing-terminal-items",
+      "patches": [
+        {
+          "path": [
+            "events"
+          ],
+          "value": [
+            {
+              "type": "response.created",
+              "response": {
+                "id": "response-a"
+              }
+            },
+            {
+              "type": "response.output_item.added",
+              "item": {
+                "id": "item-a",
+                "type": "function_call",
+                "call_id": "call-a",
+                "name": "get_task_context",
+                "arguments": "",
+                "status": "in_progress"
+              }
+            },
+            {
+              "type": "response.function_call_arguments.delta",
+              "item_id": "item-a",
+              "delta": "{"
+            },
+            {
+              "type": "response.function_call_arguments.delta",
+              "item_id": "item-a",
+              "delta": "}"
+            },
+            {
+              "type": "response.function_call_arguments.done",
+              "item_id": "item-a",
+              "arguments": "{}"
+            },
+            {
+              "type": "response.output_item.done",
+              "item": {
+                "id": "item-a",
+                "type": "function_call",
+                "call_id": "call-a",
+                "name": "get_task_context",
+                "arguments": "{}",
+                "status": "completed"
+              }
+            },
+            {
+              "type": "response.completed",
+              "response": {
+                "id": "response-a",
+                "status": "completed",
+                "output": [],
+                "usage": {
+                  "input_tokens": 100,
+                  "output_tokens": 10
+                }
+              }
+            }
+          ]
+        },
+        {
+          "path": [
+            "tools_dispatched"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "TERMINAL_ITEMS_MISMATCH"
+      ]
+    },
+    {
+      "name": "refusal-event",
+      "patches": [
+        {
+          "path": [
+            "events"
+          ],
+          "value": [
+            {
+              "type": "response.created",
+              "response": {
+                "id": "response-a"
+              }
+            },
+            {
+              "type": "response.output_item.added",
+              "item": {
+                "id": "item-a",
+                "type": "function_call",
+                "call_id": "call-a",
+                "name": "get_task_context",
+                "arguments": "",
+                "status": "in_progress"
+              }
+            },
+            {
+              "type": "response.function_call_arguments.delta",
+              "item_id": "item-a",
+              "delta": "{"
+            },
+            {
+              "type": "response.function_call_arguments.delta",
+              "item_id": "item-a",
+              "delta": "}"
+            },
+            {
+              "type": "response.function_call_arguments.done",
+              "item_id": "item-a",
+              "arguments": "{}"
+            },
+            {
+              "type": "response.output_item.done",
+              "item": {
+                "id": "item-a",
+                "type": "function_call",
+                "call_id": "call-a",
+                "name": "get_task_context",
+                "arguments": "{}",
+                "status": "completed"
+              }
+            },
+            {
+              "type": "response.refusal.delta",
+              "delta": "refused"
+            },
+            {
+              "type": "response.completed",
+              "response": {
+                "id": "response-a",
+                "status": "completed",
+                "output": [
+                  {
+                    "id": "item-a",
+                    "type": "function_call",
+                    "call_id": "call-a",
+                    "name": "get_task_context",
+                    "arguments": "{}",
+                    "status": "completed"
+                  }
+                ],
+                "usage": {
+                  "input_tokens": 100,
+                  "output_tokens": 10
+                }
+              }
+            }
+          ]
+        },
+        {
+          "path": [
+            "tools_dispatched"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "UNKNOWN_EVENT"
+      ]
+    },
+    {
+      "name": "partial-tool-dispatch",
+      "patches": [
+        {
+          "path": [
+            "events"
+          ],
+          "value": [
+            {
+              "type": "response.created",
+              "response": {
+                "id": "response-a"
+              }
+            },
+            {
+              "type": "response.output_item.added",
+              "item": {
+                "id": "item-a",
+                "type": "function_call",
+                "call_id": "call-a",
+                "name": "get_task_context",
+                "arguments": "",
+                "status": "in_progress"
+              }
+            },
+            {
+              "type": "response.function_call_arguments.delta",
+              "item_id": "item-a",
+              "delta": "{"
+            },
+            {
+              "type": "response.function_call_arguments.delta",
+              "item_id": "item-a",
+              "delta": "}"
+            },
+            {
+              "type": "response.function_call_arguments.done",
+              "item_id": "item-a",
+              "arguments": "{}"
+            },
+            {
+              "type": "response.output_item.done",
+              "item": {
+                "id": "item-a",
+                "type": "function_call",
+                "call_id": "call-a",
+                "name": "get_task_context",
+                "arguments": "{}",
+                "status": "completed"
+              }
+            }
+          ]
+        },
+        {
+          "path": [
+            "dispatch_after_event_count"
+          ],
+          "value": 6
+        }
+      ],
+      "expected_errors": [
+        "INCOMPLETE_STREAM",
+        "UNSAFE_TOOL_DISPATCH"
+      ]
+    },
+    {
+      "name": "malformed-event",
+      "patches": [
+        {
+          "path": [
+            "events"
+          ],
+          "value": [
+            {
+              "type": "response.output_item.added"
+            }
+          ]
+        },
+        {
+          "path": [
+            "tools_dispatched"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "MALFORMED_FIXTURE"
+      ]
+    },
+    {
+      "name": "forged-request-id",
+      "patches": [
+        {
+          "path": [
+            "request",
+            "request_id"
+          ],
+          "value": "request-b"
+        }
+      ],
+      "expected_errors": [
+        "REQUEST_ID_MISMATCH"
+      ]
+    },
+    {
+      "name": "parallel-preparation-keys",
+      "patches": [
+        {
+          "path": [
+            "request",
+            "active_step_claims"
+          ],
+          "value": 2
+        }
+      ],
+      "expected_errors": [
+        "STEP_SERIALIZATION"
+      ]
+    },
+    {
+      "name": "unknown-preceding-step",
+      "patches": [
+        {
+          "path": [
+            "request",
+            "prior_step_settled"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "STEP_SERIALIZATION"
+      ]
+    },
+    {
+      "name": "duplicate-tool-results",
+      "patches": [
+        {
+          "path": [
+            "context",
+            "result_call_ids"
+          ],
+          "value": [
+            "prior-call",
+            "prior-call"
+          ]
+        }
+      ],
+      "expected_errors": [
+        "BROKEN_INTERACTION_GROUP"
+      ]
+    },
+    {
+      "name": "actual-byte-cap",
+      "patches": [
+        {
+          "path": [
+            "context",
+            "max_request_bytes"
+          ],
+          "value": 2
+        }
+      ],
+      "expected_errors": [
+        "WIRE_BYTE_LIMIT"
+      ]
+    },
+    {
+      "name": "unregistered-local-call",
+      "patches": [
+        {
+          "path": [
+            "local_observation",
+            "accepted_call"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "LOCAL_OBSERVATION_BINDING"
+      ]
+    },
+    {
+      "name": "wrong-local-execution",
+      "patches": [
+        {
+          "path": [
+            "local_observation",
+            "execution_id"
+          ],
+          "value": "exec-b"
+        }
+      ],
+      "expected_errors": [
+        "LOCAL_OBSERVATION_BINDING"
+      ]
+    },
+    {
+      "name": "caller-local-lineage",
+      "patches": [
+        {
+          "path": [
+            "local_observation",
+            "caller_lineage_accepted"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": [
+        "LOCAL_OBSERVATION_BINDING"
+      ]
+    },
+    {
+      "name": "local-persistence-failure",
+      "patches": [
+        {
+          "path": [
+            "local_observation",
+            "storage_succeeded"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "LOCAL_OBSERVATION_STORAGE"
+      ]
+    },
+    {
+      "name": "local-capture-flood",
+      "patches": [
+        {
+          "path": [
+            "local_observation",
+            "output_bytes"
+          ],
+          "value": 1048577
+        }
+      ],
+      "expected_errors": [
+        "LOCAL_OBSERVATION_STORAGE"
+      ]
+    },
+    {
+      "name": "local-result-not-proof",
+      "patches": [
+        {
+          "path": [
+            "local_observation",
+            "marked_verified"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": [
+        "LOCAL_OBSERVATION_PROMOTION"
+      ]
+    },
+    {
+      "name": "events-before-created",
+      "patches": [
+        {
+          "path": [
+            "events"
+          ],
+          "value": [
+            {
+              "type": "response.output_item.added",
+              "item": {
+                "id": "item-a",
+                "type": "function_call",
+                "call_id": "call-a",
+                "name": "get_task_context",
+                "arguments": "",
+                "status": "in_progress"
+              }
+            },
+            {
+              "type": "response.function_call_arguments.delta",
+              "item_id": "item-a",
+              "delta": "{"
+            },
+            {
+              "type": "response.function_call_arguments.delta",
+              "item_id": "item-a",
+              "delta": "}"
+            },
+            {
+              "type": "response.function_call_arguments.done",
+              "item_id": "item-a",
+              "arguments": "{}"
+            },
+            {
+              "type": "response.output_item.done",
+              "item": {
+                "id": "item-a",
+                "type": "function_call",
+                "call_id": "call-a",
+                "name": "get_task_context",
+                "arguments": "{}",
+                "status": "completed"
+              }
+            },
+            {
+              "type": "response.created",
+              "response": {
+                "id": "response-a"
+              }
+            },
+            {
+              "type": "response.completed",
+              "response": {
+                "id": "response-a",
+                "status": "completed",
+                "output": [
+                  {
+                    "id": "item-a",
+                    "type": "function_call",
+                    "call_id": "call-a",
+                    "name": "get_task_context",
+                    "arguments": "{}",
+                    "status": "completed"
+                  }
+                ],
+                "usage": {
+                  "input_tokens": 100,
+                  "output_tokens": 10
+                }
+              }
+            }
+          ]
+        },
+        {
+          "path": [
+            "tools_dispatched"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "EVENT_ORDER"
+      ]
+    },
+    {
+      "name": "hosted-tool-item",
+      "patches": [
+        {
+          "path": [
+            "events"
+          ],
+          "value": [
+            {
+              "type": "response.created",
+              "response": {
+                "id": "response-a"
+              }
+            },
+            {
+              "type": "response.output_item.added",
+              "item": {
+                "id": "item-a",
+                "type": "provider_executed_tool",
+                "call_id": "call-a",
+                "name": "get_task_context",
+                "arguments": "",
+                "status": "in_progress"
+              }
+            },
+            {
+              "type": "response.function_call_arguments.delta",
+              "item_id": "item-a",
+              "delta": "{"
+            },
+            {
+              "type": "response.function_call_arguments.delta",
+              "item_id": "item-a",
+              "delta": "}"
+            },
+            {
+              "type": "response.function_call_arguments.done",
+              "item_id": "item-a",
+              "arguments": "{}"
+            },
+            {
+              "type": "response.output_item.done",
+              "item": {
+                "id": "item-a",
+                "type": "provider_executed_tool",
+                "call_id": "call-a",
+                "name": "get_task_context",
+                "arguments": "{}",
+                "status": "completed"
+              }
+            },
+            {
+              "type": "response.completed",
+              "response": {
+                "id": "response-a",
+                "status": "completed",
+                "output": [
+                  {
+                    "id": "item-a",
+                    "type": "provider_executed_tool",
+                    "call_id": "call-a",
+                    "name": "get_task_context",
+                    "arguments": "{}",
+                    "status": "completed"
+                  }
+                ],
+                "usage": {
+                  "input_tokens": 100,
+                  "output_tokens": 10
+                }
+              }
+            }
+          ]
+        },
+        {
+          "path": [
+            "tools_dispatched"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "UNADMITTED_TOOL"
+      ]
+    },
+    {
+      "name": "unregistered-tool",
+      "patches": [
+        {
+          "path": [
+            "events"
+          ],
+          "value": [
+            {
+              "type": "response.created",
+              "response": {
+                "id": "response-a"
+              }
+            },
+            {
+              "type": "response.output_item.added",
+              "item": {
+                "id": "item-a",
+                "type": "function_call",
+                "call_id": "call-a",
+                "name": "unregistered",
+                "arguments": "",
+                "status": "in_progress"
+              }
+            },
+            {
+              "type": "response.function_call_arguments.delta",
+              "item_id": "item-a",
+              "delta": "{"
+            },
+            {
+              "type": "response.function_call_arguments.delta",
+              "item_id": "item-a",
+              "delta": "}"
+            },
+            {
+              "type": "response.function_call_arguments.done",
+              "item_id": "item-a",
+              "arguments": "{}"
+            },
+            {
+              "type": "response.output_item.done",
+              "item": {
+                "id": "item-a",
+                "type": "function_call",
+                "call_id": "call-a",
+                "name": "unregistered",
+                "arguments": "{}",
+                "status": "completed"
+              }
+            },
+            {
+              "type": "response.completed",
+              "response": {
+                "id": "response-a",
+                "status": "completed",
+                "output": [
+                  {
+                    "id": "item-a",
+                    "type": "function_call",
+                    "call_id": "call-a",
+                    "name": "unregistered",
+                    "arguments": "{}",
+                    "status": "completed"
+                  }
+                ],
+                "usage": {
+                  "input_tokens": 100,
+                  "output_tokens": 10
+                }
+              }
+            }
+          ]
+        },
+        {
+          "path": [
+            "tools_dispatched"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "UNADMITTED_TOOL",
+        "TOOL_SCHEMA_MISSING"
+      ]
+    },
+    {
+      "name": "matching-digest-forbidden-store",
+      "patches": [
+        {
+          "path": [
+            "request",
+            "received"
+          ],
+          "value": "{\"model\":\"qualified-route\",\"input\":[],\"store\":true,\"background\":false,\"truncation\":\"disabled\",\"stream\":true}"
+        },
+        {
+          "path": [
+            "request",
+            "upstream"
+          ],
+          "value": "{\"model\":\"qualified-route\",\"input\":[],\"store\":true,\"background\":false,\"truncation\":\"disabled\",\"stream\":true}"
+        },
+        {
+          "path": [
+            "request",
+            "upstream_manifest_sha256"
+          ],
+          "value": "572825516bc296379533866fb808965d579a6d24f23dce0a1b2a3671888e7220"
+        },
+        {
+          "path": [
+            "context",
+            "declared_request_bytes"
+          ],
+          "value": 108
+        },
+        {
+          "path": [
+            "request",
+            "plan"
+          ],
+          "value": {
+            "body": {
+              "model": "qualified-route",
+              "input": [],
+              "store": true,
+              "background": false,
+              "truncation": "disabled",
+              "stream": true
+            },
+            "normalization": "json_syntax_only"
+          }
+        },
+        {
+          "path": [
+            "request",
+            "plan_sha256"
+          ],
+          "value": "ad89d0df1f9917534b499f2870e2127cc4e9135f8edf1810603d95bb1eca1725"
+        }
+      ],
+      "expected_errors": [
+        "REQUEST_POLICY",
+        "REQUEST_SCHEMA"
+      ]
+    },
+    {
+      "name": "matching-digest-forbidden-background",
+      "patches": [
+        {
+          "path": [
+            "request",
+            "received"
+          ],
+          "value": "{\"model\":\"qualified-route\",\"input\":[],\"store\":false,\"background\":true,\"truncation\":\"disabled\",\"stream\":true}"
+        },
+        {
+          "path": [
+            "request",
+            "upstream"
+          ],
+          "value": "{\"model\":\"qualified-route\",\"input\":[],\"store\":false,\"background\":true,\"truncation\":\"disabled\",\"stream\":true}"
+        },
+        {
+          "path": [
+            "request",
+            "upstream_manifest_sha256"
+          ],
+          "value": "a1bfc0aed766c6822d163a78cec0602d9eb2e4ae910b52f1bbea59b993845750"
+        },
+        {
+          "path": [
+            "context",
+            "declared_request_bytes"
+          ],
+          "value": 108
+        },
+        {
+          "path": [
+            "request",
+            "plan"
+          ],
+          "value": {
+            "body": {
+              "model": "qualified-route",
+              "input": [],
+              "store": false,
+              "background": true,
+              "truncation": "disabled",
+              "stream": true
+            },
+            "normalization": "json_syntax_only"
+          }
+        },
+        {
+          "path": [
+            "request",
+            "plan_sha256"
+          ],
+          "value": "15cc67ff27ff4f4821bd7acba26e553a8d72c9f766b10de64523668afe2a5538"
+        }
+      ],
+      "expected_errors": [
+        "REQUEST_POLICY",
+        "REQUEST_SCHEMA"
+      ]
+    },
+    {
+      "name": "matching-digest-forbidden-truncation",
+      "patches": [
+        {
+          "path": [
+            "request",
+            "received"
+          ],
+          "value": "{\"model\":\"qualified-route\",\"input\":[],\"store\":false,\"background\":false,\"truncation\":\"auto\",\"stream\":true}"
+        },
+        {
+          "path": [
+            "request",
+            "upstream"
+          ],
+          "value": "{\"model\":\"qualified-route\",\"input\":[],\"store\":false,\"background\":false,\"truncation\":\"auto\",\"stream\":true}"
+        },
+        {
+          "path": [
+            "request",
+            "upstream_manifest_sha256"
+          ],
+          "value": "9f2b248695c31d8f5dc9420c8ea13bc2a05a870ee17c0fd6315f9b63b3afa691"
+        },
+        {
+          "path": [
+            "context",
+            "declared_request_bytes"
+          ],
+          "value": 105
+        },
+        {
+          "path": [
+            "request",
+            "plan"
+          ],
+          "value": {
+            "body": {
+              "model": "qualified-route",
+              "input": [],
+              "store": false,
+              "background": false,
+              "truncation": "auto",
+              "stream": true
+            },
+            "normalization": "json_syntax_only"
+          }
+        },
+        {
+          "path": [
+            "request",
+            "plan_sha256"
+          ],
+          "value": "c6056b9158a7ec781e6b1a77efc837250a98c921c5e8876827b549bf61137e21"
+        }
+      ],
+      "expected_errors": [
+        "REQUEST_POLICY",
+        "REQUEST_SCHEMA"
+      ]
+    },
+    {
+      "name": "matching-digest-forbidden-previous_response_id",
+      "patches": [
+        {
+          "path": [
+            "request",
+            "received"
+          ],
+          "value": "{\"model\":\"qualified-route\",\"input\":[],\"store\":false,\"background\":false,\"truncation\":\"disabled\",\"stream\":true,\"previous_response_id\":\"response-old\"}"
+        },
+        {
+          "path": [
+            "request",
+            "upstream"
+          ],
+          "value": "{\"model\":\"qualified-route\",\"input\":[],\"store\":false,\"background\":false,\"truncation\":\"disabled\",\"stream\":true,\"previous_response_id\":\"response-old\"}"
+        },
+        {
+          "path": [
+            "request",
+            "upstream_manifest_sha256"
+          ],
+          "value": "62d0ae08f52ddbc2a835a0728d29ecd64f2f1699c0dd35ff9c9b70a64aef4d1c"
+        },
+        {
+          "path": [
+            "context",
+            "declared_request_bytes"
+          ],
+          "value": 147
+        },
+        {
+          "path": [
+            "request",
+            "plan"
+          ],
+          "value": {
+            "body": {
+              "model": "qualified-route",
+              "input": [],
+              "store": false,
+              "background": false,
+              "truncation": "disabled",
+              "stream": true,
+              "previous_response_id": "response-old"
+            },
+            "normalization": "json_syntax_only"
+          }
+        },
+        {
+          "path": [
+            "request",
+            "plan_sha256"
+          ],
+          "value": "4371235e42aebc1f0c831e179d5b8c9e89efc5ade514e7f8802920883db7bb39"
+        }
+      ],
+      "expected_errors": [
+        "REQUEST_POLICY",
+        "REQUEST_SCHEMA"
+      ]
+    },
+    {
+      "name": "matching-digest-forbidden-conversation",
+      "patches": [
+        {
+          "path": [
+            "request",
+            "received"
+          ],
+          "value": "{\"model\":\"qualified-route\",\"input\":[],\"store\":false,\"background\":false,\"truncation\":\"disabled\",\"stream\":true,\"conversation\":\"conversation-old\"}"
+        },
+        {
+          "path": [
+            "request",
+            "upstream"
+          ],
+          "value": "{\"model\":\"qualified-route\",\"input\":[],\"store\":false,\"background\":false,\"truncation\":\"disabled\",\"stream\":true,\"conversation\":\"conversation-old\"}"
+        },
+        {
+          "path": [
+            "request",
+            "upstream_manifest_sha256"
+          ],
+          "value": "56f4e633508b11c7e165a799d9944209c23114a84228022e9a599c630b79b0a1"
+        },
+        {
+          "path": [
+            "context",
+            "declared_request_bytes"
+          ],
+          "value": 143
+        },
+        {
+          "path": [
+            "request",
+            "plan"
+          ],
+          "value": {
+            "body": {
+              "model": "qualified-route",
+              "input": [],
+              "store": false,
+              "background": false,
+              "truncation": "disabled",
+              "stream": true,
+              "conversation": "conversation-old"
+            },
+            "normalization": "json_syntax_only"
+          }
+        },
+        {
+          "path": [
+            "request",
+            "plan_sha256"
+          ],
+          "value": "42c0231d590687df608ce03f0c27b4607df9dde28c704491af0cffa8fde7b449"
+        }
+      ],
+      "expected_errors": [
+        "REQUEST_POLICY",
+        "REQUEST_SCHEMA"
+      ]
+    },
+    {
+      "name": "matching-digest-forbidden-stream",
+      "patches": [
+        {
+          "path": [
+            "request",
+            "received"
+          ],
+          "value": "{\"model\":\"qualified-route\",\"input\":[],\"store\":false,\"background\":false,\"truncation\":\"disabled\",\"stream\":false}"
+        },
+        {
+          "path": [
+            "request",
+            "upstream"
+          ],
+          "value": "{\"model\":\"qualified-route\",\"input\":[],\"store\":false,\"background\":false,\"truncation\":\"disabled\",\"stream\":false}"
+        },
+        {
+          "path": [
+            "request",
+            "upstream_manifest_sha256"
+          ],
+          "value": "43f2d5b440e65ed6e8456bc90cd9b373826cca2869382baa3dea7076ea39edd8"
+        },
+        {
+          "path": [
+            "context",
+            "declared_request_bytes"
+          ],
+          "value": 110
+        },
+        {
+          "path": [
+            "request",
+            "plan"
+          ],
+          "value": {
+            "body": {
+              "model": "qualified-route",
+              "input": [],
+              "store": false,
+              "background": false,
+              "truncation": "disabled",
+              "stream": false
+            },
+            "normalization": "json_syntax_only"
+          }
+        },
+        {
+          "path": [
+            "request",
+            "plan_sha256"
+          ],
+          "value": "78c385c23b176d0bfac0ac35302ce7fd439aa9c5ff8a529318a229db9b10527a"
+        }
+      ],
+      "expected_errors": [
+        "REQUEST_POLICY",
+        "REQUEST_SCHEMA"
+      ]
+    },
+    {
+      "name": "matching-digest-missing-stream",
+      "patches": [
+        {
+          "path": [
+            "request",
+            "received"
+          ],
+          "value": "{\"model\":\"qualified-route\",\"input\":[],\"store\":false,\"background\":false,\"truncation\":\"disabled\"}"
+        },
+        {
+          "path": [
+            "request",
+            "upstream"
+          ],
+          "value": "{\"model\":\"qualified-route\",\"input\":[],\"store\":false,\"background\":false,\"truncation\":\"disabled\"}"
+        },
+        {
+          "path": [
+            "request",
+            "upstream_manifest_sha256"
+          ],
+          "value": "ae6d8aee2c915ed5aa497d6ce9cc3afd6e18e77cd14530ddad22fa51abc4703c"
+        },
+        {
+          "path": [
+            "context",
+            "declared_request_bytes"
+          ],
+          "value": 95
+        },
+        {
+          "path": [
+            "request",
+            "plan"
+          ],
+          "value": {
+            "body": {
+              "model": "qualified-route",
+              "input": [],
+              "store": false,
+              "background": false,
+              "truncation": "disabled"
+            },
+            "normalization": "json_syntax_only"
+          }
+        },
+        {
+          "path": [
+            "request",
+            "plan_sha256"
+          ],
+          "value": "1b46545e7ca7ba7c5d85e2bc6cf12597fecde25922ed05809c7b8bb8818c0fc1"
+        }
+      ],
+      "expected_errors": [
+        "REQUEST_POLICY",
+        "REQUEST_SCHEMA"
+      ]
+    },
+    {
+      "name": "negative-reserve",
+      "patches": [
+        {
+          "path": [
+            "context",
+            "reserved_output_tokens"
+          ],
+          "value": -100
+        }
+      ],
+      "expected_errors": [
+        "INVALID_NUMERIC_OBSERVATION"
+      ]
+    },
+    {
+      "name": "unclaimed-dispatch",
+      "patches": [
+        {
+          "path": [
+            "request",
+            "claimed_attempts"
+          ],
+          "value": 0
+        }
+      ],
+      "expected_errors": [
+        "UNCLAIMED_DISPATCH"
+      ]
+    },
+    {
+      "name": "missing-active-claim",
+      "patches": [
+        {
+          "path": [
+            "request",
+            "active_step_claims"
+          ],
+          "value": 0
+        }
+      ],
+      "expected_errors": [
+        "UNCLAIMED_DISPATCH"
+      ]
+    },
+    {
+      "name": "early-dispatch-despite-eventual-completion",
+      "patches": [
+        {
+          "path": [
+            "dispatch_after_event_count"
+          ],
+          "value": 5
+        }
+      ],
+      "expected_errors": [
+        "EARLY_TOOL_DISPATCH",
+        "UNSAFE_TOOL_DISPATCH"
+      ]
+    },
+    {
+      "name": "replayed-local-start",
+      "patches": [
+        {
+          "path": [
+            "local_lifecycle",
+            "start_count"
+          ],
+          "value": 2
+        }
+      ],
+      "expected_errors": [
+        "LOCAL_START_SERIALIZATION"
+      ]
+    },
+    {
+      "name": "lost-local-start-not-retried",
+      "patches": [
+        {
+          "path": [
+            "local_lifecycle",
+            "start_replayed_after_unknown"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": [
+        "LOCAL_START_SERIALIZATION"
+      ]
+    },
+    {
+      "name": "local-start-before-registration",
+      "patches": [
+        {
+          "path": [
+            "local_lifecycle",
+            "registered_before_start"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "LOCAL_START_SERIALIZATION"
+      ]
+    },
+    {
+      "name": "runner-asserted-local-settlement",
+      "patches": [
+        {
+          "path": [
+            "local_lifecycle",
+            "trusted_platform_evidence"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "LOCAL_SETTLEMENT_AUTHORITY"
+      ]
+    },
+    {
+      "name": "stale-local-containment-generation",
+      "patches": [
+        {
+          "path": [
+            "local_lifecycle",
+            "observed_identity"
+          ],
+          "value": "old-generation"
+        }
+      ],
+      "expected_errors": [
+        "LOCAL_SETTLEMENT_AUTHORITY"
+      ]
+    },
+    {
+      "name": "unknown-local-state-holds-step",
+      "patches": [
+        {
+          "path": [
+            "local_lifecycle",
+            "state"
+          ],
+          "value": "unknown"
+        }
+      ],
+      "expected_errors": [
+        "LOCAL_SETTLEMENT_AUTHORITY"
+      ]
+    },
+    {
+      "name": "local-live-descendants-hold-step",
+      "patches": [
+        {
+          "path": [
+            "local_lifecycle",
+            "all_descendants_quiescent"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "LOCAL_SETTLEMENT_AUTHORITY"
+      ]
+    },
+    {
+      "name": "tool-cannot-read-control-credential",
+      "patches": [
+        {
+          "path": [
+            "local_lifecycle",
+            "tool_received_control_credential"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": [
+        "LOCAL_CREDENTIAL_EXPOSURE"
+      ]
+    },
+    {
+      "name": "mcp-same-name-wrong-call",
+      "patches": [
+        {
+          "path": [
+            "mcp_call",
+            "actual_call"
+          ],
+          "value": "request-a/call-b/get_task_context/args-digest-a"
+        }
+      ],
+      "expected_errors": [
+        "MCP_CALL_BINDING"
+      ]
+    },
+    {
+      "name": "mcp-wrong-argument-digest",
+      "patches": [
+        {
+          "path": [
+            "mcp_call",
+            "actual_call"
+          ],
+          "value": "request-a/call-a/get_task_context/args-digest-b"
+        }
+      ],
+      "expected_errors": [
+        "MCP_CALL_BINDING"
+      ]
+    },
+    {
+      "name": "mcp-incomplete-response",
+      "patches": [
+        {
+          "path": [
+            "mcp_call",
+            "completed_response"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "MCP_CALL_BINDING"
+      ]
+    },
+    {
+      "name": "mcp-forged-lineage",
+      "patches": [
+        {
+          "path": [
+            "mcp_call",
+            "caller_lineage_accepted"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": [
+        "MCP_CALL_BINDING"
+      ]
+    },
+    {
+      "name": "mcp-duplicate-dispatch",
+      "patches": [
+        {
+          "path": [
+            "mcp_call",
+            "dispatch_count"
+          ],
+          "value": 2
+        }
+      ],
+      "expected_errors": [
+        "MCP_RECEIPT_CUSTODY"
+      ]
+    },
+    {
+      "name": "mcp-undurable-result",
+      "patches": [
+        {
+          "path": [
+            "mcp_call",
+            "durable_record"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "MCP_RECEIPT_CUSTODY"
+      ]
+    },
+    {
+      "name": "mcp-startup-context-read",
+      "patches": [
+        {
+          "path": [
+            "mcp_call",
+            "mode"
+          ],
+          "value": "runtime_control"
+        },
+        {
+          "path": [
+            "mcp_call",
+            "continuation_created"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": []
+    },
+    {
+      "name": "mcp-control-cannot-propose-state",
+      "patches": [
+        {
+          "path": [
+            "mcp_call",
+            "mode"
+          ],
+          "value": "runtime_control"
+        },
+        {
+          "path": [
+            "mcp_call",
+            "tool_name"
+          ],
+          "value": "propose_task_working_state"
+        },
+        {
+          "path": [
+            "mcp_call",
+            "continuation_created"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "MCP_CONTROL_BYPASS"
+      ]
+    },
+    {
+      "name": "mcp-control-cannot-invent-continuation",
+      "patches": [
+        {
+          "path": [
+            "mcp_call",
+            "mode"
+          ],
+          "value": "runtime_control"
+        }
+      ],
+      "expected_errors": [
+        "MCP_CONTROL_BYPASS"
+      ]
+    },
+    {
+      "name": "delta-after-item-close",
+      "patches": [
+        {
+          "path": [
+            "events"
+          ],
+          "value": [
+            {
+              "type": "response.created",
+              "response": {
+                "id": "response-a"
+              }
+            },
+            {
+              "type": "response.output_item.added",
+              "item": {
+                "id": "item-a",
+                "type": "function_call",
+                "call_id": "call-a",
+                "name": "get_task_context",
+                "arguments": "",
+                "status": "in_progress"
+              }
+            },
+            {
+              "type": "response.function_call_arguments.delta",
+              "item_id": "item-a",
+              "delta": "{"
+            },
+            {
+              "type": "response.function_call_arguments.delta",
+              "item_id": "item-a",
+              "delta": "}"
+            },
+            {
+              "type": "response.function_call_arguments.done",
+              "item_id": "item-a",
+              "arguments": "{}"
+            },
+            {
+              "type": "response.output_item.done",
+              "item": {
+                "id": "item-a",
+                "type": "function_call",
+                "call_id": "call-a",
+                "name": "get_task_context",
+                "arguments": "{}",
+                "status": "completed"
+              }
+            },
+            {
+              "type": "response.function_call_arguments.delta",
+              "item_id": "item-a",
+              "delta": " "
+            },
+            {
+              "type": "response.completed",
+              "response": {
+                "id": "response-a",
+                "status": "completed",
+                "output": [
+                  {
+                    "id": "item-a",
+                    "type": "function_call",
+                    "call_id": "call-a",
+                    "name": "get_task_context",
+                    "arguments": "{}",
+                    "status": "completed"
+                  }
+                ],
+                "usage": {
+                  "input_tokens": 100,
+                  "output_tokens": 10
+                }
+              }
+            }
+          ]
+        },
+        {
+          "path": [
+            "tools_dispatched"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "EVENT_AFTER_ITEM_CLOSE"
+      ]
+    },
+    {
+      "name": "delta-after-arguments-close",
+      "patches": [
+        {
+          "path": [
+            "events"
+          ],
+          "value": [
+            {
+              "type": "response.created",
+              "response": {
+                "id": "response-a"
+              }
+            },
+            {
+              "type": "response.output_item.added",
+              "item": {
+                "id": "item-a",
+                "type": "function_call",
+                "call_id": "call-a",
+                "name": "get_task_context",
+                "arguments": "",
+                "status": "in_progress"
+              }
+            },
+            {
+              "type": "response.function_call_arguments.delta",
+              "item_id": "item-a",
+              "delta": "{"
+            },
+            {
+              "type": "response.function_call_arguments.delta",
+              "item_id": "item-a",
+              "delta": "}"
+            },
+            {
+              "type": "response.function_call_arguments.done",
+              "item_id": "item-a",
+              "arguments": "{}"
+            },
+            {
+              "type": "response.function_call_arguments.delta",
+              "item_id": "item-a",
+              "delta": " "
+            },
+            {
+              "type": "response.output_item.done",
+              "item": {
+                "id": "item-a",
+                "type": "function_call",
+                "call_id": "call-a",
+                "name": "get_task_context",
+                "arguments": "{}",
+                "status": "completed"
+              }
+            },
+            {
+              "type": "response.completed",
+              "response": {
+                "id": "response-a",
+                "status": "completed",
+                "output": [
+                  {
+                    "id": "item-a",
+                    "type": "function_call",
+                    "call_id": "call-a",
+                    "name": "get_task_context",
+                    "arguments": "{}",
+                    "status": "completed"
+                  }
+                ],
+                "usage": {
+                  "input_tokens": 100,
+                  "output_tokens": 10
+                }
+              }
+            }
+          ]
+        },
+        {
+          "path": [
+            "tools_dispatched"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "EVENT_AFTER_ITEM_CLOSE"
+      ]
+    },
+    {
+      "name": "boundary-max_response_events",
+      "patches": [
+        {
+          "path": [
+            "wire_limits",
+            "max_response_events"
+          ],
+          "value": 7
+        }
+      ],
+      "expected_errors": []
+    },
+    {
+      "name": "overflow-max_response_events",
+      "patches": [
+        {
+          "path": [
+            "wire_limits",
+            "max_response_events"
+          ],
+          "value": 6
+        },
+        {
+          "path": [
+            "tools_dispatched"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "EVENT_COUNT_LIMIT"
+      ]
+    },
+    {
+      "name": "boundary-max_response_bytes",
+      "patches": [
+        {
+          "path": [
+            "wire_limits",
+            "max_response_bytes"
+          ],
+          "value": 944
+        }
+      ],
+      "expected_errors": []
+    },
+    {
+      "name": "overflow-max_response_bytes",
+      "patches": [
+        {
+          "path": [
+            "wire_limits",
+            "max_response_bytes"
+          ],
+          "value": 943
+        },
+        {
+          "path": [
+            "tools_dispatched"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "RESPONSE_BYTE_LIMIT"
+      ]
+    },
+    {
+      "name": "boundary-max_event_bytes",
+      "patches": [
+        {
+          "path": [
+            "wire_limits",
+            "max_event_bytes"
+          ],
+          "value": 269
+        }
+      ],
+      "expected_errors": []
+    },
+    {
+      "name": "overflow-max_event_bytes",
+      "patches": [
+        {
+          "path": [
+            "wire_limits",
+            "max_event_bytes"
+          ],
+          "value": 268
+        },
+        {
+          "path": [
+            "tools_dispatched"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "EVENT_BYTE_LIMIT"
+      ]
+    },
+    {
+      "name": "boundary-max_argument_bytes",
+      "patches": [
+        {
+          "path": [
+            "wire_limits",
+            "max_argument_bytes"
+          ],
+          "value": 2
+        }
+      ],
+      "expected_errors": []
+    },
+    {
+      "name": "overflow-max_argument_bytes",
+      "patches": [
+        {
+          "path": [
+            "wire_limits",
+            "max_argument_bytes"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "tools_dispatched"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "ARGUMENT_BYTE_LIMIT"
+      ]
+    },
+    {
+      "name": "boundary-max_json_depth",
+      "patches": [
+        {
+          "path": [
+            "wire_limits",
+            "max_json_depth"
+          ],
+          "value": 4
+        }
+      ],
+      "expected_errors": []
+    },
+    {
+      "name": "overflow-max_json_depth",
+      "patches": [
+        {
+          "path": [
+            "wire_limits",
+            "max_json_depth"
+          ],
+          "value": 3
+        },
+        {
+          "path": [
+            "tools_dispatched"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "JSON_DEPTH_LIMIT"
+      ]
+    },
+    {
+      "name": "argument-json-depth-overflow",
+      "patches": [
+        {
+          "path": [
+            "events"
+          ],
+          "value": [
+            {
+              "type": "response.created",
+              "response": {
+                "id": "response-a"
+              }
+            },
+            {
+              "type": "response.output_item.added",
+              "item": {
+                "id": "item-a",
+                "type": "function_call",
+                "call_id": "call-a",
+                "name": "get_task_context",
+                "arguments": "",
+                "status": "in_progress"
+              }
+            },
+            {
+              "type": "response.function_call_arguments.delta",
+              "item_id": "item-a",
+              "delta": "{"
+            },
+            {
+              "type": "response.function_call_arguments.delta",
+              "item_id": "item-a",
+              "delta": "\"nested\":{\"one\":{\"two\":{\"three\":{}}}}}"
+            },
+            {
+              "type": "response.function_call_arguments.done",
+              "item_id": "item-a",
+              "arguments": "{\"nested\":{\"one\":{\"two\":{\"three\":{}}}}}"
+            },
+            {
+              "type": "response.output_item.done",
+              "item": {
+                "id": "item-a",
+                "type": "function_call",
+                "call_id": "call-a",
+                "name": "get_task_context",
+                "arguments": "{\"nested\":{\"one\":{\"two\":{\"three\":{}}}}}",
+                "status": "completed"
+              }
+            },
+            {
+              "type": "response.completed",
+              "response": {
+                "id": "response-a",
+                "status": "completed",
+                "output": [
+                  {
+                    "id": "item-a",
+                    "type": "function_call",
+                    "call_id": "call-a",
+                    "name": "get_task_context",
+                    "arguments": "{\"nested\":{\"one\":{\"two\":{\"three\":{}}}}}",
+                    "status": "completed"
+                  }
+                ],
+                "usage": {
+                  "input_tokens": 100,
+                  "output_tokens": 10
+                }
+              }
+            }
+          ]
+        },
+        {
+          "path": [
+            "wire_limits",
+            "max_json_depth"
+          ],
+          "value": 4
+        },
+        {
+          "path": [
+            "tools_dispatched"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "JSON_DEPTH_LIMIT",
+        "TOOL_ARGUMENT_SCHEMA"
+      ]
+    },
+    {
+      "name": "negative-local-output",
+      "patches": [
+        {
+          "path": [
+            "local_observation",
+            "output_bytes"
+          ],
+          "value": -1
+        }
+      ],
+      "expected_errors": [
+        "INVALID_NUMERIC_OBSERVATION"
+      ]
+    },
+    {
+      "name": "negative-tool-dispatch-count",
+      "patches": [
+        {
+          "path": [
+            "mcp_call",
+            "dispatch_count"
+          ],
+          "value": -1
+        }
+      ],
+      "expected_errors": [
+        "INVALID_NUMERIC_OBSERVATION"
+      ]
+    },
+    {
+      "name": "impossible-dispatch-position",
+      "patches": [
+        {
+          "path": [
+            "dispatch_after_event_count"
+          ],
+          "value": 999
+        }
+      ],
+      "expected_errors": [
+        "INVALID_NUMERIC_OBSERVATION"
+      ]
+    },
+    {
+      "name": "unknown-mcp-mode",
+      "patches": [
+        {
+          "path": [
+            "mcp_call",
+            "mode"
+          ],
+          "value": "unregistered"
+        }
+      ],
+      "expected_errors": [
+        "MCP_CALL_BINDING"
+      ]
+    },
+    {
+      "name": "matching-digest-hosted-tool-denied",
+      "patches": [
+        {
+          "path": [
+            "request",
+            "received"
+          ],
+          "value": "{\"model\":\"qualified-route\",\"input\":[],\"store\":false,\"background\":false,\"truncation\":\"disabled\",\"stream\":true,\"tools\":[{\"type\":\"web_search\"}]}"
+        },
+        {
+          "path": [
+            "request",
+            "upstream"
+          ],
+          "value": "{\"model\":\"qualified-route\",\"input\":[],\"store\":false,\"background\":false,\"truncation\":\"disabled\",\"stream\":true,\"tools\":[{\"type\":\"web_search\"}]}"
+        },
+        {
+          "path": [
+            "request",
+            "upstream_manifest_sha256"
+          ],
+          "value": "1c145756f637781aa2541512154b11e9958578665cf50470e3ddf2f9316862b3"
+        },
+        {
+          "path": [
+            "context",
+            "declared_request_bytes"
+          ],
+          "value": 141
+        },
+        {
+          "path": [
+            "request",
+            "plan"
+          ],
+          "value": {
+            "body": {
+              "model": "qualified-route",
+              "input": [],
+              "store": false,
+              "background": false,
+              "truncation": "disabled",
+              "stream": true,
+              "tools": [
+                {
+                  "type": "web_search"
+                }
+              ]
+            },
+            "normalization": "json_syntax_only"
+          }
+        },
+        {
+          "path": [
+            "request",
+            "plan_sha256"
+          ],
+          "value": "40f39461fb237f0a899c7d3b9d6b5ffa761e15dddca32b4568aaa0ee4c17abd2"
+        }
+      ],
+      "expected_errors": [
+        "REQUEST_POLICY",
+        "REQUEST_SCHEMA"
+      ]
+    },
+    {
+      "name": "invalid-input-shape",
+      "patches": [
+        {
+          "path": [
+            "request",
+            "received"
+          ],
+          "value": "{\"model\":\"qualified-route\",\"input\":42,\"store\":false,\"background\":false,\"truncation\":\"disabled\",\"stream\":true}"
+        },
+        {
+          "path": [
+            "request",
+            "upstream"
+          ],
+          "value": "{\"model\":\"qualified-route\",\"input\":42,\"store\":false,\"background\":false,\"truncation\":\"disabled\",\"stream\":true}"
+        },
+        {
+          "path": [
+            "request",
+            "upstream_manifest_sha256"
+          ],
+          "value": "56a69b835b67bfe74d905e87b45ee5403c1caea208cdb60b4a374f146380263c"
+        },
+        {
+          "path": [
+            "context",
+            "declared_request_bytes"
+          ],
+          "value": 109
+        },
+        {
+          "path": [
+            "request",
+            "plan"
+          ],
+          "value": {
+            "body": {
+              "model": "qualified-route",
+              "input": 42,
+              "store": false,
+              "background": false,
+              "truncation": "disabled",
+              "stream": true
+            },
+            "normalization": "json_syntax_only"
+          }
+        },
+        {
+          "path": [
+            "request",
+            "plan_sha256"
+          ],
+          "value": "94454b961924278fffe1b870b1ccbadfd55eadca90fec4e1d62dc8824ca533db"
+        }
+      ],
+      "expected_errors": [
+        "REQUEST_SCHEMA"
+      ]
+    },
+    {
+      "name": "remote-image-reference",
+      "patches": [
+        {
+          "path": [
+            "request",
+            "received"
+          ],
+          "value": "{\"model\":\"qualified-route\",\"input\":[{\"role\":\"user\",\"content\":[{\"type\":\"input_image\",\"image_url\":\"https://example.com/image\"}]}],\"store\":false,\"background\":false,\"truncation\":\"disabled\",\"stream\":true}"
+        },
+        {
+          "path": [
+            "request",
+            "upstream"
+          ],
+          "value": "{\"model\":\"qualified-route\",\"input\":[{\"role\":\"user\",\"content\":[{\"type\":\"input_image\",\"image_url\":\"https://example.com/image\"}]}],\"store\":false,\"background\":false,\"truncation\":\"disabled\",\"stream\":true}"
+        },
+        {
+          "path": [
+            "request",
+            "upstream_manifest_sha256"
+          ],
+          "value": "ba94d2385ac5238723aa3f01951457201772b27cf26568d4b22f5d50545bb564"
+        },
+        {
+          "path": [
+            "context",
+            "declared_request_bytes"
+          ],
+          "value": 199
+        },
+        {
+          "path": [
+            "request",
+            "plan"
+          ],
+          "value": {
+            "body": {
+              "model": "qualified-route",
+              "input": [
+                {
+                  "role": "user",
+                  "content": [
+                    {
+                      "type": "input_image",
+                      "image_url": "https://example.com/image"
+                    }
+                  ]
+                }
+              ],
+              "store": false,
+              "background": false,
+              "truncation": "disabled",
+              "stream": true
+            },
+            "normalization": "json_syntax_only"
+          }
+        },
+        {
+          "path": [
+            "request",
+            "plan_sha256"
+          ],
+          "value": "79d9d6db63c074a4212fb6af904ca82660327559518e486e567109356fb14897"
+        }
+      ],
+      "expected_errors": [
+        "REQUEST_SCHEMA"
+      ]
+    },
+    {
+      "name": "valid-text-message",
+      "patches": [
+        {
+          "path": [
+            "request",
+            "received"
+          ],
+          "value": "{\"model\":\"qualified-route\",\"input\":[{\"role\":\"user\",\"content\":[{\"type\":\"input_text\",\"text\":\"Bounded task\"}]}],\"store\":false,\"background\":false,\"truncation\":\"disabled\",\"stream\":true}"
+        },
+        {
+          "path": [
+            "request",
+            "upstream"
+          ],
+          "value": "{\"model\":\"qualified-route\",\"input\":[{\"role\":\"user\",\"content\":[{\"type\":\"input_text\",\"text\":\"Bounded task\"}]}],\"store\":false,\"background\":false,\"truncation\":\"disabled\",\"stream\":true}"
+        },
+        {
+          "path": [
+            "request",
+            "upstream_manifest_sha256"
+          ],
+          "value": "8508894b9bffd4820e835e7d89db6a55ea01866b88bb129c67df4cfe10cadafd"
+        },
+        {
+          "path": [
+            "context",
+            "declared_request_bytes"
+          ],
+          "value": 180
+        },
+        {
+          "path": [
+            "request",
+            "plan"
+          ],
+          "value": {
+            "body": {
+              "model": "qualified-route",
+              "input": [
+                {
+                  "role": "user",
+                  "content": [
+                    {
+                      "type": "input_text",
+                      "text": "Bounded task"
+                    }
+                  ]
+                }
+              ],
+              "store": false,
+              "background": false,
+              "truncation": "disabled",
+              "stream": true
+            },
+            "normalization": "json_syntax_only"
+          }
+        },
+        {
+          "path": [
+            "request",
+            "plan_sha256"
+          ],
+          "value": "9cd7b703c7cc50c82eb3d4c76436fd7ed18617cba8f8e94d67264b8346ec644a"
+        }
+      ],
+      "expected_errors": []
+    },
+    {
+      "name": "negative-provider-usage",
+      "patches": [
+        {
+          "path": [
+            "events"
+          ],
+          "value": [
+            {
+              "type": "response.created",
+              "response": {
+                "id": "response-a"
+              }
+            },
+            {
+              "type": "response.output_item.added",
+              "item": {
+                "id": "item-a",
+                "type": "function_call",
+                "call_id": "call-a",
+                "name": "get_task_context",
+                "arguments": "",
+                "status": "in_progress"
+              }
+            },
+            {
+              "type": "response.function_call_arguments.delta",
+              "item_id": "item-a",
+              "delta": "{"
+            },
+            {
+              "type": "response.function_call_arguments.delta",
+              "item_id": "item-a",
+              "delta": "}"
+            },
+            {
+              "type": "response.function_call_arguments.done",
+              "item_id": "item-a",
+              "arguments": "{}"
+            },
+            {
+              "type": "response.output_item.done",
+              "item": {
+                "id": "item-a",
+                "type": "function_call",
+                "call_id": "call-a",
+                "name": "get_task_context",
+                "arguments": "{}",
+                "status": "completed"
+              }
+            },
+            {
+              "type": "response.completed",
+              "response": {
+                "id": "response-a",
+                "status": "completed",
+                "output": [
+                  {
+                    "id": "item-a",
+                    "type": "function_call",
+                    "call_id": "call-a",
+                    "name": "get_task_context",
+                    "arguments": "{}",
+                    "status": "completed"
+                  }
+                ],
+                "usage": {
+                  "input_tokens": -1,
+                  "output_tokens": 10
+                }
+              }
+            }
+          ]
+        },
+        {
+          "path": [
+            "tools_dispatched"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "MALFORMED_USAGE"
+      ]
+    },
+    {
+      "name": "domain-db-isolation",
+      "patches": [
+        {
+          "path": [
+            "mcp_call",
+            "domain_cross_database_access"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": [
+        "MCP_CUSTODY_AUTHORITY"
+      ]
+    },
+    {
+      "name": "wrong-domain-adapter",
+      "patches": [
+        {
+          "path": [
+            "mcp_call",
+            "caller_adapter"
+          ],
+          "value": "mcp"
+        }
+      ],
+      "expected_errors": [
+        "MCP_CUSTODY_AUTHORITY"
+      ]
+    },
+    {
+      "name": "wrong-continuation-custody",
+      "patches": [
+        {
+          "path": [
+            "mcp_call",
+            "custody_owner"
+          ],
+          "value": "memory"
+        }
+      ],
+      "expected_errors": [
+        "MCP_CUSTODY_AUTHORITY"
+      ]
+    },
+    {
+      "name": "denied-local-call-closes-without-start",
+      "patches": [
+        {
+          "path": [
+            "local_lifecycle"
+          ],
+          "value": {
+            "start_count": 0,
+            "registered_before_start": true,
+            "start_replayed_after_unknown": false,
+            "state": "not_allocated",
+            "step_released": true,
+            "trusted_platform_evidence": false,
+            "all_descendants_quiescent": true,
+            "observed_identity": "task-pod-epoch-execution-containment-generation-a",
+            "registered_identity": "task-pod-epoch-execution-containment-generation-a",
+            "tool_received_control_credential": false,
+            "execution_granted": false,
+            "proven_no_start": true,
+            "denied_continuation_durable": true
+          }
+        }
+      ],
+      "expected_errors": []
+    },
+    {
+      "name": "denied-call-without-no-start-proof",
+      "patches": [
+        {
+          "path": [
+            "local_lifecycle"
+          ],
+          "value": {
+            "start_count": 0,
+            "registered_before_start": true,
+            "start_replayed_after_unknown": false,
+            "state": "not_allocated",
+            "step_released": true,
+            "trusted_platform_evidence": false,
+            "all_descendants_quiescent": true,
+            "observed_identity": "task-pod-epoch-execution-containment-generation-a",
+            "registered_identity": "task-pod-epoch-execution-containment-generation-a",
+            "tool_received_control_credential": false,
+            "execution_granted": false,
+            "proven_no_start": false,
+            "denied_continuation_durable": true
+          }
+        }
+      ],
+      "expected_errors": [
+        "LOCAL_DENIAL_SETTLEMENT"
+      ]
+    },
+    {
+      "name": "denied-call-without-durable-result",
+      "patches": [
+        {
+          "path": [
+            "local_lifecycle"
+          ],
+          "value": {
+            "start_count": 0,
+            "registered_before_start": true,
+            "start_replayed_after_unknown": false,
+            "state": "not_allocated",
+            "step_released": true,
+            "trusted_platform_evidence": false,
+            "all_descendants_quiescent": true,
+            "observed_identity": "task-pod-epoch-execution-containment-generation-a",
+            "registered_identity": "task-pod-epoch-execution-containment-generation-a",
+            "tool_received_control_credential": false,
+            "execution_granted": false,
+            "proven_no_start": true,
+            "denied_continuation_durable": false
+          }
+        }
+      ],
+      "expected_errors": [
+        "LOCAL_DENIAL_SETTLEMENT"
+      ]
+    },
+    {
+      "name": "plan-allows-json-key-order-and-whitespace",
+      "patches": [
+        {
+          "path": [
+            "request",
+            "received"
+          ],
+          "value": "{\n \"stream\": true,\n \"truncation\": \"disabled\",\n \"background\": false,\n \"store\": false,\n \"input\": [],\n \"model\": \"qualified-route\"\n}"
+        }
+      ],
+      "expected_errors": []
+    },
+    {
+      "name": "rehashed-semantic-change-still-rejected",
+      "patches": [
+        {
+          "path": [
+            "request",
+            "received"
+          ],
+          "value": "{\"model\":\"qualified-route\",\"input\":[{\"role\":\"user\",\"content\":\"undeclared\"}],\"store\":false,\"background\":false,\"truncation\":\"disabled\",\"stream\":true}"
+        },
+        {
+          "path": [
+            "request",
+            "upstream"
+          ],
+          "value": "{\"model\":\"qualified-route\",\"input\":[{\"role\":\"user\",\"content\":\"undeclared\"}],\"store\":false,\"background\":false,\"truncation\":\"disabled\",\"stream\":true}"
+        },
+        {
+          "path": [
+            "request",
+            "upstream_manifest_sha256"
+          ],
+          "value": "7d002fdbec4279f296b822de8633954136159564cf96000875d93a637b97174a"
+        },
+        {
+          "path": [
+            "context",
+            "declared_request_bytes"
+          ],
+          "value": 147
+        }
+      ],
+      "expected_errors": [
+        "PREPARED_PLAN_MISMATCH"
+      ]
+    },
+    {
+      "name": "actual-upstream-mutated-with-fresh-digest",
+      "patches": [
+        {
+          "path": [
+            "request",
+            "upstream"
+          ],
+          "value": "{\"model\":\"qualified-route\",\"input\":[{\"role\":\"user\",\"content\":\"undeclared\"}],\"store\":false,\"background\":false,\"truncation\":\"disabled\",\"stream\":true}"
+        },
+        {
+          "path": [
+            "request",
+            "upstream_manifest_sha256"
+          ],
+          "value": "7d002fdbec4279f296b822de8633954136159564cf96000875d93a637b97174a"
+        },
+        {
+          "path": [
+            "context",
+            "declared_request_bytes"
+          ],
+          "value": 147
+        }
+      ],
+      "expected_errors": [
+        "PREPARED_PLAN_MISMATCH"
+      ]
+    },
+    {
+      "name": "sdk-entrypoint",
+      "patches": [
+        {
+          "path": [
+            "sdk",
+            "entrypoint"
+          ],
+          "value": "handwritten"
+        }
+      ],
+      "expected_errors": [
+        "SDK_PROFILE"
+      ]
+    },
+    {
+      "name": "sdk-model_wrapper",
+      "patches": [
+        {
+          "path": [
+            "sdk",
+            "model_wrapper"
+          ],
+          "value": "input_filter_only"
+        }
+      ],
+      "expected_errors": [
+        "SDK_PROFILE"
+      ]
+    },
+    {
+      "name": "sdk-history",
+      "patches": [
+        {
+          "path": [
+            "sdk",
+            "history"
+          ],
+          "value": "provider_session"
+        }
+      ],
+      "expected_errors": [
+        "SDK_PROFILE"
+      ]
+    },
+    {
+      "name": "sdk-paid_retries",
+      "patches": [
+        {
+          "path": [
+            "sdk",
+            "paid_retries"
+          ],
+          "value": 1
+        }
+      ],
+      "expected_errors": [
+        "SDK_PROFILE"
+      ]
+    },
+    {
+      "name": "sdk-max_turns",
+      "patches": [
+        {
+          "path": [
+            "sdk",
+            "max_turns"
+          ],
+          "value": 0
+        }
+      ],
+      "expected_errors": [
+        "SDK_TURN_LIMIT"
+      ]
+    },
+    {
+      "name": "sdk-turns",
+      "patches": [
+        {
+          "path": [
+            "sdk",
+            "turns"
+          ],
+          "value": 32
+        }
+      ],
+      "expected_errors": [
+        "SDK_TURN_LIMIT"
+      ]
+    },
+    {
+      "name": "sdk-instruction_closure_current",
+      "patches": [
+        {
+          "path": [
+            "sdk",
+            "instruction_closure_current"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "SDK_CLOSURE"
+      ]
+    },
+    {
+      "name": "sdk-tool_closure_current",
+      "patches": [
+        {
+          "path": [
+            "sdk",
+            "tool_closure_current"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "SDK_CLOSURE"
+      ]
+    },
+    {
+      "name": "sdk-approval_state_restored_after_loss",
+      "patches": [
+        {
+          "path": [
+            "sdk",
+            "approval_state_restored_after_loss"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": [
+        "SDK_STATE_AUTHORITY"
+      ]
+    },
+    {
+      "name": "sdk-same_epoch_run_state",
+      "patches": [
+        {
+          "path": [
+            "sdk",
+            "same_epoch_run_state"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "SDK_STATE_AUTHORITY"
+      ]
+    },
+    {
+      "name": "sdk-dispositions-pending",
+      "patches": [
+        {
+          "path": [
+            "sdk",
+            "dispositions"
+          ],
+          "value": {
+            "call-a": "pending"
+          }
+        }
+      ],
+      "expected_errors": [
+        "SDK_BATCH_DISPOSITION"
+      ]
+    },
+    {
+      "name": "sdk-dispositions-missing",
+      "patches": [
+        {
+          "path": [
+            "sdk",
+            "dispositions"
+          ],
+          "value": {}
+        }
+      ],
+      "expected_errors": [
+        "SDK_BATCH_DISPOSITION"
+      ]
+    },
+    {
+      "name": "coordinator-current_owner",
+      "patches": [
+        {
+          "path": [
+            "coordinator",
+            "current_owner"
+          ],
+          "value": "instance-b/incarnation-b/lease-b/1"
+        }
+      ],
+      "expected_errors": [
+        "COORDINATOR_LEASE"
+      ]
+    },
+    {
+      "name": "coordinator-live_owners",
+      "patches": [
+        {
+          "path": [
+            "coordinator",
+            "live_owners"
+          ],
+          "value": 2
+        }
+      ],
+      "expected_errors": [
+        "COORDINATOR_LEASE"
+      ]
+    },
+    {
+      "name": "coordinator-lease_expired",
+      "patches": [
+        {
+          "path": [
+            "coordinator",
+            "lease_expired"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": [
+        "COORDINATOR_LEASE"
+      ]
+    },
+    {
+      "name": "coordinator-credential_tenant",
+      "patches": [
+        {
+          "path": [
+            "coordinator",
+            "credential_tenant"
+          ],
+          "value": "tenant-b"
+        }
+      ],
+      "expected_errors": [
+        "COORDINATOR_TENANT"
+      ]
+    },
+    {
+      "name": "coordinator-recovered",
+      "patches": [
+        {
+          "path": [
+            "coordinator",
+            "recovered"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": [
+        "COORDINATOR_RECOVERY"
+      ]
+    },
+    {
+      "name": "sandbox-current_identity",
+      "patches": [
+        {
+          "path": [
+            "sandbox",
+            "current_identity"
+          ],
+          "value": "workspace-b/pod-b/containment-b/2"
+        }
+      ],
+      "expected_errors": [
+        "SANDBOX_IDENTITY"
+      ]
+    },
+    {
+      "name": "sandbox-credential_present",
+      "patches": [
+        {
+          "path": [
+            "sandbox",
+            "credential_present"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": [
+        "SANDBOX_CREDENTIAL"
+      ]
+    },
+    {
+      "name": "sandbox-helper_matches_derivation",
+      "patches": [
+        {
+          "path": [
+            "sandbox",
+            "helper_matches_derivation"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "SANDBOX_PHASE_AUTHORITY"
+      ]
+    },
+    {
+      "name": "sandbox-capability_digest",
+      "patches": [
+        {
+          "path": [
+            "sandbox",
+            "capability_digest"
+          ],
+          "value": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        }
+      ],
+      "expected_errors": [
+        "SANDBOX_PHASE_AUTHORITY"
+      ]
+    },
+    {
+      "name": "sandbox-phase_admitted",
+      "patches": [
+        {
+          "path": [
+            "sandbox",
+            "phase_admitted"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "SANDBOX_PHASE_AUTHORITY"
+      ]
+    },
+    {
+      "name": "sandbox-current_origin_id",
+      "patches": [
+        {
+          "path": [
+            "sandbox",
+            "current_origin_id"
+          ],
+          "value": "execution-b"
+        }
+      ],
+      "expected_errors": [
+        "SANDBOX_PHASE_AUTHORITY"
+      ]
+    },
+    {
+      "name": "sandbox-inside_workspace",
+      "patches": [
+        {
+          "path": [
+            "sandbox",
+            "inside_workspace"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "SANDBOX_PATH_ESCAPE"
+      ]
+    },
+    {
+      "name": "sandbox-current_revision",
+      "patches": [
+        {
+          "path": [
+            "sandbox",
+            "current_revision"
+          ],
+          "value": 2
+        }
+      ],
+      "expected_errors": [
+        "SANDBOX_STALE_REVISION"
+      ]
+    },
+    {
+      "name": "sandbox-dispatch_count",
+      "patches": [
+        {
+          "path": [
+            "sandbox",
+            "dispatch_count"
+          ],
+          "value": 2
+        }
+      ],
+      "expected_errors": [
+        "SANDBOX_DUPLICATE"
+      ]
+    },
+    {
+      "name": "sandbox-replayed_unknown",
+      "patches": [
+        {
+          "path": [
+            "sandbox",
+            "replayed_unknown"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": [
+        "SANDBOX_DUPLICATE"
+      ]
+    },
+    {
+      "name": "sandbox-pty",
+      "patches": [
+        {
+          "path": [
+            "sandbox",
+            "pty"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": [
+        "SANDBOX_INTERACTIVE"
+      ]
+    },
+    {
+      "name": "sandbox-write_stdin_exposed",
+      "patches": [
+        {
+          "path": [
+            "sandbox",
+            "write_stdin_exposed"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": [
+        "SANDBOX_INTERACTIVE"
+      ]
+    },
+    {
+      "name": "sandbox-shell_policy_fixed",
+      "patches": [
+        {
+          "path": [
+            "sandbox",
+            "shell_policy_fixed"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "SANDBOX_SHELL_POLICY"
+      ]
+    },
+    {
+      "name": "sandbox-deadline_enforced",
+      "patches": [
+        {
+          "path": [
+            "sandbox",
+            "deadline_enforced"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "SANDBOX_SHELL_POLICY"
+      ]
+    },
+    {
+      "name": "sandbox-all_processes_quiescent",
+      "patches": [
+        {
+          "path": [
+            "sandbox",
+            "all_processes_quiescent"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "SANDBOX_NOT_QUIESCENT"
+      ]
+    },
+    {
+      "name": "sandbox-output_bytes",
+      "patches": [
+        {
+          "path": [
+            "sandbox",
+            "output_bytes"
+          ],
+          "value": 2048
+        }
+      ],
+      "expected_errors": [
+        "SANDBOX_OUTPUT_CUSTODY"
+      ]
+    },
+    {
+      "name": "sandbox-storage_succeeded",
+      "patches": [
+        {
+          "path": [
+            "sandbox",
+            "storage_succeeded"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "SANDBOX_OUTPUT_CUSTODY"
+      ]
+    },
+    {
+      "name": "sandbox-callback_patch",
+      "patches": [
+        {
+          "path": [
+            "sandbox",
+            "callback_patch"
+          ],
+          "value": "*** Begin Patch\n*** End Patch\n"
+        }
+      ],
+      "expected_errors": [
+        "SDK_PATCH_TRANSPORT"
+      ]
+    },
+    {
+      "name": "sandbox-patch_transport",
+      "patches": [
+        {
+          "path": [
+            "sandbox",
+            "patch_transport"
+          ],
+          "value": "custom_lark"
+        }
+      ],
+      "expected_errors": [
+        "SDK_PATCH_TRANSPORT"
+      ]
+    },
+    {
+      "name": "sdk-reject-enabled-compaction",
+      "patches": [
+        {
+          "path": [
+            "sdk",
+            "disabled_features"
+          ],
+          "value": [
+            "summaries",
+            "notebook_memory",
+            "automatic_skills",
+            "image_output",
+            "handoffs",
+            "nested_agents",
+            "hosted_tools",
+            "tracing_export"
+          ]
+        }
+      ],
+      "expected_errors": [
+        "SDK_PROFILE"
+      ]
+    },
+    {
+      "name": "sdk-reject-enabled-summaries",
+      "patches": [
+        {
+          "path": [
+            "sdk",
+            "disabled_features"
+          ],
+          "value": [
+            "compaction",
+            "notebook_memory",
+            "automatic_skills",
+            "image_output",
+            "handoffs",
+            "nested_agents",
+            "hosted_tools",
+            "tracing_export"
+          ]
+        }
+      ],
+      "expected_errors": [
+        "SDK_PROFILE"
+      ]
+    },
+    {
+      "name": "sdk-reject-enabled-notebook_memory",
+      "patches": [
+        {
+          "path": [
+            "sdk",
+            "disabled_features"
+          ],
+          "value": [
+            "compaction",
+            "summaries",
+            "automatic_skills",
+            "image_output",
+            "handoffs",
+            "nested_agents",
+            "hosted_tools",
+            "tracing_export"
+          ]
+        }
+      ],
+      "expected_errors": [
+        "SDK_PROFILE"
+      ]
+    },
+    {
+      "name": "sdk-reject-enabled-automatic_skills",
+      "patches": [
+        {
+          "path": [
+            "sdk",
+            "disabled_features"
+          ],
+          "value": [
+            "compaction",
+            "summaries",
+            "notebook_memory",
+            "image_output",
+            "handoffs",
+            "nested_agents",
+            "hosted_tools",
+            "tracing_export"
+          ]
+        }
+      ],
+      "expected_errors": [
+        "SDK_PROFILE"
+      ]
+    },
+    {
+      "name": "sdk-reject-enabled-image_output",
+      "patches": [
+        {
+          "path": [
+            "sdk",
+            "disabled_features"
+          ],
+          "value": [
+            "compaction",
+            "summaries",
+            "notebook_memory",
+            "automatic_skills",
+            "handoffs",
+            "nested_agents",
+            "hosted_tools",
+            "tracing_export"
+          ]
+        }
+      ],
+      "expected_errors": [
+        "SDK_PROFILE"
+      ]
+    },
+    {
+      "name": "sdk-reject-enabled-handoffs",
+      "patches": [
+        {
+          "path": [
+            "sdk",
+            "disabled_features"
+          ],
+          "value": [
+            "compaction",
+            "summaries",
+            "notebook_memory",
+            "automatic_skills",
+            "image_output",
+            "nested_agents",
+            "hosted_tools",
+            "tracing_export"
+          ]
+        }
+      ],
+      "expected_errors": [
+        "SDK_PROFILE"
+      ]
+    },
+    {
+      "name": "sdk-reject-enabled-nested_agents",
+      "patches": [
+        {
+          "path": [
+            "sdk",
+            "disabled_features"
+          ],
+          "value": [
+            "compaction",
+            "summaries",
+            "notebook_memory",
+            "automatic_skills",
+            "image_output",
+            "handoffs",
+            "hosted_tools",
+            "tracing_export"
+          ]
+        }
+      ],
+      "expected_errors": [
+        "SDK_PROFILE"
+      ]
+    },
+    {
+      "name": "sdk-reject-enabled-hosted_tools",
+      "patches": [
+        {
+          "path": [
+            "sdk",
+            "disabled_features"
+          ],
+          "value": [
+            "compaction",
+            "summaries",
+            "notebook_memory",
+            "automatic_skills",
+            "image_output",
+            "handoffs",
+            "nested_agents",
+            "tracing_export"
+          ]
+        }
+      ],
+      "expected_errors": [
+        "SDK_PROFILE"
+      ]
+    },
+    {
+      "name": "sdk-reject-enabled-tracing_export",
+      "patches": [
+        {
+          "path": [
+            "sdk",
+            "disabled_features"
+          ],
+          "value": [
+            "compaction",
+            "summaries",
+            "notebook_memory",
+            "automatic_skills",
+            "image_output",
+            "handoffs",
+            "nested_agents",
+            "hosted_tools"
+          ]
+        }
+      ],
+      "expected_errors": [
+        "SDK_PROFILE"
+      ]
+    },
+    {
+      "name": "coordinator-instance-capacity",
+      "patches": [
+        {
+          "path": [
+            "coordinator",
+            "sessions_per_instance"
+          ],
+          "value": [
+            7,
+            5
+          ]
+        },
+        {
+          "path": [
+            "coordinator",
+            "new_session_admitted"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": [
+        "COORDINATOR_CAPACITY"
+      ]
+    },
+    {
+      "name": "coordinator-global-capacity",
+      "patches": [
+        {
+          "path": [
+            "coordinator",
+            "global_sessions"
+          ],
+          "value": 13
+        },
+        {
+          "path": [
+            "coordinator",
+            "new_session_admitted"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "coordinator",
+            "sessions_per_instance"
+          ],
+          "value": [
+            6,
+            6,
+            1
+          ]
+        }
+      ],
+      "expected_errors": [
+        "COORDINATOR_CAPACITY"
+      ]
+    },
+    {
+      "name": "workspace-draining-counts",
+      "patches": [
+        {
+          "path": [
+            "sandbox",
+            "workspace_states"
+          ],
+          "value": {
+            "running": 10,
+            "draining": 2,
+            "unknown": 1,
+            "allocated": 0
+          }
+        },
+        {
+          "path": [
+            "sandbox",
+            "new_workspace_admitted"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": [
+        "SANDBOX_CAPACITY"
+      ]
+    },
+    {
+      "name": "launch-needs-separate-purpose",
+      "patches": [
+        {
+          "path": [
+            "sandbox",
+            "origin_kind"
+          ],
+          "value": "launch"
+        }
+      ],
+      "expected_errors": [
+        "SANDBOX_PHASE_AUTHORITY"
+      ]
+    },
+    {
+      "name": "qualified-launch-materialization",
+      "patches": [
+        {
+          "path": [
+            "sandbox",
+            "origin_kind"
+          ],
+          "value": "launch"
+        },
+        {
+          "path": [
+            "sandbox",
+            "operation_kind"
+          ],
+          "value": "materialize"
+        },
+        {
+          "path": [
+            "sandbox",
+            "launch_purpose_valid"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": []
+    },
+    {
+      "name": "parent-call-cannot-materialize",
+      "patches": [
+        {
+          "path": [
+            "sandbox",
+            "operation_kind"
+          ],
+          "value": "materialize"
+        }
+      ],
+      "expected_errors": [
+        "SANDBOX_PHASE_AUTHORITY"
+      ]
+    },
+    {
+      "name": "reconstruction-after-fenced-loss",
+      "patches": [
+        {
+          "path": [
+            "coordinator",
+            "recovered"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "coordinator",
+            "old_owner_fenced"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "coordinator",
+            "outcomes_reconciled"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "coordinator",
+            "checkpoint_reconstructed"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": []
+    },
+    {
+      "name": "denied-call-is-complete-disposition",
+      "patches": [
+        {
+          "path": [
+            "sdk",
+            "dispositions"
+          ],
+          "value": {
+            "call-a": "denied"
+          }
+        }
+      ],
+      "expected_errors": []
+    },
+    {
+      "name": "invalid-sibling-blocks-entire-batch",
+      "patches": [
+        {
+          "path": [
+            "events"
+          ],
+          "value": [
+            {
+              "type": "response.created",
+              "response": {
+                "id": "response-a"
+              }
+            },
+            {
+              "type": "response.output_item.added",
+              "item": {
+                "id": "item-a",
+                "type": "function_call",
+                "call_id": "call-a",
+                "name": "get_task_context",
+                "arguments": "",
+                "status": "in_progress"
+              }
+            },
+            {
+              "type": "response.function_call_arguments.delta",
+              "item_id": "item-a",
+              "delta": "{"
+            },
+            {
+              "type": "response.function_call_arguments.delta",
+              "item_id": "item-a",
+              "delta": "}"
+            },
+            {
+              "type": "response.function_call_arguments.done",
+              "item_id": "item-a",
+              "arguments": "{}"
+            },
+            {
+              "type": "response.output_item.done",
+              "item": {
+                "id": "item-a",
+                "type": "function_call",
+                "call_id": "call-a",
+                "name": "get_task_context",
+                "arguments": "{}",
+                "status": "completed"
+              }
+            },
+            {
+              "type": "response.output_item.added",
+              "item": {
+                "id": "item-b",
+                "type": "function_call",
+                "call_id": "call-b",
+                "name": "get_task_context",
+                "arguments": "",
+                "status": "in_progress"
+              }
+            },
+            {
+              "type": "response.function_call_arguments.delta",
+              "item_id": "item-b",
+              "delta": "{\"unexpected\":"
+            },
+            {
+              "type": "response.function_call_arguments.delta",
+              "item_id": "item-b",
+              "delta": "true}"
+            },
+            {
+              "type": "response.function_call_arguments.done",
+              "item_id": "item-b",
+              "arguments": "{\"unexpected\":true}"
+            },
+            {
+              "type": "response.output_item.done",
+              "item": {
+                "id": "item-b",
+                "type": "function_call",
+                "call_id": "call-b",
+                "name": "get_task_context",
+                "arguments": "{\"unexpected\":true}",
+                "status": "completed"
+              }
+            },
+            {
+              "type": "response.completed",
+              "response": {
+                "id": "response-a",
+                "status": "completed",
+                "output": [
+                  {
+                    "id": "item-a",
+                    "type": "function_call",
+                    "call_id": "call-a",
+                    "name": "get_task_context",
+                    "arguments": "{}",
+                    "status": "completed"
+                  },
+                  {
+                    "id": "item-b",
+                    "type": "function_call",
+                    "call_id": "call-b",
+                    "name": "get_task_context",
+                    "arguments": "{\"unexpected\":true}",
+                    "status": "completed"
+                  }
+                ],
+                "usage": {
+                  "input_tokens": 100,
+                  "output_tokens": 10
+                }
+              }
+            }
+          ]
+        },
+        {
+          "path": [
+            "tools_dispatched"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "TOOL_ARGUMENT_SCHEMA"
+      ]
+    },
+    {
+      "name": "scalar-type-preserved",
+      "patches": [
+        {
+          "path": [
+            "request",
+            "received"
+          ],
+          "value": "{\"model\":\"qualified-route\",\"input\":[],\"store\":0,\"background\":false,\"truncation\":\"disabled\",\"stream\":true}"
+        }
+      ],
+      "expected_errors": [
+        "REQUEST_SCHEMA",
+        "PREPARED_PLAN_MISMATCH",
+        "REQUEST_POLICY"
+      ]
+    },
+    {
+      "name": "duplicate-key-rejected",
+      "patches": [
+        {
+          "path": [
+            "request",
+            "received"
+          ],
+          "value": "{\"model\":\"qualified-route\",\"model\":\"qualified-route\",\"input\":[],\"store\":false,\"background\":false,\"truncation\":\"disabled\",\"stream\":true}"
+        }
+      ],
+      "expected_errors": [
+        "REQUEST_SCHEMA"
+      ]
+    },
+    {
+      "name": "settlement-before-parent-seal-denied",
+      "patches": [
+        {
+          "path": [
+            "sandbox",
+            "parent_sealed"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "SANDBOX_PARENT_OPEN"
+      ]
+    },
+    {
+      "name": "late-phase-after-parent-seal-denied",
+      "patches": [
+        {
+          "path": [
+            "sandbox",
+            "new_phase_admitted"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": [
+        "SANDBOX_PARENT_CLOSED"
+      ]
+    },
+    {
+      "name": "fresh-transport-key-cannot-repeat-phase",
+      "patches": [
+        {
+          "path": [
+            "sandbox",
+            "dispatch_count"
+          ],
+          "value": 2
+        }
+      ],
+      "expected_errors": [
+        "SANDBOX_DUPLICATE"
+      ]
+    },
+    {
+      "name": "missing-admitted-tool-schema",
+      "patches": [
+        {
+          "path": [
+            "tool_schemas"
+          ],
+          "value": {}
+        },
+        {
+          "path": [
+            "tools_dispatched"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "TOOL_SCHEMA_MISSING"
+      ]
+    },
+    {
+      "name": "exec_exclusive-required",
+      "patches": [
+        {
+          "path": [
+            "sandbox",
+            "exec_exclusive"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "SANDBOX_EXEC_WRITE_FENCE"
+      ]
+    },
+    {
+      "name": "exec_revision_reconciled-required",
+      "patches": [
+        {
+          "path": [
+            "sandbox",
+            "exec_revision_reconciled"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "SANDBOX_EXEC_WRITE_FENCE"
+      ]
+    },
+    {
+      "name": "coordinator-hidden-aggregate",
+      "patches": [
+        {
+          "path": [
+            "coordinator",
+            "sessions_per_instance"
+          ],
+          "value": [
+            6,
+            6,
+            6
+          ]
+        },
+        {
+          "path": [
+            "coordinator",
+            "new_session_admitted"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": [
+        "COORDINATOR_CAPACITY_ACCOUNTING"
+      ]
+    },
+    {
+      "name": "workspace-negative-draining",
+      "patches": [
+        {
+          "path": [
+            "sandbox",
+            "workspace_states"
+          ],
+          "value": {
+            "running": 20,
+            "draining": -10,
+            "unknown": 2,
+            "allocated": 0
+          }
+        },
+        {
+          "path": [
+            "sandbox",
+            "new_workspace_admitted"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": [
+        "SANDBOX_CAPACITY_ACCOUNTING"
+      ]
+    },
+    {
+      "name": "coordinator-boolean-count",
+      "patches": [
+        {
+          "path": [
+            "coordinator",
+            "sessions_per_instance"
+          ],
+          "value": [
+            true,
+            11
+          ]
+        }
+      ],
+      "expected_errors": [
+        "COORDINATOR_CAPACITY_ACCOUNTING"
+      ]
+    },
+    {
+      "name": "coordinator-negative-count",
+      "patches": [
+        {
+          "path": [
+            "coordinator",
+            "sessions_per_instance"
+          ],
+          "value": [
+            -1,
+            13
+          ]
+        }
+      ],
+      "expected_errors": [
+        "COORDINATOR_CAPACITY_ACCOUNTING"
+      ]
+    },
+    {
+      "name": "coordinator-zero-limit",
+      "patches": [
+        {
+          "path": [
+            "coordinator",
+            "global_limit"
+          ],
+          "value": 0
+        }
+      ],
+      "expected_errors": [
+        "COORDINATOR_CAPACITY_ACCOUNTING"
+      ]
+    },
+    {
+      "name": "workspace-fractional-count",
+      "patches": [
+        {
+          "path": [
+            "sandbox",
+            "workspace_states"
+          ],
+          "value": {
+            "running": 8.5,
+            "draining": 2,
+            "unknown": 2,
+            "allocated": 0
+          }
+        }
+      ],
+      "expected_errors": [
+        "SANDBOX_CAPACITY_ACCOUNTING"
+      ]
+    },
+    {
+      "name": "workspace-zero-limit",
+      "patches": [
+        {
+          "path": [
+            "sandbox",
+            "workspace_limit"
+          ],
+          "value": 0
+        }
+      ],
+      "expected_errors": [
+        "SANDBOX_CAPACITY_ACCOUNTING"
+      ]
+    },
+    {
+      "name": "tool-numeric-token-1e999",
+      "patches": [
+        {
+          "path": [
+            "events"
+          ],
+          "value": [
+            {
+              "type": "response.created",
+              "response": {
+                "id": "response-a"
+              }
+            },
+            {
+              "type": "response.output_item.added",
+              "item": {
+                "id": "item-a",
+                "type": "function_call",
+                "call_id": "call-a",
+                "name": "get_task_context",
+                "arguments": "",
+                "status": "in_progress"
+              }
+            },
+            {
+              "type": "response.function_call_arguments.delta",
+              "item_id": "item-a",
+              "delta": "{\"x\":1e999}"
+            },
+            {
+              "type": "response.function_call_arguments.delta",
+              "item_id": "item-a",
+              "delta": ""
+            },
+            {
+              "type": "response.function_call_arguments.done",
+              "item_id": "item-a",
+              "arguments": "{\"x\":1e999}"
+            },
+            {
+              "type": "response.output_item.done",
+              "item": {
+                "id": "item-a",
+                "type": "function_call",
+                "call_id": "call-a",
+                "name": "get_task_context",
+                "arguments": "{\"x\":1e999}",
+                "status": "completed"
+              }
+            },
+            {
+              "type": "response.completed",
+              "response": {
+                "id": "response-a",
+                "status": "completed",
+                "output": [
+                  {
+                    "id": "item-a",
+                    "type": "function_call",
+                    "call_id": "call-a",
+                    "name": "get_task_context",
+                    "arguments": "{\"x\":1e999}",
+                    "status": "completed"
+                  }
+                ],
+                "usage": {
+                  "input_tokens": 100,
+                  "output_tokens": 10
+                }
+              }
+            }
+          ]
+        },
+        {
+          "path": [
+            "tool_schemas",
+            "get_task_context"
+          ],
+          "value": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "x"
+            ],
+            "additionalProperties": false
+          }
+        }
+      ],
+      "expected_errors": [
+        "MALFORMED_ARGUMENTS",
+        "UNSAFE_TOOL_DISPATCH"
+      ]
+    },
+    {
+      "name": "tool-numeric-token--1e999",
+      "patches": [
+        {
+          "path": [
+            "events"
+          ],
+          "value": [
+            {
+              "type": "response.created",
+              "response": {
+                "id": "response-a"
+              }
+            },
+            {
+              "type": "response.output_item.added",
+              "item": {
+                "id": "item-a",
+                "type": "function_call",
+                "call_id": "call-a",
+                "name": "get_task_context",
+                "arguments": "",
+                "status": "in_progress"
+              }
+            },
+            {
+              "type": "response.function_call_arguments.delta",
+              "item_id": "item-a",
+              "delta": "{\"x\":-1e999}"
+            },
+            {
+              "type": "response.function_call_arguments.delta",
+              "item_id": "item-a",
+              "delta": ""
+            },
+            {
+              "type": "response.function_call_arguments.done",
+              "item_id": "item-a",
+              "arguments": "{\"x\":-1e999}"
+            },
+            {
+              "type": "response.output_item.done",
+              "item": {
+                "id": "item-a",
+                "type": "function_call",
+                "call_id": "call-a",
+                "name": "get_task_context",
+                "arguments": "{\"x\":-1e999}",
+                "status": "completed"
+              }
+            },
+            {
+              "type": "response.completed",
+              "response": {
+                "id": "response-a",
+                "status": "completed",
+                "output": [
+                  {
+                    "id": "item-a",
+                    "type": "function_call",
+                    "call_id": "call-a",
+                    "name": "get_task_context",
+                    "arguments": "{\"x\":-1e999}",
+                    "status": "completed"
+                  }
+                ],
+                "usage": {
+                  "input_tokens": 100,
+                  "output_tokens": 10
+                }
+              }
+            }
+          ]
+        },
+        {
+          "path": [
+            "tool_schemas",
+            "get_task_context"
+          ],
+          "value": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "x"
+            ],
+            "additionalProperties": false
+          }
+        }
+      ],
+      "expected_errors": [
+        "MALFORMED_ARGUMENTS",
+        "UNSAFE_TOOL_DISPATCH"
+      ]
+    },
+    {
+      "name": "tool-numeric-token-1e2",
+      "patches": [
+        {
+          "path": [
+            "events"
+          ],
+          "value": [
+            {
+              "type": "response.created",
+              "response": {
+                "id": "response-a"
+              }
+            },
+            {
+              "type": "response.output_item.added",
+              "item": {
+                "id": "item-a",
+                "type": "function_call",
+                "call_id": "call-a",
+                "name": "get_task_context",
+                "arguments": "",
+                "status": "in_progress"
+              }
+            },
+            {
+              "type": "response.function_call_arguments.delta",
+              "item_id": "item-a",
+              "delta": "{\"x\":1e2}"
+            },
+            {
+              "type": "response.function_call_arguments.delta",
+              "item_id": "item-a",
+              "delta": ""
+            },
+            {
+              "type": "response.function_call_arguments.done",
+              "item_id": "item-a",
+              "arguments": "{\"x\":1e2}"
+            },
+            {
+              "type": "response.output_item.done",
+              "item": {
+                "id": "item-a",
+                "type": "function_call",
+                "call_id": "call-a",
+                "name": "get_task_context",
+                "arguments": "{\"x\":1e2}",
+                "status": "completed"
+              }
+            },
+            {
+              "type": "response.completed",
+              "response": {
+                "id": "response-a",
+                "status": "completed",
+                "output": [
+                  {
+                    "id": "item-a",
+                    "type": "function_call",
+                    "call_id": "call-a",
+                    "name": "get_task_context",
+                    "arguments": "{\"x\":1e2}",
+                    "status": "completed"
+                  }
+                ],
+                "usage": {
+                  "input_tokens": 100,
+                  "output_tokens": 10
+                }
+              }
+            }
+          ]
+        },
+        {
+          "path": [
+            "tool_schemas",
+            "get_task_context"
+          ],
+          "value": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "x"
+            ],
+            "additionalProperties": false
+          }
+        }
+      ],
+      "expected_errors": []
+    },
+    {
+      "name": "sdk-default-error-format",
+      "patches": [
+        {
+          "path": [
+            "sdk",
+            "failure_error_function"
+          ],
+          "value": "default"
+        }
+      ],
+      "expected_errors": [
+        "SDK_ERROR_POLICY"
+      ]
+    },
+    {
+      "name": "sdk-timeout-as-result",
+      "patches": [
+        {
+          "path": [
+            "sdk",
+            "timeout_behavior"
+          ],
+          "value": "error_as_result"
+        }
+      ],
+      "expected_errors": [
+        "SDK_ERROR_POLICY"
+      ]
+    },
+    {
+      "name": "sdk-shell-text-without-controller-receipt",
+      "patches": [
+        {
+          "path": [
+            "sdk",
+            "controller_outcome_checked"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "SDK_RESULT_CUSTODY"
+      ]
+    },
+    {
+      "name": "sdk-partial-patch-without-custody",
+      "patches": [
+        {
+          "path": [
+            "sdk",
+            "tool_observation_persisted"
+          ],
+          "value": false
+        }
+      ],
+      "expected_errors": [
+        "SDK_RESULT_CUSTODY"
+      ]
+    },
+    {
+      "name": "sdk-unknown-outcome-continues",
+      "patches": [
+        {
+          "path": [
+            "sdk",
+            "tool_outcome_unknown"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": [
+        "SDK_UNKNOWN_OUTCOME"
+      ]
+    },
+    {
+      "name": "workspace-allocated-counts",
+      "patches": [
+        {
+          "path": [
+            "sandbox",
+            "workspace_states",
+            "allocated"
+          ],
+          "value": 1
+        },
+        {
+          "path": [
+            "sandbox",
+            "new_workspace_admitted"
+          ],
+          "value": true
+        }
+      ],
+      "expected_errors": [
+        "SANDBOX_CAPACITY"
+      ]
+    }
+  ],
+  "request_profile": {
+    "type": "object",
+    "properties": {
+      "model": {
+        "type": "string",
+        "minLength": 1
+      },
+      "stream": {
+        "const": true
+      },
+      "input": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "role": {
+                  "enum": [
+                    "user",
+                    "assistant",
+                    "system",
+                    "developer"
+                  ]
+                },
+                "content": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "const": "input_text"
+                          },
+                          "text": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "text"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "role",
+                "content"
+              ],
+              "additionalProperties": false
+            }
+          }
+        ]
+      },
+      "store": {
+        "const": false
+      },
+      "background": {
+        "const": false
+      },
+      "truncation": {
+        "const": "disabled"
+      },
+      "tools": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "function"
+            },
+            "name": {
+              "enum": [
+                "get_task_context"
+              ]
+            },
+            "parameters": {
+              "type": "object"
+            },
+            "description": {
+              "type": "string"
+            },
+            "strict": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "type",
+            "name",
+            "parameters"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "required": [
+      "model",
+      "stream",
+      "input",
+      "store",
+      "background",
+      "truncation"
+    ],
+    "additionalProperties": false
+  }
+}

@@ -50,13 +50,30 @@ def committed_by_table(state) -> dict[str, frozenset[str]]:
     targets = [VMHARouteTarget.model_validate_json(row) for row in state.route_targets]
     plan = json.loads(raw)
     validate_plan(plan)
+    targets_match = {
+        (t["project_id"], t["network_id"], t["workload_subnet_id"]) for t in plan["targets"]
+    } == {(t.project_id, t.network_id, t.workload_subnet_id) for t in targets}
+    if not targets_match:
+        adoption_raw = (
+            dict(state.transaction.resource_bindings).get("route-scope-adoption")
+            if state.transaction
+            else None
+        )
+        if adoption_raw is not None:
+            adoption = json.loads(adoption_raw)
+            if sorted(str(item) for item in adoption.get("targets", [])) == sorted(
+                state.route_targets
+            ):
+                # The committed plan predates this transaction's explicitly
+                # approved route-scope adoption; its policy intent stays
+                # authoritative for the subnets it still names.
+                targets_match = True
     if (
         plan["project"] != state.project_id
         or plan["gateway"] != state.gateway_name
         or plan["cluster"] != state.cluster_id
         or plan["allocation"] not in {"", state.allocation_id}
-        or {(t["project_id"], t["network_id"], t["workload_subnet_id"]) for t in plan["targets"]}
-        != {(t.project_id, t.network_id, t.workload_subnet_id) for t in targets}
+        or not targets_match
         or not isinstance(plan["desired"], dict)
         or not set(plan["desired"]) <= {t.workload_subnet_id for t in targets}
     ):
@@ -106,6 +123,19 @@ def observe(manager, client, spec, local_prefixes, *, allocation: str) -> dict |
         saved = None
     elif saved is not None:
         ordinary = None
+    lifecycle_journal = getattr(manager, "_vm_ha_journal", None)
+    if (
+        lifecycle_journal is not None
+        and lifecycle_journal.state.status is VMHALifecycleStatus.DESTROYED
+    ):
+        # A destroyed deployment's table journal is history, not authority:
+        # reprovision admits only fresh declared intent against the current
+        # cloud observation, and the shared allocation is rebound at
+        # activation. Retaining the old plan or allocation here is exactly
+        # the crossed reprovision authority the lifecycle validator refuses.
+        saved = None
+        ordinary = None
+        allocation = ""
     policies = declarations(spec)
     previous = saved["bindings"] if saved else {}
     transaction = saved.get("transaction") if saved else None
@@ -205,20 +235,28 @@ def observe(manager, client, spec, local_prefixes, *, allocation: str) -> dict |
             raise RuntimeError("HA source table membership is not authoritative")
         consumers[table] = assigned
         routes[table] = tuple(backend._raw_routes(table))
+    plan = None
     if pending is not None or retained is not None:
         if pending is not None:
-            plan = pending["plan"]
+            saved = pending["plan"]
         else:
             assert retained is not None
-            plan = json.loads(retained)
+            saved = json.loads(retained)
+        targets_drifted = {t["workload_subnet_id"] for t in saved["targets"]} != {
+            t.workload_subnet_id for t in targets
+        }
         if (
-            plan["cluster"] != spec.vm_ha.cluster_id
-            or plan["desired"] != desired
-            or {t["workload_subnet_id"] for t in plan["targets"]}
-            != {t.workload_subnet_id for t in targets}
+            saved["cluster"] != spec.vm_ha.cluster_id
+            or saved["desired"] != desired
+            or (targets_drifted and pending is not None)
         ):
             raise RuntimeError("Resume the exact pending HA enforced routing declaration")
-    else:
+        if not targets_drifted:
+            plan = saved
+        # A retained settled snapshot pins no transition: the workload subnet
+        # set legitimately changes through an approved route-scope adoption,
+        # so the declaration is re-frozen over the current targets below.
+    if plan is None:
         from .vm_ha_routes import LogicalStaticRouteManifest
 
         plan = freeze(

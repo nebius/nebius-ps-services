@@ -51,7 +51,10 @@ class SdlcStartContractTests(unittest.TestCase):
     def test_private_completion_helpers_do_not_expand_public_surface(self):
         content = self.text('sdlc-start/SKILL.md')
         lines = re.findall(r'(?m)^\$sdlc-start[^\n]*$', content)
-        self.assertEqual(lines, ['$sdlc-start', '$sdlc-start <objective>', '$sdlc-start continue [project-folder]', '$sdlc-start status [project-folder]', '$sdlc-start -h', '$sdlc-start --help'])
+        options = ' [--max-parallel-workers N] [--min-available-memory-gib GiB]'
+        self.assertEqual(lines, ['$sdlc-start' + options, '$sdlc-start <objective>' + options,
+                                '$sdlc-start continue [project-folder]' + options,
+                                '$sdlc-start status [project-folder]', '$sdlc-start -h', '$sdlc-start --help'])
 
     def test_post_uat_documents_preserve_promotion_boundary(self):
         for path in ('sdlc-start/SKILL.md', 'sdlc-update-documents/SKILL.md'):

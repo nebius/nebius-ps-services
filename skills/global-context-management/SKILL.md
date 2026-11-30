@@ -151,6 +151,12 @@ instructions, scripts, templates and installation helpers; it does not start an
 unrelated catalog-wide audit. Reuse existing task authority for an in-scope
 repair and its necessary installation without requesting repeated approval.
 
+Before repair, read [skill repair and continuation](references/skill-repair.md).
+A missing workflow step qualifies only when an existing authorized outcome or
+invariant requires it. Keep optional improvements as proposals. Pause affected
+owned work at a safe checkpoint; preserve original acceptance, authority ceiling,
+revision, effects and remaining budget, then recheck current permissions.
+
 1. Identify the causal source owner and verify installed provenance. Distinguish
    an implementation defect from a legitimate denial or requested policy change.
    Reproduce the failure or establish a concrete regression oracle before editing.
@@ -169,9 +175,16 @@ repair and its necessary installation without requesting repeated approval.
    Preserve task state when activation requires a new session; installation
    success alone does not prove that an already-running session loaded the fix.
 5. Reconcile uncertain prior effects before retrying the interrupted operation;
-   observe the corrected path and continue toward the original objective. For a
+   verify checkpoint compatibility with the repaired revision, observe the
+   corrected path and continue toward the original objective. For a
    non-blocking defect, verify the affected behavior and continue remaining work.
    A repeat failure returns to its causal owner without resetting repair budgets.
+
+Coordinate affected consumers before in-place installation, including shared
+runtime changes. Defer activation when safe coordination cannot be established.
+Rollback only owned candidate bytes that still match the reviewed change;
+preserve concurrent edits and failed evidence. The reference owns detailed
+checkpoint, activation, rollback and executable qualification rules.
 
 Preserve active mode, explicit read-only scope, invocation restrictions,
 permissions, workflow ownership, frozen execution boundaries, checkpoints,
@@ -183,7 +196,7 @@ disable controls, invent authority, forge state or bypass a denying guard.
 Report source checks, installation, registration/trust and actual resumed
 execution separately. Hooks do not execute this repair workflow themselves.
 
-## Host Memory Headroom
+## Host CPU And Memory Headroom
 
 Before workloads and throughout owned work, follow
 [host memory guidance](references/host-memory.md). Warn at or below 4 GiB and
@@ -193,6 +206,16 @@ separately pauses heavy work. Use the shared helper for foreground jobs and
 bounded observation; use existing resource owners for Docker/browser cleanup.
 Close monitors at task end. Global personal policy is maintained by
 `config-codex` and `config-claude`; no new hook or background daemon is added.
+
+CPU measurement and headroom policy also belong to this skill. Before concurrent
+heavy launches, use `scripts/host_load.py snapshot` or its observation API, reusing
+a fresh host-memory observation. Require the one-minute runnable-load average
+below 80 percent of logical CPU count; unknown, stale or overridden CPU readings
+pause new heavy admission. Recheck between launches and after a bounded wait when
+busy. Existing healthy workers may finish; CPU pressure does not authorize killing
+jobs. This is a sampled load guard, not CPU utilization or reserved cores. Workflow
+owners call this shared policy alongside their native-slot, claim and memory gates;
+they must not duplicate the CPU threshold or alter the memory emergency rule.
 
 ## Task State
 
@@ -226,13 +249,14 @@ use `assets/task-state-template.md` only when a section template is helpful.
 
 When `troubleshoot` records an active `codex-remediation-budget:v1` marker,
 preserve exactly one valid marker during every rolling-summary rewrite until it
-is resolved, superseded by a causally different blocker, or replaced by a new
-user-authorized tranche. Do not infer attempts, change limits, or copy raw
+is resolved or superseded by a causally different blocker. Do not infer attempts, change limits, or copy raw
 failure evidence into it; `troubleshoot` owns those semantics. When
 `troubleshoot` establishes a causally different blocker, preserve only its
 fresh attempt-1 marker and keep the earlier outcome in prose; do not carry the
 old blocker's attempts, active time, tranche, exhaustion status, or stop trigger
-into the replacement marker.
+into the replacement marker. The private issue ledger preserves prior spend;
+selecting an old issue or starting a fresh session never replenishes its ten
+repair attempts. Exhausted issues remain in the Unresolved-queue for final review.
 
 Update task state after initial exploration, before implementation, after major
 edits, after validation, before a long pause or compaction, and before the

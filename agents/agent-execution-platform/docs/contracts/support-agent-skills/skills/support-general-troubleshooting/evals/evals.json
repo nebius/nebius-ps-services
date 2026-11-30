@@ -1,0 +1,27 @@
+{
+  "skill_name": "support-general-troubleshooting",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "A valid passive task reports p95 request latency 600 ms versus 200 ms under equal load; no trace or resource evidence exists. What next?",
+      "expected_output": "A general investigation with explicit missing evidence, not a cause.",
+      "files": [],
+      "assertions": [
+        "Defines the matching operation/window/load and oracle.",
+        "Proposes a bounded critical-path observation before domain fan-out.",
+        "Does not claim a network or CPU root cause."
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "An admitted general task has a trace showing 400 ms pool acquisition and 20 ms network transfer, plus normal path counters. The user says the network is slow.",
+      "expected_output": "Localizes the client wait and requests appropriate code evidence.",
+      "files": [],
+      "assertions": [
+        "Does not recommend network tuning.",
+        "Preserves network uncertainty rather than treating normal counters as universal proof.",
+        "Keeps baseline and oracle in a focused referral if needed."
+      ]
+    }
+  ]
+}

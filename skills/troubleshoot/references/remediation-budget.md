@@ -5,56 +5,49 @@ one failed against the same blocker. It bounds autonomous repair work per
 causally independent blocker while preserving diagnosis quality and gives the
 user a complete handoff before more time is spent.
 
-## Defaults
+## Shared policy and defaults
 
-- One tranche starts with five total remediation attempts and 120 active
-  minutes recorded in `active_seconds`.
-- The hard maxima are 10 attempts and 180 active minutes. Limits must be
-  positive integers; they cannot be disabled.
-- The first reached limit stops the tranche.
-- Invoke optional flags directly after the skill name, in either order:
-  `$troubleshoot --attempt-limit=10 --time-limit-minutes=180 <problem>`. No
-  separate `-- <problem>` form is used. Duplicate, malformed, non-positive, or
-  above-maximum flags are rejected without changing the saved profile.
-- The profile persists for the session. A bare `$troubleshoot` keeps it. One
-  flag changes only that field. Explicit `--attempt-limit=5` and
-  `--time-limit-minutes=120` reset the defaults.
-- A valid `resolved` marker is completed evidence, not an exhausted lock. A
-  later bare invocation keeps the profile and admits discovery without a
-  pending marker replacement. Explicit profile flags use the profile-only
-  handshake and preserve every non-profile resolved field.
-- A current-task user instruction may require an earlier workflow stop. Honor
-  it in prose without changing marker limits or using `override_summary` to
-  encode it.
-- A profile change applies to active or resolved state only when its resulting
-  attempt limit is strictly greater than the completed-attempt count and its
-  resulting time limit in seconds is strictly greater than `active_seconds`.
-  Reject a smaller or equal limit without changing or exhausting the tranche.
-- After exhaustion, the next user instruction authorizes fresh state using the
-  saved or newly selected profile. It never reopens or clears the exhausted
-  tranche in place.
+Use [the SDLC continuation policy](../../sdlc-start/references/continuation-policy.md).
+The default is ten repair attempts per distinct issue within a feature. There is
+no implicit elapsed-time deadline. `active_seconds` remains factual evidence.
+Nested SDLC troubleshooting uses the classifier's existing dispatch and ledger;
+never create a second standalone marker, allowance, or unresolved queue there.
 
-The agent must not extend, reset, or disable a tranche on its own. A
-task-specific earlier stop remains workflow-owned and does not change the
-mechanical marker.
-A lower workflow stop leaves `status: active` and `stop_trigger: null`; return
-the structured investigation report without `REMEDIATION_BUDGET_EXHAUSTED` and
-wait for another user message.
-A continuation after exhaustion must come from a new user message. Record a
-public-safe `override_summary` only for a same-blocker continuation tranche; the
-hook rejects an initial v4 tranche containing one and rejects a continuation
-without one.
-Before exhaustion, a causally independent blocker is not a continuation and
-starts its own fresh canonical budget without requiring another user
-instruction. After exhaustion, the next user instruction is required whether
-the fresh marker continues the same blocker or starts an independent one.
+Standalone troubleshooting persists issue history under the private workspace
+`remediation-issues` directory. The hook serializes updates across sessions and
+records a private `Unresolved-queue-<issue>.json` after the tenth unsuccessful
+repair. Replacing the marker, switching issues, or starting a new session does
+not replenish the issue's allowance. A successful tenth repair resolves it.
+The queue references the exact history revision and a review/reimplementation
+next action. Preserve diagnostic evidence through the usual private task state.
+
+After queueing, update the active marker to select independent work; this does
+not require another user instruction. The queued issue remains ineligible for
+another repair. A routine prompt or `continue` does not renew ten spent attempts.
+Review unresolved issues at the end without claiming full completion.
+
+Optional `--attempt-limit=N` and `--time-limit-minutes=N` remain explicit user
+constraints, with maxima ten attempts and 180 minutes. Omitted flags retain the
+saved profile; a bare invocation does not reinterpret it. Numeric limits must be
+positive and cannot be weakened by the agent. No implicit time limit is encoded
+as JSON `null`. Existing explicitly authorized numeric deadlines remain binding.
+A selected profile uses the private session authorization handshake; free-text
+marker changes cannot grant a larger allowance. Narrower explicit ceilings queue the issue at the actual exhausted limit.
+They do not globally stop independent work or renew on a routine prompt.
+Profile changes must exceed already consumed attempts and any numeric active-time
+limit must exceed recorded active time. They never erase prior attempt history.
+
+Malformed, symlinked, truncated, changed or unsafe issue history fails closed.
+The hook cannot infer the semantic target of an arbitrary shell command: the
+workflow must select the active issue explicitly before effects. Queueing an issue
+is not permission to repair it without a valid remaining allowance.
 
 ## Blocker Identity
 
 Create one public-safe `blocker_key` from stable semantic fields:
 
 ```text
-component | operation | error class or code | source boundary
+feature or project scope | component | operation | error class or code | source boundary
 ```
 
 Exclude timestamps, request IDs, temporary paths, line numbers that drift, and
@@ -66,8 +59,8 @@ marker for that transition with one complete canonical marker: the new
 `started_at`, `active_seconds: 0`, `attempts: []`, `status: active`,
 `stop_trigger: null`, the saved session profile and its authorization binding,
 and `override_summary: null`.
-Retain one concise prior outcome in the prose task summary instead of carrying
-the old attempt ledger into the new blocker. If the user requested an earlier
+Retain one concise prior outcome in prose. The private issue history retains prior
+spend; the active marker contains only the selected issue episode. If the user requested an earlier
 stop, keep it in prose and stop voluntarily before the hook ceiling.
 
 A hook denial or marker-schema failure is not the original operation's blocker.
@@ -104,6 +97,14 @@ Before each retry, update the evidence and hypothesis ledgers with steps 1 and
 `REPORTED` with `BLOCKED_MISSING_EVIDENCE` or `UNRESOLVED` and identify the
 highest-information next action.
 
+Report this as an evidence/diagnosis stop with the actual used/allowed count,
+not exhaustion. Diagnostic observations and elapsed time are distinct from
+counted repairs; zero repairs does not mean zero investigation. Ten is a ceiling,
+not a target. Use the [blocked handoff](report-delivery.md#blocked-handoff) to
+explain why another attempt is not justified and what input changes that decision.
+Nested SDLC reports use the caller's canonical dispatch accounting, not a new
+standalone ledger or a total borrowed from unrelated workflow repairs.
+
 The attempt's `distinct_key` combines its hypothesis, changed variable, and
 target. Attempt labels are derived from list order as `attempt-1` through the
 configured `attempt_limit`; do not author a separate ID field. Every recorded
@@ -120,24 +121,27 @@ After each non-terminal failure, acquire the next evidence, rebuild the
 hypothesis, and send the user a concise progress update containing the count,
 attempted remediation, result, new evidence, and next hypothesis before another
 repair. When the configured limit is reached, update only the exact advertised
-`current.md` marker to record exhaustion, then do not call another tool.
+`current.md` marker to record exhaustion. The guard records the private queue;
+select independent work through its marker before further tools. Do not retry
+the exhausted issue.
 
 ## Durable Marker
 
 When durable task state is available, keep exactly one complete marker inside
-the first 12 KiB of the current session's advertised `current.md`:
+the first 64 KiB of the current session's advertised `current.md` (keep the
+surrounding rolling summary concise):
 
 ```markdown
 <!-- codex-remediation-budget:v1
 {
   "schema": "codex/remediation-budget-v4",
-  "blocker_key": "component|operation|error-class|boundary",
+  "blocker_key": "feature-or-project|component|operation|error-class|boundary",
   "blocker_summary": "Concise public-safe description.",
   "tranche": 1,
   "started_at": "2026-01-01T00:00:00Z",
   "active_seconds": 0,
-  "attempt_limit": 5,
-  "time_limit_minutes": 120,
+  "attempt_limit": 10,
+  "time_limit_minutes": null,
   "budget_authorization_id": null,
   "attempts": [],
   "status": "active",
@@ -165,7 +169,7 @@ Use this canonical attempt shape:
 
 ```json
 {
-  "blocker_key": "component|operation|error-class|boundary",
+  "blocker_key": "feature-or-project|component|operation|error-class|boundary",
   "distinct_key": "hypothesis|changed-variable|bounded-target",
   "hypothesis": "Concise causal prediction.",
   "new_evidence": "Public-safe summary of a new observation.",
@@ -182,8 +186,8 @@ hypotheses and evidence summaries, but cannot prove semantic novelty, when the
 evidence was acquired, or whether a tool call is diagnostic or remedial.
 
 Default v4 state may use `budget_authorization_id: null` only when no saved
-session authorization exists and its limits are exactly 5/120. An explicit
-profile selection, including an explicit reset to 5/120, creates a private
+session authorization exists and its limits are exactly ten attempts with no implicit time deadline. An explicit
+profile selection, including an explicit numeric deadline, creates a private
 session authorization and requires the marker to match its ID and exact values.
 The ID is a mechanical binding, not a credential; do not invent or copy it from
 prompt prose. The hook supplies it as bounded developer context after verifying
@@ -199,7 +203,7 @@ there is no dual-limits compatibility path. Newly written markers must use the
 canonical v4 data schema above. The v1
 suffix on the enclosing HTML comment is the stable marker locator and is
 independent of the JSON data-schema version. Historical exhausted v1 records do
-not change the 5/120 defaults for newly authored v4 state.
+not change the ten-attempt default for newly authored v4 state.
 
 Initialize the marker before the second remediation. Record the already failed
 first remediation as attempt 1, use its start time when known, and include the
@@ -281,7 +285,7 @@ one corrected marker-bound concise report and supplies a bounded, redacted
 report for the assistant to return verbatim. If that continuation is still
 incomplete, it stops with the same concise UI fallback. The fallback includes
 an explicit limitation when a historical exhausted v1 data marker did not
-record retry-admission evidence. New v4 state defaults to 5/120 and permits
+record retry-admission evidence. New v4 state defaults to ten attempts and a null deadline and permits
 authorized values only through 10/180. Free-text
 `override_summary` cannot authorize numbers; it records same-blocker
 continuation only.
@@ -313,17 +317,17 @@ requires atomic restoration of every non-profile field plus the authorized
 profile fields. If it is missing, the hook states that bounded authorization
 metadata cannot reconstruct it and requires the exact pre-resize marker or a
 fresh user-authorized troubleshoot session; it never suggests a reset. At
-exhaustion it records a private terminal lock, so clearing or relabeling the
-ledger cannot reopen the tranche; deleting the marker also remains fail-closed,
-with only an exact marker restore admitted before another tool. The next user
-turn must authorize fresh same-blocker or causally independent state.
+exhaustion the issue ledger records the Unresolved-queue entry. Clearing the
+marker, changing sessions or selecting that issue later cannot replenish its
+allowance. Select genuinely independent work through a new marker while
+preserving the old issue evidence; this does not require another user turn.
 For invalid state, it permits only exact marker repair, reports the validation
 reason, and re-evaluates the repaired marker; invalidity alone does not require
 an exhaustion report. A pending authorization never masks a missing or invalid
 marker or an invalid pending transition: UserPromptSubmit, PreToolUse, and Stop
 all report the precise bounded reason followed by complete pending-repair
-guidance. Fresh-state guidance refers to the prior terminal marker only for a
-post-exhaustion handoff. A resolved marker does not pre-authorize or require a
+guidance. Existing invalid authorization state must be reconciled by its owner;
+queueing never repairs or bypasses it. A resolved marker does not pre-authorize or require a
 fresh tranche before later discovery. For an incomplete
 attempt, it reports all missing canonical fields together and directs the parent
 to remove unverified progress or complete the verified record atomically instead

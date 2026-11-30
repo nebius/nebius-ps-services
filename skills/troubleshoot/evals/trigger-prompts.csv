@@ -45,3 +45,4 @@ mixed-independent-01,true,Investigate this cross-boundary request failure with i
 gpu-stack-mismatch-01,true,This distributed GPU job fails only with one driver and runtime combination. Distinguish compatibility from fabric or application causes.
 known-driver-edit-01,false,The compatibility defect is proven and the exact dependency pin is approved. Make this one mechanical version edit.
 parallel-agent-design-01,false,Design a new general multi-agent orchestration platform; there is no failing workload to diagnose.
+sdlc-canonical-triage,true,"As the verified SDLC coordinator, invoke $troubleshoot for this task failure, triage existing evidence, use its existing repair budget and provide a concrete blocker handoff if needed."

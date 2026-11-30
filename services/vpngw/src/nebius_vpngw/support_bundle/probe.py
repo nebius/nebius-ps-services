@@ -37,6 +37,7 @@ STATE_FILES = (
     "effect-receipt.json",
     "transfer-lineage.json",
     "transfer-progress.json",
+    "failover-trigger.json",
     "promotion-receipt.json",
     "rearm-status.json",
     "rearm-checkpoint.json",

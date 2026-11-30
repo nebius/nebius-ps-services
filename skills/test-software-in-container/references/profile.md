@@ -1,9 +1,11 @@
 # Offline profile and evidence contracts
 
-The helpers require Python 3.11+ standard library only. They do not discover
+The offline helpers require Python 3.11+ standard library only. They do not discover
 releases, pull/build images, run commands, inspect artifacts or authenticate
 claims. The agent and reviewed product harness supply verified observations.
-Keep operational files private and free of secrets/private URLs. JSON inputs
+Keep operational files private and free of secret values. Keep private URLs out
+of reusable examples and published reports; native endpoint configuration stays
+in protected runtime profiles. JSON inputs
 are limited to 4 MiB; duplicate keys and non-finite numbers are rejected.
 
 ## Profile v2
@@ -204,3 +206,15 @@ contradictory observations, PASS for blocked plans and executed claims in not-ru
 cases. Reports preserve operation/suite coverage, exclusions and phase timing.
 Failed checks yield FAIL; otherwise missing/blocked checks yield INCOMPLETE;
 all-N/A does not pass. Seals detect drift and internal inconsistency, not forgery.
+
+## Optional native source scenarios
+
+A validated optional `native` block and suite `native_scenarios` are specified in
+[native harness scenarios](native-harness.md). Static discovery validates their
+syntax without resolving credentials. Explicit `--harness` is required at both
+planning and runtime admission; native suites cannot silently run in ordinary
+mode. The native runtime freezes nonsecret settings, exact fixtures and adapter
+code into existing harness/suite/bundle identities, then uses neutral v2 inventory
+and receipt shapes. Models/settings/usage belong in attached native evidence,
+not extra fields in the neutral `runner` identity. The networkless SDLC adapter
+and ordinary suite execution stay unchanged.

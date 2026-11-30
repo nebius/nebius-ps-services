@@ -144,9 +144,28 @@ class IntegratedPlanRevisionTests(unittest.TestCase):
         self.assertEqual(old["failure_resolution"]["integration_head"], self.integrated["integration_head"])
         self.assertEqual(engine.prepare_wave(self.run_dir, "FEAT-001", "WAVE-003")[0]["task_id"], "TASK-003")
 
+    def test_plan_review_reader_ignores_baseline_revision_namespace(self):
+        self.setup_revision()
+        fixture.replan_future(self.run_dir, "FEAT-001", self.next_plan, 1)
+        coordinator = read(engine.coordinator_path(self.run_dir, "FEAT-001"))
+        # In-memory foreign-namespace sentinel only: no cross-run state or
+        # authority is published. Real plan archives and failed receipt remain.
+        coordinator["baseline_validation_revisions"] = ["a" * 64]
+        failed = read(engine.wave_path(self.run_dir, "FEAT-001", "WAVE-001"))
+        self.assertEqual(validation.verify_plan_revision(
+            self.run_dir, "FEAT-001", coordinator, failed), (digest(self.review), self.review))
+
     def test_missing_review_and_changed_criteria_block_replan(self):
         self.setup_revision()
         before = engine.coordinator_path(self.run_dir, "FEAT-001").read_bytes()
+        self.assertEqual(self.new_plan["final_checks"], self.old_plan["final_checks"])
+        changed_final = copy.deepcopy(self.new_plan)
+        changed_final["final_checks"][0]["argv"][-1] = "raise SystemExit(0)"
+        write(validation.plan_path(self.next_plan), changed_final)
+        with self.assertRaisesRegex(Exception, "frozen final acceptance"):
+            fixture.replan_future(self.run_dir, "FEAT-001", self.next_plan, 1)
+        self.assertEqual(engine.coordinator_path(self.run_dir, "FEAT-001").read_bytes(), before)
+        write(validation.plan_path(self.next_plan), self.new_plan)
         self.review_path.unlink()
         with self.assertRaisesRegex(Exception, "validation plan review is required"):
             fixture.replan_future(self.run_dir, "FEAT-001", self.next_plan, 1)
@@ -178,11 +197,11 @@ class IntegratedPlanRevisionTests(unittest.TestCase):
         combined = validation.produce(self.run_dir, "FEAT-001", "WAVE-002", session="deterministic-coordinator")
         self.assertEqual(combined["outcome"], "passed")
         with self.assertRaisesRegex(Exception, "repair authority is invalid"):
-            engine.complete_wave(self.run_dir, "FEAT-001", "WAVE-002", combined["receipt_path"])
+            engine.complete_wave(self.run_dir, "FEAT-001", "WAVE-002", combined["receipt_path"], session="deterministic-coordinator")
         resumed = repair_control.complete_remediation(self.run_dir, "FEAT-001", attempt["dispatch_id"],
             "succeeded", "evidence/fresh-review-and-task-verification.json")
         self.assertEqual(resumed["resumed_dispatch_id"], self.attempt["dispatch_id"])
-        engine.complete_wave(self.run_dir, "FEAT-001", "WAVE-002", combined["receipt_path"])
+        engine.complete_wave(self.run_dir, "FEAT-001", "WAVE-002", combined["receipt_path"], session="deterministic-coordinator")
         self.assertEqual(self.failed_path.read_bytes(), self.failed_bytes)
         old = read(engine.wave_path(self.run_dir, "FEAT-001", "WAVE-001"))
         self.assertEqual(old["status"], "failed")

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Professional portfolio</title>
+<style>
+:root { --page:#eff2f4; --text:#203340; --muted:#4e626f; --accent:#18586c; --line:#bacbd2; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--page); color:var(--text); font:1rem/1.6 system-ui,sans-serif; }
+main { max-width:65rem; margin:auto; padding:clamp(1rem,4vw,3.5rem); background:#fff; }
+h1,h2,h3 { line-height:1.25; scroll-margin-top:1rem; }
+h1 { font-size:clamp(2rem,5vw,3.25rem); margin:.4rem 0 1rem; }
+h2 { font-size:1.65rem; }
+h3 { font-size:1.1rem; }
+p,li { max-width:75ch; overflow-wrap:anywhere; }
+a { color:var(--accent); text-underline-offset:.18em; }
+a:focus-visible { outline:3px solid var(--accent); outline-offset:4px; }
+.eyebrow,.context { color:var(--muted); }
+.eyebrow { font-size:.9rem; font-weight:650; }
+.project { margin-top:2.5rem; padding-top:1rem; border-top:2px solid var(--line); }
+nav ul { padding-left:1.2rem; }
+figure { margin:1.5rem 0; }
+img,svg { max-width:100%; height:auto; }
+figcaption { color:var(--muted); font-size:.9rem; }
+.skip { position:absolute; top:-10rem; }
+.skip:focus { top:0; background:#fff; padding:.5rem; }
+/* Illustrative seed geometry: replace with the resolved page size/orientation. */
+@page { size:A4 portrait; margin:18mm; }
+@media print {
+  body,main { background:#fff; font-size:11pt; line-height:1.45; }
+  main { max-width:none; padding:0; }
+  h1 { font-size:26pt; }
+  h2 { font-size:18pt; }
+  h3 { font-size:12pt; }
+  h1,h2,h3,figcaption { break-after:avoid; }
+  p,li { orphans:2; widows:2; }
+  figure { break-inside:avoid; }
+  .project { margin-top:1.5rem; }
+  .skip { display:none; }
+  a { color:inherit; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#portfolio">Skip to portfolio</a>
+<main id="portfolio">
+<header><p class="eyebrow">Selected work</p><h1>Professional portfolio</h1>
+<p>Introduce the professional, intended audience and supported strengths.</p></header>
+<nav aria-label="Selected projects"><ul>
+<li><a href="#project-one">Project one</a></li>
+<li><a href="#project-two">Project two</a></li>
+</ul></nav>
+<section class="project" id="project-one"><h2>Project one</h2>
+<p class="context">Role · Supplied dates · Scope</p>
+<h3>Problem and context</h3><p>Describe the problem and relevant constraints.</p>
+<h3>Contribution and approach</h3><p>Separate personal work from team contributions and explain the decisions.</p>
+<h3>Deliverables and evidence</h3><p>Describe permitted artifacts and link to supporting evidence.</p>
+<h3>Outcomes and limitations</h3><p>State supported outcomes, their evidence and remaining limits.</p></section>
+<section class="project" id="project-two"><h2>Project two</h2>
+<p class="context">Role · Supplied dates · Scope</p>
+<h3>Problem and context</h3><p>Introduce a distinct relevant problem.</p>
+<h3>Contribution and approach</h3><p>Describe the professional's decisions, collaboration and process.</p>
+<h3>Deliverables and evidence</h3><p>Explain what was produced and what the evidence proves.</p>
+<h3>Outcomes and limitations</h3><p>Keep measured impact separate from anticipated benefits.</p></section>
+</main>
+</body>
+</html>

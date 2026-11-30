@@ -4341,7 +4341,7 @@ because its pre-apply baseline lost a reply before the candidate was deployed.
 <!-- /FEATURE: TI-DES-026 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: TI-DES-027 reqs=REQ-012,REQ-016,TI-REQ-006 status=ready delivery=implemented priority=P1 version=3 -->
+<!-- FEATURE: TI-DES-027 reqs=REQ-012,REQ-016,TI-REQ-006 status=ready delivery=implemented priority=P1 version=6 -->
 ### TI-DES-027: Identity-bound topology-aware destruction
 
 #### Requirements Covered
@@ -4450,6 +4450,37 @@ exact old-target absence, unavailable or changing evidence, immutable history,
 new execution identity, and interruption at each retirement publication boundary.
 These are local checks; live destruction, recreation, and upgrade qualification
 against the next frozen artifact remain open.
+
+**Destroyed-journal retirement and receipt-less admission retirement
+(2026-11-29 amendment):** verified destruction retires (archives) the HA
+enforced table journal and the ordinary route journal — a destroyed
+deployment's journals are history, not authority — and a repeated destroy of
+an already-destroyed gateway retires journals an older release left live. The
+enforced observation additionally ignores a saved journal when the attached
+lifecycle is destroyed. Retained-command retirement admits a creation receipt
+that never published only when the lifecycle's execution, artifact, manifest
+and approval bindings prove the advancement happened under exactly that
+admission; the created lineage is then the terminal members' bound Compute
+identities, each still proven absent, and every other missing or changed
+receipt refuses as before. Live verification on the retained test deployment:
+without retirement, the fresh reprovision resurrected a historical private
+table and the retained shared allocation and the reprovision validator
+correctly refused; an apply interrupted between member creation and receipt
+publication left an admission destruction could not retire. After the repairs,
+destroy completed with verified absence and retired the admission, and a fresh
+apply deployed the pair end to end: healthy independent status, matched
+releases on both members and zero-loss tunnel traffic. A stale pinned agent
+wheel now refuses with the typed cause agent-wheel-source-mismatch, and failed
+convergence results route their sanitized diagnostic codes through the bounded
+recovery advisor instead of reporting an unknown failure.
+
+**2026-11-29 gated-findings amendment (implemented).** Receipt-less admission
+retirement widens a bound-vs-member identity conflict to the union of both
+candidate identities, each still proven absent (unit coverage includes the
+still-present refusal); empty or malformed identifiers keep refusing.
+Implementation: deploy/destroy_command.py identity branch; regression tests in
+tests/unit/test_destroy.py. Live trigger (interrupted replacement overlay on a
+destroyed gateway) was not reproduced live.
 
 <!-- /FEATURE: TI-DES-027 -->
 <!-- markdownlint-disable-next-line MD013 -->
@@ -10621,7 +10652,7 @@ failed trials remain retained, and no release-qualified claim follows.
 
 <!-- /FEATURE: FEAT-035 -->
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-036 reqs=REQ-036 status=ready delivery=implemented priority=P1 version=13 -->
+<!-- FEATURE: FEAT-036 reqs=REQ-036 status=ready delivery=implemented priority=P1 version=14 -->
 ### FEAT-036: Paired regional configuration and resumable deployment
 
 #### Requirements Covered
@@ -10798,6 +10829,20 @@ full local suite passed 5,414 tests with 110 native skips; the 168-source-file t
 check and project lint pass. These are local checks. Candidate64 native failure
 and its source-level repair are recorded in FEAT-023; the new frozen artifact
 still requires full native, installed-package and all-topology live qualification.
+
+A live cross-project Single-Single BGP pair (2026-11-29, us-central1 and
+eu-north1 within one tenant) verified the full flow end to end: pair
+create-config generated the reciprocal configurations and manifest with
+protected modes, pair apply --prepare-network created both gateway subnets and
+bound reciprocal endpoints, the paired deployment completed through the
+prepared, originating, verifying and complete barrier phases with both regions
+applied and encrypted routes verified, pair status reported both regions, the
+reciprocal workload prefix was BGP-learned across the tunnel with zero-loss
+inner-path traffic, and both sides destroyed cleanly through their ordinary
+owners. Previewing a fresh pair before its covered workload subnets exist now
+reports the typed cause no-covered-workload-subnets with its corrective action
+instead of an unknown failure. The remaining Single-HA and HA-HA pairing
+trials of the release campaign stay open.
 
 <!-- /FEATURE: FEAT-036 -->
 <!-- markdownlint-disable-next-line MD013 -->
@@ -11401,7 +11446,7 @@ documentation evidence does not qualify native supervision.
 
 <!-- /FEATURE: FEAT-037 -->
 
-<!-- FEATURE: FEAT-038 reqs=REQ-038 status=ready delivery=implemented priority=P0 version=12 -->
+<!-- FEATURE: FEAT-038 reqs=REQ-038 status=ready delivery=implemented priority=P0 version=17 -->
 ### FEAT-038: Confirmed full software repair on retained VMs
 
 #### Requirements Covered
@@ -11975,6 +12020,55 @@ new confirmed invocation reconstructs again. Normal apply afterward is unchanged
 Recoverable product damage is automated; genuine platform/access/storage failure
 retains a clear resumable or blocked result with no false healthy claim.
 
+**Bounded settlement and stop transparency (2026-11-28 amendment):** repair
+settlement partitions each member's listed provider operations by terminal
+status: listed operations already carrying terminal status are settled without
+individual GetOperation reads, and only pending operations wait under the
+existing per-operation bound. The retained-cloud stop path orders the serving
+owner last, reports member-scoped progress with bounded waiting updates during
+settlement, retirement and power transitions, and the second stop pass uses a
+distinct stopped-isolation verification phase label so repeated identical
+spinner labels cannot mask progress. No settlement invariant is weakened:
+every operation without terminal status still settles or blocks exactly as
+before. Implemented in deploy/repair_cloud.py, deploy/repair_apply.py,
+deploy/repair_progress.py and deploy/repair_retirement.py; settlement
+partitioning, unsettled-pending blocking, owner-last ordering and progress
+regressions pass.
+
+**Clean-slate reinstallation (2026-11-28 amendment):** confirmed repair
+uninstalls before it reinstalls. After the existing reset/archive step, the
+guest worker purges exactly the product-exclusive managed native packages (the
+strongSwan component family and the FRR packages) behind an `apt-get purge`
+simulation that aborts with a typed cause if any removal outside the declared
+set would occur; shared third-party infrastructure packages (nftables and the
+Python packaging tools) remain reinstall-only. The product Python distribution
+and its metadata are removed before the wheel installation. The staged
+installation then proceeds onto a clean slate with fresh configuration files,
+wheels and assets. Repair archive, payload and native staging retention is
+bounded to the current and previous repair operations. The confirmation
+presentation states the uninstall-and-reinstall scope. Repair activation
+records each member's verified installed release in the durable
+`runtime-release-record` lifecycle binding so subsequent plans report it.
+Implemented in repair_runtime.py (declared product-exclusive purge set with
+the simulation guard), deploy/repair_remote.py (a native-purge journal effect
+ordered before the native install), repair_guest.py (bounded reconstruction
+retention) and repair activation's release records. Two recovery properties
+were added when live verification exposed them: the admitted owner supersedes
+a settled package-worker generation whose bootstrap a code repair changed,
+and the repair journal admits re-declaring a merely started effect that holds
+no receipt, so a repair interrupted by a worker-code defect is recoverable by
+a corrected CLI without guest-state surgery; live workers, non-retry starts,
+tampered bootstraps and accepted, settled or complete effects still refuse.
+A live clean-slate repair on the retained test pair recovered a real
+dual-member outage: the purge receipt named all ten installed product
+packages including the strongSwan extauth plugin before the fresh install,
+HA activation and mTLS re-enrollment completed, both members verified at the
+pinned release with per-member runtime-release-record bindings, independent
+status reported matched releases and a healthy pair with no pending action,
+tunnel traffic passed with zero loss, and a subsequent normal apply verified
+unchanged. The same trial exercised bounded settlement, owner-last stop
+ordering and member-scoped progress live across repeated resumed attempts.
+
 #### Selected Option
 
 Use an explicit fully disruptive repair owner composed with existing cloud,
@@ -12178,6 +12272,19 @@ and healthy routing. Independent runtime and cloud checks verified exact candida
 Python sources and retained VM/disk/public-allocation identities. This closes the
 focused HA BGP repair trial; broader topology, interruption, architecture and
 traffic qualification obligations above remain separate.
+
+**2026-11-29 gated-findings amendment (implemented).** Worker failures reach
+journald only as a sanitized one-line code via SystemExit while the full
+traceback is written to the root-only 0600 failure log through a no-follow
+descriptor (package_worker.record_failure, unit-tested including symlink
+refusal); the journal's started-effect re-declaration now requires explicit
+supersession intent and appends displaced request digests to a bounded owner-
+only effects-displaced.json (repair_state.Journal.effect supersede flag; the
+clean-slate purge declaration passes it). A full clean-slate repair at
+0.7.2.dev14 completed live on the retained pair (2026-11-29): guarded purge,
+reinstall, mTLS commit, activation, final ACTIVE state and healthy independent
+status with matched releases. The failure-path sanitization is unit-verified
+only.
 
 <!-- /FEATURE: FEAT-038 -->
 
@@ -12779,7 +12886,7 @@ no unresolved customer HA cause is claimed fixed.
 <!-- /FEATURE: FEAT-041 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-042 reqs=REQ-042 status=ready delivery=implemented priority=P1 version=4 -->
+<!-- FEATURE: FEAT-042 reqs=REQ-042 status=ready delivery=implemented priority=P1 version=7 -->
 ### FEAT-042: Classified peer heartbeat channel diagnosis and pre-fence gate
 
 #### Requirements Covered
@@ -12839,6 +12946,35 @@ Fenced-predicate failures additionally carry the send-error kind when peer
 freshness is the unmet condition. No heartbeat or failover timers change; the
 1 s cadence with 5 s suspicion and 10 s staleness is validated conservative
 against RFC 9568 VRRP, corosync token and etcd tuning references.
+
+**Durable failover trigger evidence (2026-11-28 amendment):** a pure
+classifier decomposes the standby's peer-freshness decision into one specific
+trigger (peer-transport-stale, owner-authority-stale,
+owner-health-sample-stale, owner-identity-mismatch, cloud-attachment-drift,
+owner-path-transfer, or owner-appears-fresh for a planned transfer) with
+boolean and age predicate evidence including fallback readiness. A pure
+module-level event builder makes the record unit-testable. The trigger is recorded at suspicion start and at
+automatic stop admission as a dedicated nebius-vpngw/vm-ha-decision-event-v1
+journal record emitted by the decision observer. The strictly validated
+persisted checkpoint and transfer lineage are unchanged; extending them is a
+possible follow-up. Decision rules, suspicion and staleness windows, wire
+format and status schema remain unchanged; records pass existing redaction
+allowlists. Implemented as VMHAController.suspicion_evidence plus the
+agent main decision observer; classifier and purity regressions pass.
+
+**Durable failover-trigger file (2026-11-28 amendment):** the decision
+observer persists the latest decision event to
+`/var/lib/nebius-vpngw/vm-ha/failover-trigger.json` with the strict schema
+`nebius-vpngw/vm-ha-failover-trigger-v1` (trigger, reasons, predicate
+evidence, intent, boot identifier and timestamps) at suspicion start and at
+automatic stop admission, and support bundles collect the file under the
+existing allowlist policy. The strictly validated controller checkpoint (v7)
+and transfer lineage (v1) remain unchanged; every strict reader was mapped
+and a version bump was rejected for diagnostic-only data. Implemented as the
+decision observer's trigger-file writer in the agent and the support-bundle
+state-file allowlist. A live planned transfer on the retained test pair wrote
+the trigger file on the promoting member with the planned-transfer decision
+and its predicate evidence, available for collection after promotion.
 
 #### Selected Option
 
@@ -12994,7 +13130,7 @@ to verified; no unresolved customer cause is claimed fixed.
 
 <!-- /FEATURE: FEAT-042 -->
 
-<!-- FEATURE: FEAT-043 reqs=REQ-043,REQ-013,REQ-035 status=ready delivery=implemented priority=P1 version=2 -->
+<!-- FEATURE: FEAT-043 reqs=REQ-043,REQ-013,REQ-035 status=ready delivery=implemented priority=P1 version=7 -->
 ### FEAT-043: Automatic release convergence with immutable operation history
 
 #### Requirements Covered
@@ -13055,6 +13191,82 @@ environment inspection passed with this correction.
 Use specific allowlisted diagnostics and selector provenance for recovery output.
 Require two fresh agreeing health observations and independent role-appropriate
 runtime, tunnel, BGP and route verification; preserve maintenance semantics.
+
+**Cause-preserving package failures and release-aware plan impact
+(2026-11-28 amendment):** the guest package worker persists a root-only
+failure log in its durable worker directory and returns a typed failure code
+with exception class and bounded sanitized detail; transient-unit output is
+journaled instead of discarded. The CLI recognizes typed package failures,
+including unresolved worker and guest observation causes, in its
+failure-reason mapping and recovery cause table, naming members by node
+identifier plus zero-based index across apply, repair and package surfaces.
+The apply plan reports each member's recorded installed release from the
+durable runtime-package-manifests lifecycle binding beside the CLI release
+before approval and states the coordinated upgrade's traffic interruption when
+they differ. The journaled worker output is collected per worker unit by
+support bundles under existing redaction; a root-only failure log stays in the
+worker directory. Implemented across package_worker.py, ordinary_handoff.py,
+recovery.py and cli.py. A live coordinated upgrade on the retained test pair
+converged both members from 0.7.1.dev5 to the selected CLI release with
+matched alignment and independent HEALTHY status, and the plan impact named
+both recorded releases before approval.
+
+**Rolling release transition, per-member release record and managed
+route-scope adoption (2026-11-28 amendment):** when the only change on a
+healthy retained pair is a supported release upgrade — unchanged configuration
+generation, matching heartbeat wire capability proven by the installed agents'
+capability observation against the selected artifact, healthy cross-pinned
+managed mTLS with no pending mTLS operation, enabled two-member auto-healing
+and no pending operation, lock or transfer lineage — ordinary apply performs a
+rolling transition owned by a new rolling frontier beside the existing
+stopped-pair owner. A `rolling-upgrade-authority` marker binding pins the
+artifact and member scope beside `heartbeat-upgrade-artifact` so every
+artifact-changed gate applies to resume unchanged. The standby is locked,
+fenced, installed through the existing single-member guarded preparation,
+verified with a per-member fenced helper whose peer stays healthy and
+unlocked, unlocked and parity-checked while the owner forwards. One planned
+coordinated failover reuses the manual-transfer machinery with full fencing
+(the direction follows the standby's configured role) and completes by minting
+append-only `rolling-owner-<n>` owner bindings overlaid by the
+effective-binding reader — the established standby-replacement pattern, which
+satisfies the lifecycle no-rebind rule. After automatic restoration of the
+former owner, the same single-member leg upgrades it; staged payload is
+re-verified and restaged if its reboot lost it. Ownership remains on the newly
+upgraded member; there is no automatic fail-back. Post-install digest
+divergence detected at the standby parity assertion completes through a
+disclosed coordinated tail that reuses the stopped-pair activation. The
+coordinated and rolling frontier validators reject each other's markers;
+interrupted rolling transactions resume with the original artifact only. Each
+member's verified installed release is recorded in a durable
+`runtime-release-record` lifecycle binding immediately after its installation
+verifies, written by the rolling, coordinated and repair paths and preferred
+by plan impact. A workload-subnet set change is planned as an explicit
+adoption and retirement effect behind interactive approval: the transaction
+updates the persisted route targets and runtime binding so the owner's route
+reconciliation creates routes in adopted tables and retires ledger-owned
+routes from removed tables, while resume and corrective paths keep the typed
+managed-route-scope-changed refusal. Status additionally renders
+running-service release evidence with a restart-pending warning, from an
+extended release observation and an additive agent status field tolerated when
+absent. Every new failure class maps to a specific typed cause with corrective
+actions. Implemented in deploy/rolling_upgrade.py (marker, frontier and
+successor validators), vm_ha_lifecycle.py (rolling owner-sequence overlay and
+host-only effects), the apply owner's rolling admission, leg, transfer and
+dispatch paths, deploy/vm_ha_prehost.py (adoption transition and successor
+validation) and the recovery cause table. Live verification on the retained
+test pair: a rolling release transition completed with zero packet loss
+during both in-place member legs and a single 70.8-second interruption at the
+planned cutover, against a 113-second coordinated-path baseline measured on
+the same pair; ownership remained on the upgraded former standby and both
+release records were written. A manual failback exercised the opposite
+transfer direction. A new covered workload subnet was adopted by plain apply
+behind interactive approval naming the subnet; the owner's reconciliation
+created the managed routes in the adopted table, end-to-end traffic through
+the adopted subnet passed with zero loss in both directions, and a converging
+apply verified unchanged. The parity-blocked coordinated tail and the
+retirement of a removed subnet are regression-verified; deleting a bound
+workload subnet before the retirement apply is a documented disruptive limit
+observed live, with confirmed repair as the recovery path.
 
 #### Selected Option
 
@@ -13160,6 +13372,25 @@ current authenticated Compute evidence and strict SSH against the rebuilt pair.
 It reached HEALTHY while leaving the real managed trust store unchanged. This
 tests archived-receipt conversion with changed-key reconciliation, not continuity
 of the destroyed predecessor VMs.
+
+**2026-11-29 gated-findings amendment (implemented).** Write-time mode
+exclusion, the evidence-backed supersession binding (with pending-intent rewind
+audit), the leg-entry fencing protocol (pre-lock probe, post-lock verify with
+lock release, typed rolling-target-promoted cause, validated role refresh
+tolerant of the standby leg's own pending lock), SSH-timeout-tolerant probes,
+the fail-fast coordinated fallback on configuration-generation change (including
+provably stale policy digests) and the relocation to deploy/rolling_executor.py
+are implemented with scripted-fake executor tests and validator suites. The
+drift tolerance keeps the disclosed-tail carve-out only: review evidence showed
+effects never refresh the trusted observation, so narrower windows broke every
+post-transfer resume; tighter scoping needs observation-refresh machinery
+(follow-up). Live evidence (2026-11-29, retained pair): a rolling 0.7.2.dev13 to
+dev14 upgrade ran the new leg protocol end to end — standby leg, committed
+cutover, typed rolling-restoration-incomplete with its exact resume command,
+resumed restoration wait and owner leg, final healthy matched pair with
+ownership on the upgraded member. The refresh, supersession and promotion-
+refusal paths are unit-verified; their live induction remains a pending
+scenario.
 
 <!-- /FEATURE: FEAT-043 -->
 
@@ -14007,7 +14238,7 @@ were removed while preserving operator profiles and the pre-existing release cac
 
 <!-- /FEATURE: FEAT-047 -->
 
-<!-- FEATURE: FEAT-048 reqs=REQ-046 status=ready delivery=implemented priority=P0 version=6 -->
+<!-- FEATURE: FEAT-048 reqs=REQ-046 status=ready delivery=implemented priority=P0 version=7 -->
 ### FEAT-048: Source-selected enforced routing through normal apply
 
 #### Requirements Covered
@@ -14110,6 +14341,28 @@ Wizard No/Enter omits the block, including null. Yes collects canonical IPv4 lis
 checks local coverage and summarizes peer prerequisites and failure behavior.
 Cloud identity validation belongs to apply. The template documents an inactive
 example. All product enforcement operations remain part of normal apply.
+
+**Enable flag (2026-11-28 amendment):** the enforced_routing block accepts
+an optional enabled flag defaulting to true, validated in both the schema
+model and the shared compiler's structural check. A disabled block is fully
+validated, then compiles to zero policies, so the existing desired-state
+comparison drives the same proven-predecessor retirement as block removal
+while the block remains in the YAML; route_table and every raw consumer treat
+a disabled block as no enforcement. Re-enabling compiles fresh policies and
+performs a normal cutover under existing approvals. The wizard asks whether
+to enable enforcement now (default Yes) and emits enabled: false when
+activation is declined; a disabled block is normalized away after validation
+in the configuration loader so every consumer keeps removal semantics.
+Implemented across schema.py, enforced_routing.py, config_loader.py and
+config_wizard.py; raw destination consumers share one enforced-block accessor
+that treats a disabled block as absent, and a declined wizard activation keeps
+static remote prefixes required. Live BGP-HA verification on the retained test pair:
+enabling enforcement for one workload subnet with destination 0.0.0.0/0 cut
+the subnet over to a private table whose default targets the shared
+allocation, workload Internet egress exited through the customer-side NAT
+fixture, unselected subnets kept direct egress; disabling the flag restored
+the proven predecessor default-egress route and direct workload egress with
+independent HEALTHY status throughout.
 
 #### Selected Option
 

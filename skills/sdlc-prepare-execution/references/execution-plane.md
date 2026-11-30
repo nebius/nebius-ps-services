@@ -42,7 +42,8 @@ external mutations serialize.
 ## Scheduling
 
 Use deterministic earliest-fit dependency waves and a ready queue within each
-wave. Freeze independent W/B/P limits (defaults 4/8/16) using the shared
+wave. Freeze independent W/B/P limits (Agentic SDLC defaults 8/16/32;
+ordinary Implement defaults 4/8/16) using the shared
 [wave contract](../../worktree/references/worker-waves.md). Fresh observed total
 native capacity constrains launches; zero waits and unknown permits one total
 worker. Reserve whole waves across the run before allocating worktrees. Refill a slot after native termination and validated admission;
@@ -132,7 +133,26 @@ authority. It never supplies a steering fence or broader design approval.
 An active unmerged-wave `TEST_DEFECT` uses the same revision owner with typed
 localized authority. Preserve the original failure event and counted dispatch;
 include exact `requirements`, `design`, `plan` and `basis` fingerprints and the
-integration commit. Stop allocated native writers and release their leases.
+integration commit. Stop every allocated native writer in the target wave and
+release its runtime leases. Target validators must also be quiescent, including
+independently proved termination for interrupted evaluations.
+
+For a pure test revision without helper adoption, independent executions may
+continue. The same eligibility check runs at preparation, replay, pending
+observation and sealing: frozen write claims and conflict domains must be
+disjoint; integration and worker checkouts must have distinct registered owners;
+peer leases and evaluator targets must bind exact assignments or waves; shared
+helpers, specs, objective and input epoch must remain unchanged. Different slice
+IDs alone do not establish isolation. Shared or ambiguous evaluator targets,
+overlaps and incomplete ownership fail closed. Helper adoption and revisions of
+design, source or validation inputs retain the global quiescence barrier.
+Reviewed test helper adoption may retain a mixed admitted/blocked wave only when
+the existing owner freezes and rechecks exact global stopped-native, admission,
+candidate and allocation evidence. No live peer exception applies. Retire each
+affected stopped wave through its own counted TEST dispatch and seal before
+normal fresh-plan settlement changes the shared helper closure or admits work.
+Retained acceptance remains historical; replacement tasks must execute their
+original checks under new task and criterion identities.
 
 Use private `prepare-test-revision --run-dir RUN --execution FEAT
 --classification-id ID --dispatch-id ID --termination PATH --file PATH`.
@@ -142,8 +162,11 @@ one to 32 existing tracked regular text files, at most 1 MiB each, are allowed.
 The TDD owner must
 review test-only semantics. Mechanical checks protect canonical specs, project
 instructions, frozen independent acceptance harnesses, symlinks and other scopes.
-Preparation retains failed work and enters `test_revision_pending`; workers and
-replanning remain blocked until sealing.
+Preparation retains failed work and enters `test_revision_pending`; that
+execution's workers and replanning remain blocked until sealing. Interrupted
+retirement may reconcile only the exact stopped, superseded wave's reservations
+after revalidating its immutable prepare receipt and native termination proofs;
+peer reservations and evidence remain owned by their existing lifecycles.
 
 Edit only those files in the registered integration checkout. Write a private
 JSON review under the run's `evidence/` directory with these exact fields:
@@ -176,7 +199,11 @@ shared worker slots while retaining physical checkout claims. After sealing and
 reviewed replanning, `wave-prepare` automatically archives superseded candidate
 bytes, index/staging evidence and complete branch history, verifies the archive,
 then retires only the owned checkout/ref and releases physical capacity. It
-rechecks archive integrity at promotion. Follow the
+rechecks archive integrity at promotion. Sealed TEST retirement uses the same
+positive peer-isolation proof under a fresh current basis, including exact
+archive evidence for interrupted physical removal; independent peer allocation
+does not require a separate global drain. Other revision kinds and ambiguous
+or shared effects keep their global barriers. Follow the
 [retirement contract](../../worktree/references/revision-retirement.md) on a
 refusal; do not clear reservations, delete a candidate or fabricate a commit.
 

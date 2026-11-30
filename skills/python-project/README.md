@@ -85,6 +85,10 @@ Root ignore rules -> gitignore; root CI -> github-workflows
 
 ## Source Validation
 
+Build and development requirements must both support the generated nested SCM
+configuration. The qualified setuptools-scm floor is 10.3.4; the contract test
+parses that configuration using the declared source-test toolchain.
+
 Install the declared `scripts/requirements-test.txt` into a disposable environment,
 then run both `scripts/test_python_project_contract.py` and
 `scripts/test_testing_templates.py`. The latter renders disposable projects and
@@ -96,3 +100,11 @@ profiles remain guidance and are not silently accepted by the producer.
 Readiness includes lint, tests and installed-wheel verification; it never
 activates services. New metadata omits unspecified author/license declarations
 instead of referencing nonexistent files.
+
+## Independent components
+
+A root Python package may share a repository with independent nested components.
+Each owns its lock and environment. The producer emits a positive `MANIFEST.in`
+and verifies source/wheel inventories so sibling source is not packaged implicitly.
+The scaffold coordinator rejects nested roots inside Python-owned source, tests,
+helpers and generated-output directories.

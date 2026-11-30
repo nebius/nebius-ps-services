@@ -1,0 +1,1673 @@
+{
+  "evidence": "Synthetic design examples only; not provider or application qualification.",
+  "capabilities": {
+    "state": "qualified",
+    "capability_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "provider_behavior": "automatic",
+    "cache_scope": "customer",
+    "disable_supported": false,
+    "max_retention_seconds": null,
+    "minimum_prefix_tokens": null,
+    "qualification_record_id": "synthetic-cache-evidence",
+    "options": [
+      {
+        "option_id": "automatic",
+        "label": "Automatic",
+        "mode": "automatic",
+        "wire_mode": "provider_default",
+        "ttl": "provider_managed",
+        "billing_basis": "token"
+      }
+    ]
+  },
+  "policy": {
+    "allowed_option_ids": [
+      "automatic"
+    ],
+    "default_option_id": "automatic",
+    "provider_caching_allowed": true,
+    "allowed_cache_scopes": [
+      "customer"
+    ],
+    "max_retention_seconds": null
+  },
+  "resolved": {
+    "option": {
+      "option_id": "automatic",
+      "label": "Automatic",
+      "mode": "automatic",
+      "wire_mode": "provider_default",
+      "ttl": "provider_managed",
+      "billing_basis": "token"
+    },
+    "capability_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "policy_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "selection_source": "configuration"
+  },
+  "view": {
+    "state": "ready",
+    "capability_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "policy_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "default_option_id": "automatic",
+    "options": [
+      {
+        "option_id": "automatic",
+        "label": "Automatic",
+        "mode": "automatic",
+        "wire_mode": "provider_default",
+        "ttl": "provider_managed",
+        "billing_basis": "token"
+      }
+    ],
+    "blocking_code": null
+  },
+  "usage_complete": {
+    "availability": "complete",
+    "total_input_tokens": 100,
+    "uncached_input_tokens": 100,
+    "cache_read_input_tokens": 0,
+    "cache_write_input_tokens": 0,
+    "cache_write_breakdown": [],
+    "output_tokens": 0,
+    "billing_basis": "token",
+    "pricing_revision": "synthetic-price-v1",
+    "provider_receipt_ref": "synthetic-usage-receipt",
+    "billed_cost_microunits": 100
+  },
+  "usage_unavailable": {
+    "availability": "unavailable",
+    "total_input_tokens": null,
+    "uncached_input_tokens": null,
+    "cache_read_input_tokens": null,
+    "cache_write_input_tokens": null,
+    "cache_write_breakdown": [],
+    "output_tokens": null,
+    "billing_basis": "token",
+    "pricing_revision": null,
+    "provider_receipt_ref": null,
+    "billed_cost_microunits": null
+  },
+  "schemas": [
+    {
+      "name": "capabilities",
+      "definition": "PromptCacheCapabilities",
+      "value": {
+        "state": "qualified",
+        "capability_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "provider_behavior": "automatic",
+        "cache_scope": "customer",
+        "disable_supported": false,
+        "max_retention_seconds": null,
+        "minimum_prefix_tokens": null,
+        "qualification_record_id": "synthetic-cache-evidence",
+        "options": [
+          {
+            "option_id": "automatic",
+            "label": "Automatic",
+            "mode": "automatic",
+            "wire_mode": "provider_default",
+            "ttl": "provider_managed",
+            "billing_basis": "token"
+          }
+        ]
+      },
+      "valid": true
+    },
+    {
+      "name": "policy",
+      "definition": "PromptCachePolicy",
+      "value": {
+        "allowed_option_ids": [
+          "automatic"
+        ],
+        "default_option_id": "automatic",
+        "provider_caching_allowed": true,
+        "allowed_cache_scopes": [
+          "customer"
+        ],
+        "max_retention_seconds": null
+      },
+      "valid": true
+    },
+    {
+      "name": "resolved",
+      "definition": "ResolvedPromptCache",
+      "value": {
+        "option": {
+          "option_id": "automatic",
+          "label": "Automatic",
+          "mode": "automatic",
+          "wire_mode": "provider_default",
+          "ttl": "provider_managed",
+          "billing_basis": "token"
+        },
+        "capability_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "policy_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "selection_source": "configuration"
+      },
+      "valid": true
+    },
+    {
+      "name": "view",
+      "definition": "PromptCacheOptionsView",
+      "value": {
+        "state": "ready",
+        "capability_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "policy_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "default_option_id": "automatic",
+        "options": [
+          {
+            "option_id": "automatic",
+            "label": "Automatic",
+            "mode": "automatic",
+            "wire_mode": "provider_default",
+            "ttl": "provider_managed",
+            "billing_basis": "token"
+          }
+        ],
+        "blocking_code": null
+      },
+      "valid": true
+    },
+    {
+      "name": "usage_complete",
+      "definition": "ModelUsage",
+      "value": {
+        "availability": "complete",
+        "total_input_tokens": 100,
+        "uncached_input_tokens": 100,
+        "cache_read_input_tokens": 0,
+        "cache_write_input_tokens": 0,
+        "cache_write_breakdown": [],
+        "output_tokens": 0,
+        "billing_basis": "token",
+        "pricing_revision": "synthetic-price-v1",
+        "provider_receipt_ref": "synthetic-usage-receipt",
+        "billed_cost_microunits": 100
+      },
+      "valid": true
+    },
+    {
+      "name": "usage_unavailable",
+      "definition": "ModelUsage",
+      "value": {
+        "availability": "unavailable",
+        "total_input_tokens": null,
+        "uncached_input_tokens": null,
+        "cache_read_input_tokens": null,
+        "cache_write_input_tokens": null,
+        "cache_write_breakdown": [],
+        "output_tokens": null,
+        "billing_basis": "token",
+        "pricing_revision": null,
+        "provider_receipt_ref": null,
+        "billed_cost_microunits": null
+      },
+      "valid": true
+    },
+    {
+      "name": "inherit choice",
+      "definition": "ModelSelection",
+      "value": {
+        "configuration_id": "config-one",
+        "caching": null,
+        "settings": {
+          "reasoning_effort": null,
+          "temperature": null,
+          "max_output_tokens": null
+        },
+        "settings_capability_digest": null
+      },
+      "valid": true
+    },
+    {
+      "name": "unknown choice field",
+      "definition": "PromptCacheChoice",
+      "value": {
+        "option_id": "automatic",
+        "capability_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "policy_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "ttl": "12h"
+      },
+      "valid": false
+    },
+    {
+      "name": "negative usage",
+      "definition": "ModelUsage",
+      "value": {
+        "availability": "complete",
+        "total_input_tokens": 100,
+        "uncached_input_tokens": 100,
+        "cache_read_input_tokens": -1,
+        "cache_write_input_tokens": 0,
+        "cache_write_breakdown": [],
+        "output_tokens": 0,
+        "billing_basis": "token",
+        "pricing_revision": "synthetic-price-v1",
+        "provider_receipt_ref": "synthetic-usage-receipt",
+        "billed_cost_microunits": 100
+      },
+      "valid": false
+    },
+    {
+      "name": "complete missing usage",
+      "definition": "ModelUsage",
+      "value": {
+        "availability": "complete",
+        "total_input_tokens": 100,
+        "uncached_input_tokens": 100,
+        "cache_read_input_tokens": null,
+        "cache_write_input_tokens": 0,
+        "cache_write_breakdown": [],
+        "output_tokens": 0,
+        "billing_basis": "token",
+        "pricing_revision": "synthetic-price-v1",
+        "provider_receipt_ref": "synthetic-usage-receipt",
+        "billed_cost_microunits": 100
+      },
+      "valid": false
+    },
+    {
+      "name": "unavailable options exposed",
+      "definition": "PromptCacheOptionsView",
+      "value": {
+        "state": "unavailable",
+        "capability_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "policy_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "default_option_id": "automatic",
+        "options": [
+          {
+            "option_id": "automatic",
+            "label": "Automatic",
+            "mode": "automatic",
+            "wire_mode": "provider_default",
+            "ttl": "provider_managed",
+            "billing_basis": "token"
+          }
+        ],
+        "blocking_code": "cache_qualification_required"
+      },
+      "valid": false
+    },
+    {
+      "name": "unqualified selectable options",
+      "definition": "PromptCacheCapabilities",
+      "value": {
+        "state": "required",
+        "capability_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "provider_behavior": "automatic",
+        "cache_scope": "customer",
+        "disable_supported": false,
+        "max_retention_seconds": null,
+        "minimum_prefix_tokens": null,
+        "qualification_record_id": "synthetic-cache-evidence",
+        "options": [
+          {
+            "option_id": "automatic",
+            "label": "Automatic",
+            "mode": "automatic",
+            "wire_mode": "provider_default",
+            "ttl": "provider_managed",
+            "billing_basis": "token"
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "name": "service cache admission",
+      "definition": "ServiceModelCacheAdmission",
+      "value": {
+        "binding": {
+          "tenant_id": "tenant-one",
+          "principal_id": "service-one",
+          "audience_id": "model-gateway",
+          "recovery_generation": "generation-one",
+          "admission_id": "admission-one",
+          "policy_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "owner": {
+            "kind": "job",
+            "job_id": "job-one",
+            "scope_id": "scope-one"
+          },
+          "owner_binding_id": "owner-one",
+          "authority_domain": "knowledge",
+          "application_project_id": "project-one"
+        },
+        "request_id": "request-one",
+        "reservation_id": "reservation-one",
+        "model_profile_id": "profile-one",
+        "input_digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "profile_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "request_digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "prepared_request_digest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "caching": {
+          "option": {
+            "option_id": "automatic",
+            "label": "Automatic",
+            "mode": "automatic",
+            "wire_mode": "provider_default",
+            "ttl": "provider_managed",
+            "billing_basis": "token"
+          },
+          "capability_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "policy_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "selection_source": "service_profile"
+        }
+      },
+      "valid": true
+    }
+  ],
+  "selection": {
+    "base": {
+      "capabilities": {
+        "state": "qualified",
+        "capability_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "provider_behavior": "automatic",
+        "cache_scope": "customer",
+        "disable_supported": false,
+        "max_retention_seconds": null,
+        "minimum_prefix_tokens": null,
+        "qualification_record_id": "synthetic-cache-evidence",
+        "options": [
+          {
+            "option_id": "automatic",
+            "label": "Automatic",
+            "mode": "automatic",
+            "wire_mode": "provider_default",
+            "ttl": "provider_managed",
+            "billing_basis": "token"
+          }
+        ]
+      },
+      "policy": {
+        "allowed_option_ids": [
+          "automatic"
+        ],
+        "default_option_id": "automatic",
+        "provider_caching_allowed": true,
+        "allowed_cache_scopes": [
+          "customer"
+        ],
+        "max_retention_seconds": null
+      },
+      "choice": null,
+      "policy_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "scope": [
+        "tenant-one",
+        "project-one",
+        "test"
+      ],
+      "authorized_scope": [
+        "tenant-one",
+        "project-one",
+        "test"
+      ],
+      "protocol": "responses"
+    },
+    "cases": [
+      {
+        "name": "inherit permitted default",
+        "patches": [],
+        "errors": []
+      },
+      {
+        "name": "explicit permitted choice",
+        "patches": [
+          {
+            "path": [
+              "choice"
+            ],
+            "value": {
+              "option_id": "automatic",
+              "capability_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "policy_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            }
+          }
+        ],
+        "errors": []
+      },
+      {
+        "name": "foreign project",
+        "patches": [
+          {
+            "path": [
+              "scope",
+              1
+            ],
+            "value": "project-two"
+          }
+        ],
+        "errors": [
+          "PC_SCOPE"
+        ]
+      },
+      {
+        "name": "stale choice",
+        "patches": [
+          {
+            "path": [
+              "choice"
+            ],
+            "value": {
+              "option_id": "automatic",
+              "capability_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "policy_digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+            }
+          }
+        ],
+        "errors": [
+          "PC_STALE"
+        ]
+      },
+      {
+        "name": "unknown option",
+        "patches": [
+          {
+            "path": [
+              "choice"
+            ],
+            "value": {
+              "option_id": "off",
+              "capability_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "policy_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            }
+          }
+        ],
+        "errors": [
+          "PC_SELECTION"
+        ]
+      },
+      {
+        "name": "unsupported allowlist",
+        "patches": [
+          {
+            "path": [
+              "policy",
+              "allowed_option_ids"
+            ],
+            "value": [
+              "automatic",
+              "unknown"
+            ]
+          }
+        ],
+        "errors": [
+          "PC_OPTIONS"
+        ]
+      },
+      {
+        "name": "unqualified evidence",
+        "patches": [
+          {
+            "path": [
+              "capabilities",
+              "state"
+            ],
+            "value": "required"
+          }
+        ],
+        "errors": [
+          "PC_QUALIFICATION"
+        ]
+      },
+      {
+        "name": "prohibited automatic",
+        "patches": [
+          {
+            "path": [
+              "policy",
+              "provider_caching_allowed"
+            ],
+            "value": false
+          }
+        ],
+        "errors": [
+          "PC_PROHIBITED"
+        ]
+      },
+      {
+        "name": "scope denied",
+        "patches": [
+          {
+            "path": [
+              "policy",
+              "allowed_cache_scopes"
+            ],
+            "value": [
+              "project"
+            ]
+          }
+        ],
+        "errors": [
+          "PC_ISOLATION"
+        ]
+      },
+      {
+        "name": "unknown retention maximum",
+        "patches": [
+          {
+            "path": [
+              "policy",
+              "max_retention_seconds"
+            ],
+            "value": 300
+          }
+        ],
+        "errors": [
+          "PC_RETENTION"
+        ]
+      },
+      {
+        "name": "ttl is not retention",
+        "patches": [
+          {
+            "path": [
+              "policy",
+              "max_retention_seconds"
+            ],
+            "value": 300
+          },
+          {
+            "path": [
+              "capabilities",
+              "max_retention_seconds"
+            ],
+            "value": 86400
+          }
+        ],
+        "errors": [
+          "PC_RETENTION"
+        ]
+      },
+      {
+        "name": "unverified off",
+        "patches": [
+          {
+            "path": [
+              "capabilities",
+              "options"
+            ],
+            "value": [
+              {
+                "option_id": "off",
+                "label": "Off",
+                "mode": "disabled",
+                "wire_mode": "openai_bypass",
+                "ttl": "none",
+                "billing_basis": "token"
+              }
+            ]
+          },
+          {
+            "path": [
+              "policy",
+              "allowed_option_ids"
+            ],
+            "value": [
+              "off"
+            ]
+          },
+          {
+            "path": [
+              "policy",
+              "default_option_id"
+            ],
+            "value": "off"
+          }
+        ],
+        "errors": [
+          "PC_BYPASS_UNVERIFIED"
+        ]
+      },
+      {
+        "name": "verified bypass satisfies prohibition",
+        "patches": [
+          {
+            "path": [
+              "capabilities",
+              "options"
+            ],
+            "value": [
+              {
+                "option_id": "off",
+                "label": "Off",
+                "mode": "disabled",
+                "wire_mode": "openai_bypass",
+                "ttl": "none",
+                "billing_basis": "token"
+              }
+            ]
+          },
+          {
+            "path": [
+              "policy",
+              "allowed_option_ids"
+            ],
+            "value": [
+              "off"
+            ]
+          },
+          {
+            "path": [
+              "policy",
+              "default_option_id"
+            ],
+            "value": "off"
+          },
+          {
+            "path": [
+              "capabilities",
+              "disable_supported"
+            ],
+            "value": true
+          },
+          {
+            "path": [
+              "policy",
+              "provider_caching_allowed"
+            ],
+            "value": false
+          }
+        ],
+        "errors": []
+      },
+      {
+        "name": "messages through responses rejected",
+        "patches": [
+          {
+            "path": [
+              "capabilities",
+              "options"
+            ],
+            "value": [
+              {
+                "option_id": "automatic",
+                "label": "Automatic",
+                "mode": "automatic",
+                "wire_mode": "anthropic_automatic",
+                "ttl": "5m",
+                "billing_basis": "token"
+              }
+            ]
+          }
+        ],
+        "errors": [
+          "PC_PROTOCOL"
+        ]
+      },
+      {
+        "name": "invalid ttl",
+        "patches": [
+          {
+            "path": [
+              "capabilities",
+              "options",
+              0,
+              "ttl"
+            ],
+            "value": "12h"
+          }
+        ],
+        "errors": [
+          "PC_NATIVE_MAPPING"
+        ]
+      },
+      {
+        "name": "known not applicable",
+        "patches": [
+          {
+            "path": [
+              "capabilities"
+            ],
+            "value": {
+              "state": "not_applicable",
+              "capability_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "provider_behavior": "none",
+              "cache_scope": "none",
+              "disable_supported": false,
+              "max_retention_seconds": null,
+              "minimum_prefix_tokens": null,
+              "qualification_record_id": "synthetic-cache-evidence",
+              "options": []
+            }
+          },
+          {
+            "path": [
+              "policy"
+            ],
+            "value": null
+          }
+        ],
+        "errors": []
+      },
+      {
+        "name": "not applicable rejects choice",
+        "patches": [
+          {
+            "path": [
+              "capabilities"
+            ],
+            "value": {
+              "state": "not_applicable",
+              "capability_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "provider_behavior": "none",
+              "cache_scope": "none",
+              "disable_supported": false,
+              "max_retention_seconds": null,
+              "minimum_prefix_tokens": null,
+              "qualification_record_id": "synthetic-cache-evidence",
+              "options": []
+            }
+          },
+          {
+            "path": [
+              "policy"
+            ],
+            "value": null
+          },
+          {
+            "path": [
+              "choice"
+            ],
+            "value": {
+              "option_id": "automatic",
+              "capability_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "policy_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            }
+          }
+        ],
+        "errors": [
+          "PC_SELECTION"
+        ]
+      },
+      {
+        "name": "required with absent policy",
+        "patches": [
+          {
+            "path": [
+              "capabilities",
+              "state"
+            ],
+            "value": "required"
+          },
+          {
+            "path": [
+              "policy"
+            ],
+            "value": null
+          }
+        ],
+        "errors": [
+          "PC_QUALIFICATION"
+        ]
+      }
+    ]
+  },
+  "execution": {
+    "base": {
+      "previous_history": [
+        {
+          "role": "user",
+          "text": "first"
+        }
+      ],
+      "current_history": [
+        {
+          "role": "user",
+          "text": "first"
+        },
+        {
+          "role": "assistant",
+          "text": "answer"
+        }
+      ],
+      "reuse_claimed": true,
+      "included_lineage": [
+        "source-one"
+      ],
+      "authorized_lineage": [
+        "source-one"
+      ],
+      "prepared_option": {
+        "option": {
+          "option_id": "automatic",
+          "label": "Automatic",
+          "mode": "automatic",
+          "wire_mode": "provider_default",
+          "ttl": "provider_managed",
+          "billing_basis": "token"
+        },
+        "capability_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "policy_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "selection_source": "configuration"
+      },
+      "pinned_option": {
+        "option": {
+          "option_id": "automatic",
+          "label": "Automatic",
+          "mode": "automatic",
+          "wire_mode": "provider_default",
+          "ttl": "provider_managed",
+          "billing_basis": "token"
+        },
+        "capability_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "policy_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "selection_source": "configuration"
+      },
+      "signed_body": {
+        "input": [
+          {
+            "role": "developer",
+            "text": "stable"
+          }
+        ]
+      },
+      "dispatched_body": {
+        "input": [
+          {
+            "role": "developer",
+            "text": "stable"
+          }
+        ]
+      },
+      "window_input_count": 100,
+      "full_input_count": 100,
+      "base_rate": 4,
+      "write_rate": 5,
+      "max_output_tokens": 10,
+      "output_rate": 8,
+      "reserved_cost": 580,
+      "usage": {
+        "availability": "complete",
+        "total_input_tokens": 100,
+        "uncached_input_tokens": 100,
+        "cache_read_input_tokens": 0,
+        "cache_write_input_tokens": 0,
+        "cache_write_breakdown": [],
+        "output_tokens": 0,
+        "billing_basis": "token",
+        "pricing_revision": "synthetic-price-v1",
+        "provider_receipt_ref": "synthetic-usage-receipt",
+        "billed_cost_microunits": 100
+      },
+      "all_rates_known": true,
+      "settled": true,
+      "released_no_charge": false,
+      "authoritative_no_charge": false,
+      "retry_for_miss": false,
+      "provider_fallback": false
+    },
+    "cases": [
+      {
+        "name": "stable append and accounted call",
+        "patches": [],
+        "errors": []
+      },
+      {
+        "name": "rewritten history claimed reusable",
+        "patches": [
+          {
+            "path": [
+              "current_history",
+              0,
+              "text"
+            ],
+            "value": "changed"
+          }
+        ],
+        "errors": [
+          "PC_PREFIX_MUTATION"
+        ]
+      },
+      {
+        "name": "authorized reconstruction accepts miss",
+        "patches": [
+          {
+            "path": [
+              "current_history",
+              0,
+              "text"
+            ],
+            "value": "changed"
+          },
+          {
+            "path": [
+              "reuse_claimed"
+            ],
+            "value": false
+          }
+        ],
+        "errors": []
+      },
+      {
+        "name": "revoked source",
+        "patches": [
+          {
+            "path": [
+              "authorized_lineage"
+            ],
+            "value": []
+          }
+        ],
+        "errors": [
+          "PC_REVOKED_CONTEXT"
+        ]
+      },
+      {
+        "name": "changed prepared pin",
+        "patches": [
+          {
+            "path": [
+              "prepared_option",
+              "policy_digest"
+            ],
+            "value": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          }
+        ],
+        "errors": [
+          "PC_PIN"
+        ]
+      },
+      {
+        "name": "post signing field injection",
+        "patches": [
+          {
+            "path": [
+              "dispatched_body",
+              "prompt_cache_options"
+            ],
+            "value": {
+              "mode": "implicit"
+            }
+          }
+        ],
+        "errors": [
+          "PC_SIGNED_BODY"
+        ]
+      },
+      {
+        "name": "cached tokens still in window",
+        "patches": [
+          {
+            "path": [
+              "window_input_count"
+            ],
+            "value": 10
+          }
+        ],
+        "errors": [
+          "PC_CONTEXT_COUNT"
+        ]
+      },
+      {
+        "name": "write premium reserved",
+        "patches": [
+          {
+            "path": [
+              "reserved_cost"
+            ],
+            "value": 480
+          }
+        ],
+        "errors": [
+          "PC_RESERVATION"
+        ]
+      },
+      {
+        "name": "double counted input",
+        "patches": [
+          {
+            "path": [
+              "usage",
+              "cache_read_input_tokens"
+            ],
+            "value": 20
+          }
+        ],
+        "errors": [
+          "PC_INPUT_ACCOUNTING",
+          "PC_UNKNOWN_SETTLEMENT"
+        ]
+      },
+      {
+        "name": "unknown usage held",
+        "patches": [
+          {
+            "path": [
+              "usage"
+            ],
+            "value": {
+              "availability": "unavailable",
+              "total_input_tokens": null,
+              "uncached_input_tokens": null,
+              "cache_read_input_tokens": null,
+              "cache_write_input_tokens": null,
+              "cache_write_breakdown": [],
+              "output_tokens": null,
+              "billing_basis": "token",
+              "pricing_revision": null,
+              "provider_receipt_ref": null,
+              "billed_cost_microunits": null
+            }
+          },
+          {
+            "path": [
+              "settled"
+            ],
+            "value": false
+          }
+        ],
+        "errors": []
+      },
+      {
+        "name": "unknown usage cannot settle",
+        "patches": [
+          {
+            "path": [
+              "usage"
+            ],
+            "value": {
+              "availability": "unavailable",
+              "total_input_tokens": null,
+              "uncached_input_tokens": null,
+              "cache_read_input_tokens": null,
+              "cache_write_input_tokens": null,
+              "cache_write_breakdown": [],
+              "output_tokens": null,
+              "billing_basis": "token",
+              "pricing_revision": null,
+              "provider_receipt_ref": null,
+              "billed_cost_microunits": null
+            }
+          }
+        ],
+        "errors": [
+          "PC_UNKNOWN_SETTLEMENT"
+        ]
+      },
+      {
+        "name": "no refund without evidence",
+        "patches": [
+          {
+            "path": [
+              "released_no_charge"
+            ],
+            "value": true
+          }
+        ],
+        "errors": [
+          "PC_NO_CHARGE"
+        ]
+      },
+      {
+        "name": "cache miss no retry",
+        "patches": [
+          {
+            "path": [
+              "retry_for_miss"
+            ],
+            "value": true
+          }
+        ],
+        "errors": [
+          "PC_MISS_RETRY"
+        ]
+      },
+      {
+        "name": "cache miss no fallback",
+        "patches": [
+          {
+            "path": [
+              "provider_fallback"
+            ],
+            "value": true
+          }
+        ],
+        "errors": [
+          "PC_MISS_RETRY"
+        ]
+      },
+      {
+        "name": "disjoint writes and reads",
+        "patches": [
+          {
+            "path": [
+              "usage"
+            ],
+            "value": {
+              "availability": "complete",
+              "total_input_tokens": 100,
+              "uncached_input_tokens": 10,
+              "cache_read_input_tokens": 60,
+              "cache_write_input_tokens": 30,
+              "cache_write_breakdown": [
+                {
+                  "billing_class": "30m",
+                  "tokens": 20
+                },
+                {
+                  "billing_class": "12h",
+                  "tokens": 10
+                }
+              ],
+              "output_tokens": 0,
+              "billing_basis": "token",
+              "pricing_revision": "synthetic-price-v1",
+              "provider_receipt_ref": "synthetic-usage-receipt",
+              "billed_cost_microunits": 100
+            }
+          }
+        ],
+        "errors": []
+      },
+      {
+        "name": "write subtotals mismatch",
+        "patches": [
+          {
+            "path": [
+              "usage"
+            ],
+            "value": {
+              "availability": "complete",
+              "total_input_tokens": 100,
+              "uncached_input_tokens": 10,
+              "cache_read_input_tokens": 60,
+              "cache_write_input_tokens": 30,
+              "cache_write_breakdown": [
+                {
+                  "billing_class": "30m",
+                  "tokens": 20
+                }
+              ],
+              "output_tokens": 0,
+              "billing_basis": "token",
+              "pricing_revision": "synthetic-price-v1",
+              "provider_receipt_ref": "synthetic-usage-receipt",
+              "billed_cost_microunits": 100
+            }
+          }
+        ],
+        "errors": [
+          "PC_WRITE_ACCOUNTING",
+          "PC_UNKNOWN_SETTLEMENT"
+        ]
+      },
+      {
+        "name": "duplicate write classes",
+        "patches": [
+          {
+            "path": [
+              "usage"
+            ],
+            "value": {
+              "availability": "complete",
+              "total_input_tokens": 100,
+              "uncached_input_tokens": 10,
+              "cache_read_input_tokens": 60,
+              "cache_write_input_tokens": 30,
+              "cache_write_breakdown": [
+                {
+                  "billing_class": "30m",
+                  "tokens": 20
+                },
+                {
+                  "billing_class": "30m",
+                  "tokens": 10
+                }
+              ],
+              "output_tokens": 0,
+              "billing_basis": "token",
+              "pricing_revision": "synthetic-price-v1",
+              "provider_receipt_ref": "synthetic-usage-receipt",
+              "billed_cost_microunits": 100
+            }
+          }
+        ],
+        "errors": [
+          "PC_WRITE_CLASSES",
+          "PC_UNKNOWN_SETTLEMENT"
+        ]
+      },
+      {
+        "name": "partial write lower bound exceeds total",
+        "patches": [
+          {
+            "path": [
+              "usage",
+              "availability"
+            ],
+            "value": "partial"
+          },
+          {
+            "path": [
+              "usage",
+              "cache_write_input_tokens"
+            ],
+            "value": null
+          },
+          {
+            "path": [
+              "usage",
+              "cache_write_breakdown"
+            ],
+            "value": [
+              {
+                "billing_class": "30m",
+                "tokens": 30
+              }
+            ]
+          }
+        ],
+        "errors": [
+          "PC_INPUT_ACCOUNTING",
+          "PC_UNKNOWN_SETTLEMENT"
+        ]
+      },
+      {
+        "name": "consistent partial writes authoritative settlement",
+        "patches": [
+          {
+            "path": [
+              "usage",
+              "availability"
+            ],
+            "value": "partial"
+          },
+          {
+            "path": [
+              "usage",
+              "uncached_input_tokens"
+            ],
+            "value": 70
+          },
+          {
+            "path": [
+              "usage",
+              "cache_write_input_tokens"
+            ],
+            "value": null
+          },
+          {
+            "path": [
+              "usage",
+              "cache_write_breakdown"
+            ],
+            "value": [
+              {
+                "billing_class": "30m",
+                "tokens": 30
+              }
+            ]
+          }
+        ],
+        "errors": []
+      },
+      {
+        "name": "partial write subtotal with known aggregate",
+        "patches": [
+          {
+            "path": [
+              "usage",
+              "availability"
+            ],
+            "value": "partial"
+          },
+          {
+            "path": [
+              "usage",
+              "uncached_input_tokens"
+            ],
+            "value": 50
+          },
+          {
+            "path": [
+              "usage",
+              "cache_write_input_tokens"
+            ],
+            "value": 50
+          },
+          {
+            "path": [
+              "usage",
+              "cache_write_breakdown"
+            ],
+            "value": [
+              {
+                "billing_class": "30m",
+                "tokens": 30
+              }
+            ]
+          }
+        ],
+        "errors": []
+      }
+    ]
+  },
+  "native_mappings": [
+    {
+      "name": "provider managed",
+      "option": {
+        "option_id": "off",
+        "label": "Off",
+        "mode": "automatic",
+        "wire_mode": "provider_default",
+        "ttl": "provider_managed",
+        "billing_basis": "token"
+      },
+      "expected": {},
+      "valid": true
+    },
+    {
+      "name": "OpenAI automatic",
+      "option": {
+        "option_id": "off",
+        "label": "Off",
+        "mode": "automatic",
+        "wire_mode": "openai_implicit",
+        "ttl": "30m",
+        "billing_basis": "token"
+      },
+      "expected": {
+        "prompt_cache_options": {
+          "mode": "implicit",
+          "ttl": "30m"
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "OpenAI bypass",
+      "option": {
+        "option_id": "off",
+        "label": "Off",
+        "mode": "disabled",
+        "wire_mode": "openai_bypass",
+        "ttl": "none",
+        "billing_basis": "token"
+      },
+      "expected": {
+        "prompt_cache_options": {
+          "mode": "explicit"
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "Claude automatic",
+      "option": {
+        "option_id": "off",
+        "label": "Off",
+        "mode": "automatic",
+        "wire_mode": "anthropic_automatic",
+        "ttl": "5m",
+        "billing_basis": "token"
+      },
+      "expected": {
+        "cache_control": {
+          "type": "ephemeral",
+          "ttl": "5m"
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "Claude bypass",
+      "option": {
+        "option_id": "off",
+        "label": "Off",
+        "mode": "disabled",
+        "wire_mode": "anthropic_bypass",
+        "ttl": "none",
+        "billing_basis": "token"
+      },
+      "expected": {},
+      "valid": true
+    },
+    {
+      "name": "cross provider TTL",
+      "option": {
+        "option_id": "off",
+        "label": "Off",
+        "mode": "automatic",
+        "wire_mode": "openai_implicit",
+        "ttl": "5m",
+        "billing_basis": "token"
+      },
+      "expected": null,
+      "valid": false
+    }
+  ],
+  "service": {
+    "base": {
+      "admission": {
+        "binding": {
+          "tenant_id": "tenant-one",
+          "principal_id": "service-one",
+          "audience_id": "model-gateway",
+          "recovery_generation": "generation-one",
+          "admission_id": "admission-one",
+          "policy_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "owner": {
+            "kind": "job",
+            "job_id": "job-one",
+            "scope_id": "scope-one"
+          },
+          "owner_binding_id": "owner-one",
+          "authority_domain": "knowledge",
+          "application_project_id": "project-one"
+        },
+        "request_id": "request-one",
+        "reservation_id": "reservation-one",
+        "model_profile_id": "profile-one",
+        "input_digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "profile_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "request_digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "prepared_request_digest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "caching": {
+          "option": {
+            "option_id": "automatic",
+            "label": "Automatic",
+            "mode": "automatic",
+            "wire_mode": "provider_default",
+            "ttl": "provider_managed",
+            "billing_basis": "token"
+          },
+          "capability_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "policy_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "selection_source": "service_profile"
+        }
+      },
+      "request": {
+        "binding": {
+          "tenant_id": "tenant-one",
+          "principal_id": "service-one",
+          "audience_id": "model-gateway",
+          "recovery_generation": "generation-one",
+          "admission_id": "admission-one",
+          "policy_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "owner": {
+            "kind": "job",
+            "job_id": "job-one",
+            "scope_id": "scope-one"
+          },
+          "owner_binding_id": "owner-one",
+          "authority_domain": "knowledge",
+          "application_project_id": "project-one"
+        },
+        "request_id": "request-one",
+        "reservation_id": "reservation-one",
+        "model_profile_id": "profile-one",
+        "input_digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      },
+      "admitted_profile_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "request_digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "dispatched_request_digest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "admitted_caching": {
+        "option": {
+          "option_id": "automatic",
+          "label": "Automatic",
+          "mode": "automatic",
+          "wire_mode": "provider_default",
+          "ttl": "provider_managed",
+          "billing_basis": "token"
+        },
+        "capability_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "policy_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "selection_source": "service_profile"
+      },
+      "current_profile_default": "changed-after-admission",
+      "purpose": "extraction",
+      "authority_domain": "knowledge",
+      "current_authorized": true
+    },
+    "cases": [
+      {
+        "name": "service default pinned despite later default change",
+        "patches": [],
+        "errors": []
+      },
+      {
+        "name": "profile substitution",
+        "patches": [
+          {
+            "path": [
+              "admitted_profile_digest"
+            ],
+            "value": "0000000000000000000000000000000000000000000000000000000000000000"
+          }
+        ],
+        "errors": [
+          "PC_SERVICE_PROFILE"
+        ]
+      },
+      {
+        "name": "wrong authority domain",
+        "patches": [
+          {
+            "path": [
+              "authority_domain"
+            ],
+            "value": "application"
+          }
+        ],
+        "errors": [
+          "PC_SERVICE_OWNER"
+        ]
+      },
+      {
+        "name": "reservation substitution",
+        "patches": [
+          {
+            "path": [
+              "request",
+              "reservation_id"
+            ],
+            "value": "other"
+          }
+        ],
+        "errors": [
+          "PC_SERVICE_BINDING"
+        ]
+      },
+      {
+        "name": "request replay mutation",
+        "patches": [
+          {
+            "path": [
+              "request_digest"
+            ],
+            "value": "0000000000000000000000000000000000000000000000000000000000000000"
+          }
+        ],
+        "errors": [
+          "PC_SERVICE_REQUEST"
+        ]
+      },
+      {
+        "name": "post preparation body mutation",
+        "patches": [
+          {
+            "path": [
+              "dispatched_request_digest"
+            ],
+            "value": "0000000000000000000000000000000000000000000000000000000000000000"
+          }
+        ],
+        "errors": [
+          "PC_SIGNED_BODY"
+        ]
+      },
+      {
+        "name": "service cache pin mutation",
+        "patches": [
+          {
+            "path": [
+              "admission",
+              "caching",
+              "option",
+              "ttl"
+            ],
+            "value": "12h"
+          }
+        ],
+        "errors": [
+          "PC_PIN"
+        ]
+      },
+      {
+        "name": "service revocation",
+        "patches": [
+          {
+            "path": [
+              "current_authorized"
+            ],
+            "value": false
+          }
+        ],
+        "errors": [
+          "PC_REVOKED_CONTEXT"
+        ]
+      },
+      {
+        "name": "embedding not applicable",
+        "patches": [
+          {
+            "path": [
+              "purpose"
+            ],
+            "value": "embedding"
+          },
+          {
+            "path": [
+              "admission",
+              "caching"
+            ],
+            "value": null
+          },
+          {
+            "path": [
+              "admitted_caching"
+            ],
+            "value": null
+          }
+        ],
+        "errors": []
+      },
+      {
+        "name": "embedding cannot acquire cache choice",
+        "patches": [
+          {
+            "path": [
+              "purpose"
+            ],
+            "value": "embedding"
+          }
+        ],
+        "errors": [
+          "PC_SERVICE_APPLICABILITY"
+        ]
+      }
+    ]
+  }
+}

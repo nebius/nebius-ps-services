@@ -1,0 +1,865 @@
+{
+  "schema_version": 1,
+  "database_authority": {
+    "application": "application_db owns application identity, cases, tasks, effects, approval and verification receipts and application budgets. Owns task working claims, briefs, context manifests and lifecycle admissions; Knowledge/Memory ContextBundle and memory ingestion manifests retain separate meanings.",
+    "knowledge": "knowledge_db owns captured sources/ACLs, knowledge graph, derivatives and indexes.",
+    "memory": "memory_db owns memory intake, canonical evidence/claims, memory graph, lifecycle and model-job budgets.",
+    "temporal": "Separate server-owned persistence/visibility; no application direct writes.",
+    "redis": "No authoritative records."
+  },
+  "global_constraints": [
+    "Every tenant-owned PK/unique identity and local FK includes tenant_id; cross-database references use ExternalEvidenceReference and owner API validation, never direct writable joins.",
+    "Non-owner runtime roles, FORCE RLS where appropriate, no superuser/BYPASSRLS; missing transaction context denies.",
+    "Immutable semantic identities have non-null payload/provenance digest; same ID different bytes is a conflict.",
+    "External object uniqueness is (tenant_id, connection_id, provider_object_id).",
+    "Command uniqueness is (tenant_id, workflow_binding_id, sequence); sequence allocation and commit serialize on the registered stream row after the shared case fence. Binding is tenant-aware and immutable for the case generation/child phase. CommandReceipt retains the same binding; case generation remains a separate cancellation/seal fence.",
+    "Grant consumption and effect submitted/reservation commit atomically.",
+    "Assertions have exactly one entity or typed-literal object; exact validity and recorded intervals are half-open and nonempty. Partial/unknown TemporalValidity retains uncertainty without invented dates and cannot prove strict state-at-time membership.",
+    "Each domain publication sequence represents its own committed prefix. Context contains DomainPublicationCut values, not a shared cross-domain sequence.",
+    "Serving projections are rebuildable; historical revisions remain governed by current authorization and deletion.",
+    "API admission uniqueness is (tenant_id, authenticated_principal_id, operation_id, canonical_target, idempotency_key). Persist canonical digest, original response/status/Location, retry expiry, receipt link and recovery generation in the same domain transaction.",
+    "Memory governance request identities and workflow bindings are independent of case generations; deletion denial barrier and request/outbox commit atomically.",
+    "SSE snapshot and committed per-case watermark are read from the same primary snapshot. Cursor binds authenticated scope/visibility epoch and recovery generation; no cursor confers access.",
+    "Diagnostic routing/context/hypothesis/referral revisions are tenant/project/case/task scoped and bound to objective/epoch. Compare expected revision; preserve evidence lineage and interventions. Result ingress resolves launch schema and context, never trusts a model-selected role or authority. Same root+context+domain+question+evidence digest cannot duplicate work absent new evidence.",
+    "RoutingInput/Result/Receipt share immutable request, case/objective and context identities with a single budget reservation. Diagnostic experiments have immutable content digests and unique experiment-to-action bindings; the approved action digest covers experiment/context binding, and effect receipts retain that lineage.",
+    "All publication/denial/curation/capture/generation transactions use the owning domain PUBLICATION.lock_order; tenant visibility is the final lock class and scope locks never upgrade.",
+    "Memory lifecycle status is independent of verification_status. Ordinary recall requires eligible status plus current lineage rights; verified_at is present only for verified evidence.",
+    "Persist immutable ActionPreview bytes/digest before proposal admission; proposal_digest covers preview_digest and existing exact action bindings. Resolve template, targets, criteria, experiment and review bindings deterministically; no model-generated approval summary substitutes for them.",
+    "Conversation messages have case-scoped stable sequence and immutable revisions plus a current governed head. Message admission/public answer publication and conversation_changed event commit together. Retention and current lineage denial apply independently of SSE event retention.",
+    "Memory recorded intervals use the memory-domain publication sequence: recorded_from_seq <= cut and (recorded_to_seq is null or cut < recorded_to_seq); non-null end must exceed start. Correction closes the old revision and opens the replacement atomically under PUBLICATION. Current authorization/deletion still filters historical recall.",
+    "Service model operation uniqueness is (tenant_id, application_project_id, request_id), with immutable canonical input digest and authenticated owner/purpose. Reconcile a duplicate against the same reservation and receipt; conflicting bytes fail. Case classification uses the case ledger before task creation; task root/child allocations draw from its remaining balance. Independent admitted jobs have finite owner ledgers under tenant quota, never an invented task.",
+    "Configuration command lock order: API-IDEMPOTENCY, environment desired/denial row, draft/operation, activation ledger. No network or secret resolution under locks. Receipt/outbox and local transition commit together.",
+    "Unique immutable tenant/environment/repository/operation binding; one candidate digest per draft revision and one configuration digest per desired generation. Reviewed merge observations cannot be substituted by PR/MR URLs.",
+    "Probe evidence binds exact candidate/definition/destination/credential generation/tenant/environment/auth decision and expiry. A changed binding or current deny invalidates eligibility.",
+    "ServiceEffectIntent owner/purpose/destination/payload/authorization/recovery/expiry is immutable and resolved from admitted domain records, not task-supplied claims. One effect ledger owns task and service effects; runner routes cannot construct service intents.",
+    "Steer admission serializes with case/effect fences: one immutable command and pending objective revision; old task/grant results cannot advance it. Temporal advances revision only after reconciliation; root budget never resets.",
+    "Initial desired generation is CAS against absence; nullable expected-active means exact absence only. Desired revisions bind independently verified ConfigurationReviewEvidence; direct-Git does not require fabricated UI operation records.",
+    "ConfigurationVerificationGrant is a protected finite lifecycle record, bound to staged candidate/trial/fixture targets and current lock/recovery generation. Tasks, model/tool calls and results inherit it. Activation consumes exact independently checked trial evidence and fences the grant.",
+    "Service-effect owner_id references an immutable admitted service-operation, not a mutable case. Jira operation uniqueness is tenant/workflow_binding_id/transition_sequence/operation, with exact original payload digest; notification/configuration operation IDs are likewise immutable. A delayed retry cannot consume a later transition payload.",
+    "Public Research scope uniqueness binds tenant, case/task lineage, objective and admitted evidence gap. Exact request identity also binds brief, model, integration and policy; changes to model/policy/task/epoch do not reset the one-job scope allowance. All tool cost shares the existing root/task ledger; unknown charges remain reserved.",
+    "Credential routes exclude secret-bearing request bytes from generic API idempotency persistence; only authorized operation metadata is retained. A keyed protected operation binding is not a reusable plaintext credential hash.",
+    "Availability key is tenant/environment/kind/stable capability ID, never definition digest. Enable CAS binds current definition/configuration and overlay generation; no un-revoke path.",
+    "Anonymous profile requires zero SecretRefs on its resolved ServiceBinding and null connection identity/credential generation; validate this before resolver invocation.",
+    "Identity/profile/destination/resource approval changes increment dependent authorization generations; inflight OAuth, refresh or replacement cannot promote under stale grants.",
+    "Knowledge, Memory and Application never share a writable table, entity graph, vector index or database credential. Physical cluster/PITR may be shared.",
+    "Cross-domain authorization is current at materialization; unknown or unapplied denial epochs omit affected derivatives. Local publication does not authorize delivery.",
+    "Each domain commits its own admission, reservation and dispatch outbox atomically. Shared gateway dispatch uses the immutable authority-domain request and idempotent receipts, with no distributed budget transaction. ServiceModelCacheAdmission retains the exact service-profile policy/default, request/reservation/binding, profile/input/request/native-body digests and immutable caching pin in that same authority domain; replay never reads a changed default.",
+    "Restore remains quarantined until independent denial journals and cross-domain dependencies are reconciled.",
+    "Ordinary context assembly has one 3000 ms deadline, 1500 default tokens and 3000 hard maximum across both domains.",
+    "Task-derived notes inherit every producing input and its transitive lineage; citations are never the dependency authority. Incomplete or revoked lineage blocks reuse and clean recovery.",
+    "Task briefs never silently omit mandatory constraints or unresolved effects. Context manifests are application records separate from MemoryInputManifest and optional ContextBundle.",
+    "Case.steering persists the latest admitted command and fence/progress projection; it commits atomically with the case event/version and remains discoverable without the original POST response.",
+    "Task context dependencies embed canonical ExternalEvidenceReference; local linkage never replaces issuer/tenant/recorded-cut/recovery identity.",
+    "Human identity keys are tenant/provider/issuer/subject, not email; unique links and JIT upsert never reactivate suspended users.",
+    "Flat tenant-qualified membership and group-role FK closure; protected built-in role scope, finite custom permission subset, no ordinary user-role relation.",
+    "Tenant identity provider active head lives only in application_db; multiple connections, one active revision per connection, immutable issuer and subject namespace, exact credential/test revision CAS.",
+    "Platform local-operator namespace is separate from tenant data and never uses a fake customer tenant or ordinary RLS bypass.",
+    "All human grant changes serialize on authorization guards, commit audit/epoch/denial/outbox, protect last administrator and survive rollback/restore.",
+    "User identity leases expire within 3600s or ID-token expiry; trusted task authority references the initiating lease. New code authentication alone does not resume paused work.",
+    "Task access lease and manifest FKs bind tenant/task/agent/epoch; current upstream, human/source/audience and task authority are intersected at every admission.",
+    "Unique active temporary identity/group lease prevents concurrent permission unions. Provider grant IDs are immutable task-owned additions; cleanup never removes reused pre-existing grants.",
+    "Clean task closure requires dispatch denied, independently verified remote quiescence and provider grant removal; persist unresolved cleanup and deny-first restore facts.",
+    "Prepared model input and model attempt claim bind current task/coordinator-lease/epoch/revisions, complete authorized lineage, expiry and exact final bytes. Stable attempt identity never triggers unknown paid redispatch; accepted continuation records retain untrusted-observation status.",
+    "At most one active model-step slot per task execution epoch/session. Preparation allocation and dispatch claim use the same task authority lock and CAS; different idempotency keys cannot allocate simultaneous reservations. Unknown attempts and required unsettled tool execution retain the slot. Step accounting survives recovery.",
+    "MCP call receipts deduplicate canonical task/epoch/request/call across transport retry IDs; immutable tool/argument digest and producing input lineage resolve from completed model records. Correlated denial is a tool result, never authority.",
+    "Task context manifest and bounded view expose one atomic context/progress revision pair. Local execution lifecycle is controller-written, generation-bound and monotonic; start CAS is claimed before platform dispatch, unknown never replays start.",
+    "One current coordinator lease per task epoch, unique coordinator instance/incarnation, separate from workspace/sandbox Pod/containment binding. Fencing retains unknown effects/capacity.",
+    "Prepared plan identity and actual final dispatch evidence are separate immutable records; gateway checks semantic equality and actual byte/token accounting before CAS dispatch.",
+    "Sandbox helper operations deduplicate by workspace/epoch/origin/phase/operation_key and digest; unknown starts reconcile, never repeat. Per-workspace writes serialize and bind expected revision.",
+    "Explicit reopen locks stable case and predecessor stream after API idempotency; unique (tenant_id,case_id,generation) and one successor per sealed predecessor. New generation/binding/start, first reopen command/receipt, current head/projection/event and outbox commit atomically; original input retains predecessor identity. Old stream/seal and outcomes remain immutable.",
+    "Reopen preserves case aggregate budget ledger/spent/reserved amounts and objective/revision; current authorization admits a fresh finite generation deadline and initiating human without transferring grants, tasks or epochs. Historical case-wide sequence/projection counters never reset.",
+    "Generation-sensitive Jira dispatch and reopen share the stable case fence: obsolete unsubmitted work gets durable denied receipts, submitted/unknown work reconciles before successor admission. Independent old delivery cannot overwrite successor projections.",
+    "Sensitive authentication proof and federation test are independent. Activation serializes nullable active-head CAS, candidate revision, current administrator/session/proof and single-use exact test receipt; failed admission preserves the active head.",
+    "Project-owned relations use immutable tenant/application_project_id ownership; composite keys and FKs within each DB, FORCE RLS where appropriate under non-owner/no-BYPASSRLS runtime roles. Explicit tenant governance paths use tenant scope, never fabricated project IDs.",
+    "Cross-domain references require owner receipts and current project/source lineage checks; domain publication cut remains tenant/domain. CacheEnvelope v4 includes project ownership; all cursors, idempotency, background jobs and artifact metadata are project-qualified.",
+    "Project creator transaction atomically inserts project/group/member/two scoped grants/receipt/quota/audit/outbox. Exact receipt replay cannot reseed grants. Project provisioning activation CAS compares desired state and both project/auth revisions with namespace UID and verified policy.",
+    "Flat groups have tenant or project ownership; AccessRoleAssignment independently references group, role and explicit scope. Project group administrators cannot mutate tenant groups or role definitions. Tenant governance conveys no project data permission.",
+    "Task observation disposition and durable outcome receipt publish atomically; nonexposable outcomes retain receipts. Committed ordering/high-water stays internal; artifact references require prior custody. Reauthorize every page against current project/evidence lineage.",
+    "Login transactions bind tenant/connection/config revision/issuer/client/callback/purpose/browser/state/nonce/PKCE verifier and pinned token endpoint; single-use compare-and-consume. Canonical identity is tenant/provider/issuer/subject with separate Entra directory/object validation.",
+    "Project configuration/probe/publication/availability/activity ownership is immutable and must equal every selected connection/source/identity owner. Project review_scope must match that ownership; explicit deployment review_scope remains independently authorized. Shared definition governance cannot select project credentials.",
+    "Slack transport inbox remains installation/event deduplicated; pending DM selection binds tenant/human/installation/subject/event/message and finite expiry. Atomically consume selection plus one project-bound business admission/outbox; no implicit current-project selection.",
+    "Project source/entity/derivative identity includes application_project_id; source->connection->identity closure must match before acquisition and async publication. Same external object in two projects has independent deletion and graph lineage.",
+    "TenantBudgetPolicy assigns disjoint finite per-window/dimension allocations across application_db/knowledge_db/memory_db; sum bounded by tenant/global ceilings. Domain-local tenant/project/job reservation+outbox transactions preserve settled/held/unknown amounts. Application allocation authority fences and obtains donor reduction acknowledgment before any recipient increase. Policy revision/restore cannot reset balances.",
+    "Project model metadata uses immutable tenant/application_project_id/configuration_id ownership; per-configuration candidate and credential generations cannot be rebound across projects. IAM-ADMINISTRATION and PROJECT-MODEL-CONFIGURATION govern publication and current origin receipt authority.",
+    "Edition 1.30: model_connections and credential/identity records use explicit owner_scope; null application_project_id is allowed only for tenant-owned model connections. Project consumers use same-tenant grants, never shared secret rows. All agent, snapshot, runtime and recipient grant records retain project ownership.",
+    "Federation incomplete draft has null client_id, no active head/test receipt/first activation. Set first_activated_at once with activation; retain issuer/client/provider-kind/directory identity lock through disablement/restore. No credential payload in application_db; certificate expiry/fingerprint are derived and secret expiry is explicitly administrator-declared.",
+    "RunResourceReservation remains the sole Run resource allocation ledger; semantic key includes tenant/project/Run/task/epoch/resource class and immutable creation intent. Atomic capacity checks include held and uncertain rows; release requires independently verified immutable receipt.",
+    "ResourceObservation uniqueness is source_id/source_incarnation/scope_uid/metric/sequence plus immutable digest; a duplicate returns the same receipt and never refreshes sample time. Authenticate observer scope and persist the first visibility-loss deadline across restarts.",
+    "Native-delivery records require immutable tenant/application_project_id/environment joins through repository, connection, destination, Run, skill/input manifest and action. BuildResult/artifact digests and exact final source bind publication; credential values exist only in protected Secret generations.",
+    "Native review bindings resolve exact protected configuration revisions under existing ConfigurationReviewEvidence. HostedPublishingSkillManifest and NativeReleaseManifest bytes are immutable protected Artifacts; existing action/effect receipts and Temporal progress reference their digests, with no second release approval ledger.",
+    "Run workspace joins require tenant/project/Run composite ownership, and case identity where present. Run events use unique (tenant, project, run, sequence) with commit-ordered allocation. Run input admission/message/receipt/outbox is atomic; actor-scoped idempotency survives response loss. Apply under current authorization and original objective revision at a safe workflow boundary; canceled/closed/revised work cannot consume stale input. Case then Run is the lock order when both aggregates are needed.",
+    "Remote object, SMTP, CSI, Temporal or provider calls never occur inside application database transactions; stage/validate then local CAS/outbox and idempotent reconciliation.",
+    "Cross-record tenant/project, revision, cardinality, digest, finite-number and scope invariants named by protocols are mandatory application validation in addition to JSON Schema.",
+    "ConnectionTestBinding is the only task-free SMTP admin-test authority. Existing action/approval/effect tables own it, with tenant/project/principal/connection generations, finite expiry and harmless template scope. Task/case/Run columns are null for this authority; no fabricated execution identity."
+  ],
+  "index_requirements": [
+    "Unique semantic identities and tenant-aware FKs.",
+    "B-tree source object/current head/revision keys and per-case committed event sequence.",
+    "GIN weighted tsvector by language profile plus separate exact technical identifier index.",
+    "One physical vector type/dimensions/operator class per qualified embedding profile; exact eligible baseline.",
+    "Graph indexes on tenant+subject+predicate, tenant+object+predicate, temporal boundaries, provenance and evidence links.",
+    "Reverse derivation-dependency indexes for exhaustive revocation/deletion traversal.",
+    "Partial pending outbox/task/notification indexes; bounded claimed-at leases and cancellation lookup.",
+    "Unique API admission scope/key index plus immutable digest/receipt references and expiry index; unresolved entries cannot be purged.",
+    "Tenant + memory request ID/owner and pending state indexes, independent workflow uniqueness and denial-journal coverage lookup.",
+    "Tenant + case + stable resource sort key + opaque resource ID keyset indexes with snapshot high watermark; no offset scan for public collections.",
+    "Diagnostic context current head by tenant/case/objective revision; immutable routing/referral identities; unique root/context/domain/question/evidence-set digest; hypothesis and experiment references by context revision.",
+    "Unique tenant/case/message sequence and message/revision identity; keyset conversation reads and current eligible message head.",
+    "Unique tenant/workflow-binding/command-sequence plus unique tenant/command identity; bounded per-binding ordered reads and pending receipt repair.",
+    "Memory tenant/revision and recorded interval indexes share committed-cut semantics with source/assertion revisions.",
+    "Unique tenant/model-request ID and input digest binding; owner/reservation/unknown-state lookup for cancellation and reconciliation.",
+    "Unique tenant/environment/draft/revision and tenant/environment/idempotency identity; current admin scope read indexes; operation status/deadline/reconciliation queue.",
+    "Environment desired generation and active digest CAS; release definition identity; task role-bundle capability membership for immediate revocation fanout; denial generation journal replay.",
+    "Unique integration identity by tenant/environment/service/principal purpose; indexed review_due_at/owner and provider subject.",
+    "Unique connection operation and credential generation per tenant/environment/connection; partial index for unresolved staged/renewal operations and expiry.",
+    "Unique OAuth state lookup digest; index expires_at/status; atomic pending-to-consumed transition.",
+    "Unique availability tenant/environment/kind/capability_id; ordered recovery high-water index and immutable per-generation audit.",
+    "Unique candidate digest/revision per submission; owner/environment/expiry index for single-claim quarantine uploads.",
+    "Unique (tenant_id,task_id,context_revision) and scoped idempotency key; reverse dependency index for all context manifest edges; unique lifecycle event identity.",
+    "Unique tenant slug; unique (tenant_id, provider_id, issuer, subject); unique (tenant_id, group_id, user_id) and (tenant_id, assignment_id) plus group/role/scope uniqueness.",
+    "One active revision per federation connection; at most ten active connections per tenant/environment; per-provider draft revision and credential generation; single-use test receipt with exact digest/session/recovery binding.",
+    "Identity leases by tenant/user/expiry; authorization revision/outbox and suspension journal by monotonic sequence; unique bootstrap consumption and local MFA replay counter.",
+    "HumanChannelLink: unique active (installation_id, channel_user_id) plus tenant-qualified user/installation foreign keys; finite attempt expiry and denial generation indexes.",
+    "Unique (tenant_id, task_id, agent_instance_id, execution_epoch, manifest_revision); immutable digest equality and same-key retry receipt.",
+    "Unique active (provider, principal_id/group_id) lease; unique owned provider resource ID; expiry/cleanup-state indexes for bounded independent reconciliation.",
+    "CoordinatorLease: unique active (tenant_id, task_id, execution_epoch), monotonic lease revision and incarnation; CAS claim/renew/fence under task/recovery lock. Expiry and per-instance/global admission indexes count pending/draining/unknown owners.",
+    "ModelDispatchEvidence: unique request_id and preparation_id attempt claim; foreign keys bind immutable plan, reservation and current coordinator. Exact received/upstream protected artifact digests never overwrite the approved plan digest.",
+    "SandboxOperation: unique (workspace_id, execution_epoch, origin_id, phase_instance_id), immutable request digest, one start claim; per-workspace revision CAS and state/deadline indexes. Transport Idempotency-Key cannot allocate another semantic phase. Parent phase-submission gate closes atomically with final observation and seal outbox; helper admission checks the same gate. Settlement requires sealed gate and every child quiescent.",
+    "Unique tenant/case/generation and predecessor-to-successor link; unique tenant/workflow start identity and stream sequence. Pending generation-sensitive effects indexed by stable case/binding for fenced reopen preflight.",
+    "Unique tenant/application_project_id/project id and immutable namespace UID ownership; unique tenant/request digest scoped creation receipt; project/auth revision indexes for pending provisioning and denial replay.",
+    "Unique tenant/assignment_id and group/role/scope grant tuple with explicit null-safe tenant-scope uniqueness; composite membership/group/role owner constraints and current grant lookup per project.",
+    "Observations index tenant/application_project_id/task/committed_sequence; cursor scope and fixed high water are opaque, history readers excluded; receipt lookup independent of exposure.",
+    "Unique tenant/application_project_id/producer/operation/idempotency_key for memory admissions and producer inbox/outbox receipts. Replay requires current owning project authority.",
+    "Unique tenant/installation/provider_event_id pending Slack event and unique consumed selection-to-business admission; project-qualified case/thread owner.",
+    "Project-qualified configuration/probe/publication and source/entity ownership indexes; typed joins reject different projects even with the same upstream principal or source object.",
+    "Run/group dependency-ready indexes, tenant/project installation heads, unique activation revision and repository-target owner; bounded cursor indexes. No fleet-wide polling scan.",
+    "Unique project/build input-intent and project/destination/reference publication identity; per-target fenced writer and per-artifact action receipt indexes. Pending-state indexes support bounded reconciliation. Local uniqueness never substitutes for server-enforced no-overwrite.",
+    "Run event catch-up and retained-message keyset indexes; unique Run input identity and actor/admission receipt lookup; bounded project attention indexes by status/update/identity with current authorization filters before exposure. No fleet-wide N+1 polling or unbounded count query.",
+    "Unique tenant/project/workspace/revision and normalized logical path; head/lifecycle/membership compare-and-set indexes; reverse artifact/lineage references for safe purge.",
+    "Unique tenant/project/automation/nominal-slot key independent of revision; activation generation CAS; one active/buffered occurrence indexes; expiry and finite quota ledger indexes.",
+    "Unique tenant/project/effect/attempt identity plus immutable proposal/MIME/envelope digest; partial unresolved submission index prevents overlapping retries.",
+    "Unique deployment/profile ID+revision+digest; volume handle/attachment-generation/owner-epoch uniqueness; one live writer constraint until independently fenced.",
+    "Unique assembly/allocation/request identity and input digest; cumulative work/token reservation under parent allowance lock; original absolute deadline retained.",
+    "Existing Run/model/effect reservation and settlement records carry tenant/project/automation identity and immutable UTC budget window. Unique semantic action identity prevents duplicate action reservations; outstanding older-window holds remain visible to current-window admission. Period parameters freeze at first activation; occurrence totals span revisions/generations."
+  ],
+  "entities": [
+    {
+      "relation_family": "identity: principals, memberships, source grants, revocations",
+      "owned_fields_and_meaning": "Source-specific rights, service/delegated identity, policy and revocation epochs.",
+      "tenant_key_required": true,
+      "mutation_policy": "Immutable revision plus mutable eligible head; explicit authorized purge overrides retention only through deletion protocol.",
+      "database": "application_db"
+    },
+    {
+      "relation_family": "core: cases, conversations, messages, installations, source bindings",
+      "owned_fields_and_meaning": "Stable case identity independent of Jira key, Slack thread or runtime session.",
+      "tenant_key_required": true,
+      "mutation_policy": "Immutable revision plus mutable eligible head; explicit authorized purge overrides retention only through deletion protocol.",
+      "database": "application_db"
+    },
+    {
+      "relation_family": "agent: tasks, runs, turns, thread bindings, checkpoints, evidence events, diagnostic contexts, routing and referral receipts, hypothesis revisions",
+      "owned_fields_and_meaning": "Goal revision, owner epoch, event identity, immutable references and release identity. Diagnostic context/objective version, role instruction digest, route policy/catalog binding, hypothesis/evidence references and experiment links; one root budget/deadline and no duplicate referral admission.",
+      "tenant_key_required": true,
+      "mutation_policy": "Immutable revision plus mutable eligible head; explicit authorized purge overrides retention only through deletion protocol.",
+      "database": "application_db"
+    },
+    {
+      "relation_family": "agent: approvals, effects, inbox/outbox, notifications, receipts",
+      "owned_fields_and_meaning": "Existing canonical effect/admission/delivery records; memory creates no duplicates. Public Research reuses exact policy-issued grants, action digests, remote receipt IDs when supplied, reservation/accounting state and protected report references. Billable passive tool usage shares the existing root ledger, without a fake model operation.",
+      "tenant_key_required": true,
+      "mutation_policy": "Immutable revision plus mutable eligible head; explicit authorized purge overrides retention only through deletion protocol.",
+      "database": "application_db"
+    },
+    {
+      "relation_family": "knowledge.source_connections",
+      "owned_fields_and_meaning": "Tenant, provider, installation/site, corpus policy/version, credential reference, adapter/capability profile, independent content/ACL cursors, rate-limit state, sync health and coverage.",
+      "tenant_key_required": true,
+      "mutation_policy": "Immutable revision plus mutable eligible head; explicit authorized purge overrides retention only through deletion protocol.",
+      "database": "knowledge_db"
+    },
+    {
+      "relation_family": "knowledge.source_objects",
+      "owned_fields_and_meaning": "Stable provider object ID, connection ID, parent ID, object type, current revision, capture fence, comparable provider version where supported, classification, availability state and tombstone epoch.",
+      "tenant_key_required": true,
+      "mutation_policy": "Immutable revision plus mutable eligible head; explicit authorized purge overrides retention only through deletion protocol.",
+      "database": "knowledge_db"
+    },
+    {
+      "relation_family": "knowledge.source_revisions",
+      "owned_fields_and_meaning": "Immutable revision/hash, source timestamps, captured time, canonical URL, content reference and parser/redaction version.",
+      "tenant_key_required": true,
+      "mutation_policy": "Immutable revision plus mutable eligible head; explicit authorized purge overrides retention only through deletion protocol.",
+      "database": "knowledge_db"
+    },
+    {
+      "relation_family": "knowledge.access_bindings",
+      "owned_fields_and_meaning": "Object-level rights and narrower child/comment/attachment restrictions, entitlement provenance, ACL revision and checked time.",
+      "tenant_key_required": true,
+      "mutation_policy": "Immutable revision plus mutable eligible head; explicit authorized purge overrides retention only through deletion protocol.",
+      "database": "knowledge_db"
+    },
+    {
+      "relation_family": "knowledge.chunks",
+      "owned_fields_and_meaning": "Tenant, source object/revision, typed block/message/comment anchor, chunker/parser/language profile, text/reference, parent unit and full effective access dependency set.",
+      "tenant_key_required": true,
+      "mutation_policy": "Immutable revision plus mutable eligible head; explicit authorized purge overrides retention only through deletion protocol.",
+      "database": "knowledge_db"
+    },
+    {
+      "relation_family": "knowledge.capture_runs, knowledge.inventory_runs",
+      "owned_fields_and_meaning": "Durable acquisition fence and scan identity; corpus/identity capability digest, start/end checkpoints, captured pages, gaps and qualified absence checks.",
+      "tenant_key_required": true,
+      "mutation_policy": "Immutable revision plus mutable eligible head; explicit authorized purge overrides retention only through deletion protocol.",
+      "database": "knowledge_db"
+    },
+    {
+      "relation_family": "knowledge.search_documents, knowledge.serving_heads",
+      "owned_fields_and_meaning": "Rebuildable current lexical/vector serving units, canonical revision/chunk references, search profile, generation and readiness; no independent source authority.",
+      "tenant_key_required": true,
+      "mutation_policy": "Immutable revision plus mutable eligible head; explicit authorized purge overrides retention only through deletion protocol.",
+      "database": "knowledge_db"
+    },
+    {
+      "relation_family": "knowledge.retrieval_manifests",
+      "owned_fields_and_meaning": "Query/policy digest, authorized scope, route, candidate IDs/ranks, resolved time/cut, source coverage, final result revisions, generation and budget use; protected and retention-governed.",
+      "tenant_key_required": true,
+      "mutation_policy": "Immutable revision plus mutable eligible head; explicit authorized purge overrides retention only through deletion protocol.",
+      "database": "knowledge_db"
+    },
+    {
+      "relation_family": "knowledge.embedding_spaces, knowledge.embedding_generations, knowledge.embeddings",
+      "owned_fields_and_meaning": "Logical registry of provider/model/input profiles, dimensions/metric/representation, immutable vector revision references, physical relation mapping, generation lifecycle and publication watermarks; physical design in the knowledge behavioral contract.",
+      "tenant_key_required": true,
+      "mutation_policy": "Immutable revision plus mutable eligible head; explicit authorized purge overrides retention only through deletion protocol.",
+      "database": "knowledge_db"
+    },
+    {
+      "relation_family": "graph.entities, graph.entity_revisions, graph.aliases, graph.identity_decisions",
+      "owned_fields_and_meaning": "Stable tenant/site/provider-scoped IDs, versioned display facts, evidence-backed aliases and reversible merge/split decisions. Names are not identity.",
+      "tenant_key_required": true,
+      "mutation_policy": "Immutable revision plus mutable eligible head; explicit authorized purge overrides retention only through deletion protocol.",
+      "database": "knowledge_db"
+    },
+    {
+      "relation_family": "graph.predicates, graph.assertions, graph.assertion_revisions, graph.assertion_evidence",
+      "owned_fields_and_meaning": "Predicate contracts, stable assertion IDs, versioned typed claims, valid/recorded intervals, context, verification and exact evidence revisions; see the knowledge behavioral contract.",
+      "tenant_key_required": true,
+      "mutation_policy": "Immutable revision plus mutable eligible head; explicit authorized purge overrides retention only through deletion protocol.",
+      "database": "knowledge_db"
+    },
+    {
+      "relation_family": "graph.conflict_sets, graph.curation_events",
+      "owned_fields_and_meaning": "Concurrent incompatible claims and explicit decisions, with actor, evidence, policy version and supersession history. No ingestion-time last-writer-wins.",
+      "tenant_key_required": true,
+      "mutation_policy": "Immutable revision plus mutable eligible head; explicit authorized purge overrides retention only through deletion protocol.",
+      "database": "knowledge_db"
+    },
+    {
+      "relation_family": "memory.items, memory.revisions, memory.evidence_links",
+      "owned_fields_and_meaning": "Type, intended scope, restricted source lineage, status, validity, extracted claim, verification and supersession. Required recorded_from_seq and nullable recorded_to_seq preserve committed-prefix history independently of effective validity.",
+      "tenant_key_required": true,
+      "mutation_policy": "Immutable revision plus mutable eligible head; explicit authorized purge overrides retention only through deletion protocol.",
+      "database": "memory_db"
+    },
+    {
+      "relation_family": "memory.feedback, memory.context_manifests",
+      "owned_fields_and_meaning": "Authorized corrections/outcomes; context selection policy and evidence IDs, not unrestricted prompt dumps.",
+      "tenant_key_required": true,
+      "mutation_policy": "Immutable revision plus mutable eligible head; explicit authorized purge overrides retention only through deletion protocol.",
+      "database": "memory_db"
+    },
+    {
+      "relation_family": "knowledge.derivation_jobs, knowledge.derivation_dependencies, knowledge.publications",
+      "owned_fields_and_meaning": "Stable input fingerprint, trusted complete input manifest and its transitive protected dependencies, expected epochs, transformation identity, attempt/result, atomic eligible-publication pointer and feature readiness.",
+      "tenant_key_required": true,
+      "mutation_policy": "Immutable revision plus mutable eligible head; explicit authorized purge overrides retention only through deletion protocol.",
+      "database": "knowledge_db"
+    },
+    {
+      "relation_family": "knowledge.visibility_guards, knowledge.change_journal, knowledge.sealed_cuts",
+      "owned_fields_and_meaning": "Per-tenant commit-prefix/generation guard, transactionally published changes and immutable known-cut manifests; authoritative recorded boundaries and index catch-up.",
+      "tenant_key_required": true,
+      "mutation_policy": "Immutable revision plus mutable eligible head; explicit authorized purge overrides retention only through deletion protocol.",
+      "database": "knowledge_db"
+    },
+    {
+      "relation_family": "knowledge.deletion_requests, knowledge.tombstones, knowledge.recovery_journal_receipts",
+      "owned_fields_and_meaning": "Immediate denial, monotonic scope epoch, purge status, protected external-journal receipt, retention exceptions and recovery eligibility.",
+      "tenant_key_required": true,
+      "mutation_policy": "Immutable revision plus mutable eligible head; explicit authorized purge overrides retention only through deletion protocol.",
+      "database": "knowledge_db"
+    },
+    {
+      "relation_family": "ops",
+      "owned_fields_and_meaning": "Sites/assets/topology, observations, hypotheses, diagnostic jobs, remediation plans and metric windows.",
+      "tenant_key_required": true,
+      "mutation_policy": "Immutable revision plus mutable eligible head; explicit authorized purge overrides retention only through deletion protocol.",
+      "database": "application_db"
+    },
+    {
+      "relation_family": "events",
+      "owned_fields_and_meaning": "Sanitized user-visible per-case event stream and cursor metadata; distinct from restricted task evidence.",
+      "tenant_key_required": true,
+      "mutation_policy": "Immutable revision plus mutable eligible head; explicit authorized purge overrides retention only through deletion protocol.",
+      "database": "application_db"
+    },
+    {
+      "relation_family": "api.admissions",
+      "owned_fields_and_meaning": "Transport retry uniqueness, canonical request digest, committed response/status/Location, original deadline/retry expiry and domain receipt link; no secret or session token in key.",
+      "tenant_key_required": true,
+      "mutation_policy": "Immutable admission identity and intent, versioned durable receipt; purge only after configured replay/recovery windows and resolved outcome.",
+      "database": "application_db"
+    },
+    {
+      "relation_family": "memory.governance_requests",
+      "owned_fields_and_meaning": "Memory correction/deletion kind, expected revision, principal, request identity, finite workflow binding and status; denial, independent journal coverage and purge/hold tracked separately.",
+      "tenant_key_required": true,
+      "mutation_policy": "Immutable admission identity and intent, versioned durable receipt; purge only after configured replay/recovery windows and resolved outcome.",
+      "database": "memory_db"
+    },
+    {
+      "relation_family": "model: admitted service operations, budget reservations and receipts",
+      "owned_fields_and_meaning": "Authenticated case/job owner, owner/admission binding, purpose, input digest/manifest, allowed profile, deadline/output cap and conservative usage ledger; same trusted gateway as task inference. Application-owned instances only; Knowledge and Memory have separate local model job/budget/receipt families.",
+      "tenant_key_required": true,
+      "mutation_policy": "Immutable request identity; fenced dispatch and receipt transitions; unknown usage remains reserved until reconciled.",
+      "database": "application_db"
+    },
+    {
+      "relation_family": "capabilities: immutable release definition index and task closure",
+      "owned_fields_and_meaning": "Verified release/definition digests, artifact/file/schema identities, role catalog and task role_bundle_digest membership; database index is derived, not a competing registry.",
+      "tenant_key_required": true,
+      "mutation_policy": "Immutable admitted identities; current entitlement and deny overlays apply at every use.",
+      "database": "application_db"
+    },
+    {
+      "relation_family": "configuration: admin drafts, revisions, operations and publication/probe receipts",
+      "owned_fields_and_meaning": "Tenant/environment/repository, revision, canonical candidate/configuration digests, exact base/head/merge commits, authorization decision and credential generation, deadline, outbox and operation identity.",
+      "tenant_key_required": true,
+      "mutation_policy": "Immutable candidates; CAS expected revision, idempotent commands and fenced status transitions. Reconcile network ambiguity; no secrets in rows.",
+      "database": "application_db"
+    },
+    {
+      "relation_family": "configuration: desired generations and capability denial overlay",
+      "owned_fields_and_meaning": "Environment ordered desired commit/digest/generation, active revision, denial identity/digest/generation, affected task closures and cleanup receipts.",
+      "tenant_key_required": true,
+      "mutation_policy": "Atomic desired/active CAS; immediate deny barrier plus recovery journal. Never restore an older denial generation or clear via rollback.",
+      "database": "application_db"
+    },
+    {
+      "relation_family": "integration identities and credential connections",
+      "owned_fields_and_meaning": "IntegrationIdentity expected Entra/provider subject/type/owner/environment/resources/approval/review; CredentialConnection selected profile, promoted SecretRef for secret-backed profiles or reviewed workload_identity_binding_id for Nebius keyless profiles, generations, verification, expiry and local/upstream status. Reserved Nebius connections have no workload binding; approved configuration supplies it during enrollment. No JWT, IAM token, password or private-key values.",
+      "tenant_key_required": true,
+      "mutation_policy": "Identity revisions require current approval ceiling, invalidate verification and fence dependent connections. Scoped uniqueness and optimistic generation CAS; provider subject is never replaced by login observation.",
+      "database": "application_db"
+    },
+    {
+      "relation_family": "OAuth attempts and credential operations",
+      "owned_fields_and_meaning": "Session-bound state lookup digest, expected identity/issuer/client/resource/callback/scopes/generations, expiry/consumption; staged/promoted Secret generation references and operation receipts. Verifiers/codes/tokens remain Secret-only.",
+      "tenant_key_required": true,
+      "mutation_policy": "Single-use attempt consumption. Unique operation-to-generation mapping; metadata-only retry receipts. Promote atomically against connection/auth/active credential generation; refresh quiescence and ambiguous-outcome recovery. Secret write and PG commit are not one transaction.",
+      "database": "application_db"
+    },
+    {
+      "relation_family": "capability availability and complete inventory projections",
+      "owned_fields_and_meaning": "Stable tenant/environment/kind/capability ID setting/generation plus independent recovery journal and retained definition/submission/discovery identities. Effective status is derived from current ceiling, connection and blockers.",
+      "tenant_key_required": true,
+      "mutation_policy": "Atomic generation/digest compare; immediate dispatch fence and recoverable history before acknowledge. Preserve disables across upgrades and old backup restoration; absent recovery proof disables. Projections do not authorize execution.",
+      "database": "application_db"
+    },
+    {
+      "relation_family": "private capability submissions and uploads",
+      "owned_fields_and_meaning": "Owner/environment-bound quarantine handle, finite limits/expiry, immutable source pin/content digest, revisions, validation and private review/signed admission references.",
+      "tenant_key_required": true,
+      "mutation_policy": "No executable content or private publication by intake. Exact digest review; single-claim upload and immutable evidence. Candidate publisher is distinct from private configuration publisher.",
+      "database": "application_db"
+    },
+    {
+      "relation_family": "memory.search_documents, memory.serving_heads",
+      "owned_fields_and_meaning": "Rebuildable current lexical/vector serving units, canonical revision/chunk references, search profile, generation and readiness; no independent source authority.",
+      "tenant_key_required": true,
+      "mutation_policy": "Immutable revision plus mutable eligible head; explicit authorized purge overrides retention only through deletion protocol.",
+      "database": "memory_db"
+    },
+    {
+      "relation_family": "memory.retrieval_manifests",
+      "owned_fields_and_meaning": "Query/policy digest, authorized scope, route, candidate IDs/ranks, resolved time/cut, source coverage, final result revisions, generation and budget use; protected and retention-governed.",
+      "tenant_key_required": true,
+      "mutation_policy": "Immutable revision plus mutable eligible head; explicit authorized purge overrides retention only through deletion protocol.",
+      "database": "memory_db"
+    },
+    {
+      "relation_family": "memory.embedding_spaces, memory.embedding_generations, memory.embeddings",
+      "owned_fields_and_meaning": "Logical registry of provider/model/input profiles, dimensions/metric/representation, immutable vector revision references, physical relation mapping, generation lifecycle and publication watermarks; physical design in the knowledge behavioral contract.",
+      "tenant_key_required": true,
+      "mutation_policy": "Immutable revision plus mutable eligible head; explicit authorized purge overrides retention only through deletion protocol.",
+      "database": "memory_db"
+    },
+    {
+      "relation_family": "memory_graph.entities, memory_graph.entity_revisions, memory_graph.aliases, memory_graph.identity_decisions",
+      "owned_fields_and_meaning": "Stable tenant/site/provider-scoped IDs, versioned display facts, evidence-backed aliases and reversible merge/split decisions. Names are not identity.",
+      "tenant_key_required": true,
+      "mutation_policy": "Immutable revision plus mutable eligible head; explicit authorized purge overrides retention only through deletion protocol.",
+      "database": "memory_db"
+    },
+    {
+      "relation_family": "memory_graph.predicates, memory_graph.assertions, memory_graph.assertion_revisions, memory_graph.assertion_evidence",
+      "owned_fields_and_meaning": "Predicate contracts, stable assertion IDs, versioned typed claims, valid/recorded intervals, context, verification and exact evidence revisions; see the knowledge behavioral contract.",
+      "tenant_key_required": true,
+      "mutation_policy": "Immutable revision plus mutable eligible head; explicit authorized purge overrides retention only through deletion protocol.",
+      "database": "memory_db"
+    },
+    {
+      "relation_family": "memory_graph.conflict_sets, memory_graph.curation_events",
+      "owned_fields_and_meaning": "Concurrent incompatible claims and explicit decisions, with actor, evidence, policy version and supersession history. No ingestion-time last-writer-wins.",
+      "tenant_key_required": true,
+      "mutation_policy": "Immutable revision plus mutable eligible head; explicit authorized purge overrides retention only through deletion protocol.",
+      "database": "memory_db"
+    },
+    {
+      "relation_family": "memory.derivation_jobs, memory.derivation_dependencies, memory.publications",
+      "owned_fields_and_meaning": "Stable input fingerprint, trusted complete input manifest and its transitive protected dependencies, expected epochs, transformation identity, attempt/result, atomic eligible-publication pointer and feature readiness.",
+      "tenant_key_required": true,
+      "mutation_policy": "Immutable revision plus mutable eligible head; explicit authorized purge overrides retention only through deletion protocol.",
+      "database": "memory_db"
+    },
+    {
+      "relation_family": "memory.visibility_guards, memory.change_journal, memory.sealed_cuts",
+      "owned_fields_and_meaning": "Per-tenant commit-prefix/generation guard, transactionally published changes and immutable known-cut manifests; authoritative recorded boundaries and index catch-up.",
+      "tenant_key_required": true,
+      "mutation_policy": "Immutable revision plus mutable eligible head; explicit authorized purge overrides retention only through deletion protocol.",
+      "database": "memory_db"
+    },
+    {
+      "relation_family": "memory.deletion_requests, memory.tombstones, memory.recovery_journal_receipts",
+      "owned_fields_and_meaning": "Immediate denial, monotonic scope epoch, purge status, protected external-journal receipt, retention exceptions and recovery eligibility.",
+      "tenant_key_required": true,
+      "mutation_policy": "Immutable revision plus mutable eligible head; explicit authorized purge overrides retention only through deletion protocol.",
+      "database": "memory_db"
+    },
+    {
+      "relation_family": "memory.ingestion_receipts, memory.inbox, memory.outbox",
+      "database": "memory_db",
+      "owned_fields_and_meaning": "Authenticated producer, immutable input digest, idempotency, admission, processing and per-index readiness; accepted is not verified.",
+      "tenant_key_required": true,
+      "mutation_policy": "Domain-local admission/publication transactions; idempotent replay; deny-first retention and recovery."
+    },
+    {
+      "relation_family": "memory.model_jobs, memory.budget_reservations, memory.model_receipts",
+      "database": "memory_db",
+      "owned_fields_and_meaning": "Independent finite job ledgers, tool-free extraction/embedding dispatch, usage reconciliation; no fabricated case or application effect ledger copy.",
+      "tenant_key_required": true,
+      "mutation_policy": "Domain-local admission/publication transactions; idempotent replay; deny-first retention and recovery."
+    },
+    {
+      "relation_family": "memory.external_evidence, memory.authority_checks",
+      "database": "memory_db",
+      "owned_fields_and_meaning": "Issuer-bound immutable references, trusted complete input dependencies and current owner authorization evidence; not an external-authority replacement.",
+      "tenant_key_required": true,
+      "mutation_policy": "Domain-local admission/publication transactions; idempotent replay; deny-first retention and recovery."
+    },
+    {
+      "relation_family": "knowledge.api_admissions, knowledge.inbox, knowledge.outbox",
+      "database": "knowledge_db",
+      "owned_fields_and_meaning": "Domain-local idempotency, immutable request digest, receipt and durable delivery intents; facade acknowledgment waits for the owner commit.",
+      "tenant_key_required": true,
+      "mutation_policy": "Owning domain transaction/outbox; idempotent inbox reconciliation."
+    },
+    {
+      "relation_family": "knowledge.model_jobs, knowledge.budget_reservations, knowledge.model_receipts",
+      "database": "knowledge_db",
+      "owned_fields_and_meaning": "Independent admitted service-model job, finite quota/reservation and gateway receipt reconciliation; no distributed ledger transaction.",
+      "tenant_key_required": true,
+      "mutation_policy": "Owning domain transaction/outbox; idempotent inbox reconciliation."
+    },
+    {
+      "relation_family": "memory.api_admissions",
+      "database": "memory_db",
+      "owned_fields_and_meaning": "Domain-local idempotency, immutable request digest, receipt and durable delivery intents; facade acknowledgment waits for the owner commit.",
+      "tenant_key_required": true,
+      "mutation_policy": "Owning domain transaction/outbox; idempotent inbox reconciliation."
+    },
+    {
+      "relation_family": "application.task_working_states",
+      "database": "application_db",
+      "owned_fields_and_meaning": "TaskWorkingStateProposal accepted revisions, unverified claims, trusted producing-input closure and idempotency receipts; no effect authority.",
+      "tenant_key_required": true,
+      "mutation_policy": "Application transaction with revision CAS and idempotent outbox; no model direct writes."
+    },
+    {
+      "relation_family": "application.task_briefs",
+      "database": "application_db",
+      "owned_fields_and_meaning": "TaskBrief deterministic bounded projection of canonical state; verified progress only by independent receipt; bound to context manifest.",
+      "tenant_key_required": true,
+      "mutation_policy": "Application transaction with revision CAS and idempotent outbox; no model direct writes."
+    },
+    {
+      "relation_family": "application.task_context_manifests",
+      "database": "application_db",
+      "owned_fields_and_meaning": "TaskContextManifest complete dependency lineage and authorization/selection/budget evidence; full audit record stays server-side, bounded view for the agent.",
+      "tenant_key_required": true,
+      "mutation_policy": "Application transaction with revision CAS and idempotent outbox; no model direct writes."
+    },
+    {
+      "relation_family": "application.context_lifecycle_admissions",
+      "database": "application_db",
+      "owned_fields_and_meaning": "Unique task/execution/event/revision identities; duplicate events cannot repeat transitions.",
+      "tenant_key_required": true,
+      "mutation_policy": "Application transaction with revision CAS and idempotent outbox; no model direct writes."
+    },
+    {
+      "relation_family": "identity.access_tenants",
+      "database": "application_db",
+      "owned_fields_and_meaning": "Stable organization partitions, status and authorization revisions.",
+      "tenant_key_required": true,
+      "mutation_policy": "Deterministic owner transaction, exact revision/epoch, append audit and required denial/outbox; local operator lifecycle is restricted installer/recovery authority."
+    },
+    {
+      "relation_family": "identity.access_users_and_external_links",
+      "database": "application_db",
+      "owned_fields_and_meaning": "JIT internal users and immutable verified identity links; display attributes only.",
+      "tenant_key_required": true,
+      "mutation_policy": "Deterministic owner transaction, exact revision/epoch, append audit and required denial/outbox; local operator lifecycle is restricted installer/recovery authority."
+    },
+    {
+      "relation_family": "identity.access_groups_memberships_roles",
+      "database": "application_db",
+      "owned_fields_and_meaning": "Tenant-local flat groups, memberships, custom roles and group-role grants; product built-ins read-only.",
+      "tenant_key_required": true,
+      "mutation_policy": "Deterministic owner transaction, exact revision/epoch, append audit and required denial/outbox; local operator lifecycle is restricted installer/recovery authority."
+    },
+    {
+      "relation_family": "identity.federation_revisions_tests_credentials",
+      "database": "application_db",
+      "owned_fields_and_meaning": "Immutable connection identity and first_activated_at; nullable client only for incomplete never-activated draft; candidate and active revisions; exact test receipts; dedicated Secret generation metadata, expiry provenance and public certificate fingerprint only. Never credential payloads.",
+      "tenant_key_required": true,
+      "mutation_policy": "Deterministic owner transaction, exact revision/epoch, append audit and required denial/outbox; local operator lifecycle is restricted installer/recovery authority."
+    },
+    {
+      "relation_family": "identity.human_leases_and_revocations",
+      "database": "application_db",
+      "owned_fields_and_meaning": "Finite validated identity leases, denial revisions, independent journal high water and restore quarantine. Server-owned SensitiveAuthenticationProof metadata binds transaction, same principal/current session/provider, actual authentication time, expiry and authorization/recovery revisions; never raw provider tokens or client freshness booleans.",
+      "tenant_key_required": true,
+      "mutation_policy": "Deterministic owner transaction, exact revision/epoch, append audit and required denial/outbox; local operator lifecycle is restricted installer/recovery authority."
+    },
+    {
+      "relation_family": "identity.local_operators",
+      "database": "application_db",
+      "owned_fields_and_meaning": "Platform-only operator enrollment metadata, password/recovery verifiers, replay counters and MFA Secret references; separate platform guard. Server-observed password/TOTP timestamps and current-session sensitive-proof binding; recovery-code-only authority is excluded.",
+      "tenant_key_required": false,
+      "mutation_policy": "Deterministic owner transaction, exact revision/epoch, append audit and required denial/outbox; local operator lifecycle is restricted installer/recovery authority."
+    },
+    {
+      "relation_family": "human_channel_links_and_pairing_attempts",
+      "database": "application_db",
+      "owned_fields_and_meaning": "Tenant/user/installation/channel-subject foreign keys; finite browser-bound pairing intent with independent signed Slack and portal confirmations; revisions, expiration, status, denial/audit lineage. No raw signing/code tokens in normal columns. API identity owner commits link; Slack ingress supplies trusted signed observations only.",
+      "tenant_key_required": true,
+      "mutation_policy": "Both proofs and single-use CAS; unique active installation/subject; conflicting mapping fails; self revoke or user/tenant/provider/installation retirement fences requests and denial-aware restore; pairing never grants roles or refreshes identity."
+    },
+    {
+      "relation_family": "task_access: permission manifests, assessments, independent decision bindings, task leases, owned provider grants and cleanup intents/receipts",
+      "owned_fields_and_meaning": "Immutable manifest/preview/assessment/approval digests and predecessor revisions; Binding+agent+epoch; freshness/expiry; task-exclusive provider identities and exact owned IDs; independent dispatch_denied/remote_work_quiescent/provider_grants_removed; provider operation receipts and cleanup generation.",
+      "tenant_key_required": true,
+      "mutation_policy": "Append-only proposals/evidence/decisions; CAS eligible lease head; EFFECT authority locks before dispatch; deny-first revocation and independent cleanup. No authority from restored checkpoint or cached projection.",
+      "database": "application_db"
+    },
+    {
+      "relation_family": "application.prepared_model_inputs",
+      "database": "application_db",
+      "owned_fields_and_meaning": "PreparedModelInput canonical request plan, plan digest and lineage/revision/lease/reservation identities; separate ModelDispatchEvidence owns received/upstream byte digests, protected artifacts and actual accounting.",
+      "tenant_key_required": true,
+      "mutation_policy": "Trusted producer/owner writes immutable records and atomic claim receipts; no runner-supplied history, direct model writes or authority promotion."
+    },
+    {
+      "relation_family": "application.model_continuation_records",
+      "database": "application_db",
+      "owned_fields_and_meaning": "ModelContinuationRecord accepted complete model/tool payloads, producer receipts, interaction grouping and full producing-input lineage; protected protocol reasoning stays profile-bound and never becomes trusted evidence.",
+      "tenant_key_required": true,
+      "mutation_policy": "Trusted producer/owner writes immutable records and atomic claim receipts; no runner-supplied history, direct model writes or authority promotion."
+    },
+    {
+      "relation_family": "application.local_tool_executions",
+      "database": "application_db",
+      "owned_fields_and_meaning": "Server-admitted local call/execution grants, current scope/limits, start/observation/containment receipts and unknown outcomes. Unique task/epoch/request/call; returned grants never authorize a repeated start. Observations resolve to protected ModelContinuationRecord payloads.",
+      "tenant_key_required": true,
+      "mutation_policy": "Trusted API/tool-policy owner admits current completed calls and immutable observation receipts; runner output remains unverified and cannot certify process termination. Controller alone writes LocalExecutionLifecycle using authenticated platform evidence and revision CAS; tool Pods/runner cannot certify start or settlement."
+    },
+    {
+      "relation_family": "application.model_tool_calls",
+      "database": "application_db",
+      "owned_fields_and_meaning": "Canonical task/epoch/request/call and immutable tool/argument identity; owning adapter; unique dispatch claim; denied/no-dispatch, unknown or observed disposition; protected continuation receipt. Includes local admission denial without an execution grant. Unknown claim is never redispatched.",
+      "tenant_key_required": true,
+      "mutation_policy": "Trusted API owner resolves completed model response and current task/tool/domain authority, CAS-claims once, stores bounded domain output and complete lineage. Domain adapters use workload-only admission/observation APIs; they never access application_db. Authentic policy denial commits no-dispatch proof; invalid correlation commits no observation."
+    },
+    {
+      "relation_family": "application.coordinator_leases",
+      "database": "application_db",
+      "owned_fields_and_meaning": "Controller-owned task epoch/instance/incarnation lease, revision, expiry and fence; never restored from SDK RunState.",
+      "tenant_key_required": true,
+      "mutation_policy": "Existing trusted owner only; immutable request identity, revision CAS, idempotent receipt and authoritative reconciliation."
+    },
+    {
+      "relation_family": "application.model_dispatch_evidence",
+      "database": "application_db",
+      "owned_fields_and_meaning": "Immutable admitted plan/request binding and exact final body/usage reservation evidence before provider dispatch.",
+      "tenant_key_required": true,
+      "mutation_policy": "Existing trusted owner only; immutable request identity, revision CAS, idempotent receipt and authoritative reconciliation."
+    },
+    {
+      "relation_family": "application.sandbox_operations",
+      "database": "application_db",
+      "owned_fields_and_meaning": "Origin-bound SDK phase, operands digest, workspace revision, containment identity, start CAS and bounded result/unknown receipt.",
+      "tenant_key_required": true,
+      "mutation_policy": "Existing trusted owner only; immutable request identity, revision CAS, idempotent receipt and authoritative reconciliation."
+    },
+    {
+      "relation_family": "application.projects, project_provisioning_receipts, project_execution_bindings",
+      "database": "application_db",
+      "owned_fields_and_meaning": "Project lifecycle, authorization revision, immutable namespace ownership/UID, readiness and quota reservation.",
+      "tenant_key_required": true,
+      "mutation_policy": "Immutable identity and scoped revisions; deterministic owner CAS; project-qualified FKs/RLS and independently recoverable denials."
+    },
+    {
+      "relation_family": "application.access_role_assignments",
+      "database": "application_db",
+      "owned_fields_and_meaning": "Explicit group/role/scope grant; group ownership distinct from assignment scope.",
+      "tenant_key_required": true,
+      "mutation_policy": "Immutable identity and scoped revisions; deterministic owner CAS; project-qualified FKs/RLS and independently recoverable denials."
+    },
+    {
+      "relation_family": "application.task_observations",
+      "database": "application_db",
+      "owned_fields_and_meaning": "Outcome receipt and atomic exposability disposition with internal committed ordering and protected evidence references.",
+      "tenant_key_required": true,
+      "mutation_policy": "Immutable identity and scoped revisions; deterministic owner CAS; project-qualified FKs/RLS and independently recoverable denials."
+    },
+    {
+      "relation_family": "application.slack_project_selections",
+      "database": "application_db",
+      "owned_fields_and_meaning": "Tenant pending event, immutable linked human/Slack subject/message digest, one-use project choice and atomic business admission receipt. Unselected records have no project content authority.",
+      "tenant_key_required": true,
+      "mutation_policy": "Five-minute bound; compare revision/current identity and project grants, consume once with admission/outbox; exact replay reauthorizes; expire without admission."
+    },
+    {
+      "relation_family": "application.tenant_budget_allocations",
+      "database": "application_db",
+      "owned_fields_and_meaning": "Tenant/window/dimension signed allocation revision, global/tenant reserved ceiling, transfer ID, donor fence/reduction acknowledgment and recipient activation. Domain budget relations retain imported allocation revision and tenant/project aggregate settled+held amounts.",
+      "tenant_key_required": true,
+      "mutation_policy": "Unique authority per domain/window/dimension; finite sum, compare revision; transfer reduces donor before recipient increase; unknown remains held. Lifecycle does not replenish."
+    },
+    {
+      "relation_family": "runs, task_groups, assignments, run_commands",
+      "owned_fields_and_meaning": "Run objective/graph/cancel revisions, case-generation link, immutable assignment and group reservations. Run authorization and pending steering are canonical records projected into Case and Run views when linked. Human authority binds the original initiating user and lease; monotonic authorization revision and unique semantic resume claim (tenant, Run, block revision) prevent cross-route duplicate admission.",
+      "tenant_key_required": true,
+      "mutation_policy": "Case fence when linked, then Run fence, then group/task leases; current Case-generation/Run binding and composite tenant/project FKs. Commit command/receipt/outbox and pending control fence atomically. Preserve originating-operation receipt authority and consume resume once; failed attempts advance the blocked revision without releasing the dispatch fence.",
+      "database": "application_db"
+    },
+    {
+      "relation_family": "repository_integrations, repository_heads",
+      "owned_fields_and_meaning": "Per-repository base/accepted manifest, exact artifact/evidence, target writer lease and CAS head.",
+      "tenant_key_required": true,
+      "mutation_policy": "One fenced owner per tenant/project/repository/target; no cross-repository atomic promise.",
+      "database": "application_db"
+    },
+    {
+      "relation_family": "extension_installations, extension_revisions, extension_activations, effective_bundles",
+      "owned_fields_and_meaning": "Scoped package identities, immutable artifacts, desired/active heads, validation/test receipts and per-session bundle.",
+      "tenant_key_required": true,
+      "mutation_policy": "Permission and policy recheck at activation CAS; immediate deny epochs; safe-point adoption; rollback appends.",
+      "database": "application_db"
+    },
+    {
+      "relation_family": "project_model_configurations, project_model_revisions, project_model_operations, project_model_review_receipts",
+      "owned_fields_and_meaning": "Immutable tenant/project/environment owner, candidate and active heads, profile/review/credential generation metadata, original actor/required permission evidence, idempotent sanitized receipts. No usable credential values. Immutable cache policy, allowed/default option IDs and profile capability digest; server-owned current options projection is not client authority.",
+      "tenant_key_required": true,
+      "database": "application_db",
+      "mutation_policy": "Composite project FKs/RLS and CAS; tenant/project/credential denial guards before activation and publication. Credential bytes only in protected Secret custody; independent recovery preserves denials."
+    },
+    {
+      "relation_family": "agent_definitions and agent_definition_heads",
+      "owned_fields_and_meaning": "Immutable AgentSettings revisions: profile provenance, instructions, references, installation roots, narrowed operation/account configuration, Safeguards, helper exact revisions and model choices. Project-visible metadata; never credential values or private reference bodies. Active head changes via exact revision/digest CAS.",
+      "tenant_key_required": true,
+      "mutation_policy": "Immutable revisions with owner-checked current pointers and composite tenant/project references; MODEL-CONNECTION defines the explicit tenant-owned model exception.",
+      "database": "application_db"
+    },
+    {
+      "relation_family": "model_connections and model_connection_grants",
+      "owned_fields_and_meaning": "Metadata-only facade of existing CredentialConnection/IntegrationIdentity; tagged tenant or project owner, environment and generation. Same-tenant grants reference one recipient project; no raw keys. Unique current grant per connection/project/environment; tenant credentials only for model use.",
+      "tenant_key_required": true,
+      "mutation_policy": "Immutable revisions with owner-checked current pointers and composite tenant/project references; MODEL-CONNECTION defines the explicit tenant-owned model exception.",
+      "database": "application_db"
+    },
+    {
+      "relation_family": "run_execution_snapshots and runtime_bindings",
+      "owned_fields_and_meaning": "Immutable bounded model-binding collection including root and mandatory duties, per-binding settings/cache/provider/grant pins, workspace execution/capability bindings and resource/budget policies. Launches, prepared requests, checkpoints, results and usage carry matching binding references; no single-model legacy field.",
+      "tenant_key_required": true,
+      "mutation_policy": "Immutable revisions with owner-checked current pointers and composite tenant/project references; MODEL-CONNECTION defines the explicit tenant-owned model exception.",
+      "database": "application_db"
+    },
+    {
+      "relation_family": "project_agent_defaults",
+      "owned_fields_and_meaning": "Edition 1.40 selects revisioned defaults per project and execution purpose; active configuration references validated by owner. Installation recommendations require project acceptance and authorized agent choices may override. PurposeModelDefaults is the exact eight-purpose materialized map; explicit null is absent and invalid higher-priority binding fails. Embedding and memory profiles remain separate.",
+      "tenant_key_required": true,
+      "mutation_policy": "Immutable revisions with owner-checked current pointers and composite tenant/project references; MODEL-CONNECTION defines the explicit tenant-owned model exception.",
+      "database": "application_db"
+    },
+    {
+      "relation_family": "resource_decisions",
+      "owned_fields_and_meaning": "Task-bound decisions, policy/resource generation, current revision/expiry, first visibility-loss deadline, compact input evidence digests and stop/containment receipt references.",
+      "tenant_key_required": true,
+      "mutation_policy": "C-20 decisions and transition receipts in application_db; platform observations use separate operator-owned scope, with explicit projection to same-project task decisions. Samples cannot mutate reservation authority.",
+      "database": "application_db"
+    },
+    {
+      "relation_family": "platform_resource_observations",
+      "owned_fields_and_meaning": "Bounded operator-scoped source registrations, incarnation/sequence/digest and receive-time metadata. Never tenant-readable raw node or neighbor data. Runtime samples resolve through owner-controlled project bindings.",
+      "tenant_key_required": false,
+      "mutation_policy": "C-26 authenticated adapters submit only assigned scopes; C-20 accepts samples and projects same-project task decisions. Separate operator relation and grants; no nullable-tenant bypass on a tenant relation.",
+      "database": "application_db"
+    },
+    {
+      "relation_family": "native_integration_profiles, repository_bindings, artifact_destinations",
+      "owned_fields_and_meaning": "Typed target/profile/auth/endpoint/resource closure, immutable project/environment owner, revision, exact visibility and server-conflict/sole-publisher proof.",
+      "tenant_key_required": true,
+      "mutation_policy": "Metadata revisions through API/connection owner; verification/activation proofs are trusted writes only. Composite foreign keys prevent cross-project credential or resource reuse.",
+      "database": "application_db"
+    },
+    {
+      "relation_family": "build_requests, build_results",
+      "owned_fields_and_meaning": "Run/repository/source/input/skill/toolchain/policy bindings; task epoch and existing reservation references; immutable protected artifacts and verifier evidence.",
+      "tenant_key_required": true,
+      "mutation_policy": "C-20 owns admitted build state; independent result verifier alone commits frozen successful outputs. No client result/activation writes or task-local checkpoint authority.",
+      "database": "application_db"
+    },
+    {
+      "relation_family": "artifact_publications",
+      "owned_fields_and_meaning": "One intended artifact/reference/destination and immutable action link, source/digest, per-artifact effect/readback receipts, partial/unknown state and current-denial reconciliation.",
+      "tenant_key_required": true,
+      "mutation_policy": "Existing effects owner serializes target writes and commits receipts; external server must enforce promised conflict protection. No second approval or effect ledger.",
+      "database": "application_db"
+    },
+    {
+      "relation_family": "run_events, run_input_receipts, attention_projection",
+      "owned_fields_and_meaning": "Commit-ordered per-Run event sequence/cursor and current projection; immutable input message plus accepted/applied/rejected/superseded receipt. Attention is rebuildable from Run/action/input records and never owns workflow state.",
+      "tenant_key_required": true,
+      "mutation_policy": "Application transaction commits Run projection, sequence, input/message/receipt and outbox; current authorization on each read. Existing case conversations share message identities; no copied effects.",
+      "database": "application_db"
+    },
+    {
+      "relation_family": "cloud_workspaces, workspace_memberships, workspace_revisions, upload_admissions",
+      "owned_fields_and_meaning": "Persistent user metadata, member capabilities and immutable protected artifact/file manifests with staging/scan/retention/deny states; distinct from task sandbox workspace identities.",
+      "tenant_key_required": true,
+      "mutation_policy": "C-13 API application_db owns expected-head/membership/lifecycle CAS, immutable complete manifests, current content grants and immediate denial fences. WORKSPACE-LIFECYCLE governs sharing/export/suspend/archive/delete; ordered Run command owner governs adoption, checkpoint and restore. No competing head or pending interface remains.",
+      "database": "application_db"
+    },
+    {
+      "relation_family": "specification_revisions, specification_acceptances, workspace_execution_bindings",
+      "owned_fields_and_meaning": "Immutable paired requirements/design artifacts, sources/digests, stable mappings and independent readiness/delivery evidence; accepted head is execution truth. WorkspaceExecutionBinding is immutable per Run/objective revision; original Run snapshot retains its initial binding while the active objective selects the current binding for TaskLaunch and recovery.",
+      "tenant_key_required": true,
+      "mutation_policy": "C-13 commits one accepted pair head and outbox under expected revision. Agents propose; authorized user/policy accepts. Running baseline adoption uses adopt_run_workspace_binding through RUN-USER-CONTROL ordering and workspace authority; text-only RunSteer preserves the admitted binding. Old writers must be fenced/quiescent before one immutable successor binding and objective/epoch. Acceptance compares the exact nullable accepted-specification head separately from candidate revision/digest, with project.specifications.accept and current workspace/source rights; update head, candidate state and audit/outbox atomically.",
+      "database": "application_db"
+    },
+    {
+      "relation_family": "work_authorizations, automation_revisions, automation_occurrences",
+      "owned_fields_and_meaning": "Finite scoped offline delegation and revocation, desired schedule/activation identity, nominal occurrence slots, current eligibility, Run/receipt bindings and cumulative limits.",
+      "tenant_key_required": true,
+      "mutation_policy": "C-13 owns admission/receipts; Temporal owns waiting/progression via outbox reconciliation. Unique automation/nominal-slot guard spans revisions; no database polling scheduler, fake browser lease or reset allowance. Store starts_at/ends_at and automation-stable UTC period anchor/length. Existing ledgers own period cost/action reservations and cumulative occurrence totals; revisions, replacement grants, backfill and clock rollover cannot erase consumed or unknown amounts. AUTOMATION-ADMISSION defines state precedence and transactional checks.",
+      "database": "application_db"
+    },
+    {
+      "relation_family": "workspace_checkpoint_manifests, workspace_lifecycle_receipts",
+      "owned_fields_and_meaning": "Controller-verified immutable artifact snapshots and Run progress references; suspend/archive/export/delete/restore receipts with denial and cleanup states.",
+      "tenant_key_required": true,
+      "mutation_policy": "Existing controller/artifact/Run owners commit checkpoints after custody checks; API/lifecycle owners fence and reconcile before lifecycle completion. Runtime files/Markdown exports are nonauthoritative copies.",
+      "database": "application_db"
+    },
+    {
+      "relation_family": "workspace_capability_selections, workspace_agent_attachments",
+      "owned_fields_and_meaning": "Immutable selection/attachment revisions, explicit roots/dependencies, agent revision, current desired/active heads, principal-scoped non-secret bindings and denial generations.",
+      "tenant_key_required": true,
+      "mutation_policy": "C-13/application DB expected-head CAS and composite project/workspace ownership; no fourth authority tier or workspace installation scope. Selection removal fences affected dispatch, not shared package custody.",
+      "database": "application_db"
+    },
+    {
+      "relation_family": "workspace_capability_bindings, workspace_tool_setup_receipts",
+      "owned_fields_and_meaning": "Exact agent/workspace/activation/foundation/configuration/connection authorization closure and bundle digest; idempotent composed setup/start subreceipts and per-task/checkpoint adoption references.",
+      "tenant_key_required": true,
+      "mutation_policy": "C-13 resolves and persists before Run admission; preserve initial snapshot and current objective pins. Current denial overrides snapshots; cross-owner OAuth/build steps use subreceipts/outbox, not fictional distributed transaction.",
+      "database": "application_db"
+    },
+    {
+      "relation_family": "agent_start_receipts and authoring_setup_contexts",
+      "owned_fields_and_meaning": "Scoped start idempotency fingerprint, immutable agent/draft revision, owned workspace/attachment IDs and at most one admitted Run. Agent tool-setup stores exact draft and optional installation ID/revision/package digest, not secrets or private input.",
+      "tenant_key_required": true,
+      "mutation_policy": "Tenant/project/principal/operation/path/key uniqueness; canonical payload digest conflicts; transactionally persist allocation/admission IDs before success; exact candidate CAS; retention exceeds retry interval. Agent tool-setup singleton key is tenant/project/agent/principal; setup revision CAS and exact current draft CAS are mandatory. Current principal/agent rights apply to GET, PUT and replay; installation lookup checks current project tools read authority.",
+      "database": "application_db"
+    },
+    {
+      "relation_family": "SMTP proposals/attempts/submission receipts",
+      "owned_fields_and_meaning": "Frozen MIME/artifact/envelope/policy digests and connection/credential generations; approval/quota/effect and outcome metadata.",
+      "tenant_key_required": true,
+      "mutation_policy": "Existing effect ledger ownership; append-only attempts; unknown unresolved until independently reconciled; no secrets or message bytes in application rows.",
+      "database": "application_db"
+    },
+    {
+      "relation_family": "qualified deployment/runtime/storage/model/evaluation profiles",
+      "owned_fields_and_meaning": "Exact immutable version/digest/config-schema/evidence references, status and revocation; storage allocation ownership/fencing and observed limits.",
+      "tenant_key_required": true,
+      "mutation_policy": "Profile configuration contains references only; evidence retained by release; revocation prevents future admissions.",
+      "database": "application_db"
+    },
+    {
+      "relation_family": "context assembly admissions/allocations",
+      "owned_fields_and_meaning": "Authenticated scope and owner, absolute deadline, tokenizer and finite cumulative token/work usage across all branches/retries.",
+      "tenant_key_required": true,
+      "mutation_policy": "API owns application_db admission/atomic aggregate reservations/settlement, unique task+epoch+context revision and assembly+slot keys. Runner obtains receipts, Knowledge/Memory verify and settle through mTLS internal routes; retries never renew deadline/cap. No direct database authority for those callers.",
+      "database": "application_db"
+    },
+    {
+      "relation_family": "standing_email_authorizations, email_notification_intents",
+      "owned_fields_and_meaning": "Application-domain subordinate WorkAuthorization grants, immutable EmailNotificationIntent/EmailProposal references and unique occurrence/event kind/committed RunEvent.sequence identity. Existing effect ledger owns reservations and SMTP attempt outcomes; no parallel authority.",
+      "tenant_key_required": true,
+      "mutation_policy": "C-13 owns parent consent, atomic revocation and immutable notification preparation/outbox only. Workers request projection through ensure_automation_notification. Effects alone rechecks protected intent/current authority and atomically creates its ServiceEffectIntent plus quota reservation; no API fabrication or double reservation. Unknown submission retains the same reservation.",
+      "database": "application_db"
+    }
+  ],
+  "domain_databases": {
+    "binding_contract": "DeploymentProfile.spec.domain_databases",
+    "required_databases": [
+      "application_db",
+      "knowledge_db",
+      "memory_db"
+    ],
+    "separate": [
+      "owner_role",
+      "runtime_role",
+      "migration_role",
+      "runtime_secret_ref",
+      "migration_secret_ref",
+      "migration_ledger",
+      "object_namespace"
+    ],
+    "physical_recovery": "Shared cluster WAL/PITR, compute, I/O, maintenance and availability; logical separation is not an independent physical recovery boundary."
+  },
+  "memory_defaults": {
+    "evidence_state": "Officially documented candidates; integration, latency and quality not measured",
+    "main_agent_model": "zai-org/GLM-5.3",
+    "ingestion_model": "zai-org/GLM-5.3-Flash",
+    "embedding_model": "Qwen/Qwen3-Embedding-8B",
+    "embedding_source_dimensions": 4096,
+    "embedding_dimensions": 1024,
+    "embedding_transform": "prefix_truncate_l2",
+    "retrieval_policy": "hybrid-domain-aware-v4",
+    "rrf_constant": 60,
+    "default_graph_depth": 1,
+    "max_graph_depth": 2,
+    "max_neighbors_per_node": 25,
+    "deadline_ms": 3000,
+    "default_context_tokens": 1500,
+    "max_context_tokens": 3000,
+    "query_rewrite_candidate": "zai-org/GLM-5.3-Flash",
+    "query_rewriting_enabled": false,
+    "reranking_enabled": false,
+    "activation_requires_qualification": true
+  }
+}

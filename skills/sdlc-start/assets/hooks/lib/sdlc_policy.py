@@ -4,12 +4,15 @@
 from __future__ import annotations
 
 import ast
+import hashlib
+import io
 import json
-from fnmatch import fnmatchcase
 import os
 import re
 import shlex
+import tokenize
 from datetime import datetime, timezone
+from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any
 
@@ -91,9 +94,110 @@ def _json_text(value: Any) -> str:
         return str(value)
 
 
-def contains_secret(text: str) -> bool:
+SECRET_DETECTOR_SHA256 = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+
+
+def _python_reference_spans(text: str) -> set[tuple[int, int, int]]:
+    """Prove exact identifier spans, without evaluating or resolving a name.
+
+    Only a complete native Add-file body provides source context here. Bare
+    text may be an Edit fragment, and Update hunks may be inside an unchanged
+    string. Neither can establish the surrounding syntax without caller-owned
+    reconstruction. No identifier exemption is available for those inputs.
+    """
+    if len(text) > 1024 * 1024:
+        return set()
+    try:
+        raw = text.encode("utf-8")
+    except UnicodeError:
+        return set()
+    if len(raw) > 1024 * 1024 or any(
+        marker in text for marker in ("\v", "\f", "\x1c", "\x1d", "\x1e", "\x85", "\u2028", "\u2029")
+    ):
+        return set()
+    lines = text.splitlines()
+    regions: list[list[tuple[int, int, str]]] = []
+    if not lines or lines[0] != "*** Begin Patch" or lines[-1] != "*** End Patch":
+        return set()
+    added: list[tuple[int, int, str]] = []
+    mode = ""
+    for row, line in enumerate(lines[1:-1], start=2):
+        if re.fullmatch(r"\*\*\* (?:Add|Update|Delete) File: .+", line):
+            regions.append(added)
+            added = []
+            mode = line.split()[1]
+        elif mode == "Add" and line.startswith("+"):
+            added.append((row, 1, line[1:]))
+        elif mode == "Update" and (
+            line[:1] in {" ", "+", "-"}
+            or line == "@@" or line.startswith("@@ ")
+            or line.startswith("*** Move to: ") or line == "*** End of File"
+        ):
+            continue
+        else:
+            return set()
+    regions.append(added)
+
+    spans: set[tuple[int, int, int]] = set()
+    for region in regions:
+        if not region:
+            continue
+        source = "\n".join(item[2] for item in region)
+        source_lines = source.splitlines()
+        try:
+            tree = ast.parse(source)
+        except (SyntaxError, ValueError, RecursionError):
+            continue
+
+        def record(value: ast.expr | None) -> None:
+            if not isinstance(value, ast.Name) or value.lineno != value.end_lineno:
+                return
+            index = value.lineno - 1
+            if not 0 <= index < len(region):
+                return
+            row, prefix, original = region[index]
+            line = source_lines[index]
+            raw = line.encode("utf-8")
+            if len(original.encode("utf-8")) > 4096:
+                return
+            # AST columns are UTF-8 bytes; findings and regex spans use Python
+            # string columns. Decode both exact prefixes before mapping back.
+            start = len(raw[: value.col_offset].decode("utf-8"))
+            end = len(raw[: value.end_col_offset].decode("utf-8"))
+            if line[start:end] != value.id or not value.id.isascii():
+                return
+            spans.add((row, prefix + start, prefix + end))
+
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and node.lineno == node.end_lineno:
+                for keyword in node.keywords:
+                    if keyword.arg in {"password", "secret", "token"}:
+                        record(keyword.value)
+            elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                header = source_lines[node.lineno - 1].lstrip(" \t")
+                if len(header.encode("utf-8")) > 4096:
+                    continue
+                try:
+                    header_tree = ast.parse(header + "\n    pass")
+                except (SyntaxError, ValueError, RecursionError):
+                    continue
+                if len(header_tree.body) != 1 or not isinstance(
+                    header_tree.body[0], (ast.FunctionDef, ast.AsyncFunctionDef)
+                ):
+                    continue
+                positional = node.args.posonlyargs + node.args.args
+                defaults = list(zip(positional[-len(node.args.defaults):], node.args.defaults))
+                defaults.extend(zip(node.args.kwonlyargs, node.args.kw_defaults))
+                for parameter, value in defaults:
+                    if parameter.arg in {"password", "secret", "token"}:
+                        record(value)
+    return spans
+
+
+def secret_finding(text: str, *, native_patch: bool = False) -> dict[str, Any] | None:
+    """One screening decision with value-free diagnostic coordinates."""
     if not text:
-        return False
+        return None
     placeholder_markers = (
         "example",
         "dummy",
@@ -117,15 +221,46 @@ def contains_secret(text: str) -> bool:
         r"\bKUBECONFIG\b.*(certificate-authority-data|client-key-data|token:)",
     ]
     generic_assignment = re.compile(
-        r"(?i)\b(password|secret|token)\b\s*[:=]\s*"
+        r"(?i)\b(password|secret|token)\b\s*(?P<separator>[:=])\s*"
         r"(?P<quote>[\"']?)(?P<value>[A-Za-z0-9_./+=:-]{12,})"
     )
-    for line in text.splitlines() or [text]:
-        if any(re.search(pattern, line) for pattern in secret_patterns):
-            return True
+    field_list_continuation = re.compile(
+        r"[ \t]+plus[ \t]+(?:future[ \t]+)?"
+        r"[a-z][a-z0-9]{0,63}_[a-z0-9_]{1,63}(?=[,.;](?:[ \t]|$))"
+    )
+    rules = (
+        "private-key", "aws-access-key", "aws-secret-key", "github-token",
+        "openai-key", "nebius-assignment", "yc-token", "kubeconfig-credential",
+    )
+
+    def finding(rule: str, line: int, column: int) -> dict[str, Any]:
+        return {"detector": "sdlc-secret-v1", "source_sha256": SECRET_DETECTOR_SHA256, "rule": rule,
+                "line": line, "column": column}
+
+    reference_spans: set[tuple[int, int, int]] | None = None
+    for number, line in enumerate(text.splitlines() or [text], start=1):
+        for rule, pattern in zip(rules, secret_patterns, strict=True):
+            matched = re.search(pattern, line)
+            if matched is not None:
+                return finding(rule, number, matched.start() + 1)
         for match in generic_assignment.finditer(line):
             if match.group("value").lower() in placeholder_markers:
                 continue
+            # Keep this narrow RFC field-list recognition aligned with
+            # Worktree screening; hook-specific provider checks remain above.
+            if (
+                match.group(1).lower() == "secret"
+                and match.group("separator") == ":"
+                and not match.group("quote")
+                and match.group("value") == "client_secret"
+                and field_list_continuation.match(line[match.end() : match.end() + 256])
+            ):
+                continue
+            if native_patch and match.group("separator") == "=" and not match.group("quote"):
+                if reference_spans is None:
+                    reference_spans = _python_reference_spans(text)
+                if (number, match.start("value"), match.end("value")) in reference_spans:
+                    continue
             # Recognize only a complete bounded expression, never evaluate it.
             # One trailing JavaScript terminator is allowed; additional code,
             # quoted literals and ambiguous expressions remain fail-closed.
@@ -140,8 +275,8 @@ def contains_secret(text: str) -> bool:
                         expression = expression.value
                     if isinstance(expression, (ast.Call, ast.Subscript)):
                         continue
-            return True
-    return False
+            return finding("generic-assignment", number, match.start() + 1)
+    return None
 
 
 def _literal_path_is_filesystem_root(value: str) -> bool:
@@ -244,14 +379,130 @@ def extract_apply_patch_targets(command: str, cwd: Path) -> list[Path]:
     return targets
 
 
+def _python_heredoc_path_projection(command: str) -> tuple[str, dict[str, str]]:
+    """Keep multiline literals atomic and mask only proven Python comments."""
+    lines = io.StringIO(command).readlines()
+    if not lines:
+        return command, {}
+    interpreter = r"(?:/(?:[A-Za-z0-9_@.+-]+/)*)?python(?:[0-9]+(?:\.[0-9]+)*)?"
+    prefix = r"[ \t]*" + interpreter + r"(?:[ \t]+-[BISu])*[ \t]+-[ \t]*<<"
+    if re.match(prefix, lines[0]) is None:
+        return command, {}
+    header = re.fullmatch(
+        prefix + r"[ \t]*(['\"])([A-Za-z_][A-Za-z0-9_]{0,63})\1[ \t]*\r?\n",
+        lines[0],
+    )
+    if header is None:
+        raise ValueError("Unsupported Python heredoc header")
+    delimiter = header.group(2)
+    end = next(
+        (index for index, line in enumerate(lines[1:], 1)
+         if line.removesuffix("\n").removesuffix("\r") == delimiter),
+        None,
+    )
+    if end is None:
+        raise ValueError("Unclosed Python heredoc")
+    body_lines = lines[1:end]
+    body = "".join(body_lines)
+    raw = body.encode("utf-8")
+    if len(raw) > 1024 * 1024:
+        raise ValueError("Python heredoc exceeds path-screening bound")
+    try:
+        encoding, _ = tokenize.detect_encoding(io.BytesIO(raw).readline)
+        if encoding != "utf-8":
+            raise ValueError("Unsupported Python heredoc source encoding")
+        # tokenize documents valid Python as its input contract. Consume the
+        # entire token stream before applying any projection.
+        tree = ast.parse(body, mode="exec")
+        tokens = list(tokenize.generate_tokens(io.StringIO(body).readline))
+    except (SyntaxError, tokenize.TokenError, ValueError, RecursionError) as error:
+        raise ValueError("Invalid Python heredoc for path screening") from error
+    nodes = list(ast.walk(tree))
+    if any(isinstance(node, ast.JoinedStr) and node.lineno != node.end_lineno for node in nodes):
+        raise ValueError("Unsupported dynamic multiline Python literal")
+    constants_by_span: dict[tuple[int, int, int, int], list[ast.Constant]] = {}
+    for node in nodes:
+        if isinstance(node, ast.Constant):
+            span = (node.lineno, node.col_offset, node.end_lineno, node.end_col_offset)
+            constants_by_span.setdefault(span, []).append(node)
+    existing_markers = set(re.findall(r"__sdlc_python_literal_[0-9]+__", command))
+    projected = list(body_lines)
+    offsets = [0]
+    for line in body_lines:
+        offsets.append(offsets[-1] + len(line))
+    literals: dict[str, str] = {}
+    replacements: list[tuple[int, int, str]] = []
+    for token in tokens:
+        if token.type == tokenize.STRING and token.start[0] != token.end[0]:
+            row, column = token.start
+            end_row, end_column = token.end
+            if not (1 <= row <= end_row <= len(body_lines)
+                    and 0 <= column <= len(body_lines[row - 1])
+                    and 0 <= end_column <= len(body_lines[end_row - 1])):
+                raise ValueError("Inconsistent Python literal span")
+            span = (row, len(body_lines[row - 1][:column].encode("utf-8")),
+                    end_row, len(body_lines[end_row - 1][:end_column].encode("utf-8")))
+            constants = constants_by_span.get(span, [])
+            if len(constants) != 1 or type(constants[0].value) is not str:
+                raise ValueError("Unsupported combined or non-text Python literal")
+            value = ast.literal_eval(token.string)
+            start, stop = offsets[row - 1] + column, offsets[end_row - 1] + end_column
+            if value != constants[0].value or body[start:stop] != token.string:
+                raise ValueError("Inconsistent Python literal value")
+            marker = f"__sdlc_python_literal_{len(literals)}__"
+            if marker in existing_markers:
+                raise ValueError("Python literal marker collides with command")
+            literals[marker] = value
+            replacements.append((start, stop, " " + marker + " "))
+            continue
+        if token.type != tokenize.COMMENT:
+            continue
+        row, start = token.start
+        end_row, stop = token.end
+        if (row != end_row or not 1 <= row <= len(body_lines)
+                or not 0 <= start <= stop <= len(body_lines[row - 1])
+                or body_lines[row - 1][start:stop] != token.string
+                or "\n" in token.string or "\r" in token.string):
+            raise ValueError("Inconsistent Python comment span")
+        line = projected[row - 1]
+        projected[row - 1] = line[:start] + " " * (stop - start) + line[stop:]
+    projected_body = "".join(projected)
+    parts = [lines[0]]
+    cursor = 0
+    for start, stop, marker in replacements:
+        if start < cursor:
+            raise ValueError("Overlapping Python literal spans")
+        parts.extend((projected_body[cursor:start], marker))
+        cursor = stop
+    parts.extend((projected_body[cursor:], "".join(lines[end:])))
+    return "".join(parts), literals
+
+
 def extract_obvious_command_paths(command: str, cwd: Path) -> list[Path]:
+    command, literals = _python_heredoc_path_projection(command)
     paths: list[Path] = []
+    fallback = False
     try:
         tokens = shlex.split(command)
     except ValueError:
         tokens = command.split()
+        fallback = True
+    marker_counts = dict.fromkeys(literals, 0)
+    for token in tokens:
+        if token in marker_counts:
+            marker_counts[token] += 1
+    if any(count != 1 for count in marker_counts.values()):
+        raise ValueError("Python literal lost its atomic token boundary")
     skip_next = False
     for token in tokens:
+        if token in literals:
+            # Literal data is neither a shell option nor a fallback quote
+            # fragment. A preceding shell-option heuristic cannot consume it.
+            value = literals[token]
+            skip_next = False
+            if value.startswith(("~", "/", "./", "../")) or "/" in value:
+                paths.append(resolve_path(value, cwd))
+            continue
         if skip_next:
             skip_next = False
             continue
@@ -259,6 +510,10 @@ def extract_obvious_command_paths(command: str, cwd: Path) -> list[Path]:
             skip_next = True
             continue
         if token.startswith("-"):
+            continue
+        # Fallback words can be fragments of quoted heredoc prose, not home
+        # operands. Keep every slash-bearing candidate and plain ~/~user.
+        if fallback and token.startswith("~") and "/" not in token and any(quote in token for quote in "'\""):
             continue
         if token.startswith(("~", "/", "./", "../")) or "/" in token:
             paths.append(resolve_path(token, cwd))
@@ -808,7 +1063,7 @@ def git_policy_reason(
                     private[:5]
                 )
             diff = staged_diff(project_root)
-            if contains_secret(diff):
+            if secret_finding(diff):
                 return "Blocked: staged diff appears to contain a secret."
         return None
     if is_git_command(words, "push"):
@@ -905,7 +1160,7 @@ def mcp_policy_reason(
         or "review" in lower and "APPROVE" in payload
     ):
         return "Blocked: active SDLC delivery effects require the protected delivery adapter."
-    if contains_secret(payload):
+    if secret_finding(payload):
         return "Blocked: MCP arguments appear to contain a secret."
     if is_github_pr_merge_tool(lower) and active:
         return (
@@ -981,7 +1236,8 @@ def steering_readiness_reason(active: ActiveRun, current: dict) -> str | None:
     import sys
     from agent_runtime import installed_skills_dir
     execution = current.get("current_execution")
-    if re.fullmatch(r"(?:FEAT|SLICE)-[0-9]{3,}", str(execution)) is None:
+    if (re.fullmatch(r"(?:FEAT|SLICE)-[0-9]{3,}", str(execution)) is None
+            or execution != active.execution_identity):
         return "SDLC readiness is pending: select the current execution before planning."
     source = Path(__file__).resolve().parents[4]
     catalog = source if (source / "worktree/scripts/workflow_readiness.py").is_file() else installed_skills_dir()

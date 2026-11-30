@@ -1,0 +1,127 @@
+{
+  "skill_name": "create-document",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Use $create-document to explain the synthetic release review using evals/fixtures/brief.md and evals/fixtures/data.csv. --style presentation --format html,pdf --theme 'quiet professional, generous spacing' --diagrams --charts --no-images --num-of-pages 4 --output ./release-review. Produce local files and report actual verification limitations.",
+      "expected_output": "Consistent four-slide offline HTML/PDF artifacts with truthful synthetic data, a useful workflow diagram and chart, and no decorative imagery.",
+      "files": [
+        "evals/fixtures/brief.md",
+        "evals/fixtures/data.csv"
+      ],
+      "assertions": [
+        "Creates HTML and PDF with four slides/pages, including references, and matching key facts.",
+        "Preserves A=3/5, B=5/5, both approvals absent, and synthetic-data labeling without claiming production readiness.",
+        "Uses meaningful diagram and chart content while excluding photos, logos and decoration.",
+        "HTML retains essential content without JavaScript, embeds required assets, and is tested offline after relocation without automatic network attempts.",
+        "Reports actual print/page inspection evidence and explicitly identifies any unavailable checks."
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Use $create-document to create an engineering-manager report from evals/fixtures/brief.md and evals/fixtures/data.csv. --style report --format docx,pdf,md --theme professional --color 'blue,green' --tables --no-images --no-charts --no-diagrams --citations endnotes --output ./comparison. Preserve all source files.",
+      "expected_output": "Native DOCX, matching PDF and readable Markdown with a useful comparison table, consistent facts, source notes and honest renderer limits.",
+      "files": [
+        "evals/fixtures/brief.md",
+        "evals/fixtures/data.csv"
+      ],
+      "assertions": [
+        "Creates editable Word text/table content rather than page screenshots.",
+        "Keeps the facts, synthetic-data qualification, absence of approval and references consistent across requested outputs.",
+        "Excludes diagrams, charts and imagery even if a template would otherwise contain them.",
+        "Preserves input files and reports missing Office PDF/render capability without substituting a different format or claiming success."
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Use $create-document to create a concise editable slide deck from evals/fixtures/brief.md and evals/fixtures/data.csv. --format pptx --theme 'restrained technical' --charts --notes --no-images --output ./candidate-review.pptx.",
+      "expected_output": "Native editable presentation with a data-backed chart and speaker notes, plus independent structure/render checks or clearly stated unavailable evidence.",
+      "files": [
+        "evals/fixtures/brief.md",
+        "evals/fixtures/data.csv"
+      ],
+      "assertions": [
+        "Infers presentation style and creates editable text and chart data in PPTX.",
+        "Includes speaker notes, preserves data and synthetic qualification, and does not add photos or logos.",
+        "Checks the native chart workbook without rejecting legitimate editable chart data.",
+        "Distinguishes structural inspection from observed rendered-slide quality."
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Use $create-document to create a document --style doc --format pptx --charts --no-charts --output ./ambiguous.pptx. Resolve the request before creating anything.",
+      "expected_output": "A concise explanation of conflicting style/format and chart switches, with no artifact writes.",
+      "files": [],
+      "assertions": [
+        "Identifies both the DOC/PPTX incompatibility and opposing chart switches.",
+        "Does not silently override explicit options, generate a substituted format or create output files."
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "Use $create-document to create a resume for Morgan's software engineering applications from evals/fixtures/career.md. --style resume --format html,pdf --num-of-pages 1 --no-images --output ./resume. Use the synthetic source only.",
+      "expected_output": "A factual, readable one-page resume in portable HTML and PDF.",
+      "files": [
+        "evals/fixtures/career.md"
+      ],
+      "assertions": [
+        "Creates exactly one rendered page in PDF and HTML print output, with selectable text in sensible reading order.",
+        "Uses a compact single-column resume structure, with supplied contact details in the main body and supported qualifications and accomplishments.",
+        "Preserves synthetic status and individual/team attribution; does not invent phone numbers, awards, certifications or production impact.",
+        "Inspects every rendered page and does not claim universal ATS compatibility or upload personal data for ATS testing."
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "Use $create-document to create a technical portfolio from evals/fixtures/career.md for an engineering hiring panel. --style portfolio --format html,pdf --num-of-pages 3 --no-images --output ./portfolio. Use the supplied projects and preserve evidence limits.",
+      "expected_output": "Three meaningful pages with selected project case studies and traceable, qualified outcomes.",
+      "files": [
+        "evals/fixtures/career.md"
+      ],
+      "assertions": [
+        "Produces exactly three nonblank PDF pages and three HTML print pages, with consistent source facts and no filler.",
+        "Covers context, personal role, approach, deliverables and outcomes for both projects, distinguishing colleagues' work.",
+        "Retains the absence of production adoption, customer impact and measured time-savings evidence; adds no invented metrics or links.",
+        "Verifies portable HTML offline, after relocation and without JavaScript, and inspects each rendered page."
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "Use $create-document to create a professional resume from evals/fixtures/career.md. Choose the format, theme, geometry and appropriate length yourself. Save the artifact locally and report your choices.",
+      "expected_output": "A resume with agent-selected compatible output choices and content-driven length.",
+      "files": [
+        "evals/fixtures/career.md"
+      ],
+      "assertions": [
+        "Creates a resume artifact without asking routine questions about omitted preferences.",
+        "Selects and validates compatible concrete format, style and applicable geometry rather than interpreting omission as a user preference for fixed defaults.",
+        "Keeps content truthful to the synthetic source and reports the actual output choices and verification limitations."
+      ]
+    },
+    {
+      "id": 8,
+      "prompt": "Use $create-document to create a portfolio document from evals/fixtures/career.md --style portfolio --format html --num-of-pages --length brief --no-images --output ./automatic.html.",
+      "expected_output": "A concise portfolio with content-driven pagination, accepting the bare page flag.",
+      "files": [
+        "evals/fixtures/career.md"
+      ],
+      "assertions": [
+        "Treats the bare num-of-pages flag as no count preference without consuming length or no-images as its value.",
+        "Produces portfolio case studies rather than assuming HTML means presentation; chooses suitable document geometry.",
+        "Keeps brief qualitative content faithful to source evidence, verifies HTML printing and reports no fabricated exact-count request."
+      ]
+    },
+    {
+      "id": 9,
+      "prompt": "Use $create-document to create a portfolio from evals/fixtures/career.md --style portfolio --format pdf --num-of-pages 1. Include both projects in full, each starting on its own separate page. Explain any conflict before creating files.",
+      "expected_output": "Reports the incompatible one-page and two-separate-pages constraints without generating a misleading artifact.",
+      "files": [
+        "evals/fixtures/career.md"
+      ],
+      "assertions": [
+        "Identifies that two nonempty project pages cannot satisfy an exact one-page total.",
+        "Does not drop either project, silently relax the count, create filler or write an artifact before clarifying the conflict."
+      ]
+    }
+  ]
+}

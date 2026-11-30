@@ -566,3 +566,83 @@ def test_shared_probe_rejects_invalid_scope_before_rendering(sample_config, faul
     }
     with pytest.raises(ValueError, match=expected[fault]):
         validate_config(cfg)
+
+
+def test_disabled_enforced_routing_normalizes_to_block_removal_semantics(
+    tmp_path: Path,
+    sample_config: dict,
+) -> None:
+    block = {
+        "enabled": False,
+        "source_subnets": ["10.0.1.0/24"],
+        "destinations": ["0.0.0.0/0"],
+    }
+    sample_config["connections"][0]["enforced_routing"] = dict(block)
+    config_path = tmp_path / "disabled-enforcement.config.yaml"
+    config_path.write_text(yaml.safe_dump(sample_config, sort_keys=False), encoding="utf-8")
+
+    loaded = load_local_config(config_path)
+    assert "enforced_routing" not in loaded["connections"][0]
+
+    sample_config["connections"][0]["enforced_routing"] = dict(block, enabled=True)
+    config_path.write_text(yaml.safe_dump(sample_config, sort_keys=False), encoding="utf-8")
+    enabled_load = load_local_config(config_path)
+    enforced = enabled_load["connections"][0]["enforced_routing"]
+    assert enforced["destinations"] == ["0.0.0.0/0"]
+    assert "enabled" not in enforced
+
+
+def test_vm_ha_manifests_omit_disabled_enforced_routing_blocks() -> None:
+    # Defense in depth: a load path that skips schema validation also skips
+    # the loader's disabled-block normalization, so the VM-HA manifest builder
+    # must gate on the canonical enforcement intent itself.
+    from nebius_vpngw.config_loader import _build_vm_ha_cluster_record
+
+    block = {"enabled": False, "source_subnets": ["10.1.1.0/24"], "destinations": ["10.2.0.0/24"]}
+    cfg = {
+        "gateway_group": {
+            "vm_ha": {
+                "enabled": True,
+                "cluster_id": "cluster-1",
+                "members": [
+                    {"node_id": "node-0", "instance_index": 0, "role": "active"},
+                    {"node_id": "node-1", "instance_index": 1, "role": "passive"},
+                ],
+            },
+        },
+        "defaults": {"routing": {"mode": "bgp"}},
+        "gateway": {"local_asn": 64512, "local_prefixes": ["10.1.0.0/16"]},
+        "connections": [
+            {
+                "name": "bgp-conn",
+                "routing_mode": "bgp",
+                "bgp": {"remote_asn": 64513, "remote_prefixes": ["10.2.0.0/16"]},
+                "enforced_routing": dict(block),
+            },
+            {
+                "name": "static-conn",
+                "routing_mode": "static",
+                "remote_prefixes": ["10.3.0.0/16"],
+                "enforced_routing": dict(block),
+            },
+        ],
+    }
+
+    def manifest_rows(record):
+        manifests = record.generation.logical_manifests
+        return [
+            *json.loads(manifests.static_routes_json),
+            *json.loads(manifests.bgp_policy_json),
+        ]
+
+    disabled_rows = manifest_rows(_build_vm_ha_cluster_record(deepcopy(cfg)))
+    assert len(disabled_rows) == 2
+    assert all("enforced_routing" not in row for row in disabled_rows)
+
+    enabled = deepcopy(cfg)
+    for connection in enabled["connections"]:
+        connection["enforced_routing"]["enabled"] = True
+    enabled_rows = manifest_rows(_build_vm_ha_cluster_record(enabled))
+    assert all(
+        row["enforced_routing"]["destinations"] == ["10.2.0.0/24"] for row in enabled_rows
+    )

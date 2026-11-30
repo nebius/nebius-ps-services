@@ -123,6 +123,7 @@ _load_skill_support('runtime', __file__, 'worktree/scripts/workflow_statistics.p
 from workflow_state import WorkflowError, digest, directory, lock, read, write, _regular  # noqa: E402 — verified bootstrap precedes runtime imports
 from workflow_statistics_inventory import validate as validate_inventory  # noqa: E402 — verified bootstrap precedes runtime imports
 from workflow_statistics_report import chat, markdown, project  # noqa: E402 — verified bootstrap precedes runtime imports
+from agent_runtime import REPAIR_ATTEMPTS_PER_ISSUE, REPAIR_POLICY_ID  # noqa: E402 — verified bootstrap precedes runtime imports
 
 SCHEMA = "workflow/statistics-observation-v1"
 TERMINAL = {"done", "cancelled", "failed", "blocked", "interrupted"}
@@ -193,14 +194,25 @@ def _files(run_dir):
     names = ["run.json", "objective.json", "current-state.json", "checkpoints/latest.json",
              "execution-policy.json", "host-capacity.json", "workflow-timing.json", "statistics/inventory.json",
              "aggregation/delivery.json", "aggregation/candidate.json"]
+    names.append("phase/index.json")
     paths = {run_dir / name for name in names if (run_dir / name).exists()}
     for pattern in ("objectives/*.json", "program/*.json", "plans/*.md", "plans/*.md.lock",
                     "objective-impact/execution/*.json",
                     "execution/*/coordinator.json", "execution/*/waves/*.json", "execution/*/tasks/*/*.json",
                     "execution/*/assignments/*/*.json", "execution/*/worker-results/*/*.json",
+                    "execution/*/current-assignments/*/*.json", "execution/*/helper-revisions/*/*.json",
+                    "execution/*/baseline-revisions/*/*.json",
                     "execution/*/terminations/*.json", "repairs/*/repair-control.json", "repairs/*/dispatches/*.json",
+                    "unresolved-queue/recovery/*/events/*.json",
+                    "delivery/*/completion.json", "delivery/*/local-produced.json", "delivery/*/submission.json",
                     "aggregation/operations/*.json", "aggregation/gates/*.json", "aggregation/corrections/*.json"):
         paths.update(run_dir.glob(pattern))
+    from workflow_phase import inventory, root
+    for execution, state in inventory(run_dir).items():
+        selected = root(run_dir, execution)
+        paths.update(selected / name for name in ("registration.json", "registered.json", "current-state.json",
+                     "fingerprints.json", "checkpoints/latest.json"))
+        paths.add(selected / "checkpoints" / (state["checkpoint_id"] + ".json"))
     pointer = run_dir / "checkpoints/latest.json"
     if pointer.exists():
         selected = read(pointer).get("path", "")
@@ -221,7 +233,10 @@ def _task(execution, definition, *, wave=None, record=None, plan_digest=None):
             "plan_sha256": plan_digest, "status": record.get("status", "planned"),
             "owner_status": record.get("status", "planned"), "worker_result": None,
             "attempt": record.get("attempt", 0), "dispatched_at": record.get("dispatched_at"),
-            "worker_started_at": record.get("worker_started_at"), "accepted": False, "integrated": False}
+            "worker_started_at": record.get("worker_started_at"), "accepted": False, "integrated": False,
+            "worker_session_hash": record.get("worker_session_hash"),
+            "last_heartbeat_at": record.get("last_heartbeat_at"),
+            "heartbeat_phase": record.get("heartbeat_phase")}
 
 
 def snapshot(run_dir):
@@ -269,11 +284,15 @@ def snapshot(run_dir):
         for definition in definitions:
             row = _task(identity, _task_json(definition), plan_digest=plan_digest)
             tasks[row["id"]] = row
+    run_active = sum(len(value.get("active_task_ids", [])) for name, value in values.items()
+                     if re.fullmatch(r"execution/[^/]+/waves/[^/]+\.json", name))
     for name, value in values.items():
         match = re.fullmatch(r"execution/([^/]+)/coordinator.json", name)
         if not match:
             continue
         identity = match[1]
+        phase = values.get(f"phase/{identity}/current-state.json", {})
+        candidate_blocked = dispatch_blocked or phase.get("status") in {"blocked", "paused", "complete"}
         waves = [values[f"execution/{identity}/waves/{w}.json"] for w in value["wave_ids"]]
         active = sum(len(w["active_task_ids"]) for w in waves)
         from workflow_capacity import effective
@@ -283,7 +302,7 @@ def snapshot(run_dir):
             reasons.append("cleanup_pending")
         if capacity < value["capacity"]:
             reasons.append("shared_or_native_capacity")
-        if dispatch_blocked:
+        if candidate_blocked:
             reasons.append("workflow_dispatch_fenced" if run.get("fence") else "workflow_" + status)
         elif active < capacity:
             if value.get("active_wave") is None:
@@ -292,12 +311,18 @@ def snapshot(run_dir):
                 reasons.append("ready_tasks_waiting_for_dispatch")
             else:
                 reasons.append("wave_completion_pending")
-        executions.append({"id": identity, "status": value["status"], "active_wave": value.get("active_wave"),
+        from workflow_unresolved_recovery import current as current_recovery
+        recovery = current_recovery(run_dir, identity)
+        executions.append({"id": identity, "status": value["status"],
+                           "recovery_state": recovery["state"] if recovery else None,
+                           "recovery_sha256": recovery["sha256"] if recovery else None,
+                           "active_wave": value.get("active_wave"),
                            "plan_sha256": value.get("plan_digest"),
                            "basis_sha256": values.get(f"objective-impact/execution/{identity}.json", {}).get("sha256"),
                            "effective_capacity": capacity, "active_slots": active,
-                           "available_slots": 0 if dispatch_blocked else max(0, capacity - active),
-                           "dispatch_blocked": dispatch_blocked, "idle_reasons": reasons,
+                           "available_slots": 0 if candidate_blocked else max(0, capacity - run_active),
+                           "dispatch_blocked": candidate_blocked, "idle_reasons": reasons,
+                           "phase": phase.get("current_phase"), "phase_status": phase.get("status"),
                            "promoted": bool(value.get("promoted_head")),
                            "cleanup": "complete" if value["status"] == "done" and not value.get("cleanup_retained") else "pending",
                            "waves": [{k: w.get(k) for k in ("wave_id", "status", "task_ids", "active_task_ids", "admitted_task_ids", "integrated_task_ids")} for w in waves]})
@@ -307,16 +332,20 @@ def snapshot(run_dir):
                 row = _task(identity, record["task"], wave=wave["wave_id"], record=record, plan_digest=value.get("plan_digest"))
                 row["accepted"] = task_id in wave.get("admitted_task_ids", [])
                 row["integrated"] = task_id in wave.get("integrated_task_ids", [])
-                assignment = values.get(f"execution/{identity}/assignments/{wave['wave_id']}/{task_id}.json")
+                from workflow_execution import assignment_path
+                selected_assignment = assignment_path(run_dir, identity, wave['wave_id'], task_id)
+                assignment = values.get(str(selected_assignment.relative_to(run_dir)))
                 if assignment and record["attempt"]:
                     from workflow_worker_results import receipt_path, read_receipt
-                    receipt = receipt_path(assignment, record["attempt"])
+                    from workflow_support_revision import prior_assignment
+                    receipt_assignment = prior_assignment(run_dir, assignment, record)
+                    receipt = receipt_path(receipt_assignment, record["attempt"])
                     if str(receipt.relative_to(run_dir)) in values:
-                        _, submitted = read_receipt(assignment, record)
+                        _, submitted = read_receipt(receipt_assignment, record)
                         result_status = submitted["worker_result"]["status"]
                         row["worker_result"] = {"status": result_status,
                                                 "receipt_sha256": submitted["receipt_sha256"]}
-                        if row["status"] in {"running", "assigned"}:
+                        if row["status"] in {"running", "assigned", "helper_revision_pending", "baseline_revision_pending"}:
                             row["status"] = result_status if result_status in {"blocked", "replan_required"} else "submitted"
                 if assignment and row["status"] in {"running", "assigned"}:
                     terminated = any(v.get("schema") == "workflow/worker-termination-v1"
@@ -344,12 +373,15 @@ def snapshot(run_dir):
                 or control.get("execution_id") != identity
                 or type(control.get("feature_dispatches")) is not int
                 or control["feature_dispatches"] != len(dispatches)
-                or type(control.get("feature_dispatch_limit")) is not int
-                or control["feature_dispatch_limit"] < len(dispatches)):
+                or control.get("repair_policy") != REPAIR_POLICY_ID
+                or "feature_dispatch_limit" not in control
+                or control["feature_dispatch_limit"] is not None):
             raise WorkflowError("STATISTICS_UNAVAILABLE", "repair dispatch publication is incomplete")
         repair_controls.append({"execution": identity, "status": _label(control["status"]),
                                 "feature_dispatches": len(dispatches),
-                                "feature_dispatch_limit": control["feature_dispatch_limit"]})
+                                "feature_dispatch_limit": None,
+                                "repair_policy": REPAIR_POLICY_ID,
+                                "attempts_per_issue": REPAIR_ATTEMPTS_PER_ISSUE})
         for path, dispatch in dispatches:
             bound = {key: dispatch[key] for key in ("blocker_key", "ordinal", "classification_id",
                      "remedy_scale", "hypothesis", "evidence_reference")}
@@ -386,6 +418,9 @@ def snapshot(run_dir):
               "gaps": [] if program else ["Complete application decomposition is not recorded; known task totals are partial."],
               "stage_counters": values.get("workflow-timing.json")}
     from workflow_statistics_delivery import delivery, implement_phase
+    if run["owner"] == "agentic-sdlc":
+        from workflow_progress import collect
+        result["progress_inputs"] = collect(values, program)
     result["delivery"] = delivery(run, values, executions)
     result["scope_basis"] = "application" if run["owner"] == "agentic-sdlc" else "accepted_objective"
     if run["owner"] == "implement":
@@ -537,6 +572,23 @@ def record(run_dir, event, *, started=None, initial=False):
         first_report = bool(initial_event and initial_event["sha256"] == observation["sha256"])
         notification = {"id": observation["sha256"], "summary": chat(initial_report if first_report else report),
                         "report": "statistics/initial.md" if first_report else "statistics/current.md"}
+        progress = report.get("progress")
+        if progress:
+            from workflow_progress import view
+            previous = view(events[-2]["state"], events[-2]["clock"]["utc"]) if len(events) > 1 else None
+            notification["presentation_changed"] = previous is None or previous["id"] != progress["id"]
+            if notification["presentation_changed"]:
+                # Full frontier facts stay in the report, not every chat event.
+                notification["progress"] = {key: value for key, value in progress.items() if key != "frontier"}
+                prior_inputs = events[-2]["state"].get("progress_inputs") if len(events) > 1 else None
+                if prior_inputs is not None:
+                    prior_delivered = {row["id"] for row in prior_inputs["delivered"]}
+                    newly_delivered = sorted(row["id"] for row in state["progress_inputs"]["delivered"]
+                                             if row["id"] not in prior_delivered)
+                    notification["progress"]["new_deliveries"] = newly_delivered
+                    if newly_delivered:
+                        notification["progress"]["milestone"] = "Delivery recorded: " + ", ".join(newly_delivered[:6]) + (
+                            f" and {len(newly_delivered) - 6} more." if len(newly_delivered) > 6 else ".")
         notification_path = root / "notifications" / (observation["sha256"] + ".json")
         if notification_path.exists():
             return {"status": "UNCHANGED"}

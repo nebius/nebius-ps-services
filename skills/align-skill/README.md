@@ -41,6 +41,8 @@ validation, or validation evidence aligned.
 - Runs static skill validation and isolated npx checks before reporting readiness.
 - Separates static definition checks, fresh-runtime trigger observations, and
   output-quality comparisons so unavailable evidence is never implied.
+- Recognizes successful Claude Bash skill reads using the same command and
+  captured-body checks as Codex; failed or unpaired tool results do not count.
 
 ## Architecture
 
@@ -247,3 +249,13 @@ It does not execute skill scripts or register hooks. Full workflow prerequisites
 still use sibling skills and the existing plugin/local installer setup.
 Functionality conflicts remain explicit findings requiring a concrete decision,
 not a weaker fallback. See [the complete matrix](references/agent-portability.md).
+
+## Repair Workflow Alignment
+
+Review repair classification, original acceptance, provenance, checkpoint and
+budget preservation, activation, and concurrent rollback behavior with the
+[alignment rubric](references/alignment-rubric.md). Runtime repair remains owned
+by global-context-management. Use its [executable suite](../global-context-management/evals/repair/README.md)
+for repair-and-resume claims; explanatory evals and matching installed files do
+not establish activation or successful continuation. Record each evidence stage
+and unavailable prerequisite separately in the report template.

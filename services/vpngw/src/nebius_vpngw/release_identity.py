@@ -37,3 +37,73 @@ def observe() -> dict:
         except OSError:
             return {"state": "unknown", "version": None}
     return installed
+
+
+_PRODUCT_SERVICE_UNITS = (
+    "nebius-vpngw-vm-ha.service",
+    "nebius-vpngw-agent.service",
+    "nebius-vpngw-health-monitor.service",
+    "strongswan.service",
+    "frr.service",
+)
+
+
+def observe_status() -> dict:
+    """Status-only extension of observe(): running-service release evidence.
+
+    Adds the installed metadata timestamp and each active product service's
+    main-process start time so status can flag services that predate the
+    installed release (restart pending). Release admission keeps observe().
+    """
+
+    value = dict(observe())
+    installed_at = None
+    try:
+        for distribution in importlib.metadata.distributions():
+            name = distribution.metadata["Name"] or ""
+            if re.sub(r"[-_.]+", "-", name).lower() == "nebius-vpngw":
+                path = getattr(distribution, "_path", None)
+                if path is not None:
+                    stamps = [child.stat().st_mtime for child in Path(path).iterdir()]
+                    if stamps:
+                        installed_at = max(stamps)
+    except (ValueError, TypeError, KeyError, AttributeError, OSError, ImportError):
+        installed_at = None
+    services: dict[str, float | None] = {}
+    import subprocess
+
+    for unit in _PRODUCT_SERVICE_UNITS:
+        try:
+            # Key=value output: systemctl does not preserve requested property
+            # order, so --value is unsafe for multiple properties. The unix
+            # timestamp format renders "@<seconds>"; a host too old for it
+            # (systemd < 247) fails the whole command and is skipped, which
+            # keeps the pre-existing degraded behavior there.
+            result = subprocess.run(
+                [
+                    "systemctl",
+                    "show",
+                    unit,
+                    "--property=ActiveState,ExecMainStartTimestamp",
+                    "--timestamp=unix",
+                ],
+                capture_output=True,
+                text=True,
+                timeout=5,
+                check=False,
+            )
+            if result.returncode != 0:
+                continue
+            values = dict(
+                line.split("=", 1) for line in result.stdout.splitlines() if "=" in line
+            )
+            if values.get("ActiveState") != "active":
+                continue
+            raw = values.get("ExecMainStartTimestamp", "").strip()
+            started = raw.removeprefix("@") if raw.startswith("@") else ""
+            services[unit] = float(started) if started.isdigit() and int(started) > 0 else None
+        except (OSError, ValueError, subprocess.SubprocessError):
+            continue
+    value["installed_at"] = installed_at
+    value["services"] = services
+    return value

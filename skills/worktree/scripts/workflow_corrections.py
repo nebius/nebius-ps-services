@@ -127,7 +127,13 @@ def _authoring_phase(run_dir: Path, state: dict) -> str | None:
         return None
     if state.get("run_id") != run_dir.name or state.get("project_id") != run_dir.parent.name:
         raise WorkflowError("CORRECTION_INVALID", "authoring phase belongs to another run")
-    pointer = read(run_dir / "checkpoints/latest.json")
+    from workflow_phase import root, current
+    execution = state.get("current_execution")
+    if execution is not None and (run_dir / "phase/index.json").exists():
+        if current(run_dir, execution) != state:
+            raise WorkflowError("CORRECTION_INVALID", "selected authoring checkpoint changed")
+        return phase
+    pointer = read(root(run_dir) / "checkpoints/latest.json")
     checkpoint_id = pointer.get("checkpoint_id")
     if (not isinstance(checkpoint_id, str) or re.fullmatch(r"checkpoint-[0-9]{4,}", checkpoint_id) is None
             or pointer.get("path") != f"checkpoints/{checkpoint_id}.json"
@@ -150,14 +156,16 @@ def spec_submission(project: Path, requirements: bytes, design: bytes) -> dict |
     session = native_session_id()
     if session is None:
         return None
-    bound = observe_binding(agent_home(), "agentic-sdlc", session)
+    bound = observe_binding(agent_home(), "agentic-sdlc", session, scope_project=project)
     if bound is None:
         return None
     run_dir, run, objective = bound
     if run["status"] in {"complete", "completed", "cancelled"}:
         return None
     try:
-        state = read(run_dir / "current-state.json")
+        from workflow_phase import current, checkout_execution
+        selected_execution = checkout_execution(run_dir, project.resolve())
+        state = current(run_dir, selected_execution)
     except FileNotFoundError:
         # Accepted intake can publish through the canonical owner before phase
         # initialization. Without a phase there is no correction exemption.

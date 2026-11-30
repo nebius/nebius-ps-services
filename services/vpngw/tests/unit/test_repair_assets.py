@@ -70,7 +70,15 @@ def reconstruction(request, monkeypatch, tmp_path):
     monkeypatch.setattr(repair_remote.guest, "BOOT", tmp_path / "boot")
     repair_remote.guest.BOOT.write_text("boot-a")
     commands = []
-    monkeypatch.setattr(repair_remote.guest, "command", lambda argv, **_kw: commands.append(argv))
+
+    def record_command(argv, **_kw):
+        commands.append(argv)
+        # The purge observer reads package state through this callable; an
+        # empty dpkg-query result means nothing is installed, so the purge is
+        # a recorded no-op on this fixture host.
+        return (0, "")
+
+    monkeypatch.setattr(repair_remote.guest, "command", record_command)
     inventory = {"archives": repair_state.digest({}), "conffiles": []}
     monkeypatch.setattr(repair_remote.runtime, "archive_inventory", lambda *_a: inventory)
     monkeypatch.setattr(repair_remote.runtime, "install", lambda *_a, **_kw: None)
@@ -93,6 +101,9 @@ def reconstruction(request, monkeypatch, tmp_path):
     return payload, state, entries, commands, effects
 
 
+_DPKG_STATUS_QUERY = ["dpkg-query", "-W", "-f=${binary:Package}\t${db:Status-Status}\n"]
+
+
 REAL_SHARED_CHECK = repair_remote.require_shared_dependencies
 
 
@@ -112,6 +123,10 @@ def isolated_dependencies(monkeypatch, tmp_path):
     monkeypatch.setattr(repair_remote.sys, "path", [str(poison), str(metadata)])
 
     def command(args, **_kwargs):
+        if args[0] == "dpkg-query":
+            # Nothing is installed on this non-Debian fixture host: the purge
+            # observer sees an empty package table and records a no-op.
+            return 0, ""
         assert args[:5] == [sys.executable, "-I", "-S", "-B", "-c"]
         script = args[5].replace("'/usr/lib/python3/dist-packages'", repr(distro))
         result = subprocess.run(
@@ -204,7 +219,7 @@ def test_worker_rebuilds_canonical_assets_before_installed(reconstruction):
     payload, state, entries, commands, effects = reconstruction
     repair_remote.execute(payload)
     assert state["phase"] == "installed"
-    assert commands == [["systemctl", "daemon-reload"]]
+    assert commands == [_DPKG_STATUS_QUERY, ["systemctl", "daemon-reload"]]
     assert ("service-assets", "complete") in effects
     predecessor = repair_remote.runtime.migration.completed_asset_predecessor()
     assert set(predecessor["manifest"]["assets"]) == {path for _, path, _ in entries}
@@ -234,7 +249,7 @@ def test_interrupted_asset_publication_resumes_under_guard(reconstruction, monke
     with pytest.raises(OSError, match="lost reply"):
         repair_remote.execute(payload)
     assert state["phase"] == "reset"
-    assert not commands
+    assert commands in ([], [_DPKG_STATUS_QUERY])
     monkeypatch.setattr(repair_remote.guest, "publish_file", original)
     repair_remote.execute(payload)
     assert state["phase"] == "installed"
@@ -249,4 +264,27 @@ def test_asset_preflight_rejects_symlink_without_writing_other_assets(reconstruc
     with pytest.raises(RuntimeError, match="service asset"):
         repair_remote.execute(payload)
     assert not Path(entries[0][1]).exists()
-    assert not commands
+    assert commands in ([], [_DPKG_STATUS_QUERY])
+
+
+def test_resume_after_completed_fresh_install_never_repurges(reconstruction):
+    # Crash after native-packages completed (wheels still pending): the resume
+    # must not purge the freshly installed stack it is about to finish.
+    payload, state, _entries, _commands, effects = reconstruction
+    state["effects"]["native-packages"] = {"state": "complete"}
+    repair_remote.execute(payload)
+    assert not [item for item in effects if item[0] == "native-purge"]
+
+
+def test_started_purge_is_reexecuted_on_resume(reconstruction):
+    payload, state, _entries, _commands, effects = reconstruction
+    state["effects"]["native-purge"] = {"state": "started"}
+    repair_remote.execute(payload)
+    assert ("native-purge", "complete") in effects
+
+
+def test_completed_purge_is_not_repeated_on_resume(reconstruction):
+    payload, state, _entries, _commands, effects = reconstruction
+    state["effects"]["native-purge"] = {"state": "complete"}
+    repair_remote.execute(payload)
+    assert not [item for item in effects if item[0] == "native-purge"]

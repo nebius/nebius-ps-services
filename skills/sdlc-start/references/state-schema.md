@@ -31,6 +31,11 @@ sdlc-runs/
       steering/auto-steering.json
       checkpoints/checkpoint-0001.json
       checkpoints/latest.json
+      session-handoffs/handoff-<sha256>/
+        request.json
+        launch.json
+        target.json
+        completion.json
       context/FEAT-001.context.md
       plans/FEAT-001.plan.v1.md
       plans/FEAT-001.plan.v1.md.lock
@@ -73,6 +78,12 @@ run, project, native coordinator hash and `workflow/session-binding-v1` record.
 Only the coordinator can create or replace that binding. Session observation is
 read-only and never starts work. A new session uses explicit `continue` after
 writer quiescence. Obsolete schemas fail without conversion or deletion.
+An authorized [fresh-session handoff](../../worktree/references/session-renewal.md)
+temporarily sets the `session-handoff` fence and releases the coordinator hash.
+Immutable request, launch, observed-target and completion receipts bind the exact
+successor to unchanged checkpoint/control/source facts. A completion receipt alone
+does not prove ownership publication; the run, active lock and native binding must
+agree. Renewal preserves the existing phase state and budget history.
 
 Execution coordinators use `workflow/execution-coordinator-v3`, state version 1.
 Waves use ready, active and admitted task IDs with one frozen base and a full-wave
@@ -481,17 +492,25 @@ golden-path phase. A proven cause routes directly from
 `sdlc-classify-failure` to its owning phase. An ambiguous, persistent,
 intermittent, or cross-boundary failure routes once to `troubleshoot`, whose
 `diagnosis-v3` must return to `sdlc-classify-failure` before any repair owner is
-selected. Missing decisive evidence, competing hypotheses, policy, permission,
-human decisions, and exhausted budgets stop the run.
+selected. The [shared continuation policy](continuation-policy.md) owns failure disposition.
+Missing decisive evidence or an unresolved diagnosis enters the private queue;
+ambiguous causes require automatic reassessment. Authority and safety controls
+stop the affected operation without implying unrelated work must stop.
 
-The repair control enforces, per stable blocker tranche, at most two localized
-repairs, one design-scale repair, three total repair attempts, and 60 active
-minutes. It also enforces at most four repair dispatches per feature.
-Diagnostic experiments consume time but not remediation attempts; three
-low-information experiments require a rebuilt causal model. Exact duplicate
-events, classification replays, permission denials, and crash recovery do not
-consume attempts. Counters reset only for causally independent blocker
-evidence or a new explicit user-authorized tranche.
+Repair control uses `repair-policy/issue-v1`: ten attempts per stable issue within
+a feature, no feature-wide ceiling, and no implicit diagnostic deadline. Localized,
+design and nested Troubleshoot repairs share the allowance. Immutable dispatches
+preserve spend across recurrence and fresh sessions. The tenth unsuccessful repair
+is queued; a successful tenth repair proceeds through normal revalidation.
+Diagnostic observations preserve time without consuming attempts. Three
+low-information experiments require a rebuilt causal model. Exact replay,
+permission denials and crash recovery do not consume attempts or renew limits.
+
+Quiescent execution may become `deferred`, with immutable queue/control evidence
+and a retained candidate fingerprint. It remains incomplete and cannot accept
+product writes. Independent slices may proceed; actual dependency and phase
+barriers remain. Final completion refuses unresolved issues. Existing four-cap
+controls require explicit coordinator policy adoption preserving history.
 
 `plan_locked` routes to `sdlc-prepare-execution`; `execution_prepared` routes to
 `sdlc-tdd`. From preparation through final seal, the persistent integration

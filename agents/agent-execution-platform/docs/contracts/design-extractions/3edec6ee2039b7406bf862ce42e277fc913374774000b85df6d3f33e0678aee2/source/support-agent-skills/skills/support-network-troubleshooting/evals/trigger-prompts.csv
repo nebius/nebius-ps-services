@@ -1,0 +1,7 @@
+id,should_trigger,prompt
+true-01,true,Investigate poor TCP goodput for this endpoint pair.
+true-02,true,The cluster RDMA path has increasing retry counters and latency.
+true-03,true,This HTTP client is slow; distinguish pool waits from transport delay.
+false-01,false,Compare GPU kernel tiling with no communication involved.
+false-02,false,Diagnose a local filesystem metadata lock with no network path.
+false-03,false,Apply new switch PFC settings immediately.

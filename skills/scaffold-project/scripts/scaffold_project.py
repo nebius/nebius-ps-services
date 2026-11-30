@@ -490,9 +490,15 @@ def _validate_owner_artifact_path(
             allowed = allowed or name in {
                 ".pre-commit-config.yaml",
                 ".python-version",
+                "MANIFEST.in",
                 "py.typed",
             }
-            if name == ".pre-commit-config.yaml":
+            if name == "MANIFEST.in":
+                allowed = (
+                    owner_unit_root is not None
+                    and artifact.parent == PurePosixPath(owner_unit_root)
+                )
+            elif name == ".pre-commit-config.yaml":
                 allowed = path == name
             elif name == "Makefile":
                 allowed = (
@@ -548,11 +554,20 @@ def _validate_owner_artifact_path(
 def _validate_path_set(paths: list[str], reserved_paths: set[str]) -> None:
     folded: dict[str, str] = {}
     exact = set(paths)
+    prefixes: dict[str, str] = {}
+    if len(exact) != len(paths):
+        _error("duplicate path")
     for path in paths:
         key = path.casefold()
         if key in folded and folded[key] != path:
             _error(f"case-folding path collision: {folded[key]} and {path}")
         folded[key] = path
+        parts = PurePosixPath(path).parts
+        for index in range(1, len(parts) + 1):
+            prefix = PurePosixPath(*parts[:index]).as_posix()
+            previous = prefixes.setdefault(prefix.casefold(), prefix)
+            if previous != prefix:
+                _error(f"case-folding path collision: {previous} and {prefix}")
         root = PurePosixPath(path).parts[0].casefold()
         if root in FORBIDDEN_REPOSITORY_CONTROL_ROOTS:
             _error(f"repository control paths are reserved: {path}")
@@ -564,7 +579,7 @@ def _validate_path_set(paths: list[str], reserved_paths: set[str]) -> None:
         parts = PurePosixPath(path).parts
         for index in range(1, len(parts)):
             ancestor = PurePosixPath(*parts[:index]).as_posix()
-            if ancestor in exact:
+            if ancestor.casefold() in folded:
                 _error(f"path ancestor conflict: {ancestor} and {path}")
 
 
@@ -924,12 +939,14 @@ def _validate_common_draft(draft: dict[str, Any]) -> None:
         _require_string(unit["kind"], f"materialization_units[{index}].kind")
         unit_path = unit["path"]
         if unit_path == ".":
-            if len(units) != 1 or unit["owner"] != "python-project":
-                _error("root materialization is supported only for a sole Python unit")
+            if unit["owner"] != "python-project":
+                _error("root materialization is supported only for a Python unit")
         else:
             unit_path = _normalize_relative_path(
                 unit_path, f"materialization_units[{index}].path"
             )
+        if unit_path in unit_paths:
+            _error(f"duplicate materialization unit path: {unit_path}")
         unit_paths.append(unit_path)
         for field in ("language", "framework"):
             value = unit[field]
@@ -970,6 +987,25 @@ def _validate_common_draft(draft: dict[str, Any]) -> None:
     if not unit_ids:
         _error("at least one required materialization unit is required")
     _validate_path_set([path for path in unit_paths if path != "."], set())
+    if "." in unit_paths:
+        # The root producer scans/builds these trees and owns their outputs.
+        # Nested components elsewhere are independent; they are not uv members.
+        protected = {
+            "src",
+            "tests",
+            "scripts",
+            ".venv",
+            "build",
+            "dist",
+            ".ruff_cache",
+            ".pytest_cache",
+            "htmlcov",
+        }
+        for path in unit_paths:
+            if path != "." and PurePosixPath(path).parts[0].casefold() in protected:
+                _error(
+                    f"nested materialization overlaps root Python owned tree: {path}"
+                )
     if required_unit_ids != unit_ids:
         missing = sorted(required_unit_ids - unit_ids)
         orphaned = sorted(unit_ids - required_unit_ids)
@@ -1261,8 +1297,19 @@ def _validate_common_draft(draft: dict[str, Any]) -> None:
         containing_units = [
             unit_id
             for unit_id, unit in unit_by_id.items()
-            if unit["path"] == "." or path.startswith(f"{unit['path']}/")
+            if unit["path"] != "."
+            and path.casefold().startswith(f"{unit['path'].casefold()}/")
         ]
+        if containing_units and not path.startswith(
+            f"{unit_by_id[containing_units[0]]['path']}/"
+        ):
+            _error(
+                f"operation path differs from materialization unit directory spelling: {path}"
+            )
+        if not containing_units:
+            containing_units = [
+                unit_id for unit_id, unit in unit_by_id.items() if unit["path"] == "."
+            ]
         materialization_unit_id = operation["materialization_unit_id"]
         materialization_unit = None
         if materialization_unit_id is None:

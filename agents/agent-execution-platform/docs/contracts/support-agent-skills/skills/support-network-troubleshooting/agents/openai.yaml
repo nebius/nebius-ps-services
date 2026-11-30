@@ -1,0 +1,6 @@
+interface:
+  display_name: "Support Network Troubleshooting"
+  short_description: "Evidence-led network troubleshooting"
+  default_prompt: "Use $support-network-troubleshooting to investigate the admitted task and report evidence and uncertainty."
+policy:
+  allow_implicit_invocation: true

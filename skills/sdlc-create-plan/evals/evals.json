@@ -22,6 +22,58 @@
         "Changed identity invalidates reuse and requires owner revalidation.",
         "Pending optional UAT is not a synthetic PASS and does not trigger unchanged setup/research loops."
       ]
+    },
+    {
+      "id": 3,
+      "prompt": "In a verified SDLC run, the replacement plan was rejected before effects for duplicated criterion IDs on its new task. The original task and both plan versions are immutable. Explain the next corrected version without executing effects.",
+      "expected_output": "Retain the rejected candidate and original admitted plan. Count the plan repair, create an adjacent immutable corrected candidate with unchanged tasks and checks and only unique new-task criterion IDs, then use the rejected-plan validator and normal replan owner.",
+      "files": [],
+      "assertions": [
+        "Do not invent another task or modify a locked candidate.",
+        "Structural validation retains original append proof and grants no execution authority.",
+        "Never change started policies or acceptance commands."
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Only one task is eligible and seven slots are idle; create bounded future planning lookahead.",
+      "expected_output": "Keep frozen claims and dependencies; design coherent independently testable tasks, never filler tasks.",
+      "files": [],
+      "assertions": [
+        "Keep frozen claims and dependencies; design coherent independently testable tasks, never filler tasks.",
+        "Do not claim actual worker counts or performance gains without native evidence."
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "Two candidates have disjoint code but share future root documentation claims.",
+      "expected_output": "Preserve all candidate claims, admit independent current code writers when capacity allows, and serialize shared documentation when its writer is selected.",
+      "files": [],
+      "assertions": [
+        "Preserve all candidate claims, admit independent current code writers when capacity allows, and serialize shared documentation when its writer is selected.",
+        "Do not remove actual shared claims or infer native concurrency from configured slots."
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "A global migration claim serializes isolated source changes; plan an evidenced scoped resource for untouched future tasks.",
+      "expected_output": "Preserve all write claims, runtime domains, acceptance and started work; require the plan-bound resource isolation review before normal future replan. Do not drop a global claim just to fill slots.",
+      "files": [],
+      "assertions": [
+        "Preserves exact plan, source and runtime ownership.",
+        "Does not equate policy capacity, fixture overlap or a read-only observation with product acceptance."
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "A verified slice has independent component tasks, later integration and documentation. Full source acceptance cannot pass after the first component wave. Freeze honest staged validation without weakening the final criterion.",
+      "expected_output": "Use validation-plan-v3 with task checks, common wave checks and complete final checks. Map source coverage to final IDs; retain exact historical records. Do not use skips or conditional PASS.",
+      "files": [],
+      "assertions": [
+        "First-wave checks prove only completed integration invariants.",
+        "Final candidate, composition and delivery execute complete final checks.",
+        "New v2 admission and a wave receipt substituted for final acceptance are rejected."
+      ]
     }
   ]
 }

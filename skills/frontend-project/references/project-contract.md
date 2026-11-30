@@ -84,6 +84,9 @@ candidate.
 - `build` and `typecheck` use the TypeScript project references.
 - `tsconfig.app.json` includes `vite/client` types so `import.meta.env` is
   typed by Vite.
+- Compiler build metadata stays in `node_modules/.cache/`; generated source and
+  configuration must pass the selected formatter and TypeScript compiler,
+  including an empty public-environment variable list.
 - `test` uses Vitest with jsdom and React Testing Library.
 - Oxlint and Prettier scripts/configuration exist only when explicitly
   selected.

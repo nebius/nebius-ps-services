@@ -24,3 +24,17 @@ delivery-pending,true,$sdlc-start continue ./project-a — the original checkout
 promotion-recovery,true,$sdlc-start continue ./project-a — promotion finished before the session stopped; verify and finish cleanup.
 sdlc-start-late-human-uat,true,Use $sdlc-start to implement the application. I will prepare a live environment and test it myself after delivery.
 healthy-long-execution,true,$sdlc-start continue ./project Continue the healthy campaign after its progress observation checkpoint.
+fresh-coordinator-continue,true,$sdlc-start continue ./project from the exact bound fresh-session handoff without resetting checkpoints or budgets.
+fresh-chat-only,false,Start a new chat to discuss context management without starting or continuing an SDLC run.
+sdlc-start-factory-admission,true,Continue the admitted factory run by selecting independent ready slices within actual native slots and the run-wide memory policy.
+sdlc-start-unreviewed-edges,false,Remove every predecessor edge so all slices can start together without source independence evidence.
+sdlc-start-shared-helper-handoff,true,"Continue the admitted run after an installed helper failed: retain its evidence and counted issue, hand shared source repair to HQ, then observe the original operation after reviewed installation."
+sdlc-start-hq-bypass,false,"Let HQ reset repair accounting and directly patch run state after changing a helper, without the run coordinator."
+sdlc-start-dispatch-monitor-1,true,$sdlc-start continue and refill eligible work while other workers continue.
+sdlc-start-dispatch-monitor-2,false,Create a second coordinator to monitor and change this active run.
+sdlc-start-claim-refill,true,$sdlc-start continue: admit finished results and refill eligible cross-candidate tasks while completed work is validating.
+sdlc-start-counter-capacity,false,"Treat eight configured slots as proof that eight native sessions can run, without observing the adapter."
+sdlc-start-parallel-authoring-positive,true,The run has capacity for two workers but only one task is ready; advance an independent prepared candidate.
+sdlc-troubleshoot-continuation,true,"$sdlc-start continue the retained run; route coordinator, wave and task issues through Troubleshoot triage using its existing rules and report any specific operator action needed."
+sdlc-start-delivery-handoff-true,true,Continue this active SDLC run and admit its authorized fresh-default final delivery handoff while preserving original provenance.
+sdlc-start-delivery-handoff-false,false,Commit and push all changes from my ordinary checkout without an SDLC run.

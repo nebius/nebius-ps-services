@@ -11,6 +11,12 @@
 - Features: FEAT-<id>
 - Requirements: REQ-<id>
 - Plan status: locked when matching `.lock` exists
+- Initial TDD write claims: <exact or prefix test/fixture descendants, or none>
+
+For reviewed scoped database resources, add a `Resource scopes SHA256` header
+binding the adjacent `.resource-scopes.json` review as specified in
+`worktree/references/resource-scopes.md`. Omit that header when no scoped resource
+is used. Ordinary global migration/database claims remain exclusive.
 
 Qualification plan SHA256: <private qualification plan digest>
 
@@ -48,7 +54,13 @@ Qualification plan SHA256: <private qualification plan digest>
 
 ## Task Graph
 
-Use stable, contiguous `TASK-*` IDs. Every task must be independently
+Use stable positive `TASK-NNN` IDs in increasing numeric order. Start initial
+plans at `TASK-001` with contiguous IDs. Append genuine replacements above the
+prior maximum; preserve gaps from owner-verified removal of resource-free future
+tasks. Never renumber history or add dummy tasks. Retained acceptance policies
+stay exact; a replacement consumer needs a new identity and the new producer's
+criterion and dependency. Post-evaluation correction remains append-only.
+Every task must be independently
 assignable. Use `unknown` for incomplete ownership; preparation will serialize
 that task rather than guessing that it is parallel-safe.
 
@@ -76,7 +88,12 @@ that task rather than guessing that it is parallel-safe.
 
 ## Validation Commands
 
-- `<command>`: <purpose>
+- Task checks: `<command>` — <selected task behavior>
+- Common wave checks: `<command>` — <integration invariant valid after every wave>
+- Final checks: `<command>` — <complete source criterion and required regressions>
+
+Freeze all three categories in the adjacent validation-plan-v3 sidecar. Source
+coverage names final-check IDs. Do not make an early wave claim later behavior.
 
 ## Evaluation Procedure
 

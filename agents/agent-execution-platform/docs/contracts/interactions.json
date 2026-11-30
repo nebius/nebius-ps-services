@@ -1,0 +1,1647 @@
+{
+  "schema_version": 1,
+  "edges": [
+    {
+      "id": "E-01",
+      "producer": "web",
+      "consumer": "api",
+      "interface": "Public session API, resource/status routes and opaque-cursor SSE; edition 1.41 profile/effective-access, saved tool setup, private workspace start/upload/specification/authorization contracts",
+      "protocol": "HTTP",
+      "authentication_and_authorization": "Browser session + current tenant/source rights",
+      "retry_owner": "HTTP client retries only idempotent request IDs",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Reject new work after current cancel/recovery fence; already submitted effects reconcile.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "X-01",
+        "X-13",
+        "X-14",
+        "X-16",
+        "X-18",
+        "X-19",
+        "X-20",
+        "ACR-01",
+        "ACR-02",
+        "ACR-03",
+        "ACR-04",
+        "ACR-05",
+        "ACR-06",
+        "ACR-07",
+        "ACR-08",
+        "ACR-09",
+        "ACR-10",
+        "ACR-11",
+        "ACR-12"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-02",
+      "producer": "external",
+      "consumer": "api",
+      "interface": "Signed provider SlackEvent -> strict SlackAdmission or durable ignored receipt",
+      "protocol": "CASE",
+      "authentication_and_authorization": "Raw-byte signature, time window, installation binding",
+      "retry_owner": "Slack transport retries; inbox dedup",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Reject new work after current cancel/recovery fence; already submitted effects reconcile.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "T-01",
+        "X-17"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-03",
+      "producer": "api",
+      "consumer": "pooler",
+      "interface": "Command, receipt, cancel and event transaction",
+      "protocol": "CASE",
+      "authentication_and_authorization": "Trusted non-owner transaction context",
+      "retry_owner": "API transaction retry only before known commit or receipt reconciliation",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Reject new work after current cancel/recovery fence; already submitted effects reconcile.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "X-02",
+        "X-39"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-04",
+      "producer": "relay",
+      "consumer": "pooler",
+      "interface": "Claim committed outbox row",
+      "protocol": "OUTBOX",
+      "authentication_and_authorization": "Relay database role",
+      "retry_owner": "Bounded lease claim; retain delivery identity",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Deny fresh investigative/effect authority after its fence; current control identities may still drain cancel commands, stop tasks, reconcile receipts, commit terminal state and seal. No cleanup path renews task authority.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "T-02"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-05",
+      "producer": "relay",
+      "consumer": "temporal",
+      "interface": "Start registered workflow / Signal wakeup",
+      "protocol": "OUTBOX",
+      "authentication_and_authorization": "mTLS/API/namespace allowlist",
+      "retry_owner": "Relay retries transport with fixed workflow/command identity",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Deny fresh investigative/effect authority after its fence; current control identities may still drain cancel commands, stop tasks, reconcile receipts, commit terminal state and seal. No cleanup path renews task authority.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "T-03",
+        "X-39"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-06",
+      "producer": "temporal",
+      "consumer": "workers",
+      "interface": "Pinned workflow and Activity tasks",
+      "protocol": "WORKFLOW",
+      "authentication_and_authorization": "mTLS poll/complete operations",
+      "retry_owner": "Temporal owns Activity retry timers",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Deny fresh investigative/effect authority after its fence; current control identities may still drain cancel commands, stop tasks, reconcile receipts, commit terminal state and seal. No cleanup path renews task authority.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "T-18"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-07",
+      "producer": "workers",
+      "consumer": "pooler",
+      "interface": "Transition receipts and projection commits",
+      "protocol": "WORKFLOW",
+      "authentication_and_authorization": "Domain-specific transaction role",
+      "retry_owner": "Replay returns same receipt or digest conflict",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Deny fresh investigative/effect authority after its fence; current control identities may still drain cancel commands, stop tasks, reconcile receipts, commit terminal state and seal. No cleanup path renews task authority.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "T-14",
+        "X-39"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-08",
+      "producer": "workers",
+      "consumer": "controller",
+      "interface": "Task allocation and cancellation",
+      "protocol": "TASK",
+      "authentication_and_authorization": "Registered worker identity and admitted task binding. TASK-ACCESS launch phase determines authority: control-only allocation needs current task admission; target-enabled allocation needs the active bound lease. Cancellation and protected cleanup never depend on renewing that lease.",
+      "retry_owner": "Short Activity; no whole-session retry",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Deny fresh investigative/effect authority after its fence; current control identities may still drain cancel commands, stop tasks, reconcile receipts, commit terminal state and seal. No cleanup path renews task authority.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "T-05"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-09",
+      "producer": "controller",
+      "consumer": "runner",
+      "interface": "Exclusive coordinator lease and application task launch; optional workspace session reference, never local execution in C-21",
+      "protocol": "TASK",
+      "authentication_and_authorization": "Coordinator instance/incarnation/lease/task/epoch-bound capability. TASK-ACCESS binds task/agent/coordinator-lease/epoch and qualified runtime profile; control-only capability excludes target access and credentials. Runner may present an admitted execution ID only; trusted controller resolves its immutable grant and owns start/stop/reconcile. Platform evidence has a separate authenticated controller channel; runner output never attests quiescence.",
+      "retry_owner": "Controller reconciles exact allocation, never grants new epoch alone",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Reject new work after current cancel/recovery fence; already submitted effects reconcile.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "A-04"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-10",
+      "producer": "runner",
+      "consumer": "controller",
+      "interface": "POST /internal/v1/model/responses with trusted preparation and stable request IDs; private model-control receipt/cancel remains trusted-owner scoped.",
+      "protocol": "MODEL",
+      "authentication_and_authorization": "TLS plus opaque controller-issued task token, bound to coordinator instance/incarnation/lease/task/tenant/epoch/recovery/profile/deadline; gateway current-state checks. No provider credential in worker.",
+      "retry_owner": "No SDK/transport/gateway automatic paid retry. Stable preparation/request identity claims one reservation; reconcile unknown dispatch without resending.",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Reject new work after current cancel/recovery fence; already submitted effects reconcile.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "X-05",
+        "AR-01",
+        "AR-03"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-11",
+      "producer": "controller",
+      "consumer": "external",
+      "interface": "Responses-compatible provider request",
+      "protocol": "MODEL",
+      "authentication_and_authorization": "Provider credential only at gateway",
+      "retry_owner": "Reconcile ambiguous outcome; never automatic provider substitution",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Reject new work after current cancel/recovery fence; already submitted effects reconcile.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "X-04"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-12",
+      "producer": "runner",
+      "consumer": "api",
+      "interface": "Private task-control heartbeat/result/delegation/checkpoint routes; scoped internal command status",
+      "protocol": "TASK",
+      "authentication_and_authorization": "Short-lived workload mTLS identity bound to task/coordinator-lease/epoch, exact route allowlist and immutable binding; model bearer grants no access.",
+      "retry_owner": "Runner retries same ID and digest; ingress commits result + command + outbox",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Reject new work after current cancel/recovery fence; already submitted effects reconcile.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "T-07",
+        "X-19"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-13",
+      "producer": "runner",
+      "consumer": "knowledge",
+      "interface": "Knowledge search and typed graph tools",
+      "protocol": "KNOWLEDGE",
+      "authentication_and_authorization": "Task scope intersected with principal/source/audience rights Model-origin proposals carry task-internal MCPCallBinding resolved against the completed response; exact tool/arguments, deduplication and producing-input lineage are server-derived. Runtime-control exception permits get_task_context only.",
+      "retry_owner": "One read deadline; no automatic privilege broadening",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Reject new work after current cancel/recovery fence; already submitted effects reconcile.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "M-08"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-14",
+      "producer": "runner",
+      "consumer": "mcp",
+      "interface": "Governed read tool",
+      "protocol": "INTEGRATION",
+      "authentication_and_authorization": "Per-tool profile and target allowlist Model-origin proposals carry task-internal MCPCallBinding resolved against the completed response; exact tool/arguments, deduplication and producing-input lineage are server-derived. Runtime-control exception permits get_task_context only.",
+      "retry_owner": "Adapter owns bounded read retry within caller deadline",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Reject new work after current cancel/recovery fence; already submitted effects reconcile.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "M-07"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-15",
+      "producer": "mcp",
+      "consumer": "github-mcp",
+      "interface": "Governed repository read",
+      "protocol": "INTEGRATION",
+      "authentication_and_authorization": "Trusted workload; selected read methods only",
+      "retry_owner": "Adapter deadline; failure cannot expose raw writer tool",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Reject new work after current cancel/recovery fence; already submitted effects reconcile.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "M-10"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-16",
+      "producer": "mcp",
+      "consumer": "external",
+      "interface": "Pinned or drift-checked vendor tool",
+      "protocol": "INTEGRATION",
+      "authentication_and_authorization": "Distinct per-vendor read credential + object entitlement",
+      "retry_owner": "Adapter retries safe reads; auth failure fails closed",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Reject new work after current cancel/recovery fence; already submitted effects reconcile.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "M-01"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-17",
+      "producer": "workers",
+      "consumer": "effects",
+      "interface": "Immutable proposal / dispatch / reconcile; workload-only ServiceEffectRequest admission constructs immutable service intent from protected owner records",
+      "protocol": "EFFECT",
+      "authentication_and_authorization": "Application grants plus gateway identity. TASK-ACCESS ordinary effects require active task authority; provisioning uses exact approved administrator authority without the missing target lease; cleanup uses its independent immutable owner.",
+      "retry_owner": "Temporal retry invokes same effect identity; ambiguous writes reconcile",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "New task investigations/remediation obey case/task cancellation. Required final service effects use independent admitted owner authority; all branches obey tenant/installation revocation and global outbound/recovery freeze. Receipt reads, containment and reconciliation never renew authority.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "T-10"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-18",
+      "producer": "effects",
+      "consumer": "pooler",
+      "interface": "Atomic approval consumption and admission; workload-only ServiceEffectRequest admission constructs immutable service intent from protected owner records",
+      "protocol": "EFFECT",
+      "authentication_and_authorization": "Writer-specific role; post-lock fresh clock and current fences. TASK-ACCESS locks the applicable manifest, decision and lease or protected provisioning/cleanup owner before fresh-time one-use admission.",
+      "retry_owner": "Single transaction owns submitted boundary",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "New task investigations/remediation obey case/task cancellation. Required final service effects use independent admitted owner authority; all branches obey tenant/installation revocation and global outbound/recovery freeze. Receipt reads, containment and reconciliation never renew authority.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "T-08"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-19",
+      "producer": "effects",
+      "consumer": "external",
+      "interface": "Registered SaaS mutation or notification",
+      "protocol": "EFFECT",
+      "authentication_and_authorization": "Provider-specific governed effect authority; Atlassian uses the shared principal through qualified MCP, with purpose-scoped credentials where supported. Other provider-native writer identities retain their approved scope. TASK-ACCESS applies to task-owned target operations; independently admitted service operations retain their own current authority. Provider credentials never enter runner code.",
+      "retry_owner": "Remote idempotency/readback; unknown never blind repeat",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Investigative/remediation writes obey case cancellation. Required final notifications and allowed Jira lifecycle synchronization use independent ServiceEffectIntent authority; current audience/installation revocation and global outbound/recovery freezes still deny sends.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "T-10"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-20",
+      "producer": "effects",
+      "consumer": "sites",
+      "interface": "Registered diagnostic/action request",
+      "protocol": "SITE",
+      "authentication_and_authorization": "Target-scoped grant and current generation. TASK-ACCESS target operation binds active lease, manifest and exact normalized effects; cleanup accepts only independently authorized owned-work removals.",
+      "retry_owner": "One operation identity; reconnect reconciles",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Reject new work after current cancel/recovery fence; already submitted effects reconcile.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "A-18"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-21",
+      "producer": "sites",
+      "consumer": "external",
+      "interface": "Target observation / admitted change",
+      "protocol": "SITE",
+      "authentication_and_authorization": "Site identity, target policy and minimum target credential. TASK-ACCESS intersects target identity and local Kubernetes/provider scope with the admitted operation; no credential export or authority-changing field expansion.",
+      "retry_owner": "Connector enforces deadline/fence; partial work reported",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Reject new work after current cancel/recovery fence; already submitted effects reconcile.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "G-21"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-22",
+      "producer": "ingestion",
+      "consumer": "external",
+      "interface": "Scoped source capture/ACL/change feed",
+      "protocol": "CAPTURE",
+      "authentication_and_authorization": "Acquisition service rights + configured corpus",
+      "retry_owner": "Temporal bounded sync retries preserve capture fence",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Reject new work after current cancel/recovery fence; already submitted effects reconcile.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "G-30",
+        "G-31",
+        "G-39"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-23",
+      "producer": "ingestion",
+      "consumer": "knowledge",
+      "interface": "Stage and publish derivation",
+      "protocol": "PUBLICATION",
+      "authentication_and_authorization": "Input lineage and expected epochs",
+      "retry_owner": "Outbox + derivation fingerprint; stale publication rejects",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Reject new work after current cancel/recovery fence; already submitted effects reconcile.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "X-07"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-24",
+      "producer": "knowledge",
+      "consumer": "pooler",
+      "interface": "Authorized retrieval/publication",
+      "protocol": "KNOWLEDGE",
+      "authentication_and_authorization": "Transaction-local context and final primary ACL check",
+      "retry_owner": "Bounded reads; repeat transaction initializes context",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Reject new work after current cancel/recovery fence; already submitted effects reconcile.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "X-02"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-25",
+      "producer": "knowledge",
+      "consumer": "graph",
+      "interface": "Typed bounded traversal",
+      "protocol": "KNOWLEDGE",
+      "authentication_and_authorization": "Current rights apply to every intermediate at common cut",
+      "retry_owner": "No arbitrary SQL; bound depth/visited/statement time",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Reject new work after current cancel/recovery fence; already submitted effects reconcile.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "G-26"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-26",
+      "producer": "knowledge",
+      "consumer": "redis",
+      "interface": "Candidate IDs and embedding cache",
+      "protocol": "CACHE",
+      "authentication_and_authorization": "Tenant/scope/recovery/profile key; untrusted cached content",
+      "retry_owner": "Aggregate Redis wait then bounded uncached path",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Reject new work after current cancel/recovery fence; already submitted effects reconcile.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "R-04"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-27",
+      "producer": "api",
+      "consumer": "redis",
+      "interface": "Pub/Sub refresh hint",
+      "protocol": "CACHE",
+      "authentication_and_authorization": "No protected bodies or authority in hint",
+      "retry_owner": "Best effort; durable cursor polling owns recovery",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Reject new work after current cancel/recovery fence; already submitted effects reconcile.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "R-11"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-28",
+      "producer": "api",
+      "consumer": "effects",
+      "interface": "Approval decision admission",
+      "protocol": "EFFECT",
+      "authentication_and_authorization": "Session/CSRF + actual approver entitlement. TASK-ACCESS decisions use server-selected purpose and exact challenge digest/version/expiry, independently checking task, provisioning or evidence authority. Initial approval does not require an already active target lease.",
+      "retry_owner": "Idempotent decision; no cached grant authority",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Reject new work after current cancel/recovery fence; already submitted effects reconcile.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "T-08"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-29",
+      "producer": "lifecycle-jobs",
+      "consumer": "app-db",
+      "interface": "Exclusive schema/config activation",
+      "protocol": "DEPLOY",
+      "authentication_and_authorization": "Dedicated direct migration identity",
+      "retry_owner": "Migration ledger + exclusive deployment lock; no replica startup migrations",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Reject new work after current cancel/recovery fence; already submitted effects reconcile.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "P-09",
+        "P-10",
+        "P-13",
+        "P-17"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-30",
+      "producer": "lifecycle-jobs",
+      "consumer": "temporal",
+      "interface": "Namespace/routing/schedule activation",
+      "protocol": "DEPLOY",
+      "authentication_and_authorization": "Release operator exact admin API allowlist",
+      "retry_owner": "Idempotent supported APIs; schedules remain paused until ready",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Reject new work after current cancel/recovery fence; already submitted effects reconcile.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "P-09",
+        "P-10",
+        "P-13",
+        "P-17"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-31",
+      "producer": "recovery",
+      "consumer": "app-db",
+      "interface": "Restore quarantine and denial replay",
+      "protocol": "RESTORE",
+      "authentication_and_authorization": "Recovery operator and independent generation authority",
+      "retry_owner": "No serving until journal coverage and receipts reconciled",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Authorized recovery identity may restore, read retained evidence and replay denials while ordinary serving/effects stay frozen. Bind the current recovery plan/generation and prove prior writers fenced; no ordinary task authority is restored by these operations.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "G-24",
+        "G-50",
+        "P-20",
+        "P-21"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-32",
+      "producer": "recovery",
+      "consumer": "temporal-db",
+      "interface": "Separate persistence/visibility restore",
+      "protocol": "RESTORE",
+      "authentication_and_authorization": "Recovery identity; no internal-table edits",
+      "retry_owner": "Cross-store reconciliation; histories do not create effect authority",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Authorized recovery identity may restore, read retained evidence and replay denials while ordinary serving/effects stay frozen. Bind the current recovery plan/generation and prove prior writers fenced; no ordinary task authority is restored by these operations.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "G-24",
+        "G-50",
+        "P-20",
+        "P-21"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-33",
+      "producer": "recovery",
+      "consumer": "external",
+      "interface": "Versioned artifacts, WAL, keys and denial journal",
+      "protocol": "RESTORE",
+      "authentication_and_authorization": "Independent off-cluster recovery credentials",
+      "retry_owner": "Missing version/key/tail keeps affected scope quarantined",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Authorized recovery identity may restore, read retained evidence and replay denials while ordinary serving/effects stay frozen. Bind the current recovery plan/generation and prove prior writers fenced; no ordinary task authority is restored by these operations.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "G-24",
+        "G-50",
+        "P-20",
+        "P-21"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-34",
+      "producer": "cnpg",
+      "consumer": "app-db",
+      "interface": "Required synchronous HA and failover",
+      "protocol": "HA",
+      "authentication_and_authorization": "Operator identity and fenced primary ownership",
+      "retry_owner": "Supported operator promotion only; block writes without required standby",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Reject new work after current cancel/recovery fence; already submitted effects reconcile.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "G-18"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-35",
+      "producer": "cnpg",
+      "consumer": "temporal-db",
+      "interface": "Separate workflow HA",
+      "protocol": "HA",
+      "authentication_and_authorization": "Separate persistence identity and pools",
+      "retry_owner": "Same declared synchronous policy; measure recovery",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Reject new work after current cancel/recovery fence; already submitted effects reconcile.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "T-20"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-36",
+      "producer": "barman",
+      "consumer": "external",
+      "interface": "Encrypted backup/WAL to supplied endpoint",
+      "protocol": "RESTORE",
+      "authentication_and_authorization": "Backup-specific credentials",
+      "retry_owner": "Operator retry with archive continuity evidence",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Reject new work after current cancel/recovery fence; already submitted effects reconcile.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "G-24",
+        "G-50",
+        "P-20",
+        "P-21"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-37",
+      "producer": "skills",
+      "consumer": "runner",
+      "interface": "Signed catalog and exact reference closure",
+      "protocol": "TASK",
+      "authentication_and_authorization": "Verified artifact and approved task role subset",
+      "retry_owner": "Missing mandatory asset fails launch; no personal home mount",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Reject new work after current cancel/recovery fence; already submitted effects reconcile.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "A-04",
+        "A-05",
+        "A-06"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-38",
+      "producer": "observability",
+      "consumer": "external",
+      "interface": "Per-signal authenticated OTLP or qualified metrics remote-write export",
+      "protocol": "OBSERVE",
+      "authentication_and_authorization": "Product-only ServiceBinding, SecretRef, immutable destination/tenant identity; distinct from query/provisioning credentials",
+      "retry_owner": "Exporter bounded retry/age/byte queues; partial success is not retried wholesale; no request-thread recursion",
+      "timeout": "Per-export request timeout and finite retry/queue-age horizon from ObservabilityProfile; independent of business request lifetime",
+      "backpressure": "Per-signal bounded memory/PVC/bytes/concurrency, drop-newest with refusal/drop counters; ordinary business paths do not block",
+      "cancellation": "Lifecycle drain only to original authorized destination; revocation prevents drain; bounded quarantine/discard preserves privacy",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "P-25",
+        "OBS-02",
+        "OBS-04",
+        "OBS-05",
+        "OBS-06"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-39",
+      "producer": "api",
+      "consumer": "memory",
+      "interface": "Memory reads and independent correction/deletion governance admission Private Memory owner routes: POST /internal/v1/memory/{id}/corrections and /deletion-requests; GET /internal/v1/memory/requests/{id}. Browser facade preserves delegated governance and owner receipt identity.",
+      "protocol": "MEMORY-REQUEST",
+      "authentication_and_authorization": "Current trusted domain/workload identity and operation-specific binding; never browser-selected service authority.",
+      "retry_owner": "One deadline and domain idempotency; no retry of unknown external effect.",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Independent memory governance continues under its own request/denial authority after unrelated case cancellation; current tenant/security/recovery fences still apply. Case-scoped reads obey their case/task fence.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "X-15",
+        "X-18"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-40",
+      "producer": "workers",
+      "consumer": "controller",
+      "interface": "Private model-control admitted case/job operation submission, receipt and cancellation",
+      "protocol": "MODEL",
+      "authentication_and_authorization": "Workload mTLS plus current owner/admission/purpose/profile/lineage/reservation and case/job fence; no task bearer or direct provider credential.",
+      "retry_owner": "One deadline and domain idempotency; no retry of unknown external effect.",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Reject new work after current cancel/recovery fence; already submitted effects reconcile.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "X-19",
+        "X-20",
+        "X-27",
+        "X-28"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-41",
+      "producer": "runner",
+      "consumer": "effects",
+      "interface": "Private effect-control proposal submission and own proposal receipt read; no dispatch",
+      "protocol": "EFFECT",
+      "authentication_and_authorization": "Task-bound mTLS and current runner route allowlist; only own immutable proposal/receipt. TASK-ACCESS control-only permission proposals require current bound task admission, never target access. No grant provisioning, effect dispatch or foreign lease/receipt read is exposed to runners. Model-origin proposals carry task-internal MCPCallBinding resolved against the completed response; exact tool/arguments, deduplication and producing-input lineage are server-derived. Runtime-control exception permits get_task_context only.",
+      "retry_owner": "Bounded authorized read or same-key proposal receipt replay; never dispatch from read.",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Reject new work after current cancel/recovery fence; already submitted effects reconcile.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "X-18",
+        "X-19"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-42",
+      "producer": "api",
+      "consumer": "external",
+      "interface": "Bounded protected immutable artifact content read",
+      "protocol": "HTTP",
+      "authentication_and_authorization": "Dedicated object-reader service binding plus current user source/lineage entitlement; no storage credential or presigned URL returned.",
+      "retry_owner": "Bounded authorized read or same-key proposal receipt replay; never dispatch from read.",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Reject new work after current cancel/recovery fence; already submitted effects reconcile.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "X-18",
+        "X-19"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-43",
+      "producer": "api",
+      "consumer": "observability",
+      "interface": "Application SDK and native-exporter measurements (all component producers enumerated in observability.json)",
+      "protocol": "OBSERVE",
+      "authentication_and_authorization": "Authenticated workload attribution, no payload-supplied authority",
+      "retry_owner": "Exporter bounded retry/age/byte queues; partial success is not retried wholesale; no request-thread recursion",
+      "timeout": "Per-export request timeout and finite retry/queue-age horizon from ObservabilityProfile; independent of business request lifetime",
+      "backpressure": "Per-signal bounded memory/PVC/bytes/concurrency, drop-newest with refusal/drop counters; ordinary business paths do not block",
+      "cancellation": "Lifecycle drain only to original authorized destination; revocation prevents drain; bounded quarantine/discard preserves privacy",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "OBS-03",
+        "OBS-07",
+        "OBS-08"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-44",
+      "producer": "mcp",
+      "consumer": "external",
+      "interface": "Diagnostic Grafana/vendor MCP query through source-bound gateway",
+      "protocol": "OBSERVE",
+      "authentication_and_authorization": "Task/source entitlements and read-only backend identity; no product export credential",
+      "retry_owner": "Trusted query gateway; retry transient failure only within original authorized route and budget, never denial or credential fallback",
+      "timeout": "Finite profile deadline and remaining operation budget",
+      "backpressure": "Bounded per-binding concurrency, query cost and result limits",
+      "cancellation": "Cancel the backend query where supported and stop new dispatch at task cancellation/revocation; bounded abandonment otherwise",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "OBS-10",
+        "OBS-11"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-45",
+      "producer": "lifecycle-jobs",
+      "consumer": "external",
+      "interface": "Explicit managed Grafana provisioning",
+      "protocol": "OBSERVE",
+      "authentication_and_authorization": "Separate scoped provisioner; only declared owned UIDs and protected secret delivery",
+      "retry_owner": "Owning lifecycle/query operation; bounded retries with current authorization and idempotent owned-resource reconciliation",
+      "timeout": "Finite profile deadline and remaining operation budget",
+      "backpressure": "Bounded per-binding concurrency, query cost and result limits",
+      "cancellation": "Stop new calls at cancellation/revocation; reconcile any provisioning outcome before retry",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "OBS-12"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-46",
+      "producer": "knowledge",
+      "consumer": "controller",
+      "interface": "Private model-control admitted extraction/embedding operation, receipt and cancellation",
+      "protocol": "MODEL",
+      "authentication_and_authorization": "Workload mTLS plus current owner/admission/purpose/profile/lineage/reservation and case/job fence; no task bearer or direct provider credential.",
+      "retry_owner": "One deadline and domain idempotency; no retry of unknown external effect.",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Reject new work after current cancel/recovery fence; already submitted effects reconcile.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "X-27",
+        "X-28"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-47",
+      "producer": "web",
+      "consumer": "api",
+      "interface": "Environment-admin catalog/draft/probe/review/revocation commands and authorized receipts",
+      "protocol": "CONFIG-CHANGE",
+      "authentication_and_authorization": "Current tenant/environment platform-admin authority for browser operations; workload identity plus immutable operation/task binding internally. Agents have no administration capability.",
+      "retry_owner": "Existing workers own finite operation retry; reconcile ambiguous provider writes. No network under transaction locks.",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Reject new work after current cancel/recovery fence; already submitted effects reconcile.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "CAP-08",
+        "CAP-09",
+        "CAP-18"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-48",
+      "producer": "workers",
+      "consumer": "effects",
+      "interface": "Deterministic GitHub/GitLab configuration publication and reconciliation",
+      "protocol": "CONFIG-CHANGE",
+      "authentication_and_authorization": "Current tenant/environment platform-admin authority for browser operations; workload identity plus immutable operation/task binding internally. Agents have no administration capability.",
+      "retry_owner": "Existing workers own finite operation retry; reconcile ambiguous provider writes. No network under transaction locks.",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Reject new work after current cancel/recovery fence; already submitted effects reconcile.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "CAP-10",
+        "CAP-11"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-49",
+      "producer": "api",
+      "consumer": "mcp",
+      "interface": "Fixed authorized connection probes with credential-generation evidence",
+      "protocol": "CONFIG-CHANGE",
+      "authentication_and_authorization": "Current tenant/environment platform-admin authority for browser operations; workload identity plus immutable operation/task binding internally. Agents have no administration capability.",
+      "retry_owner": "Existing workers own finite operation retry; reconcile ambiguous provider writes. No network under transaction locks.",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Reject new work after current cancel/recovery fence; already submitted effects reconcile.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "CAP-06",
+        "CAP-07"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-50",
+      "producer": "lifecycle-jobs",
+      "consumer": "api",
+      "interface": "Exact reviewed desired revision compare-and-set activation",
+      "protocol": "CONFIG-CHANGE",
+      "authentication_and_authorization": "Current tenant/environment platform-admin authority for browser operations; workload identity plus immutable operation/task binding internally. Agents have no administration capability.",
+      "retry_owner": "Existing workers own finite operation retry; reconcile ambiguous provider writes. No network under transaction locks.",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Reject new work after current cancel/recovery fence; already submitted effects reconcile.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "CAP-12"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-51",
+      "producer": "controller",
+      "consumer": "runner",
+      "interface": "Pinned role capability closure and mandatory trusted instruction inclusion",
+      "protocol": "CAPABILITY",
+      "authentication_and_authorization": "Current tenant/environment platform-admin authority for browser operations; workload identity plus immutable operation/task binding internally. Agents have no administration capability.",
+      "retry_owner": "Existing workers own finite operation retry; reconcile ambiguous provider writes. No network under transaction locks.",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Reject new work after current cancel/recovery fence; already submitted effects reconcile.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "CAP-02",
+        "CAP-13"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-52",
+      "producer": "api",
+      "consumer": "controller",
+      "interface": "Committed capability denial and asynchronous cleanup propagation",
+      "protocol": "CAPABILITY-REVOCATION",
+      "authentication_and_authorization": "Current tenant/environment platform-admin authority for browser operations; workload identity plus immutable operation/task binding internally. Agents have no administration capability. TASK-ACCESS denial fences new use; independently current cleanup authority may remove exact owned grants/work after task expiry and never add privileges.",
+      "retry_owner": "Existing workers own finite operation retry; reconcile ambiguous provider writes. No network under transaction locks.",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "The committed denial blocks new use immediately; authorized containment, interruption and effect reconciliation continue under control authority after that fence. Never clear denial or re-enable the revoked task.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "CAP-14",
+        "CAP-15",
+        "CAP-16"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-53",
+      "producer": "mcp",
+      "consumer": "external",
+      "interface": "Qualified Tavily remote MCP public retrieval and Research transport",
+      "protocol": "INTEGRATION",
+      "authentication_and_authorization": "Authenticated task/tenant binding, public-only egress manifest, exact release/policy/tool definitions. Selected API-key or qualified service-owned-user OAuth credential remains at trusted gateway, with verified organization/billing identity; Research additionally requires one-use policy-derived grant.",
+      "retry_owner": "Temporal owns bounded replay-safe retries; unknown Research submission is reconciled, never resubmitted.",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Fence dispatch and current-result publication. Unknown remote work/charges retain reservations and prevent clean cleanup; late settlement cannot revive authority.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "PW-02",
+        "PW-03",
+        "PW-04",
+        "PW-06",
+        "PW-07",
+        "PW-09"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-54",
+      "producer": "mcp",
+      "consumer": "effects",
+      "interface": "Exact Research proposal, policy grant and durable receipt",
+      "protocol": "EFFECT",
+      "authentication_and_authorization": "Authenticated task/tenant binding, public-only egress manifest, exact release/policy/tool definitions. Selected API-key or qualified service-owned-user OAuth credential remains at trusted gateway, with verified organization/billing identity; Research additionally requires one-use policy-derived grant.",
+      "retry_owner": "Temporal owns bounded replay-safe retries; unknown Research submission is reconciled, never resubmitted.",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Fence dispatch and current-result publication. Unknown remote work/charges retain reservations and prevent clean cleanup; late settlement cannot revive authority.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "PW-10",
+        "PW-11",
+        "PW-12",
+        "PW-13"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-55",
+      "producer": "api",
+      "consumer": "knowledge",
+      "interface": "Knowledge-only search and evidence reads",
+      "protocol": "KNOWLEDGE",
+      "authentication_and_authorization": "Authenticated workload/consumer identity, exact resource audience and capability, server-derived tenant; current resource and dependency authorization at execution.",
+      "retry_owner": "One deadline and domain idempotency; no retry of unknown external effect.",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Domain-local generation/denial fences; durable admitted jobs reconcile independently of unrelated case lifetime.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "M-19"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-56",
+      "producer": "runner",
+      "consumer": "memory-read-mcp",
+      "interface": "Read-only memory search/fetch and bounded typed relationships",
+      "protocol": "MEMORY-RETRIEVAL",
+      "authentication_and_authorization": "Authenticated workload/consumer identity, exact resource audience and capability, server-derived tenant; current resource and dependency authorization at execution. Model-origin proposals carry task-internal MCPCallBinding resolved against the completed response; exact tool/arguments, deduplication and producing-input lineage are server-derived. Runtime-control exception permits get_task_context only.",
+      "retry_owner": "One deadline and domain idempotency; no retry of unknown external effect.",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Domain-local generation/denial fences; durable admitted jobs reconcile independently of unrelated case lifetime.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "M-22"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-57",
+      "producer": "external",
+      "consumer": "memory-submit-mcp",
+      "interface": "Authorized external contributor submission and receipt polling",
+      "protocol": "MEMORY-INGEST",
+      "authentication_and_authorization": "Authenticated workload/consumer identity, exact resource audience and capability, server-derived tenant; current resource and dependency authorization at execution.",
+      "retry_owner": "One deadline and domain idempotency; no retry of unknown external effect.",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Domain-local generation/denial fences; durable admitted jobs reconcile independently of unrelated case lifetime.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "M-20",
+        "M-22"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-58",
+      "producer": "memory-read-mcp",
+      "consumer": "memory",
+      "interface": "Current-authority read adapter",
+      "protocol": "MEMORY-RETRIEVAL",
+      "authentication_and_authorization": "Authenticated workload/consumer identity, exact resource audience and capability, server-derived tenant; current resource and dependency authorization at execution.",
+      "retry_owner": "One deadline and domain idempotency; no retry of unknown external effect.",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Domain-local generation/denial fences; durable admitted jobs reconcile independently of unrelated case lifetime.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "M-22"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-59",
+      "producer": "memory-submit-mcp",
+      "consumer": "memory",
+      "interface": "Durable idempotent candidate admission adapter",
+      "protocol": "MEMORY-INGEST",
+      "authentication_and_authorization": "Authenticated workload/consumer identity, exact resource audience and capability, server-derived tenant; current resource and dependency authorization at execution.",
+      "retry_owner": "One deadline and domain idempotency; no retry of unknown external effect.",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Domain-local generation/denial fences; durable admitted jobs reconcile independently of unrelated case lifetime.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "M-20",
+        "M-22"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-60",
+      "producer": "workers",
+      "consumer": "memory",
+      "interface": "Committed producer outbox delivery through idempotent inbox",
+      "protocol": "MEMORY-INGEST",
+      "authentication_and_authorization": "Authenticated workload/consumer identity, exact resource audience and capability, server-derived tenant; current resource and dependency authorization at execution.",
+      "retry_owner": "One deadline and domain idempotency; no retry of unknown external effect.",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Domain-local generation/denial fences; durable admitted jobs reconcile independently of unrelated case lifetime.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "M-20"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-61",
+      "producer": "memory",
+      "consumer": "pooler",
+      "interface": "memory_db only; independent runtime identity and pool",
+      "protocol": "PUBLICATION",
+      "authentication_and_authorization": "Authenticated workload/consumer identity, exact resource audience and capability, server-derived tenant; current resource and dependency authorization at execution.",
+      "retry_owner": "One deadline and domain idempotency; no retry of unknown external effect.",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Domain-local generation/denial fences; durable admitted jobs reconcile independently of unrelated case lifetime.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "M-19",
+        "M-24"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-62",
+      "producer": "memory",
+      "consumer": "knowledge",
+      "interface": "Immutable evidence owner checks and explicit knowledge-promotion request",
+      "protocol": "PUBLICATION",
+      "authentication_and_authorization": "Authenticated workload/consumer identity, exact resource audience and capability, server-derived tenant; current resource and dependency authorization at execution.",
+      "retry_owner": "One deadline and domain idempotency; no retry of unknown external effect.",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Domain-local generation/denial fences; durable admitted jobs reconcile independently of unrelated case lifetime.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "M-23",
+        "M-24"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-63",
+      "producer": "memory",
+      "consumer": "controller",
+      "interface": "Memory-owned model job/reservation dispatch and receipt reconciliation",
+      "protocol": "MODEL",
+      "authentication_and_authorization": "Authenticated workload/consumer identity, exact resource audience and capability, server-derived tenant; current resource and dependency authorization at execution.",
+      "retry_owner": "One deadline and domain idempotency; no retry of unknown external effect.",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Domain-local generation/denial fences; durable admitted jobs reconcile independently of unrelated case lifetime.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "M-25"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-64",
+      "producer": "memory",
+      "consumer": "api",
+      "interface": "Application evidence/verification owner checks and consumer invalidation",
+      "protocol": "MEMORY-RETRIEVAL",
+      "authentication_and_authorization": "Authenticated workload/consumer identity, exact resource audience and capability, server-derived tenant; current resource and dependency authorization at execution.",
+      "retry_owner": "One deadline and domain idempotency; no retry of unknown external effect.",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Domain-local generation/denial fences; durable admitted jobs reconcile independently of unrelated case lifetime.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "M-23",
+        "M-24"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-65",
+      "producer": "memory",
+      "consumer": "external",
+      "interface": "Memory-owned immutable artifact locations and independently protected denial journal",
+      "protocol": "PUBLICATION",
+      "authentication_and_authorization": "Memory-only object/journal identity and domain namespace policies; no shared writable Knowledge objects. Journal protection survives database rollback.",
+      "retry_owner": "One deadline and domain idempotency; no retry of unknown external effect.",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Domain-local generation/denial fences; durable admitted jobs reconcile independently of unrelated case lifetime.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "M-24"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-66",
+      "producer": "runner",
+      "consumer": "api",
+      "interface": "task-context MCP profile to internal context/working-state API; authenticated task identity and narrow claims only",
+      "protocol": "TASK-CONTEXT",
+      "authentication_and_authorization": "Current workload and delegated task/tenant/principal/epoch scope; exact profile tools, no authority from payload IDs. Model-origin proposals carry task-internal MCPCallBinding resolved against the completed response; exact tool/arguments, deduplication and producing-input lineage are server-derived. Runtime-control exception permits get_task_context only.",
+      "retry_owner": "One deadline and domain idempotency; no retry of unknown external effect.",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Current generation and denial fences invalidate all dependent context and artifact reads.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "CTX-01",
+        "CTX-05"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-67",
+      "producer": "knowledge",
+      "consumer": "api",
+      "interface": "evidence-artifacts MCP profile to registered immutable artifact search/excerpt API; current transitive source-owner authorization",
+      "protocol": "TASK-CONTEXT",
+      "authentication_and_authorization": "Current workload and delegated task/tenant/principal/epoch scope; exact profile tools, no authority from payload IDs.",
+      "retry_owner": "One deadline and domain idempotency; no retry of unknown external effect.",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Current generation and denial fences invalidate all dependent context and artifact reads.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "CTX-04"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-68",
+      "producer": "controller",
+      "consumer": "api",
+      "interface": "Trusted checkpoint construction and atomic context revision refresh; no agent proposal ingress on checkpoint route; controller platform capture enters bounded record_local_tool_observation without verification authority",
+      "protocol": "TASK-CONTEXT",
+      "authentication_and_authorization": "Current workload and delegated task/tenant/principal/epoch scope; exact profile tools, no authority from payload IDs.",
+      "retry_owner": "One deadline and domain idempotency; no retry of unknown external effect.",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Current generation and denial fences invalidate all dependent context and artifact reads.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "CTX-02",
+        "CTX-03",
+        "CTX-07"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-69",
+      "producer": "web",
+      "consumer": "api",
+      "interface": "Tenant portal/local login/access administration and permission-bound session projection",
+      "protocol": "HUMAN-ACCESS",
+      "authentication_and_authorization": "Current tenant-local human permission/lease for browser work; exact scoped workload and delegated identity at internal boundaries; no model authority.",
+      "retry_owner": "One deadline and domain idempotency; no retry of unknown external effect.",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Tenant/user/provider revocations fence dependent work; service-owned reconciliation/cleanup remain independently authorized.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "IAM-01",
+        "IAM-02",
+        "IAM-03",
+        "IAM-04",
+        "IAM-05",
+        "IAM-06",
+        "IAM-07",
+        "IAM-08",
+        "IAM-09",
+        "IAM-10",
+        "IAM-11",
+        "IAM-12",
+        "IAM-13",
+        "IAM-14",
+        "IAM-15",
+        "IAM-16",
+        "IAM-17",
+        "IAM-18",
+        "IAM-19",
+        "IAM-20"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-70",
+      "producer": "api",
+      "consumer": "external",
+      "interface": "Tenant-bound Entra authentication/test, exact identity and client credential validation",
+      "protocol": "IDENTITY-FEDERATION",
+      "authentication_and_authorization": "Current tenant-local human permission/lease for browser work; exact scoped workload and delegated identity at internal boundaries; no model authority.",
+      "retry_owner": "One deadline and domain idempotency; no retry of unknown external effect.",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Tenant/user/provider revocations fence dependent work; service-owned reconciliation/cleanup remain independently authorized.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "IAM-01",
+        "IAM-02",
+        "IAM-03",
+        "IAM-04",
+        "IAM-05",
+        "IAM-06",
+        "IAM-07",
+        "IAM-08",
+        "IAM-09",
+        "IAM-10",
+        "IAM-11",
+        "IAM-12",
+        "IAM-13",
+        "IAM-14",
+        "IAM-15",
+        "IAM-16",
+        "IAM-17",
+        "IAM-18",
+        "IAM-19",
+        "IAM-20"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-71",
+      "producer": "api",
+      "consumer": "app-db",
+      "interface": "Atomic JIT/group-role revisions, audit, leases, denial/outbox and recovery high water",
+      "protocol": "HUMAN-ACCESS",
+      "authentication_and_authorization": "Current tenant-local human permission/lease for browser work; exact scoped workload and delegated identity at internal boundaries; no model authority.",
+      "retry_owner": "One deadline and domain idempotency; no retry of unknown external effect.",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Tenant/user/provider revocations fence dependent work; service-owned reconciliation/cleanup remain independently authorized.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "IAM-01",
+        "IAM-02",
+        "IAM-03",
+        "IAM-04",
+        "IAM-05",
+        "IAM-06",
+        "IAM-07",
+        "IAM-08",
+        "IAM-09",
+        "IAM-10",
+        "IAM-11",
+        "IAM-12",
+        "IAM-13",
+        "IAM-14",
+        "IAM-15",
+        "IAM-16",
+        "IAM-17",
+        "IAM-18",
+        "IAM-19",
+        "IAM-20"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-72",
+      "producer": "workers",
+      "consumer": "api",
+      "interface": "Current human authority at task/effect boundaries and explicit durable resume",
+      "protocol": "HUMAN-ACCESS",
+      "authentication_and_authorization": "Current tenant-local human permission/lease for browser work; exact scoped workload and delegated identity at internal boundaries; no model authority.",
+      "retry_owner": "One deadline and domain idempotency; no retry of unknown external effect.",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Tenant/user/provider revocations fence dependent work; service-owned reconciliation/cleanup remain independently authorized.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "IAM-01",
+        "IAM-02",
+        "IAM-03",
+        "IAM-04",
+        "IAM-05",
+        "IAM-06",
+        "IAM-07",
+        "IAM-08",
+        "IAM-09",
+        "IAM-10",
+        "IAM-11",
+        "IAM-12",
+        "IAM-13",
+        "IAM-14",
+        "IAM-15",
+        "IAM-16",
+        "IAM-17",
+        "IAM-18",
+        "IAM-19",
+        "IAM-20"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-73",
+      "producer": "runner",
+      "consumer": "api",
+      "interface": "POST /internal/v1/tasks/{id}/model-inputs through qualified task-control adapter; admit_local_tool_execution and record_local_tool_observation use this same trusted control boundary; get_local_tool_execution reads the atomic lifecycle/observation snapshot",
+      "protocol": "TASK-CONTEXT",
+      "authentication_and_authorization": "Workload mTLS plus current propagated task/coordinator-lease/epoch scope; only expected revisions from the runner. Trusted API context compiler remains outside the task Pod.",
+      "retry_owner": "Scoped Idempotency-Key returns the same preparation; stale/expired preparation never authorizes dispatch.",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Reject new work after current cancel/recovery fence; already submitted effects reconcile.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "AR-01",
+        "AR-04",
+        "AR-05",
+        "AR-07"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-74",
+      "producer": "api",
+      "consumer": "controller",
+      "interface": "Committed local execution start/stop/reconcile command through existing application outbox; controller-internal LocalExecutionCommand",
+      "protocol": "TASK",
+      "authentication_and_authorization": "Trusted outbox consumer/controller identity; server resolves immutable execution grant, current task/coordinator-lease/epoch and containment generation. No runner-supplied command or settlement authority.",
+      "retry_owner": "Existing outbox delivery; controller CAS-claims start before platform call. Duplicate delivery returns receipt; unknown start reconciles the same handle without replay.",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Reject new work after current cancel/recovery fence; already submitted effects reconcile.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "AR-07"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-75",
+      "producer": "knowledge",
+      "consumer": "api",
+      "interface": "Workload-only admit_model_tool_call and record_model_tool_observation; canonical model-call custody without cross-database access",
+      "protocol": "INTEGRATION",
+      "authentication_and_authorization": "Exact domain adapter workload, independently authenticated task peer and current task/coordinator-lease/epoch; API resolves completed response and caller-to-tool/domain route. Runner cannot use these APIs.",
+      "retry_owner": "Unique request/call claim returns 409 on repeat; do not redispatch. Observation replay is idempotent by immutable digest. Unknown claim is reconciled by existing owner/Temporal; unresolved stays held.",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Reject new work after current cancel/recovery fence; already submitted effects reconcile.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "AR-02",
+        "AR-05"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-76",
+      "producer": "memory-read-mcp",
+      "consumer": "api",
+      "interface": "Workload-only admit_model_tool_call and record_model_tool_observation; canonical model-call custody without cross-database access",
+      "protocol": "INTEGRATION",
+      "authentication_and_authorization": "Exact domain adapter workload, independently authenticated task peer and current task/coordinator-lease/epoch; API resolves completed response and caller-to-tool/domain route. Runner cannot use these APIs.",
+      "retry_owner": "Unique request/call claim returns 409 on repeat; do not redispatch. Observation replay is idempotent by immutable digest. Unknown claim is reconciled by existing owner/Temporal; unresolved stays held.",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Reject new work after current cancel/recovery fence; already submitted effects reconcile.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "AR-02",
+        "AR-05"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-77",
+      "producer": "mcp",
+      "consumer": "api",
+      "interface": "Workload-only admit_model_tool_call and record_model_tool_observation; canonical model-call custody without cross-database access",
+      "protocol": "INTEGRATION",
+      "authentication_and_authorization": "Exact domain adapter workload, independently authenticated task peer and current task/coordinator-lease/epoch; API resolves completed response and caller-to-tool/domain route. Runner cannot use these APIs.",
+      "retry_owner": "Unique request/call claim returns 409 on repeat; do not redispatch. Observation replay is idempotent by immutable digest. Unknown claim is reconciled by existing owner/Temporal; unresolved stays held.",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Reject new work after current cancel/recovery fence; already submitted effects reconcile.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "AR-02",
+        "AR-05"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-78",
+      "producer": "effects",
+      "consumer": "api",
+      "interface": "Workload-only admit_model_tool_call and record_model_tool_observation; canonical model-call custody without cross-database access",
+      "protocol": "INTEGRATION",
+      "authentication_and_authorization": "Exact domain adapter workload, independently authenticated task peer and current task/coordinator-lease/epoch; API resolves completed response and caller-to-tool/domain route. Runner cannot use these APIs.",
+      "retry_owner": "Unique request/call claim returns 409 on repeat; do not redispatch. Observation replay is idempotent by immutable digest. Unknown claim is reconciled by existing owner/Temporal; unresolved stays held.",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Reject new work after current cancel/recovery fence; already submitted effects reconcile.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "AR-02",
+        "AR-05"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-79",
+      "producer": "runner",
+      "consumer": "controller",
+      "interface": "POST/GET private workspace operations: typed SandboxOperationRequest/Receipt bound to coordinator lease, workspace generation and admitted SDK helper phase",
+      "protocol": "TASK",
+      "authentication_and_authorization": "Current task epoch, coordinator lease and workspace/containment identity; exact finite helper phase derivation or separately admitted launch purpose. Controller platform identity only toward sandbox.",
+      "retry_owner": "Immutable operation receipt/status reconciliation; never repeat unknown execution",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Reject new work after current cancel/recovery fence; already submitted effects reconcile.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "AR-07",
+        "AR-08",
+        "AR-09"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-80",
+      "producer": "controller",
+      "consumer": "sandbox",
+      "interface": "Controller platform adapter: create/materialize/execute/stop/checkpoint and authoritative containment observations; no gateway credentials in workspace",
+      "protocol": "TASK",
+      "authentication_and_authorization": "Current task epoch, coordinator lease and workspace/containment identity; exact finite helper phase derivation or separately admitted launch purpose. Controller platform identity only toward sandbox.",
+      "retry_owner": "Immutable operation receipt/status reconciliation; never repeat unknown execution",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Per-tenant and component concurrency/pool limits; reserve cancellation, admission and reconciliation capacity.",
+      "cancellation": "Reject new work after current cancel/recovery fence; already submitted effects reconcile.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "AR-07",
+        "AR-08",
+        "AR-09"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-81",
+      "producer": "api",
+      "consumer": "app-db",
+      "interface": "Atomic project/group/creator/scoped assignments/quota receipt and authorization denial publication",
+      "protocol": "PROJECT-ACCESS",
+      "authentication_and_authorization": "Authenticated current tenant creator or lifecycle administrator; explicit operation and scoped grant; composite ownership and RLS.",
+      "retry_owner": "Owning durable receipt and reconciliation; current authorization on each retry; never repeat ambiguous execution or reseed bootstrap grants.",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Global, tenant, project and task limits; preserve unresolved reservations and dedicated cancellation/reconciliation capacity.",
+      "cancellation": "Reject new work after current cancel/recovery fence; already submitted effects reconcile.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "TEN-01",
+        "TEN-02",
+        "TEN-04"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-82",
+      "producer": "foundation",
+      "consumer": "app-db",
+      "interface": "Project-lifecycle reads desired receipt and commits verified readiness with CAS",
+      "protocol": "PROJECT-PROVISION",
+      "authentication_and_authorization": "Dedicated C02 lifecycle identity; only lifecycle fields, tenant/project/operation/initiator revisions and namespace UID; no content grants.",
+      "retry_owner": "Owning durable receipt and reconciliation; current authorization on each retry; never repeat ambiguous execution or reseed bootstrap grants.",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Global, tenant, project and task limits; preserve unresolved reservations and dedicated cancellation/reconciliation capacity.",
+      "cancellation": "Reject new work after current cancel/recovery fence; already submitted effects reconcile.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "TEN-03",
+        "TEN-06"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-83",
+      "producer": "foundation",
+      "consumer": "platform",
+      "interface": "Reconcile deterministic project execution namespace, baseline policy and quotas",
+      "protocol": "PROJECT-PROVISION",
+      "authentication_and_authorization": "Dedicated platform workload identity, immutable deployment/project ownership and UID; reject foreign namespaces, late activation and unknown policy.",
+      "retry_owner": "Owning durable receipt and reconciliation; current authorization on each retry; never repeat ambiguous execution or reseed bootstrap grants.",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Global, tenant, project and task limits; preserve unresolved reservations and dedicated cancellation/reconciliation capacity.",
+      "cancellation": "Reject new work after current cancel/recovery fence; already submitted effects reconcile.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "TEN-03",
+        "TEN-06",
+        "TEN-08"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-84",
+      "producer": "runner",
+      "consumer": "api",
+      "interface": "GET /internal/v1/tasks/{id}/observations through list_task_observations",
+      "protocol": "TASK-OBSERVATIONS",
+      "authentication_and_authorization": "Workload-authenticated current task/tenant/project/principal/epoch; scoped opaque snapshot cursor; current evidence lineage on every page.",
+      "retry_owner": "Owning durable receipt and reconciliation; current authorization on each retry; never repeat ambiguous execution or reseed bootstrap grants.",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Global, tenant, project and task limits; preserve unresolved reservations and dedicated cancellation/reconciliation capacity.",
+      "cancellation": "Reject new work after current cancel/recovery fence; already submitted effects reconcile.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "HIST-01",
+        "HIST-02",
+        "HIST-03"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-85",
+      "producer": "web",
+      "consumer": "api",
+      "interface": "Own Slack project-selection receipt GET and explicit authenticated selection POST; no implicit browser project",
+      "protocol": "SLACK-PROJECT-SELECTION",
+      "authentication_and_authorization": "Current owning linked tenant user; selected project chat.use/task.start, exact pending event/message, CSRF, expiry, revisions and scoped idempotency.",
+      "retry_owner": "Owning durable receipt and reconciliation; current authorization on each retry; never repeat ambiguous execution or reseed bootstrap grants.",
+      "timeout": "Propagate absolute caller deadline; phase cap cannot exceed remaining budget. Configuration contains finite phase limits; fail preflight if absent.",
+      "backpressure": "Global, tenant, project and task limits; preserve unresolved reservations and dedicated cancellation/reconciliation capacity.",
+      "cancellation": "Reject new work after current cancel/recovery fence; already submitted effects reconcile.",
+      "compatibility": "Exact release identities and schema versions in compatibility.json; hosted tool catalog drift blocks unqualified changes.",
+      "acceptance_ids": [
+        "TEN-04"
+      ],
+      "evidence_status": "not-run"
+    },
+    {
+      "id": "E-86",
+      "producer": "observability",
+      "consumer": "controller",
+      "interface": "ResourceObservationBatch -> private resource-observations ingress -> durable receipt; server-derived task resource view through existing context route",
+      "protocol": "RESOURCE-CONTROL",
+      "authentication_and_authorization": "Authenticated qualified observer identity with exact source incarnation/node/volume scope. Runner local guards limited to their current runtime binding. No workspace health attestation grants capacity.",
+      "retry_owner": "Qualified observation adapter; bounded retry of the same batch/sequence/digest returns the same ingestion receipt and never refreshes sample age. Reused identity with changed content conflicts.",
+      "timeout": "Finite local transport deadline below the configured freshness bound; delayed delivery never becomes a fresh observation. Local containment continues without this receipt.",
+      "backpressure": "Separate bounded per-source/platform/runtime queues and batch size <=64; coalesce or drop diagnostic samples with visible coverage loss. Never block the local guard or consume reserved cancellation capacity.",
+      "cancellation": "Scoped observation and containment verification continue for existing resources after task cancellation until the owner retires their binding. They cannot authorize new execution or release capacity by themselves.",
+      "compatibility": "Exact observation schema and signed resource/platform profiles; missing required metric semantics or unsupported source binding prevents healthy admission.",
+      "acceptance_ids": [
+        "RM-07",
+        "RM-10",
+        "RM-11"
+      ],
+      "evidence_status": "not-run"
+    }
+  ]
+}

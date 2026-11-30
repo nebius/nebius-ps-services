@@ -275,6 +275,61 @@ def revalidation_payload(
 
 
 class RepairControlTests(unittest.TestCase):
+    def test_private_record_bound_matches_exact_ascii_writer_before_effects(self):
+        value = {"message": "\u03b1" * 10}
+        encoded = (json.dumps(value, sort_keys=True, indent=2) + "\n").encode()
+        target = self.run_dir / "repairs/FEAT-001/bounded.json"
+        with mock.patch.object(repair_control, "MAX_REPAIR_RECORD_BYTES", len(encoded) - 1):
+            with self.assertRaisesRegex(repair_control.RepairControlError, "bounded private storage"):
+                repair_control._write_json_atomic(target, value)
+            self.assertFalse(target.parent.exists())
+        with mock.patch.object(repair_control, "MAX_REPAIR_RECORD_BYTES", len(encoded)):
+            repair_control._write_json_atomic(target, value)
+        self.assertEqual(target.read_bytes(), encoded)
+
+    def test_oversized_suspension_preflight_preserves_all_prior_records(self):
+        event = self.record_event(failure_payload(lifecycle="active_task"))
+        classification = self.classify(event)
+        repair_control.begin_remediation(self.run_dir, "FEAT-001", classification["classification_id"],
+            "localized", "Repair the exact source boundary.", "evidence/boundary.json")
+        before = {str(path.relative_to(self.run_dir)): path.read_bytes() for path in self.run_dir.rglob("*") if path.is_file()}
+        with mock.patch.object(repair_control, "MAX_REPAIR_RECORD_BYTES", 100):
+            with self.assertRaisesRegex(repair_control.RepairControlError, "bounded private storage"):
+                self.record_event(failure_payload(component="separate", lifecycle="active_task",
+                    independent="This independently observed cause requires its own repair context."))
+        self.assertEqual(before, {str(path.relative_to(self.run_dir)): path.read_bytes()
+                                 for path in self.run_dir.rglob("*") if path.is_file()})
+
+    def test_sixteen_independent_suspensions_preserve_lifo_and_issue_allowances(self):
+        attempts = []
+        for number in range(17):
+            event = self.record_event(failure_payload(
+                component=f"independent-boundary-{number}", lifecycle="active_task",
+                independent="A separate source boundary has its own deterministic failing observation.",
+            ))
+            classification = self.classify(event)
+            result = repair_control.begin_remediation(
+                self.run_dir, "FEAT-001", classification["classification_id"], "localized",
+                f"Correct independently proven boundary {number}.", f"evidence/boundary-{number}.json",
+            )
+            attempts.append(result["attempt"])
+            self.assertEqual(result["control"]["active_blocker"]["total_attempts"], 1)
+            self.assertEqual(len(result["control"]["suspended_repairs"]), number)
+        before = {str(path.relative_to(self.run_dir)): path.read_bytes()
+                  for path in self.run_dir.rglob("*.json")}
+        with self.assertRaisesRegex(repair_control.RepairControlError, "depth exceeded"):
+            self.record_event(failure_payload(component="one-more-boundary", lifecycle="active_task",
+                independent="This distinct cause must still respect bounded context capacity."))
+        self.assertEqual(before, {str(path.relative_to(self.run_dir)): path.read_bytes()
+                                 for path in self.run_dir.rglob("*.json")})
+        for index in reversed(range(1, 17)):
+            restored = repair_control.complete_remediation(self.run_dir, "FEAT-001",
+                attempts[index]["dispatch_id"], "succeeded", f"evidence/verified-{index}.json")["control"]
+            self.assertEqual(restored["feature_dispatches"], 17)
+            self.assertEqual(restored["active_blocker"]["attempts"], [attempts[index - 1]])
+            self.assertEqual(restored["active_blocker"]["attempt_limit"], 10)
+            self.assertEqual(len(restored["suspended_repairs"]), index - 1)
+
     def interposed_repair(self, child_type="VALIDATION_DEFECT"):
         event = self.record_event(failure_payload(proposed="PLAN_DEFECT", lifecycle="integrated_wave"))
         diagnosis = localized_diagnosis(event)
@@ -432,9 +487,9 @@ class RepairControlTests(unittest.TestCase):
                 self.run_dir, "FEAT-001", parent["classification_id"], first["attempt"]["dispatch_id"])
 
     def test_interposed_repair_rejects_failed_broader_and_tampered_continuation(self):
-        for mode in ("failed", "broader", "snapshot", "dispatch", "invalidations", "time", "schema"):
+        for mode in ("failed", "broader", "snapshot", "dispatch", "invalidations", "schema"):
             with self.subTest(mode=mode), tempfile.TemporaryDirectory() as temporary:
-                self.run_dir = Path(temporary) / "run"
+                self.run_dir = Path(temporary).resolve() / "run"
                 parent, first, _child, second = self.interposed_repair(
                     "SPEC_GAP" if mode == "broader" else "VALIDATION_DEFECT")
                 control_path = repair_control._control_path(self.run_dir, "FEAT-001")
@@ -486,7 +541,7 @@ class RepairControlTests(unittest.TestCase):
     def test_interposed_completion_recovers_atomic_publication_without_recharge(self):
         for boundary in ("control", "journal"):
             with self.subTest(boundary=boundary), tempfile.TemporaryDirectory() as temporary:
-                self.run_dir = Path(temporary) / "run"
+                self.run_dir = Path(temporary).resolve() / "run"
                 parent, _first, _child, second = self.interposed_repair()
                 args = (self.run_dir, "FEAT-001", second["attempt"]["dispatch_id"],
                         "succeeded", "evidence/fresh-worker-oracle.json", 13)
@@ -538,6 +593,55 @@ class RepairControlTests(unittest.TestCase):
         self.assertEqual(restored["suspended_repairs"], [])
         self.assertEqual(len(restored["resumptions"]), 3)
 
+    def test_failed_helper_qualification_preserves_four_parents_and_invalidations(self):
+        self.interposed_repair()
+        for index in range(3):
+            payload = failure_payload(proposed="VALIDATION_DEFECT", lifecycle="active_task",
+                component=f"independent helper {index}", independent="Independent helper preflight fails.")
+            payload["phase"] = "sdlc-validate-codes"
+            classification = self.classify(self.record_event(payload))
+            dispatch = repair_control.begin_remediation(self.run_dir, "FEAT-001", classification["classification_id"],
+                "localized", f"Repair helper {index} using its exact new evidence.", f"evidence/helper-{index}.json")
+        before = repair_control._load_control(self.run_dir, "FEAT-001")
+        self.assertEqual(len(before["suspended_repairs"]), 4)
+        with mock.patch.object(repair_control, "_verify_failed_qualification", return_value={"proof": "synthetic"}):
+            result = repair_control.complete_remediation(self.run_dir, "FEAT-001", dispatch["attempt"]["dispatch_id"],
+                "failed_verification", "evidence/qualification.json", 19)
+            replay = repair_control.complete_remediation(self.run_dir, "FEAT-001", dispatch["attempt"]["dispatch_id"],
+                "failed_verification", "evidence/qualification.json", 19)
+        after = result["control"]
+        for key in ("suspended_repairs", "invalidations", "resumptions", "feature_dispatches",
+                    "current_event_id", "current_classification_id", "current_diagnosis_id"):
+            self.assertEqual(after[key], before[key])
+        self.assertEqual(after["active_blocker"]["active_seconds"], before["active_blocker"]["active_seconds"] + 19)
+        self.assertEqual(after["status"], "diagnosis_required")
+        self.assertIsNone(after["revalidation"])
+        self.assertIsNone(result["resumed_dispatch_id"])
+        self.assertFalse(replay["updated"])
+
+    def test_failed_helper_qualification_tenth_attempt_queues_without_refund(self):
+        payload = failure_payload(proposed="VALIDATION_DEFECT", lifecycle="active_task")
+        payload["phase"] = "sdlc-validate-codes"
+        event = self.record_event(payload)
+        with mock.patch.object(repair_control, "_verify_failed_qualification", return_value={"proof": "synthetic"}):
+            for index in range(1, 11):
+                diagnosis = None
+                if index > 1:
+                    payload = validation_diagnosis(event)
+                    payload["causal_chain"] = [f"Observation {index} identifies a missing helper contract."]
+                    payload["evidence_references"] = [f"evidence/diagnosis-{index}.json"]
+                    diagnosis = repair_control.record_diagnosis(self.run_dir, payload)["diagnosis"]
+                classification = self.classify(event, diagnosis)
+                dispatch = repair_control.begin_remediation(self.run_dir, "FEAT-001", classification["classification_id"],
+                    "localized", f"Correct the observed helper contract {index}.", f"evidence/remedy-{index}.json")
+                completed = repair_control.complete_remediation(self.run_dir, "FEAT-001", dispatch["attempt"]["dispatch_id"],
+                    "failed_verification", f"evidence/qualification-{index}.json")
+                self.assertEqual(completed["control"]["status"], "exhausted" if index == 10 else "diagnosis_required")
+        issues = repair_control._continuation().issues(self.run_dir)
+        self.assertEqual(len(issues), 1)
+        self.assertEqual(issues[0]["attempts"], 10)
+        self.assertEqual(completed["control"]["feature_dispatches"], 10)
+
     def test_interposed_failure_replay_cannot_reset_or_reactivate_a_blocker(self):
         parent, _first, child, second = self.interposed_repair()
         original = repair_control._load_event(self.run_dir, "FEAT-001", parent["event_id"])
@@ -565,7 +669,7 @@ class RepairControlTests(unittest.TestCase):
 
     def setUp(self) -> None:
         self.temporary = tempfile.TemporaryDirectory()
-        self.run_dir = Path(self.temporary.name) / "run"
+        self.run_dir = Path(self.temporary.name).resolve() / "run"
         # These isolate the repair state machine with synthetic events. Live
         # worker binding is covered by the real-Git WorkerResultContractCases.
         guard = mock.patch.object(repair_control, "_validate_worker_failure")
@@ -575,6 +679,22 @@ class RepairControlTests(unittest.TestCase):
         locks.start()
         self.addCleanup(guard.stop)
         self.addCleanup(locks.stop)
+        # These synthetic repair-machine cases have no Worktree source seals.
+        # Typed carry and broad-continuation seams live in test_repair_source;
+        # actual inventories/assignments remain covered by real-Git tests.
+        source = mock.patch.object(repair_control, "_source_obligation_call", return_value=None)
+        carries = mock.patch.object(repair_control, "_carried_verification_required", return_value=False)
+        source.start()
+        carries.start()
+        self.addCleanup(source.stop)
+        self.addCleanup(carries.stop)
+        # These state-machine units intentionally have no phase registrations.
+        # The real execution-scoped reader is qualified separately by the
+        # phase owner and real-Git worker/repair fixtures.
+        phases = mock.patch.object(repair_control, "_phase_state", side_effect=lambda run, execution:
+            repair_control._load_private_state_json(run / "current-state.json", "synthetic phase"))
+        phases.start()
+        self.addCleanup(phases.stop)
 
     def tearDown(self) -> None:
         self.temporary.cleanup()
@@ -656,7 +776,7 @@ class RepairControlTests(unittest.TestCase):
     def test_worker_recovery_accepts_exact_counted_same_assignment_routes(self):
         for proposed in ("IMPLEMENTATION_DEFECT", "ENVIRONMENT_DEFECT", "VALIDATION_DEFECT"):
             with self.subTest(proposed=proposed), tempfile.TemporaryDirectory() as directory:
-                self.run_dir = Path(directory) / "run"
+                self.run_dir = Path(directory).resolve() / "run"
                 event, classification, attempt = self.worker_recovery_fixture(proposed=proposed)
                 before = repair_control._control_path(self.run_dir, "FEAT-001").read_bytes()
                 authority = repair_control.worker_recovery_authority(self.run_dir, "FEAT-001", "5" * 64, "a" * 40)
@@ -665,13 +785,123 @@ class RepairControlTests(unittest.TestCase):
                 self.assertEqual(authority["dispatch_id"], attempt["dispatch_id"])
                 self.assertEqual(repair_control._control_path(self.run_dir, "FEAT-001").read_bytes(), before)
 
+    def validation_revision_authority(self, classification, attempt, **options):
+        return repair_control.prepared_validation_authority(
+            self.run_dir, "FEAT-001", classification["classification_id"], attempt["dispatch_id"], **options,
+        )
+
+    def test_validation_revision_preserves_exact_evidence_and_charged_history(self):
+        event, classification, attempt = self.worker_recovery_fixture(proposed="VALIDATION_DEFECT")
+        before = {p: p.read_bytes() for p in self.run_dir.rglob("*") if p.is_file()}
+        authority = self.validation_revision_authority(classification, attempt)
+        self.assertEqual(authority, {
+            "event_id": event["event_id"], "classification_id": classification["classification_id"],
+            "dispatch_id": attempt["dispatch_id"], "diagnosis_id": None,
+            "integration_commit": event["integration_commit"], "fingerprints": event["fingerprints"],
+            "worker_result_receipt_sha256": "5" * 64,
+        })
+        self.assertEqual(self.validation_revision_authority(classification, attempt), authority)
+        self.assertEqual({p: p.read_bytes() for p in self.run_dir.rglob("*") if p.is_file()}, before)
+
+    def test_validation_revision_rejects_wrong_class_lifecycle_and_missing_dispatch(self):
+        for options in (
+            {"proposed": "IMPLEMENTATION_DEFECT"}, {"proposed": "TEST_DEFECT"},
+            {"proposed": "ENVIRONMENT_DEFECT"}, {"lifecycle": "integrated_wave"},
+            {"charged": False},
+        ):
+            with self.subTest(options=options), tempfile.TemporaryDirectory() as directory:
+                self.run_dir = Path(directory).resolve() / "run"
+                _, classification, attempt = self.worker_recovery_fixture(
+                    **{"proposed": "VALIDATION_DEFECT", **options})
+                before = {p: p.read_bytes() for p in self.run_dir.rglob("*") if p.is_file()}
+                with self.assertRaises((repair_control.RepairControlError, OSError)):
+                    self.validation_revision_authority(classification, attempt or {"dispatch_id": "0" * 64})
+                self.assertEqual({p: p.read_bytes() for p in self.run_dir.rglob("*") if p.is_file()}, before)
+
+    def test_validation_revision_requires_blocked_worker_receipt(self):
+        event = self.record_event(failure_payload(proposed="VALIDATION_DEFECT", lifecycle="active_task"))
+        classification = self.classify(event)
+        attempt = repair_control.begin_remediation(
+            self.run_dir, "FEAT-001", classification["classification_id"], "localized",
+            "Repair only the mechanical baseline formatting.", "evidence/format-proof.json",
+        )["attempt"]
+        with self.assertRaises(repair_control.RepairControlError):
+            self.validation_revision_authority(classification, attempt)
+
+    def test_validation_revision_historical_read_does_not_reauthorize_completed_dispatch(self):
+        _, classification, attempt = self.worker_recovery_fixture(proposed="VALIDATION_DEFECT")
+        original = self.validation_revision_authority(classification, attempt)
+        repair_control.complete_remediation(self.run_dir, "FEAT-001", attempt["dispatch_id"],
+                                            "succeeded", "evidence/verified-revision.json")
+        before = {p: p.read_bytes() for p in self.run_dir.rglob("*") if p.is_file()}
+        with self.assertRaises(repair_control.RepairControlError):
+            self.validation_revision_authority(classification, attempt)
+        self.assertEqual(self.validation_revision_authority(classification, attempt, require_active=False), original)
+        self.assertEqual({p: p.read_bytes() for p in self.run_dir.rglob("*") if p.is_file()}, before)
+
+    def test_validation_revision_rejects_suspended_authority(self):
+        _, classification, attempt = self.worker_recovery_fixture(proposed="VALIDATION_DEFECT")
+        payload = failure_payload(proposed="VALIDATION_DEFECT", lifecycle="active_task",
+                                  component="independent tool", independent="A separate tool fails before formatting.")
+        self.classify(self.record_event(payload))
+        with self.assertRaises(repair_control.RepairControlError):
+            self.validation_revision_authority(classification, attempt)
+        self.assertEqual(self.validation_revision_authority(classification, attempt, require_active=False)["dispatch_id"],
+                         attempt["dispatch_id"])
+
+    def test_validation_revision_rejects_tampered_binding_even_for_history(self):
+        _, classification, attempt = self.worker_recovery_fixture(proposed="VALIDATION_DEFECT")
+        path = repair_control._repair_root(self.run_dir, "FEAT-001") / "dispatches" / (attempt["dispatch_id"] + ".json")
+        for mutation in ({"hypothesis": "Different scope."}, {"event_id": "0" * 64},
+                         {"diagnosis_id": "1" * 64}, {"result": "succeeded"}, {"status": "completed"}):
+            with self.subTest(mutation=mutation):
+                repair_control._write_json_atomic(path, {**attempt, **mutation})
+                with self.assertRaises(repair_control.RepairControlError):
+                    self.validation_revision_authority(classification, attempt, require_active=False)
+        repair_control._write_json_atomic(path, attempt)
+        event_path = repair_control._event_path(self.run_dir, "FEAT-001", classification["event_id"])
+        event = json.loads(event_path.read_text())
+        event["fingerprints"]["plan"] = digest("6")
+        repair_control._write_json_atomic(event_path, event)
+        with self.assertRaises(repair_control.RepairControlError):
+            self.validation_revision_authority(classification, attempt, require_active=False)
+
+    def test_validation_revision_denies_stale_current_event_and_exhausted_context(self):
+        _, classification, attempt = self.worker_recovery_fixture(proposed="VALIDATION_DEFECT")
+        path = repair_control._control_path(self.run_dir, "FEAT-001")
+        original = path.read_bytes()
+        for mutation in ("event", "stop", "deadline"):
+            with self.subTest(mutation=mutation):
+                control = json.loads(original)
+                if mutation == "event":
+                    control["current_event_id"] = "0" * 64
+                elif mutation == "stop":
+                    control["active_blocker"]["stop_trigger"] = "test stop"
+                else:
+                    control["active_blocker"]["time_limit_seconds"] = 1
+                    control["active_blocker"]["active_seconds"] = 1
+                repair_control._write_json_atomic(path, control)
+                with self.assertRaises((repair_control.RepairControlError, OSError)):
+                    self.validation_revision_authority(classification, attempt)
+        path.write_bytes(original)
+
+    def test_validation_revision_rejects_foreign_route_mode_and_unproven_claim(self):
+        _, classification, attempt = self.worker_recovery_fixture(proposed="VALIDATION_DEFECT")
+        for mutation in ({"next_recommended_skill": "sdlc-tdd"}, {"corrective_mode": "test_revision"},
+                         {"confidence": "probable"}, {"blocker_key": "unrelated issue"}):
+            with self.subTest(mutation=mutation):
+                # Isolate routing policy from the separate immutable-record digest checks.
+                with mock.patch.object(repair_control, "_load_classification", return_value={**classification, **mutation}):
+                    with self.assertRaises(repair_control.RepairControlError):
+                        self.validation_revision_authority(classification, attempt, require_active=False)
+
     def test_worker_recovery_rejects_uncharged_wrong_route_and_wrong_lifecycle(self):
         for options in (
             {"charged": False}, {"proposed": "TEST_DEFECT"}, {"proposed": "PLAN_DEFECT"},
             {"lifecycle": "integrated_wave"},
         ):
             with self.subTest(options=options), tempfile.TemporaryDirectory() as directory:
-                self.run_dir = Path(directory) / "run"
+                self.run_dir = Path(directory).resolve() / "run"
                 self.worker_recovery_fixture(**options)
                 with self.assertRaises(repair_control.RepairControlError) as caught:
                     repair_control.worker_recovery_authority(self.run_dir, "FEAT-001", "5" * 64, "a" * 40)
@@ -691,7 +921,7 @@ class RepairControlTests(unittest.TestCase):
     def test_worker_recovery_rejects_completed_and_superseded_dispatch(self):
         for replacement in (False, True):
             with self.subTest(replacement=replacement), tempfile.TemporaryDirectory() as directory:
-                self.run_dir = Path(directory) / "run"
+                self.run_dir = Path(directory).resolve() / "run"
                 _, _, attempt = self.worker_recovery_fixture()
                 if replacement:
                     payload = failure_payload(lifecycle="active_task", created_at="2026-07-28T10:01:00Z")
@@ -767,6 +997,11 @@ class RepairControlTests(unittest.TestCase):
                     run = Path(temporary)
                     payload = failure_payload(proposed=proposed, lifecycle=lifecycle, cause_status=confidence)
                     payload["phase"] = phase
+                    if lifecycle in {"between_waves", "source_revision_pending", "post_source_revision", "revision_replanning", "prelaunch"}:
+                        with self.assertRaises(repair_control.RepairControlError):
+                            repair_control.record_failure_event(run, payload)
+                        self.assertFalse((run / "repairs/FEAT-001/repair-control.json").exists())
+                        continue
                     event = repair_control.record_failure_event(run, payload)["event"]
                     classification = repair_control.classify_failure(run, "FEAT-001", event["event_id"])["classification"]
                     self.assertEqual(classification["status"], expected)
@@ -855,9 +1090,9 @@ class RepairControlTests(unittest.TestCase):
         )["control"]
         self.assertEqual(completed["status"], "resolved")
         self.assertEqual(completed["feature_dispatches"], 2)
-        self.assertEqual(completed["feature_dispatch_limit"], 4)
+        self.assertIsNone(completed["feature_dispatch_limit"])
         self.assertEqual(completed["active_blocker"]["total_attempts"], 2)
-        self.assertEqual(completed["active_blocker"]["localized_limit"], 2)
+        self.assertEqual(completed["active_blocker"]["localized_limit"], 10)
         self.assertEqual(completed["active_blocker"]["attempts"][0]["result"], "failed_same_blocker")
         self.assertEqual(self.record_event(payload), event)
 
@@ -1112,6 +1347,8 @@ class RepairControlTests(unittest.TestCase):
              "--evidence-reference", "receipt"]),
             ("complete", "complete_remediation", ["--dispatch", "dispatch",
              "--result", "succeeded", "--verification-reference", "receipt"]),
+            ("complete", "complete_remediation", ["--dispatch", "dispatch",
+             "--result", "failed_verification", "--verification-reference", "evidence/qualification.json"]),
         ]
         for command, owner, options in cases:
             with self.subTest(command=command), mock.patch.object(sys, "argv", [
@@ -1122,9 +1359,29 @@ class RepairControlTests(unittest.TestCase):
                 self.assertEqual(repair_control.main(), 0)
                 self.assertEqual(call.call_args.args[:2], (self.run_dir, "SLICE-002"))
 
+    def isolate_empty_cleanup_inventory(self):
+        # These classifier fixtures use partial coordinator records. The real
+        # retirement owner and tampered-empty inventory are covered by the
+        # real-Git protected-retention suite; keep the classifier adapter real.
+        repair_control._workflow_engine()
+        import workflow_revision_retirement
+
+        def verify(run_dir, execution_id, rows):
+            self.assertEqual(run_dir, self.run_dir)
+            self.assertEqual(execution_id, "FEAT-001")
+            self.assertEqual(rows, [])
+            return True
+
+        patcher = mock.patch.object(
+            workflow_revision_retirement, "verify_protected_cleanup", side_effect=verify
+        )
+        self.cleanup_inventory_verifier = patcher.start()
+        self.addCleanup(patcher.stop)
+
     def environment_recovery_fixture(
         self, proposed="ENVIRONMENT_DEFECT", *, phase="evaluation", surface="evaluation"
     ):
+        self.isolate_empty_cleanup_inventory()
         integration = self.run_dir / "worktrees" / "FEAT-001" / "integration"
         integration.mkdir(parents=True)
         for arguments in (
@@ -1149,6 +1406,7 @@ class RepairControlTests(unittest.TestCase):
             json.dumps(
                 {
                     "schema": "workflow/execution-coordinator-v3",
+                    "execution_id": "FEAT-001",
                     "status": "integrated",
                     "active_wave": None,
                     "cleanup_retained": [],
@@ -1655,6 +1913,9 @@ class RepairControlTests(unittest.TestCase):
     def test_success_requires_ordered_commit_bound_revalidation(self) -> None:
         self._exercise_ordered_revalidation()
 
+    def test_promoted_revalidation_preserves_order_and_target_guards(self) -> None:
+        self._exercise_ordered_revalidation(promote_first=True)
+
     def test_independent_checker_repair_retains_prior_gate_obligations(self) -> None:
         original = self.classify(self.record_event())
         dispatched = repair_control.begin_remediation(
@@ -1713,7 +1974,7 @@ class RepairControlTests(unittest.TestCase):
     def test_prior_partial_and_complete_receipts_remain_historical(self) -> None:
         for count in (1, 6):
             with self.subTest(completed_gates=count), tempfile.TemporaryDirectory() as temporary:
-                self.run_dir = Path(temporary) / "run"
+                self.run_dir = Path(temporary).resolve() / "run"
                 payload = failure_payload()
                 original = self.classify(self.record_event(payload))
                 first = self._complete_localized(original, "mapping")["control"]
@@ -1810,7 +2071,10 @@ class RepairControlTests(unittest.TestCase):
     ) -> None:
         self._exercise_ordered_revalidation(route_refresh=True)
 
-    def _exercise_ordered_revalidation(self, route_refresh: bool = False) -> None:
+    def _exercise_ordered_revalidation(
+        self, route_refresh: bool = False, *, promote_first: bool = False
+    ) -> None:
+        self.isolate_empty_cleanup_inventory()
         self.assertEqual(repair_control.REVALIDATION_ROUTES["alignment"], "align")
         old_policy = mock.patch.dict(
             repair_control.REVALIDATION_ROUTES, {"alignment": "retired-test-owner"}
@@ -2044,7 +2308,9 @@ class RepairControlTests(unittest.TestCase):
         first_revalidation_id = None
         promoted_project = Path(self.temporary.name) / "promoted-project"
         for index, required in enumerate(control["revalidation"]["required"], start=1):
-            if required["surface"] == "commit":
+            if (promote_first and index == 1) or (
+                not promote_first and required["surface"] == "commit"
+            ):
                 subprocess.run(
                     ["git", "clone", str(integration), str(promoted_project)],
                     check=True,
@@ -2055,6 +2321,7 @@ class RepairControlTests(unittest.TestCase):
                     json.dumps(
                         {
                             "schema": "workflow/execution-coordinator-v3",
+                            "execution_id": "FEAT-001",
                             "status": "done",
                             "base_branch": "main",
                             "project_root": str(promoted_project),
@@ -2075,7 +2342,76 @@ class RepairControlTests(unittest.TestCase):
                 commit=integration_commit,
                 fingerprints=current_fingerprints,
             )
-            if required["surface"] == "commit":
+            if promote_first and index == 1:
+                before = repair_control._control_path(self.run_dir, "FEAT-001").read_bytes()
+                for surface in repair_control.REVALIDATION_ROUTES:
+                    self.assertEqual(
+                        repair_control._current_revalidation_commit(
+                            self.run_dir, "FEAT-001", surface
+                        ),
+                        integration_commit,
+                    )
+                for mutation in ("dirty", "head", "cleanup", "branch", "status", "inventory"):
+                    with self.subTest(promoted_mutation=mutation):
+                        saved_coordinator = coordinator_path.read_bytes()
+                        coordinator = json.loads(saved_coordinator)
+                        if mutation == "dirty":
+                            (promoted_project / "result.txt").write_text("drift\n")
+                        elif mutation == "head":
+                            coordinator["promoted_head"] = "0" * 40
+                        elif mutation == "cleanup":
+                            integration.mkdir(parents=True)
+                        elif mutation == "branch":
+                            subprocess.run(
+                                ["git", "branch", "repair-integration"],
+                                cwd=promoted_project, check=True, capture_output=True,
+                            )
+                        elif mutation == "status":
+                            coordinator["status"] = "cleanup"
+                        else:
+                            coordinator["cleanup_retained"] = None
+                        coordinator_path.write_text(json.dumps(coordinator))
+                        try:
+                            with self.assertRaises(repair_control.RepairControlError) as denied:
+                                repair_control.record_revalidation(self.run_dir, payload)
+                            self.assertEqual(denied.exception.code, "REVALIDATION_INVALID")
+                            self.assertEqual(
+                                repair_control._control_path(self.run_dir, "FEAT-001").read_bytes(),
+                                before,
+                            )
+                        finally:
+                            coordinator_path.write_bytes(saved_coordinator)
+                            (promoted_project / "result.txt").write_text("repaired\n")
+                            if integration.exists():
+                                integration.rmdir()
+                            if mutation == "branch":
+                                subprocess.run(
+                                    ["git", "branch", "-d", "repair-integration"],
+                                    cwd=promoted_project, check=True, capture_output=True,
+                                )
+                for surface, fingerprints, code in (
+                    (required["surface"], {**current_fingerprints, "plan": digest("9")},
+                     "REVALIDATION_INVALID"),
+                    ("evaluation", current_fingerprints, "REVALIDATION_OUT_OF_ORDER"),
+                ):
+                    changed = revalidation_payload(
+                        self.run_dir, surface, 0, commit=integration_commit,
+                        fingerprints=fingerprints,
+                    )
+                    with self.assertRaises(repair_control.RepairControlError) as denied:
+                        repair_control.record_revalidation(self.run_dir, changed)
+                    self.assertEqual(denied.exception.code, code)
+                    self.assertEqual(
+                        repair_control._control_path(self.run_dir, "FEAT-001").read_bytes(),
+                        before,
+                    )
+                # The negative helper writes its evidence file; restore this
+                # gate's exact positive artifact before testing branch authority.
+                payload = revalidation_payload(
+                    self.run_dir, required["surface"], index, commit=integration_commit,
+                    fingerprints=current_fingerprints,
+                )
+            if required["surface"] == "commit" or (promote_first and index == 1):
                 subprocess.run(
                     ["git", "checkout", "--detach", integration_commit],
                     cwd=promoted_project,
@@ -2223,172 +2559,69 @@ class RepairControlTests(unittest.TestCase):
             journal_path.read_text(encoding="utf-8"),
         )
 
-    def test_two_localized_and_one_design_attempt_are_hard_ceilings(self) -> None:
+    def test_ten_attempts_share_one_issue_budget_and_queue_exactly_once(self):
         event = self.record_event()
-        direct = self.classify(event)
-        first = repair_control.begin_remediation(
-            self.run_dir,
-            "FEAT-001",
-            str(direct["classification_id"]),
-            "localized",
-            "First localized hypothesis.",
-            "evidence/first",
-        )
-        repair_control.complete_remediation(
-            self.run_dir,
-            "FEAT-001",
-            first["attempt"]["dispatch_id"],
-            "failed_same_blocker",
-            "First oracle failure.",
-        )
-        localized = self.record_localized(event)
-        second_classification = self.classify(event, localized)
-        second = repair_control.begin_remediation(
-            self.run_dir,
-            "FEAT-001",
-            str(second_classification["classification_id"]),
-            "localized",
-            "Second localized hypothesis.",
-            "evidence/second",
-        )
-        repair_control.complete_remediation(
-            self.run_dir,
-            "FEAT-001",
-            second["attempt"]["dispatch_id"],
-            "failed_same_blocker",
-            "Second oracle failure.",
-        )
-        another_localized = localized_diagnosis(
-            event, created_at="2026-07-28T10:07:00Z"
-        )
-        another_localized["causal_chain"] = [
-            "A new observation enters the mapper.",
-            "A different branch selects the stale field.",
-            "Evaluation still fails.",
-        ]
-        another_localized["evidence_references"] = [
-            "evidence/FEAT-001/third-diagnosis.md"
-        ]
-        third_diagnosis = repair_control.record_diagnosis(
-            self.run_dir, another_localized
-        )["diagnosis"]
-        third_classification = self.classify(event, third_diagnosis)
-        with self.assertRaises(repair_control.RepairControlError) as localized_block:
-            repair_control.begin_remediation(
-                self.run_dir,
-                "FEAT-001",
-                str(third_classification["classification_id"]),
-                "localized",
-                "Third localized hypothesis.",
-                "evidence/third",
-            )
-        self.assertEqual(localized_block.exception.code, "REPAIR_BUDGET_EXHAUSTED")
-
-        design = repair_control.record_diagnosis(self.run_dir, design_diagnosis(event))[
-            "diagnosis"
-        ]
-        design_classification = self.classify(event, design)
-        third = repair_control.begin_remediation(
-            self.run_dir,
-            "FEAT-001",
-            str(design_classification["classification_id"]),
-            "design",
-            "The ownership boundary violates the accepted invariant.",
-            "evidence/design-proof",
-        )
-        self.assertEqual(third["attempt"]["ordinal"], 3)
-        repair_control.complete_remediation(
-            self.run_dir,
-            "FEAT-001",
-            third["attempt"]["dispatch_id"],
-            "failed_same_blocker",
-            "The design-scale oracle still failed.",
-        )
-        control = repair_control._load_control(self.run_dir, "FEAT-001")
-        self.assertEqual(control["status"], "blocked_after_design_remediation")
+        for index in range(1, 11):
+            diagnosis = None
+            scale = "design" if index == 3 else "localized"
+            if index > 1:
+                payload = design_diagnosis(event) if scale == "design" else localized_diagnosis(event)
+                payload["causal_chain"] = [f"Observation {index} enters mapper.",
+                                           f"Boundary {index} selects stale value."]
+                payload["evidence_references"] = [f"evidence/diagnosis-{index}"]
+                diagnosis = repair_control.record_diagnosis(self.run_dir, payload)["diagnosis"]
+            classification = self.classify(event, diagnosis)
+            dispatch = repair_control.begin_remediation(
+                self.run_dir, "FEAT-001", classification["classification_id"], scale,
+                f"Evidence-derived hypothesis {index}.", f"evidence/repair-{index}")
+            self.assertEqual(dispatch["attempt"]["ordinal"], index)
+            result = repair_control.complete_remediation(
+                self.run_dir, "FEAT-001", dispatch["attempt"]["dispatch_id"],
+                "failed_same_blocker", f"Oracle {index} still fails.")
+            self.assertEqual(result["control"]["status"], "exhausted" if index == 10 else "diagnosis_required")
+        queue = repair_control._continuation().issues(self.run_dir)
+        self.assertEqual(len(queue), 1)
+        self.assertEqual(queue[0]["attempts"], 10)
+        before = repair_control._control_path(self.run_dir, "FEAT-001").read_bytes()
         with self.assertRaises(repair_control.RepairControlError):
-            repair_control.begin_remediation(
-                self.run_dir,
-                "FEAT-001",
-                str(design_classification["classification_id"]),
-                "design",
-                "A repeated design hypothesis.",
-                "evidence/repeated-design",
-            )
+            repair_control.begin_remediation(self.run_dir, "FEAT-001", classification["classification_id"],
+                "localized", "An eleventh proposed repair.", "evidence/eleventh")
+        self.assertEqual(len(list((self.run_dir / "repairs/FEAT-001/dispatches").glob("*.json"))), 10)
+        self.assertEqual(repair_control._control_path(self.run_dir, "FEAT-001").read_bytes(), before)
 
-    def test_sixty_minute_ceiling_stops_before_dispatch(self) -> None:
+    def test_issue_budget_has_no_implicit_hour_deadline(self):
         event = self.record_event()
         classification = self.classify(event)
-        with self.assertRaises(repair_control.RepairControlError) as blocked:
-            repair_control.begin_remediation(
-                self.run_dir,
-                "FEAT-001",
-                str(classification["classification_id"]),
-                "localized",
-                "A bounded hypothesis.",
-                "evidence/time-boundary",
-                active_seconds_delta=3600,
-            )
-        self.assertEqual(blocked.exception.code, "REPAIR_BUDGET_EXHAUSTED")
+        repair_control.begin_remediation(self.run_dir, "FEAT-001", classification["classification_id"],
+            "localized", "A bounded hypothesis.", "evidence/time", active_seconds_delta=3600)
         control = repair_control._load_control(self.run_dir, "FEAT-001")
-        self.assertEqual(control["active_blocker"]["stop_trigger"], "time_limit")
+        self.assertEqual(control["active_blocker"]["active_seconds"], 3600)
+        self.assertIsNone(control["active_blocker"]["time_limit_seconds"])
 
-    def test_four_feature_dispatch_ceiling_spans_independent_blockers(self) -> None:
-        for index in range(1, 6):
-            payload = failure_payload(
-                component=f"component-{index}",
-                operation=f"operation-{index}",
-                independent=(
-                    f"Evidence proves blocker {index} is causally independent."
-                    if index > 1
-                    else None
-                ),
-                created_at=f"2026-07-28T10:0{index}:00Z",
-            )
-            event = repair_control.record_failure_event(self.run_dir, payload)["event"]
-            classification = repair_control.classify_failure(
-                self.run_dir, "FEAT-001", str(event["event_id"])
-            )["classification"]
-            if index == 5:
-                with self.assertRaises(repair_control.RepairControlError) as blocked:
-                    repair_control.begin_remediation(
-                        self.run_dir,
-                        "FEAT-001",
-                        str(classification["classification_id"]),
-                        "localized",
-                        f"Independent hypothesis {index}.",
-                        f"evidence/independent-{index}",
-                    )
-                self.assertEqual(blocked.exception.code, "REPAIR_BUDGET_EXHAUSTED")
-                break
-            attempt = repair_control.begin_remediation(
-                self.run_dir,
-                "FEAT-001",
-                str(classification["classification_id"]),
-                "localized",
-                f"Independent hypothesis {index}.",
-                f"evidence/independent-{index}",
-            )
-            repair_control.complete_remediation(
-                self.run_dir,
-                "FEAT-001",
-                attempt["attempt"]["dispatch_id"],
-                "succeeded",
-                f"Independent oracle {index} passed.",
-            )
+    def test_independent_issues_and_recurrence_preserve_separate_counts(self):
+        for index in range(1, 13):
+            component = f"component-{index}" if index < 12 else "component-1"
+            payload = failure_payload(component=component,
+                independent="Evidence identifies this distinct source boundary." if index > 1 else None,
+                created_at=f"2026-07-28T10:{index:02}:00Z")
+            event = self.record_event(payload)
+            classification = self.classify(event, self.record_localized(event) if index == 12 else None)
+            attempt = repair_control.begin_remediation(self.run_dir, "FEAT-001", classification["classification_id"],
+                "localized", f"Independent hypothesis {index}.", f"evidence/independent-{index}")
+            self.assertEqual(attempt["attempt"]["ordinal"], 2 if index == 12 else 1)
+            repair_control.complete_remediation(self.run_dir, "FEAT-001", attempt["attempt"]["dispatch_id"],
+                "succeeded", f"Oracle {index} passed.")
+        self.assertEqual(repair_control._load_control(self.run_dir, "FEAT-001")["feature_dispatches"], 12)
 
-    def test_exhausted_observation_replay_is_atomic(self) -> None:
+    def test_observation_time_replay_is_atomic_without_implicit_deadline(self):
         self.record_event()
         args = (self.run_dir, "FEAT-001", "Which boundary?", "Mapper defect.",
                 "evidence/observation-1", "decision_changing")
         for _ in range(2):
-            with self.assertRaises(repair_control.RepairControlError) as error:
-                repair_control.record_experiment(*args, active_seconds_delta=3600)
-            self.assertEqual(error.exception.code, "REPAIR_BUDGET_EXHAUSTED")
+            repair_control.record_experiment(*args, active_seconds_delta=3600)
             control = repair_control._load_control(self.run_dir, "FEAT-001")
             self.assertEqual(control["active_blocker"]["active_seconds"], 3600)
             self.assertEqual(len(control["active_blocker"]["experiments"]), 1)
-            self.assertEqual(control["active_blocker"]["experiments"][0]["outcome"], "exhausted")
 
     def test_diagnostic_time_rejects_malformed_and_changed_replay(self) -> None:
         self.record_event()

@@ -62,6 +62,16 @@ local Codex home.
   JavaScript semicolon. It never evaluates those expressions. Literal values,
   ambiguous syntax and provider-specific credential patterns remain blocked;
   placeholder text elsewhere on a line cannot exempt a credential assignment.
+  Only the actual `apply_patch` tool branch enables recognition of complete
+  native Add-file bodies; patch-looking text and payload flags cannot opt in.
+  Complete native Add-file patches can contain exact unquoted identifier
+  references in single-line Python call keyword arguments and function parameter
+  defaults. The complete added body must parse as Python within a 1 MiB patch
+  bound, and each reference line is limited to 4 KiB. Original diagnostic
+  coordinates are retained. Update/Move hunks, bare Write/Edit text, shell/MCP
+  fragments, quoted defaults, standalone assignments, multiline expressions and
+  incomplete source regions receive no identifier-reference exemption.
+  Every adjacent assignment and provider pattern is still screened independently.
 - An active run also covers coordinator-registered integration and worker
   worktrees outside the original checkout. The hook verifies canonical Git
   root/common directory, branch, and recorded HEAD before sensitive Git actions.
@@ -85,6 +95,15 @@ local Codex home.
   through variable expansion, command substitution, an interpreter, or another
   generated program. Workflow skills must issue only the canonical direct
   commands and must not construct guarded actions indirectly.
+- Obvious-path extraction recognizes a leading standalone Python stdin heredoc
+  with a quoted delimiter and UTF-8 source. It masks validated Python comments
+  and screens each supported multiline text literal as one complete value,
+  preserving path strings without treating words in literal prose as operands.
+  Actual code and following shell commands retain their path screening;
+  genuine home operands and unknown named homes keep their original behavior.
+  Unsupported recognized headers, source encodings, dynamic or combined
+  multiline literals, incomplete bodies and invalid Python deny.
+  Secret, dangerous-command and Git checks still inspect the original payload.
 - Active-run raw merge, approval and workflow-dispatch commands are denied,
   including CLI wrappers, REST/GraphQL and MCP variants. Caller-written passed
   labels and legacy command authorization files cannot permit them.

@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import importlib.util
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -164,6 +165,42 @@ def fixture(parent, request):
         safety=dict(reserved_paths=[]),
     )
     P.private_write(bundle / "manifest.draft.json", P.canonical(draft))
+    return target, bundle, draft
+
+
+def combined_fixture(parent, nested_root="deployment"):
+    """Combine two real producers without mocking their validation."""
+    parent = Path(parent).resolve()
+    target, bundle, draft = fixture(parent, P.default_request())
+    other = parent / "nested-fixture"
+    other.mkdir()
+    request = P.default_request(
+        root=nested_root, name="example-installer", package="example_installer"
+    )
+    request.update(
+        candidate_set_id="python-installer",
+        component_id="installer",
+        materialization_unit_id="installer",
+    )
+    _, nested_bundle, nested = fixture(other, request)
+    source = nested_bundle / "candidates/python-project/python-main"
+    destination = bundle / "candidates/python-project/python-installer"
+    shutil.copytree(source, destination)
+    for key in ("candidate_sets", "operations"):
+        for item in nested[key]:
+            if item["owner"] != "python-project":
+                continue
+            field = "manifest" if key == "candidate_sets" else "candidate"
+            item[field] = item[field].replace("/python-main/", "/python-installer/")
+            draft[key].append(item)
+    draft["validations"].extend(
+        item for item in nested["validations"] if item["owner"] == "python-project"
+    )
+    for key in ("capabilities", "materialization_units"):
+        draft[key].extend(nested[key])
+    draft["project"]["repository_shape"] = "multi-component"
+    P.private_write(bundle / "combined.json", P.canonical(draft))
+    (bundle / "manifest.draft.json").write_bytes(P.canonical(draft))
     return target, bundle, draft
 
 
@@ -335,17 +372,189 @@ class PythonProducerTests(unittest.TestCase):
                 S.finalize_bundle(target, bundle)
             self.assertFalse(target.exists())
 
-    def test_root_is_only_python_unit_and_files_cannot_be_dot(self):
+    def test_root_and_independent_nested_python_apply_and_replay(self):
+        with tempfile.TemporaryDirectory() as directory:
+            target, bundle, draft = combined_fixture(directory)
+            result = S.finalize_bundle(target, bundle)
+            S.apply_bundle(target, bundle, result["bundle_digest"])
+            before = {
+                op["path"]: (target / op["path"]).stat().st_mtime_ns
+                for op in draft["operations"]
+            }
+            S.apply_bundle(target, bundle, result["bundle_digest"])
+            self.assertEqual(
+                before,
+                {
+                    op["path"]: (target / op["path"]).stat().st_mtime_ns
+                    for op in draft["operations"]
+                },
+            )
+            (target / "deployment/pyproject.toml").write_text("changed\n")
+            with self.assertRaises(S.ScaffoldError):
+                S.apply_bundle(target, bundle, result["bundle_digest"])
+
+    def test_nested_units_cannot_enter_root_python_owned_trees(self):
+        for root in (
+            "src/other",
+            "tests/other",
+            "scripts/other",
+            "dist/other",
+            "build/other",
+            ".venv/other",
+            ".ruff_cache/other",
+            ".pytest_cache/other",
+            "SRC/other",
+        ):
+            with self.subTest(root=root), tempfile.TemporaryDirectory() as directory:
+                target, bundle, _ = combined_fixture(directory, root)
+                with self.assertRaisesRegex(S.ScaffoldError, "root Python"):
+                    S.finalize_bundle(target, bundle)
+                self.assertFalse(target.exists())
+
+    def test_root_and_nested_bindings_cannot_be_swapped(self):
+        with tempfile.TemporaryDirectory() as directory:
+            target, bundle, draft = combined_fixture(directory)
+            operation = next(
+                op
+                for op in draft["operations"]
+                if op["path"] == "deployment/pyproject.toml"
+            )
+            operation["materialization_unit_id"] = "main"
+            (bundle / "manifest.draft.json").write_bytes(P.canonical(draft))
+            with self.assertRaisesRegex(S.ScaffoldError, "outside materialization"):
+                S.finalize_bundle(target, bundle)
+            self.assertFalse(target.exists())
+
+    def test_root_is_unique_python_unit_and_files_cannot_be_dot(self):
         with tempfile.TemporaryDirectory() as directory:
             target, bundle, draft = fixture(directory, P.default_request())
             other = copy.deepcopy(draft["materialization_units"][0])
-            other.update(id="other", path="apps/other")
+            other.update(id="other")
             draft["materialization_units"].append(other)
             (bundle / "manifest.draft.json").write_bytes(P.canonical(draft))
-            with self.assertRaisesRegex(S.ScaffoldError, "sole Python"):
+            with self.assertRaisesRegex(
+                S.ScaffoldError, "duplicate materialization unit path"
+            ):
                 S.finalize_bundle(target, bundle)
         with self.assertRaises(S.ScaffoldError):
             S._normalize_relative_path(".", "operation")
+
+    def test_duplicate_and_overlapping_nested_units_fail_before_writes(self):
+        for path in ("deployment", "Deployment", "deployment/child"):
+            with self.subTest(path=path), tempfile.TemporaryDirectory() as directory:
+                target, bundle, draft = combined_fixture(directory)
+                other = copy.deepcopy(draft["materialization_units"][1])
+                other.update(id="duplicate", path=path)
+                draft["materialization_units"].append(other)
+                (bundle / "manifest.draft.json").write_bytes(P.canonical(draft))
+                with self.assertRaises(S.ScaffoldError):
+                    S.finalize_bundle(target, bundle)
+                self.assertFalse(target.exists())
+
+    def test_non_python_root_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            target, bundle, draft = fixture(directory, P.default_request())
+            draft["materialization_units"][0]["owner"] = "frontend-project"
+            (bundle / "manifest.draft.json").write_bytes(P.canonical(draft))
+            with self.assertRaisesRegex(S.ScaffoldError, "only for a Python"):
+                S.finalize_bundle(target, bundle)
+            self.assertFalse(target.exists())
+
+    def test_case_alias_cannot_escape_nested_ownership(self):
+        with tempfile.TemporaryDirectory() as directory:
+            target, bundle, draft = combined_fixture(directory)
+            # Rebind an operation through a different directory spelling. A root
+            # fallback must not admit it even before candidate integrity checks.
+            operation = next(
+                op
+                for op in draft["operations"]
+                if op["path"] == "deployment/pyproject.toml"
+            )
+            operation.update(
+                path="Deployment/pyproject.toml", materialization_unit_id="main"
+            )
+            (bundle / "manifest.draft.json").write_bytes(P.canonical(draft))
+            with self.assertRaisesRegex(S.ScaffoldError, "directory spelling"):
+                S.finalize_bundle(target, bundle)
+            self.assertFalse(target.exists())
+
+    def test_shared_directory_case_alias_and_folded_ancestry_fail(self):
+        for paths in (
+            ["Frontend/a.txt", "frontend/b.txt"],
+            ["FRONTEND", "frontend/b.txt"],
+        ):
+            with self.subTest(paths=paths), self.assertRaises(S.ScaffoldError):
+                S._validate_path_set(paths, set())
+
+    def test_root_python_and_real_frontend_candidates_apply(self):
+        frontend_tests = load(
+            "frontend_mixed_fixture",
+            ROOT / "frontend-project/scripts/test_frontend_project.py",
+        )
+        frontend = frontend_tests.MODULE
+        with tempfile.TemporaryDirectory() as directory:
+            target, bundle, draft = fixture(directory, P.default_request())
+            request = frontend_tests.FrontendProjectTest()._request()
+            request_file = Path(directory) / "frontend-request.json"
+            request_file.write_bytes(P.canonical(request))
+            destination = bundle / "candidates/frontend-project/frontend-web"
+            destination.parent.mkdir(mode=0o700)
+            frontend.render_candidates(request_file, destination)
+            manifest = json.loads((destination / "manifest.json").read_text())
+            relative = "candidates/frontend-project/frontend-web/manifest.json"
+            draft["candidate_sets"].append(
+                dict(
+                    id=manifest["candidate_set_id"],
+                    owner=manifest["owner"],
+                    materialization_unit_id="web",
+                    profile=manifest["profile"],
+                    input_sha256=manifest["input_sha256"],
+                    manifest=relative,
+                    manifest_sha256=P.digest(
+                        (destination / "manifest.json").read_bytes()
+                    ),
+                    operation_paths=[item["path"] for item in manifest["files"]],
+                    validation_ids=[item["id"] for item in manifest["validations"]],
+                )
+            )
+            draft["operations"].extend(
+                dict(
+                    path=item["path"],
+                    action="create",
+                    owner="frontend-project",
+                    materialization_unit_id="web",
+                    candidate_set_id="frontend-web",
+                    candidate=str(Path(relative).parent / item["candidate"]),
+                    mode=item["mode"],
+                )
+                for item in manifest["files"]
+            )
+            draft["validations"].extend(manifest["validations"])
+            draft["capabilities"].append(
+                dict(
+                    id="web",
+                    kind="web-ui",
+                    status="required",
+                    materialization_unit_ids=["web"],
+                    trigger=None,
+                )
+            )
+            draft["materialization_units"].append(
+                dict(
+                    id="web",
+                    kind="frontend-source",
+                    path="apps/web",
+                    language="typescript",
+                    framework="react-vite",
+                    owner="frontend-project",
+                    invocation_scope="coordinated-candidate",
+                )
+            )
+            (bundle / "manifest.draft.json").write_bytes(P.canonical(draft))
+            result = S.finalize_bundle(target, bundle)
+            S.apply_bundle(target, bundle, result["bundle_digest"])
+            self.assertTrue((target / "apps/web/package.json").is_file())
+            self.assertTrue((target / "pyproject.toml").is_file())
 
     def test_metadata_readme_must_be_bound(self):
         with tempfile.TemporaryDirectory() as directory:

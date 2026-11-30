@@ -1,0 +1,369 @@
+{
+  "schema_version": 1,
+  "edition": "1.34",
+  "status": "selected-design-not-implemented",
+  "behavior": "behavior/git-repositories-and-artifact-registries.md",
+  "execution_backend": "aep",
+  "external_agent_runners": "out-of-scope",
+  "required_definitions": [
+    "ServiceTarget",
+    "NativeEndpointPolicy",
+    "NativeIntegrationProfile",
+    "RepositoryBinding",
+    "ArtifactDestination",
+    "BuildRequest",
+    "BuildRecord",
+    "BuildResult",
+    "PublicationIntent",
+    "ArtifactPublication",
+    "NativeIntegrationProfileCreate",
+    "NativeIntegrationProfileRevision",
+    "NativeResourceCommand",
+    "RepositoryBindingRevision",
+    "ArtifactDestinationRevision",
+    "NativeResourceReviewBinding",
+    "HostedPublishingSkillManifest",
+    "NativeReleaseManifest",
+    "BuildExecutionProfile",
+    "WorkspaceStorageProfile",
+    "PublicationDestinationProfile",
+    "EmailProposal",
+    "EmailSubmissionReceipt",
+    "EmailNotificationIntent",
+    "StandingEmailAuthorization",
+    "SmtpConnectionTestReceipt"
+  ],
+  "adapter_profiles": [
+    {
+      "profile_id": "generic-git-https",
+      "target_kind": "git",
+      "transport": "https",
+      "operations": [
+        "fetch",
+        "push_branch",
+        "create_tag",
+        "inspect_repository"
+      ],
+      "qualification": "not-qualified",
+      "owner": "mcp",
+      "activation": "Exact offering/version, auth/resource scope, endpoint policy and operation evidence required; no implied generic API support."
+    },
+    {
+      "profile_id": "generic-git-ssh",
+      "target_kind": "git",
+      "transport": "ssh",
+      "operations": [
+        "fetch",
+        "push_branch",
+        "create_tag",
+        "inspect_repository"
+      ],
+      "qualification": "not-qualified",
+      "owner": "mcp",
+      "activation": "Exact offering/version, auth/resource scope, endpoint policy and operation evidence required; no implied generic API support."
+    },
+    {
+      "profile_id": "github-api",
+      "target_kind": "provider_api",
+      "transport": "https",
+      "operations": [
+        "create_review",
+        "merge",
+        "publish_release",
+        "inspect_repository",
+        "inspect_review",
+        "inspect_release"
+      ],
+      "qualification": "not-qualified",
+      "owner": "mcp",
+      "activation": "Exact offering/version, auth/resource scope, endpoint policy and operation evidence required; no implied generic API support."
+    },
+    {
+      "profile_id": "gitlab-api",
+      "target_kind": "provider_api",
+      "transport": "https",
+      "operations": [
+        "create_review",
+        "merge",
+        "inspect_repository",
+        "inspect_review"
+      ],
+      "qualification": "not-qualified",
+      "owner": "mcp",
+      "activation": "Exact offering/version, auth/resource scope, endpoint policy and operation evidence required; no implied generic API support."
+    },
+    {
+      "profile_id": "bitbucket-cloud-api",
+      "target_kind": "provider_api",
+      "transport": "https",
+      "operations": [
+        "create_review",
+        "merge",
+        "inspect_repository",
+        "inspect_review"
+      ],
+      "qualification": "not-qualified",
+      "owner": "mcp",
+      "activation": "Exact offering/version, auth/resource scope, endpoint policy and operation evidence required; no implied generic API support."
+    },
+    {
+      "profile_id": "generic-oci",
+      "target_kind": "oci_registry",
+      "transport": "https",
+      "operations": [
+        "read_artifact",
+        "publish_image",
+        "publish_chart"
+      ],
+      "qualification": "not-qualified",
+      "owner": "mcp",
+      "activation": "Exact offering/version, auth/resource scope, endpoint policy and operation evidence required; no implied generic API support."
+    },
+    {
+      "profile_id": "chartmuseum",
+      "target_kind": "helm_repository",
+      "transport": "https",
+      "operations": [
+        "read_artifact",
+        "publish_chart"
+      ],
+      "qualification": "not-qualified",
+      "owner": "mcp",
+      "activation": "Exact offering/version, auth/resource scope, endpoint policy and operation evidence required; no implied generic API support."
+    },
+    {
+      "profile_id": "generic-helm-https",
+      "target_kind": "helm_repository",
+      "transport": "https",
+      "operations": [
+        "read_artifact"
+      ],
+      "qualification": "not-qualified",
+      "owner": "mcp",
+      "activation": "Read-only index/archive access; each origin, dependency and authentication profile requires qualification. No upload API inferred."
+    },
+    {
+      "profile_id": "smtp-submission",
+      "target_kind": "smtp",
+      "transport": "smtp-tls",
+      "operations": [
+        "handshake",
+        "propose_email",
+        "submit_email"
+      ],
+      "qualification": "not-qualified",
+      "owner": "effects",
+      "activation": "Exact SmtpSubmissionProfile, current connection/credential/policy generation, approved recipient/sender scope and SMTP-01 through SMTP-10 evidence; proposals and effects use existing owners."
+    }
+  ],
+  "skill_adaptations": [
+    {
+      "skill": "publish-image",
+      "invocation": "explicit-only",
+      "delivery": "not-started",
+      "execution_backend": "aep",
+      "requires_hosted_dependency_closure": true,
+      "desktop_helpers_compatible": false,
+      "state_owner": "application_db/Temporal",
+      "source_changes_in_this_package": false
+    },
+    {
+      "skill": "publish-helm",
+      "invocation": "explicit-only",
+      "delivery": "not-started",
+      "execution_backend": "aep",
+      "requires_hosted_dependency_closure": true,
+      "desktop_helpers_compatible": false,
+      "state_owner": "application_db/Temporal",
+      "source_changes_in_this_package": false
+    },
+    {
+      "skill": "publish-release",
+      "invocation": "explicit-only",
+      "delivery": "not-started",
+      "execution_backend": "aep",
+      "requires_hosted_dependency_closure": true,
+      "desktop_helpers_compatible": false,
+      "state_owner": "application_db/Temporal",
+      "source_changes_in_this_package": false
+    }
+  ],
+  "acceptance_ids": [
+    "GRA-01",
+    "GRA-02",
+    "GRA-03",
+    "GRA-04",
+    "GRA-05",
+    "GRA-06",
+    "GRA-07",
+    "GRA-08",
+    "GRA-09",
+    "GRA-10",
+    "GRA-11",
+    "GRA-12",
+    "GRA-13",
+    "GRA-14",
+    "GRA-15",
+    "GRA-16"
+  ],
+  "builder": {
+    "engine": "BuildKit",
+    "output": "oci",
+    "push": false,
+    "network": "disabled-after-staging",
+    "qualification": "not-qualified",
+    "required_gate": "Q-AEP-BUILDS",
+    "runtime": "qualified-dedicated-gVisor-builder-profile",
+    "privileged_fallback": false,
+    "secret_mounts": false,
+    "shared_daemon": false,
+    "profile_definition": "BuildExecutionProfile",
+    "profile_registry": "DeploymentProfile.spec.profile_registry.build_execution",
+    "sandbox_local_root": true,
+    "sandbox_local_capabilities": "exact signed allowlist; SYS_ADMIN implies sandbox-local privilege escalation",
+    "host_privilege": false,
+    "ordinary_c33_profile_unchanged": true,
+    "candidate_buildkit": "v0.35.1",
+    "candidate_runsc": "release-20261123.0"
+  },
+  "hosted_skill_contract": {
+    "definition": "HostedPublishingSkillManifest",
+    "schema_version": 1,
+    "custody": "Protected immutable Artifact, referenced by ExtensionInstallation.evidence_ids; qualified digest bound into BuildRecord/BuildResult.",
+    "qualification": "not-qualified"
+  },
+  "action_templates": [
+    {
+      "id": "native.git.publish-branch.v1",
+      "manifest_definition": "RepositoryIntegration",
+      "operation": "push_branch",
+      "permissions": [
+        "project.repositories.write"
+      ],
+      "parameters": [
+        "repository_integration_id",
+        "repository_integration_digest"
+      ]
+    },
+    {
+      "id": "native.provider.create-review.v1",
+      "manifest_definition": "RepositoryIntegration",
+      "operation": "create_review",
+      "permissions": [
+        "project.repositories.write"
+      ],
+      "parameters": [
+        "repository_integration_id",
+        "repository_integration_digest"
+      ]
+    },
+    {
+      "id": "native.provider.merge.v1",
+      "manifest_definition": "RepositoryIntegration",
+      "operation": "merge",
+      "permissions": [
+        "project.repositories.merge"
+      ],
+      "parameters": [
+        "repository_integration_id",
+        "repository_integration_digest"
+      ]
+    },
+    {
+      "id": "native.artifact.publish.v1",
+      "manifest_definition": "PublicationIntent",
+      "operation": "publish_image_or_chart",
+      "permissions": [
+        "project.artifacts.publish"
+      ],
+      "parameters": [
+        "publication_id",
+        "intent_digest"
+      ]
+    },
+    {
+      "id": "native.release.create-tag.v1",
+      "manifest_definition": "NativeReleaseManifest",
+      "operation": "create_tag",
+      "permissions": [
+        "project.repositories.write",
+        "project.releases.publish"
+      ],
+      "parameters": [
+        "release_manifest_id",
+        "release_manifest_digest"
+      ]
+    },
+    {
+      "id": "native.release.create.v1",
+      "manifest_definition": "NativeReleaseManifest",
+      "operation": "publish_release",
+      "permissions": [
+        "project.releases.publish"
+      ],
+      "parameters": [
+        "release_manifest_id",
+        "release_manifest_digest"
+      ]
+    },
+    {
+      "id": "native.release.asset.v1",
+      "manifest_definition": "NativeReleaseManifest",
+      "operation": "publish_release",
+      "permissions": [
+        "project.artifacts.publish",
+        "project.releases.publish"
+      ],
+      "parameters": [
+        "release_manifest_id",
+        "release_manifest_digest",
+        "publication_id"
+      ]
+    },
+    {
+      "id": "native.smtp.send.v1",
+      "manifest_definition": "EmailProposal",
+      "receipt_definition": "EmailSubmissionReceipt",
+      "operation": "submit_email",
+      "permissions": [
+        "approval.decide"
+      ],
+      "parameters": [
+        "email_proposal_id",
+        "email_proposal_digest"
+      ]
+    }
+  ],
+  "read_tools": [
+    {
+      "id": "native.inspect_repository.v1",
+      "operation": "inspect_repository",
+      "permission": "project.repositories.read"
+    },
+    {
+      "id": "native.inspect_review.v1",
+      "operation": "inspect_review",
+      "permission": "project.repositories.read"
+    },
+    {
+      "id": "native.inspect_release.v1",
+      "operation": "inspect_release",
+      "permission": "project.artifacts.read"
+    },
+    {
+      "id": "native.read_artifact.v1",
+      "operation": "read_artifact",
+      "permission": "project.artifacts.read"
+    }
+  ],
+  "smtp_notification_contract": {
+    "owner_definition": "EmailNotificationIntent",
+    "payload_definition": "EmailProposal",
+    "receipt_definition": "EmailSubmissionReceipt",
+    "service_effect_owner_kind": "notification",
+    "service_effect_operation": "notification_send",
+    "prepare_operation": "ensure_automation_notification",
+    "authority_owner": "WorkAuthorization",
+    "handshake_receipt_definition": "SmtpConnectionTestReceipt"
+  }
+}

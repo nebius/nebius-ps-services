@@ -102,10 +102,22 @@ PR, resolve the installed `worktree` skill and invoke its Python manager's
 checkout.
 If it reports any managed child, integration candidate, nested worker, or
 inconsistent ownership claim, stop and route to its owning local workflow.
-Only a genuinely unmanaged manual worktree may pass as `unmanaged`. This guard
+Only a genuinely unmanaged manual worktree or an authenticated released
+automatic delivery checkout may pass as `unmanaged`. This guard
 also overrides active SDLC publication mode: managed children integrate
 locally, while only an unmanaged final source branch may use the PR workflow
 below.
+
+## Completed automatic delivery
+
+A verified, released automatic delivery checkout is an ordinary publication
+source after its local run completes. Consume the Worktree owner's final
+receipt for its actual destination branch and validated aggregate commit;
+do not substitute an earlier slice `promoted_head`. Pending destinations and
+managed child/candidate checkouts remain unavailable to ordinary publication.
+This release grants no push, PR or merge authority. On an explicit publication
+request, retain ordinary selected-branch reuse, repository-root `git add -A`,
+current-base review and protected merge rules. Do not collect other worktrees.
 
 ## Active Agentic SDLC Publication Mode
 

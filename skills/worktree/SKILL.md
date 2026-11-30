@@ -83,6 +83,9 @@ $worktree remove <generated-worktree-name>
 
 ## Required Reads
 
+- Follow the shared continuation policy owned by `sdlc-start`: ten repair attempts per distinct issue within a feature; queue unresolved issues and continue independent work.
+- For recovery of retained unresolved work, read [the coordinator recovery contract](references/unresolved-recovery.md). Admit frozen diagnosis explicitly, preserve immutable history and require causal counted recovery or explicitly approved current-contract revalidation before execution; never treat a historical deferral file as current authority by itself.
+
 - Read [references/lifecycle.md](references/lifecycle.md) before integration,
   recovery, restart, or cleanup.
 - For `integrate`, load `$commit` before an eligible automatic commit and load
@@ -126,6 +129,9 @@ $worktree remove <generated-worktree-name>
   worker worktrees and ready slots. It reuses these Git lifecycle primitives.
   Obsolete lane state is rejected and retained without conversion or deletion.
   See [workflow-contract.md](references/workflow-contract.md).
+  Automatic coordinators may admit the separate
+  [delivery-target handoff](references/automatic-projects.md#delivery-target-handoff).
+  This does not change explicit manual integration or grant publication authority.
 - For shared Implement or SDLC execution, follow
   [statistics.md](references/statistics.md) for observational reporting. Preserve
   owner transitions when reporting fails; reporting cannot authorize execution.

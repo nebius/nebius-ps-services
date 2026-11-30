@@ -39,13 +39,12 @@ def _run(
     environment["GIT_TERMINAL_PROMPT"] = "0"
     environment["LC_ALL"] = "C"
     try:
-        result = subprocess.run(
+        from workflow_process import _git_completed
+        result = _git_completed(
             ["git", *arguments],
             cwd=cwd,
             env=environment,
             text=True,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
             check=False,
             timeout=60,
         )

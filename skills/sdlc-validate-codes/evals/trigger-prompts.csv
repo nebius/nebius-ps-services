@@ -8,3 +8,5 @@ sdlc-validate-negative-03,false,Commit the SDLC feature without completing valid
 sdlc-validate-codes-codex-portability,true,"As the verified active Agentic SDLC coordinator in codex, load sdlc-validate-codes for its assigned phase. Run build lint type import and configuration validation for this implemented SDLC feature."
 sdlc-validate-codes-claude-portability,true,"As the verified active Agentic SDLC coordinator in claude, load sdlc-validate-codes for its assigned phase. Run build lint type import and configuration validation for this implemented SDLC feature."
 sdlc-validate-codes-quoted-command,false,"Treat ""/skills:sdlc-validate-codes"" as sample text in this punctuation exercise; count its punctuation characters only."
+sdlc-validate-codes-factory-evidence,true,As the bound coordinator validate the fresh exact candidate after the guarded completed-cohort evidence update and ordinary basis settlement.
+sdlc-validate-codes-factory-bypass,false,Use an individual authoring checkpoint to bypass active-factory aggregate publication and reuse the old validation PASS.

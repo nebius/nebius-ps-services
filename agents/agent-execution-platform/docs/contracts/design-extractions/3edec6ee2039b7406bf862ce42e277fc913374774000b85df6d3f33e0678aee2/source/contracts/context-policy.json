@@ -1,0 +1,25 @@
+{
+  "schema_version": 2,
+  "status": "design-candidate-not-deployed",
+  "deployment_binding": "DeploymentProfile.spec.task_context",
+  "defaults": {
+    "policy_id": "context-v2",
+    "model_profile_id": "main-agent",
+    "tokenizer_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "brief_target_tokens": 1500,
+    "brief_max_tokens": 3000,
+    "artifact_max_tokens": 2000,
+    "artifact_max_bytes": 16384,
+    "artifact_scan_max_bytes": 1048576,
+    "artifact_scan_deadline_ms": 3000
+  },
+  "evidence_boundary": "Design defaults and illustrative digests only. Deterministic projection/offload runs in trusted context owner outside C-33. SDK compaction and model summaries are disabled by SDKRuntimePolicy. Qualify exact dependency/model/tokenizer/serializer closure; no runtime implementation.",
+  "required_stages": [
+    "admission",
+    "before_model_dispatch",
+    "after_tool_results",
+    "after_steering",
+    "after_child_results",
+    "checkpoint_reconstruction"
+  ]
+}

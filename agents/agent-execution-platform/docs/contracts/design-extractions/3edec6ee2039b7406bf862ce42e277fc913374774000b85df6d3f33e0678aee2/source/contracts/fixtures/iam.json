@@ -1,0 +1,802 @@
+{
+  "schema_version": 1,
+  "evidence_boundary": "Synthetic contract/oracle checks only; no tokens, database/RLS, concurrency, browser or cloud qualification.",
+  "schema_cases": [
+    {
+      "name": "model-settings",
+      "definition": "ProjectModelSettings",
+      "value": {
+        "provider_profile_id": "approved-provider",
+        "model_profile_id": "approved-model",
+        "provider_revision": "v1",
+        "purpose": "investigation",
+        "max_output_tokens": 4096,
+        "max_cost_microunits": 10000,
+        "deadline_seconds": 60,
+        "connection_id": "model-connection-a",
+        "connection_grant_id": null,
+        "cache_policy": {
+          "allowed_option_ids": [
+            "automatic"
+          ],
+          "default_option_id": "automatic",
+          "provider_caching_allowed": true,
+          "allowed_cache_scopes": [
+            "customer"
+          ],
+          "max_retention_seconds": null
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "reject-endpoint_url",
+      "definition": "ProjectModelSettings",
+      "value": {
+        "provider_profile_id": "approved-provider",
+        "model_profile_id": "approved-model",
+        "provider_revision": "v1",
+        "purpose": "investigation",
+        "max_output_tokens": 4096,
+        "max_cost_microunits": 10000,
+        "deadline_seconds": 60,
+        "endpoint_url": "https://unapproved.example.com",
+        "connection_id": "model-connection-a",
+        "connection_grant_id": null,
+        "cache_policy": {
+          "allowed_option_ids": [
+            "automatic"
+          ],
+          "default_option_id": "automatic",
+          "provider_caching_allowed": true,
+          "allowed_cache_scopes": [
+            "customer"
+          ],
+          "max_retention_seconds": null
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "reject-secret_ref",
+      "definition": "ProjectModelSettings",
+      "value": {
+        "provider_profile_id": "approved-provider",
+        "model_profile_id": "approved-model",
+        "provider_revision": "v1",
+        "purpose": "investigation",
+        "max_output_tokens": 4096,
+        "max_cost_microunits": 10000,
+        "deadline_seconds": 60,
+        "secret_ref": "foreign-secret",
+        "connection_id": "model-connection-a",
+        "connection_grant_id": null,
+        "cache_policy": {
+          "allowed_option_ids": [
+            "automatic"
+          ],
+          "default_option_id": "automatic",
+          "provider_caching_allowed": true,
+          "allowed_cache_scopes": [
+            "customer"
+          ],
+          "max_retention_seconds": null
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "reject-permissions",
+      "definition": "ProjectModelSettings",
+      "value": {
+        "provider_profile_id": "approved-provider",
+        "model_profile_id": "approved-model",
+        "provider_revision": "v1",
+        "purpose": "investigation",
+        "max_output_tokens": 4096,
+        "max_cost_microunits": 10000,
+        "deadline_seconds": 60,
+        "permissions": [
+          "project.credentials.manage"
+        ],
+        "connection_id": "model-connection-a",
+        "connection_grant_id": null,
+        "cache_policy": {
+          "allowed_option_ids": [
+            "automatic"
+          ],
+          "default_option_id": "automatic",
+          "provider_caching_allowed": true,
+          "allowed_cache_scopes": [
+            "customer"
+          ],
+          "max_retention_seconds": null
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "negative-budget",
+      "definition": "ProjectModelSettings",
+      "value": {
+        "provider_profile_id": "approved-provider",
+        "model_profile_id": "approved-model",
+        "provider_revision": "v1",
+        "purpose": "investigation",
+        "max_output_tokens": 4096,
+        "max_cost_microunits": -1,
+        "deadline_seconds": 60,
+        "connection_id": "model-connection-a",
+        "connection_grant_id": null,
+        "cache_policy": {
+          "allowed_option_ids": [
+            "automatic"
+          ],
+          "default_option_id": "automatic",
+          "provider_caching_allowed": true,
+          "allowed_cache_scopes": [
+            "customer"
+          ],
+          "max_retention_seconds": null
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "write-only-request",
+      "definition": "ProjectModelCredentialSubmission",
+      "value": {
+        "expected_revision": 1,
+        "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "expected_credential_generation": null,
+        "secret_value": "synthetic-not-a-credential"
+      },
+      "valid": true
+    },
+    {
+      "name": "credential-cross-configuration",
+      "definition": "ProjectModelCredentialSubmission",
+      "value": {
+        "expected_revision": 1,
+        "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "expected_credential_generation": null,
+        "secret_value": "synthetic-not-a-credential",
+        "connection_id": "another-project"
+      },
+      "valid": false
+    },
+    {
+      "name": "credential-needs-digest",
+      "definition": "ProjectModelCredentialSubmission",
+      "value": {
+        "expected_revision": 1,
+        "expected_credential_generation": null,
+        "secret_value": "synthetic-not-a-credential"
+      },
+      "valid": false
+    },
+    {
+      "name": "model-view",
+      "definition": "ProjectModelConfiguration",
+      "value": {
+        "configuration_id": "model-a",
+        "tenant_id": "tenant-a",
+        "application_project_id": "project-a",
+        "environment_id": "dev",
+        "revision": 1,
+        "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "settings": {
+          "provider_profile_id": "approved-provider",
+          "model_profile_id": "approved-model",
+          "provider_revision": "v1",
+          "purpose": "investigation",
+          "max_output_tokens": 4096,
+          "max_cost_microunits": 10000,
+          "deadline_seconds": 60,
+          "connection_id": "model-connection-a",
+          "connection_grant_id": null,
+          "cache_policy": {
+            "allowed_option_ids": [
+              "automatic"
+            ],
+            "default_option_id": "automatic",
+            "provider_caching_allowed": true,
+            "allowed_cache_scopes": [
+              "customer"
+            ],
+            "max_retention_seconds": null
+          }
+        },
+        "credential_generation": null,
+        "active_revision": null,
+        "state": "draft",
+        "blocking_codes": [],
+        "cache_options": {
+          "state": "ready",
+          "capability_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "policy_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "default_option_id": "automatic",
+          "options": [
+            {
+              "option_id": "automatic",
+              "label": "Automatic",
+              "mode": "automatic",
+              "wire_mode": "provider_default",
+              "ttl": "provider_managed",
+              "billing_basis": "token"
+            }
+          ],
+          "blocking_code": null
+        },
+        "supported_settings": {
+          "state": "unavailable",
+          "qualification_record_id": null,
+          "reasoning_effort_values": [],
+          "recommended_reasoning_effort": null,
+          "temperature_range": null,
+          "max_output_tokens": 4096,
+          "settings_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "no-secret-in-response",
+      "definition": "ProjectModelConfiguration",
+      "value": {
+        "configuration_id": "model-a",
+        "tenant_id": "tenant-a",
+        "application_project_id": "project-a",
+        "environment_id": "dev",
+        "revision": 1,
+        "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "settings": {
+          "provider_profile_id": "approved-provider",
+          "model_profile_id": "approved-model",
+          "provider_revision": "v1",
+          "purpose": "investigation",
+          "max_output_tokens": 4096,
+          "max_cost_microunits": 10000,
+          "deadline_seconds": 60,
+          "connection_id": "model-connection-a",
+          "connection_grant_id": null,
+          "cache_policy": {
+            "allowed_option_ids": [
+              "automatic"
+            ],
+            "default_option_id": "automatic",
+            "provider_caching_allowed": true,
+            "allowed_cache_scopes": [
+              "customer"
+            ],
+            "max_retention_seconds": null
+          }
+        },
+        "credential_generation": null,
+        "active_revision": null,
+        "state": "draft",
+        "blocking_codes": [],
+        "secret_value": "synthetic-not-a-credential",
+        "cache_options": {
+          "state": "ready",
+          "capability_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "policy_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "default_option_id": "automatic",
+          "options": [
+            {
+              "option_id": "automatic",
+              "label": "Automatic",
+              "mode": "automatic",
+              "wire_mode": "provider_default",
+              "ttl": "provider_managed",
+              "billing_basis": "token"
+            }
+          ],
+          "blocking_code": null
+        },
+        "supported_settings": {
+          "state": "unavailable",
+          "qualification_record_id": null,
+          "reasoning_effort_values": [],
+          "recommended_reasoning_effort": null,
+          "temperature_range": null,
+          "max_output_tokens": 4096,
+          "settings_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "no-client-review-flag",
+      "definition": "ProjectModelConfigurationCommand",
+      "value": {
+        "expected_revision": 1,
+        "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "reviewed": true
+      },
+      "valid": false
+    },
+    {
+      "name": "disconnect-needs-generation",
+      "definition": "ProjectModelCredentialCommand",
+      "value": {
+        "expected_revision": 1,
+        "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "valid": false
+    },
+    {
+      "name": "disconnect-specific-generation",
+      "definition": "ProjectModelCredentialCommand",
+      "value": {
+        "expected_revision": 1,
+        "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "expected_credential_generation": 2
+      },
+      "valid": true
+    }
+  ],
+  "administration": {
+    "base": {
+      "changes": [
+        "model_settings"
+      ],
+      "permissions": [
+        "project.models.manage"
+      ],
+      "scope": [
+        "tenant-a",
+        "project-a"
+      ],
+      "stored_scope": [
+        "tenant-a",
+        "project-a"
+      ],
+      "authorization_revision": 2,
+      "current_authorization_revision": 2,
+      "credential_destination": "approved-a",
+      "approved_destination": "approved-a",
+      "secret_in_response_or_history": false
+    },
+    "cases": [
+      {
+        "name": "model-settings-only",
+        "overrides": {},
+        "expected_codes": []
+      },
+      {
+        "name": "mixed-needs-credentials",
+        "overrides": {
+          "changes": [
+            "model_settings",
+            "credential_binding"
+          ]
+        },
+        "expected_codes": [
+          "IAM_MISSING_CATEGORY_GRANT"
+        ]
+      },
+      {
+        "name": "mixed-complete",
+        "overrides": {
+          "changes": [
+            "model_settings",
+            "credential_binding"
+          ],
+          "permissions": [
+            "project.models.manage",
+            "project.credentials.manage"
+          ]
+        },
+        "expected_codes": []
+      },
+      {
+        "name": "credentials-no-model-edit",
+        "overrides": {
+          "permissions": [
+            "project.credentials.manage"
+          ]
+        },
+        "expected_codes": [
+          "IAM_MISSING_CATEGORY_GRANT"
+        ]
+      },
+      {
+        "name": "tool-install-no-credentials",
+        "overrides": {
+          "changes": [
+            "credential_binding"
+          ],
+          "permissions": [
+            "project.tools.install"
+          ]
+        },
+        "expected_codes": [
+          "IAM_MISSING_CATEGORY_GRANT"
+        ]
+      },
+      {
+        "name": "unknown-change",
+        "overrides": {
+          "changes": [
+            "unregistered"
+          ]
+        },
+        "expected_codes": [
+          "IAM_UNKNOWN_CHANGE"
+        ]
+      },
+      {
+        "name": "credential-redirect",
+        "overrides": {
+          "credential_destination": "unapproved"
+        },
+        "expected_codes": [
+          "IAM_CREDENTIAL_REDIRECT"
+        ]
+      },
+      {
+        "name": "project-b",
+        "overrides": {
+          "scope": [
+            "tenant-a",
+            "project-b"
+          ]
+        },
+        "expected_codes": [
+          "IAM_SCOPE"
+        ]
+      },
+      {
+        "name": "tenant-b",
+        "overrides": {
+          "scope": [
+            "tenant-b",
+            "project-a"
+          ]
+        },
+        "expected_codes": [
+          "IAM_SCOPE"
+        ]
+      },
+      {
+        "name": "stale",
+        "overrides": {
+          "authorization_revision": 1
+        },
+        "expected_codes": [
+          "IAM_STALE"
+        ]
+      },
+      {
+        "name": "secret-leak",
+        "overrides": {
+          "secret_in_response_or_history": true
+        },
+        "expected_codes": [
+          "IAM_SECRET_DISCLOSURE"
+        ]
+      }
+    ]
+  },
+  "activation": {
+    "base": {
+      "action": "model_activation",
+      "current_permission": true,
+      "suspended": false,
+      "scope": [
+        "tenant-a",
+        "project-a"
+      ],
+      "stored_scope": [
+        "tenant-a",
+        "project-a"
+      ],
+      "observed_revision": 2,
+      "current_revision": 2,
+      "candidate": [
+        "tenant-a",
+        "project-a",
+        "model-a",
+        2,
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        3,
+        7
+      ],
+      "proofs": {
+        "validation": [
+          "tenant-a",
+          "project-a",
+          "model-a",
+          2,
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          3,
+          7
+        ],
+        "probe": [
+          "tenant-a",
+          "project-a",
+          "model-a",
+          2,
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          3,
+          7
+        ],
+        "review": [
+          "tenant-a",
+          "project-a",
+          "model-a",
+          2,
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          3,
+          7
+        ],
+        "credential": [
+          "tenant-a",
+          "project-a",
+          "model-a",
+          2,
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          3,
+          7
+        ]
+      },
+      "credential_authorizer_current": true,
+      "independent_review": true,
+      "signed_activation_verified": true,
+      "provider_profile_allowed": true,
+      "complete_denial_tail": true,
+      "ordinary_work_dispatched": false
+    },
+    "cases": [
+      {
+        "name": "exact-evidence",
+        "overrides": {},
+        "expected_codes": []
+      },
+      {
+        "name": "wrong-project",
+        "overrides": {
+          "scope": [
+            "tenant-a",
+            "project-b"
+          ]
+        },
+        "expected_codes": [
+          "IAM_SCOPE"
+        ]
+      },
+      {
+        "name": "missing-review",
+        "overrides": {
+          "proofs": {
+            "validation": [
+              "tenant-a",
+              "project-a",
+              "model-a",
+              2,
+              "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              3,
+              7
+            ],
+            "probe": [
+              "tenant-a",
+              "project-a",
+              "model-a",
+              2,
+              "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              3,
+              7
+            ],
+            "credential": [
+              "tenant-a",
+              "project-a",
+              "model-a",
+              2,
+              "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              3,
+              7
+            ]
+          }
+        },
+        "expected_codes": [
+          "IAM_PROOF_MISSING"
+        ]
+      },
+      {
+        "name": "rotated-credential",
+        "overrides": {
+          "candidate": [
+            "tenant-a",
+            "project-a",
+            "model-a",
+            2,
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            4,
+            7
+          ]
+        },
+        "expected_codes": [
+          "IAM_PROOF_BINDING"
+        ]
+      },
+      {
+        "name": "credential-authorizer-revoked",
+        "overrides": {
+          "credential_authorizer_current": false
+        },
+        "expected_codes": [
+          "IAM_CREDENTIAL_AUTHORITY"
+        ]
+      },
+      {
+        "name": "no-independent-review",
+        "overrides": {
+          "independent_review": false
+        },
+        "expected_codes": [
+          "IAM_ACTIVATION_EVIDENCE"
+        ]
+      },
+      {
+        "name": "publication-not-active",
+        "overrides": {
+          "signed_activation_verified": false
+        },
+        "expected_codes": [
+          "IAM_ACTIVATION_EVIDENCE"
+        ]
+      },
+      {
+        "name": "provider-unapproved",
+        "overrides": {
+          "provider_profile_allowed": false
+        },
+        "expected_codes": [
+          "IAM_PROVIDER_CEILING"
+        ]
+      },
+      {
+        "name": "restore-missing-denials",
+        "overrides": {
+          "action": "restore",
+          "complete_denial_tail": false
+        },
+        "expected_codes": [
+          "IAM_DENIAL_HISTORY"
+        ]
+      },
+      {
+        "name": "queued_dispatch-revoked",
+        "overrides": {
+          "action": "queued_dispatch",
+          "current_permission": false
+        },
+        "expected_codes": [
+          "IAM_REVOKED"
+        ]
+      },
+      {
+        "name": "queued_dispatch-stale",
+        "overrides": {
+          "action": "queued_dispatch",
+          "observed_revision": 1
+        },
+        "expected_codes": [
+          "IAM_STALE"
+        ]
+      },
+      {
+        "name": "model_activation-revoked",
+        "overrides": {
+          "action": "model_activation",
+          "current_permission": false
+        },
+        "expected_codes": [
+          "IAM_REVOKED"
+        ]
+      },
+      {
+        "name": "model_activation-stale",
+        "overrides": {
+          "action": "model_activation",
+          "observed_revision": 1
+        },
+        "expected_codes": [
+          "IAM_STALE"
+        ]
+      },
+      {
+        "name": "extension_activation-revoked",
+        "overrides": {
+          "action": "extension_activation",
+          "current_permission": false
+        },
+        "expected_codes": [
+          "IAM_REVOKED"
+        ]
+      },
+      {
+        "name": "extension_activation-stale",
+        "overrides": {
+          "action": "extension_activation",
+          "observed_revision": 1
+        },
+        "expected_codes": [
+          "IAM_STALE"
+        ]
+      },
+      {
+        "name": "credential_rotation-revoked",
+        "overrides": {
+          "action": "credential_rotation",
+          "current_permission": false
+        },
+        "expected_codes": [
+          "IAM_REVOKED"
+        ]
+      },
+      {
+        "name": "credential_rotation-stale",
+        "overrides": {
+          "action": "credential_rotation",
+          "observed_revision": 1
+        },
+        "expected_codes": [
+          "IAM_STALE"
+        ]
+      },
+      {
+        "name": "stream_delivery-revoked",
+        "overrides": {
+          "action": "stream_delivery",
+          "current_permission": false
+        },
+        "expected_codes": [
+          "IAM_REVOKED"
+        ]
+      },
+      {
+        "name": "stream_delivery-stale",
+        "overrides": {
+          "action": "stream_delivery",
+          "observed_revision": 1
+        },
+        "expected_codes": [
+          "IAM_STALE"
+        ]
+      },
+      {
+        "name": "restore-revoked",
+        "overrides": {
+          "action": "restore",
+          "current_permission": false
+        },
+        "expected_codes": [
+          "IAM_REVOKED"
+        ]
+      },
+      {
+        "name": "restore-stale",
+        "overrides": {
+          "action": "restore",
+          "observed_revision": 1
+        },
+        "expected_codes": [
+          "IAM_STALE"
+        ]
+      },
+      {
+        "name": "revoked-dispatch-detected",
+        "overrides": {
+          "current_permission": false,
+          "ordinary_work_dispatched": true
+        },
+        "expected_codes": [
+          "IAM_DENIED_DISPATCH",
+          "IAM_REVOKED"
+        ]
+      }
+    ]
+  }
+}

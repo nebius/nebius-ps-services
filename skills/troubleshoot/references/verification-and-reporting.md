@@ -113,6 +113,12 @@ affirmative fixed scope, causal statement, applied change, and verification.
 `VERIFIED_FIXED` additionally requires exactly `None within the declared
 scope.` under `Not verified`.
 
+For blocked or unresolved work, apply the
+[blocked handoff checklist](report-delivery.md#blocked-handoff) within these
+sections. Include actual execution state, failed steps and safe exact error,
+reviewable evidence/gaps, budget usage and stop reason, and a concrete operator
+action or question. Do not substitute a generic request for more evidence.
+
 Add `## Evidence Appendix` only when requested, decision-relevant, needed for
 a live or production claim, or required at budget exhaustion. The appendix
 may summarize `PASS`, `FAIL`, and `UNKNOWN` evidence without changing the

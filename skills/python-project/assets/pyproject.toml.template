@@ -32,7 +32,7 @@ dev = [
   "ruff>=0.6.0,<1.0.0",
   "mypy>=1.11.0,<2.0.0",
   "build>=1.2.0,<2.0.0",
-  "setuptools-scm>=8.0.0,<9.0.0",
+  "setuptools-scm>=10.3.4,<11.0.0",
   "pip-audit>=2.7.0,<3.0.0",
 ]
 
@@ -44,7 +44,7 @@ package-dir = {"" = "src"}
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["{{package_name}}*"]
+include = ["{{package_name}}", "{{package_name}}.*"]
 
 [tool.setuptools.package-data]
 # For the systemd profile only:
@@ -97,5 +97,5 @@ source = ["{{package_name}}"]
 skip_empty = true
 
 [build-system]
-requires = ["setuptools>=69", "setuptools-scm>=8"]
+requires = ["setuptools>=69", "setuptools-scm>=10.3.4"]
 build-backend = "setuptools.build_meta"

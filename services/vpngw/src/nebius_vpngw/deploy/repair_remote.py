@@ -294,6 +294,33 @@ def execute(request: dict) -> dict:
             else:
                 inventory = json.loads(raw)
             package_request = request["package"]
+            purge_effect = value["effects"].get("native-purge")
+            packages_effect = value["effects"].get("native-packages")
+            if (purge_effect is None or purge_effect["state"] != "complete") and (
+                packages_effect is None or packages_effect["state"] != "complete"
+            ):
+                # Clean slate before the fresh install: purge exactly the
+                # product-exclusive packages behind the simulation guard. A
+                # journal that already completed the fresh install keeps it.
+                # A purge completed under an older declared set stays
+                # sufficient: completion proves the simulation saw no dependent
+                # outside that set, so a package a corrected set would add was
+                # absent then, and the install simulation remains the
+                # fail-closed backstop against any leftover.
+                journal.effect(
+                    "native-purge",
+                    {"packages": list(runtime.PURGE_EXCLUSIVE)},
+                    # A successor worker generation re-declares the receipt-less
+                    # purge after an owner-level code repair changed the set.
+                    supersede=True,
+                )
+                purged = runtime.purge_exclusive(command=guest.command, check=check)
+                journal.effect(
+                    "native-purge",
+                    {"packages": list(runtime.PURGE_EXCLUSIVE)},
+                    state="complete",
+                    receipt={"purged": purged},
+                )
             effect = value["effects"].get("native-packages")
             if effect is None or effect["state"] != "complete":
                 journal.effect("native-packages", package_request["native"])
@@ -805,6 +832,8 @@ def control_main(*, deadline: float | None = None) -> None:
                     "stage": stage,
                     "error_code": error.code
                     if isinstance(error, python.dependency_scope.DependencyFailure)
+                    else "repair_purge_blocked"
+                    if str(error).startswith("Repair native purge")
                     else runtime.migration.observation_code(error)
                     or reasons.get(
                         str(error),

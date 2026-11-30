@@ -19,6 +19,7 @@ def admitted(state: Any, node: str, artifact: str, *, resumed: bool) -> bool:
     return bool(
         len(members) == 2
         and node in members
+        and "rolling-upgrade-authority" not in dict(tx.resource_bindings)
         and dict(tx.resource_bindings).get("heartbeat-upgrade-artifact") == artifact
         and tx.accepted_cloud_operation_id is None
         and tx.accepted_cloud_operation_effect is None

@@ -35,9 +35,19 @@ def register(run_dir: Path, feature: str, selected: Path) -> None:
                 return
             if prior.get("schema") != SCHEMA:
                 raise WorkflowError("WORKFLOW_UPGRADE_REQUIRED", "unsupported specification owner registry")
+            if (prior.get("run_dir") == str(run_dir) and prior.get("selected_project") == str(selected)
+                    and (run_dir / "phase/index.json").exists()):
+                from workflow_phase import current
+                current(run_dir, feature)
+                # The registry is a run lease. Its original execution remains
+                # provenance, never an implicit selector for a sibling phase.
+                return
             old_run, _ = validate_run(Path(prior["run_dir"]))
             old = read(Path(prior["run_dir"]) / "execution" / prior["execution_id"] / "coordinator.json")
-            if old.get("status") != "done" and old_run.get("status") != "cancelled":
+            if old.get("status") == "deferred":
+                from workflow_continuation import verify_deferred
+                verify_deferred(Path(prior["run_dir"]), prior["execution_id"])
+            elif old.get("status") != "done" and old_run.get("status") != "cancelled":
                 raise WorkflowError("SPEC_CONFLICT", "another run owns canonical publication")
         write(path, value)
 
@@ -78,9 +88,28 @@ def publication_guard(project: Path, *, objective_sha256, basis_sha256):
         raise WorkflowError("OWNERSHIP_INVALID", "publication registry identity is invalid")
     with lock(run_dir.parent):
         def check():
+            from workflow_author_operations import guard_mutation
+            guard_mutation(run_dir, "pair")
             if read(path) != owner:
                 raise WorkflowError("SPEC_CONFLICT", "specification owner changed during publication")
             run, objective = validate_run(run_dir, owner=owner["owner"])
+            from workflow_factory import active, publication_ready
+            if active(run_dir):
+                from agent_runtime import native_session_id
+                native = native_session_id()
+                if (native is None or session_hash(native) != run.get("coordinator_session_sha256")
+                        or project != selected or objective_sha256 != objective["revisions"][-1]["sha256"]
+                        or basis_sha256 is not None):
+                    raise WorkflowError("OWNERSHIP_INVALID", "shared epoch publication requires the coordinator and aggregate checkout")
+                publication_ready(run_dir)
+                return
+            if (run_dir / "phase/index.json").exists():
+                from workflow_objectives import _writers_quiescent
+                _writers_quiescent(run_dir)
+                active_candidates = [read(p) for p in (run_dir / "execution").glob("*/coordinator.json")
+                                     if read(p).get("status") not in {"done", "deferred"}]
+                if len(active_candidates) > 1:
+                    raise WorkflowError("SPEC_CONFLICT", "concurrent candidates require queued shared-epoch publication")
             coordinator = read(run_dir / "execution" / feature / "coordinator.json")
             if (run.get("project_root") != str(selected)
                     or run.get("git_common_dir") != str(path.parent.parent)
@@ -110,6 +139,16 @@ def publication_guard(project: Path, *, objective_sha256, basis_sha256):
                 return
             if native is None or session_hash(native) != run.get("coordinator_session_sha256"):
                 raise WorkflowError("OWNERSHIP_INVALID", "only the bound coordinator publishes canonical specs; workers report gaps")
+            if coordinator.get("status") == "deferred":
+                from workflow_continuation import verify_deferred
+                verify_deferred(run_dir, feature)
+                if objective_sha256 != objective["revisions"][-1]["sha256"] or basis_sha256 != _basis(run_dir, feature):
+                    raise WorkflowError("SPEC_CONFLICT", "deferred publication requires current objective and frozen basis")
+                from workflow_objectives import _writers_quiescent
+                _writers_quiescent(run_dir)
+                if project != selected:
+                    raise WorkflowError("SPEC_CONFLICT", "deferred candidate is frozen; author independent work in the selected project")
+                return
             if objective_sha256 != objective["revisions"][-1]["sha256"]:
                 raise WorkflowError("SPEC_CONFLICT", "publication requires the current accepted objective digest")
             if basis_sha256 != _basis(run_dir, feature):

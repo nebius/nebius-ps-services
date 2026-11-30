@@ -29,7 +29,6 @@ corrective task while retaining prior evidence and deferred obligations.
           "kind": "command",
           "definition": {
             "id": "title-normalization",
-        "purpose": "implementation",
             "argv": ["{python}", "-B", "tests/check_title.py"],
             "execution_policy": {"observation_interval_seconds": 30, "deadline": null},
             "environment_keys": []
@@ -43,7 +42,10 @@ corrective task while retaining prior evidence and deferred obligations.
 
 Cover every task with nonempty criteria and execution-local unique criterion IDs.
 Classify each `purpose` as `implementation` or `uat`; only implementation checks
-run before worker success. Follow [optional UAT](optional-uat.md). A criterion is:
+run before worker success. Place `purpose` on the criterion only. A command
+definition contains `id`, `argv`, `execution_policy` and `environment_keys`,
+without repeating criterion metadata. Follow [optional UAT](optional-uat.md).
+A criterion is:
 
 - `check`: executable now, using a frozen command or container check.
 - `not_applicable`: a specific reason, `check: null`, and null prerequisite/stage.
@@ -70,6 +72,13 @@ Do not add fields to native result JSON or submit handwritten PASS receipts.
 On failure, report `blocked` through the existing native result and use failure
 classification/recovery. Do not rerun the same failed attempt or weaken policy.
 
+Receipt publication may wait for another transition after checks finish. The
+same producer retains its reserved trial and waits only to acquire the publication
+lock; it does not rerun checks or consume another attempt. Once acquired, current
+candidate and ownership checks still apply. Errors inside publication and actual
+interruption remain failures. The two-trial admission limit is unchanged. The
+same rule applies when publishing coordinator-owned deferred-check results.
+
 The source snapshot includes all nonignored repository files, bytes and modes,
 using a private Git index. The caller's index remains unchanged. Git filters that
 transform tested bytes, escaping symlinks and submodules are unsupported. Tests
@@ -77,8 +86,32 @@ must not change source. Task finish checks the tested tree before committing,
 then binds it to the committed result; admission and historical replay verify
 the same producer evidence. No tests execute after `task-finish`.
 
+Complete snapshots read raw Git objects in batches of at most 128 objects and
+8 MiB of declared payload. One larger object remains supported in its own batch;
+this is a request-size target, not a hard process-memory limit. Each response
+must match every requested object identity, type, byte count and delimiter,
+without omitted or extra data. A failed or timed-out reader denies the snapshot.
+Both snapshots, all source coverage and the private-index checks still run.
+Report matched complete-snapshot and acceptance timings separately from the
+object-reader benchmark; faster reads do not reuse or waive acceptance evidence.
+
+Before creating snapshot objects, sensitive-text screening covers every new or
+changed source file, including staged and unstaged changes. The immutable admitted
+assignment base must equal the actual worker HEAD before screening; an unadmitted
+worker commit cannot become a trusted baseline. That immutable admitted
+commit remains the source baseline: its unchanged negative-security fixtures are
+not reinterpreted as leaked evidence. The snapshot still includes and verifies
+all baseline bytes and modes. Hidden-file index flags are rejected before
+screening, while the real index remains unchanged. Evidence and result screening, publication guards,
+and rejection of newly introduced sensitive source remain independent controls.
+
 Existing no-change acceptance and combined-wave checks still run. A task receipt
 does not certify the integrated product or replace explicitly requested meaningful-scope UAT.
+
+Command criteria run from the Git checkout root, matching their frozen
+repository-relative argv and the worker launch contract. Container criteria retain
+the declared project scope inside the full snapshot. Both initial task acceptance
+and deferred-criterion resolution preserve these separate working directories.
 
 ## Isolated container trials
 
@@ -96,7 +129,11 @@ with no declared volumes. Dependency/image preparation belongs to the project;
 this adapter never builds, pulls, publishes, provisions or authenticates.
 It copies the exact Git snapshot, disables network and healthchecks, drops all
 capabilities, forbids privilege escalation and mounts, and bounds CPU, RAM and
-processes. At most two task trials run concurrently in a run. Host memory
+processes. At most two task trials run concurrently in a run. Additional distinct
+task requests wait within their original invocation without creating a trial
+reservation or holding the lifecycle lock. Each pass rechecks the current worker,
+assignment and execution basis. An existing trial for the same assignment still
+requires explicit recovery; waiting never reruns trial effects. Host memory
 supervision remains mandatory and belongs to the caller or declared outer owner:
 obtain a fresh successful physical-host observation before launch, monitor
 throughout the work, and cancel exact owned work on critical or unknown results.

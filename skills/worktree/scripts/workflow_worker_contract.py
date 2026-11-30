@@ -252,18 +252,10 @@ def load_assignment(path: Path) -> dict[str, object]:
     return value
 
 
-def worker_prompt(
-    assignment_path: Path, assignment: dict[str, object], *, recovery_attempt: int | None = None,
-) -> str:
-    from workflow_validation import task_validation_context
-
-    try:
-        validation_context = task_validation_context(assignment)
-    except WorkflowError as error:
-        raise WorkerContractError(error.code, error.message) from error
-    from workflow_uat import normalize as normalize_uat
-    if normalize_uat(assignment.get("uat_policy")) != assignment.get("uat_policy"):
-        raise WorkerContractError("BASIS_INVALID", "frozen UAT policy is missing")
+def claim_command(assignment: dict[str, object], *, recovery_attempt: int | None = None) -> list[str]:
+    """One argv producer for native start and recovery; never parse prompt prose."""
+    if recovery_attempt is not None and (type(recovery_attempt) is not int or recovery_attempt < 1):
+        raise WorkerContractError("EXECUTION_STATE_INVALID", "recovery attempt is invalid")
     run_dir = Path(str(assignment["run_dir"]))
     helper = Path(str(assignment["execution_helper"]))
     start = [
@@ -288,6 +280,24 @@ def worker_prompt(
         position = start.index("--assignment-digest")
         del start[position:position + 2]
         start.extend(["--expected-attempt", str(recovery_attempt), "--confirmed-stopped"])
+    return start
+
+
+def worker_prompt(
+    assignment_path: Path, assignment: dict[str, object], *, recovery_attempt: int | None = None,
+) -> str:
+    from workflow_validation import task_validation_context
+
+    try:
+        validation_context = task_validation_context(assignment)
+    except WorkflowError as error:
+        raise WorkerContractError(error.code, error.message) from error
+    from workflow_uat import normalize as normalize_uat
+    if normalize_uat(assignment.get("uat_policy")) != assignment.get("uat_policy"):
+        raise WorkerContractError("BASIS_INVALID", "frozen UAT policy is missing")
+    run_dir = Path(str(assignment["run_dir"]))
+    helper = Path(str(assignment["execution_helper"]))
+    start = claim_command(assignment, recovery_attempt=recovery_attempt)
     instructions = [
         "Implement exactly one immutable workflow worker assignment.",
         "You are not alone in the repository. Preserve others' work and stay inside your assigned write claims.",
@@ -334,6 +344,19 @@ def worker_prompt(
         "Cancellation, confirmed failure, authority/scope violations and resource safety still apply.",
         "Read the assignment JSON at:",
         str(assignment_path.resolve()),
+        "Save the complete result JSON and supporting evidence only within the launch contract's "
+        "authorized support_write_roots; use the exact coordinator-provided result path when supplied. "
+        "Set umask 077 in the same process that creates the files. Use exclusive creation for "
+        "new directories with mode 0700 and new regular files with mode 0600; do not overwrite "
+        "earlier evidence. Keep the result JSON at most 4 MiB (4194304 bytes), keep supporting "
+        "evidence within its declared bounds, and report truncation or unavailable detail without "
+        "dropping required result fields.",
+        "Before the first check-result invocation, inspect the exact result file without following "
+        "links: require that it is regular, owned by the current user, not a symlink, and has exactly one hard link. "
+        "If a file created by this attempt has a different mode, tighten only that verified file to "
+        "0600 while preserving its bytes, then verify its mode. Never chmod shared parents, foreign files or whole trees. "
+        "An unsafe path or unproven ownership blocks the handoff. A rejected check still requires the blocked handoff "
+        "and coordinator recovery; permission preparation does not authorize a check retry, product repair or changed outcome.",
         "Check a result before returning it using this read-only JSON argv (replace only <result-json>):",
         json.dumps([sys.executable, str(helper), "check-result", "--assignment",
                     str(assignment_path.resolve()), "--result", "<result-json>"]),
@@ -346,6 +369,19 @@ def worker_prompt(
         "AGENTS.md or AGENTS.override.md files are not required artifacts; do not "
         "include nonexistent paths in a read command. Read every applicable existing "
         "file, with AGENTS.override.md taking precedence in its directory.",
+        "Distinguish read-only discovery from validation checks. An absent path or "
+        "empty search result is informational only when the assignment does not "
+        "require its presence. Preserve discovery diagnostics, inspect existing "
+        "paths within the same authorized scope, and continue without claiming "
+        "validation success. Missing required artifacts or evidence still block.",
+        "For context discovery, a read-only observer call rejected for invalid arguments before execution "
+        "may be corrected using the actual tool schema within the same authorized "
+        "scope. Retain the rejection and confirm that no product, validation, "
+        "runtime or workflow operation ran. This does not permit retrying a failed "
+        "check, bypassing an authority denial or continuing after uncertain "
+        "effects. If that boundary cannot be established, return blocked. Neither "
+        "diagnostic text nor an enclosing shell's exit code alone establishes a "
+        "required component's outcome; unavailable required evidence remains unknown.",
         "Your exact frozen task validation definitions follow. Use their explicit "
         "Git-checkout-root cwd, even for a nested project; do not search for or "
         "guess a validation sidecar. Preserve argv, timeout and allowed environment "
@@ -369,7 +405,8 @@ def worker_prompt(
         "supported tools and the host's native approval mechanism. Approval "
         "requests do not themselves grant access. A denied approval is a "
         "policy/authority stop, never permission to bypass the restriction. "
-        "An unexpected executed failure still requires the blocked handoff below.",
+        "An unexpected failed check or runtime operation still "
+        "requires the blocked handoff below.",
         "Return implemented only when assigned work, validation and review are "
         "complete, with no spec gaps. Return verified_no_change when the exact clean "
         "base already satisfies the task; describe the acceptance evidence without "
@@ -392,7 +429,8 @@ def worker_prompt(
         "unexpected pass requires the same blocked handoff. Never relabel an "
         "observed failure as expected. Normal in-scope implementation and prescribed "
         "formatting before checks remain allowed.",
-        "After failure, perform only necessary evidence preservation, direct "
+        "After a failure requiring the blocked handoff, perform only necessary "
+        "evidence preservation, direct "
         "heartbeats and authorized safe runtime teardown and lease release, then "
         "terminate with the complete result. The coordinator owns classification "
         "and authorizes any retry through the existing recovery or replan path. "
@@ -490,6 +528,7 @@ def prepare_launch_support(launch: dict[str, object]) -> None:
 
 def launch_contract(
     assignment_path: Path, assignment: dict[str, object], *, recovery_attempt: int | None = None,
+    native_session_sha256: str | None = None,
 ) -> dict[str, object]:
     """Build the same envelope for every host adapter after assignment validation."""
     if recovery_attempt is not None and (type(recovery_attempt) is not int or recovery_attempt < 1):
@@ -498,13 +537,15 @@ def launch_contract(
     if schema.is_symlink() or not schema.is_file():
         raise WorkerContractError("EXECUTION_STATE_INVALID", "canonical worker output schema is unavailable")
     return {
-        "schema": "workflow/worker-launch-v3",
+        "schema": "workflow/worker-launch-v4",
         "assignment_path": str(assignment_path.resolve()),
         "assignment_digest": assignment["assignment_digest"],
         "basis_sha256": assignment.get("basis_sha256"),
         "scope_cwd": assignment["scope_cwd"],
         "support_write_roots": _support_write_roots(assignment, recovery=recovery_attempt is not None),
         "context_policy": "fresh-assignment-only",
+        "native_session_sha256": native_session_sha256,
+        "claim_command": claim_command(assignment, recovery_attempt=recovery_attempt),
         "recovery_attempt": recovery_attempt,
         "worker_phases": assignment["worker_phases"],
         "health_policy": assignment["health_policy"],

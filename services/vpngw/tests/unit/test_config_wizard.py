@@ -128,9 +128,9 @@ def test_forced_wizard_writes_schema_valid_bgp_config(tmp_path: Path) -> None:
 @pytest.mark.parametrize("mode", ["static", "bgp"])
 def test_wizard_collects_multiple_enforced_sources_and_destinations(tmp_path, mode):
     answers = (_static_wizard_input() if mode == "static" else _bgp_wizard_input()).splitlines()
-    answers[15:16] = ["yes", "10.0.1.0/24,10.0.2.0/24", "172.20.0.0/16,172.21.0.0/16"]
+    answers[15:16] = ["yes", "10.0.1.0/24,10.0.2.0/24", "172.20.0.0/16,172.21.0.0/16", ""]
     if mode == "static":
-        answers[18] = ""  # Enforcement alone supplies static route intent.
+        answers[19] = ""  # Enforcement alone supplies static route intent.
     path = tmp_path / "enforced.config.yaml"
     result = CliRunner().invoke(
         app, ["create-config", str(path), "--interactive"], input="\n".join(answers) + "\n"
@@ -142,7 +142,28 @@ def test_wizard_collects_multiple_enforced_sources_and_destinations(tmp_path, mo
         "source_subnets": ["10.0.1.0/24", "10.0.2.0/24"],
         "destinations": ["172.20.0.0/16", "172.21.0.0/16"],
     }
+    assert "Enable enforced routing now" in result.output
+    assert "Enabled: yes." in result.output
     assert "Use this connection or drop" in result.output
+
+
+@pytest.mark.parametrize("mode", ["bgp"])
+def test_wizard_keeps_declined_enforcement_disabled_in_yaml(tmp_path, mode):
+    answers = _bgp_wizard_input().splitlines()
+    answers[15:16] = ["yes", "10.0.1.0/24", "172.20.0.0/16", "no"]
+    path = tmp_path / "enforced-disabled.config.yaml"
+    result = CliRunner().invoke(
+        app, ["create-config", str(path), "--interactive"], input="\n".join(answers) + "\n"
+    )
+    assert result.exit_code == 0, result.output
+    cfg = yaml.safe_load(path.read_text())
+    VPNGatewayConfig.model_validate(cfg)
+    assert cfg["connections"][0]["enforced_routing"] == {
+        "enabled": False,
+        "source_subnets": ["10.0.1.0/24"],
+        "destinations": ["172.20.0.0/16"],
+    }
+    assert "Enabled: no" in result.output
 
 
 def test_wizard_explains_creation_only_subnet_prefix(tmp_path: Path) -> None:
@@ -453,3 +474,19 @@ def test_wizard_has_no_ssh_source_configuration(tmp_path):
     assert "ssh_allowed_cidrs" not in path.read_text()
     assert "SSH source" not in result.output
     assert "ifconfig.me" not in result.output
+
+
+def test_static_wizard_requires_remote_prefixes_when_activation_declined(tmp_path):
+    answers = _static_wizard_input().splitlines()
+    answers[15:16] = ["yes", "10.0.1.0/24", "172.20.0.0/16", "no"]
+    # The static "Remote prefixes" prompt must stay required: give it a value.
+    answers[19] = "192.168.0.0/16"
+    path = tmp_path / "static-declined.config.yaml"
+    result = CliRunner().invoke(
+        app, ["create-config", str(path), "--interactive"], input="\n".join(answers) + "\n"
+    )
+    assert result.exit_code == 0, result.output
+    cfg = yaml.safe_load(path.read_text())
+    VPNGatewayConfig.model_validate(cfg)
+    assert cfg["connections"][0]["enforced_routing"]["enabled"] is False
+    assert cfg["connections"][0]["remote_prefixes"] == ["192.168.0.0/16"]

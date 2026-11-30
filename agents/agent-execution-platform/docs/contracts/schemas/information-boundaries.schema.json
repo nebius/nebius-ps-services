@@ -1,0 +1,223 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "status",
+    "boundaries",
+    "locations",
+    "private_environment_roots",
+    "dev_data_policy",
+    "information_classes",
+    "component_coverage"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 2
+    },
+    "status": {
+      "const": "design-only"
+    },
+    "boundaries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "responsibility"
+        ],
+        "properties": {
+          "id": {
+            "enum": [
+              "public_product",
+              "infrastructure",
+              "private_deployment",
+              "postgresql",
+              "public_registry"
+            ]
+          },
+          "responsibility": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "minItems": 5,
+      "uniqueItems": true,
+      "maxItems": 5
+    },
+    "locations": {
+      "const": {
+        "public_git": "public_product",
+        "public_artifacts": "public_product",
+        "private_git": "private_deployment",
+        "runtime_config": "infrastructure",
+        "secrets": "infrastructure",
+        "objects": "infrastructure",
+        "workspaces": "infrastructure",
+        "telemetry": "infrastructure",
+        "cache": "infrastructure",
+        "infrastructure_state": "infrastructure",
+        "recovery": "infrastructure",
+        "application_db": "postgresql",
+        "knowledge_db": "postgresql",
+        "memory_db": "postgresql",
+        "temporal_db": "postgresql",
+        "observability_db": "postgresql",
+        "public_registry": "public_registry"
+      }
+    },
+    "private_environment_roots": {
+      "const": {
+        "dev": "clusters/dev",
+        "prod": "clusters/prod"
+      }
+    },
+    "dev_data_policy": {
+      "const": "synthetic-by-default; reviewed real-data imports; no content-based real-customer classifier"
+    },
+    "information_classes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "authoritative_owner",
+          "allowed_locations",
+          "prohibited_locations",
+          "permitted_git_form",
+          "environment_scope",
+          "acceptance_ids",
+          "contract_ref",
+          "contents"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "authoritative_owner": {
+            "type": "string",
+            "minLength": 1
+          },
+          "allowed_locations": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "public_git",
+                "public_artifacts",
+                "private_git",
+                "runtime_config",
+                "secrets",
+                "objects",
+                "workspaces",
+                "telemetry",
+                "cache",
+                "infrastructure_state",
+                "recovery",
+                "application_db",
+                "knowledge_db",
+                "memory_db",
+                "temporal_db",
+                "observability_db",
+                "public_registry"
+              ]
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "prohibited_locations": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "public_git",
+                "public_artifacts",
+                "private_git",
+                "runtime_config",
+                "secrets",
+                "objects",
+                "workspaces",
+                "telemetry",
+                "cache",
+                "infrastructure_state",
+                "recovery",
+                "application_db",
+                "knowledge_db",
+                "memory_db",
+                "temporal_db",
+                "observability_db",
+                "public_registry"
+              ]
+            },
+            "uniqueItems": true
+          },
+          "permitted_git_form": {
+            "enum": [
+              "public-source",
+              "nonsecret-configuration",
+              "references-only",
+              "none",
+              "verified-public-distribution"
+            ]
+          },
+          "environment_scope": {
+            "enum": [
+              "neutral",
+              "environment"
+            ]
+          },
+          "acceptance_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "contract_ref": {
+            "type": "string",
+            "minLength": 1
+          },
+          "contents": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "component_coverage": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "component_id",
+          "information_class_ids"
+        ],
+        "properties": {
+          "component_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "information_class_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          }
+        }
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    }
+  }
+}

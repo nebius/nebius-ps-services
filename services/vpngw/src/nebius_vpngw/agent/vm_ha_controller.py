@@ -1559,6 +1559,65 @@ class VMHAController:
             replace(checkpoint, state=HAState.PROMOTING),
         )
 
+    def suspicion_evidence(self, snapshot: ControllerSnapshot) -> dict[str, object]:
+        """Pure diagnostic decomposition of the peer-freshness decision.
+
+        Journal/presentation evidence only: boolean and age values naming the
+        specific trigger. It never feeds decisions, timers or authority.
+        """
+        heartbeat = snapshot.peer_heartbeat
+        received_at = snapshot.peer_received_at
+        if heartbeat is None or received_at is None:
+            return {
+                "trigger": "peer-transport-stale",
+                "evidence": ("peer-heartbeat-never-received=True",),
+            }
+        age = snapshot.now - received_at
+        if not 0 <= age < self.peer_timeout_seconds:
+            return {
+                "trigger": "peer-transport-stale",
+                "evidence": (
+                    f"receive-age-seconds={age:.1f}",
+                    f"peer-timeout-seconds={self.peer_timeout_seconds:.0f}",
+                ),
+            }
+        cloud = snapshot.cloud
+        authority = bool(heartbeat.authority_fresh(snapshot.now))
+        service = bool(heartbeat.local_service_fresh(snapshot.now))
+        identity = bool(
+            heartbeat.observed_owner_id == heartbeat.node_id == cloud.observed_owner_node_id
+        )
+        attachments = bool(cloud.former_attachment_exact and cloud.candidate_attachment_absent)
+        evidence = [
+            f"receive-age-seconds={age:.1f}",
+            f"owner-authority-fresh={authority}",
+            f"owner-service-sample-fresh={service}",
+            f"cloud-observation-authoritative={bool(cloud.authoritative)}",
+            f"owner-identity-agreed={identity}",
+            f"shared-attachment-exact={attachments}",
+            f"fallback-health-fresh={bool(heartbeat.local_health_fresh(snapshot.now))}",
+            f"fallback-service-healthy={bool(heartbeat.service_healthy)}",
+            f"fallback-route-ready={bool(heartbeat.route_ready)}",
+            f"fallback-promotion-ready={bool(heartbeat.promotion_ready)}",
+        ]
+        if authority and service and cloud.authoritative and identity and attachments:
+            trigger = (
+                "owner-path-transfer"
+                if self._path_transfer_eligible(snapshot)
+                else "owner-appears-fresh"
+            )
+        elif not authority:
+            trigger = "owner-authority-stale"
+        elif not service:
+            trigger = "owner-health-sample-stale"
+        elif not identity:
+            trigger = "owner-identity-mismatch"
+        else:
+            # The only remaining presence failure is cloud/attachment evidence;
+            # fallback readiness appears in the evidence lines.
+            trigger = "cloud-attachment-drift"
+        return {"trigger": trigger, "evidence": tuple(evidence)}
+
     def _peer_fresh(self, snapshot: ControllerSnapshot) -> bool:
         heartbeat = snapshot.peer_heartbeat
         received_at = snapshot.peer_received_at

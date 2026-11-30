@@ -55,9 +55,9 @@ adapters; workers report specification gaps to the coordinator.
 ## Public Interface
 
 ```text
-$sdlc-start
-$sdlc-start <objective>
-$sdlc-start continue [project-folder]
+$sdlc-start [--max-parallel-workers N] [--min-available-memory-gib GiB]
+$sdlc-start <objective> [--max-parallel-workers N] [--min-available-memory-gib GiB]
+$sdlc-start continue [project-folder] [--max-parallel-workers N] [--min-available-memory-gib GiB]
 $sdlc-start status [project-folder]
 $sdlc-start -h
 $sdlc-start --help
@@ -68,6 +68,21 @@ validated active binding. A new session must use `continue`; it never inherits a
 sole active run automatically. Select ambiguity by readable project and objective
 descriptions. `continue` defaults to the current project folder. There are no
 workspace, prompt-file, queue-management or compatibility commands.
+
+`--max-parallel-workers` sets one run-wide ceiling, default 8, from 1 through 64.
+`--min-available-memory-gib` sets the new-launch threshold, default 4 GiB and no
+lower than the existing 2 GiB emergency floor. These are admission guardrails,
+not requested worker counts. Ready independent work, observed native capacity,
+resource claims and GCM's fresh CPU/memory observations can admit fewer workers. At or below the
+threshold, or without reliable host visibility, wait before new heavy launches.
+Existing healthy work may finish above the emergency floor.
+
+Forward explicit options to the canonical intake owner. On continuation, omission
+preserves the selected policy. Equal values are idempotent; different values use
+the explicit quiescent future-policy revision before new work. Preserve all
+historical policy, assignment, basis and result bindings. Never overwrite policy
+JSON or use per-slice worker ceilings that multiply the run limit. Read-only
+`status` and help do not configure limits.
 
 ## When To Use
 
@@ -89,6 +104,9 @@ session binding; phase checkpoints; locked plans and immutable execution bases.
 Do not archive raw conversation turns or capture prompts globally.
 
 ## Required Reads
+
+- Read [continuation and unresolved issues](references/continuation-policy.md).
+  Apply it before treating a phase failure, review or exhausted issue as a run stop.
 
 - `../worktree/references/automatic-projects.md` for automatic outer ownership,
   shared admission, capacity, aggregation, recovery and original-folder status.
@@ -122,8 +140,30 @@ initialization, record all known architecture from the accepted objective,
 accepted design and existing code, even without a task plan. Refresh through context/design owners. After
 each coherent checkpoint publication, run the private statistics checkpoint
 helper and show each new summary ID once. Public status only reads statistics.
+For SDLC notifications, show the returned `progress` summary, observation time
+and compact `tree` in a `text` fence in terminal clients. Use `diagram` in a
+Mermaid fence only in compatible graphical clients; the plain bounded graph is
+also qualified against Codex's terminal subset. Do not add CSS, classes, shapes
+or layout directives to the returned graph. Show a changed presentation ID once. Coalesce rapid
+transitions and suppress unchanged presentations. Include any delivery milestone,
+the next boundary and
+legend; `text` includes the same tree with summary and next boundary. Never draw invented
+workers or turn workflow claims into observed native liveness. A separate native
+count needs its own fresh authenticated observation. See the reporting contract
+for milestone triggers, bounds and unavailable observations.
+When acting as a delegated coordinator, return this same compact progress payload
+to the supervising HQ for user-visible relay. HQ shows each material presentation
+once, preserving its observation time and evidence limits.
 
 ## Process
+
+When the user authorizes fresh-session continuation, follow
+`../worktree/references/session-renewal.md`. Assess renewal at completed delivery
+slice boundaries or a clean pre-execution checkpoint under context pressure.
+Freeze the handoff, release the predecessor before one native fresh-session
+launch, and admit only its observed successor through explicit continuation.
+Preserve the same run, authority, evidence and budgets. Resume/fork and the
+200-iteration observation window are not context renewal; hooks never launch it.
 
 Before planning, preparation and new dispatch, require current coordinator-issued
 steering readiness. `STEERING_PENDING` returns `sdlc-auto-steering` as pending work;
@@ -241,13 +281,58 @@ in the original project so automatic cleanup can remove owned checkouts.
   from aggregate feature-status labels or override the recorded next phase.
 - Select the next admitted delivery slice whose dependency and phase evidence passes;
   retain original REQ/FEAT mappings across its tasks.
-- Keep exactly one delivery candidate active. After `plan_locked`, route to
-  `sdlc-prepare-execution`; after `execution_prepared`, route to `sdlc-tdd` in
+- Read `../worktree/references/software-factory.md`. Explicitly activate the
+  factory at the initial ready-input or qualified quiescent upgrade boundary.
+  Register dependency-ready independent candidates with execution-keyed phase
+  state. Keep the run-wide resource/worker ledger authoritative; the coordinator
+  can interleave candidate phases without changing a global selected slice.
+  After each candidate's `plan_locked`, route to `sdlc-prepare-execution`; after `execution_prepared`, route to `sdlc-tdd` in
   the recorded integration cwd. From TDD through alignment, require phases to
   use that integration checkout and bind evidence to its recorded HEAD.
 - During implementation, route repeatedly to `sdlc-implement-plan` until every
+  dependency-ready candidate has been considered for available slots. Before a
+  long wait and after worker completion, phase progression or capacity changes,
+  run the private `dispatch-status --run-dir <run-dir>` observation through
+  Worktree's transition CLI. Follow the foreground observe/intake/admit/refill
+  protocol in `../worktree/references/software-factory.md`. This is a read-only
+  hint, never launch authority: refresh native capacity and let each normal
+  owner recheck current inputs, repair/steering fences and resources. Busy or
+  unavailable observations retain reservations and require later observation.
+  Read its `cycle.next_action` and `underfill_reasons`: complete the next
+  bounded owner action, observe again, and keep refilling until eligible work
+  or current capacity is exhausted. A completed slice or empty wave is not a
+  reason to finish the active program. A stale native observation requires a
+  fresh observation, not repeated acceptance of a one-worker schedule. Under
+  host pressure, continue lightweight planning and bounded observation while
+  heavy admissions wait. Do not replace the foreground loop with a background
+  process or assume it survives a closed native session.
+  Inspect the projection's unregistered program candidates as well as prepared
+  executions. Exclude delivered rows even when no phase registration remains.
+  Treat observed prerequisites as planning hints requiring the normal program
+  and phase owners to recheck; retained deferral history requires owner review.
+  Refresh a stale native observation before choosing a one-worker schedule;
+  preserve the conservative fallback when current capacity cannot be established.
+  Keep independent eligible executions progressing while another waits, within
+  existing shared fences. Do not start a second coordinator or monitor agent.
+  If ready work is insufficient, advance a dependency-ready candidate through
+  context, planning and initial TDD instead of repeatedly waiting for the same
+  worker. Use the checked independent authoring lane in
+  `../worktree/references/coordinator-authoring.md`; never edit a live worker's
+  checkout. Report preparation starvation separately from an actual claim denial.
+  Record native capacity from current retained, independently observed clean
+  sessions. Two demonstrated sessions justify a lower bound of two total worker
+  slots, not two extra slots on top of existing reservations. One demonstrated
+  session is not a measured host maximum; the policy ceiling of eight is not
+  evidence of available native capacity. Refresh observations before admission.
+  Candidate worktree capacity is separate from current task writer claims. After
+  verified task admission releases its reservation, reconsider other candidates
+  while existing full-wave or delivery validation proceeds. Reconcile interrupted
+  reservations first; future shared documentation remains planned and must acquire
+  its own claims before writing. Preserve singleton conflicts and all final checks.
+- During implementation, route repeatedly to `sdlc-implement-plan` until every
   dependency wave is integrated, combined evidence passes, and worker cleanup
-  completes. Task agents may run concurrently only inside the current wave.
+  completes. Each candidate advances serial waves; independent candidates and
+  their current task waves may run concurrently under the same run-wide ceiling.
   Their assignments inherit the accepted root-intent digest and exact spec
   receipt. Workers do not reclassify intent or edit specs; typed `spec_gaps`
   return to the root coordinator for adapter reconciliation and replanning.
@@ -255,11 +340,35 @@ in the original project so automatic cleanup can remove owned checkouts.
   route to `sdlc-classify-failure`. Preserve the failed criterion, exact
   integration commit, environment identity, reproduction oracle, evidence
   digests, and requirements/design/plan fingerprints.
-- Let proven mechanical causes bypass diagnosis. Route an ambiguous,
-  persistent, intermittent, or cross-boundary failure to `troubleshoot`
-  exactly as a conditional diagnostic branch. Persist its diagnosis pointer
-  and return every diagnosis to `sdlc-classify-failure`; troubleshooting never
-  chooses or executes the repair phase directly.
+- Scope messages to HQ, this run's current registered coordinator and its assigned
+  workers/support helpers. Workers
+  report directly to their assigning coordinator; route dependencies through it.
+  Only HQ may coordinate an observed shared-file conflict with an outside session,
+  binding exact peer, paths, purpose and end condition in private task state.
+  Messages grant no authority; verify native sender, current ownership and scope
+  before effects. Ignore unrelated/stale requests without forwarding or reply
+  loops. Follow scoped communication in `../worktree/references/software-factory.md`;
+  do not claim native delivery isolation from these workflow instructions.
+- For a shared SDLC skill, hook or workflow-helper defect, hand the exact failed
+  operation, installed identities, evidence, basis, issue allowance and writer
+  status to headquarters. HQ owns `troubleshoot`, canonical source repair,
+  reviewed scoped installation and the declared post-install watch. Retain
+  classification, accounting, checkpoints, helper adoption, retries and repair
+  completion in this run coordinator. Follow the shared maintenance handoff in
+  `../worktree/references/software-factory.md`; do not create another budget,
+  patch run state or require HQ approval for ordinary authorized worker tests.
+  One session may fill both roles without creating another agent. If HQ is a
+  separate unavailable session, preserve the affected handoff and continue only
+  eligible independent work under the existing policy.
+- Invoke `troubleshoot` for bounded triage of every distinct coordinator, wave
+  or task issue. Load its current contract and existing issue history before
+  choosing a retry or stop. Triage may confirm an already proven mechanical
+  cause and return to its existing classifier route without a redundant
+  investigation. Ambiguous, persistent, intermittent or cross-boundary failures
+  enter its diagnostic branch; persist `diagnosis-v3` and return it to
+  `sdlc-classify-failure`. Troubleshooting never chooses or executes the repair
+  phase directly. Use its existing attempt definition, ledger and stop rules;
+  do not add a diagnostic attempt counter or a separate time cutoff.
 - Treat `repair-control-v3` as authoritative for blocker identity, route
   history, invalidations, active time, and repair dispatch budgets. Freeze new
   worker dispatch while classifying, diagnosing, or replanning. Stop on missing
@@ -270,7 +379,12 @@ in the original project so automatic cleanup can remove owned checkouts.
   resumes an already counted interrupted repair; it does not resolve its
   original failure, authorize another dispatch, or waive downstream gates.
 - A successful repair without a suspended parent and with invalidations enters the repair-control
-  revalidation cursor. Route only to its exact next gate, bind each completion
+  revalidation cursor. If existing frozen remaining work must first establish
+  the final commit, use the classifier-owned
+  the classify-failure owner's prerequisite-work continuation reference
+  before any gate is recorded. Its exact authority permits only fresh steering
+  and normal implementation of the admitted closure, preserving the untouched
+  cursor and all gates. Otherwise route only to its exact next gate. Bind each completion
   to digest-verified evidence and current fingerprints, use the live
   integration HEAD before commit, and bind final commit evidence to completed
   promotion plus a clean promoted checkout on the recorded base branch after
@@ -313,7 +427,8 @@ in the original project so automatic cleanup can remove owned checkouts.
   finish whole-scope final gates and use the shared
   `aggregate-prepare`, `aggregate-validate`, `aggregate-record-gates`,
   `aggregate-finish` lifecycle before
-  completion. The original aggregate is the delivery/publication target. Follow
+  completion. Use the owner-recorded delivery target: the original source or an
+  admitted fresh-default destination. Keep original source provenance. Follow
   `automatic-projects.md` for waits, corrective execution and cleanup replay.
 - In a manually managed outer worktree, invoke the private `release-outer-lease`
   transition only after final alignment, honest UAT disposition, and documentation evidence are
@@ -326,7 +441,7 @@ in the original project so automatic cleanup can remove owned checkouts.
   observing local integration, invoke private
   `complete-outer-integration` to bind the source merge proof; never push the
   child or open a PR from it.
-- In an unmanaged final source checkout, treat the shared PR skills as
+- For a matching active run in an unmanaged final source checkout, treat the shared PR skills as
   restricted SDLC modes: `create-pr` may publish only the clean exact promoted
   SHA, and `review-pr`
   may record findings/readiness without changing the PR head. Any required
@@ -334,6 +449,9 @@ in the original project so automatic cleanup can remove owned checkouts.
   `sdlc-merge-pr` consumes accepted run-level conditional merge authority; otherwise
   stop at the reviewed PR. Use its protected adapter and verify the merged result
   before starting the next delivery branch. A supplied cluster is not merge consent.
+- After a local program completes and its destination is owner-released, use
+  ordinary publication skills only on a separate publication request. Bind the
+  actual aggregate receipt and selected branch, not an earlier slice's promoted SHA.
 - Before returning a next skill, write a checkpoint containing current feature,
   phase, status, blocker, retry counts, last successful phase, fingerprints,
   evidence pointers, repair event/diagnosis/control pointers, and next
@@ -391,13 +509,21 @@ For automatic delivery, include the shared `user_message` in the final response.
 Pending delivery must name the original project/branch, retained work and blocker,
 and show the exact owning `next_action` from `automatic-projects.md`. Distinguish
 promotion pending, promoted with finalization pending, and verification/recovery
-pending. Require a clean original before resuming. After verified delivery and
+pending. Require the selected delivery checkout to be clean. An admitted fresh-default
+delivery-target handoff preserves the human checkout. Load the Delivery-target
+handoff section of the Worktree automatic-projects reference. After verified delivery and
 cleanup, report completion without a continuation command.
 
 Report readable objective and project, current feature/phase, immutable basis,
 actual observed concurrency, evidence and blockers, delivered checkout/commit,
 retained recovery resources and the next recommended skill. Separate deterministic,
 installed-hook, native-agent and live-application evidence.
+
+For an incomplete unresolved disposition, use the concrete operator handoff in
+[continuation-policy.md](references/continuation-policy.md#durable-queue-and-scheduling).
+Give the actual stop reason and used/allowed repair budget, evidence to review,
+and any specific human input needed to continue. If no human action can recover
+the evidence, say so and identify a supported next route or its exact gap.
 
 ## References
 

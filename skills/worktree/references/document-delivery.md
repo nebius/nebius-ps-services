@@ -18,6 +18,14 @@ Keep requirements/design concise and preserve original source identifiers.
 Never commit private source material merely because intake can read it. Use an
 authorized portable snapshot; local paths and credentials are not portable.
 
+An exact public documentation report under `docs/reports/` may join the snapshot
+as `authority: informative`, `role: context`, with empty `ids` and null `id_field`.
+This admits derived provenance needed by contract validation without moving it
+or inventing acceptance obligations. Bind its bytes in the accepted manifest;
+changes require a new accepted revision. Normative assets remain confined to
+`docs/contracts/`. The exception grants no other project write scope and never
+permits confidential reports or credentials.
+
 The accepted objective uses `workflow/accepted-objective-v3` and binds:
 
 ```json
@@ -64,6 +72,66 @@ all need a reason, and required obligations need valid REQ/FEAT mappings.
 Every normative identifier needs one disposition. JSON catalogs require exact
 recursive ID-field extraction. Prose identifiers and reference lists are a
 root-reviewed inventory, not a claim of automatic semantic completeness.
+
+Use a string `id_field` for globally unique original identifiers. When a catalog
+defines local identifiers, declare their scopes explicitly without editing the
+source or marking it informative:
+
+```json
+"id_field": {
+  "name": "id",
+  "scopes": [
+    {"pointer": "/profiles", "namespace": "Profile"},
+    {"pointer": "/workloads", "namespace": "Workload"}
+  ]
+}
+```
+
+The inventory and coverage use `Profile:runner` and `Workload:runner`; `runner`
+remains unchanged in each original record. Pointers use the JSON string form of
+[RFC 6901](https://www.rfc-editor.org/rfc/rfc6901), including the empty pointer
+for the whole document. Each pointer must resolve to an object or array.
+Scopes must be disjoint, have unique namespaces, contain identifiers and cover
+every occurrence of the named field. Missing scopes, duplicate local identifiers
+within one scope, invalid identifiers and qualified identity collisions fail.
+Namespace/selector changes alter the manifest digest and require accepted
+revision and impact review. Choose the actual semantic identifier field, such
+as `operationId` for API operations; a schema property named `id` is not
+automatically an identifier definition. Scope interpretation remains reviewed.
+
+For mixed definition catalogs, use explicit collection selectors. `keys`
+extracts every immediate object member name; `field` extracts the named direct
+field from every row of an array. This distinguishes definitions from references
+that happen to use the same field name elsewhere:
+
+```json
+"id_field": {
+  "catalogs": [
+    {"pointer": "/$defs", "namespace": "Schema", "kind": "keys", "field": null},
+    {"pointer": "/roles", "namespace": "Role", "kind": "field", "field": "role_id"},
+    {"pointer": "/evals", "namespace": "Eval", "kind": "field", "field": "id"}
+  ]
+}
+```
+
+Catalog pointers must be disjoint and resolve to nonempty collections of the
+declared type. Every row must have the selected field. Local names may start
+with a letter, digit or underscore and otherwise use letters, digits, `.`, `_`,
+`:` or `-`; nonnegative integer IDs become their exact decimal spelling in the
+qualified coverage key. Booleans, floats, negative numbers and invalid names
+fail. A string and integer with the same spelling collide; never renumber the
+source. Namespaces and final qualified IDs retain the 128-character bound.
+Duplicate JSON members, namespaces, local identities and coverage omissions fail.
+
+The root must inventory every actual definition collection and review references
+and non-catalog sections; selecting a collection proves its complete extraction,
+not completeness of the root's semantic inventory. A schema's property named
+`id` is a field contract, not an identifier value. Use its definition keys (for
+example, [JSON Schema `$defs`](https://json-schema.org/draft/2020-12/json-schema-core.html#section-8.2.4))
+or other actual named contract sections. Never select an absent field to obtain
+empty coverage, relabel normative content as informative, or omit a catalog
+merely because it uses a different identifier field.
+
 Explicitly inspect links, schema references, normative contradictions and
 duplicate definitions; unresolved conflicts or missing references block intake.
 Per-file limit is 8 MiB; the package limit is 64 MiB. The objective stays small.
@@ -156,6 +224,10 @@ implementation criterion through `implementation_coverage`, with executed check
 IDs, outcomes, source tree, objective and basis. This is implementation evidence;
 it has no invented runtime artifact/environment fields. Phase-only implementation
 checks use `admit-phase` with frozen `checks`. Preserve all failed core attempts.
+Frozen core command arguments are repository-relative and execute from the
+candidate's Git root, including a project nested within a larger repository.
+The selected project directory still owns source, criteria and candidate proofs;
+do not rewrite frozen arguments or relocate product files to compensate for cwd.
 
 An explicitly local program uses `completion: {"boundary": "local-promoted",
 "live_operations": [], "allow_nonruntime_na": true}`. Add only the accepted

@@ -76,31 +76,35 @@ def verify_basis(run_dir: Path, basis: dict) -> None:
 
 def declare(run_dir: Path, value: dict) -> None:
     """Called only by bound intake, before allocation or through fenced steering."""
-    from workflow_objectives import validate_run, _writers_quiescent, TERMINAL
-    import workflow_projects as projects
-    import worktree_manager as manager
-    run, _ = validate_run(run_dir)
-    if run["status"] in TERMINAL:
-        raise WorkflowError("UNCOMMITTED_INPUT", "completed runs cannot replace input declarations")
-    row = projects.get(run_dir)
-    outer = row.get("outer") if row else None
-    base = run["source_head"] if outer else manager._git(Path(run["git_root"]), "rev-parse", "HEAD")
-    validate(value, base)
-    path = run_dir / "input-dependencies.json"
-    if path.exists() and read(path) == value:
+    from workflow_state import lock
+    with lock(run_dir.parent):
+        from workflow_author_operations import guard_mutation
+        guard_mutation(run_dir, "objective")
+        from workflow_objectives import validate_run, _writers_quiescent, TERMINAL
+        import workflow_projects as projects
+        import worktree_manager as manager
+        run, _ = validate_run(run_dir)
+        if run["status"] in TERMINAL:
+            raise WorkflowError("UNCOMMITTED_INPUT", "completed runs cannot replace input declarations")
+        row = projects.get(run_dir)
+        outer = row.get("outer") if row else None
+        base = run["source_head"] if outer else manager._git(Path(run["git_root"]), "rev-parse", "HEAD")
+        validate(value, base)
+        path = run_dir / "input-dependencies.json"
+        if path.exists() and read(path) == value:
+            archive(run_dir, value)
+            return
+        if outer:
+            previous = read(path)["claims"] if path.exists() else []
+            added = [claim for claim in value["claims"] if claim not in previous]
+            if any(overlaps_dirty(p, claim) for p in dirty_inputs(Path(row["source_root"]), added, base=base) for claim in added):
+                raise WorkflowError("UNCOMMITTED_INPUT", "new shared inputs overlap uncommitted original-source changes")
+        if any((run_dir / "bases").glob("*/*.json")):
+            if not run.get("fence"):
+                raise WorkflowError("REPLAN_REQUIRED", "frozen input changes require accepted steering and replanning")
+            _writers_quiescent(run_dir)
         archive(run_dir, value)
-        return
-    if outer:
-        previous = read(path)["claims"] if path.exists() else []
-        added = [claim for claim in value["claims"] if claim not in previous]
-        if any(overlaps_dirty(p, claim) for p in dirty_inputs(Path(row["source_root"]), added, base=base) for claim in added):
-            raise WorkflowError("UNCOMMITTED_INPUT", "new shared inputs overlap uncommitted original-source changes")
-    if any((run_dir / "bases").glob("*/*.json")):
-        if not run.get("fence"):
-            raise WorkflowError("REPLAN_REQUIRED", "frozen input changes require accepted steering and replanning")
-        _writers_quiescent(run_dir)
-    archive(run_dir, value)
-    write(path, value)
+        write(path, value)
 
 
 def matches(path: str, claim: dict) -> bool:

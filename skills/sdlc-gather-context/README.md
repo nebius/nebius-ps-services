@@ -9,6 +9,10 @@ Gather only the context needed for one feature and produce a compact context
 pack for design and planning, including layer and boundary facts when the
 feature spans a vertical slice.
 
+Assign missing prerequisites to their consuming task or boundary. Distinguish
+inputs needed for earlier work, outputs that implementation must produce, and
+later integration prerequisites; retain early feasibility and final proof gates.
+
 ## Main Boundaries
 
 - Implement code.

@@ -34,13 +34,14 @@ project; only material unresolved choices need clarification.
 
 ## Topology and Ownership
 
-A Python-only project may use one Python materialization unit at `.`. It must be
-the sole unit; `.` is never a file path. Multi-component projects use disjoint
-nested units. Root-plus-nested overlapping unit plans fail clearly rather than
-moving existing code or inventing precedence rules.
+A project may use one Python materialization unit at `.` alongside mutually
+disjoint nested units. `.` is never a file path. Each nested unit exclusively
+owns its subtree; the root unit owns remaining paths. Nested units cannot occupy
+the root Python producer's source, tests, helpers or generated-output trees.
+Duplicate roots and overlapping nested units fail before any writes.
 
 Root README/Makefile/LICENSE content belongs to scaffold-project, root ignore
-rules to gitignore, root CI to github-workflows. Their operations bind the sole
+rules to gitignore, root CI to github-workflows. Their operations bind the
 root unit when present; otherwise root cross-cutting sets use null. Python owns
 its exact package files and explicitly assigned nested README/Makefile. The
 Python producer's integration recommendations do not grant ownership to write

@@ -1,0 +1,940 @@
+{
+  "schema_version": 1,
+  "status": "not-run",
+  "packaging_catalog": "packaging.json",
+  "units": [
+    {
+      "id": "platform",
+      "workload_ids": [
+        "platform",
+        "external"
+      ],
+      "chart_id": null,
+      "phase": 0,
+      "needs": [],
+      "optional_needs": [],
+      "namespace_role": "none",
+      "kind": "binding",
+      "owner": "external",
+      "uninstall": "retain",
+      "multiplicity": "single",
+      "postconditions": [
+        "platform-and-external-bindings-qualified"
+      ]
+    },
+    {
+      "id": "bootstrap-pull-credentials",
+      "workload_ids": [],
+      "chart_id": null,
+      "phase": 1,
+      "needs": [
+        "foundation"
+      ],
+      "optional_needs": [],
+      "namespace_role": "control",
+      "kind": "credential",
+      "owner": "deployment",
+      "uninstall": "retain",
+      "multiplicity": "single",
+      "postconditions": [
+        "namespace-owned-pull-secrets",
+        "installer-artifact-auth-separate"
+      ]
+    },
+    {
+      "id": "installer",
+      "workload_ids": [
+        "installer"
+      ],
+      "chart_id": null,
+      "phase": 0,
+      "needs": [],
+      "optional_needs": [],
+      "namespace_role": "none",
+      "kind": "tool",
+      "owner": "deployment",
+      "uninstall": "retain",
+      "multiplicity": "single",
+      "postconditions": [
+        "toolchain-and-trust-verified"
+      ]
+    },
+    {
+      "id": "foundation",
+      "workload_ids": [
+        "foundation"
+      ],
+      "chart_id": "chart:aep-foundation",
+      "phase": 1,
+      "needs": [
+        "platform",
+        "installer"
+      ],
+      "optional_needs": [],
+      "namespace_role": "control",
+      "kind": "release",
+      "owner": "deployment",
+      "uninstall": "retain",
+      "multiplicity": "single",
+      "postconditions": [
+        "namespace-ownership",
+        "network-policy-enforced"
+      ]
+    },
+    {
+      "id": "certificates",
+      "workload_ids": [
+        "certificates"
+      ],
+      "chart_id": "chart:cert-manager",
+      "phase": 2,
+      "needs": [
+        "foundation",
+        "bootstrap-pull-credentials"
+      ],
+      "optional_needs": [],
+      "namespace_role": "certificate_operator",
+      "kind": "release",
+      "owner": "platform",
+      "uninstall": "retain",
+      "multiplicity": "single",
+      "postconditions": [
+        "crds-established",
+        "certificate-api-ready"
+      ]
+    },
+    {
+      "id": "cnpg",
+      "workload_ids": [
+        "cnpg"
+      ],
+      "chart_id": "chart:cloudnative-pg",
+      "phase": 2,
+      "needs": [
+        "foundation",
+        "bootstrap-pull-credentials"
+      ],
+      "optional_needs": [],
+      "namespace_role": "cnpg_operator",
+      "kind": "release",
+      "owner": "platform",
+      "uninstall": "retain",
+      "multiplicity": "single",
+      "postconditions": [
+        "crds-established",
+        "operator-watch-scope"
+      ]
+    },
+    {
+      "id": "barman",
+      "workload_ids": [
+        "barman"
+      ],
+      "chart_id": "chart:barman-cloud",
+      "phase": 2,
+      "needs": [
+        "cnpg",
+        "certificates"
+      ],
+      "optional_needs": [],
+      "namespace_role": "cnpg_operator",
+      "kind": "release",
+      "owner": "platform",
+      "uninstall": "retain",
+      "multiplicity": "single",
+      "postconditions": [
+        "plugin-certificate-ready",
+        "plugin-registered"
+      ]
+    },
+    {
+      "id": "kafka-operator",
+      "workload_ids": [
+        "kafka-operator"
+      ],
+      "chart_id": "chart:strimzi-kafka-operator",
+      "phase": 2,
+      "needs": [
+        "foundation",
+        "bootstrap-pull-credentials"
+      ],
+      "optional_needs": [],
+      "namespace_role": "kafka_operator",
+      "kind": "release",
+      "owner": "platform",
+      "uninstall": "retain",
+      "multiplicity": "single",
+      "postconditions": [
+        "crds-established",
+        "operator-watch-scope"
+      ]
+    },
+    {
+      "id": "credentials",
+      "workload_ids": [],
+      "chart_id": null,
+      "phase": 3,
+      "needs": [
+        "barman"
+      ],
+      "optional_needs": [],
+      "namespace_role": "control",
+      "kind": "credential",
+      "owner": "deployment",
+      "uninstall": "retain",
+      "multiplicity": "single",
+      "postconditions": [
+        "secret-binding-ownership",
+        "required-keys-resolve"
+      ]
+    },
+    {
+      "id": "app-db",
+      "workload_ids": [
+        "app-db",
+        "app-pooler"
+      ],
+      "chart_id": "chart:cnpg-cluster",
+      "phase": 4,
+      "needs": [
+        "barman",
+        "credentials"
+      ],
+      "optional_needs": [],
+      "namespace_role": "data",
+      "kind": "release",
+      "owner": "deployment",
+      "uninstall": "retain",
+      "multiplicity": "single",
+      "postconditions": [
+        "database-roles-and-tls",
+        "replication-and-pool-budget",
+        "backup-and-wal-configured",
+        "three-domain-databases",
+        "separate-owners-runtime-migration-credentials-pools"
+      ]
+    },
+    {
+      "id": "temporal-db",
+      "workload_ids": [
+        "temporal-db"
+      ],
+      "chart_id": "chart:cnpg-cluster",
+      "phase": 4,
+      "needs": [
+        "barman",
+        "credentials"
+      ],
+      "optional_needs": [],
+      "namespace_role": "temporal",
+      "kind": "release",
+      "owner": "deployment",
+      "uninstall": "retain",
+      "multiplicity": "single",
+      "postconditions": [
+        "database-roles-and-tls",
+        "replication-and-backup-configured"
+      ]
+    },
+    {
+      "id": "redis",
+      "workload_ids": [
+        "redis"
+      ],
+      "chart_id": "chart:redis-ha",
+      "phase": 4,
+      "needs": [
+        "credentials"
+      ],
+      "optional_needs": [],
+      "namespace_role": "data",
+      "kind": "release",
+      "owner": "deployment",
+      "uninstall": "retain",
+      "multiplicity": "single",
+      "postconditions": [
+        "sentinel-tls-discovery",
+        "quorum-and-persistence"
+      ]
+    },
+    {
+      "id": "grafana-db",
+      "workload_ids": [
+        "grafana-db"
+      ],
+      "chart_id": "chart:cnpg-cluster",
+      "phase": 4,
+      "needs": [
+        "barman",
+        "credentials"
+      ],
+      "optional_needs": [],
+      "namespace_role": "observability",
+      "kind": "release",
+      "owner": "deployment",
+      "uninstall": "retain",
+      "multiplicity": "single",
+      "postconditions": [
+        "database-roles-and-tls",
+        "replication-and-backup-configured"
+      ]
+    },
+    {
+      "id": "metrics",
+      "workload_ids": [
+        "metrics"
+      ],
+      "chart_id": "chart:victoriametrics-cluster",
+      "phase": 4,
+      "needs": [
+        "credentials"
+      ],
+      "optional_needs": [],
+      "namespace_role": "observability",
+      "kind": "release",
+      "owner": "deployment",
+      "uninstall": "retain",
+      "multiplicity": "single",
+      "postconditions": [
+        "owned-resources-ready"
+      ]
+    },
+    {
+      "id": "logs",
+      "workload_ids": [
+        "logs"
+      ],
+      "chart_id": "chart:loki",
+      "phase": 4,
+      "needs": [
+        "credentials"
+      ],
+      "optional_needs": [],
+      "namespace_role": "observability",
+      "kind": "release",
+      "owner": "deployment",
+      "uninstall": "retain",
+      "multiplicity": "single",
+      "postconditions": [
+        "owned-resources-ready"
+      ]
+    },
+    {
+      "id": "kafka",
+      "workload_ids": [
+        "kafka"
+      ],
+      "chart_id": "chart:aep-observability-resources",
+      "phase": 4,
+      "needs": [
+        "kafka-operator",
+        "credentials"
+      ],
+      "optional_needs": [],
+      "namespace_role": "observability",
+      "kind": "release",
+      "owner": "deployment",
+      "uninstall": "retain",
+      "multiplicity": "single",
+      "postconditions": [
+        "owned-resources-ready"
+      ]
+    },
+    {
+      "id": "traces",
+      "workload_ids": [
+        "traces"
+      ],
+      "chart_id": "chart:tempo-distributed",
+      "phase": 4,
+      "needs": [
+        "kafka",
+        "credentials"
+      ],
+      "optional_needs": [],
+      "namespace_role": "observability",
+      "kind": "release",
+      "owner": "deployment",
+      "uninstall": "retain",
+      "multiplicity": "single",
+      "postconditions": [
+        "owned-resources-ready"
+      ]
+    },
+    {
+      "id": "grafana",
+      "workload_ids": [
+        "grafana"
+      ],
+      "chart_id": "chart:grafana",
+      "phase": 4,
+      "needs": [
+        "grafana-db",
+        "credentials"
+      ],
+      "optional_needs": [],
+      "namespace_role": "observability",
+      "kind": "release",
+      "owner": "deployment",
+      "uninstall": "retain",
+      "multiplicity": "single",
+      "postconditions": [
+        "owned-resources-ready"
+      ]
+    },
+    {
+      "id": "otel-node",
+      "workload_ids": [
+        "otel-node"
+      ],
+      "chart_id": "chart:opentelemetry-collector",
+      "phase": 4,
+      "needs": [
+        "credentials"
+      ],
+      "optional_needs": [
+        "metrics",
+        "logs",
+        "traces"
+      ],
+      "namespace_role": "observability",
+      "kind": "release",
+      "owner": "deployment",
+      "uninstall": "drain_then_remove",
+      "multiplicity": "single",
+      "postconditions": [
+        "collector-local-ready",
+        "bounded-queue-policy",
+        "remote-outage-degraded"
+      ]
+    },
+    {
+      "id": "otel-cluster",
+      "workload_ids": [
+        "otel-cluster"
+      ],
+      "chart_id": "chart:opentelemetry-collector",
+      "phase": 4,
+      "needs": [
+        "credentials"
+      ],
+      "optional_needs": [
+        "metrics",
+        "logs",
+        "traces"
+      ],
+      "namespace_role": "observability",
+      "kind": "release",
+      "owner": "deployment",
+      "uninstall": "drain_then_remove",
+      "multiplicity": "single",
+      "postconditions": [
+        "collector-local-ready",
+        "bounded-queue-policy",
+        "remote-outage-degraded"
+      ]
+    },
+    {
+      "id": "otel-export",
+      "workload_ids": [
+        "otel-export"
+      ],
+      "chart_id": "chart:opentelemetry-collector",
+      "phase": 4,
+      "needs": [
+        "credentials"
+      ],
+      "optional_needs": [
+        "metrics",
+        "logs",
+        "traces"
+      ],
+      "namespace_role": "observability",
+      "kind": "release",
+      "owner": "deployment",
+      "uninstall": "drain_then_remove",
+      "multiplicity": "single",
+      "postconditions": [
+        "collector-local-ready",
+        "bounded-queue-policy",
+        "remote-outage-degraded",
+        "statefulset-stable-identity",
+        "exclusive-replica-pvc-queues"
+      ]
+    },
+    {
+      "id": "application-schema",
+      "workload_ids": [
+        "lifecycle"
+      ],
+      "chart_id": "chart:aep-lifecycle-jobs",
+      "phase": 5,
+      "needs": [
+        "app-db"
+      ],
+      "optional_needs": [],
+      "namespace_role": "data",
+      "kind": "job",
+      "owner": "deployment",
+      "uninstall": "retain",
+      "multiplicity": "operation",
+      "postconditions": [
+        "migration-lock-and-checksums",
+        "application-schema-ledger"
+      ]
+    },
+    {
+      "id": "knowledge-schema",
+      "workload_ids": [
+        "lifecycle"
+      ],
+      "chart_id": "chart:aep-lifecycle-jobs",
+      "phase": 5,
+      "needs": [
+        "app-db"
+      ],
+      "optional_needs": [],
+      "namespace_role": "data",
+      "kind": "job",
+      "owner": "deployment",
+      "uninstall": "retain",
+      "multiplicity": "operation",
+      "postconditions": [
+        "migration-lock-and-checksums",
+        "knowledge-schema-ledger",
+        "knowledge-database-exclusive-roles"
+      ]
+    },
+    {
+      "id": "memory-schema",
+      "workload_ids": [
+        "lifecycle"
+      ],
+      "chart_id": "chart:aep-lifecycle-jobs",
+      "phase": 5,
+      "needs": [
+        "app-db"
+      ],
+      "optional_needs": [],
+      "namespace_role": "data",
+      "kind": "job",
+      "owner": "deployment",
+      "uninstall": "retain",
+      "multiplicity": "operation",
+      "postconditions": [
+        "migration-lock-and-checksums",
+        "memory-schema-ledger",
+        "memory-database-exclusive-roles"
+      ]
+    },
+    {
+      "id": "temporal-schema",
+      "workload_ids": [
+        "temporal-bootstrap"
+      ],
+      "chart_id": "chart:aep-lifecycle-jobs",
+      "phase": 5,
+      "needs": [
+        "temporal-db"
+      ],
+      "optional_needs": [],
+      "namespace_role": "temporal",
+      "kind": "job",
+      "owner": "deployment",
+      "uninstall": "retain",
+      "multiplicity": "operation",
+      "postconditions": [
+        "temporal-default-schema",
+        "temporal-visibility-schema"
+      ]
+    },
+    {
+      "id": "temporal",
+      "workload_ids": [
+        "temporal",
+        "temporal-ui"
+      ],
+      "chart_id": "chart:temporal",
+      "phase": 6,
+      "needs": [
+        "temporal-schema"
+      ],
+      "optional_needs": [],
+      "namespace_role": "temporal",
+      "kind": "release",
+      "owner": "deployment",
+      "uninstall": "retain",
+      "multiplicity": "single",
+      "postconditions": [
+        "namespace-and-rpc-auth",
+        "schema-compatible-server"
+      ]
+    },
+    {
+      "id": "temporal-bootstrap",
+      "workload_ids": [
+        "temporal-bootstrap"
+      ],
+      "chart_id": "chart:aep-lifecycle-jobs",
+      "phase": 6,
+      "needs": [
+        "temporal"
+      ],
+      "optional_needs": [],
+      "namespace_role": "temporal",
+      "kind": "job",
+      "owner": "deployment",
+      "uninstall": "retain",
+      "multiplicity": "operation",
+      "postconditions": [
+        "namespace-retention",
+        "search-attribute-types",
+        "schedules-paused"
+      ]
+    },
+    {
+      "id": "core",
+      "workload_ids": [
+        "frontend",
+        "api",
+        "slack",
+        "relay",
+        "knowledge",
+        "knowledge-read-mcp",
+        "controller",
+        "model-gateway",
+        "memory",
+        "memory-read-mcp",
+        "memory-submit-mcp",
+        "project-lifecycle"
+      ],
+      "chart_id": "chart:aep-core",
+      "phase": 7,
+      "needs": [
+        "application-schema",
+        "temporal-bootstrap",
+        "redis",
+        "knowledge-schema",
+        "memory-schema"
+      ],
+      "optional_needs": [],
+      "namespace_role": "control",
+      "kind": "release",
+      "owner": "deployment",
+      "uninstall": "drain_then_remove",
+      "multiplicity": "single",
+      "postconditions": [
+        "internal-health",
+        "public-intake-disabled"
+      ]
+    },
+    {
+      "id": "integrations",
+      "workload_ids": [
+        "effect-services",
+        "github",
+        "mcp-adapters",
+        "codec-decoder",
+        "site-gateway"
+      ],
+      "chart_id": "chart:aep-integrations",
+      "phase": 7,
+      "needs": [
+        "application-schema",
+        "temporal-bootstrap"
+      ],
+      "optional_needs": [],
+      "namespace_role": "integrations",
+      "kind": "release",
+      "owner": "deployment",
+      "uninstall": "drain_then_remove",
+      "multiplicity": "single",
+      "postconditions": [
+        "consumer-identities",
+        "effects-disabled"
+      ]
+    },
+    {
+      "id": "configuration-import",
+      "workload_ids": [
+        "lifecycle"
+      ],
+      "chart_id": "chart:aep-lifecycle-jobs",
+      "phase": 7,
+      "needs": [
+        "core",
+        "integrations"
+      ],
+      "optional_needs": [],
+      "namespace_role": "control",
+      "kind": "job",
+      "owner": "deployment",
+      "uninstall": "retain",
+      "multiplicity": "operation",
+      "postconditions": [
+        "candidate-revision-imported",
+        "no-activation"
+      ]
+    },
+    {
+      "id": "workers",
+      "workload_ids": [
+        "workers"
+      ],
+      "chart_id": "chart:aep-workers",
+      "phase": 7,
+      "needs": [
+        "configuration-import"
+      ],
+      "optional_needs": [],
+      "namespace_role": "control",
+      "kind": "release",
+      "owner": "deployment",
+      "uninstall": "drain_then_remove",
+      "multiplicity": "build_role",
+      "postconditions": [
+        "all-required-queues-polling",
+        "build-routing-qualified",
+        "runtime-controller-ready"
+      ]
+    },
+    {
+      "id": "grafana-mcp",
+      "workload_ids": [
+        "grafana-mcp"
+      ],
+      "chart_id": "chart:grafana-mcp",
+      "phase": 7,
+      "needs": [
+        "integrations"
+      ],
+      "optional_needs": [],
+      "namespace_role": "integrations",
+      "kind": "release",
+      "owner": "deployment",
+      "uninstall": "drain_then_remove",
+      "multiplicity": "target",
+      "postconditions": [
+        "read-only-source-authority"
+      ]
+    },
+    {
+      "id": "victoriametrics-mcp",
+      "workload_ids": [
+        "victoriametrics-mcp"
+      ],
+      "chart_id": "chart:victoriametrics-mcp",
+      "phase": 7,
+      "needs": [
+        "integrations"
+      ],
+      "optional_needs": [],
+      "namespace_role": "integrations",
+      "kind": "release",
+      "owner": "deployment",
+      "uninstall": "drain_then_remove",
+      "multiplicity": "target",
+      "postconditions": [
+        "read-only-source-authority"
+      ]
+    },
+    {
+      "id": "observability-provisioning",
+      "workload_ids": [
+        "observability-resources"
+      ],
+      "chart_id": "chart:aep-observability-resources",
+      "phase": 7,
+      "needs": [
+        "configuration-import"
+      ],
+      "optional_needs": [
+        "grafana"
+      ],
+      "namespace_role": "observability",
+      "kind": "job",
+      "owner": "deployment",
+      "uninstall": "retain",
+      "multiplicity": "operation",
+      "postconditions": [
+        "owned-remote-assets",
+        "separate-provisioning-identity"
+      ]
+    },
+    {
+      "id": "runtime-content",
+      "workload_ids": [
+        "runner",
+        "sandbox",
+        "skills"
+      ],
+      "chart_id": null,
+      "phase": 8,
+      "needs": [
+        "workers"
+      ],
+      "optional_needs": [],
+      "namespace_role": "control",
+      "kind": "runtime",
+      "owner": "deployment",
+      "uninstall": "retain",
+      "multiplicity": "single",
+      "postconditions": [
+        "sandbox-digest-and-role-closure",
+        "restricted-workspace-template",
+        "project-namespace-template-qualified",
+        "dedicated-runtime-template",
+        "root-child-independent-runtime-leases"
+      ]
+    },
+    {
+      "id": "site-connector",
+      "workload_ids": [
+        "site-connector"
+      ],
+      "chart_id": "chart:aep-site-connector",
+      "phase": 8,
+      "needs": [
+        "integrations",
+        "configuration-import"
+      ],
+      "optional_needs": [],
+      "namespace_role": "site",
+      "kind": "release",
+      "owner": "deployment",
+      "uninstall": "drain_then_remove",
+      "multiplicity": "site",
+      "postconditions": [
+        "site-protocol-and-fencing"
+      ]
+    },
+    {
+      "id": "verification",
+      "workload_ids": [
+        "lifecycle"
+      ],
+      "chart_id": "chart:aep-lifecycle-jobs",
+      "phase": 9,
+      "needs": [
+        "runtime-content"
+      ],
+      "optional_needs": [
+        "foundation",
+        "certificates",
+        "cnpg",
+        "barman",
+        "kafka-operator",
+        "credentials",
+        "app-db",
+        "temporal-db",
+        "redis",
+        "grafana-db",
+        "metrics",
+        "logs",
+        "kafka",
+        "traces",
+        "grafana",
+        "otel-node",
+        "otel-cluster",
+        "otel-export",
+        "application-schema",
+        "temporal-schema",
+        "temporal",
+        "temporal-bootstrap",
+        "core",
+        "integrations",
+        "configuration-import",
+        "workers",
+        "grafana-mcp",
+        "victoriametrics-mcp",
+        "observability-provisioning",
+        "site-connector",
+        "bootstrap-pull-credentials",
+        "knowledge-schema",
+        "memory-schema"
+      ],
+      "namespace_role": "control",
+      "kind": "job",
+      "owner": "deployment",
+      "uninstall": "retain",
+      "multiplicity": "operation",
+      "postconditions": [
+        "declared-synthetic-trial",
+        "independent-core-postconditions",
+        "exact-candidate-verification-authority",
+        "candidate-results-independent"
+      ]
+    },
+    {
+      "id": "activation",
+      "workload_ids": [
+        "lifecycle"
+      ],
+      "chart_id": "chart:aep-lifecycle-jobs",
+      "phase": 10,
+      "needs": [
+        "verification"
+      ],
+      "optional_needs": [],
+      "namespace_role": "control",
+      "kind": "job",
+      "owner": "deployment",
+      "uninstall": "retain",
+      "multiplicity": "operation",
+      "postconditions": [
+        "exact-revision-active",
+        "routes-and-approved-schedules-enabled",
+        "current-desired-and-review-evidence",
+        "verification-grant-fenced"
+      ]
+    }
+  ],
+  "excluded_workload_ids": [
+    "cnpg-field-gap"
+  ],
+  "required_artifact_dependencies": [
+    {
+      "catalog_id": "image:aep-backend",
+      "requires": [
+        "wheel:aep-python",
+        "schema:aep-schema",
+        "codec:aep-payload-codec"
+      ]
+    },
+    {
+      "catalog_id": "image:aep-integrations",
+      "requires": [
+        "wheel:aep-python",
+        "tool:github-mcp",
+        "schema:aep-schema"
+      ]
+    },
+    {
+      "catalog_id": "image:aep-installer",
+      "requires": [
+        "tool:aep-installer-toolchain",
+        "wheel:aep-python",
+        "schema:aep-schema"
+      ]
+    },
+    {
+      "catalog_id": "image:aep-agent-runner",
+      "requires": [
+        "schema:aep-schema"
+      ]
+    },
+    {
+      "catalog_id": "image:aep-site-connector",
+      "requires": [
+        "schema:aep-schema"
+      ]
+    },
+    {
+      "catalog_id": "image:aep-task-sandbox",
+      "requires": [
+        "schema:aep-schema"
+      ]
+    }
+  ],
+  "evidence_boundary": "Design recipe and static invariants only. No renderer, installer, verified artifacts or runtime evidence. Additional image/base/tool closure must be discovered from exact builds and renders before release. Runtime-content registration is in control; each task namespace is resolved from a ready ProjectExecutionBinding. Project lifecycle controller alone owns dynamic namespace policy; static foundation release never adopts those resources."
+}

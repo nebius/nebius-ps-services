@@ -1,0 +1,5 @@
+interface:
+  display_name: "Support Verification"
+  short_description: "Check outcomes independently against frozen criteria"
+policy:
+  allow_implicit_invocation: true

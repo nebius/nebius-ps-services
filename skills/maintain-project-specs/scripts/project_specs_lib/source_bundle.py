@@ -15,6 +15,7 @@ from .contracts import ProjectSpecError, inspect_pair_bytes
 SCHEMA = "maintain-project-specs/source-bundle-v2"
 SHA = re.compile(r"[0-9a-f]{64}\Z")
 IDENTIFIER = re.compile(r"[A-Za-z][A-Za-z0-9._:-]{0,127}\Z")
+LOCAL_IDENTIFIER = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._:-]{0,127}\Z")
 MAX_FILE = 8 * 1024 * 1024
 MAX_BUNDLE = 64 * 1024 * 1024
 
@@ -57,6 +58,15 @@ def validate_planning(value, sources, coverage):
 
 def fail(message):
     raise ProjectSpecError("SOURCE_BUNDLE_INVALID", message)
+
+
+def _unique_object(pairs):
+    value = {}
+    for key, item in pairs:
+        if key in value:
+            fail("source JSON contains a duplicate object member")
+        value[key] = item
+    return value
 
 
 def relative_path(value):
@@ -104,17 +114,119 @@ def read_source(root: Path, relative: str, limit=MAX_FILE) -> bytes:
         os.close(descriptor)
 
 
-def _catalog_ids(value, field):
+def _catalog_occurrences(value, field):
     result = []
-    stack = [value]
+    stack = [((), value)]
     while stack:
-        item = stack.pop()
+        path, item = stack.pop()
         if isinstance(item, dict):
             if field in item:
-                result.append(item[field])
-            stack.extend(item.values())
+                result.append((path + (field,), item[field]))
+            stack.extend((path + (key,), child) for key, child in item.items())
         elif isinstance(item, list):
-            stack.extend(item)
+            stack.extend((path + (str(index),), child) for index, child in enumerate(item))
+    return result
+
+
+def _scope(value, pointer):
+    """Resolve the JSON string representation of an RFC 6901 pointer."""
+    if (not isinstance(pointer, str) or len(pointer) > 2048
+            or pointer and not pointer.startswith("/") or re.search(r"~(?![01])", pointer)):
+        fail("catalog scope requires a valid bounded JSON pointer")
+    tokens = tuple(token.replace("~1", "/").replace("~0", "~")
+                   for token in pointer.split("/")[1:]) if pointer else ()
+    for token in tokens:
+        if isinstance(value, dict) and token in value:
+            value = value[token]
+        elif (isinstance(value, list) and re.fullmatch(r"0|[1-9][0-9]*", token)
+              and len(token) <= len(str(len(value))) and int(token) < len(value)):
+            value = value[int(token)]
+        else:
+            fail("catalog scope pointer does not resolve")
+    if not isinstance(value, (dict, list)):
+        fail("catalog scope must identify an object or array")
+    return tokens, value
+
+
+def _definition_catalog_ids(value, catalogs):
+    """Extract complete declared definition collections, excluding reference fields."""
+    if not isinstance(catalogs, list) or not catalogs:
+        fail("definition catalogs must be a nonempty list")
+    scopes, namespaces, result = [], set(), []
+    for catalog in catalogs:
+        if (not isinstance(catalog, dict)
+                or set(catalog) != {"pointer", "namespace", "kind", "field"}
+                or not isinstance(catalog["namespace"], str)
+                or IDENTIFIER.fullmatch(catalog["namespace"]) is None
+                or catalog["namespace"] in namespaces):
+            fail("definition catalogs require unique valid namespaces")
+        tokens, collection = _scope(value, catalog["pointer"])
+        if any(tokens[:len(prior)] == prior or prior[:len(tokens)] == tokens
+               for prior in scopes):
+            fail("definition catalog pointers overlap")
+        scopes.append(tokens)
+        namespaces.add(catalog["namespace"])
+        if catalog["kind"] == "keys" and catalog["field"] is None and isinstance(collection, dict):
+            identifiers = list(collection)
+        elif (catalog["kind"] == "field" and isinstance(catalog["field"], str)
+              and catalog["field"] and isinstance(collection, list)):
+            if any(not isinstance(row, dict) or catalog["field"] not in row for row in collection):
+                fail("every definition catalog row must contain its identifier field")
+            identifiers = [row[catalog["field"]] for row in collection]
+        else:
+            fail("definition catalog kind, field or collection type is invalid")
+        if not identifiers:
+            fail("definition catalogs must contain identifiers")
+        for identifier in identifiers:
+            if type(identifier) is int and identifier >= 0:
+                if identifier >= 10 ** 128:
+                    fail("definition integer identifier exceeds its bound")
+                identifier = str(identifier)
+            if not isinstance(identifier, str) or LOCAL_IDENTIFIER.fullmatch(identifier) is None:
+                fail("definition identifiers must be bounded local strings or nonnegative integers")
+            qualified = catalog["namespace"] + ":" + identifier
+            if IDENTIFIER.fullmatch(qualified) is None:
+                fail("qualified definition identifier exceeds its bound")
+            result.append(qualified)
+    if len(result) != len(set(result)):
+        fail("definition catalog identities collide")
+    return result
+
+
+def _catalog_ids(value, field):
+    if isinstance(field, str) and field:
+        return [identifier for _path, identifier in _catalog_occurrences(value, field)]
+    if isinstance(field, dict) and set(field) == {"catalogs"}:
+        return _definition_catalog_ids(value, field["catalogs"])
+    if (not isinstance(field, dict) or set(field) != {"name", "scopes"}
+            or not isinstance(field["name"], str) or not field["name"]
+            or not isinstance(field["scopes"], list) or not field["scopes"]):
+        fail("catalog identifier field is invalid")
+    scopes, namespaces = [], set()
+    for scope in field["scopes"]:
+        if (not isinstance(scope, dict) or set(scope) != {"pointer", "namespace"}
+                or not isinstance(scope["namespace"], str)
+                or IDENTIFIER.fullmatch(scope["namespace"]) is None
+                or scope["namespace"] in namespaces):
+            fail("catalog scopes require unique valid namespaces")
+        tokens, _collection = _scope(value, scope["pointer"])
+        if any(tokens[:len(prior)] == prior or prior[:len(tokens)] == tokens
+               for prior, _namespace in scopes):
+            fail("catalog scope pointers overlap")
+        namespaces.add(scope["namespace"])
+        scopes.append((tokens, scope["namespace"]))
+    result = []
+    used = set()
+    for path, identifier in _catalog_occurrences(value, field["name"]):
+        matches = [namespace for tokens, namespace in scopes if path[:len(tokens)] == tokens]
+        if len(matches) != 1:
+            fail("catalog scopes must cover every identifier occurrence exactly once")
+        if not isinstance(identifier, str) or IDENTIFIER.fullmatch(identifier) is None:
+            fail("scoped catalog identifiers must be valid original identifiers")
+        used.add(matches[0])
+        result.append(matches[0] + ":" + identifier)
+    if used != namespaces:
+        fail("catalog scopes must contain identifier occurrences")
     return result
 
 
@@ -125,7 +237,7 @@ def validate_bundle(project: Path, manifest_path: str, expected_sha256: str, *, 
     data = read_source(project, manifest_path)
     if hashlib.sha256(data).hexdigest() != expected_sha256:
         fail("source manifest changed; accept a new objective revision")
-    value = json.loads(data)
+    value = json.loads(data, object_pairs_hook=_unique_object)
     if (not isinstance(value, dict) or set(value) != {"schema", "sources", "coverage", "conflicts", "planning"}
             or value["schema"] != SCHEMA or value["conflicts"] != []
             or not isinstance(value["sources"], list) or not value["sources"]
@@ -142,8 +254,15 @@ def validate_bundle(project: Path, manifest_path: str, expected_sha256: str, *, 
                 or SHA.fullmatch(str(source["sha256"])) is None):
             fail("source inventory entry is invalid")
         relative_path(source["path"])
-        if not source["path"].startswith("docs/contracts/"):
-            fail("portable source snapshots must live under docs/contracts")
+        report_context = (
+            source["path"].startswith("docs/reports/")
+            and source["authority"] == "informative"
+            and source["role"] == "context"
+            and not source["ids"]
+            and source["id_field"] is None
+        )
+        if not source["path"].startswith("docs/contracts/") and not report_context:
+            fail("sources require docs/contracts or identifier-free informative context under docs/reports")
         if source["path"] in paths or source["path"] == manifest_path:
             fail("duplicate or self-referencing source path")
         paths.add(source["path"])
@@ -158,9 +277,7 @@ def validate_bundle(project: Path, manifest_path: str, expected_sha256: str, *, 
                 and source["id_field"] is None):
             fail("normative JSON catalogs require exact identifier extraction")
         if source["id_field"] is not None:
-            if not isinstance(source["id_field"], str) or not source["id_field"]:
-                fail("catalog identifier field is invalid")
-            extracted = _catalog_ids(json.loads(body), source["id_field"])
+            extracted = _catalog_ids(json.loads(body, object_pairs_hook=_unique_object), source["id_field"])
             if any(not isinstance(i, str) for i in extracted) or len(extracted) != len(set(extracted)) or set(extracted) != set(ids):
                 fail("catalog inventory omits or duplicates source identifiers")
         elif any(i.encode() not in body for i in ids):

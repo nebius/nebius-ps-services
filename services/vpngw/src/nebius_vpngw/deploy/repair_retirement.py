@@ -44,7 +44,13 @@ def settle_receipts(sdk: Any, value: Any) -> None:
         "ServiceAccount": iam.ServiceAccountServiceClient,
         "AuthPublicKey": iam.AuthPublicKeyServiceClient,
     }
+    from . import repair_progress
+
     for record in accepted(value):
+        repair_progress.waiting(
+            repair_progress.Wait.RETIRING,
+            detail=f"operation {record['cloud_operation_id']}",
+        )
         request = record.get("request_type")
         if request is None and record.get("label") == "create-candidate":
             request = "CreateInstanceRequest"

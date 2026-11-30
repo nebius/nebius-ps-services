@@ -1,0 +1,7 @@
+id,should_trigger,prompt
+true-01,true,Investigate conflicting observations in an admitted network case.
+true-02,true,Find the first divergence in a GPU performance regression.
+true-03,true,Evaluate a technology-mismatch hypothesis from this baseline.
+false-01,false,Collect these exact counters without interpreting causes.
+false-02,false,Review a patch without investigating the incident.
+false-03,false,Fetch an API definition only.

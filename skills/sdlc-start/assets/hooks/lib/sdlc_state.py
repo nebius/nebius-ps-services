@@ -155,7 +155,15 @@ class ActiveRun:
 
     @property
     def current_state_path(self) -> Path:
-        return self.run_dir / "current-state.json"
+        return self.phase_root / "current-state.json"
+
+    @property
+    def phase_root(self) -> Path:
+        if self.execution_identity is None:
+            return self.run_dir
+        if not re.fullmatch(r"(?:FEAT|SLICE)-[0-9]{3,}", self.execution_identity):
+            raise json.JSONDecodeError("Invalid execution selection", "", 0)
+        return self.run_dir / "phase" / self.execution_identity
 
     @property
     def feature_queue_path(self) -> Path:
@@ -163,11 +171,11 @@ class ActiveRun:
 
     @property
     def fingerprints_path(self) -> Path:
-        return self.run_dir / "fingerprints.json"
+        return self.phase_root / "fingerprints.json"
 
     @property
     def steering_path(self) -> Path:
-        return self.run_dir / "STEERING.md"
+        return self.phase_root / "STEERING.md"
 
     @property
     def permissions_dir(self) -> Path:
@@ -183,7 +191,7 @@ class ActiveRun:
 
     @property
     def history_dir(self) -> Path:
-        return self.run_dir / "history"
+        return self.phase_root / "history"
 
 
 def now_iso() -> str:
@@ -621,15 +629,52 @@ def load_active_run(cwd: Path | str, codex_home: Path = CODEX_HOME, session_id: 
 
 
 def load_active_state(
-    cwd: Path | str, session_id: str | None = None,
+    cwd: Path | str, session_id: str | None = None, *, execution_id: str | None = None,
 ) -> tuple[ActiveRun | None, dict[str, Any], dict[str, Any], dict[str, Any]]:
     active = load_active_run(cwd, session_id=session_id)
     if active is None:
         return None, {}, {}, {}
+    if execution_id is not None:
+        from dataclasses import replace
+        if (not active.execution_identity_valid or active.execution_role == "worker"
+                or active.execution_identity not in {None, execution_id}
+                or not re.fullmatch(r"(?:FEAT|SLICE)-[0-9]{3,}", execution_id)):
+            raise json.JSONDecodeError("Foreign execution selection", "", 0)
+        active = replace(active, execution_identity=execution_id)
     run_state = load_json(active.run_json_path) or {}
-    current_state = load_json(active.current_state_path) or {}
+    current_state = phase_state(active)
     feature_queue = load_json(active.feature_queue_path) or {}
     return active, run_state, current_state, feature_queue
+
+
+def phase_state(active: ActiveRun) -> dict:
+    if active.execution_identity is None:
+        return load_json(active.current_state_path) or {}
+    if not active.execution_identity_valid:
+        raise json.JSONDecodeError("worktree identity changed", "", 0)
+    return _phase_owner(active, ["--execution", active.execution_identity])
+
+
+def phase_inventory(active: ActiveRun) -> dict:
+    return _phase_owner(active, ["--inventory"])
+
+
+def _phase_owner(active, arguments):
+    import sys
+    from agent_runtime import installed_skills_dir
+    source = Path(__file__).resolve().parents[4]
+    catalog = source if (source / "worktree/scripts/workflow_phase.py").is_file() else installed_skills_dir()
+    helper = catalog / "worktree/scripts/workflow_phase.py"
+    try:
+        if helper.is_symlink() or not helper.is_file():
+            raise ValueError("phase owner unavailable")
+        result = subprocess.run([sys.executable, "-B", str(helper), "--run-dir", str(active.run_dir),
+                                 *arguments], capture_output=True, timeout=30)
+        if result.returncode or len(result.stdout) > 4 * 1024 * 1024:
+            raise ValueError("phase owner denied selection")
+        return json.loads(result.stdout)
+    except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+        raise json.JSONDecodeError("Execution phase state is unavailable or invalid", "", 0) from error
 
 
 def hash_state(paths: list[Path], extra: list[str] | None = None) -> str:

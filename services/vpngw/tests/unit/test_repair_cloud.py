@@ -218,3 +218,56 @@ def test_repeated_power_cycles_never_reuse_a_completed_transition():
     with pytest.raises(RuntimeError, match="still settling"):
         cloud.transition_label("repair-stop", "node-a")
     assert cloud.transition_label("repair-stop", "node-b").endswith("-1")
+
+
+def test_resource_settlement_reuses_listed_terminal_status_without_get(monkeypatch):
+    gets, waited, progress = [], [], []
+
+    class Endpoint:
+        def list(self, _request, **_kwargs):
+            return SimpleNamespace(
+                operations=[
+                    SimpleNamespace(
+                        id="operation-done", resource_id="vm-a", status=SimpleNamespace(code=0)
+                    ),
+                    SimpleNamespace(id="operation-pending", resource_id="vm-a", status=None),
+                ],
+                next_page_token="",
+            )
+
+        def get(self, request, **_kwargs):
+            gets.append(request.id)
+            return SimpleNamespace(wait=lambda: SimpleNamespace(id=request.id, done=lambda: True))
+
+    monkeypatch.setattr(repair_cloud, "wait_vm_ha_operation", lambda value: waited.append(value.id))
+    assert repair_cloud.settle_resource(
+        SimpleNamespace(operation_service=Endpoint), "vm-a", progress=progress.append
+    ) == ("operation-done", "operation-pending")
+    assert gets == ["operation-pending"]
+    assert waited == ["operation-pending"]
+    assert progress and "pending operation 1 of 1" in progress[0]
+
+
+def test_resource_settlement_still_blocks_on_unsettled_pending_operation(monkeypatch):
+    class Endpoint:
+        def list(self, _request, **_kwargs):
+            return SimpleNamespace(
+                operations=[SimpleNamespace(id="operation-stuck", resource_id="vm-a")],
+                next_page_token="",
+            )
+
+        def get(self, request, **_kwargs):
+            return SimpleNamespace(wait=lambda: SimpleNamespace(id=request.id, done=lambda: False))
+
+    monkeypatch.setattr(repair_cloud, "wait_vm_ha_operation", lambda _value: None)
+    with pytest.raises(RuntimeError, match="remains unsettled"):
+        repair_cloud.settle_resource(SimpleNamespace(operation_service=Endpoint), "vm-a")
+
+
+def test_stop_order_covers_exact_members_and_accepts_owner_last_order():
+    cloud = repair_cloud.RetainedCloud.__new__(repair_cloud.RetainedCloud)
+    cloud.bindings = {"gw-0": {}, "gw-1": {}}
+    assert cloud.stop_order(["gw-1", "gw-0"]) == ["gw-1", "gw-0"]
+    assert cloud.stop_order(None) == ["gw-0", "gw-1"]
+    with pytest.raises(RuntimeError, match="exactly the retained members"):
+        cloud.stop_order(["gw-0"])

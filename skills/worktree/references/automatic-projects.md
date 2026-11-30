@@ -30,9 +30,11 @@ correct public workflow.
 
 Admission precedes Git allocation. At most four objectives retain an admitted
 slot in one home; later objectives queue without allocating a checkout. Capacity
-is reserved atomically across all projects: four active task workers and sixteen
-retained task worktrees, further bounded by fresh native capacity and each run's
-W/B/P policy. Unknown capacity permits at most one shared worker. Coordinator,
+is reserved atomically across all projects using each run's frozen worker,
+wave and retained-worktree policy, further bounded by shared fresh native
+capacity and GCM host-resource admission. Agentic SDLC defaults to 8/16/32;
+Implement defaults to 4/8/16. There is no additional global four-worker ceiling.
+Unknown capacity permits at most one shared worker. Coordinator,
 integration and outer checkouts are separate bounded overhead. Rotate new-wave
 admission after full-wave cleanup; do not stop running workers for fairness.
 Typed revision reconciliation releases exactly terminated worker slots and
@@ -93,7 +95,7 @@ continue after admission; the owned execution stays bound to its committed base.
 2. For `run.automatic_outer=true`, do **not** release the outer lease or emit a
    manual Worktree handoff. Call private intake `aggregate-prepare --run-dir <run>`.
    This fences new writers and retains the lease as aggregation-ready.
-3. Wait if the source is dirty, switched, reserved by another delivery, or in a
+3. Without an admitted delivery-target handoff, wait if the source is dirty, switched, reserved by another delivery, or in a
    Git operation. Never commit, stash, discard, switch or import its dirty files.
    A descendant source tip is valid. Deletion, rename or rewritten history
    requires an explicit ownership decision.
@@ -115,8 +117,9 @@ continue after admission; the owned execution stays bound to its committed base.
    lease, removes the exact clean outer/candidate resources and releases capacity.
    Then use ordinary intake `complete`; completion independently verifies proof.
 7. If source advancement invalidates a candidate, repeat prepare/validate/finish.
-   The initial candidate permits at most two automatic drift rebuilds, persisted
-   across continuation. Further churn waits for an explicit retry decision.
+   Persist factual drift rebuilds and revalidate each candidate. Source advancement
+   is reconciliation, not a repair attempt or an independent retry ceiling.
+   Classify actual failures under the shared issue policy.
    Do not use a drift retry to erase failed acceptance.
 8. A proven acceptance failure uses Troubleshoot. Call private
    `aggregate-correct --run-dir <run> --execution <fresh-FEAT-ID>` after diagnosis.
@@ -145,6 +148,43 @@ and review receipts retain their own serialization contract. Changed basis or
 plan content still blocks acceptance; never rewrite frozen evidence to repair a
 consumer mismatch.
 
+## Delivery-target handoff
+
+Automatic runs may keep original-source delivery or use a root-authorized
+fresh-default destination. Record the latter through private intake
+`delivery-target --run-dir <run> --candidate <private-json>`, with exactly
+`{"mode":"fresh-default","remote":"origin"}`. This records policy only;
+it does not fetch, create a branch, switch the human checkout or publish.
+The coordinator may admit it while inner work continues, before the first
+aggregate candidate. Keep the original outer, source/base, objective, locked
+plans, execution evidence and repair budgets unchanged.
+
+At final `aggregate-prepare`, the owner resolves and fetches the symbolic remote
+default and creates a fresh `delivery/<outer-name>` branch in its own checkout.
+The existing merge candidate combines that exact default and complete outer
+history. Reuse the original aggregate checks and final reviews on its exact
+commit/tree. Original-source waits apply only when no handoff was admitted;
+the human checkout may be switched, dirty, or have retired its old branch.
+No uncommitted human files enter the destination. No cherry-pick, reset, rebase,
+branch overwrite or default-branch mutation is permitted.
+
+Normal remote-default advancement before promotion requires a new candidate
+and fresh aggregate validation. Preserve prior receipts and record the factual
+rebuild through the existing owner; failed acceptance still requires its
+corrective route. Remote identity change, rewritten ancestry, destination drift,
+foreign resources or uncertain effects stop for exact recovery. Re-entry uses
+the same recorded destination and observed resources, never a guessed replacement.
+
+After aggregate promotion, verified outer cleanup releases the destination
+checkout for ordinary publication. Pending destinations cannot accept direct
+commits or publication. The final receipt names the actual branch, checkout and
+validated merge; the original source remains creation provenance. Complete the
+local run before a separately authorized ordinary commit/create-pr/review-pr/
+merge-pr flow. Ordinary publication uses its selected branch and repository-root
+`git add -A`; it does not stage files from other worktrees. No remote authority
+comes from the handoff. Skill-source maintenance may remain in the caller's
+checkout when authorized, with normal validation and scoped installation.
+
 ## Required final delivery message
 
 When local implementation finishes but automatic delivery remains pending,
@@ -155,13 +195,15 @@ continuation hint mutates the source or grants permission to discard dirt.
 
 | Observed evidence | Final message |
 | --- | --- |
-| Outer complete, promotion not performed | Changes remain in the outer; original-branch delivery is pending. |
-| Validated candidate already promoted | Changes reached the original branch; finalization or cleanup is pending. |
+| Outer complete, promotion not performed | Changes remain in the outer; delivery to the owner-recorded target branch is pending. |
+| Validated candidate already promoted | Changes reached the owner-recorded target branch; finalization or cleanup is pending. |
 | Promotion proof unavailable or inconsistent | Verification or recovery is pending; do not claim delivery or non-delivery. |
 | Promotion and cleanup verified | Delivery is complete; omit the continuation command. |
 
-For pending delivery, state that the original checkout must be clean and show
-**only the owning workflow's command**, using the actual original project path:
+For pending delivery, state that the selected delivery checkout must be clean
+(the original checkout when no handoff is admitted). Name the actual destination
+from owner evidence. Show **only the owning workflow's command**, using the
+original project path for continuation lookup:
 
 ```text
 $implement continue "<original-project-folder>"

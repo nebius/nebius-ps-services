@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections import Counter
 
 from workflow_statistics_inventory import summarize
+from workflow_progress import view as progress_view
 
 
 def elapsed(start, end):
@@ -194,7 +195,7 @@ def project(events: list[dict], state: dict, observation: dict, *, initial=None)
     if workflow_ns is None:
         gaps.append("Whole-workflow monotonic elapsed time is unavailable.")
     terminal = state["status"] in {"done", "cancelled", "failed", "blocked", "interrupted"}
-    return {"schema": "workflow/statistics-report-v1", "run_id": state["run_id"],
+    result = {"schema": "workflow/statistics-report-v1", "run_id": state["run_id"],
             "owner": state["owner"],
             "scope_basis": state["scope_basis"], "delivery": state["delivery"],
             "objective": state["objective"], "phase": state["phase"], "status": state["status"],
@@ -222,9 +223,15 @@ def project(events: list[dict], state: dict, observation: dict, *, initial=None)
                 "recorded_recovery_operation_ns": sum(r["elapsed_ns"] for r in timeline["recovery_operations"]) if timeline["recovery_operations"] and all(r["elapsed_ns"] is not None for r in timeline["recovery_operations"]) else None,
                 "measurement": "Owner-observed elapsed intervals; not CPU use or productive effort."},
             "measurement_gaps": sorted(set(gaps)), "stage_counters": state.get("stage_counters")}
+    progress = progress_view(state, observation["utc"])
+    if progress is not None:
+        result["progress"] = progress
+    return result
 
 
 def chat(report):
+    if report.get("progress"):
+        return report["progress"]["summary"] + " " + report["progress"]["next"]
     counts, architecture = report["task_counts"], report["architecture"]
     layers = ", ".join(dict.fromkeys(r["name"] for r in architecture["layers"])) or "unavailable"
     components = ", ".join(dict.fromkeys(r["name"] for r in architecture["components"])) or "unavailable"
@@ -246,8 +253,13 @@ def markdown(report):
         return str(value).replace("|", "\\|").replace("\n", " ") if value is not None else "unavailable"
 
     owner = "Implement" if report["owner"] == "implement" else "SDLC"
-    lines = [f"# {owner} statistics", "", chat(report), "", f"Objective: {cell(report['objective']['outcome'])}",
-             "", "## Architecture", "", "| ID | Name | Origin | Layer | Sources |", "| --- | --- | --- | --- | --- |"]
+    lines = [f"# {owner} statistics", "", chat(report)]
+    if report.get("progress"):
+        progress = report["progress"]
+        lines += ["", f"Observed: {cell(progress['observed_at'])}", "", "```text",
+                  progress["tree"], "```", "", progress["legend"], "", progress["evidence"]]
+    lines += ["", f"Objective: {cell(report['objective']['outcome'])}",
+              "", "## Architecture", "", "| ID | Name | Origin | Layer | Sources |", "| --- | --- | --- | --- | --- |"]
     for row in report["architecture"]["layers"] + report["architecture"]["components"]:
         sources = "; ".join(f"{r['kind']}:{r['path']} ({r['anchor']}, {r['sha256']})" for r in row["sources"])
         lines.append("| " + " | ".join(cell(v) for v in (row["id"], row["name"], row["origin"], row.get("layer"), sources)) + " |")

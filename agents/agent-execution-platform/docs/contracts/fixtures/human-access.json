@@ -1,0 +1,6575 @@
+{
+  "schema_version": 1,
+  "evidence_boundary": "Synthetic predicates only. No token verification, credential crypto, database concurrency, Entra behavior, runtime authorization or recovery proof. IAM acceptance remains not-run.",
+  "families": {
+    "authorization": {
+      "base": {
+        "session_tenant": "org-a",
+        "resource_tenant": "org-a",
+        "path_tenant": "org-a",
+        "user_id": "alice",
+        "user_status": "enabled",
+        "tenant_status": "enabled",
+        "validated_at": 100,
+        "now": 200,
+        "expires_at": 3700,
+        "token_expires_at": 4000,
+        "permission": "task.start",
+        "groups": [
+          {
+            "tenant_id": "org-a",
+            "members": [
+              "alice"
+            ],
+            "group_id": "group-a",
+            "owner_project": null
+          }
+        ],
+        "object_allowed": true,
+        "source_allowed": true,
+        "policy_allowed": true,
+        "observed_authorization_revision": 2,
+        "current_authorization_revision": 2,
+        "requested_project": "project-a",
+        "resource_project": "project-a",
+        "project_status": "active",
+        "observed_project_revision": 2,
+        "current_project_revision": 2,
+        "assignments": [
+          {
+            "tenant_id": "org-a",
+            "group_id": "group-a",
+            "role_id": "user",
+            "scope": {
+              "kind": "project",
+              "application_project_id": "project-a"
+            }
+          }
+        ]
+      },
+      "cases": [
+        {
+          "name": "user-group-allows-task",
+          "mutations": [],
+          "expected_codes": []
+        },
+        {
+          "name": "cross-resource-tenant",
+          "mutations": [
+            {
+              "path": [
+                "resource_tenant"
+              ],
+              "value": "org-b"
+            }
+          ],
+          "expected_codes": [
+            "IAM_TENANT"
+          ]
+        },
+        {
+          "name": "cross-path-tenant",
+          "mutations": [
+            {
+              "path": [
+                "path_tenant"
+              ],
+              "value": "org-b"
+            }
+          ],
+          "expected_codes": [
+            "IAM_TENANT"
+          ]
+        },
+        {
+          "name": "cross-group-tenant",
+          "mutations": [
+            {
+              "path": [
+                "groups",
+                0,
+                "tenant_id"
+              ],
+              "value": "org-b"
+            }
+          ],
+          "expected_codes": [
+            "IAM_NO_GRANT",
+            "IAM_TENANT"
+          ]
+        },
+        {
+          "name": "pending-no-membership",
+          "mutations": [
+            {
+              "path": [
+                "groups"
+              ],
+              "value": []
+            }
+          ],
+          "expected_codes": [
+            "IAM_NO_GRANT"
+          ]
+        },
+        {
+          "name": "unrelated-member",
+          "mutations": [
+            {
+              "path": [
+                "groups",
+                0,
+                "members"
+              ],
+              "value": [
+                "bob"
+              ]
+            }
+          ],
+          "expected_codes": [
+            "IAM_NO_GRANT"
+          ]
+        },
+        {
+          "name": "tenant-admin-not-user",
+          "mutations": [
+            {
+              "path": [
+                "assignments"
+              ],
+              "value": [
+                {
+                  "tenant_id": "org-a",
+                  "group_id": "group-a",
+                  "role_id": "tenant-administrator",
+                  "scope": {
+                    "kind": "tenant",
+                    "application_project_id": null
+                  }
+                }
+              ]
+            }
+          ],
+          "expected_codes": [
+            "IAM_NO_GRANT"
+          ]
+        },
+        {
+          "name": "roles-additive",
+          "mutations": [
+            {
+              "path": [
+                "assignments"
+              ],
+              "value": [
+                {
+                  "tenant_id": "org-a",
+                  "group_id": "group-a",
+                  "role_id": "tenant-administrator",
+                  "scope": {
+                    "kind": "tenant",
+                    "application_project_id": null
+                  }
+                },
+                {
+                  "tenant_id": "org-a",
+                  "group_id": "group-a",
+                  "role_id": "user",
+                  "scope": {
+                    "kind": "project",
+                    "application_project_id": "project-a"
+                  }
+                }
+              ]
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "platform-role-in-tenant",
+          "mutations": [
+            {
+              "path": [
+                "assignments"
+              ],
+              "value": [
+                {
+                  "tenant_id": "org-a",
+                  "group_id": "group-a",
+                  "role_id": "platform-administrator",
+                  "scope": {
+                    "kind": "tenant",
+                    "application_project_id": null
+                  }
+                }
+              ]
+            }
+          ],
+          "expected_codes": [
+            "IAM_NO_GRANT",
+            "IAM_ROLE_SCOPE"
+          ]
+        },
+        {
+          "name": "suspended-user",
+          "mutations": [
+            {
+              "path": [
+                "user_status"
+              ],
+              "value": "suspended"
+            }
+          ],
+          "expected_codes": [
+            "IAM_SUSPENDED"
+          ]
+        },
+        {
+          "name": "suspended-tenant",
+          "mutations": [
+            {
+              "path": [
+                "tenant_status"
+              ],
+              "value": "suspended"
+            }
+          ],
+          "expected_codes": [
+            "IAM_SUSPENDED"
+          ]
+        },
+        {
+          "name": "lease-exact-expiry",
+          "mutations": [
+            {
+              "path": [
+                "now"
+              ],
+              "value": 3700
+            }
+          ],
+          "expected_codes": [
+            "IAM_FRESHNESS"
+          ]
+        },
+        {
+          "name": "lease-before-validation",
+          "mutations": [
+            {
+              "path": [
+                "now"
+              ],
+              "value": 99
+            }
+          ],
+          "expected_codes": [
+            "IAM_FRESHNESS"
+          ]
+        },
+        {
+          "name": "overlong-lease",
+          "mutations": [
+            {
+              "path": [
+                "expires_at"
+              ],
+              "value": 3701
+            }
+          ],
+          "expected_codes": [
+            "IAM_FRESHNESS"
+          ]
+        },
+        {
+          "name": "token-expires-first",
+          "mutations": [
+            {
+              "path": [
+                "token_expires_at"
+              ],
+              "value": 3000
+            }
+          ],
+          "expected_codes": [
+            "IAM_FRESHNESS"
+          ]
+        },
+        {
+          "name": "object_allowed",
+          "mutations": [
+            {
+              "path": [
+                "object_allowed"
+              ],
+              "value": false
+            }
+          ],
+          "expected_codes": [
+            "IAM_RESOURCE_POLICY"
+          ]
+        },
+        {
+          "name": "source_allowed",
+          "mutations": [
+            {
+              "path": [
+                "source_allowed"
+              ],
+              "value": false
+            }
+          ],
+          "expected_codes": [
+            "IAM_RESOURCE_POLICY"
+          ]
+        },
+        {
+          "name": "policy_allowed",
+          "mutations": [
+            {
+              "path": [
+                "policy_allowed"
+              ],
+              "value": false
+            }
+          ],
+          "expected_codes": [
+            "IAM_RESOURCE_POLICY"
+          ]
+        },
+        {
+          "name": "stale-authorization-projection",
+          "mutations": [
+            {
+              "path": [
+                "observed_authorization_revision"
+              ],
+              "value": 1
+            }
+          ],
+          "expected_codes": [
+            "IAM_STALE_AUTHORITY"
+          ]
+        },
+        {
+          "name": "cross-project-resource",
+          "mutations": [
+            {
+              "path": [
+                "resource_project"
+              ],
+              "value": "project-b"
+            }
+          ],
+          "expected_codes": [
+            "IAM_PROJECT"
+          ]
+        },
+        {
+          "name": "foreign-project-grant",
+          "mutations": [
+            {
+              "path": [
+                "assignments",
+                0,
+                "scope",
+                "application_project_id"
+              ],
+              "value": "project-b"
+            }
+          ],
+          "expected_codes": [
+            "IAM_NO_GRANT"
+          ]
+        },
+        {
+          "name": "suspended-project",
+          "mutations": [
+            {
+              "path": [
+                "project_status"
+              ],
+              "value": "suspended"
+            }
+          ],
+          "expected_codes": [
+            "IAM_PROJECT_SUSPENDED"
+          ]
+        },
+        {
+          "name": "stale-project-authority",
+          "mutations": [
+            {
+              "path": [
+                "observed_project_revision"
+              ],
+              "value": 1
+            }
+          ],
+          "expected_codes": [
+            "IAM_STALE_PROJECT_AUTHORITY"
+          ]
+        },
+        {
+          "name": "project-admin-has-no-content",
+          "mutations": [
+            {
+              "path": [
+                "assignments"
+              ],
+              "value": [
+                {
+                  "tenant_id": "org-a",
+                  "group_id": "group-a",
+                  "role_id": "project-administrator",
+                  "scope": {
+                    "kind": "project",
+                    "application_project_id": "project-a"
+                  }
+                }
+              ]
+            }
+          ],
+          "expected_codes": [
+            "IAM_NO_GRANT"
+          ]
+        },
+        {
+          "name": "suspended-admin-project.lifecycle.manage",
+          "mutations": [
+            {
+              "path": [
+                "assignments"
+              ],
+              "value": [
+                {
+                  "tenant_id": "org-a",
+                  "group_id": "group-a",
+                  "role_id": "project-administrator",
+                  "scope": {
+                    "kind": "project",
+                    "application_project_id": "project-a"
+                  }
+                }
+              ]
+            },
+            {
+              "path": [
+                "permission"
+              ],
+              "value": "project.lifecycle.manage"
+            },
+            {
+              "path": [
+                "project_status"
+              ],
+              "value": "suspended"
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "suspended-admin-project.view",
+          "mutations": [
+            {
+              "path": [
+                "assignments"
+              ],
+              "value": [
+                {
+                  "tenant_id": "org-a",
+                  "group_id": "group-a",
+                  "role_id": "project-administrator",
+                  "scope": {
+                    "kind": "project",
+                    "application_project_id": "project-a"
+                  }
+                }
+              ]
+            },
+            {
+              "path": [
+                "permission"
+              ],
+              "value": "project.view"
+            },
+            {
+              "path": [
+                "project_status"
+              ],
+              "value": "suspended"
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "suspended-admin-project.access.manage",
+          "mutations": [
+            {
+              "path": [
+                "assignments"
+              ],
+              "value": [
+                {
+                  "tenant_id": "org-a",
+                  "group_id": "group-a",
+                  "role_id": "project-administrator",
+                  "scope": {
+                    "kind": "project",
+                    "application_project_id": "project-a"
+                  }
+                }
+              ]
+            },
+            {
+              "path": [
+                "permission"
+              ],
+              "value": "project.access.manage"
+            },
+            {
+              "path": [
+                "project_status"
+              ],
+              "value": "suspended"
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "tenant-governor-can-enable-suspended-project",
+          "mutations": [
+            {
+              "path": [
+                "assignments"
+              ],
+              "value": [
+                {
+                  "tenant_id": "org-a",
+                  "group_id": "group-a",
+                  "role_id": "tenant-administrator",
+                  "scope": {
+                    "kind": "tenant",
+                    "application_project_id": null
+                  }
+                }
+              ]
+            },
+            {
+              "path": [
+                "permission"
+              ],
+              "value": "tenant.projects.manage"
+            },
+            {
+              "path": [
+                "project_status"
+              ],
+              "value": "suspended"
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "scoped-custom-reader",
+          "mutations": [
+            {
+              "path": [
+                "custom_roles"
+              ],
+              "value": [
+                {
+                  "tenant_id": "org-a",
+                  "role_id": "custom-reader",
+                  "scope": "project",
+                  "permissions": [
+                    "case.read"
+                  ]
+                }
+              ]
+            },
+            {
+              "path": [
+                "assignments",
+                0,
+                "role_id"
+              ],
+              "value": "custom-reader"
+            },
+            {
+              "path": [
+                "permission"
+              ],
+              "value": "case.read"
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "custom-wrong-tenant",
+          "mutations": [
+            {
+              "path": [
+                "custom_roles"
+              ],
+              "value": [
+                {
+                  "tenant_id": "org-a",
+                  "role_id": "custom-reader",
+                  "scope": "project",
+                  "permissions": [
+                    "case.read"
+                  ]
+                }
+              ]
+            },
+            {
+              "path": [
+                "assignments",
+                0,
+                "role_id"
+              ],
+              "value": "custom-reader"
+            },
+            {
+              "path": [
+                "permission"
+              ],
+              "value": "case.read"
+            },
+            {
+              "path": [
+                "custom_roles",
+                0,
+                "tenant_id"
+              ],
+              "value": "org-b"
+            }
+          ],
+          "expected_codes": [
+            "IAM_NO_GRANT",
+            "IAM_ROLE_SCOPE"
+          ]
+        },
+        {
+          "name": "custom-reserved-permission",
+          "mutations": [
+            {
+              "path": [
+                "custom_roles"
+              ],
+              "value": [
+                {
+                  "tenant_id": "org-a",
+                  "role_id": "custom-reader",
+                  "scope": "project",
+                  "permissions": [
+                    "case.read"
+                  ]
+                }
+              ]
+            },
+            {
+              "path": [
+                "assignments",
+                0,
+                "role_id"
+              ],
+              "value": "custom-reader"
+            },
+            {
+              "path": [
+                "permission"
+              ],
+              "value": "case.read"
+            },
+            {
+              "path": [
+                "custom_roles",
+                0,
+                "permissions"
+              ],
+              "value": [
+                "tenant.access.manage"
+              ]
+            }
+          ],
+          "expected_codes": [
+            "IAM_NO_GRANT",
+            "IAM_ROLE_SCOPE"
+          ]
+        },
+        {
+          "name": "custom-project-b",
+          "mutations": [
+            {
+              "path": [
+                "custom_roles"
+              ],
+              "value": [
+                {
+                  "tenant_id": "org-a",
+                  "role_id": "custom-reader",
+                  "scope": "project",
+                  "permissions": [
+                    "case.read"
+                  ]
+                }
+              ]
+            },
+            {
+              "path": [
+                "assignments",
+                0,
+                "role_id"
+              ],
+              "value": "custom-reader"
+            },
+            {
+              "path": [
+                "permission"
+              ],
+              "value": "case.read"
+            },
+            {
+              "path": [
+                "assignments",
+                0,
+                "scope",
+                "application_project_id"
+              ],
+              "value": "project-b"
+            }
+          ],
+          "expected_codes": [
+            "IAM_NO_GRANT"
+          ]
+        },
+        {
+          "name": "model-administrator-separation",
+          "mutations": [
+            {
+              "path": [
+                "assignments",
+                0,
+                "role_id"
+              ],
+              "value": "model-administrator"
+            },
+            {
+              "path": [
+                "permission"
+              ],
+              "value": "project.credentials.manage"
+            }
+          ],
+          "expected_codes": [
+            "IAM_NO_GRANT"
+          ]
+        },
+        {
+          "name": "credential-administrator-separation",
+          "mutations": [
+            {
+              "path": [
+                "assignments",
+                0,
+                "role_id"
+              ],
+              "value": "credential-administrator"
+            },
+            {
+              "path": [
+                "permission"
+              ],
+              "value": "project.models.manage"
+            }
+          ],
+          "expected_codes": [
+            "IAM_NO_GRANT"
+          ]
+        },
+        {
+          "name": "tool-administrator-separation",
+          "mutations": [
+            {
+              "path": [
+                "assignments",
+                0,
+                "role_id"
+              ],
+              "value": "tool-administrator"
+            },
+            {
+              "path": [
+                "permission"
+              ],
+              "value": "case.read"
+            }
+          ],
+          "expected_codes": [
+            "IAM_NO_GRANT"
+          ]
+        },
+        {
+          "name": "project-auditor-separation",
+          "mutations": [
+            {
+              "path": [
+                "assignments",
+                0,
+                "role_id"
+              ],
+              "value": "project-auditor"
+            },
+            {
+              "path": [
+                "permission"
+              ],
+              "value": "case.read"
+            }
+          ],
+          "expected_codes": [
+            "IAM_NO_GRANT"
+          ]
+        },
+        {
+          "name": "project-viewer-separation",
+          "mutations": [
+            {
+              "path": [
+                "assignments",
+                0,
+                "role_id"
+              ],
+              "value": "project-viewer"
+            },
+            {
+              "path": [
+                "permission"
+              ],
+              "value": "task.start"
+            }
+          ],
+          "expected_codes": [
+            "IAM_NO_GRANT"
+          ]
+        },
+        {
+          "name": "run-operator-separation",
+          "mutations": [
+            {
+              "path": [
+                "assignments",
+                0,
+                "role_id"
+              ],
+              "value": "run-operator"
+            },
+            {
+              "path": [
+                "permission"
+              ],
+              "value": "approval.decide"
+            }
+          ],
+          "expected_codes": [
+            "IAM_NO_GRANT"
+          ]
+        },
+        {
+          "name": "project-viewer-allows-project.view",
+          "mutations": [
+            {
+              "path": [
+                "assignments",
+                0,
+                "role_id"
+              ],
+              "value": "project-viewer"
+            },
+            {
+              "path": [
+                "permission"
+              ],
+              "value": "project.view"
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "project-viewer-allows-case.read",
+          "mutations": [
+            {
+              "path": [
+                "assignments",
+                0,
+                "role_id"
+              ],
+              "value": "project-viewer"
+            },
+            {
+              "path": [
+                "permission"
+              ],
+              "value": "case.read"
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "project-viewer-allows-project.runs.read",
+          "mutations": [
+            {
+              "path": [
+                "assignments",
+                0,
+                "role_id"
+              ],
+              "value": "project-viewer"
+            },
+            {
+              "path": [
+                "permission"
+              ],
+              "value": "project.runs.read"
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "run-operator-allows-project.view",
+          "mutations": [
+            {
+              "path": [
+                "assignments",
+                0,
+                "role_id"
+              ],
+              "value": "run-operator"
+            },
+            {
+              "path": [
+                "permission"
+              ],
+              "value": "project.view"
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "run-operator-allows-project.runs.read",
+          "mutations": [
+            {
+              "path": [
+                "assignments",
+                0,
+                "role_id"
+              ],
+              "value": "run-operator"
+            },
+            {
+              "path": [
+                "permission"
+              ],
+              "value": "project.runs.read"
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "run-operator-allows-project.runs.create",
+          "mutations": [
+            {
+              "path": [
+                "assignments",
+                0,
+                "role_id"
+              ],
+              "value": "run-operator"
+            },
+            {
+              "path": [
+                "permission"
+              ],
+              "value": "project.runs.create"
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "run-operator-allows-project.runs.steer",
+          "mutations": [
+            {
+              "path": [
+                "assignments",
+                0,
+                "role_id"
+              ],
+              "value": "run-operator"
+            },
+            {
+              "path": [
+                "permission"
+              ],
+              "value": "project.runs.steer"
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "run-operator-allows-project.runs.cancel",
+          "mutations": [
+            {
+              "path": [
+                "assignments",
+                0,
+                "role_id"
+              ],
+              "value": "run-operator"
+            },
+            {
+              "path": [
+                "permission"
+              ],
+              "value": "project.runs.cancel"
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "project-agent-administrator-allows-project.view",
+          "mutations": [
+            {
+              "path": [
+                "assignments",
+                0,
+                "role_id"
+              ],
+              "value": "project-agent-administrator"
+            },
+            {
+              "path": [
+                "permission"
+              ],
+              "value": "project.view"
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "project-agent-administrator-allows-project.agents.read",
+          "mutations": [
+            {
+              "path": [
+                "assignments",
+                0,
+                "role_id"
+              ],
+              "value": "project-agent-administrator"
+            },
+            {
+              "path": [
+                "permission"
+              ],
+              "value": "project.agents.read"
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "project-agent-administrator-allows-project.agents.manage",
+          "mutations": [
+            {
+              "path": [
+                "assignments",
+                0,
+                "role_id"
+              ],
+              "value": "project-agent-administrator"
+            },
+            {
+              "path": [
+                "permission"
+              ],
+              "value": "project.agents.manage"
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "model-administrator-allows-project.view",
+          "mutations": [
+            {
+              "path": [
+                "assignments",
+                0,
+                "role_id"
+              ],
+              "value": "model-administrator"
+            },
+            {
+              "path": [
+                "permission"
+              ],
+              "value": "project.view"
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "model-administrator-allows-project.models.read",
+          "mutations": [
+            {
+              "path": [
+                "assignments",
+                0,
+                "role_id"
+              ],
+              "value": "model-administrator"
+            },
+            {
+              "path": [
+                "permission"
+              ],
+              "value": "project.models.read"
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "model-administrator-allows-project.models.manage",
+          "mutations": [
+            {
+              "path": [
+                "assignments",
+                0,
+                "role_id"
+              ],
+              "value": "model-administrator"
+            },
+            {
+              "path": [
+                "permission"
+              ],
+              "value": "project.models.manage"
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "integration-administrator-allows-project.view",
+          "mutations": [
+            {
+              "path": [
+                "assignments",
+                0,
+                "role_id"
+              ],
+              "value": "integration-administrator"
+            },
+            {
+              "path": [
+                "permission"
+              ],
+              "value": "project.view"
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "integration-administrator-allows-project.integrations.read",
+          "mutations": [
+            {
+              "path": [
+                "assignments",
+                0,
+                "role_id"
+              ],
+              "value": "integration-administrator"
+            },
+            {
+              "path": [
+                "permission"
+              ],
+              "value": "project.integrations.read"
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "integration-administrator-allows-project.integrations.manage",
+          "mutations": [
+            {
+              "path": [
+                "assignments",
+                0,
+                "role_id"
+              ],
+              "value": "integration-administrator"
+            },
+            {
+              "path": [
+                "permission"
+              ],
+              "value": "project.integrations.manage"
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "credential-administrator-allows-project.view",
+          "mutations": [
+            {
+              "path": [
+                "assignments",
+                0,
+                "role_id"
+              ],
+              "value": "credential-administrator"
+            },
+            {
+              "path": [
+                "permission"
+              ],
+              "value": "project.view"
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "credential-administrator-allows-project.credentials.manage",
+          "mutations": [
+            {
+              "path": [
+                "assignments",
+                0,
+                "role_id"
+              ],
+              "value": "credential-administrator"
+            },
+            {
+              "path": [
+                "permission"
+              ],
+              "value": "project.credentials.manage"
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "credential-administrator-allows-project.models.read",
+          "mutations": [
+            {
+              "path": [
+                "assignments",
+                0,
+                "role_id"
+              ],
+              "value": "credential-administrator"
+            },
+            {
+              "path": [
+                "permission"
+              ],
+              "value": "project.models.read"
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "credential-administrator-allows-project.integrations.read",
+          "mutations": [
+            {
+              "path": [
+                "assignments",
+                0,
+                "role_id"
+              ],
+              "value": "credential-administrator"
+            },
+            {
+              "path": [
+                "permission"
+              ],
+              "value": "project.integrations.read"
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "tool-administrator-allows-project.view",
+          "mutations": [
+            {
+              "path": [
+                "assignments",
+                0,
+                "role_id"
+              ],
+              "value": "tool-administrator"
+            },
+            {
+              "path": [
+                "permission"
+              ],
+              "value": "project.view"
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "tool-administrator-allows-project.tools.read",
+          "mutations": [
+            {
+              "path": [
+                "assignments",
+                0,
+                "role_id"
+              ],
+              "value": "tool-administrator"
+            },
+            {
+              "path": [
+                "permission"
+              ],
+              "value": "project.tools.read"
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "tool-administrator-allows-project.tools.install",
+          "mutations": [
+            {
+              "path": [
+                "assignments",
+                0,
+                "role_id"
+              ],
+              "value": "tool-administrator"
+            },
+            {
+              "path": [
+                "permission"
+              ],
+              "value": "project.tools.install"
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "tool-administrator-allows-project.tools.manage",
+          "mutations": [
+            {
+              "path": [
+                "assignments",
+                0,
+                "role_id"
+              ],
+              "value": "tool-administrator"
+            },
+            {
+              "path": [
+                "permission"
+              ],
+              "value": "project.tools.manage"
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "project-auditor-allows-project.view",
+          "mutations": [
+            {
+              "path": [
+                "assignments",
+                0,
+                "role_id"
+              ],
+              "value": "project-auditor"
+            },
+            {
+              "path": [
+                "permission"
+              ],
+              "value": "project.view"
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "project-auditor-allows-project.audit.read",
+          "mutations": [
+            {
+              "path": [
+                "assignments",
+                0,
+                "role_id"
+              ],
+              "value": "project-auditor"
+            },
+            {
+              "path": [
+                "permission"
+              ],
+              "value": "project.audit.read"
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "explicit-tenant-group-org-a-project-a",
+          "mutations": [
+            {
+              "path": [
+                "session_tenant"
+              ],
+              "value": "org-a"
+            },
+            {
+              "path": [
+                "resource_tenant"
+              ],
+              "value": "org-a"
+            },
+            {
+              "path": [
+                "path_tenant"
+              ],
+              "value": "org-a"
+            },
+            {
+              "path": [
+                "requested_project"
+              ],
+              "value": "project-a"
+            },
+            {
+              "path": [
+                "resource_project"
+              ],
+              "value": "project-a"
+            },
+            {
+              "path": [
+                "groups"
+              ],
+              "value": [
+                {
+                  "tenant_id": "org-a",
+                  "members": [
+                    "alice"
+                  ],
+                  "group_id": "group-a",
+                  "owner_project": null
+                }
+              ]
+            },
+            {
+              "path": [
+                "assignments"
+              ],
+              "value": [
+                {
+                  "tenant_id": "org-a",
+                  "group_id": "group-a",
+                  "role_id": "user",
+                  "scope": {
+                    "kind": "project",
+                    "application_project_id": "project-a"
+                  }
+                },
+                {
+                  "tenant_id": "org-a",
+                  "group_id": "group-a",
+                  "role_id": "user",
+                  "scope": {
+                    "kind": "project",
+                    "application_project_id": "project-b"
+                  }
+                }
+              ]
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "missing-explicit-grant-org-a-project-a",
+          "mutations": [
+            {
+              "path": [
+                "session_tenant"
+              ],
+              "value": "org-a"
+            },
+            {
+              "path": [
+                "resource_tenant"
+              ],
+              "value": "org-a"
+            },
+            {
+              "path": [
+                "path_tenant"
+              ],
+              "value": "org-a"
+            },
+            {
+              "path": [
+                "requested_project"
+              ],
+              "value": "project-a"
+            },
+            {
+              "path": [
+                "resource_project"
+              ],
+              "value": "project-a"
+            },
+            {
+              "path": [
+                "groups"
+              ],
+              "value": [
+                {
+                  "tenant_id": "org-a",
+                  "members": [
+                    "alice"
+                  ],
+                  "group_id": "group-a",
+                  "owner_project": null
+                }
+              ]
+            },
+            {
+              "path": [
+                "assignments"
+              ],
+              "value": [
+                {
+                  "tenant_id": "org-a",
+                  "group_id": "group-a",
+                  "role_id": "user",
+                  "scope": {
+                    "kind": "project",
+                    "application_project_id": "project-a"
+                  }
+                },
+                {
+                  "tenant_id": "org-a",
+                  "group_id": "group-a",
+                  "role_id": "user",
+                  "scope": {
+                    "kind": "project",
+                    "application_project_id": "project-b"
+                  }
+                }
+              ]
+            },
+            {
+              "path": [
+                "assignments"
+              ],
+              "value": [
+                {
+                  "tenant_id": "org-a",
+                  "group_id": "group-a",
+                  "role_id": "user",
+                  "scope": {
+                    "kind": "project",
+                    "application_project_id": "project-b"
+                  }
+                }
+              ]
+            }
+          ],
+          "expected_codes": [
+            "IAM_NO_GRANT"
+          ]
+        },
+        {
+          "name": "explicit-tenant-group-org-a-project-b",
+          "mutations": [
+            {
+              "path": [
+                "session_tenant"
+              ],
+              "value": "org-a"
+            },
+            {
+              "path": [
+                "resource_tenant"
+              ],
+              "value": "org-a"
+            },
+            {
+              "path": [
+                "path_tenant"
+              ],
+              "value": "org-a"
+            },
+            {
+              "path": [
+                "requested_project"
+              ],
+              "value": "project-b"
+            },
+            {
+              "path": [
+                "resource_project"
+              ],
+              "value": "project-b"
+            },
+            {
+              "path": [
+                "groups"
+              ],
+              "value": [
+                {
+                  "tenant_id": "org-a",
+                  "members": [
+                    "alice"
+                  ],
+                  "group_id": "group-a",
+                  "owner_project": null
+                }
+              ]
+            },
+            {
+              "path": [
+                "assignments"
+              ],
+              "value": [
+                {
+                  "tenant_id": "org-a",
+                  "group_id": "group-a",
+                  "role_id": "user",
+                  "scope": {
+                    "kind": "project",
+                    "application_project_id": "project-a"
+                  }
+                },
+                {
+                  "tenant_id": "org-a",
+                  "group_id": "group-a",
+                  "role_id": "user",
+                  "scope": {
+                    "kind": "project",
+                    "application_project_id": "project-b"
+                  }
+                }
+              ]
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "missing-explicit-grant-org-a-project-b",
+          "mutations": [
+            {
+              "path": [
+                "session_tenant"
+              ],
+              "value": "org-a"
+            },
+            {
+              "path": [
+                "resource_tenant"
+              ],
+              "value": "org-a"
+            },
+            {
+              "path": [
+                "path_tenant"
+              ],
+              "value": "org-a"
+            },
+            {
+              "path": [
+                "requested_project"
+              ],
+              "value": "project-b"
+            },
+            {
+              "path": [
+                "resource_project"
+              ],
+              "value": "project-b"
+            },
+            {
+              "path": [
+                "groups"
+              ],
+              "value": [
+                {
+                  "tenant_id": "org-a",
+                  "members": [
+                    "alice"
+                  ],
+                  "group_id": "group-a",
+                  "owner_project": null
+                }
+              ]
+            },
+            {
+              "path": [
+                "assignments"
+              ],
+              "value": [
+                {
+                  "tenant_id": "org-a",
+                  "group_id": "group-a",
+                  "role_id": "user",
+                  "scope": {
+                    "kind": "project",
+                    "application_project_id": "project-a"
+                  }
+                },
+                {
+                  "tenant_id": "org-a",
+                  "group_id": "group-a",
+                  "role_id": "user",
+                  "scope": {
+                    "kind": "project",
+                    "application_project_id": "project-b"
+                  }
+                }
+              ]
+            },
+            {
+              "path": [
+                "assignments"
+              ],
+              "value": [
+                {
+                  "tenant_id": "org-a",
+                  "group_id": "group-a",
+                  "role_id": "user",
+                  "scope": {
+                    "kind": "project",
+                    "application_project_id": "project-a"
+                  }
+                }
+              ]
+            }
+          ],
+          "expected_codes": [
+            "IAM_NO_GRANT"
+          ]
+        },
+        {
+          "name": "explicit-tenant-group-org-b-project-a",
+          "mutations": [
+            {
+              "path": [
+                "session_tenant"
+              ],
+              "value": "org-b"
+            },
+            {
+              "path": [
+                "resource_tenant"
+              ],
+              "value": "org-b"
+            },
+            {
+              "path": [
+                "path_tenant"
+              ],
+              "value": "org-b"
+            },
+            {
+              "path": [
+                "requested_project"
+              ],
+              "value": "project-a"
+            },
+            {
+              "path": [
+                "resource_project"
+              ],
+              "value": "project-a"
+            },
+            {
+              "path": [
+                "groups"
+              ],
+              "value": [
+                {
+                  "tenant_id": "org-b",
+                  "members": [
+                    "alice"
+                  ],
+                  "group_id": "group-a",
+                  "owner_project": null
+                }
+              ]
+            },
+            {
+              "path": [
+                "assignments"
+              ],
+              "value": [
+                {
+                  "tenant_id": "org-b",
+                  "group_id": "group-a",
+                  "role_id": "user",
+                  "scope": {
+                    "kind": "project",
+                    "application_project_id": "project-a"
+                  }
+                },
+                {
+                  "tenant_id": "org-b",
+                  "group_id": "group-a",
+                  "role_id": "user",
+                  "scope": {
+                    "kind": "project",
+                    "application_project_id": "project-b"
+                  }
+                }
+              ]
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "missing-explicit-grant-org-b-project-a",
+          "mutations": [
+            {
+              "path": [
+                "session_tenant"
+              ],
+              "value": "org-b"
+            },
+            {
+              "path": [
+                "resource_tenant"
+              ],
+              "value": "org-b"
+            },
+            {
+              "path": [
+                "path_tenant"
+              ],
+              "value": "org-b"
+            },
+            {
+              "path": [
+                "requested_project"
+              ],
+              "value": "project-a"
+            },
+            {
+              "path": [
+                "resource_project"
+              ],
+              "value": "project-a"
+            },
+            {
+              "path": [
+                "groups"
+              ],
+              "value": [
+                {
+                  "tenant_id": "org-b",
+                  "members": [
+                    "alice"
+                  ],
+                  "group_id": "group-a",
+                  "owner_project": null
+                }
+              ]
+            },
+            {
+              "path": [
+                "assignments"
+              ],
+              "value": [
+                {
+                  "tenant_id": "org-b",
+                  "group_id": "group-a",
+                  "role_id": "user",
+                  "scope": {
+                    "kind": "project",
+                    "application_project_id": "project-a"
+                  }
+                },
+                {
+                  "tenant_id": "org-b",
+                  "group_id": "group-a",
+                  "role_id": "user",
+                  "scope": {
+                    "kind": "project",
+                    "application_project_id": "project-b"
+                  }
+                }
+              ]
+            },
+            {
+              "path": [
+                "assignments"
+              ],
+              "value": [
+                {
+                  "tenant_id": "org-b",
+                  "group_id": "group-a",
+                  "role_id": "user",
+                  "scope": {
+                    "kind": "project",
+                    "application_project_id": "project-b"
+                  }
+                }
+              ]
+            }
+          ],
+          "expected_codes": [
+            "IAM_NO_GRANT"
+          ]
+        },
+        {
+          "name": "explicit-tenant-group-org-b-project-b",
+          "mutations": [
+            {
+              "path": [
+                "session_tenant"
+              ],
+              "value": "org-b"
+            },
+            {
+              "path": [
+                "resource_tenant"
+              ],
+              "value": "org-b"
+            },
+            {
+              "path": [
+                "path_tenant"
+              ],
+              "value": "org-b"
+            },
+            {
+              "path": [
+                "requested_project"
+              ],
+              "value": "project-b"
+            },
+            {
+              "path": [
+                "resource_project"
+              ],
+              "value": "project-b"
+            },
+            {
+              "path": [
+                "groups"
+              ],
+              "value": [
+                {
+                  "tenant_id": "org-b",
+                  "members": [
+                    "alice"
+                  ],
+                  "group_id": "group-a",
+                  "owner_project": null
+                }
+              ]
+            },
+            {
+              "path": [
+                "assignments"
+              ],
+              "value": [
+                {
+                  "tenant_id": "org-b",
+                  "group_id": "group-a",
+                  "role_id": "user",
+                  "scope": {
+                    "kind": "project",
+                    "application_project_id": "project-a"
+                  }
+                },
+                {
+                  "tenant_id": "org-b",
+                  "group_id": "group-a",
+                  "role_id": "user",
+                  "scope": {
+                    "kind": "project",
+                    "application_project_id": "project-b"
+                  }
+                }
+              ]
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "missing-explicit-grant-org-b-project-b",
+          "mutations": [
+            {
+              "path": [
+                "session_tenant"
+              ],
+              "value": "org-b"
+            },
+            {
+              "path": [
+                "resource_tenant"
+              ],
+              "value": "org-b"
+            },
+            {
+              "path": [
+                "path_tenant"
+              ],
+              "value": "org-b"
+            },
+            {
+              "path": [
+                "requested_project"
+              ],
+              "value": "project-b"
+            },
+            {
+              "path": [
+                "resource_project"
+              ],
+              "value": "project-b"
+            },
+            {
+              "path": [
+                "groups"
+              ],
+              "value": [
+                {
+                  "tenant_id": "org-b",
+                  "members": [
+                    "alice"
+                  ],
+                  "group_id": "group-a",
+                  "owner_project": null
+                }
+              ]
+            },
+            {
+              "path": [
+                "assignments"
+              ],
+              "value": [
+                {
+                  "tenant_id": "org-b",
+                  "group_id": "group-a",
+                  "role_id": "user",
+                  "scope": {
+                    "kind": "project",
+                    "application_project_id": "project-a"
+                  }
+                },
+                {
+                  "tenant_id": "org-b",
+                  "group_id": "group-a",
+                  "role_id": "user",
+                  "scope": {
+                    "kind": "project",
+                    "application_project_id": "project-b"
+                  }
+                }
+              ]
+            },
+            {
+              "path": [
+                "assignments"
+              ],
+              "value": [
+                {
+                  "tenant_id": "org-b",
+                  "group_id": "group-a",
+                  "role_id": "user",
+                  "scope": {
+                    "kind": "project",
+                    "application_project_id": "project-a"
+                  }
+                }
+              ]
+            }
+          ],
+          "expected_codes": [
+            "IAM_NO_GRANT"
+          ]
+        }
+      ]
+    },
+    "jit": {
+      "base": {
+        "tenant_id": "org-a",
+        "provider_id": "idp-a",
+        "token_directory": "directory-a",
+        "configured_directory": "directory-a",
+        "object_id": "oid-a",
+        "token_verified": true,
+        "purpose": "login",
+        "existing": [],
+        "new_user_id": "user-a",
+        "observed_user": {
+          "key": [
+            "org-a",
+            "idp-a",
+            "https://idp.example.com",
+            "subject-a"
+          ],
+          "user_id": "user-a",
+          "status": "enabled",
+          "groups": []
+        },
+        "duplicate_rows": false,
+        "provider_kind": "entra",
+        "issuer": "https://idp.example.com",
+        "configured_issuer": "https://idp.example.com",
+        "subject": "subject-a"
+      },
+      "cases": [
+        {
+          "name": "first-login-pending",
+          "mutations": [],
+          "expected_codes": []
+        },
+        {
+          "name": "repeat-login-stable",
+          "mutations": [
+            {
+              "path": [
+                "existing"
+              ],
+              "value": [
+                {
+                  "key": [
+                    "org-a",
+                    "idp-a",
+                    "https://idp.example.com",
+                    "subject-a"
+                  ],
+                  "user_id": "user-a",
+                  "status": "enabled",
+                  "groups": []
+                }
+              ]
+            },
+            {
+              "path": [
+                "new_user_id"
+              ],
+              "value": "unused"
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "suspended-preserved",
+          "mutations": [
+            {
+              "path": [
+                "existing"
+              ],
+              "value": [
+                {
+                  "key": [
+                    "org-a",
+                    "idp-a",
+                    "https://idp.example.com",
+                    "subject-a"
+                  ],
+                  "user_id": "user-a",
+                  "status": "suspended",
+                  "groups": [
+                    "users"
+                  ]
+                }
+              ]
+            },
+            {
+              "path": [
+                "observed_user"
+              ],
+              "value": {
+                "key": [
+                  "org-a",
+                  "idp-a",
+                  "https://idp.example.com",
+                  "subject-a"
+                ],
+                "user_id": "user-a",
+                "status": "suspended",
+                "groups": [
+                  "users"
+                ]
+              }
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "cannot-unsuspend-on-login",
+          "mutations": [
+            {
+              "path": [
+                "existing"
+              ],
+              "value": [
+                {
+                  "key": [
+                    "org-a",
+                    "idp-a",
+                    "https://idp.example.com",
+                    "subject-a"
+                  ],
+                  "user_id": "user-a",
+                  "status": "suspended",
+                  "groups": [
+                    "users"
+                  ]
+                }
+              ]
+            }
+          ],
+          "expected_codes": [
+            "IAM_JIT_IDENTITY_OR_GRANT"
+          ]
+        },
+        {
+          "name": "cannot-auto-grant",
+          "mutations": [
+            {
+              "path": [
+                "observed_user",
+                "groups"
+              ],
+              "value": [
+                "admins"
+              ]
+            }
+          ],
+          "expected_codes": [
+            "IAM_JIT_IDENTITY_OR_GRANT"
+          ]
+        },
+        {
+          "name": "directory-mismatch",
+          "mutations": [
+            {
+              "path": [
+                "token_directory"
+              ],
+              "value": "directory-b"
+            },
+            {
+              "path": [
+                "observed_user"
+              ],
+              "value": null
+            }
+          ],
+          "expected_codes": [
+            "IAM_LOGIN_IDENTITY"
+          ]
+        },
+        {
+          "name": "unverified-callback",
+          "mutations": [
+            {
+              "path": [
+                "token_verified"
+              ],
+              "value": false
+            },
+            {
+              "path": [
+                "observed_user"
+              ],
+              "value": null
+            }
+          ],
+          "expected_codes": [
+            "IAM_LOGIN_IDENTITY"
+          ]
+        },
+        {
+          "name": "failed-callback-creates-user",
+          "mutations": [
+            {
+              "path": [
+                "token_verified"
+              ],
+              "value": false
+            }
+          ],
+          "expected_codes": [
+            "IAM_INVALID_LOGIN_WRITE",
+            "IAM_LOGIN_IDENTITY"
+          ]
+        },
+        {
+          "name": "test-cannot-jit",
+          "mutations": [
+            {
+              "path": [
+                "purpose"
+              ],
+              "value": "federation_test"
+            },
+            {
+              "path": [
+                "observed_user"
+              ],
+              "value": null
+            }
+          ],
+          "expected_codes": [
+            "IAM_LOGIN_PURPOSE"
+          ]
+        },
+        {
+          "name": "concurrent-duplicate-row",
+          "mutations": [
+            {
+              "path": [
+                "duplicate_rows"
+              ],
+              "value": true
+            }
+          ],
+          "expected_codes": [
+            "IAM_JIT_DUPLICATE"
+          ]
+        },
+        {
+          "name": "same-person-other-tenant-independent",
+          "mutations": [
+            {
+              "path": [
+                "existing"
+              ],
+              "value": [
+                {
+                  "key": [
+                    "org-b",
+                    "idp-b",
+                    "https://idp.example.com",
+                    "subject-a"
+                  ],
+                  "user_id": "other-user",
+                  "status": "enabled",
+                  "groups": []
+                }
+              ]
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "cannot-merge-other-subject",
+          "mutations": [
+            {
+              "path": [
+                "subject"
+              ],
+              "value": "subject-b"
+            }
+          ],
+          "expected_codes": [
+            "IAM_JIT_IDENTITY_OR_GRANT"
+          ]
+        },
+        {
+          "name": "wrong-issuer",
+          "mutations": [
+            {
+              "path": [
+                "issuer"
+              ],
+              "value": "https://other.example.com"
+            }
+          ],
+          "expected_codes": [
+            "IAM_INVALID_LOGIN_WRITE",
+            "IAM_LOGIN_IDENTITY"
+          ]
+        },
+        {
+          "name": "same-issuer-different-connection",
+          "mutations": [
+            {
+              "path": [
+                "provider_id"
+              ],
+              "value": "idp-b"
+            }
+          ],
+          "expected_codes": [
+            "IAM_JIT_IDENTITY_OR_GRANT"
+          ]
+        },
+        {
+          "name": "generic-oidc-provider",
+          "mutations": [
+            {
+              "path": [
+                "provider_kind"
+              ],
+              "value": "oidc"
+            },
+            {
+              "path": [
+                "token_directory"
+              ],
+              "value": null
+            },
+            {
+              "path": [
+                "configured_directory"
+              ],
+              "value": null
+            }
+          ],
+          "expected_codes": []
+        }
+      ]
+    },
+    "federation": {
+      "base": {
+        "candidate": {
+          "tenant_id": "org-a",
+          "provider_id": "idp-a",
+          "administrator_id": "admin-a",
+          "administrator_session_id": "session-a",
+          "draft_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "credential_generation": 2,
+          "recovery_generation": "recovery-a",
+          "client_id": "client-a",
+          "issuer": "https://idp.example.com",
+          "provider_profile_id": "oidc-example",
+          "metadata_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "receipt": {
+          "tenant_id": "org-a",
+          "provider_id": "idp-a",
+          "administrator_id": "admin-a",
+          "administrator_session_id": "session-a",
+          "draft_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "credential_generation": 2,
+          "recovery_generation": "recovery-a",
+          "client_id": "client-a",
+          "state": "passed",
+          "expires_at": 300,
+          "issuer": "https://idp.example.com",
+          "provider_profile_id": "oidc-example",
+          "metadata_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "now": 200,
+        "expected_revision": 2,
+        "current_revision": 2,
+        "administrator_current": true,
+        "callback_created_user": false,
+        "callback_granted_role": false,
+        "callback_replaced_admin_session": false,
+        "provider_host": "login.microsoftonline.com",
+        "scopes": [
+          "openid",
+          "profile",
+          "email"
+        ],
+        "secret_in_database_or_logs": false,
+        "active_head_before": "active-a",
+        "active_head_after": "active-a",
+        "expected_active_revision": 2,
+        "current_active_revision": 2,
+        "authentication": {
+          "proof": {
+            "principal_id": "admin-a",
+            "tenant_id": "org-a",
+            "session_id": "session-a",
+            "provider_id": "current-idp",
+            "provider_revision": 3,
+            "authorization_revision": 4,
+            "recovery_generation": "recovery-a",
+            "purpose": "sensitive_reauthentication",
+            "evidence_kind": "oidc_auth_time",
+            "transaction_started_at": 100,
+            "authenticated_at": 110,
+            "verified_at": 115,
+            "expires_at": 410
+          },
+          "current": {
+            "principal_id": "admin-a",
+            "tenant_id": "org-a",
+            "session_id": "session-a",
+            "provider_id": "current-idp",
+            "provider_revision": 3,
+            "authorization_revision": 4,
+            "recovery_generation": "recovery-a"
+          },
+          "now": 200,
+          "session_expires_at": 1000,
+          "transaction_bound": true,
+          "transaction_consumed_once": true,
+          "current_session_valid": true,
+          "signed_auth_time_verified": true,
+          "forced_reauthentication": true,
+          "source_purpose": "sensitive_reauthentication",
+          "pairing_requested": false,
+          "password_verified": false,
+          "totp_verified": false,
+          "recovery_only": false
+        },
+        "active_revisions_by_connection": {
+          "idp-a": 1
+        },
+        "approved_provider_hosts": [
+          "login.microsoftonline.com",
+          "idp.example.com"
+        ]
+      },
+      "cases": [
+        {
+          "name": "tested-unchanged-revision",
+          "mutations": [],
+          "expected_codes": []
+        },
+        {
+          "name": "changed-tenant_id",
+          "mutations": [
+            {
+              "path": [
+                "candidate",
+                "tenant_id"
+              ],
+              "value": "changed"
+            }
+          ],
+          "expected_codes": [
+            "IAM_SENSITIVE_ACTOR",
+            "IAM_TEST_BINDING"
+          ]
+        },
+        {
+          "name": "changed-provider_id",
+          "mutations": [
+            {
+              "path": [
+                "candidate",
+                "provider_id"
+              ],
+              "value": "changed"
+            }
+          ],
+          "expected_codes": [
+            "IAM_TEST_BINDING"
+          ]
+        },
+        {
+          "name": "changed-administrator_id",
+          "mutations": [
+            {
+              "path": [
+                "candidate",
+                "administrator_id"
+              ],
+              "value": "changed"
+            }
+          ],
+          "expected_codes": [
+            "IAM_SENSITIVE_ACTOR",
+            "IAM_TEST_BINDING"
+          ]
+        },
+        {
+          "name": "changed-administrator_session_id",
+          "mutations": [
+            {
+              "path": [
+                "candidate",
+                "administrator_session_id"
+              ],
+              "value": "changed"
+            }
+          ],
+          "expected_codes": [
+            "IAM_SENSITIVE_ACTOR",
+            "IAM_TEST_BINDING"
+          ]
+        },
+        {
+          "name": "changed-draft_digest",
+          "mutations": [
+            {
+              "path": [
+                "candidate",
+                "draft_digest"
+              ],
+              "value": "changed"
+            }
+          ],
+          "expected_codes": [
+            "IAM_TEST_BINDING"
+          ]
+        },
+        {
+          "name": "changed-credential_generation",
+          "mutations": [
+            {
+              "path": [
+                "candidate",
+                "credential_generation"
+              ],
+              "value": 3
+            }
+          ],
+          "expected_codes": [
+            "IAM_TEST_BINDING"
+          ]
+        },
+        {
+          "name": "changed-recovery_generation",
+          "mutations": [
+            {
+              "path": [
+                "candidate",
+                "recovery_generation"
+              ],
+              "value": "changed"
+            }
+          ],
+          "expected_codes": [
+            "IAM_SENSITIVE_ACTOR",
+            "IAM_TEST_BINDING"
+          ]
+        },
+        {
+          "name": "changed-directory_id",
+          "mutations": [
+            {
+              "path": [
+                "candidate",
+                "issuer"
+              ],
+              "value": "changed"
+            }
+          ],
+          "expected_codes": [
+            "IAM_TEST_BINDING"
+          ]
+        },
+        {
+          "name": "changed-client_id",
+          "mutations": [
+            {
+              "path": [
+                "candidate",
+                "client_id"
+              ],
+              "value": "changed"
+            }
+          ],
+          "expected_codes": [
+            "IAM_TEST_BINDING"
+          ]
+        },
+        {
+          "name": "expired-at-boundary",
+          "mutations": [
+            {
+              "path": [
+                "now"
+              ],
+              "value": 300
+            }
+          ],
+          "expected_codes": [
+            "IAM_TEST_EXPIRED_OR_USED"
+          ]
+        },
+        {
+          "name": "consumed-test",
+          "mutations": [
+            {
+              "path": [
+                "receipt",
+                "state"
+              ],
+              "value": "consumed"
+            }
+          ],
+          "expected_codes": [
+            "IAM_TEST_EXPIRED_OR_USED"
+          ]
+        },
+        {
+          "name": "concurrent-draft-change",
+          "mutations": [
+            {
+              "path": [
+                "current_revision"
+              ],
+              "value": 3
+            }
+          ],
+          "expected_codes": [
+            "IAM_FEDERATION_STALE"
+          ]
+        },
+        {
+          "name": "revoked-admin",
+          "mutations": [
+            {
+              "path": [
+                "administrator_current"
+              ],
+              "value": false
+            }
+          ],
+          "expected_codes": [
+            "IAM_ADMIN_AUTHORITY"
+          ]
+        },
+        {
+          "name": "stale-admin-authentication",
+          "mutations": [
+            {
+              "path": [
+                "authentication",
+                "signed_auth_time_verified"
+              ],
+              "value": false
+            }
+          ],
+          "expected_codes": [
+            "IAM_SENSITIVE_EVIDENCE"
+          ]
+        },
+        {
+          "name": "callback_created_user",
+          "mutations": [
+            {
+              "path": [
+                "callback_created_user"
+              ],
+              "value": true
+            }
+          ],
+          "expected_codes": [
+            "IAM_TEST_SIDE_EFFECT"
+          ]
+        },
+        {
+          "name": "callback_granted_role",
+          "mutations": [
+            {
+              "path": [
+                "callback_granted_role"
+              ],
+              "value": true
+            }
+          ],
+          "expected_codes": [
+            "IAM_TEST_SIDE_EFFECT"
+          ]
+        },
+        {
+          "name": "callback_replaced_admin_session",
+          "mutations": [
+            {
+              "path": [
+                "callback_replaced_admin_session"
+              ],
+              "value": true
+            }
+          ],
+          "expected_codes": [
+            "IAM_TEST_SIDE_EFFECT"
+          ]
+        },
+        {
+          "name": "two-active-heads",
+          "mutations": [
+            {
+              "path": [
+                "active_revisions_by_connection",
+                "idp-a"
+              ],
+              "value": 2
+            }
+          ],
+          "expected_codes": [
+            "IAM_MULTIPLE_ACTIVE_REVISIONS"
+          ]
+        },
+        {
+          "name": "arbitrary-discovery-host",
+          "mutations": [
+            {
+              "path": [
+                "provider_host"
+              ],
+              "value": "untrusted.example.com"
+            }
+          ],
+          "expected_codes": [
+            "IAM_PROVIDER_HOST"
+          ]
+        },
+        {
+          "name": "extra-scope",
+          "mutations": [
+            {
+              "path": [
+                "scopes"
+              ],
+              "value": [
+                "openid",
+                "profile",
+                "email",
+                "offline_access"
+              ]
+            }
+          ],
+          "expected_codes": [
+            "IAM_PROVIDER_SCOPE"
+          ]
+        },
+        {
+          "name": "secret-body-in-receipt",
+          "mutations": [
+            {
+              "path": [
+                "secret_in_database_or_logs"
+              ],
+              "value": true
+            }
+          ],
+          "expected_codes": [
+            "IAM_SECRET_LEAK"
+          ]
+        },
+        {
+          "name": "failed-activation-changes-head",
+          "mutations": [
+            {
+              "path": [
+                "current_revision"
+              ],
+              "value": 3
+            },
+            {
+              "path": [
+                "active_head_after"
+              ],
+              "value": "active-b"
+            }
+          ],
+          "expected_codes": [
+            "IAM_FAILED_ACTIVATION_CHANGED_HEAD",
+            "IAM_FEDERATION_STALE"
+          ]
+        },
+        {
+          "name": "stale-active-head",
+          "mutations": [
+            {
+              "path": [
+                "expected_active_revision"
+              ],
+              "value": 1
+            }
+          ],
+          "expected_codes": [
+            "IAM_ACTIVE_HEAD_STALE"
+          ]
+        },
+        {
+          "name": "initial-head-absent",
+          "mutations": [
+            {
+              "path": [
+                "expected_active_revision"
+              ],
+              "value": null
+            },
+            {
+              "path": [
+                "current_active_revision"
+              ],
+              "value": null
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "initial-head-created-concurrently",
+          "mutations": [
+            {
+              "path": [
+                "expected_active_revision"
+              ],
+              "value": null
+            }
+          ],
+          "expected_codes": [
+            "IAM_ACTIVE_HEAD_STALE"
+          ]
+        },
+        {
+          "name": "active-head-removed-concurrently",
+          "mutations": [
+            {
+              "path": [
+                "current_active_revision"
+              ],
+              "value": null
+            }
+          ],
+          "expected_codes": [
+            "IAM_ACTIVE_HEAD_STALE"
+          ]
+        },
+        {
+          "name": "proof-belongs-to-different-administrator_id",
+          "mutations": [
+            {
+              "path": [
+                "candidate",
+                "administrator_id"
+              ],
+              "value": "other"
+            },
+            {
+              "path": [
+                "receipt",
+                "administrator_id"
+              ],
+              "value": "other"
+            }
+          ],
+          "expected_codes": [
+            "IAM_SENSITIVE_ACTOR"
+          ]
+        },
+        {
+          "name": "proof-belongs-to-different-administrator_session_id",
+          "mutations": [
+            {
+              "path": [
+                "candidate",
+                "administrator_session_id"
+              ],
+              "value": "other"
+            },
+            {
+              "path": [
+                "receipt",
+                "administrator_session_id"
+              ],
+              "value": "other"
+            }
+          ],
+          "expected_codes": [
+            "IAM_SENSITIVE_ACTOR"
+          ]
+        },
+        {
+          "name": "proof-belongs-to-different-tenant_id",
+          "mutations": [
+            {
+              "path": [
+                "candidate",
+                "tenant_id"
+              ],
+              "value": "other"
+            },
+            {
+              "path": [
+                "receipt",
+                "tenant_id"
+              ],
+              "value": "other"
+            }
+          ],
+          "expected_codes": [
+            "IAM_SENSITIVE_ACTOR"
+          ]
+        },
+        {
+          "name": "proof-belongs-to-different-recovery_generation",
+          "mutations": [
+            {
+              "path": [
+                "candidate",
+                "recovery_generation"
+              ],
+              "value": "other"
+            },
+            {
+              "path": [
+                "receipt",
+                "recovery_generation"
+              ],
+              "value": "other"
+            }
+          ],
+          "expected_codes": [
+            "IAM_SENSITIVE_ACTOR"
+          ]
+        },
+        {
+          "name": "two-independent-connections",
+          "mutations": [
+            {
+              "path": [
+                "active_revisions_by_connection"
+              ],
+              "value": {
+                "idp-a": 1,
+                "idp-b": 1
+              }
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "generic-approved-host",
+          "mutations": [
+            {
+              "path": [
+                "provider_host"
+              ],
+              "value": "idp.example.com"
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "changed-endpoint-metadata",
+          "mutations": [
+            {
+              "path": [
+                "candidate",
+                "metadata_digest"
+              ],
+              "value": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            }
+          ],
+          "expected_codes": [
+            "IAM_TEST_BINDING"
+          ]
+        },
+        {
+          "name": "active-connection-ceiling",
+          "mutations": [
+            {
+              "path": [
+                "active_revisions_by_connection"
+              ],
+              "value": {
+                "provider-0": 1,
+                "provider-1": 1,
+                "provider-2": 1,
+                "provider-3": 1,
+                "provider-4": 1,
+                "provider-5": 1,
+                "provider-6": 1,
+                "provider-7": 1,
+                "provider-8": 1,
+                "provider-9": 1,
+                "provider-10": 1
+              }
+            }
+          ],
+          "expected_codes": [
+            "IAM_CONNECTION_LIMIT"
+          ]
+        }
+      ]
+    },
+    "grants": {
+      "base": {
+        "custom_permissions": [
+          "case.read"
+        ],
+        "direct_user_roles": false,
+        "nested_groups": false,
+        "group_tenant": "org-a",
+        "user_tenant": "org-a",
+        "actor_is_tenant_admin": true,
+        "expected_revision": 2,
+        "current_revision": 2,
+        "remaining_usable_admins": 1,
+        "qualified_local_recovery": false,
+        "platform_change": false,
+        "remaining_local_operators": 1
+      },
+      "cases": [
+        {
+          "name": "valid-limited-custom-role",
+          "mutations": [],
+          "expected_codes": []
+        },
+        {
+          "name": "reject-*",
+          "mutations": [
+            {
+              "path": [
+                "custom_permissions"
+              ],
+              "value": [
+                "*"
+              ]
+            }
+          ],
+          "expected_codes": [
+            "IAM_CUSTOM_ESCALATION"
+          ]
+        },
+        {
+          "name": "reject-tenant.access.manage",
+          "mutations": [
+            {
+              "path": [
+                "custom_permissions"
+              ],
+              "value": [
+                "tenant.access.manage"
+              ]
+            }
+          ],
+          "expected_codes": [
+            "IAM_CUSTOM_ESCALATION"
+          ]
+        },
+        {
+          "name": "reject-tenant.federation.manage",
+          "mutations": [
+            {
+              "path": [
+                "custom_permissions"
+              ],
+              "value": [
+                "tenant.federation.manage"
+              ]
+            }
+          ],
+          "expected_codes": [
+            "IAM_CUSTOM_ESCALATION"
+          ]
+        },
+        {
+          "name": "reject-platform.tenants.manage",
+          "mutations": [
+            {
+              "path": [
+                "custom_permissions"
+              ],
+              "value": [
+                "platform.tenants.manage"
+              ]
+            }
+          ],
+          "expected_codes": [
+            "IAM_CUSTOM_ESCALATION"
+          ]
+        },
+        {
+          "name": "reject-unknown",
+          "mutations": [
+            {
+              "path": [
+                "custom_permissions"
+              ],
+              "value": [
+                "unknown"
+              ]
+            }
+          ],
+          "expected_codes": [
+            "IAM_CUSTOM_ESCALATION"
+          ]
+        },
+        {
+          "name": "no-direct-grants",
+          "mutations": [
+            {
+              "path": [
+                "direct_user_roles"
+              ],
+              "value": true
+            }
+          ],
+          "expected_codes": [
+            "IAM_NONCANONICAL_GRANT"
+          ]
+        },
+        {
+          "name": "no-nesting",
+          "mutations": [
+            {
+              "path": [
+                "nested_groups"
+              ],
+              "value": true
+            }
+          ],
+          "expected_codes": [
+            "IAM_NONCANONICAL_GRANT"
+          ]
+        },
+        {
+          "name": "cross-tenant-member",
+          "mutations": [
+            {
+              "path": [
+                "user_tenant"
+              ],
+              "value": "org-b"
+            }
+          ],
+          "expected_codes": [
+            "IAM_TENANT"
+          ]
+        },
+        {
+          "name": "member-promotes-self",
+          "mutations": [
+            {
+              "path": [
+                "actor_is_tenant_admin"
+              ],
+              "value": false
+            }
+          ],
+          "expected_codes": [
+            "IAM_ADMIN_AUTHORITY"
+          ]
+        },
+        {
+          "name": "second-concurrent-removal-stale",
+          "mutations": [
+            {
+              "path": [
+                "current_revision"
+              ],
+              "value": 3
+            }
+          ],
+          "expected_codes": [
+            "IAM_GRANT_STALE"
+          ]
+        },
+        {
+          "name": "last-tenant-admin-without-recovery",
+          "mutations": [
+            {
+              "path": [
+                "remaining_usable_admins"
+              ],
+              "value": 0
+            }
+          ],
+          "expected_codes": [
+            "IAM_LAST_ADMIN"
+          ]
+        },
+        {
+          "name": "qualified-platform-recovery",
+          "mutations": [
+            {
+              "path": [
+                "remaining_usable_admins"
+              ],
+              "value": 0
+            },
+            {
+              "path": [
+                "qualified_local_recovery"
+              ],
+              "value": true
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "last-local-operator",
+          "mutations": [
+            {
+              "path": [
+                "platform_change"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "remaining_local_operators"
+              ],
+              "value": 0
+            }
+          ],
+          "expected_codes": [
+            "IAM_LAST_LOCAL_OPERATOR"
+          ]
+        }
+      ]
+    },
+    "work": {
+      "base": {
+        "now": 200,
+        "lease_expires_at": 300,
+        "user_enabled": true,
+        "current_permission": true,
+        "new_human_dispatch": true,
+        "resume": false,
+        "explicit_command": false,
+        "resuming_user": "alice",
+        "initiating_user": "alice",
+        "expected_block_revision": 2,
+        "block_revision": 2,
+        "terminal": false,
+        "deadline_exhausted": false,
+        "budget_reset": false,
+        "effects_reconciled": true,
+        "new_execution_epoch": true,
+        "service_cleanup": false,
+        "independent_service_grant": false,
+        "renewal_source": "none",
+        "expected_objective_revision": 1,
+        "objective_revision": 1,
+        "expected_cancellation_generation": 0,
+        "cancellation_generation": 0,
+        "current_run_binding": true,
+        "pending_resume_claims": 1,
+        "successor_epochs": 1,
+        "receipt_origin_preserved": true,
+        "old_writers_quiescent": true,
+        "authorization_state": "authorized"
+      },
+      "cases": [
+        {
+          "name": "fresh-human-task",
+          "mutations": [],
+          "expected_codes": []
+        },
+        {
+          "name": "expired-new-dispatch",
+          "mutations": [
+            {
+              "path": [
+                "now"
+              ],
+              "value": 300
+            }
+          ],
+          "expected_codes": [
+            "IAM_DISPATCH_FENCED"
+          ]
+        },
+        {
+          "name": "suspended-new-dispatch",
+          "mutations": [
+            {
+              "path": [
+                "user_enabled"
+              ],
+              "value": false
+            }
+          ],
+          "expected_codes": [
+            "IAM_DISPATCH_FENCED"
+          ]
+        },
+        {
+          "name": "removed-permission",
+          "mutations": [
+            {
+              "path": [
+                "current_permission"
+              ],
+              "value": false
+            }
+          ],
+          "expected_codes": [
+            "IAM_DISPATCH_FENCED"
+          ]
+        },
+        {
+          "name": "expired-independent-cleanup",
+          "mutations": [
+            {
+              "path": [
+                "now"
+              ],
+              "value": 300
+            },
+            {
+              "path": [
+                "new_human_dispatch"
+              ],
+              "value": false
+            },
+            {
+              "path": [
+                "service_cleanup"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "independent_service_grant"
+              ],
+              "value": true
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "ungranted-cleanup",
+          "mutations": [
+            {
+              "path": [
+                "service_cleanup"
+              ],
+              "value": true
+            }
+          ],
+          "expected_codes": [
+            "IAM_SERVICE_AUTHORITY"
+          ]
+        },
+        {
+          "name": "explicit-fresh-resume",
+          "mutations": [
+            {
+              "path": [
+                "resume"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "explicit_command"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "authorization_state"
+              ],
+              "value": "authorization_required"
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "login-does-not-resume",
+          "mutations": [
+            {
+              "path": [
+                "resume"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "authorization_state"
+              ],
+              "value": "authorization_required"
+            }
+          ],
+          "expected_codes": [
+            "IAM_RESUME_AUTHORITY"
+          ]
+        },
+        {
+          "name": "other-admin-cannot-resume",
+          "mutations": [
+            {
+              "path": [
+                "resume"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "explicit_command"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "resuming_user"
+              ],
+              "value": "admin"
+            },
+            {
+              "path": [
+                "authorization_state"
+              ],
+              "value": "authorization_required"
+            }
+          ],
+          "expected_codes": [
+            "IAM_RESUME_PRINCIPAL"
+          ]
+        },
+        {
+          "name": "expired-resume",
+          "mutations": [
+            {
+              "path": [
+                "resume"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "explicit_command"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "now"
+              ],
+              "value": 300
+            },
+            {
+              "path": [
+                "authorization_state"
+              ],
+              "value": "authorization_required"
+            }
+          ],
+          "expected_codes": [
+            "IAM_DISPATCH_FENCED",
+            "IAM_RESUME_AUTHORITY"
+          ]
+        },
+        {
+          "name": "stale-resume",
+          "mutations": [
+            {
+              "path": [
+                "resume"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "explicit_command"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "block_revision"
+              ],
+              "value": 3
+            },
+            {
+              "path": [
+                "authorization_state"
+              ],
+              "value": "authorization_required"
+            }
+          ],
+          "expected_codes": [
+            "IAM_RESUME_STALE"
+          ]
+        },
+        {
+          "name": "terminal",
+          "mutations": [
+            {
+              "path": [
+                "resume"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "explicit_command"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "terminal"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "authorization_state"
+              ],
+              "value": "authorization_required"
+            }
+          ],
+          "expected_codes": [
+            "IAM_RESURRECTION"
+          ]
+        },
+        {
+          "name": "deadline_exhausted",
+          "mutations": [
+            {
+              "path": [
+                "resume"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "explicit_command"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "deadline_exhausted"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "authorization_state"
+              ],
+              "value": "authorization_required"
+            }
+          ],
+          "expected_codes": [
+            "IAM_RESURRECTION"
+          ]
+        },
+        {
+          "name": "budget_reset",
+          "mutations": [
+            {
+              "path": [
+                "resume"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "explicit_command"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "budget_reset"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "authorization_state"
+              ],
+              "value": "authorization_required"
+            }
+          ],
+          "expected_codes": [
+            "IAM_RESURRECTION"
+          ]
+        },
+        {
+          "name": "uncertain-effect",
+          "mutations": [
+            {
+              "path": [
+                "resume"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "explicit_command"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "effects_reconciled"
+              ],
+              "value": false
+            },
+            {
+              "path": [
+                "authorization_state"
+              ],
+              "value": "authorization_required"
+            }
+          ],
+          "expected_codes": [
+            "IAM_RESUME_UNSAFE"
+          ]
+        },
+        {
+          "name": "old-execution-epoch",
+          "mutations": [
+            {
+              "path": [
+                "resume"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "explicit_command"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "new_execution_epoch"
+              ],
+              "value": false
+            },
+            {
+              "path": [
+                "authorization_state"
+              ],
+              "value": "authorization_required"
+            }
+          ],
+          "expected_codes": [
+            "IAM_RESUME_UNSAFE"
+          ]
+        },
+        {
+          "name": "cached-token-renewal",
+          "mutations": [
+            {
+              "path": [
+                "renewal_source"
+              ],
+              "value": "cached_token"
+            }
+          ],
+          "expected_codes": [
+            "IAM_CACHED_RENEWAL"
+          ]
+        },
+        {
+          "name": "cookie-renewal",
+          "mutations": [
+            {
+              "path": [
+                "renewal_source"
+              ],
+              "value": "portal_cookie"
+            }
+          ],
+          "expected_codes": [
+            "IAM_CACHED_RENEWAL"
+          ]
+        },
+        {
+          "name": "cross-route-double-resume",
+          "mutations": [
+            {
+              "path": [
+                "resume"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "explicit_command"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "pending_resume_claims"
+              ],
+              "value": 2
+            },
+            {
+              "path": [
+                "authorization_state"
+              ],
+              "value": "authorization_required"
+            }
+          ],
+          "expected_codes": [
+            "IAM_RESUME_DUPLICATE"
+          ]
+        },
+        {
+          "name": "duplicate-successor",
+          "mutations": [
+            {
+              "path": [
+                "resume"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "explicit_command"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "successor_epochs"
+              ],
+              "value": 2
+            },
+            {
+              "path": [
+                "authorization_state"
+              ],
+              "value": "authorization_required"
+            }
+          ],
+          "expected_codes": [
+            "IAM_RESUME_DUPLICATE"
+          ]
+        },
+        {
+          "name": "receipt-origin-rewrite",
+          "mutations": [
+            {
+              "path": [
+                "resume"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "explicit_command"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "receipt_origin_preserved"
+              ],
+              "value": false
+            },
+            {
+              "path": [
+                "authorization_state"
+              ],
+              "value": "authorization_required"
+            }
+          ],
+          "expected_codes": [
+            "IAM_RESUME_RECEIPT"
+          ]
+        },
+        {
+          "name": "cancel-during-resume",
+          "mutations": [
+            {
+              "path": [
+                "resume"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "explicit_command"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "cancellation_generation"
+              ],
+              "value": 1
+            },
+            {
+              "path": [
+                "authorization_state"
+              ],
+              "value": "authorization_required"
+            }
+          ],
+          "expected_codes": [
+            "IAM_RESUME_STALE"
+          ]
+        },
+        {
+          "name": "steer-during-resume",
+          "mutations": [
+            {
+              "path": [
+                "resume"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "explicit_command"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "objective_revision"
+              ],
+              "value": 2
+            },
+            {
+              "path": [
+                "authorization_state"
+              ],
+              "value": "authorization_required"
+            }
+          ],
+          "expected_codes": [
+            "IAM_RESUME_STALE"
+          ]
+        },
+        {
+          "name": "replaced-Run-resume",
+          "mutations": [
+            {
+              "path": [
+                "resume"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "explicit_command"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "current_run_binding"
+              ],
+              "value": false
+            },
+            {
+              "path": [
+                "authorization_state"
+              ],
+              "value": "authorization_required"
+            }
+          ],
+          "expected_codes": [
+            "IAM_RESUME_STALE"
+          ]
+        },
+        {
+          "name": "old-writer-still-live",
+          "mutations": [
+            {
+              "path": [
+                "resume"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "explicit_command"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "old_writers_quiescent"
+              ],
+              "value": false
+            },
+            {
+              "path": [
+                "authorization_state"
+              ],
+              "value": "authorization_required"
+            }
+          ],
+          "expected_codes": [
+            "IAM_RESUME_UNSAFE"
+          ]
+        },
+        {
+          "name": "lease-expires-before-application",
+          "mutations": [
+            {
+              "path": [
+                "resume"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "explicit_command"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "now"
+              ],
+              "value": 300
+            },
+            {
+              "path": [
+                "new_human_dispatch"
+              ],
+              "value": false
+            },
+            {
+              "path": [
+                "authorization_state"
+              ],
+              "value": "authorization_required"
+            }
+          ],
+          "expected_codes": [
+            "IAM_RESUME_AUTHORITY"
+          ]
+        },
+        {
+          "name": "authorized-Run-is-not-restart",
+          "mutations": [
+            {
+              "path": [
+                "resume"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "explicit_command"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "authorization_state"
+              ],
+              "value": "authorized"
+            }
+          ],
+          "expected_codes": [
+            "IAM_RESUME_NOT_BLOCKED"
+          ]
+        },
+        {
+          "name": "service-owned-work-cannot-resume",
+          "mutations": [
+            {
+              "path": [
+                "resume"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "explicit_command"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "authorization_state"
+              ],
+              "value": null
+            }
+          ],
+          "expected_codes": [
+            "IAM_RESUME_NOT_BLOCKED"
+          ]
+        }
+      ]
+    },
+    "recovery": {
+      "base": {
+        "journal_sequences": [
+          1,
+          2,
+          3
+        ],
+        "required_high_water": 3,
+        "quarantined": false,
+        "restored_enabled_ids": [
+          "active-user"
+        ],
+        "denied_ids": [
+          "suspended-user",
+          "retired-provider",
+          "removed-role",
+          "disabled-operator"
+        ],
+        "old_sessions_valid": false,
+        "old_test_receipts_valid": false,
+        "git_overwrote_identity_head": false
+      },
+      "cases": [
+        {
+          "name": "complete-denial-replay",
+          "mutations": [],
+          "expected_codes": []
+        },
+        {
+          "name": "journal-tail-gap",
+          "mutations": [
+            {
+              "path": [
+                "journal_sequences"
+              ],
+              "value": [
+                1,
+                2
+              ]
+            }
+          ],
+          "expected_codes": [
+            "IAM_RECOVERY_GAP"
+          ]
+        },
+        {
+          "name": "gap-quarantines",
+          "mutations": [
+            {
+              "path": [
+                "journal_sequences"
+              ],
+              "value": [
+                1,
+                2
+              ]
+            },
+            {
+              "path": [
+                "quarantined"
+              ],
+              "value": true
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "resurrect-suspended-user",
+          "mutations": [
+            {
+              "path": [
+                "restored_enabled_ids"
+              ],
+              "value": [
+                "suspended-user"
+              ]
+            }
+          ],
+          "expected_codes": [
+            "IAM_DENIAL_RESURRECTED"
+          ]
+        },
+        {
+          "name": "resurrect-retired-provider",
+          "mutations": [
+            {
+              "path": [
+                "restored_enabled_ids"
+              ],
+              "value": [
+                "retired-provider"
+              ]
+            }
+          ],
+          "expected_codes": [
+            "IAM_DENIAL_RESURRECTED"
+          ]
+        },
+        {
+          "name": "resurrect-removed-role",
+          "mutations": [
+            {
+              "path": [
+                "restored_enabled_ids"
+              ],
+              "value": [
+                "removed-role"
+              ]
+            }
+          ],
+          "expected_codes": [
+            "IAM_DENIAL_RESURRECTED"
+          ]
+        },
+        {
+          "name": "resurrect-disabled-operator",
+          "mutations": [
+            {
+              "path": [
+                "restored_enabled_ids"
+              ],
+              "value": [
+                "disabled-operator"
+              ]
+            }
+          ],
+          "expected_codes": [
+            "IAM_DENIAL_RESURRECTED"
+          ]
+        },
+        {
+          "name": "old-session",
+          "mutations": [
+            {
+              "path": [
+                "old_sessions_valid"
+              ],
+              "value": true
+            }
+          ],
+          "expected_codes": [
+            "IAM_RECOVERY_STALE_AUTH"
+          ]
+        },
+        {
+          "name": "old-test-receipt",
+          "mutations": [
+            {
+              "path": [
+                "old_test_receipts_valid"
+              ],
+              "value": true
+            }
+          ],
+          "expected_codes": [
+            "IAM_RECOVERY_STALE_AUTH"
+          ]
+        },
+        {
+          "name": "git-overwrites-provider",
+          "mutations": [
+            {
+              "path": [
+                "git_overwrote_identity_head"
+              ],
+              "value": true
+            }
+          ],
+          "expected_codes": [
+            "IAM_COMPETING_AUTHORITY"
+          ]
+        }
+      ]
+    },
+    "local": {
+      "base": {
+        "admin_session_issued": true,
+        "password_verified": true,
+        "mfa_verified": true,
+        "enrollment_complete": true,
+        "browser_bound": true,
+        "origin_csrf_valid": true,
+        "recovery_only": false,
+        "challenge_replayed": false,
+        "bootstrap_reused": false,
+        "plaintext_verifier_store": false
+      },
+      "cases": [
+        {
+          "name": "enrolled-two-factor-login",
+          "mutations": [],
+          "expected_codes": []
+        },
+        {
+          "name": "password_verified",
+          "mutations": [
+            {
+              "path": [
+                "password_verified"
+              ],
+              "value": false
+            }
+          ],
+          "expected_codes": [
+            "IAM_LOCAL_FACTOR_BYPASS"
+          ]
+        },
+        {
+          "name": "mfa_verified",
+          "mutations": [
+            {
+              "path": [
+                "mfa_verified"
+              ],
+              "value": false
+            }
+          ],
+          "expected_codes": [
+            "IAM_LOCAL_FACTOR_BYPASS"
+          ]
+        },
+        {
+          "name": "enrollment_complete",
+          "mutations": [
+            {
+              "path": [
+                "enrollment_complete"
+              ],
+              "value": false
+            }
+          ],
+          "expected_codes": [
+            "IAM_LOCAL_FACTOR_BYPASS"
+          ]
+        },
+        {
+          "name": "browser_bound",
+          "mutations": [
+            {
+              "path": [
+                "browser_bound"
+              ],
+              "value": false
+            }
+          ],
+          "expected_codes": [
+            "IAM_LOCAL_FACTOR_BYPASS"
+          ]
+        },
+        {
+          "name": "origin_csrf_valid",
+          "mutations": [
+            {
+              "path": [
+                "origin_csrf_valid"
+              ],
+              "value": false
+            }
+          ],
+          "expected_codes": [
+            "IAM_LOCAL_FACTOR_BYPASS"
+          ]
+        },
+        {
+          "name": "restricted-recovery-login",
+          "mutations": [
+            {
+              "path": [
+                "recovery_only"
+              ],
+              "value": true
+            }
+          ],
+          "expected_codes": [
+            "IAM_LOCAL_RESTRICTED_SESSION"
+          ]
+        },
+        {
+          "name": "challenge-replay",
+          "mutations": [
+            {
+              "path": [
+                "challenge_replayed"
+              ],
+              "value": true
+            }
+          ],
+          "expected_codes": [
+            "IAM_LOCAL_RESTRICTED_SESSION"
+          ]
+        },
+        {
+          "name": "bootstrap-reuse",
+          "mutations": [
+            {
+              "path": [
+                "bootstrap_reused"
+              ],
+              "value": true
+            }
+          ],
+          "expected_codes": [
+            "IAM_LOCAL_CUSTODY"
+          ]
+        },
+        {
+          "name": "plaintext-secret-store",
+          "mutations": [
+            {
+              "path": [
+                "plaintext_verifier_store"
+              ],
+              "value": true
+            }
+          ],
+          "expected_codes": [
+            "IAM_LOCAL_CUSTODY"
+          ]
+        }
+      ]
+    },
+    "channel": {
+      "base": {
+        "activate": true,
+        "signed_initial_event": true,
+        "fresh_portal_identity": true,
+        "portal_confirmation": true,
+        "signed_final_confirmation": true,
+        "same_channel_subject": true,
+        "same_tenant": true,
+        "same_browser_transaction": true,
+        "expected_revision": true,
+        "unexpired": true,
+        "unused": true,
+        "active_link": true,
+        "current_permission": true,
+        "user_enabled": true,
+        "dispatch": true,
+        "conflicting_link": false,
+        "email_mapping": false,
+        "pairing_granted_role": false,
+        "message_renewed_identity": false
+      },
+      "cases": [
+        {
+          "name": "dual-proof-active-current-admits",
+          "expected_codes": []
+        },
+        {
+          "name": "reject-signed_initial_event",
+          "mutations": [
+            {
+              "path": [
+                "signed_initial_event"
+              ],
+              "value": false
+            }
+          ],
+          "expected_codes": [
+            "IAM_CHANNEL_PROOF"
+          ]
+        },
+        {
+          "name": "reject-portal_confirmation",
+          "mutations": [
+            {
+              "path": [
+                "portal_confirmation"
+              ],
+              "value": false
+            }
+          ],
+          "expected_codes": [
+            "IAM_CHANNEL_PROOF"
+          ]
+        },
+        {
+          "name": "reject-signed_final_confirmation",
+          "mutations": [
+            {
+              "path": [
+                "signed_final_confirmation"
+              ],
+              "value": false
+            }
+          ],
+          "expected_codes": [
+            "IAM_CHANNEL_PROOF"
+          ]
+        },
+        {
+          "name": "reject-same_channel_subject",
+          "mutations": [
+            {
+              "path": [
+                "same_channel_subject"
+              ],
+              "value": false
+            }
+          ],
+          "expected_codes": [
+            "IAM_CHANNEL_PROOF"
+          ]
+        },
+        {
+          "name": "reject-same_tenant",
+          "mutations": [
+            {
+              "path": [
+                "same_tenant"
+              ],
+              "value": false
+            }
+          ],
+          "expected_codes": [
+            "IAM_CHANNEL_PROOF"
+          ]
+        },
+        {
+          "name": "reject-same_browser_transaction",
+          "mutations": [
+            {
+              "path": [
+                "same_browser_transaction"
+              ],
+              "value": false
+            }
+          ],
+          "expected_codes": [
+            "IAM_CHANNEL_PROOF"
+          ]
+        },
+        {
+          "name": "reject-expected_revision",
+          "mutations": [
+            {
+              "path": [
+                "expected_revision"
+              ],
+              "value": false
+            }
+          ],
+          "expected_codes": [
+            "IAM_CHANNEL_PROOF"
+          ]
+        },
+        {
+          "name": "reject-unexpired",
+          "mutations": [
+            {
+              "path": [
+                "unexpired"
+              ],
+              "value": false
+            }
+          ],
+          "expected_codes": [
+            "IAM_CHANNEL_PROOF"
+          ]
+        },
+        {
+          "name": "reject-unused",
+          "mutations": [
+            {
+              "path": [
+                "unused"
+              ],
+              "value": false
+            }
+          ],
+          "expected_codes": [
+            "IAM_CHANNEL_PROOF"
+          ]
+        },
+        {
+          "name": "reject-conflicting_link",
+          "mutations": [
+            {
+              "path": [
+                "conflicting_link"
+              ],
+              "value": true
+            }
+          ],
+          "expected_codes": [
+            "IAM_CHANNEL_IDENTITY"
+          ]
+        },
+        {
+          "name": "reject-email_mapping",
+          "mutations": [
+            {
+              "path": [
+                "email_mapping"
+              ],
+              "value": true
+            }
+          ],
+          "expected_codes": [
+            "IAM_CHANNEL_IDENTITY"
+          ]
+        },
+        {
+          "name": "block-active_link",
+          "mutations": [
+            {
+              "path": [
+                "active_link"
+              ],
+              "value": false
+            }
+          ],
+          "expected_codes": [
+            "IAM_CHANNEL_DISPATCH"
+          ]
+        },
+        {
+          "name": "block-current_permission",
+          "mutations": [
+            {
+              "path": [
+                "current_permission"
+              ],
+              "value": false
+            }
+          ],
+          "expected_codes": [
+            "IAM_CHANNEL_DISPATCH"
+          ]
+        },
+        {
+          "name": "block-user_enabled",
+          "mutations": [
+            {
+              "path": [
+                "user_enabled"
+              ],
+              "value": false
+            }
+          ],
+          "expected_codes": [
+            "IAM_CHANNEL_DISPATCH"
+          ]
+        },
+        {
+          "name": "expired-human-identity",
+          "mutations": [
+            {
+              "path": [
+                "fresh_portal_identity"
+              ],
+              "value": false
+            }
+          ],
+          "expected_codes": [
+            "IAM_CHANNEL_DISPATCH",
+            "IAM_CHANNEL_PROOF"
+          ]
+        },
+        {
+          "name": "reject-pairing_granted_role",
+          "mutations": [
+            {
+              "path": [
+                "pairing_granted_role"
+              ],
+              "value": true
+            }
+          ],
+          "expected_codes": [
+            "IAM_CHANNEL_ESCALATION"
+          ]
+        },
+        {
+          "name": "reject-message_renewed_identity",
+          "mutations": [
+            {
+              "path": [
+                "message_renewed_identity"
+              ],
+              "value": true
+            }
+          ],
+          "expected_codes": [
+            "IAM_CHANNEL_ESCALATION"
+          ]
+        }
+      ]
+    },
+    "receipt": {
+      "base": {
+        "stored_origin": "approve_proposal",
+        "current_permissions": [
+          "approval.decide"
+        ],
+        "original_actor": true,
+        "same_tenant": true,
+        "current_identity": true,
+        "source_object_allowed": true,
+        "same_project": true,
+        "origin_policy_allowed": true
+      },
+      "cases": [
+        {
+          "name": "approver-only-own-receipt",
+          "expected_codes": []
+        },
+        {
+          "name": "cancel-only-own-receipt",
+          "mutations": [
+            {
+              "path": [
+                "stored_origin"
+              ],
+              "value": "cancel_case"
+            },
+            {
+              "path": [
+                "current_permissions"
+              ],
+              "value": [
+                "task.cancel"
+              ]
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "removed-origin-permission",
+          "mutations": [
+            {
+              "path": [
+                "current_permissions"
+              ],
+              "value": [
+                "case.read"
+              ]
+            }
+          ],
+          "expected_codes": [
+            "IAM_RECEIPT_PERMISSION"
+          ]
+        },
+        {
+          "name": "unknown-origin",
+          "mutations": [
+            {
+              "path": [
+                "stored_origin"
+              ],
+              "value": "unknown"
+            }
+          ],
+          "expected_codes": [
+            "IAM_RECEIPT_ORIGIN"
+          ]
+        },
+        {
+          "name": "denied-original_actor",
+          "mutations": [
+            {
+              "path": [
+                "original_actor"
+              ],
+              "value": false
+            }
+          ],
+          "expected_codes": [
+            "IAM_RECEIPT_BOUNDARY"
+          ]
+        },
+        {
+          "name": "denied-same_tenant",
+          "mutations": [
+            {
+              "path": [
+                "same_tenant"
+              ],
+              "value": false
+            }
+          ],
+          "expected_codes": [
+            "IAM_RECEIPT_BOUNDARY"
+          ]
+        },
+        {
+          "name": "denied-current_identity",
+          "mutations": [
+            {
+              "path": [
+                "current_identity"
+              ],
+              "value": false
+            }
+          ],
+          "expected_codes": [
+            "IAM_RECEIPT_BOUNDARY"
+          ]
+        },
+        {
+          "name": "denied-source_object_allowed",
+          "mutations": [
+            {
+              "path": [
+                "source_object_allowed"
+              ],
+              "value": false
+            }
+          ],
+          "expected_codes": [
+            "IAM_RECEIPT_BOUNDARY"
+          ]
+        },
+        {
+          "name": "model-credential-origin",
+          "mutations": [
+            {
+              "path": [
+                "stored_origin"
+              ],
+              "value": "credentials_project_model_configuration"
+            },
+            {
+              "path": [
+                "current_permissions"
+              ],
+              "value": [
+                "project.credentials.manage"
+              ]
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "model-role-cannot-poll-credential",
+          "mutations": [
+            {
+              "path": [
+                "stored_origin"
+              ],
+              "value": "credentials_project_model_configuration"
+            },
+            {
+              "path": [
+                "current_permissions"
+              ],
+              "value": [
+                "project.models.manage"
+              ]
+            }
+          ],
+          "expected_codes": [
+            "IAM_RECEIPT_PERMISSION"
+          ]
+        },
+        {
+          "name": "mixed-origin-current-policy",
+          "mutations": [
+            {
+              "path": [
+                "stored_origin"
+              ],
+              "value": "tenant_probe_configuration_change"
+            },
+            {
+              "path": [
+                "current_permissions"
+              ],
+              "value": [
+                "project.agents.manage"
+              ]
+            },
+            {
+              "path": [
+                "origin_policy_allowed"
+              ],
+              "value": false
+            }
+          ],
+          "expected_codes": [
+            "IAM_RECEIPT_BOUNDARY"
+          ]
+        },
+        {
+          "name": "project-mismatch",
+          "mutations": [
+            {
+              "path": [
+                "stored_origin"
+              ],
+              "value": "activate_project_model_configuration"
+            },
+            {
+              "path": [
+                "current_permissions"
+              ],
+              "value": [
+                "project.models.manage"
+              ]
+            },
+            {
+              "path": [
+                "same_project"
+              ],
+              "value": false
+            }
+          ],
+          "expected_codes": [
+            "IAM_RECEIPT_BOUNDARY"
+          ]
+        }
+      ]
+    },
+    "sensitive_authentication": {
+      "base": {
+        "proof": {
+          "principal_id": "admin-a",
+          "tenant_id": "org-a",
+          "session_id": "session-a",
+          "provider_id": "current-idp",
+          "provider_revision": 3,
+          "authorization_revision": 4,
+          "recovery_generation": "recovery-a",
+          "purpose": "sensitive_reauthentication",
+          "evidence_kind": "oidc_auth_time",
+          "transaction_started_at": 100,
+          "authenticated_at": 110,
+          "verified_at": 115,
+          "expires_at": 410
+        },
+        "current": {
+          "principal_id": "admin-a",
+          "tenant_id": "org-a",
+          "session_id": "session-a",
+          "provider_id": "current-idp",
+          "provider_revision": 3,
+          "authorization_revision": 4,
+          "recovery_generation": "recovery-a"
+        },
+        "now": 200,
+        "session_expires_at": 1000,
+        "transaction_bound": true,
+        "transaction_consumed_once": true,
+        "current_session_valid": true,
+        "signed_auth_time_verified": true,
+        "forced_reauthentication": true,
+        "source_purpose": "sensitive_reauthentication",
+        "pairing_requested": false,
+        "password_verified": false,
+        "totp_verified": false,
+        "recovery_only": false
+      },
+      "cases": [
+        {
+          "name": "verified-current-reauthentication",
+          "mutations": [],
+          "expected_codes": []
+        },
+        {
+          "name": "old-sso-fresh-code",
+          "mutations": [
+            {
+              "path": [
+                "proof",
+                "authenticated_at"
+              ],
+              "value": -200
+            }
+          ],
+          "expected_codes": [
+            "IAM_SENSITIVE_FRESHNESS"
+          ]
+        },
+        {
+          "name": "missing-auth-time",
+          "mutations": [
+            {
+              "path": [
+                "proof",
+                "authenticated_at"
+              ],
+              "value": null
+            }
+          ],
+          "expected_codes": [
+            "IAM_SENSITIVE_FRESHNESS"
+          ]
+        },
+        {
+          "name": "future-auth-time",
+          "mutations": [
+            {
+              "path": [
+                "proof",
+                "authenticated_at"
+              ],
+              "value": 201
+            }
+          ],
+          "expected_codes": [
+            "IAM_SENSITIVE_FRESHNESS"
+          ]
+        },
+        {
+          "name": "expired-proof",
+          "mutations": [
+            {
+              "path": [
+                "now"
+              ],
+              "value": 410
+            }
+          ],
+          "expected_codes": [
+            "IAM_SENSITIVE_FRESHNESS"
+          ]
+        },
+        {
+          "name": "proof-outlives-session",
+          "mutations": [
+            {
+              "path": [
+                "session_expires_at"
+              ],
+              "value": 350
+            }
+          ],
+          "expected_codes": [
+            "IAM_SENSITIVE_FRESHNESS"
+          ]
+        },
+        {
+          "name": "inflated-proof-lifetime",
+          "mutations": [
+            {
+              "path": [
+                "proof",
+                "expires_at"
+              ],
+              "value": 411
+            }
+          ],
+          "expected_codes": [
+            "IAM_SENSITIVE_FRESHNESS"
+          ]
+        },
+        {
+          "name": "unverified-auth-time",
+          "mutations": [
+            {
+              "path": [
+                "signed_auth_time_verified"
+              ],
+              "value": false
+            }
+          ],
+          "expected_codes": [
+            "IAM_SENSITIVE_EVIDENCE"
+          ]
+        },
+        {
+          "name": "silent-code-refresh",
+          "mutations": [
+            {
+              "path": [
+                "forced_reauthentication"
+              ],
+              "value": false
+            }
+          ],
+          "expected_codes": [
+            "IAM_SENSITIVE_EVIDENCE"
+          ]
+        },
+        {
+          "name": "ordinary-login-not-sensitive",
+          "mutations": [
+            {
+              "path": [
+                "source_purpose"
+              ],
+              "value": "login"
+            }
+          ],
+          "expected_codes": [
+            "IAM_SENSITIVE_EVIDENCE"
+          ]
+        },
+        {
+          "name": "candidate-test-not-sensitive",
+          "mutations": [
+            {
+              "path": [
+                "source_purpose"
+              ],
+              "value": "federation_test"
+            }
+          ],
+          "expected_codes": [
+            "IAM_SENSITIVE_EVIDENCE"
+          ]
+        },
+        {
+          "name": "pairing-purpose-mixup",
+          "mutations": [
+            {
+              "path": [
+                "pairing_requested"
+              ],
+              "value": true
+            }
+          ],
+          "expected_codes": [
+            "IAM_SENSITIVE_EVIDENCE"
+          ]
+        },
+        {
+          "name": "changed-principal_id",
+          "mutations": [
+            {
+              "path": [
+                "proof",
+                "principal_id"
+              ],
+              "value": "other"
+            }
+          ],
+          "expected_codes": [
+            "IAM_SENSITIVE_BINDING"
+          ]
+        },
+        {
+          "name": "changed-tenant_id",
+          "mutations": [
+            {
+              "path": [
+                "proof",
+                "tenant_id"
+              ],
+              "value": "other"
+            }
+          ],
+          "expected_codes": [
+            "IAM_SENSITIVE_BINDING"
+          ]
+        },
+        {
+          "name": "changed-session_id",
+          "mutations": [
+            {
+              "path": [
+                "proof",
+                "session_id"
+              ],
+              "value": "other"
+            }
+          ],
+          "expected_codes": [
+            "IAM_SENSITIVE_BINDING"
+          ]
+        },
+        {
+          "name": "changed-provider_id",
+          "mutations": [
+            {
+              "path": [
+                "proof",
+                "provider_id"
+              ],
+              "value": "other"
+            }
+          ],
+          "expected_codes": [
+            "IAM_SENSITIVE_BINDING"
+          ]
+        },
+        {
+          "name": "changed-provider_revision",
+          "mutations": [
+            {
+              "path": [
+                "proof",
+                "provider_revision"
+              ],
+              "value": 99
+            }
+          ],
+          "expected_codes": [
+            "IAM_SENSITIVE_BINDING"
+          ]
+        },
+        {
+          "name": "changed-authorization_revision",
+          "mutations": [
+            {
+              "path": [
+                "proof",
+                "authorization_revision"
+              ],
+              "value": 99
+            }
+          ],
+          "expected_codes": [
+            "IAM_SENSITIVE_BINDING"
+          ]
+        },
+        {
+          "name": "changed-recovery_generation",
+          "mutations": [
+            {
+              "path": [
+                "proof",
+                "recovery_generation"
+              ],
+              "value": "other"
+            }
+          ],
+          "expected_codes": [
+            "IAM_SENSITIVE_BINDING"
+          ]
+        },
+        {
+          "name": "invalid-transaction_bound",
+          "mutations": [
+            {
+              "path": [
+                "transaction_bound"
+              ],
+              "value": false
+            }
+          ],
+          "expected_codes": [
+            "IAM_SENSITIVE_CEREMONY"
+          ]
+        },
+        {
+          "name": "invalid-transaction_consumed_once",
+          "mutations": [
+            {
+              "path": [
+                "transaction_consumed_once"
+              ],
+              "value": false
+            }
+          ],
+          "expected_codes": [
+            "IAM_SENSITIVE_CEREMONY"
+          ]
+        },
+        {
+          "name": "invalid-current_session_valid",
+          "mutations": [
+            {
+              "path": [
+                "current_session_valid"
+              ],
+              "value": false
+            }
+          ],
+          "expected_codes": [
+            "IAM_SENSITIVE_CEREMONY"
+          ]
+        },
+        {
+          "name": "recent-local-password-totp",
+          "mutations": [
+            {
+              "path": [
+                "proof",
+                "evidence_kind"
+              ],
+              "value": "local_password_totp"
+            },
+            {
+              "path": [
+                "password_verified"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "totp_verified"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "proof",
+                "tenant_id"
+              ],
+              "value": null
+            },
+            {
+              "path": [
+                "current",
+                "tenant_id"
+              ],
+              "value": null
+            },
+            {
+              "path": [
+                "proof",
+                "provider_id"
+              ],
+              "value": null
+            },
+            {
+              "path": [
+                "current",
+                "provider_id"
+              ],
+              "value": null
+            },
+            {
+              "path": [
+                "proof",
+                "provider_revision"
+              ],
+              "value": null
+            },
+            {
+              "path": [
+                "current",
+                "provider_revision"
+              ],
+              "value": null
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "local-recovery-only",
+          "mutations": [
+            {
+              "path": [
+                "proof",
+                "evidence_kind"
+              ],
+              "value": "local_password_totp"
+            },
+            {
+              "path": [
+                "password_verified"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "totp_verified"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "proof",
+                "tenant_id"
+              ],
+              "value": null
+            },
+            {
+              "path": [
+                "current",
+                "tenant_id"
+              ],
+              "value": null
+            },
+            {
+              "path": [
+                "proof",
+                "provider_id"
+              ],
+              "value": null
+            },
+            {
+              "path": [
+                "current",
+                "provider_id"
+              ],
+              "value": null
+            },
+            {
+              "path": [
+                "proof",
+                "provider_revision"
+              ],
+              "value": null
+            },
+            {
+              "path": [
+                "current",
+                "provider_revision"
+              ],
+              "value": null
+            },
+            {
+              "path": [
+                "recovery_only"
+              ],
+              "value": true
+            }
+          ],
+          "expected_codes": [
+            "IAM_SENSITIVE_EVIDENCE"
+          ]
+        },
+        {
+          "name": "local-mfa-missing",
+          "mutations": [
+            {
+              "path": [
+                "proof",
+                "evidence_kind"
+              ],
+              "value": "local_password_totp"
+            },
+            {
+              "path": [
+                "password_verified"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "totp_verified"
+              ],
+              "value": false
+            },
+            {
+              "path": [
+                "proof",
+                "tenant_id"
+              ],
+              "value": null
+            },
+            {
+              "path": [
+                "current",
+                "tenant_id"
+              ],
+              "value": null
+            },
+            {
+              "path": [
+                "proof",
+                "provider_id"
+              ],
+              "value": null
+            },
+            {
+              "path": [
+                "current",
+                "provider_id"
+              ],
+              "value": null
+            },
+            {
+              "path": [
+                "proof",
+                "provider_revision"
+              ],
+              "value": null
+            },
+            {
+              "path": [
+                "current",
+                "provider_revision"
+              ],
+              "value": null
+            }
+          ],
+          "expected_codes": [
+            "IAM_SENSITIVE_EVIDENCE"
+          ]
+        },
+        {
+          "name": "provider-revision-zero",
+          "mutations": [
+            {
+              "path": [
+                "proof",
+                "provider_revision"
+              ],
+              "value": 0
+            },
+            {
+              "path": [
+                "current",
+                "provider_revision"
+              ],
+              "value": 0
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "expired-reauthentication-transaction",
+          "mutations": [
+            {
+              "path": [
+                "proof",
+                "transaction_started_at"
+              ],
+              "value": -200
+            }
+          ],
+          "expected_codes": [
+            "IAM_SENSITIVE_FRESHNESS"
+          ]
+        }
+      ]
+    },
+    "federation_setup": {
+      "base": {
+        "action": "reserve",
+        "before": {
+          "client_id": null,
+          "issuer": "https://idp.example.com",
+          "provider_kind": "oidc",
+          "directory_id": null,
+          "profile_id": "approved-oidc",
+          "first_activated_at": null,
+          "active_revision": null,
+          "state": "draft",
+          "test_receipt_id": null
+        },
+        "candidate": {
+          "client_id": null,
+          "issuer": "https://idp.example.com",
+          "provider_kind": "oidc",
+          "directory_id": null,
+          "profile_id": "approved-oidc",
+          "first_activated_at": null,
+          "active_revision": null,
+          "state": "draft",
+          "test_receipt_id": null
+        },
+        "profile_approved": true,
+        "profile_issuer": "https://idp.example.com",
+        "identity_namespace_unchanged": true,
+        "test_invalidated": true,
+        "credential_ready": true,
+        "provider_qualified": true,
+        "provider_contacted": false,
+        "origin": "https://aep.example.com",
+        "connection_id": "sso-example",
+        "callback": "https://aep.example.com/auth/callback/sso-example"
+      },
+      "cases": [
+        {
+          "name": "reserve-callback-before-client",
+          "mutations": [],
+          "expected_codes": []
+        },
+        {
+          "name": "complete-draft",
+          "mutations": [
+            {
+              "path": [
+                "action"
+              ],
+              "value": "revise"
+            },
+            {
+              "path": [
+                "candidate",
+                "client_id"
+              ],
+              "value": "company-client"
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "correct-client-before-activation",
+          "mutations": [
+            {
+              "path": [
+                "action"
+              ],
+              "value": "revise"
+            },
+            {
+              "path": [
+                "before",
+                "client_id"
+              ],
+              "value": "wrong-client"
+            },
+            {
+              "path": [
+                "candidate",
+                "client_id"
+              ],
+              "value": "correct-client"
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "test-complete",
+          "mutations": [
+            {
+              "path": [
+                "action"
+              ],
+              "value": "test"
+            },
+            {
+              "path": [
+                "candidate",
+                "client_id"
+              ],
+              "value": "company-client"
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "incomplete-test",
+          "mutations": [
+            {
+              "path": [
+                "action"
+              ],
+              "value": "test"
+            }
+          ],
+          "expected_codes": [
+            "IAM_INCOMPLETE_CONNECTION"
+          ]
+        },
+        {
+          "name": "incomplete-activation",
+          "mutations": [
+            {
+              "path": [
+                "action"
+              ],
+              "value": "activate"
+            }
+          ],
+          "expected_codes": [
+            "IAM_INCOMPLETE_CONNECTION"
+          ]
+        },
+        {
+          "name": "incomplete-login",
+          "mutations": [
+            {
+              "path": [
+                "action"
+              ],
+              "value": "login"
+            }
+          ],
+          "expected_codes": [
+            "IAM_INCOMPLETE_CONNECTION"
+          ]
+        },
+        {
+          "name": "incomplete-provider-call",
+          "mutations": [
+            {
+              "path": [
+                "provider_contacted"
+              ],
+              "value": true
+            }
+          ],
+          "expected_codes": [
+            "IAM_INCOMPLETE_NETWORK"
+          ]
+        },
+        {
+          "name": "null-client-tested-state",
+          "mutations": [
+            {
+              "path": [
+                "candidate",
+                "state"
+              ],
+              "value": "tested"
+            }
+          ],
+          "expected_codes": [
+            "IAM_INCOMPLETE_STATE"
+          ]
+        },
+        {
+          "name": "null-client-active-head",
+          "mutations": [
+            {
+              "path": [
+                "candidate",
+                "active_revision"
+              ],
+              "value": 1
+            }
+          ],
+          "expected_codes": [
+            "IAM_INCOMPLETE_STATE"
+          ]
+        },
+        {
+          "name": "null-client-receipt",
+          "mutations": [
+            {
+              "path": [
+                "candidate",
+                "test_receipt_id"
+              ],
+              "value": "receipt"
+            }
+          ],
+          "expected_codes": [
+            "IAM_INCOMPLETE_STATE"
+          ]
+        },
+        {
+          "name": "unapproved-profile",
+          "mutations": [
+            {
+              "path": [
+                "profile_approved"
+              ],
+              "value": false
+            }
+          ],
+          "expected_codes": [
+            "IAM_PROVIDER_PROFILE"
+          ]
+        },
+        {
+          "name": "profile-issuer-mismatch",
+          "mutations": [
+            {
+              "path": [
+                "profile_issuer"
+              ],
+              "value": "https://other.example.com"
+            }
+          ],
+          "expected_codes": [
+            "IAM_PROVIDER_PROFILE"
+          ]
+        },
+        {
+          "name": "changed-subject-namespace",
+          "mutations": [
+            {
+              "path": [
+                "identity_namespace_unchanged"
+              ],
+              "value": false
+            }
+          ],
+          "expected_codes": [
+            "IAM_IDENTITY_REPLACEMENT"
+          ]
+        },
+        {
+          "name": "client-edit-must-invalidate",
+          "mutations": [
+            {
+              "path": [
+                "action"
+              ],
+              "value": "revise"
+            },
+            {
+              "path": [
+                "test_invalidated"
+              ],
+              "value": false
+            },
+            {
+              "path": [
+                "candidate",
+                "client_id"
+              ],
+              "value": "client"
+            }
+          ],
+          "expected_codes": [
+            "IAM_DRAFT_TEST_INVALIDATION"
+          ]
+        },
+        {
+          "name": "profile-edit-must-invalidate",
+          "mutations": [
+            {
+              "path": [
+                "action"
+              ],
+              "value": "revise"
+            },
+            {
+              "path": [
+                "test_invalidated"
+              ],
+              "value": false
+            },
+            {
+              "path": [
+                "candidate",
+                "profile_id"
+              ],
+              "value": "updated-profile"
+            }
+          ],
+          "expected_codes": [
+            "IAM_DRAFT_TEST_INVALIDATION"
+          ]
+        },
+        {
+          "name": "profile-edit-with-invalidation",
+          "mutations": [
+            {
+              "path": [
+                "action"
+              ],
+              "value": "revise"
+            },
+            {
+              "path": [
+                "candidate",
+                "profile_id"
+              ],
+              "value": "updated-profile"
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "wrong-callback",
+          "mutations": [
+            {
+              "path": [
+                "callback"
+              ],
+              "value": "https://aep.example.com/auth/callback/foreign"
+            }
+          ],
+          "expected_codes": [
+            "IAM_CALLBACK_RESERVATION"
+          ]
+        },
+        {
+          "name": "credential-not-ready",
+          "mutations": [
+            {
+              "path": [
+                "action"
+              ],
+              "value": "test"
+            },
+            {
+              "path": [
+                "credential_ready"
+              ],
+              "value": false
+            },
+            {
+              "path": [
+                "candidate",
+                "client_id"
+              ],
+              "value": "client"
+            }
+          ],
+          "expected_codes": [
+            "IAM_FEDERATION_NOT_READY"
+          ]
+        },
+        {
+          "name": "provider-not-qualified",
+          "mutations": [
+            {
+              "path": [
+                "action"
+              ],
+              "value": "test"
+            },
+            {
+              "path": [
+                "provider_qualified"
+              ],
+              "value": false
+            },
+            {
+              "path": [
+                "candidate",
+                "client_id"
+              ],
+              "value": "client"
+            }
+          ],
+          "expected_codes": [
+            "IAM_FEDERATION_NOT_READY"
+          ]
+        },
+        {
+          "name": "disabled-identity-still-locked",
+          "mutations": [
+            {
+              "path": [
+                "action"
+              ],
+              "value": "revise"
+            },
+            {
+              "path": [
+                "before",
+                "client_id"
+              ],
+              "value": "client"
+            },
+            {
+              "path": [
+                "candidate",
+                "client_id"
+              ],
+              "value": "client"
+            },
+            {
+              "path": [
+                "before",
+                "first_activated_at"
+              ],
+              "value": 100
+            },
+            {
+              "path": [
+                "candidate",
+                "first_activated_at"
+              ],
+              "value": 100
+            },
+            {
+              "path": [
+                "before",
+                "state"
+              ],
+              "value": "disabled"
+            },
+            {
+              "path": [
+                "candidate",
+                "state"
+              ],
+              "value": "disabled"
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "disabled-client-replacement",
+          "mutations": [
+            {
+              "path": [
+                "action"
+              ],
+              "value": "revise"
+            },
+            {
+              "path": [
+                "before",
+                "client_id"
+              ],
+              "value": "client"
+            },
+            {
+              "path": [
+                "candidate",
+                "client_id"
+              ],
+              "value": "replacement"
+            },
+            {
+              "path": [
+                "before",
+                "first_activated_at"
+              ],
+              "value": 100
+            },
+            {
+              "path": [
+                "candidate",
+                "first_activated_at"
+              ],
+              "value": 100
+            },
+            {
+              "path": [
+                "before",
+                "state"
+              ],
+              "value": "disabled"
+            },
+            {
+              "path": [
+                "candidate",
+                "state"
+              ],
+              "value": "disabled"
+            }
+          ],
+          "expected_codes": [
+            "IAM_IDENTITY_REPLACEMENT"
+          ]
+        },
+        {
+          "name": "activation-history-cannot-reset",
+          "mutations": [
+            {
+              "path": [
+                "action"
+              ],
+              "value": "revise"
+            },
+            {
+              "path": [
+                "before",
+                "client_id"
+              ],
+              "value": "client"
+            },
+            {
+              "path": [
+                "candidate",
+                "client_id"
+              ],
+              "value": "client"
+            },
+            {
+              "path": [
+                "before",
+                "first_activated_at"
+              ],
+              "value": 100
+            },
+            {
+              "path": [
+                "candidate",
+                "first_activated_at"
+              ],
+              "value": null
+            },
+            {
+              "path": [
+                "before",
+                "state"
+              ],
+              "value": "disabled"
+            },
+            {
+              "path": [
+                "candidate",
+                "state"
+              ],
+              "value": "disabled"
+            }
+          ],
+          "expected_codes": [
+            "IAM_IDENTITY_REPLACEMENT"
+          ]
+        },
+        {
+          "name": "issuer-replacement",
+          "mutations": [
+            {
+              "path": [
+                "action"
+              ],
+              "value": "revise"
+            },
+            {
+              "path": [
+                "before",
+                "client_id"
+              ],
+              "value": "client"
+            },
+            {
+              "path": [
+                "candidate",
+                "client_id"
+              ],
+              "value": "client"
+            },
+            {
+              "path": [
+                "before",
+                "first_activated_at"
+              ],
+              "value": 100
+            },
+            {
+              "path": [
+                "candidate",
+                "first_activated_at"
+              ],
+              "value": 100
+            },
+            {
+              "path": [
+                "before",
+                "state"
+              ],
+              "value": "disabled"
+            },
+            {
+              "path": [
+                "candidate",
+                "state"
+              ],
+              "value": "disabled"
+            },
+            {
+              "path": [
+                "candidate",
+                "issuer"
+              ],
+              "value": "https://other.example.com"
+            }
+          ],
+          "expected_codes": [
+            "IAM_IDENTITY_REPLACEMENT",
+            "IAM_PROVIDER_PROFILE"
+          ]
+        }
+      ]
+    },
+    "federation_credential": {
+      "base": {
+        "method": "certificate",
+        "profile_method": "private_key_jwt",
+        "body_bytes": 1024,
+        "certificate_parsed": true,
+        "private_key_parsed": true,
+        "key_matches": true,
+        "assertion_algorithm_allowed": true,
+        "now": 200,
+        "not_before": 100,
+        "not_after": 1000,
+        "expires_at": 1000,
+        "expires_at_source": "certificate",
+        "certificate_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "derived_certificate_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "declared_expires_at": 900,
+        "secret_allowed": false,
+        "protected_custody_only": true,
+        "raw_retry_or_audit": false,
+        "ambiguous_response": false,
+        "blind_resubmission": false
+      },
+      "cases": [
+        {
+          "name": "certificate-valid",
+          "mutations": [],
+          "expected_codes": []
+        },
+        {
+          "name": "body-too-large",
+          "mutations": [
+            {
+              "path": [
+                "body_bytes"
+              ],
+              "value": 65537
+            }
+          ],
+          "expected_codes": [
+            "IAM_CREDENTIAL_SIZE"
+          ]
+        },
+        {
+          "name": "malformed-certificate",
+          "mutations": [
+            {
+              "path": [
+                "certificate_parsed"
+              ],
+              "value": false
+            }
+          ],
+          "expected_codes": [
+            "IAM_CERTIFICATE_INVALID"
+          ]
+        },
+        {
+          "name": "malformed-key",
+          "mutations": [
+            {
+              "path": [
+                "private_key_parsed"
+              ],
+              "value": false
+            }
+          ],
+          "expected_codes": [
+            "IAM_CERTIFICATE_INVALID"
+          ]
+        },
+        {
+          "name": "mismatched-key",
+          "mutations": [
+            {
+              "path": [
+                "key_matches"
+              ],
+              "value": false
+            }
+          ],
+          "expected_codes": [
+            "IAM_CERTIFICATE_INVALID"
+          ]
+        },
+        {
+          "name": "wrong-signing-algorithm",
+          "mutations": [
+            {
+              "path": [
+                "assertion_algorithm_allowed"
+              ],
+              "value": false
+            }
+          ],
+          "expected_codes": [
+            "IAM_CERTIFICATE_INVALID"
+          ]
+        },
+        {
+          "name": "not-yet-valid",
+          "mutations": [
+            {
+              "path": [
+                "now"
+              ],
+              "value": 99
+            }
+          ],
+          "expected_codes": [
+            "IAM_CERTIFICATE_VALIDITY"
+          ]
+        },
+        {
+          "name": "expired-at-boundary",
+          "mutations": [
+            {
+              "path": [
+                "now"
+              ],
+              "value": 1000
+            }
+          ],
+          "expected_codes": [
+            "IAM_CERTIFICATE_VALIDITY"
+          ]
+        },
+        {
+          "name": "fabricated-certificate-expiry",
+          "mutations": [
+            {
+              "path": [
+                "expires_at"
+              ],
+              "value": 2000
+            }
+          ],
+          "expected_codes": [
+            "IAM_CREDENTIAL_PROVENANCE"
+          ]
+        },
+        {
+          "name": "wrong-fingerprint",
+          "mutations": [
+            {
+              "path": [
+                "certificate_sha256"
+              ],
+              "value": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            }
+          ],
+          "expected_codes": [
+            "IAM_CREDENTIAL_PROVENANCE"
+          ]
+        },
+        {
+          "name": "wrong-client-auth-method",
+          "mutations": [
+            {
+              "path": [
+                "profile_method"
+              ],
+              "value": "client_secret_post"
+            }
+          ],
+          "expected_codes": [
+            "IAM_CREDENTIAL_METHOD"
+          ]
+        },
+        {
+          "name": "raw-retry-storage",
+          "mutations": [
+            {
+              "path": [
+                "raw_retry_or_audit"
+              ],
+              "value": true
+            }
+          ],
+          "expected_codes": [
+            "IAM_SECRET_LEAK"
+          ]
+        },
+        {
+          "name": "unprotected-custody",
+          "mutations": [
+            {
+              "path": [
+                "protected_custody_only"
+              ],
+              "value": false
+            }
+          ],
+          "expected_codes": [
+            "IAM_SECRET_LEAK"
+          ]
+        },
+        {
+          "name": "ambiguous-reconcile",
+          "mutations": [
+            {
+              "path": [
+                "ambiguous_response"
+              ],
+              "value": true
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "ambiguous-blind-resubmit",
+          "mutations": [
+            {
+              "path": [
+                "ambiguous_response"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "blind_resubmission"
+              ],
+              "value": true
+            }
+          ],
+          "expected_codes": [
+            "IAM_CREDENTIAL_RECONCILIATION"
+          ]
+        },
+        {
+          "name": "explicit-secret-policy",
+          "mutations": [
+            {
+              "path": [
+                "method"
+              ],
+              "value": "client_secret"
+            },
+            {
+              "path": [
+                "profile_method"
+              ],
+              "value": "client_secret_post"
+            },
+            {
+              "path": [
+                "expires_at"
+              ],
+              "value": 900
+            },
+            {
+              "path": [
+                "expires_at_source"
+              ],
+              "value": "administrator"
+            },
+            {
+              "path": [
+                "certificate_sha256"
+              ],
+              "value": null
+            },
+            {
+              "path": [
+                "secret_allowed"
+              ],
+              "value": true
+            }
+          ],
+          "expected_codes": []
+        },
+        {
+          "name": "secret-denied",
+          "mutations": [
+            {
+              "path": [
+                "method"
+              ],
+              "value": "client_secret"
+            },
+            {
+              "path": [
+                "profile_method"
+              ],
+              "value": "client_secret_post"
+            },
+            {
+              "path": [
+                "expires_at"
+              ],
+              "value": 900
+            },
+            {
+              "path": [
+                "expires_at_source"
+              ],
+              "value": "administrator"
+            },
+            {
+              "path": [
+                "certificate_sha256"
+              ],
+              "value": null
+            },
+            {
+              "path": [
+                "secret_allowed"
+              ],
+              "value": false
+            }
+          ],
+          "expected_codes": [
+            "IAM_CREDENTIAL_POLICY"
+          ]
+        },
+        {
+          "name": "secret-expired",
+          "mutations": [
+            {
+              "path": [
+                "method"
+              ],
+              "value": "client_secret"
+            },
+            {
+              "path": [
+                "profile_method"
+              ],
+              "value": "client_secret_post"
+            },
+            {
+              "path": [
+                "expires_at"
+              ],
+              "value": 900
+            },
+            {
+              "path": [
+                "expires_at_source"
+              ],
+              "value": "administrator"
+            },
+            {
+              "path": [
+                "certificate_sha256"
+              ],
+              "value": null
+            },
+            {
+              "path": [
+                "secret_allowed"
+              ],
+              "value": true
+            },
+            {
+              "path": [
+                "now"
+              ],
+              "value": 900
+            }
+          ],
+          "expected_codes": [
+            "IAM_SECRET_EXPIRY"
+          ]
+        },
+        {
+          "name": "secret-false-provider-proof",
+          "mutations": [
+            {
+              "path": [
+                "method"
+              ],
+              "value": "client_secret"
+            },
+            {
+              "path": [
+                "profile_method"
+              ],
+              "value": "client_secret_post"
+            },
+            {
+              "path": [
+                "expires_at"
+              ],
+              "value": 900
+            },
+            {
+              "path": [
+                "expires_at_source"
+              ],
+              "value": "provider"
+            },
+            {
+              "path": [
+                "certificate_sha256"
+              ],
+              "value": null
+            },
+            {
+              "path": [
+                "secret_allowed"
+              ],
+              "value": true
+            }
+          ],
+          "expected_codes": [
+            "IAM_CREDENTIAL_PROVENANCE"
+          ]
+        },
+        {
+          "name": "secret-wrong-profile",
+          "mutations": [
+            {
+              "path": [
+                "method"
+              ],
+              "value": "client_secret"
+            },
+            {
+              "path": [
+                "profile_method"
+              ],
+              "value": "private_key_jwt"
+            },
+            {
+              "path": [
+                "expires_at"
+              ],
+              "value": 900
+            },
+            {
+              "path": [
+                "expires_at_source"
+              ],
+              "value": "administrator"
+            },
+            {
+              "path": [
+                "certificate_sha256"
+              ],
+              "value": null
+            },
+            {
+              "path": [
+                "secret_allowed"
+              ],
+              "value": true
+            }
+          ],
+          "expected_codes": [
+            "IAM_CREDENTIAL_METHOD"
+          ]
+        }
+      ]
+    }
+  }
+}

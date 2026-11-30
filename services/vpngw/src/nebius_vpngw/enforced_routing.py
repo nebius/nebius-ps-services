@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import ipaddress
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -53,8 +54,14 @@ def compile_policies(cfg: dict[str, Any]) -> tuple[Policy, ...]:
         block = connection.get("enforced_routing")
         if block is None:
             continue
-        if not isinstance(block, dict) or set(block) != {"source_subnets", "destinations"}:
+        if (
+            not isinstance(block, dict)
+            or not {"source_subnets", "destinations"} <= set(block)
+            or set(block) - {"source_subnets", "destinations", "enabled"}
+        ):
             raise ValueError("enforced_routing requires source_subnets and destinations")
+        if not isinstance(block.get("enabled", True), bool):
+            raise ValueError("enforced_routing enabled must be a boolean")
         sources, destinations = prefixes(block["source_subnets"]), prefixes(block["destinations"])
         for source in sources:
             net = ipaddress.IPv4Network(source)
@@ -68,6 +75,10 @@ def compile_policies(cfg: dict[str, Any]) -> tuple[Policy, ...]:
             net = ipaddress.IPv4Network(destination)
             if any(net.subnet_of(p) for p in [*local, *forbidden]):
                 raise ValueError("enforced destinations cannot select local or control networks")
+        if block.get("enabled", True) is False:
+            # A disabled block keeps its structural validation above, compiles
+            # to no enforcement intent, and releases its destination ownership.
+            continue
         mode = connection.get("routing_mode") or cfg.get("defaults", {}).get("routing", {}).get(
             "mode", "bgp"
         )
@@ -95,7 +106,9 @@ def compile_policies(cfg: dict[str, Any]) -> tuple[Policy, ...]:
                 or (connection.get("bgp") or {}).get("remote_prefixes")
                 or []
             )
-            other.update((connection.get("enforced_routing") or {}).get("destinations", []))
+            other_block = connection.get("enforced_routing") or {}
+            if other_block.get("enabled", True):
+                other.update(other_block.get("destinations", []))
             for tunnel in connection.get("tunnels", []):
                 other.update((tunnel.get("static_routes") or {}).get("remote_prefixes", []))
             if any(
@@ -109,7 +122,7 @@ def compile_policies(cfg: dict[str, Any]) -> tuple[Policy, ...]:
 
 
 def route_table(connection: dict, destination: str) -> int:
-    block = connection.get("enforced_routing") or {}
+    block = enforced_block(connection)
     if str(ipaddress.IPv4Network(destination, strict=False)) not in block.get("destinations", []):
         return MAIN_TABLE
     return (
@@ -171,18 +184,22 @@ def ordinary_prefixes(
     return tuple(sorted({str(ipaddress.IPv4Network(p, strict=False)) for p in values}))
 
 
+def enforced_block(connection: Mapping[str, Any]) -> dict:
+    """The connection's enforcement intent; a disabled block is no intent."""
+    block = dict(connection.get("enforced_routing") or {})
+    return block if block.get("enabled", True) else {}
+
+
 def ordinary_shared(connection: dict, mode: str) -> tuple[str, ...]:
     """Preserve only explicitly configured finite ordinary destinations."""
-    enforced = set((connection.get("enforced_routing") or {}).get("destinations", []))
+    enforced = set(enforced_block(connection).get("destinations", []))
     return tuple(sorted(set(ordinary_prefixes(connection, mode)) & enforced - {"0.0.0.0/0"}))
 
 
 def static_destinations(connection: dict, tunnel: dict | None = None) -> list[str]:
     ordinary = ((tunnel or {}).get("static_routes") or {}).get("remote_prefixes")
     ordinary = ordinary or connection.get("remote_prefixes") or []
-    return sorted(
-        set(ordinary) | set((connection.get("enforced_routing") or {}).get("destinations", []))
-    )
+    return sorted(set(ordinary) | set(enforced_block(connection).get("destinations", [])))
 
 
 def resolve_sources(

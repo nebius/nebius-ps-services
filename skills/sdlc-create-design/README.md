@@ -51,6 +51,13 @@ classifier and its normal admission rules.
 
 ## Design Method
 
+The classifier can route a private MD013-only draft correction during a clean
+pending source revision as `revision_draft_repair`. Its exact counted proof
+retains the old candidate and check; write a separate corrected draft with
+unchanged prose and decisions. Complete that child and restore the original SPEC
+dispatch before publication or source sealing. This route grants no semantic
+redesign, helper adoption or source-write authority.
+
 - Understand requirements, priorities, constraints, non-goals, and open
   questions before designing.
 - Inspect the existing system, including README files, architecture docs,

@@ -93,8 +93,11 @@ requires a newly reviewed candidate and token, not a repeated user invocation.
      checkout before staging, committing, fetching, or pushing.
    - If it reports any managed child, integration candidate, nested worker, or
      inconsistent ownership claim, stop and route to the owning local workflow.
-     Publish only from the accumulated source branch. Only a genuinely
-     unmanaged manual worktree may pass as `unmanaged`.
+     Publish only from the accumulated source branch or an authenticated,
+     released automatic delivery checkout after its local run completes. Those
+     released checkouts and genuinely unmanaged manual worktrees may pass as
+     `unmanaged`; pending destinations remain coordinator-owned. Release itself
+     grants no push authority.
 2. Enter the repository root.
    - Use `git rev-parse --show-toplevel`, then run all Git commands from that
      root.

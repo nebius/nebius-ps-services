@@ -1,0 +1,6 @@
+interface:
+  display_name: "Support Gpu Performance Troubleshooting"
+  short_description: "Evidence-led gpu performance troubleshooting"
+  default_prompt: "Use $support-gpu-performance-troubleshooting to investigate the admitted task and report evidence and uncertainty."
+policy:
+  allow_implicit_invocation: true

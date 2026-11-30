@@ -28,8 +28,8 @@ def confirm(
                 f"{indent}{target['name']}: VM {target['compute']}, retained disk {target['disk']}"
             )
     typer.echo(
-        "\nRebuilds: VPNGW, strongSwan, FRR, managed node certificates,\n"
-        "configuration and operational state.\n"
+        "\nUninstalls and reinstalls from scratch: VPNGW, strongSwan, FRR,\n"
+        "managed node certificates, configuration and operational state.\n"
         "Retains: Ubuntu, IP allocations, SSH access and external\n"
         "peer credentials.\n\n"
         "Repair has no overall outage limit. VPN traffic remains\n"

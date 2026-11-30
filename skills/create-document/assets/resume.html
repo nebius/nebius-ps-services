@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Candidate name — Resume</title>
+<style>
+:root { --text:#172b3a; --muted:#465968; --accent:#234f6d; --line:#bcc9d2; }
+* { box-sizing:border-box; }
+body { margin:0; background:#edf1f4; color:var(--text); font:1rem/1.45 system-ui,sans-serif; }
+main { max-width:52rem; margin:auto; padding:clamp(1rem,4vw,3rem); background:#fff; }
+h1 { margin:0 0 .3rem; font-size:2rem; line-height:1.2; }
+h2 { margin:1.3rem 0 .5rem; padding-bottom:.25rem; border-bottom:1px solid var(--line); font-size:1.1rem; }
+h3 { margin:.8rem 0 .2rem; font-size:1rem; }
+p { margin:.35rem 0; }
+ul { margin:.35rem 0; padding-left:1.2rem; }
+li { margin:.2rem 0; }
+a { color:var(--accent); text-underline-offset:.15em; }
+a:focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
+p,li,h1,h2,h3 { overflow-wrap:anywhere; }
+.contact,.dates { color:var(--muted); }
+.skip { position:absolute; top:-10rem; }
+.skip:focus { top:0; background:#fff; padding:.5rem; }
+/* Illustrative seed geometry: replace with the resolved page size/orientation. */
+@page { size:A4 portrait; margin:16mm 18mm; }
+@media print {
+  body,main { background:#fff; font-size:10.5pt; line-height:1.35; }
+  main { max-width:none; padding:0; }
+  h1 { font-size:22pt; }
+  h2 { font-size:12pt; }
+  h3 { font-size:11pt; }
+  h1,h2,h3,.dates { break-after:avoid; }
+  p,li { orphans:2; widows:2; }
+  a { color:inherit; }
+  .skip { display:none; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#resume">Skip to resume</a>
+<main id="resume">
+<header><h1>Candidate name</h1>
+<p class="contact">Supplied contact information · Relevant professional link</p>
+<p>Role-focused summary supported by the supplied experience.</p></header>
+<section aria-labelledby="experience"><h2 id="experience">Experience</h2>
+<h3>Role — Organization</h3><p class="dates">Supplied dates · Location if relevant</p>
+<ul><li>Describe an individual action, its scope and a supported outcome.</li>
+<li>Describe another relevant contribution without inventing metrics.</li></ul></section>
+<section aria-labelledby="projects"><h2 id="projects">Selected Projects</h2>
+<h3>Project name</h3><p>Explain the candidate's role and supported deliverable.</p></section>
+<section aria-labelledby="education"><h2 id="education">Education</h2>
+<p>Supplied qualification — Institution · Supplied dates</p></section>
+<section aria-labelledby="skills"><h2 id="skills">Skills</h2>
+<p>Include only supported skills relevant to the intended role.</p></section>
+</main>
+</body>
+</html>

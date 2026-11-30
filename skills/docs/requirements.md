@@ -574,11 +574,145 @@ policy denials before attempting repair.
   external trust requirement remains explicit; no installed-only repair,
   guard weakening, blanket catalog refresh or unrelated cleanup is implied.
 
+- AC-007: Treat a required workflow gap as a defect only when an existing
+  authorized outcome or invariant requires the missing step. Optional
+  optimization and new capabilities remain proposals. Pause at a safe owned
+  checkpoint, preserve the original acceptance and authority ceiling, and
+  recheck current permissions before installation and replay.
+- AC-008: Bind continuation to the repaired revision and compatible checkpoint.
+  Coordinate affected consumers before in-place shared-runtime updates. Restore
+  only task-owned candidate bytes when unchanged; concurrent drift prevents
+  automatic rollback. Never reset budgets or erase failed evidence.
+- AC-009: Independently qualify Codex and Claude with disposable executable
+  repair trials. Observe initial failure, canonical correction, supported
+  installation, activation and successful original output separately. Keep
+  fixture answers outside the scored agent and preserve inputs and siblings.
+  Static wording and explanatory answers do not prove repair-and-resume.
+
+- AC-010: When accepted user authority already includes necessary workflow
+  support repairs and local commits, the bound automatic-workflow coordinator
+  can seal a reviewed repair in its original source catalog between executions.
+  Bind the accepted authority reference, local installed provenance, exact
+  source branch/head, complete changed-file hashes/modes and validation/review
+  evidence. Reject unrelated/product changes, foreign or fenced ownership,
+  frozen executions and active leases/claims. Recover only the journaled exact
+  clean direct child without advancing product state, resetting budgets,
+  fabricating root-turn receipts or reusing closed grants.
+
+- AC-011: A proven workflow-helper validation defect may resume a stopped,
+  blocked task through an explicit Worktree-owned helper revision. Require
+  current coordinator authority, the counted classifier dispatch, exact old
+  immutable basis/assignment/blocked receipt, independently observed native
+  termination and released runtime/evaluator ownership. This transition does
+  not fabricate steering, reinterpret a design/test defect or renew a budget.
+  The selected task must be the only remaining unadmitted task in its wave.
+  Other members must be finished and ordinarily admitted with exact immutable
+  assignment, result, acceptance and termination evidence. Reject incomplete
+  partitions, ready peers, other active or reserved tasks and uncertain ownership;
+  never retire peers to satisfy this condition. Preserve admitted peer history.
+- AC-012: Bind the reviewed canonical source and installed helper change to the
+  original objective, specifications, locked plan, task definition, acceptance
+  policy and retained candidate. Only the admitted helper closure may change.
+  The selected catalog's existing `sdlc-implement-plan/SKILL.md` may be replaced
+  within that exact review to keep worker recovery instructions consistent.
+  Require valid before/after identities; adding or deleting this instruction,
+  changing other skill instructions outside the existing helper owners, or
+  changing product instructions remains forbidden. Diagnostic observation of
+  this delta does not approve or adopt it.
+  Preserve original assignment and failure bytes; append immutable revision and
+  replacement-assignment evidence with one current owner pointer. A stale
+  writer or partial, foreign, unreviewed or semantic-contract change fails
+  before product effects. Exact crash replay produces no duplicate attempt.
+- AC-013: Resume through the normal fresh-worker recovery owner and rerun all
+  affected acceptance against the repaired helper and exact candidate. Old
+  failure or acceptance evidence cannot certify the new revision. Historical
+  receipts remain attributable to their original assignment and attempt.
+  Already-admitted peers may enter normal integration only through an explicit
+  immutable proof that includes each peer in every helper-only revision between
+  its accepted basis and the current basis, with all non-helper inputs identical.
+  Do not rewrite or replay those peers; normal aggregate validation remains
+  mandatory. An unexplained basis mismatch still fails. No
+  helper revision grants a product commit, integration, publication or broader
+  authority; support-source commits retain their separate existing boundary.
+
+- AC-014: When an admitted helper repair introduces a verified regression before
+  its original oracle can be rerun, the classifier may record an unsuccessful
+  qualification against the same counted issue. Bind the active dispatch,
+  immutable helper review/revision, exact new blocked result, real termination,
+  unchanged candidate and bounded regression evidence. Preserve the unresolved
+  original oracle, every parent repair and invalidation; never claim the same
+  original cause recurred, resume a parent or renew an allowance. A new diagnosis
+  and counted attempt remain required before correcting and qualifying the remedy.
+  Stopped diagnostic intake after a helper update may retain the old selected
+  basis only with exact completed qualification, current stopped proof and
+  unchanged non-helper inputs. Record and recheck observed helper drift without
+  approving it; reviewed helper adoption remains required for worker recovery.
+
+- AC-015: A typed suspended-issue recurrence may obtain current stopped-task
+  diagnostic proof across an exactly reviewed helper-only update. Preserve the
+  selected old assignment and basis, exact blocked receipt, termination, candidate,
+  quiescence and non-helper inputs. Revalidate frozen proof at every admission;
+  it grants no worker, adoption, acceptance or completion authority.
+
+- AC-016: Typed stopped-worker diagnostic intake may admit a distinct validation
+  issue across an exactly reviewed helper update without changing the selected
+  basis, candidate or worker authority. When a missing owner prevents charging
+  the support defect, preserve the old checkpoint and evidence, qualify source
+  and installation, then count the defect through the repaired owner before
+  worker or product effects. Never backdate accounting or claim installation
+  occurred after the charge. Normal reviewed adoption and fresh native recovery
+  remain required; source, installed, preflight and product proofs stay separate.
+
+- AC-017: A counted, proven source-contract gap may revise accepted document
+  inputs through one coordinator-owned prepare/seal transaction. Preserve the
+  original input archive, manifest, objective provenance, textual authority,
+  failed candidates and repair history. Bound exact source scope, canonical pair
+  publication and installed helper closure; journal the Git commit and one
+  input-only objective revision. Revalidate complete source obligations and the
+  preserved program, then require fresh impact, planning and acceptance.
+- AC-018: When an authorized revision supersedes an unfinished assignment, an
+  explicit verification continuation may carry its pending environment repair
+  to an actual replacement. Preserve the original counted dispatch, criteria,
+  failure and parent chain; no old task is declared complete. Require fresh
+  producer-owned acceptance and normal replacement completion before the repair
+  owner accepts a typed replacement-verification proof. Unmapped obligations,
+  original failed outcomes and downstream revalidation remain unresolved. A
+  sealed source continuation preserves the complete invalidation union through
+  every original ancestor and final revalidation; immutable classifications are
+  never rewritten or used to drop newly required design gates.
+
+- AC-019: A private design-draft formatting failure inside an unsealed source
+  revision receives a truthful pending-revision classification and ordinary
+  counted repair. Preserve the original prepare, basis, source files, failed
+  drafts and all suspended obligations. Reviewed helper changes may be adopted
+  only through immutable counted receipts; diagnostic observation grants no
+  adoption or publication authority. Complete the draft-only child and restore
+  the specification repair before ordinary source publication or sealing.
+
+- AC-020: An authored, unsealed source revision may receive one counted,
+  immutable scope amendment for a proven manifest/provenance dependency gap.
+  Preserve the original preparation, semantic publication, failed validation,
+  candidate and all repair obligations. Relocate only the new manifest into its
+  existing extraction namespace; update only bounded declared existing maintained active/canonical digest
+  fields in one admitted zero-identifier informative JSON source, deriving each
+  value from the exact selected contract or canonical pair. Preserve every other metadata value and JSON type; reject
+  source, oracle or policy changes. Reviewed helper adoption grants no product
+  edits; restore the specification repair before authoring and full validation.
+
+- AC-021: A steering-input failure after a sealed source revision and before
+  replacement planning receives a truthful counted diagnostic route. Bind the
+  immutable source seal, objective, pair, program, retained stopped candidates
+  and released resources. Preserve the selected old plan and basis as history.
+  Reviewed helper drift grants neither adoption nor worker authority; ordinary
+  fresh planning owns the later basis. Preserve the original specification
+  repair and all issue counts; do not fabricate a future wave or active worker.
+
 #### Negative Criteria
 
-- NC-001: Repair must not change writers, use shell redirection, edit only an
-  installed hook, disable or unregister the guard, change working directory to
-  escape classification, or mutate the original target before owner repair.
+- NC-001: Repair must not switch writers or directories to evade classification,
+  use shell redirection to bypass controls, edit only an installed hook, disable
+  or unregister the guard, or mutate the original target before owner repair.
+  Fresh worker identity is allowed only through the explicit recovery owner.
 - NC-002: A source repair must not weaken owner-private state protection,
   destructive-action safeguards, workflow-owned controls, or an external
   security policy. Project lifecycle observation remains advisory.
@@ -595,6 +729,9 @@ Test active native policy detection, small-task and non-blocking repair scope,
 scoped installer ownership and idempotency, and read-only and denial boundaries.
 Use disposable end-to-end skill-helper and false-block hook cases that fail
 before source repair and complete the original operation after reviewed install.
+For helper revisions, additionally cover unchanged semantic contracts and candidate,
+immutable history, old/new helper closure, stale writers, partial installation,
+foreign authority, wrong failure/dispatch, crash boundaries and fresh acceptance.
 
 #### Evaluation Method
 
@@ -691,6 +828,22 @@ interrupting safe diagnostic or repair work.
   remains fail-closed and admits only one exact `apply_patch` targeting the
   advertised `current.md` until promotion: update when the file exists or add
   only when it is absent.
+
+- AC-010: A blocked or unresolved handoff states whether execution is running,
+  paused or stopped, the last observed worker state and time, the failed steps,
+  expected versus actual behavior, and the exact safe error or an explicit
+  unavailable/redacted detail. It supplies decision-relevant evidence references,
+  what each proves and leaves unknown, attempts used/allowed from the owning
+  ledger, diagnostic activity separately, and the actual stop reason. Unused
+  attempts are a ceiling, not a requirement to repeat uninformative work.
+- AC-011: Every operator request names who can act, what to inspect or answer,
+  the incident selector/window, safe retrieval steps and an observable result
+  that would change the next decision. Complete available authorized agent work
+  first. If evidence is irretrievable, say so and distinguish a supported next
+  route from a proposed policy change; never offer an unimplemented bypass,
+  ask to paste secrets, imply a passing rerun explains an old failure, or reset
+  the budget. SDLC coordinators use this handoff for incomplete final outcomes
+  while preserving classifier, repair, delivery and authority ownership.
 
 #### Negative Criteria
 
@@ -3742,6 +3895,13 @@ produce safe repeatable scaffolds, and finish a usable Python environment.
 - AC-005: Root integration ownership, selected-profile entrypoints, referenced
   metadata files and generated artifacts are explicit and tested. Runtime
   discovery evidence is separate from source and executable fixture evidence.
+- AC-006: One root Python component may coexist with mutually disjoint nested
+  components. Nested components exclusively own their subtrees and cannot enter
+  the root producer's source, test, helper or generated-output trees. Duplicate
+  and overlapping unit identities fail before writes.
+- AC-007: Python source and wheel distributions contain only the selected
+  package, its build metadata and declared supporting files. Independently
+  installed sibling components retain separate locks and environments.
 
 #### Negative Criteria
 
@@ -3830,7 +3990,16 @@ Users need explicit workflows to consume conversation intent and deliver verifie
 - AC-004: Steering is direct root-user input and uses the same statement-level requirements/design extraction and reconciliation as other prompts. Questions, status and execution-only instructions do not invent specification changes. Maintain Project Specs owns interpretation and paired publication through the registered integration checkout during execution and delivered checkout afterward. Workers report gaps. Execution-only/no-effect objectives do not require unnecessary specs.
 - AC-005: Implement uses one integration worktree per run, fresh task workers and existing Worktree transactions/locks/recovery. Execute committed history, preserve unrelated dirty files and block dependencies on uncommitted content.
 - AC-006: Automatically create one owned outer worktree per objective from a named non-default aggregate branch. Automatic admission may exclude unrelated sibling dirt only with a complete committed-input declaration bound to the exact creation commit. The selected project, canonical specs, effective instructions, relevant shared inputs and write claims must be clean; manual Worktree creation remains wholly clean. Inner execution freezes that outer while ordinary aggregate commits may advance. Validate a candidate against the current aggregate before exact guarded promotion and automatic cleanup. Default or unknown-default starts retain their existing feature delivery route. Reject detached/unborn starts; preserve manually managed outer ownership.
-- AC-007: Use a deterministic ready queue within frozen dependency waves, a configurable worker ceiling (default four) capped by current observed native capacity and independent work. Refill only after termination, validated results and writer quiescence. Keep a full-wave integration barrier and stable task order. Serialize conflicting paths/resources and lease shared live targets exclusively per assignment. Unknown native capacity uses one worker. Both coordinators consume one assignment-derived launch contract and one strict result-ingestion owner across native parallel and sequential dispatch; host adapters own only native launch, monitoring and termination observations. Workers receive fresh assignment-only context.
+- AC-007: Use deterministic ready queues within frozen dependency waves. Implement
+  defaults to four workers; Agentic SDLC uses the run-wide policy in REQ-089.
+  Intersect the ceiling with current native capacity, memory and independent work.
+  Refill only after termination, validated results and writer quiescence. Preserve
+  each slice's full-wave barrier and stable task order. Serialize conflicting
+  paths/resources and lease shared live targets per assignment. Unknown native
+  capacity permits at most one worker. Both coordinators consume canonical launch
+  and result owners; adapters only launch, monitor and observe native termination.
+  Workers receive fresh assignment-only context.
+
 - AC-008: Preserve worker identity/ancestry/paths/evidence, combined validation/alignment, SDLC phase responsibilities, remediation budgets, promotion and cleanup, remote authorization and read-only post-promotion docs assessment.
 - AC-009: Rename the entire verifier to `$implement-test`, preserving no flags, `--create`, `--create --keep`, `--destroy` and private root `<agent-home>/implement-test`. Preserve supported SDLC verifier modes and canonical nested fixtures. Reject obsolete flat fixtures without conversion; retain application/database migration checks.
 - AC-010: Live trials invoke public workflow intake. Preserve owner-executed test receipts/counters, source/deployment identity and headless Playwright evidence. Separate deterministic, installed, native and application results; absent proof remains NOT_RUN/PARTIAL and harness intervention cannot certify PASS. After fresh SDLC intake, the bound coordinator initializes first phase state and its checkpoint before phase observation or routing; accepted registration alone is not initialized phase state. Existing or partial history is reconciled without resetting counters or evidence. Intake helpers, hooks and verifiers do not perform this coordinator transition. Use the private coordinator initialization owner to validate the selected native binding and active ownership under the project lock. Preserve known hook audit telemetry without treating it as phase completion; unknown history or later work requires reconciliation. Interrupted initial publication preserves immutable snapshots and never resets progressed state.
@@ -3846,9 +4015,15 @@ Users need explicit workflows to consume conversation intent and deliver verifie
 - AC-016: TDD and final seals use one owner-defined Git whitespace message contract for creation, interrupted recovery and historical observation. Preserve full bodies, indentation, Unicode and comment lines independently of configured commit cleanup. Hooks remain enabled; a substantive message rewrite blocks seal publication while retaining the commit and exact journal intent. Recovery requires matching intent, direct parent, clean scope and the same commit; never amend, reset, create duplicate seals or rewrite historical evidence automatically.
 
 - AC-017: Independent native sessions may run sibling projects concurrently in one repository and selected native home. Stable identity uses common repository identity plus relative project scope. Equal, ancestor and descendant scopes conflict; shared writes require explicit claims. One outstanding objective owns each project. Continue resolves the original project after generated checkout removal.
-- AC-018: Shared admission defaults to four admitted objectives, four active task workers and sixteen worker worktrees. Retained resources count while waiting; whole-wave barriers and fair completed-wave rotation remain. Additional objectives wait without checkout allocation. Unknown capacity and host-memory rules remain enforced.
-- AC-019: Automatic ownership progresses through active, aggregation-ready and released. Persist exact delivery receipts before removal, recover interrupted operations idempotently and preserve failed validation. Corrective execution uses a fresh immutable revision, never a reopened seal or reacquired released lease. Bound automatic candidate rebuilds to two after the initial candidate.
-- AC-020: Serialize aggregate mutations and publication through shared admission, including clean push. Dirty/switched source waits; renamed/deleted/rewritten source blocks. Preserve branch ancestry while dependents exist. Automatic local work grants no new remote authority and needs no daemon or manual Worktree invocation.
+- AC-018: Shared admission defaults to four admitted objectives. Worker and
+  worktree claims use each run's explicit policy and observed shared native and
+  physical capacity, without a hidden fixed-four worker ceiling. Retained and
+  uncertain resources count; reserve complete waves and preserve fair admission.
+  Additional objectives wait without checkout allocation. Unknown capacity and
+  host-memory rules remain enforced.
+
+- AC-019: Automatic ownership progresses through active, aggregation-ready and released. Persist exact delivery receipts before removal, recover interrupted operations idempotently and preserve failed validation. Corrective execution uses a fresh immutable revision, never a reopened seal or reacquired released lease. Record factual source-drift rebuilds and revalidate every changed candidate; reconciliation has no independent retry ceiling and must not erase acceptance failures or repair budgets.
+- AC-020: Serialize aggregate mutations and publication through shared admission, including clean push. Without an admitted delivery-target handoff, dirty/switched source waits and renamed/deleted/rewritten source blocks. Preserve branch ancestry while dependents exist. Automatic local work grants no new remote authority and needs no daemon or manual Worktree invocation.
 - AC-021: Provide one offline portable HTML presentation explaining two-project ownership, waves, integration, recovery, cleanup and publication. Provide separate-session project-a/project-b README examples using only public workflow commands.
 - AC-022: Both live verifiers prove shared-repository, shared-native-home concurrency through public intake and objective-scoped receipts. Preserve application acceptance, native observations, failed trials and exact cleanup. Run Implement create and cleanup before SDLC live create and cleanup; distinguish source, installation, native and live proof.
 
@@ -3856,7 +4031,7 @@ Users need explicit workflows to consume conversation intent and deliver verifie
   retained work, blocker and exact owning continue command. Distinguish pending
   promotion, proven promotion with finalization pending and unresolved recovery.
   Successful complete delivery omits continuation guidance. Status is read-only;
-  final original-checkout cleanliness and candidate validation remain mandatory.
+  the selected delivery checkout must be clean and candidate validation remains mandatory; an admitted isolated delivery target preserves the human checkout.
 - AC-019: Archive input declarations immutably and bind each execution to its
   exact digest. Refresh queued admission only before allocation; later dependency
   changes use plan/basis revision without invalidating prior evidence. Recheck
@@ -3864,6 +4039,34 @@ Users need explicit workflows to consume conversation intent and deliver verifie
 - AC-020: Document the original/outer/integration/task hierarchy, concise role
   comparison, committed-snapshot execution, scoped startup and clean-source final
   delivery, with an offline accessible flowchart and continuation examples.
+
+- AC-021: For explicitly user-authorized long-running SDLC work, renew the
+  coordinator through a fresh native session at complete clean checkpoints
+  between executions. Preserve the same accepted run, source, objective,
+  authority ceiling, outer lease, evidence and all budgets. Release the old
+  coordinator before one native launch, bind the observed distinct successor,
+  revalidate frozen facts before its explicit continuation, and deny stale or
+  unbound owners. Ambiguous launch does not authorize another spawn. Retain and
+  recover interrupted immutable handoff publication. Pause, cancellation,
+  active writers, runtime leases, repairs and human gates remain binding.
+  Compaction, resume and history-copying forks do not count as fresh sessions;
+  report deterministic, installed and native proof separately. Hooks never
+  launch coordinators and context renewal does not promise service availability.
+
+- AC-023: A root-authorized automatic delivery-target handoff separates immutable
+  creation provenance from final destination. Record the fresh-default policy
+  without changing tasks, plans, budgets, accepted objectives or product lanes.
+  At final aggregation resolve and fetch the remote symbolic default, create a
+  fresh owned delivery branch and checkout, and merge the complete outer history
+  through the existing integration owner. Preserve the human checkout, index,
+  local branches and uncommitted files even if its old branch was merged or deleted.
+- AC-024: Bind destination identity, default revision, exact child, merge and tree
+  to aggregate validation, reviews, promotion and recovery. Reject stale or forged
+  proof and foreign resource collisions; preserve conflicts and failed evidence.
+  Rebuilds retain existing limits. Release the verified delivery checkout for
+  separately authorized ordinary publication only after outer cleanup. Ordinary
+  commits and PRs still reuse the selected branch and stage repository-wide;
+  handoff grants no push, PR or merge authority. Manual Worktree semantics remain.
 
 #### Negative Criteria
 
@@ -4320,7 +4523,10 @@ Workflow users need complete document-package intake and phased delivery for saf
 
 #### Acceptance Criteria
 
-- AC-001: Inventory portable normative sources with relative paths, content digests, authority and stable source IDs. Reject missing references, duplicate IDs, unresolved conflicts and source drift before dispatch. Preserve accepted architecture and original IDs while mapping all obligations to canonical requirements/features; do not flatten source catalogs into bounded prompt lists.
+- AC-001: Inventory portable normative sources with relative paths, content digests, authority and stable source IDs. Reject missing references, duplicate IDs within their declared scope, unresolved conflicts and source drift before dispatch. Preserve accepted architecture and original IDs while mapping all obligations to canonical requirements/features; do not flatten source catalogs into bounded prompt lists.
+  Preserve named object definitions, mixed identifier fields and integer case IDs
+  through complete declared collections; distinguish definitions from references.
+  Reject empty selections, missing row IDs and duplicate JSON members.
 - AC-002: Represent phase/package dependencies and exit criteria separately from private delivery slices and task plans. Track scoped checks, full acceptance and release gates independently; partial slices cannot certify whole features or phases.
 - AC-003: Use one semantic spec publisher. Publish concise canonical specs and referenced portable contract assets; workers report gaps. Keep private paths, secrets, raw prompts and runtime state out of reusable artifacts.
 - AC-004: Identify authoritative supplied phases before decomposition. Preserve
@@ -4378,11 +4584,30 @@ Workflow users need bounded scalable execution across ready features for safe, r
 #### Acceptance Criteria
 
 - AC-001: Validate dependency graphs iteratively for more than 2000 tasks independent of input ordering. Use indexed dependency lookups and dependency-scoped incoming evidence rather than all historical task output.
-- AC-002: Keep one root coordinator, one active delivery candidate, configurable active-worker and wave limits, and a run-wide physical-worker-worktree budget. Integrate, validate and clean bounded batches before allocating successors. Each batch shares its frozen base; dependent batches start from the validated preceding integration tip.
+- AC-002: Keep one native run coordinator and one aggregate integration writer.
+  Agentic SDLC may execute independent slice candidates concurrently under REQ-089;
+  Implement retains its single delivery candidate. Bound run-wide workers, queued
+  waves and physical worktrees. Each slice retains serial dependency waves and
+  validates its bounded batches before allocating dependent successors.
+
 - AC-003: Admit tasks across ready features only within open phase/package barriers and frozen slice membership. Serialize shared files/contracts/runtime resources. Preserve quiescence, fences, deterministic integration, checkpoint recovery, repair budgets and explicit continuation.
-- AC-004: Preserve the original selected branch; after verified merge allocate the next slice from the current default. Partial slice completion does not satisfy the full feature. Unsupported old execution state remains preserved without automatic conversion.
-- AC-005: Freeze worker ceiling W (default 4), wave task limit B (default 2W), and physical worker-worktree budget P (default 2B) before planning. Refresh host/session-bound native capacity at launch/refill without rewriting frozen wave membership. Unknown native capacity limits concurrency to one; known zero admits none. CPU count is not native-agent capacity.
-- AC-006: Reserve the complete next wave before allocation and count current, retained, interrupted and uncertain resources across all executions. Preserve evidence at exhaustion; reconcile through existing owners without forced cleanup. Keep one active integration writer and explicitly resolve retained integration resources. Apply the shared host-memory policy independently.
+- AC-004: Preserve the original selected branch. Agentic SDLC allocates eligible
+  slices from a validated aggregate snapshot and releases true dependencies only
+  after aggregate admission. Implement retains its existing next-feature route.
+  Partial slices never satisfy a full feature. Preserve old execution state;
+  only an explicit guarded future-work upgrade may change policy or scheduling.
+
+- AC-005: Freeze worker ceiling W, wave limit B (default 2W) and physical worker
+  worktree budget P (default 2B) before planning. W defaults to four for Implement
+  and eight for Agentic SDLC. Native observations constrain launch/refill without
+  rewriting frozen wave membership. Unknown native capacity permits at most one
+  worker; known zero admits none. CPU count is not native-agent capacity.
+
+- AC-006: Reserve each complete next wave before allocation. Count current,
+  retained, interrupted and uncertain resources across all executions. Preserve
+  evidence at exhaustion and use existing owners for reconciliation. Concurrent
+  slice candidates have distinct ownership; aggregate promotion has one writer.
+  Apply native capacity, run policy and host-memory admission independently.
 
 #### Negative Criteria
 
@@ -4593,6 +4818,14 @@ Workflow users need a proven mechanical artifact failure before execution prepar
 - AC-005: A proven or high-confidence validation diagnosis can return to the same supported validation owner after a failed counted repair. Require structured causal evidence, a bounded repair target, affected files and the original regression check; preserve the first attempt and all counters.
 - AC-006: Use one canonical diagnosis-v3 contract across the classifier, diagnostic handoff, corrective planning, Stop guard and verifier. Reject older active or referenced diagnosis records before dispatch or completion writes, without conversion; preserve historical reports.
 
+- AC-007: A counted unprepared preparation validation repair may retain the
+  full downstream invalidation union of its direct, successful unprepared
+  plan correction. Admit only the exact localized phase-artifact parent and
+  plan-v-next child through immutable interruption and completion lineage.
+  Preserve descendant helper repairs, all counts and original failed trials.
+  This continuation carries obligations only; each repair still needs its own
+  actual verification, and it grants no worker, plan or execution authority.
+
 #### Negative Criteria
 
 - NC-001: No fabricated plan, integration checkout, basis or worker; no bypass of validation, design admission or canonical publication.
@@ -4695,6 +4928,45 @@ Workflow users need a new independent or recurring failure to retain earlier rep
 - AC-005: The final allowed dispatch may complete its required revalidation. Another dispatch or an over-limit counter remains blocked; no ceiling is raised or reset.
 
 - AC-006: Environment failures preserve their exact phase identity while invalidation records use the existing canonical gate surface. Unsupported phases remain blocked without an executable recovery mode; earlier immutable obligations survive that block and later classification.
+
+- AC-007: After completed promotion and cleanup, every required repair gate
+  uses the same strictly verified promoted commit. Preserve the full inherited
+  gate order, immutable history, current fingerprints and fresh gate-specific
+  evidence. Active execution keeps its existing integration target. Missing or
+  changed promotion, incomplete cleanup and stale evidence remain denied; do
+  not recreate a retired checkout or reuse earlier successful gate receipts.
+
+- AC-008: After a successful repair and before the first revalidation gate,
+  admit existing frozen remaining tasks through a classifier-owned prerequisite
+  continuation when they must establish the final integration commit. Bind the
+  complete task closure, dependencies, claims, predecessor admissions, locked
+  plan and sidecars, current settled basis and epoch, repair authority and initial
+  integration HEAD. Preserve the untouched cursor, all required gates, histories
+  and lifetime budgets. An admission is neither repair dispatch nor gate credit.
+- AC-009: One canonical continuation predicate constrains phase routing, Stop,
+  dispatch observation, allocation, arming and first claim. Require fresh steering
+  after admission and immutable assignment permits. Retain ordinary native,
+  resource, conflict, acceptance, integration and full-wave checks. Stale or
+  partial bindings and unrelated tasks fail closed; a new failure invalidates
+  further admissions without preventing normal result intake or safe teardown.
+- AC-010: Complete prerequisite work only from ordinary admitted task results,
+  native termination, integration, combined validation, completed waves and
+  quiescence. Then replay every original gate against the stable final HEAD.
+  Reject gate recording, sealing and promotion while the continuation is active;
+  exact crash replay cannot duplicate work, grant gate credit or reactivate an
+  invalidated receipt under a later repair.
+
+- AC-011: A proven allocation prohibition for an exact same-run running wave
+  whose allocation completed without workers must not block an independent
+  eligible wave. Authenticate its locked plan, task definitions, current base,
+  complete physical reservation and classifier prohibition under project-before-
+  capacity locking. Require no worker, assignment, attempt, runtime lease,
+  launch, recovery, partial allocation, worker checkout, Git registration or
+  branch ref. Preserve the physical charge, reservation receipt, original queue
+  position and all history. Missing, stale, corrupt, partial or unsupported proof
+  grants no exclusion; active work and other-run waiters retain existing fairness.
+  Exclusion changes only worker fairness, never allocation authority, physical
+  release, wave completion, deferral, acceptance or repair budgets.
 
 #### Negative Criteria
 
@@ -5024,7 +5296,7 @@ model evaluations and real remote publication separate from local fixture eviden
 <!-- /REQUIREMENT: REQ-069 -->
 
 <!-- REQUIREMENT: REQ-070 status=active priority=P1 type=feature -->
-### REQ-070: Preserve host memory headroom during agent work
+### REQ-070: Preserve host CPU and memory headroom during agent work
 
 #### User Story
 
@@ -5054,6 +5326,15 @@ headroom without interfering with unrelated applications.
   instructions with changed-file backups and preserves unrelated settings,
   hooks, roles, integrations and existing instruction text. An aligned repeat
   makes no writes or new backups.
+
+- AC-006: Global-context-management owns CPU measurement, admission policy and
+  resource-monitoring guidance alongside memory. New heavy admission requires a
+  fresh physical-host observation and one-minute runnable load below 80 percent
+  of logical CPU count. Unknown, stale, invalid or overridden CPU measurements
+  deny new heavy launches. Reobserve after bounded pressure waits; let healthy
+  existing work finish. Workflow owners consume these shared checks alongside
+  their task, native-slot and frozen memory limits without duplicating CPU policy.
+  The sampled 20 percent load margin is not guaranteed idle CPU or reserved cores.
 
 #### Negative Criteria
 
@@ -5314,13 +5595,33 @@ verified baselines and independently inspected evidence.
   retaining partial and terminal evidence. Unsupported retry/distributed modes
   block; no suite-count, exit-only or receipt-validity claim attests execution.
 
+- AC-014: Explicit harness codex or claude enables declared source scenarios only.
+  Run real agent CLIs, skills and managed hook fixtures inside disposable containers;
+  models remain external. Profiles alone never opt into inference.
+- AC-015: Accept exact model, API base URL, token environment-variable name,
+  authentication mode, optional context capacity and required per-request output
+  ceiling. Require protocol-compatible endpoints; no translation or model fallback.
+- AC-016: Isolate upstream credentials in a fixed-upstream streaming relay with
+  model/route admission, persistent request/byte budgets and bounded deadlines.
+  Never expose host homes, credentials or engine sockets to agent containers.
+- AC-017: Freeze scenario inputs, writable boundaries, native permissions, assertion
+  IDs and independent verifier before execution. Verify post-state after quiescence
+  in a separate networkless container; agent-authored verdicts cannot establish pass.
+- AC-018: Preserve neutral v2 receipts and bind native configuration into execution
+  identity. Distinguish connectivity, skill/hook behavior, incomplete coverage and
+  independent verification. Static planning/listing never reads credential values;
+  preflight may run bounded compatibility probes but not declared scenarios.
+
 #### Negative Criteria
 
-- NC-001: No provider/product dependency, universal runner, production mutation,
+- NC-001: No provider lock-in, universal product runner, production mutation,
   automatic host-runtime installation, cloud provisioning or publication.
 - NC-002: Container results certify only named observed assertions and suites,
   never VM boot, target kernel/hardware equivalence, production connectivity or
   release approval. No blanket privileged runtime or package-manager override.
+
+- NC-003: No model serving, weight downloads, GPU inference, bundled protocol
+  translation, automatic permission widening or agent-generated acceptance oracle.
 
 #### Validation Method
 
@@ -5419,6 +5720,12 @@ reusable preparation and optional integrated UAT under the REQ-081 policy.
 - AC-007: Extend deterministic and native SDLC verification for early acceptance,
   deferred resolution, cache reuse, isolation, final UAT and exact-owned cleanup.
 
+- AC-008: Read complete immutable source through bounded batched Git object
+  requests rather than one subprocess per file. Preserve exact object identity,
+  size, bytes, path and mode checks, private-index isolation, timeout and child
+  cleanup. Reject truncated, reordered or extra protocol output. Measure the
+  complete snapshot and acceptance path separately from check execution.
+
 #### Negative Criteria
 
 - NC-001: No single shared mutable runtime across all tasks, cloud provisioning,
@@ -5443,16 +5750,18 @@ Playwright journeys, persistence, aggregate acceptance and verified cleanup.
 <!-- /REQUIREMENT: REQ-076 -->
 
 <!-- REQUIREMENT: REQ-077 status=active priority=P0 type=feature -->
-### REQ-077: Repair classified test fixtures after TDD sealing
+### REQ-077: Repair classified baseline defects after TDD sealing
 
 #### User Story
 
 Coordinators need to correct proven test fixture defects found by active workers
 without rewriting immutable assignments or losing failed trials and TDD evidence.
+Mechanical Python formatting defects in the admitted baseline need the same
+preservation guarantees without broadening a worker claim or changing taxonomy.
 
 #### Acceptance Criteria
 
-- AC-001: Admit active unmerged-wave repair only through a current counted
+- AC-001: Admit test repair in an active unmerged wave through a current counted
   localized TEST_DEFECT dispatch bound to objective, specs, plan, basis and HEAD.
 - AC-002: Require exact native writer termination, quiescent validation and
   released leases; retain failed work, assignments, results and original TDD.
@@ -5463,9 +5772,94 @@ without rewriting immutable assignments or losing failed trials and TDD evidence
 - AC-005: Append corrective tasks in a new plan and basis while preserving started
   definitions; rerun invalidated gates. Test repair alone cannot prove acceptance.
 - AC-006: Release exact stopped worker slots after reconciliation. Before a fresh
-  wave, archive sealed-revision candidates with recoverable Git and file evidence,
-  verify the archive and exact ownership, retire their checkouts, then release
-  physical capacity. Preserve failed evidence and reject drift or unsafe replay.
+  wave, archive safe bounded sealed-revision candidates with recoverable Git and
+  file evidence, verify exact ownership, retire their checkouts, then release
+  physical capacity. For otherwise safe candidates whose content is sensitive
+  or exceeds archive bounds, publish a protected in-place retention disposition
+  bound to exact identity, termination and bounded streaming fingerprints. Keep
+  all bytes, refs, indexes and physical capacity until a separately verified
+  successor under AC-016 completes; reject drift or unsafe replay. The original
+  in-place receipt alone never permits copying, removal or capacity release.
+- AC-007: Publish current retained diagnostics at the integrated checkpoint before
+  environment recovery and sealing. Allow replacement promotion and subsequent
+  independent execution with verified protected diagnostics when capacity permits.
+  Report retained cleanup and resource exhaustion truthfully; never infer absence,
+  completion or release, including from a falsely empty inventory.
+- AC-008: Classify failures between waves from an actual quiescent historical
+  prefix and planned unallocated next wave, bound to current basis, HEAD and plan.
+  Count VALIDATION_DEFECT through the existing validation route; preserve per-issue
+  allowance, previous dispatches and pending repair obligations.
+- AC-009: Preserve exact termination proof admitted by a sealed revision across
+  coordinator renewal. Validate complete assignment/writer membership and unchanged
+  native observation/reconciliation evidence. Historical replay never admits a
+  fresh observation or restores the predecessor's mutation authority.
+
+- AC-010: Admit Python formatter-only baseline corrections through exact counted
+  VALIDATION_DEFECT authority for files outside every allocated active-wave
+  assignment's exact or prefix write claims. Freeze tracked paths, modes, baseline
+  hashes, formatter identity/version/configuration and independently reviewed output.
+  Require unchanged AST, comments, pragma associations and accepted criteria;
+  exclude canonical specs, instructions and frozen independent harnesses.
+- AC-011: A reviewed helper-only closure for mechanical validation revision may
+  be admitted from one exclusive terminated blocked assignment without launching
+  another worker.
+  Bind its old basis, actual blocked receipt and unchanged candidate. Preserve
+  original basis/assignment identities; require that exact helper closure through
+  sealing and publish a fresh basis only through ordinary corrective replanning.
+
+- AC-012: Count a proven replacement-plan criterion-identity or resource-review
+  refusal after a sealed test, design or validation revision and before a new
+  wave is admitted. Typed intake binds the actual failed operation, immutable
+  rejected plan and complete referenced evidence, current basis/HEAD and stopped
+  retained writers. Reproduce only its canonical pure validator; never execute
+  retained caller code. Keep missing-intake repair separate from the plan defect.
+  Preserve the pending revision repair and all budgets. Reviewed helper drift
+  grants diagnostic intake only; normal replanning alone selects a fresh basis
+  and new tasks.
+
+- AC-013: A test-only revision without helper adoption may coexist with peer
+  work only when current frozen claims, registered checkout and branch identities,
+  authority, evaluator ownership and runtime bindings prove isolation. Apply the
+  same proof through preparation, authoring, sealing and replay; shared or
+  ambiguous effects retain global quiescence. A partially reconciled target
+  retains its claims until exact owner-produced retirement completes.
+- AC-014: Test revision may adopt a reviewed helper closure from a mixed wave
+  only after every affected global allocation is independently proven stopped.
+  Bind blocked candidates to current result and termination proofs; bind admitted
+  siblings to verified result, acceptance, admission and exact candidate commit.
+  Freeze the complete proof and reject changed peers, active leases, missing
+  membership, unstarted reservations or uncertain liveness. Exact partial replay
+  may finish only the owner-produced retirement. Preserve history and budgets;
+  helper adoption grants no fresh task, acceptance carry or completed repair.
+
+- AC-015: A TEST preparation may prospectively preserve an ordinarily admitted,
+  unintegrated peer's committed regular-file delta for a fresh task. The first
+  version accepts only original wave assignments without prior preservation,
+  diagnosis or regression-oracle bindings; authenticate typed selection before
+  rejecting unsupported variants. Bind full immutable original owner proof and
+  self-contained commit/tree/changed-blob evidence before supersession. Preserve
+  every task field except fresh identity/position and explicit producer mapping,
+  use fresh criterion IDs and retain exact executable checks. Require ordinary
+  clean start, synchronous journaled materialization with unchanged HEAD/index,
+  fresh acceptance and all subsequent gates. Interrupted prestart recovery needs
+  exact native termination, fenced restoration of only proven writes and ordinary
+  pristine requeue; preserve claims, spent identities, history and budgets.
+- AC-016: The retirement owner may replace an eligible sensitive-content in-place
+  disposition with an immutable, separately qualified successor in a designated
+  same-run owner-private recovery store. Exclude active/current candidates,
+  integrations and current-contract history. Preserve the original receipt,
+  complete working contents including ignored files, modes, empty directories,
+  link text, raw index and staged/resolve-undo/cache-tree object closure, and
+  complete HEAD history. Bound streaming, storage and verification; reject unsafe
+  ownership, drift or unsupported contents without removal. Prove recovery independently of the
+  original checkout and Git database before exact removal and again afterward;
+  release capacity only after verified absence and owner reconciliation. Journal
+  explicit attempt identities and exact activity-lock ownership before effects.
+  Preserve partial attempts, resume intact publication cuts by independent
+  rederivation, and fail closed on corruption or unknown writer ownership.
+  Read-only observation never publishes or repairs evidence. Sensitive contents
+  remain protected, never ordinary diagnostics or public output. The successor
+  grants no donor/import or acceptance authority and changes no repair budget.
 
 #### Negative Criteria
 
@@ -5614,11 +6008,12 @@ weakening independent acceptance or serial wave barriers.
 - AC-006: Reject negative, boolean and fractional diagnostic time values. Persist
   observation identity, charged time and exhaustion outcome atomically; replay
   never charges twice and overlapping helper time is charged as a union.
-- AC-007: Preserve four active workers, eight wave tasks and sixteen retained
-  worker worktrees by default, further constrained by capacity and memory. Refill
-  independent slots promptly; preserve claims, dependencies, leases and barriers.
-  Record bounded phase timing and idle reasons; require completed duration and
-  observed worker overlap before claiming performance improvement.
+- AC-007: Preserve owner-specific worker, wave and retained-worktree defaults:
+  Implement uses 4/8/16, while Agentic SDLC uses REQ-089's run-wide policy. Refill
+  independent slots promptly within observed capacity and memory. Preserve claims,
+  dependencies, leases and barriers. Record bounded phase timing and idle reasons;
+  require completed duration and observed overlap before claiming speedup.
+
 - AC-008: After all waves finish, the execution owner may checkpoint a reviewed
   nonmaterial canonical pair before fresh validation. Bind publication, objective,
   basis, exact bytes and Git parent/tree; reject unrelated dirt and active writers.
@@ -5839,7 +6234,7 @@ supported functionality, flexibility, safety, recovery and truthful evidence.
   lock release and external validation. Hook logging may reuse the observation
   that produced its decision; it grants no new authority.
 - AC-004: Readiness enumerates without following links, bounds traversal before
-  materialization to 4096 entries and accepts at most 256 distinct input files.
+  materialization to 4096 entries and accepts at most 4096 distinct input files.
   Directories do not consume the file allowance; overflow never truncates evidence.
 - AC-005: Initial blocked-worker failure capture uses complete owner-observed
   fingerprints and the exact canonical result, commit and lifecycle identities.
@@ -6152,6 +6547,520 @@ Separate deterministic checks, installed parity and native extraction/research
 observations; keep unobserved behavior unverified.
 
 <!-- /REQUIREMENT: REQ-087 -->
+
+<!-- REQUIREMENT: REQ-088 status=active priority=P0 type=feature -->
+### REQ-088: Continue independent SDLC work with bounded issue repair
+
+#### User Story
+
+As an operator, I need long SDLC runs to repair and review feature-local failures
+without requiring mid-run design decisions, while retaining truthful completion.
+
+#### Acceptance Criteria
+
+- AC-001: One shared SDLC and troubleshooting continuation policy owns stop disposition and permits
+  ten repair attempts per distinct causal issue within a feature. Independent
+  issues do not share a feature-wide dispatch ceiling. Counts survive sessions,
+  repeated events, issue recurrence and end-of-run review without resetting.
+- AC-002: A changed issue identity requires causal-independence evidence; changed
+  phase, commit, wording or session alone cannot create another allowance.
+  Slice executions retain their exact affected feature mappings in reports.
+- AC-003: Routine diagnosis, internal design review and new evidence gathering
+  continue automatically. Localized/design and phase counters cannot impose a
+  conflicting smaller repair ceiling. Standalone troubleshooting defaults to the
+  same ten-per-issue rule; nested diagnosis consumes no second repair allowance. Safety, authority, user cancellation,
+  uncertain effects, ownership and physical-resource limits remain enforced.
+- AC-004: Exhausted or decision-dependent feature work enters an owner-private
+  unresolved-features JSON registry and Markdown report with failure identity,
+  evidence, attempts, scope, retained candidate and next review action. Deferral
+  requires proven writer/runtime quiescence and isolation of unfinished code.
+- AC-005: Continue deterministic dependency-ready independent slices; keep true
+  dependency and phase-exit barriers. Deferred work is never a passing delivery.
+  After eligible implementation drains, review unresolved records and retain
+  concrete reimplementation actions without silently replenishing attempts.
+- AC-006: No unresolved required item may pass final completion or aggregate
+  promotion. Report an incomplete outcome when only unresolved work remains.
+  Durable queue facts survive context renewal and interrupted operations.
+- AC-007: Explicit owner adoption of current policy preserves old repair counts,
+  receipts, immutable history, failed evidence and checkpoints. Support the
+  prepared, unsealed, no-worker TDD lifecycle without fabricated worker state.
+
+- AC-008: A proven recurrence of a suspended issue may enter as a fresh child
+  repair under its verified ancestor's canonical identity and lifetime allowance.
+  Preserve the actual newly observed operation, all suspended contexts, pending
+  attempts and invalidations. Require fresh stopped evidence, causal review and
+  diagnosis. Child success resumes its immediate parent normally; no ancestor
+  selection, context reordering, false completion or budget renewal is allowed.
+
+- AC-009: Independent nested repair contexts retain immutable parents and a
+  bounded sixteen-frame suspension stack with exact serialized storage limits.
+  This capacity is not an issue allowance: ten remains the lifetime repair limit.
+  Proven defects in worker-authored, in-claim candidate tests may use fresh
+  same-assignment recovery only with exact stopped evidence and file eligibility.
+  Frozen acceptance, harness, configuration, specifications and declared inputs
+  remain protected; changing them uses their existing typed revision owners.
+  Recheck candidate eligibility at diagnostic admission and before recovery
+  authorization and claim, without rejecting subsequent authorized test edits.
+
+- AC-013: Every distinct coordinator, wave or task issue invokes the current
+  Troubleshoot skill for bounded triage and follows its existing attempt,
+  evidence, stop and escalation contracts. Proven mechanical causes may return
+  to the existing direct classifier route; ambiguous causes require its
+  diagnostic handoff. No parallel ledger or new diagnostic attempt unit is added.
+- AC-014: Report repair attempts and recorded diagnostic time as separate facts.
+  Follow the skill's existing retry and missing-evidence gates; do not invent
+  exhaustion, a default deadline, retrospective attempts or an operator action
+  that cannot change the next decision. Preserve all existing issue history.
+
+#### Negative Criteria
+
+- NC-001: No hidden budget reset, permission expansion, failed-code promotion,
+  fabricated completion, suppressed validation, unsafe cleanup or second writer.
+- NC-002: No new model/runtime/cloud selection or change to product acceptance.
+
+#### Validation Method
+
+Validate deterministic policy, issue accounting, dependency selection, queue
+integrity, quiescence, historical adoption and strict completion with fixtures.
+
+#### Test Method
+
+Exercise ten attempts and denied eleventh, independent and recurring issues,
+prepared TDD routing, existing four-dispatch adoption, deferred dependencies,
+crash replay, tampering, final review and safety/ownership refusal.
+
+#### Evaluation Method
+
+Separate source tests, installed parity and real owner continuation. No local
+fixture result establishes weeks-long unattended operation or product acceptance.
+
+<!-- /REQUIREMENT: REQ-088 -->
+
+<!-- REQUIREMENT: REQ-089 status=active priority=P0 type=feature -->
+### REQ-089: Concurrent SDLC software factory with one authoritative run owner
+
+#### User Story
+
+As an operator, I need the coordinator to implement independent sections in
+parallel and combine verified results, while the user-facing agent can steer
+priorities and internal refactors within the accepted objective.
+
+#### Acceptance Criteria
+
+- AC-001: Distinguish agents from deterministic workflow owners. The user-facing
+  agent steers accepted scope through recorded revisions; one native coordinator
+  schedules and owns run transitions. Fresh workers own only their assignments.
+  Workers run authorized tests directly. Workflow code enforces authority,
+  isolation, receipts and publication; it is not another reasoning agent.
+- AC-002: Expose --max-parallel-workers with run-wide default 8 and operator
+  guardrail 64, and --min-available-memory-gib with default 4. Omitted values on
+  continuation preserve the selected policy. Validate positive finite values;
+  reject boolean/fractional worker limits and thresholds below the 2 GiB hard floor.
+  Admission is bounded by ready work, policy, actual native slots and resources.
+- AC-003: Pause new heavy admission at or below the memory threshold or when host
+  visibility is unknown. Existing healthy workers may finish above the 2 GiB
+  emergency floor; the shared host-memory owner retains emergency stopping.
+  Never count swap, CPU count or container-only memory as host capacity.
+- AC-004: Admit dependency-ready independent slices into isolated candidates under
+  one run-wide worker/resource ledger. Preserve true phase and dependency barriers,
+  deterministic fairness, complete wave reservations and retained-resource charges.
+  No per-slice multiplication of the worker ceiling or hidden global-four ceiling.
+- AC-005: Key phase, checkpoints, fingerprints, repair and steering by execution.
+  Keep owner identity, objective, dispatch fences and aggregate summaries run-wide.
+  A sibling transition cannot replace another execution's state. Reject foreign
+  execution identity rather than temporarily switching a global current slice.
+- AC-006: Serialize aggregate admission on a temporary composed tree. Validate
+  incoming and affected requirements at the exact candidate/head, then advance
+  with compare-and-swap. Release dependencies only after delivery gates and this
+  aggregate receipt. Conflicts retain both candidates; no silent rebasing or
+  inherited PASS across a changed composition.
+- AC-007: Freeze shared canonical inputs as a cohort epoch. Queue shared
+  publication until affected writers are quiescent, classify impact and replan
+  affected work before admission. Unknown impact fences the cohort. Preserve old
+  inputs, failures, assignments and receipts without compatibility writer paths.
+- AC-008: Revise only untouched future program rows through the canonical owner.
+  Delivered, prepared and reserved rows remain exact. Preserve stable IDs,
+  acceptance criteria, phase barriers and complete obligation coverage/bases.
+  Never remove a dependency merely to increase concurrency.
+- AC-009: Upgrade active runs only at verified quiescent checkpoints through
+  append-only policy/program revisions. Historical assignments continue to bind
+  their original policy and basis. Do not edit run JSON or rewrite repair budgets.
+- AC-010: Dispatch through typed native adapters for start and recovery, with
+  actual identity, scoped grants, capacity and termination. Routine headquarters
+  message relaying is unnecessary. Missing capabilities wait or fail explicitly;
+  never fabricate a worker or treat archiving as capacity release.
+- AC-011: Report queue, launch, implementation, tests, lock wait, integration and
+  retained-resource costs separately. Verify concurrent independent execution,
+  blocked dependencies, interruption replay and exact-head integration. Compare
+  matched 1/2/8-worker trials before claiming throughput or time savings.
+- AC-012: Headquarters owns shared SDLC skill/helper maintenance and coordinates
+  scoped installation. The run coordinator retains failure capture, classification,
+  accounting, checkpoints and live transitions. Use troubleshoot for installed
+  workflow failures, preserve original evidence and lifetime budgets, and verify
+  the original failing operation after a source-first repair. Observe declared
+  installed/native checkpoints after rollout; file parity alone is not success.
+  If both roles share one session, retain the same ownership boundaries without
+  requiring another agent or approval for routine authorized worker tests.
+
+- AC-013: Scope agent communication to headquarters, the current registered
+  coordinator and assigned workers or directly delegated support helpers.
+  Workers report to their coordinator; unrelated sessions are not run members.
+  Only HQ may coordinate a proven shared-file conflict with another session,
+  limited to identified files, purpose and completion boundary. A message never
+  grants execution authority. Verify native sender/recipient and current scope
+  before acting; retain independent owner checks. Distinguish workflow routing
+  policy from host-level delivery isolation, which must not be claimed without
+  a supported and verified transport control.
+
+- AC-014: Adopt authorized in-place skill installations at the next safe
+  operation boundary without requiring a versioned runtime or restarting the
+  project. Freeze and review the actual changed input identities, normally settle
+  the current execution basis and rerun the affected operation and its dependent
+  assessments. Preserve completed tasks and unaffected checks through explicit,
+  immutable impact proofs; never rewrite their historical receipts as fresh PASS.
+  A quiescent successful composition may be superseded only through a counted
+  helper repair with exact reviewed helper changes and independent termination
+  evidence. Preserve its original successful receipt; require a fresh basis and
+  candidate/composition validation before delivery.
+  Unknown impact remains conservative. Installation during an operation may
+  invalidate that operation's receipt, but cannot erase its evidence or force
+  unrelated implementation to restart. Repeated user approval is not required
+  within the already authorized objective and installation scope.
+
+- AC-015: The coordinator observes all current executions before waiting and
+  after relevant completion, phase or capacity events, admits independently
+  verified results and refills eligible slots while peers continue. A bounded
+  read-only dispatch projection reports reserved, running, awaiting-intake and
+  queued work, fresh native/memory limits, known blockers and unknown state.
+  Include unregistered, undelivered program slices and observed prerequisite
+  waits; retained deferrals require owner review. Long composition evaluation
+  must not hold the project transition lock or block independent coordination.
+  Suggestions grant no launch, release or acceptance authority. Busy or missing
+  observations never imply free capacity. Preserve existing fairness, claims,
+  dependencies and all running or uncertain reservations.
+- AC-016: Maintain bounded planning lookahead when the ready queue is too small.
+  Propose independently testable future tasks with explicit interfaces, claims,
+  dependencies and complete acceptance mappings; never rewrite started work or
+  remove genuine conflicts to fill slots. Distinguish planning starvation from
+  scheduling delay. Measure refill latency and accepted throughput separately
+  from configured capacity; qualify eight-slot refill without claiming live
+  acceleration from source tests.
+
+- AC-017: Separate candidate worktree admission from current task-writer claims.
+  Before allocation and writer entry, compare immutable task claims against the
+  conservative union of active wave membership and shared worker reservations.
+  Preserve existing global singleton and runtime-owner exclusions. Explicit
+  reviewed resource scopes may replace only untouched future task domains,
+  with exact resource identities, unchanged acceptance and retained runtime
+  ownership. Unknown or interrupted
+  reservations continue to block conflicts; only ordinary admission plus resource
+  release discharges a task. Keep complete candidate claims for composition and
+  fresh aggregate validation. Never rewrite started plans or infer incorporation
+  from writer quiescence.
+- AC-018: Qualify native launch capacity with actual clean-context identities and
+  overlapping bounded workers, retaining failed or uncertain handles. Report the
+  qualified concurrency separately from configured policy and product throughput.
+
+- AC-019: Permit the sole coordinator to author initial tests and fixtures in a
+  separate prepared, unsealed, unallocated execution while peer workers run.
+  Require exact registered checkout, current plan/basis, declared TDD write paths
+  and absence of same-execution assignments or writers. Exclude production edits,
+  shared canonical inputs, helper installation and runtime side effects from this
+  lane. Initial tests still require their own runtime authority and evidence;
+  only the normal TDD seal permits implementation-worker allocation.
+- AC-020: Reconcile an undersized ready queue before waiting: distinguish missing
+  TDD preparation, true dependency/resource conflicts and unknown native capacity.
+  Fresh, distinct, clean-context native sessions may establish a conservative
+  available admission bound without asserting the host maximum. Preserve the
+  existing freshness, shared-reservation and memory checks; never infer capacity
+  from the number of running tasks or configured policy alone.
+- AC-021: A new scoped database domain requires a frozen isolation review, exact
+  runtime resource identity and preserved path/runtime exclusions. Bind reviewed
+  task definitions, predecessor plan where present, unchanged acceptance and
+  validation inputs, and bounded evidence. Reject missing or changed proof before
+  preparation/replanning effects. Preserve existing task serialization and global
+  domain meaning; no automatic reinterpretation of started or historical work.
+- AC-022: A reviewed dependency-only revision of untouched future program rows
+  may proceed at global quiescence with delivery-owner-verified local completions,
+  canonically verified
+  deferred executions and clean prepared, unsealed, unallocated candidates.
+  Bind the exact original candidate identities; preserve every registered row,
+  source input, acceptance obligation, mapping and phase exit. Existing candidates
+  remain fenced after the epoch advances until explicit ordinary rebinding and a
+  distinct locked plan establish current readiness and basis. Deferred work stays
+  deferred with its failed evidence, unresolved issues and budgets unchanged;
+  this operation grants neither resumption nor acceptance authority.
+
+- AC-023: Reconcile required evidence-only canonical prose after completed
+  candidate implementation through a journaled whole-cohort transition. Require
+  integrated, unfinalized, quiescent candidates with accepted original waves,
+  resolved recovery and parent repairs, and no advanced revalidation cursor.
+  Preserve requirements, normative design, statuses, mappings, acceptance, plans,
+  historical producer evidence and budgets. Keep the paired aggregate publisher
+  authoritative; bind exact commit/merge trees and append candidate epochs.
+  Reject cohort drift before effects and recover only journal-authorized partial
+  states. Require fresh ordinary semantic settlement, execution bases, candidate
+  validation and composition/delivery gates; historical PASS is never transferred.
+
+- AC-024: A valid bound coordinator in the original logical checkout or managed
+  checkout must continue the active indexed program after a slice completes or
+  blocks. Treat run-wide pause, completion, cancellation and human-input controls
+  separately from one execution's status. Worker and foreign sessions do not
+  acquire coordinator continuation. Before stopping or waiting, reconcile all
+  executions, refill eligible tasks up to the run-wide ceiling, and advance
+  independent planning when the ready queue is empty. Report why slots remain
+  unused; never infer program completion from an empty active wave.
+- AC-025: Apply a fresh shared host-load admission guard in addition to existing
+  native-slot, memory and claim checks. On a verified physical-host observation,
+  require the one-minute runnable-load average below 80 percent of logical CPU
+  count before new heavy admission. Unknown, invalid, stale or overridden CPU
+  observations deny new heavy launches. This conservative pressure signal is not
+  CPU utilization or a physical reservation. Existing healthy work may finish;
+  emergency memory cleanup remains owned by global-context-management. Preserve
+  historical run policies, assignments, evidence and repair budgets.
+
+- AC-026: Freeze task, common wave and complete final acceptance separately.
+  Component waves may complete before dependent integration exists, while final
+  validation, aggregate composition and delivery must execute the full declared
+  source checks. Reject missing final coverage before allocation and reject a
+  wave receipt used as final proof. New plans use the single current schema;
+  historical plans, receipts, outcomes and budgets retain their exact original
+  interpretation without silent conversion or a new-plan compatibility alias.
+
+#### Negative Criteria
+
+- NC-001: No competing coordinators, unbounded workers, bypassed validation,
+  lost evidence, silent state conversion, legacy compatibility aliases or
+  changes to product acceptance from scheduler configuration.
+- NC-002: Do not add a distributed runtime, broker, new agent framework, mid-operation
+  mixed-input acceptance or mid-repair coordinator transfer in this change.
+
+#### Validation Method
+
+Validate strict policy and identity schemas, resource reservations, execution
+state isolation, canonical-input epochs and unchanged completion authority.
+
+#### Test Method
+
+Use deterministic and real-Git tests for independent overlap, blocked fan-in,
+conflicts, cross-run ceilings, native/memory limits, quiescent upgrades, prepared
+row preservation, crash replay and composed-tree validation before publication.
+
+#### Evaluation Method
+
+Separate source, installed and native results. Measure comparable one-, two- and
+eight-worker runs with all failures, overhead and capacity limits retained.
+
+<!-- /REQUIREMENT: REQ-089 -->
+
+<!-- REQUIREMENT: REQ-090 status=active priority=P1 type=feature -->
+### REQ-090: Create themed documents, resumes, portfolios and presentations
+
+#### User Story
+
+Users need one standalone create-document skill to create documents, reports, resumes, portfolios
+and presentations from a brief and supplied sources, with consistent themes
+and content across PDF, portable HTML, DOCX, PPTX and Markdown exports.
+
+#### Acceptance Criteria
+
+- AC-001: Support doc, report, presentation, resume and portfolio styles.
+  Omitted preferences are unspecified; the agent chooses compatible style,
+  formats and appearance from the brief, audience, sources and templates.
+  Explicit choices win; contradictory explicit instructions require clarification.
+  Accept multiple formats with one coherent style; reject incompatible pairs.
+- AC-002: Discover visual themes from keywords, descriptions and official
+  public reference sites. Brand keywords mean visual inspiration, not automatic
+  logos. Explicit colors express preferences subject to readable contrast.
+- AC-003: Provide automatic, emphasized and excluded modes for diagrams,
+  images, tables and charts. Apply exclusions semantically, independent of
+  file encoding. Never fabricate data to satisfy a chart request.
+- AC-004: Expose input/output, title, audience, qualitative length, num-of-pages, language, template,
+  citations, page dimensions, aspect ratio, contents and speaker-note controls.
+  Help is side-effect-free and inventories every public option.
+- AC-005: Keep the skill self-contained with focused references, useful assets,
+  deterministic helpers and explicit per-format prerequisites. Generate editable
+  Office content; do not depend on separately installed document skills.
+- AC-006: Deliver one offline HTML file with embedded assets, no automatic
+  network requests, relocation resilience, semantic no-JavaScript reading and
+  complete printing. Preserve the ten existing portable-artifact checks.
+- AC-007: Render and inspect paginated artifacts, check multi-export content,
+  and report incomplete or unavailable verification without claiming a pass.
+  Protect inputs, templates, unrelated outputs and confidential source material.
+
+- AC-008: A positive integer num-of-pages requests exactly that many pages,
+  including front matter, references and separately paginated notes. Omission,
+  null or a bare flag means no count preference. Invalid supplied counts fail.
+  Use qualitative length only; reject numeric length syntax without aliases.
+  Verify rendered pagination; Markdown-only requests cannot promise pages.
+  Never satisfy a count with fabricated content, filler or unreadable layouts.
+- AC-009: Resume output is tailored, factual and readable, with a simple
+  text-first starting layout and no universal ATS guarantee. Portfolio output
+  uses selected case studies with role, process, deliverables and supported
+  outcomes; separate individual contributions from team results. Both styles
+  support PDF, HTML, DOCX and Markdown; PPTX remains presentation-only.
+
+#### Negative Criteria
+
+- NC-001: No automatic publishing, external uploads, template macro/script
+  execution, invented citations, format substitution or legacy aliases.
+- NC-002: Do not take over repository specification ownership, hosted websites,
+  learning-course design, or unrelated PDF/Office editing operations.
+
+#### Validation Method
+
+Validate skill structure, option normalization, references, generated HTML
+contract parity, both plugin manifests and cross-host packaging.
+
+#### Test Method
+
+Exercise options, safe output paths, dependency errors, HTML and Office export,
+artifact inspection, semantic visual exclusions and multi-format consistency.
+
+#### Evaluation Method
+
+Use realistic trigger and quality cases. Report static, fresh-runtime and
+comparative output evidence separately; absence of renderers remains explicit.
+
+<!-- /REQUIREMENT: REQ-090 -->
+
+<!-- REQUIREMENT: REQ-091 status=active priority=P1 type=feature -->
+### REQ-091: Concise evidence-bound SDLC milestone diagrams
+
+#### User Story
+
+Users following a long implementation need concise transition updates showing
+recorded delivery progress and the actual coordinator, slices, waves, tasks and
+worker claims, so they can understand dependencies, concurrent work and waits.
+
+#### Acceptance Criteria
+
+- AC-001: Existing SDLC transition notifications and read-only status include a
+  concise summary, terminal ASCII tree and deterministic Mermaid diagram from one
+  coherent observed snapshot. Use the text tree in terminal clients. Mermaid
+  uses a qualified terminal subset with plain shapes and bounded label lines.
+  Cover delivery, phase, claim, terminal, blocker and recovery changes.
+- AC-002: Show HQ and coordinator responsibilities, the current execution
+  frontier, actual wave/task membership and dependencies, and claimed workers.
+  Add bounded purpose keywords from admitted task names. Identify slice scope as
+  derived from those tasks; waves show their batch size and task scope without
+  inventing an independent title. Collapse history and bound rendered nodes.
+  Separate hidden history, deferred details and display-limit omissions; their
+  counts describe hidden frontier records, never completed or remaining totals.
+- AC-003: Count canonical recorded slice deliveries separately from task
+  acceptance, integration and promotion. State the local or remote boundary and
+  observation time; a reporting projection never requalifies delivery evidence.
+- AC-004: Distinguish workflow claims, reservations, terminal/deferred work and
+  unobserved native liveness. Planned siblings never establish current parallel
+  execution. Do not infer a live worker from an idle session or retained allocation.
+- AC-005: Coalesce unchanged presentation identities, including heartbeat-only
+  churn. Provide an equivalent concise text fallback, explicit unavailable data
+  and factual next boundaries without manufacturing scheduler eligibility.
+- AC-006: Generate safe node identifiers and fixed state labels. Purpose excerpts
+  use bounded public-safe words from existing task names, never arbitrary goal
+  bodies, commands, URLs, paths, native identifiers, secrets or source contents.
+  Unsafe or missing names produce an explicit unavailable label. Reporting
+  remains advisory and cannot block or replay product work.
+- AC-007: Displayed plus hidden record counts reconcile within the decomposed
+  unfinished-slice frontier, including retained retired tasks. Count dependency
+  links separately from work items. Recorded deliveries retain the full program
+  denominator; undecomposed slices are not silently counted as tasks or waves.
+
+#### Negative Criteria
+
+- NC-001: No new scheduler, agent launcher, lifecycle authority, progress journal,
+  remote service, telemetry upload or throughput claim is introduced.
+- NC-002: Unknown observations never become zero workers or completed work;
+  previous overlap remains historical and cannot establish current activity.
+
+#### Validation Method
+
+Validate paired specs, renderer syntax, source packaging, cross-host resources,
+coherent record projection and existing statistics notification integration.
+
+#### Test Method
+
+Exercise real owner transitions and pure graph cases for zero/one/multiple
+claims, serial dependencies, deferred/terminal history, corrupt delivery records,
+missing data, output bounds, injection, deduplication and read-only status.
+
+#### Evaluation Method
+
+Inspect rendered current and parallel fixture diagrams, then independently
+observe the installed reporter at a normal coordinator checkpoint. Keep source,
+installation, current workflow observations and native liveness evidence separate.
+
+<!-- /REQUIREMENT: REQ-091 -->
+
+<!-- REQUIREMENT: REQ-092 status=active priority=P1 type=feature -->
+### REQ-092: Evidence-bound recovery of deferred unresolved work
+
+#### User Story
+
+A coordinator can investigate and repair retained unresolved work without losing
+its original failure evidence, independent deliveries or lifetime issue budget.
+
+#### Acceptance Criteria
+
+- AC-001: Explicit coordinator admission reopens bounded diagnosis of an exact
+  deferred candidate. Diagnosis alone cannot launch workers or acceptance.
+- AC-002: Causal recovery requires a supported diagnosis and a counted repair.
+  An explicit root decision may instead authorize current-contract revalidation
+  through a fresh immutable execution generation and adjacent corrective plan.
+  Charge the same issue ledger before effects, preserve its lifetime allowance
+  and diagnostic time, and retain historical cause as unknown when unproven.
+  Every retry still needs new evidence and a falsifiable hypothesis.
+- AC-003: Append immutable recovery and renewed-deferral episodes. Preserve old
+  issues, controls, candidates, results, reviews, suspended repairs and gates.
+  One canonical projection distinguishes historical deferral from current state.
+- AC-004: Validate current ownership, released resources, candidate identity,
+  helper revisions and capacity before effects. Support stopped blocked workers
+  and integrated waves with failed combined validation as distinct shapes.
+  Qualify their preserved workers for ordinary delivery through immutable
+  generation history and fresh protected fingerprints. Keep physical resources
+  charged and failed outcomes unchanged; qualification grants no deletion or PASS.
+- AC-005: Causal resolution requires causal evidence, owner-correct repair and
+  original verification. Explicit current-contract revalidation may resolve
+  the execution blocker only after fresh original criteria and all normal gates
+  pass; its receipt must distinguish verified current behavior from historical
+  causality. Historical acceptance or a diagnostic pass cannot substitute.
+  Dependency release still requires ordinary slice delivery.
+- AC-006: Secret screening emits bounded rule/location/revision metadata without
+  matched values or commands. Checkpoints contain typed status and protected
+  evidence references, not unrestricted logs. Screening decisions stay strict.
+- AC-007: Diagnostic test reports retain safe failing-stage and exception/source
+  metadata while excluding raw locals, credentials and uncontrolled output.
+  Diagnostic instrumentation is not acceptance evidence.
+- AC-008: Fresh generations retain the same slice and issue identities, original
+  criteria, immutable plans, failed receipts, candidate snapshots and suspended
+  parents. Verify current objective, epoch, source applicability, dependency
+  delivery, reviewed helper closure and exact original oracle coverage before
+  new execution. Ordinary unknown-diagnosis admission remains denied.
+
+#### Negative Criteria
+
+- NC-001: No force-resume flag, deleted history, reset allowance, fabricated
+  receipt, synthetic worker claim, weakened assertion or PASS-only closure.
+- NC-002: Missing or stale evidence remains unknown. Interrupted operations and
+  changed replays cannot widen authority or duplicate capacity or repair charges.
+
+#### Validation Method
+
+Validate paired specs, source and installed closure, scoped owner guards and
+native transition evidence independently.
+
+#### Test Method
+
+Exercise real-Git stopped and integrated fixtures, diagnosis restrictions,
+causal admission, original verification, re-deferral, capacity, crash/replay,
+security canaries, history preservation and complete parent restoration.
+
+#### Evaluation Method
+
+Recover retained issues through the ordinary coordinator using changed-evidence
+hypotheses; report fixed, unresolved and unverified boundaries separately.
+
+<!-- /REQUIREMENT: REQ-092 -->
 
 <!-- maintain-project-specs:requirements:end -->
 <!-- markdownlint-enable MD001 MD024 -->

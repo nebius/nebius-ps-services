@@ -1185,6 +1185,14 @@ and completed-task digest, binds the exact diagnosis and original regression
 oracle, and appends contiguous corrective tasks and dependency waves. If that
 history cannot be preserved, the workflow stops for human direction.
 
+Context and planning bind each prerequisite to its consuming task or acceptance
+boundary. When the frozen contract separates deterministic work from later
+integration, earlier tasks can proceed with complete pinned inputs, interfaces
+and oracles while the later target or built artifacts remain unavailable.
+Outputs that implementation must produce are distinct from its required inputs.
+Every mandatory integration task and full-slice acceptance check remains gated;
+partial task success does not complete the slice.
+
 Final three-tier certification retains the original admitted TDD receipt after
 clean promotion only when exact locked plan bytes, completed replan records,
 unchanged completed task definitions and assignments, and the original TDD seal
@@ -1201,10 +1209,35 @@ existing tracked test/fixture files; TDD reviews their corrected bytes against
 unchanged acceptance criteria. Canonical specs, project instructions and frozen
 independent acceptance harnesses are excluded. The execution owner rejects
 unrelated dirt before root staging and journals the exact commit for safe replay.
-Original TDD sealing remains immutable. An appended corrective plan produces
-fresh assignments and basis; repeat preparation/TDD observations and every
-invalidated downstream gate before acceptance. This is an active unmerged-wave
-transition, not authority to rewrite integrated or promoted history.
+Original TDD sealing remains immutable. Ordinary future replanning preserves
+allocated task history and creates a fresh replacement graph and basis; repeat
+preparation/TDD observations and every invalidated downstream gate before
+acceptance. Do not reopen initial TDD sealing. These replacement tasks may leave
+diagnosis and regression-oracle fields unset: their original scoped acceptance
+checks remain mandatory, while counted repair owners retain the complete incident
+oracle and downstream invalidations. A task with an explicit regression oracle
+must prove that whole oracle at its own result commit; do not attach sibling or
+final-gate obligations to an independent leaf. Strict post-evaluation corrective
+contracts remain unchanged. This active unmerged-wave transition cannot rewrite
+integrated or promoted history.
+
+For a test-only revision with no helper adoption, quiescence is scoped to the
+target execution when the existing inventory authenticates independent peer
+work. Frozen write claims and conflict domains, distinct registered checkouts
+and branches, current basis and ownership epoch, and assignment-bound evaluator
+and runtime ownership must prove that separation. Preparation, authoring,
+sealing and exact replay apply the same proof. Shared or ambiguous effects and
+helper adoption retain the global barrier. A crash after target retirement may
+reconcile only that target's exact proof-bound residual reservations; it cannot
+discard a peer allocation or treat an unauthenticated absence as termination.
+
+After a test revision is sealed and normally replanned against a fresh basis,
+candidate archival and retirement use the same positive isolation proof. This
+also covers completed helper adoption: no helper change occurs during archival.
+Assigned or running independent peers retain their checkouts, refs and resources.
+Partial replay recognizes an absent target only through its existing verified
+archive evidence and retains its logical path/ref claims for overlap checks.
+Unknown or shared ownership and non-test revisions retain global quiescence.
 
 The same corrective route covers an integrated wave whose combined checks
 failed before completion. Classifier lifecycle `integrated_wave` binds that
@@ -1265,20 +1298,50 @@ production behavior or weaken acceptance criteria.
 
 ### `sdlc-implement-plan`
 
-Coordinates the current feature's dependency waves. It seals the TDD base,
+Coordinates each indexed slice's dependency waves while independent slices
+proceed under the shared run limits and conflict claims. It seals each TDD base,
 creates immutable task assignments, and dispatches one fresh task agent per
-safe task with its own branch and private worktree. Native agents are preferred;
-when unavailable, one fresh sequential `codex exec` process runs with exact
-scope cwd, `workspace-write`, `--ephemeral`, stdin assignment, and structured
-output. Prepare the bounded handoff before arming a real worker slot, spawn
-immediately afterward, and persist launch observations after dispatch. The
-shared progress-aware policy binds assignment v4 and launch v3 to direct
+safe task with its own branch and private worktree. In factory mode, observe
+the fresh idle native session's identity, explicit command cwd support and
+support-path permissions before arming its exact assignment. Deliver the
+canonical launch envelope to that session; its claim precedes product effects.
+A sequential CLI fallback cannot substitute for this factory identity binding.
+The shared progress-aware policy binds assignment v4 and launch v4 to direct
 30-second heartbeat targets. A 240-second observation gap, 300-second startup
 review or 3600-second progress review triggers diagnosis without expiring healthy
 work. Read-only duration and SDLC iteration/unchanged-state checkpoints likewise
 never prove failure. Retain unknown-health ownership until reconciliation;
 prestart mutation, scope violations, cancellation, confirmed native failure and
 resource safety remain enforceable. Confirmed-failure repair budgets are unchanged.
+Authenticated native-capacity observations use their own short serialization
+boundary, so a long lifecycle admission cannot prevent a fresh observation.
+Observations grant no launch authority; admission still checks current ownership,
+claims, native capacity and host resources. Worker startup, recovery claims,
+heartbeats and task acceptance wait only for lock acquisition, then revalidate
+current authority under the acquired lock. Interrupted acceptance retains its
+evidence through the same acquisition owner. Native process interruption remains
+effective while waiting; workflow authority is revalidated after acquisition.
+Errors after acquisition propagate without replaying the transition or its effects.
+When both acceptance trial slots are occupied, a distinct request waits outside
+the lifecycle lock and rechecks current worker, session and assignment authority
+before reserving a slot. This preserves the two-trial limit and executes checks
+once. A duplicate active request for the same assignment still requires recovery.
+Shared helper adoption uses an exact stopped cohort, retaining every task,
+candidate, blocked result and repair charge. Adoption grants no recovery itself.
+An independently classified peer can reuse qualified helper success only through
+explicit operation-specific coverage and its own fresh-worker recovery. A shared
+cause never turns another worker's acceptance into a pass. The
+[stopped-cohort contract](../worktree/references/stopped-helper-cohorts.md) owns
+the qualification and replay boundaries.
+Mechanical baseline correction can retain the same allocated tasks through a
+separate counted validation transaction. It requires stopped allocations, clean
+indexes and uncommitted, unadmitted candidates, then advances only reviewed
+baseline files while preserving candidate edits, task and criterion identities,
+and current and suspended repair history. Immutable assignment and handoff
+lineage records the change; each task still requires classified recovery and
+fresh original acceptance. The
+[baseline revision contract](../worktree/references/validation-revision.md) owns
+its commit, fast-forward and interrupted-publication checks.
 The [shared health contract](../worktree/references/execution-health.md) defines
 bounded streaming, independently admitted deadlines, target reservations and exact
 verifier inventory/concurrency. Old assignment fields are rejected, not migrated.
@@ -1941,3 +2004,8 @@ blocked work separately from acceptance and scheduler slot reservations. Current
 and retired task summaries retain prior results without accepting replacement
 tasks or double counting logical identities. Counted repair dispatches remain
 visible before a worker recovery completes, without changing repair authority.
+The snapshot includes the selected helper or baseline revision lineage before
+resolving a task receipt. Missing or malformed selected lineage remains
+unavailable. A blocked baseline-selected attempt, including one retained during
+a pending baseline revision, stays blocked in the report without rewriting its
+raw owner state, releasing its reservation or inventing a native-running count.

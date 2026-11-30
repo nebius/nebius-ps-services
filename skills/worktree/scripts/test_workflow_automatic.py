@@ -4,6 +4,7 @@ These tests do not qualify native agents. The existing execution suites own
 inner worker completion; this fixture isolates aggregation and crash recovery.
 """
 from pathlib import Path
+import copy
 import os
 import subprocess
 import tempfile
@@ -55,7 +56,8 @@ class AutomaticTests(unittest.TestCase):
         check = {"id": "readme", "argv": ["{python}", "-I", "-c",
                  "from pathlib import Path; assert Path('README.md').read_text() == 'implemented\\n'"],
                  "execution_policy": {"observation_interval_seconds": 30, "deadline": None}, "environment_keys": []}
-        self.plan = {"schema": "workflow/validation-plan-v2", "wave_checks": [check], "task_checks": {}}
+        self.plan = {"schema": "workflow/validation-plan-v3", "wave_checks": [check],
+                     "final_checks": [copy.deepcopy(check)], "task_checks": {}}
         plans = mock.patch("workflow_validation.load_plan", return_value=self.plan)
         plans.start()
         self.addCleanup(plans.stop)
@@ -105,6 +107,21 @@ class AutomaticTests(unittest.TestCase):
         value = automatic.validate_aggregation(self.run, "automatic-test")
         self.record_gates()
         return value
+
+    def test_aggregation_selects_final_checks_and_rejects_wave_outcomes(self):
+        self.plan["wave_checks"][0].update(id="earlier-component", argv=["{python}", "-I", "-c",
+            "from pathlib import Path; assert Path('README.md').read_text() == 'baseline\\n'"])
+        self.plan["final_checks"][0]["id"] = "complete-product"
+        self.prepare()
+        result = automatic.validate_aggregation(self.run, "automatic-test")
+        receipt = read(self.run / "aggregation/operations" / (digest(result["target"]) + ".json"))
+        self.assertEqual([row["id"] for row in receipt["outcomes"]], ["complete-product"])
+        automatic._verify_validation(self.run, receipt)
+        substituted = copy.deepcopy(receipt)
+        substituted["outcomes"][0].update(id="earlier-component",
+            check_sha256=digest(self.plan["wave_checks"][0]))
+        with self.assertRaises(WorkflowError):
+            automatic._verify_validation(self.run, substituted, require_index=False)
 
     def test_missing_or_changed_final_gates_block_delivery(self):
         self.prepare()
@@ -245,20 +262,17 @@ class AutomaticTests(unittest.TestCase):
         automatic.finish_aggregation(self.run, "automatic-test")
         self.assertNotIn(str(self.run), read(self.home / "workflow-capacity/reservations.json")["runs"])
 
-    def test_source_drift_rebuild_budget_is_durable(self):
+    def test_source_drift_reconciliation_does_not_consume_repair_budget(self):
         self.prepare()
         for count in range(3):
             self.git(self.repo, "commit", "--allow-empty", "-m", "advance " + str(count))
-            if count < 2:
-                self.prepare()
-            else:
-                with self.assertRaisesRegex(WorkflowError, "two source-drift"):
-                    automatic.prepare_aggregation(self.run, "automatic-test")
-        self.assertEqual(projects.get(self.run)["drift_rebuilds"], 2)
+            self.prepare()
+        self.assertEqual(projects.get(self.run)["drift_rebuilds"], 3)
+
 
     def test_failed_candidate_starts_fresh_correction_without_reopening(self):
         prior = read(self.run / "execution/FEAT-001/coordinator.json")
-        self.plan["wave_checks"][0]["argv"][-1] = "raise SystemExit(1)"
+        self.plan["final_checks"][0]["argv"][-1] = "raise SystemExit(1)"
         candidate = self.prepare()
         with self.assertRaisesRegex(WorkflowError, "combined acceptance failed"):
             self.validate_final()
@@ -277,7 +291,7 @@ class AutomaticTests(unittest.TestCase):
 
     def test_correction_checks_ownership_before_changing_head(self):
         import worktree_interop as outer_interop
-        self.plan["wave_checks"][0]["argv"][-1] = "raise SystemExit(1)"
+        self.plan["final_checks"][0]["argv"][-1] = "raise SystemExit(1)"
         self.prepare()
         with self.assertRaises(WorkflowError):
             self.validate_final()

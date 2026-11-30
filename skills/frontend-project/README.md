@@ -10,6 +10,9 @@ and display names are context-escaped before entering Markdown, HTML, or source
 templates. Render requests accept only `npm`, `pnpm`, `yarn`, or `bun`, and
 public environment names reject API-key and access-key markers as client-secret
 risks, including compact spellings without underscores.
+An empty public-environment selection remains valid TypeScript. Compiler build
+metadata stays under the component's ignored `node_modules/.cache/` directory,
+and starter CSS and TypeScript configuration pass the selected formatter.
 
 ## Scopes
 

@@ -1,0 +1,1681 @@
+{
+  "schema_version": 1,
+  "evidence_boundary": "Synthetic policy, catalog and transition metadata only; no credentials, upstream calls, cryptographic verification or runtime enforcement. Numeric ceilings are examples, never approved budgets.",
+  "base": {
+    "registry": {
+      "skills": [
+        {
+          "skill_id": "sample-skill",
+          "version": "1.0.0",
+          "metadata": {
+            "owner": "synthetic-product-team",
+            "source_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "license": "Apache-2.0",
+            "provenance_ref": "synthetic-provenance",
+            "compatibility_evidence_ids": [
+              "synthetic-compatibility"
+            ],
+            "evaluation_evidence_ids": [
+              "synthetic-evaluation"
+            ],
+            "revocation_key": "synthetic-capability"
+          },
+          "artifact_id": "bundle:skills",
+          "artifact_digest": "32c1cf49a2feee269ed74dd860f72644ac71029839b21b1ce0c212efafa9ef07",
+          "entrypoint": "sample-skill/SKILL.md",
+          "files": [
+            {
+              "path": "sample-skill/SKILL.md",
+              "sha256": "19754cc6c3669e5af39c6a4c6759576d194138d19c317e088737c2ec86ede8a5"
+            }
+          ],
+          "depends_on_skill_ids": [],
+          "required_tool_profile_ids": [],
+          "allow_implicit_invocation": true,
+          "content_kind": "instruction_only"
+        }
+      ],
+      "mcp_servers": [
+        {
+          "server_id": "tavily",
+          "version": "1.0.0",
+          "metadata": {
+            "owner": "synthetic-product-team",
+            "source_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "license": "Apache-2.0",
+            "provenance_ref": "synthetic-provenance",
+            "compatibility_evidence_ids": [
+              "synthetic-compatibility"
+            ],
+            "evaluation_evidence_ids": [
+              "synthetic-evaluation"
+            ],
+            "revocation_key": "synthetic-capability"
+          },
+          "deployment": "hosted_http",
+          "transport": "streamable_http",
+          "protocol_revision": "2026-07-28",
+          "auth_profiles": [
+            "service_api_key"
+          ],
+          "configuration_schema_artifact_id": "schema:connection",
+          "configuration_schema_digest": "b38d9d168c3aedf156f4f249b81adaef4b738790510573f57b502cca0c35f16f",
+          "adapter_id": "tavily-gateway",
+          "capabilities": [
+            "tools"
+          ],
+          "hosted_qualification_id": "synthetic-hosted-qualification"
+        }
+      ],
+      "tools": [
+        {
+          "tool_id": "tavily#search",
+          "version": "1.0.0",
+          "metadata": {
+            "owner": "synthetic-product-team",
+            "source_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "license": "Apache-2.0",
+            "provenance_ref": "synthetic-provenance",
+            "compatibility_evidence_ids": [
+              "synthetic-compatibility"
+            ],
+            "evaluation_evidence_ids": [
+              "synthetic-evaluation"
+            ],
+            "revocation_key": "synthetic-capability"
+          },
+          "kind": "mcp",
+          "server_id": "tavily",
+          "name": "tavily_search",
+          "input_schema_artifact_id": "schema:input",
+          "input_schema_digest": "c96c6d5be8d08a12e7b5cdc1b207fa6b2430974c86803d8891675e76fd992c20",
+          "output_schema_artifact_id": "schema:output",
+          "output_schema_digest": "e0ee8bb50685e05fa0f47ed04203ae953fdfd055f5bd2892ea186504254f8c3a",
+          "model_metadata_digest": "45447b7afbd5e544f7d0f1df0fccd26014d9850130abd3f020b89ff96b82079f",
+          "effect_class": "passive_read",
+          "authorization_policy_id": "sample-policy",
+          "execution_route_id": "tavily-read",
+          "action_template_id": null,
+          "limits": {
+            "deadline_seconds": 600,
+            "max_output_bytes": 131072,
+            "max_concurrency": 2
+          },
+          "model_metadata_artifact_id": "metadata:read"
+        },
+        {
+          "tool_id": "tavily#extract",
+          "version": "1.0.0",
+          "metadata": {
+            "owner": "synthetic-product-team",
+            "source_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "license": "Apache-2.0",
+            "provenance_ref": "synthetic-provenance",
+            "compatibility_evidence_ids": [
+              "synthetic-compatibility"
+            ],
+            "evaluation_evidence_ids": [
+              "synthetic-evaluation"
+            ],
+            "revocation_key": "synthetic-capability"
+          },
+          "kind": "mcp",
+          "server_id": "tavily",
+          "name": "tavily_extract",
+          "input_schema_artifact_id": "schema:input",
+          "input_schema_digest": "c96c6d5be8d08a12e7b5cdc1b207fa6b2430974c86803d8891675e76fd992c20",
+          "output_schema_artifact_id": "schema:output",
+          "output_schema_digest": "e0ee8bb50685e05fa0f47ed04203ae953fdfd055f5bd2892ea186504254f8c3a",
+          "model_metadata_digest": "45447b7afbd5e544f7d0f1df0fccd26014d9850130abd3f020b89ff96b82079f",
+          "effect_class": "passive_read",
+          "authorization_policy_id": "sample-policy",
+          "execution_route_id": "tavily-read",
+          "action_template_id": null,
+          "limits": {
+            "deadline_seconds": 600,
+            "max_output_bytes": 131072,
+            "max_concurrency": 2
+          },
+          "model_metadata_artifact_id": "metadata:read"
+        },
+        {
+          "tool_id": "tavily#map",
+          "version": "1.0.0",
+          "metadata": {
+            "owner": "synthetic-product-team",
+            "source_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "license": "Apache-2.0",
+            "provenance_ref": "synthetic-provenance",
+            "compatibility_evidence_ids": [
+              "synthetic-compatibility"
+            ],
+            "evaluation_evidence_ids": [
+              "synthetic-evaluation"
+            ],
+            "revocation_key": "synthetic-capability"
+          },
+          "kind": "mcp",
+          "server_id": "tavily",
+          "name": "tavily_map",
+          "input_schema_artifact_id": "schema:input",
+          "input_schema_digest": "c96c6d5be8d08a12e7b5cdc1b207fa6b2430974c86803d8891675e76fd992c20",
+          "output_schema_artifact_id": "schema:output",
+          "output_schema_digest": "e0ee8bb50685e05fa0f47ed04203ae953fdfd055f5bd2892ea186504254f8c3a",
+          "model_metadata_digest": "45447b7afbd5e544f7d0f1df0fccd26014d9850130abd3f020b89ff96b82079f",
+          "effect_class": "passive_read",
+          "authorization_policy_id": "sample-policy",
+          "execution_route_id": "tavily-read",
+          "action_template_id": null,
+          "limits": {
+            "deadline_seconds": 600,
+            "max_output_bytes": 131072,
+            "max_concurrency": 2
+          },
+          "model_metadata_artifact_id": "metadata:read"
+        },
+        {
+          "tool_id": "tavily#crawl",
+          "version": "1.0.0",
+          "metadata": {
+            "owner": "synthetic-product-team",
+            "source_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "license": "Apache-2.0",
+            "provenance_ref": "synthetic-provenance",
+            "compatibility_evidence_ids": [
+              "synthetic-compatibility"
+            ],
+            "evaluation_evidence_ids": [
+              "synthetic-evaluation"
+            ],
+            "revocation_key": "synthetic-capability"
+          },
+          "kind": "mcp",
+          "server_id": "tavily",
+          "name": "tavily_crawl",
+          "input_schema_artifact_id": "schema:input",
+          "input_schema_digest": "c96c6d5be8d08a12e7b5cdc1b207fa6b2430974c86803d8891675e76fd992c20",
+          "output_schema_artifact_id": "schema:output",
+          "output_schema_digest": "e0ee8bb50685e05fa0f47ed04203ae953fdfd055f5bd2892ea186504254f8c3a",
+          "model_metadata_digest": "45447b7afbd5e544f7d0f1df0fccd26014d9850130abd3f020b89ff96b82079f",
+          "effect_class": "passive_read",
+          "authorization_policy_id": "sample-policy",
+          "execution_route_id": "tavily-read",
+          "action_template_id": null,
+          "limits": {
+            "deadline_seconds": 600,
+            "max_output_bytes": 131072,
+            "max_concurrency": 2
+          },
+          "model_metadata_artifact_id": "metadata:read"
+        },
+        {
+          "tool_id": "tavily#research",
+          "version": "1.0.0",
+          "metadata": {
+            "owner": "synthetic-product-team",
+            "source_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "license": "Apache-2.0",
+            "provenance_ref": "synthetic-provenance",
+            "compatibility_evidence_ids": [
+              "synthetic-compatibility"
+            ],
+            "evaluation_evidence_ids": [
+              "synthetic-evaluation"
+            ],
+            "revocation_key": "synthetic-capability"
+          },
+          "kind": "mcp",
+          "server_id": "tavily",
+          "name": "tavily_research",
+          "input_schema_artifact_id": "schema:input",
+          "input_schema_digest": "c96c6d5be8d08a12e7b5cdc1b207fa6b2430974c86803d8891675e76fd992c20",
+          "output_schema_artifact_id": "schema:output",
+          "output_schema_digest": "e0ee8bb50685e05fa0f47ed04203ae953fdfd055f5bd2892ea186504254f8c3a",
+          "model_metadata_digest": "45447b7afbd5e544f7d0f1df0fccd26014d9850130abd3f020b89ff96b82079f",
+          "effect_class": "active_read",
+          "authorization_policy_id": "sample-policy",
+          "execution_route_id": "effects-public-research",
+          "action_template_id": "public-research",
+          "limits": {
+            "deadline_seconds": 600,
+            "max_output_bytes": 131072,
+            "max_concurrency": 2
+          },
+          "model_metadata_artifact_id": "metadata:read"
+        }
+      ],
+      "tool_profiles": [
+        {
+          "profile_id": "public-web",
+          "version": "1.0.0",
+          "metadata": {
+            "owner": "synthetic-product-team",
+            "source_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "license": "Apache-2.0",
+            "provenance_ref": "synthetic-provenance",
+            "compatibility_evidence_ids": [
+              "synthetic-compatibility"
+            ],
+            "evaluation_evidence_ids": [
+              "synthetic-evaluation"
+            ],
+            "revocation_key": "synthetic-capability"
+          },
+          "tool_ids": [
+            "tavily#search",
+            "tavily#extract",
+            "tavily#map",
+            "tavily#crawl"
+          ]
+        },
+        {
+          "profile_id": "public-web-research",
+          "version": "1.0.0",
+          "metadata": {
+            "owner": "synthetic-product-team",
+            "source_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "license": "Apache-2.0",
+            "provenance_ref": "synthetic-provenance",
+            "compatibility_evidence_ids": [
+              "synthetic-compatibility"
+            ],
+            "evaluation_evidence_ids": [
+              "synthetic-evaluation"
+            ],
+            "revocation_key": "synthetic-capability"
+          },
+          "tool_ids": [
+            "tavily#research"
+          ]
+        }
+      ],
+      "authentication_profiles": [
+        {
+          "profile_id": "tavily-service_api_key",
+          "auth_profile": "service_api_key",
+          "credential_scheme": "bearer_api_key",
+          "identity_verifier_id": "synthetic-verifier",
+          "issuer_binding_id": null,
+          "client_registration": "none",
+          "allowed_destination_binding_ids": [
+            "synthetic-destination"
+          ],
+          "allowed_resource_ids": [
+            "synthetic-resource"
+          ],
+          "scope_ceiling": [
+            "synthetic.read"
+          ],
+          "refresh_policy": "none",
+          "qualification_evidence_ref": "synthetic-not-runtime-evidence",
+          "target": {
+            "kind": "mcp",
+            "definition_id": "tavily"
+          }
+        }
+      ]
+    },
+    "artifacts": {
+      "bundle:skills": "32c1cf49a2feee269ed74dd860f72644ac71029839b21b1ce0c212efafa9ef07",
+      "schema:connection": "b38d9d168c3aedf156f4f249b81adaef4b738790510573f57b502cca0c35f16f",
+      "schema:input": "c96c6d5be8d08a12e7b5cdc1b207fa6b2430974c86803d8891675e76fd992c20",
+      "schema:output": "e0ee8bb50685e05fa0f47ed04203ae953fdfd055f5bd2892ea186504254f8c3a",
+      "metadata:read": "45447b7afbd5e544f7d0f1df0fccd26014d9850130abd3f020b89ff96b82079f"
+    },
+    "role": {
+      "required_skills": [
+        "sample-skill"
+      ],
+      "optional_skills": [],
+      "tool_profiles": [
+        "public-web",
+        "public-web-research"
+      ]
+    },
+    "integration": {
+      "profile_id": "synthetic-tavily",
+      "binding_id": "sample-destination",
+      "transport": "streamable_http",
+      "protocol_revision": "2026-07-28",
+      "auth_profile": "service_api_key",
+      "tool_schema_digest": "652f55016243bf1b9f1bbea46d5749ef892dbe394e46de9d66ab1aacf0b4af57",
+      "allowed_read_tools": [
+        "tavily_search",
+        "tavily_extract",
+        "tavily_map",
+        "tavily_crawl"
+      ],
+      "writer_route_id": "effects-public-research",
+      "source_allowlist": [
+        "docs.example.com"
+      ],
+      "max_entitlement_age_seconds": 30,
+      "max_concurrency": 2,
+      "deadline_seconds": 600,
+      "mcp_server_id": "tavily",
+      "tool_definition_ids": [
+        "tavily#search",
+        "tavily#extract",
+        "tavily#map",
+        "tavily#crawl",
+        "tavily#research"
+      ],
+      "public_web_policy": {
+        "policy_id": "synthetic-public-web-policy",
+        "version": 1,
+        "allowed_tools": [
+          "search",
+          "extract",
+          "map",
+          "crawl",
+          "research"
+        ],
+        "tool_bindings": {
+          "search": "tavily#search",
+          "extract": "tavily#extract",
+          "map": "tavily#map",
+          "crawl": "tavily#crawl",
+          "research": "tavily#research"
+        },
+        "source_mode": "public_primary",
+        "domain_allowlist": [
+          "docs.example.com"
+        ],
+        "require_hard_domain_boundary": false,
+        "max_input_bytes": 4096,
+        "max_output_bytes": 131072,
+        "max_calls_per_task": 8,
+        "max_concurrency": 2,
+        "deadline_seconds": 600,
+        "search": {
+          "max_results": 5,
+          "depths": [
+            "basic",
+            "advanced"
+          ]
+        },
+        "extract": {
+          "max_urls": 20,
+          "depths": [
+            "basic",
+            "advanced"
+          ]
+        },
+        "map": {
+          "max_depth": 1,
+          "max_breadth": 10,
+          "max_pages": 20,
+          "paths": [
+            "/docs/.*"
+          ],
+          "allow_external": false,
+          "traversal_evidence_id": "synthetic-traversal"
+        },
+        "crawl": {
+          "max_depth": 1,
+          "max_breadth": 10,
+          "max_pages": 20,
+          "paths": [
+            "/docs/.*"
+          ],
+          "allow_external": false,
+          "traversal_evidence_id": "synthetic-traversal",
+          "extract_depths": [
+            "basic",
+            "advanced"
+          ]
+        },
+        "research": {
+          "allowed_models": [
+            "mini",
+            "pro"
+          ],
+          "max_jobs_per_scope": 1,
+          "hard_internal_limits": []
+        },
+        "pricing": {
+          "artifact_id": "synthetic-tavily-pricing",
+          "artifact_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "valid_until": "2026-11-01T00:00:00Z",
+          "max_credit_price_microunits": 8000,
+          "direct_credit_ceilings": {
+            "search": 2,
+            "extract": 8,
+            "map": 4,
+            "crawl": 12
+          },
+          "research_credit_ceilings": {
+            "mini": 110,
+            "pro": 250
+          }
+        }
+      },
+      "connection_id": "connection-sample-destination",
+      "authentication_profile_id": "tavily-service_api_key",
+      "identity_binding": {
+        "identity_id": "synthetic-identity",
+        "generation": 1,
+        "intent_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    "connection": {
+      "endpoint": "https://mcp.tavily.com/mcp/",
+      "credential_transport": "authorization_header",
+      "credential_owner": "trusted_gateway",
+      "human_attribution": false,
+      "session_scope": "tenant_task"
+    },
+    "now": "2026-10-22T12:00:00Z",
+    "qualified_pricing": {
+      "artifact_id": "synthetic-tavily-pricing",
+      "artifact_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "valid_until": "2026-11-01T00:00:00Z",
+      "max_credit_price_microunits": 8000,
+      "direct_credit_ceilings": {
+        "search": 2,
+        "extract": 8,
+        "map": 4,
+        "crawl": 12
+      },
+      "research_credit_ceilings": {
+        "mini": 110,
+        "pro": 250
+      },
+      "argument_bounds": {
+        "search": {
+          "max_results": 5,
+          "depths": [
+            "basic",
+            "advanced"
+          ]
+        },
+        "extract": {
+          "max_urls": 20,
+          "depths": [
+            "basic",
+            "advanced"
+          ]
+        },
+        "map": {
+          "max_depth": 1,
+          "max_breadth": 10,
+          "max_pages": 20,
+          "paths": [
+            "/docs/.*"
+          ],
+          "allow_external": false,
+          "traversal_evidence_id": "synthetic-traversal"
+        },
+        "crawl": {
+          "max_depth": 1,
+          "max_breadth": 10,
+          "max_pages": 20,
+          "paths": [
+            "/docs/.*"
+          ],
+          "allow_external": false,
+          "traversal_evidence_id": "synthetic-traversal",
+          "extract_depths": [
+            "basic",
+            "advanced"
+          ]
+        }
+      }
+    },
+    "qualified_traversal_ids": [
+      "synthetic-traversal"
+    ],
+    "task": {
+      "selected_tools": [
+        "search",
+        "extract",
+        "map",
+        "crawl",
+        "research"
+      ],
+      "required_tools": [],
+      "verification_tools": [
+        "extract"
+      ]
+    },
+    "action_template": {
+      "template_id": "public-research",
+      "version": 1,
+      "owner": "effects",
+      "parameter_schema_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "executor_id": "effects-public-research",
+      "allowed_target_types": [
+        "public-research-binding"
+      ],
+      "precondition_ids": [
+        "public-egress",
+        "current-policy",
+        "reserved-budget"
+      ],
+      "verification_criterion_ids": [
+        "receipt-and-sources"
+      ],
+      "remote_idempotency": "reconcile_only",
+      "readback_adapter_id": "recorded-mcp-receipt",
+      "max_duration_seconds": 600,
+      "compensation_template_id": null,
+      "effect_class": "active_read",
+      "approval_requirement": "task_scope",
+      "permission_contract_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "qualified_tool_bindings": {
+      "search": "tavily#search",
+      "extract": "tavily#extract",
+      "map": "tavily#map",
+      "crawl": "tavily#crawl",
+      "research": "tavily#research"
+    },
+    "admitted_verification_tools": [
+      "documentation-read"
+    ]
+  },
+  "cases": [
+    {
+      "name": "five-tools-qualified-synthetic-metadata",
+      "mutations": [],
+      "expected_codes": []
+    },
+    {
+      "name": "missing-policy",
+      "mutations": [
+        {
+          "path": [
+            "integration",
+            "public_web_policy"
+          ],
+          "value": null
+        }
+      ],
+      "expected_codes": [
+        "PW_POLICY_REQUIRED"
+      ]
+    },
+    {
+      "name": "zero-deadline",
+      "mutations": [
+        {
+          "path": [
+            "integration",
+            "public_web_policy",
+            "deadline_seconds"
+          ],
+          "value": 0
+        }
+      ],
+      "expected_codes": [
+        "PW_SHAPE"
+      ]
+    },
+    {
+      "name": "unknown-policy-field",
+      "mutations": [
+        {
+          "path": [
+            "integration",
+            "public_web_policy",
+            "fallback"
+          ],
+          "value": "builtin"
+        }
+      ],
+      "expected_codes": [
+        "PW_SHAPE"
+      ]
+    },
+    {
+      "name": "auto-model",
+      "mutations": [
+        {
+          "path": [
+            "integration",
+            "public_web_policy",
+            "research",
+            "allowed_models"
+          ],
+          "value": [
+            "auto"
+          ]
+        }
+      ],
+      "expected_codes": [
+        "PW_SHAPE"
+      ]
+    },
+    {
+      "name": "unsupported-hard-limit",
+      "mutations": [
+        {
+          "path": [
+            "integration",
+            "public_web_policy",
+            "research",
+            "hard_internal_limits"
+          ],
+          "value": [
+            "pages"
+          ]
+        }
+      ],
+      "expected_codes": [
+        "PW_RESEARCH_LIMIT"
+      ]
+    },
+    {
+      "name": "research-hard-domain",
+      "mutations": [
+        {
+          "path": [
+            "integration",
+            "public_web_policy",
+            "require_hard_domain_boundary"
+          ],
+          "value": true
+        }
+      ],
+      "expected_codes": [
+        "PW_RESEARCH_LIMIT"
+      ]
+    },
+    {
+      "name": "research-policy-missing",
+      "mutations": [
+        {
+          "path": [
+            "integration",
+            "public_web_policy",
+            "research"
+          ],
+          "value": null
+        }
+      ],
+      "expected_codes": [
+        "PW_RESEARCH_POLICY"
+      ]
+    },
+    {
+      "name": "credential-in-url",
+      "mutations": [
+        {
+          "path": [
+            "connection",
+            "endpoint"
+          ],
+          "value": "https://mcp.tavily.com/mcp/?tavilyApiKey=REDACTED"
+        }
+      ],
+      "expected_codes": [
+        "PW_CONNECTION"
+      ]
+    },
+    {
+      "name": "worker-credential",
+      "mutations": [
+        {
+          "path": [
+            "connection",
+            "credential_owner"
+          ],
+          "value": "task_pod"
+        }
+      ],
+      "expected_codes": [
+        "PW_CONNECTION"
+      ]
+    },
+    {
+      "name": "user-attribution",
+      "mutations": [
+        {
+          "path": [
+            "connection",
+            "human_attribution"
+          ],
+          "value": true
+        }
+      ],
+      "expected_codes": [
+        "PW_CONNECTION"
+      ]
+    },
+    {
+      "name": "cross-task-session",
+      "mutations": [
+        {
+          "path": [
+            "connection",
+            "session_scope"
+          ],
+          "value": "shared"
+        }
+      ],
+      "expected_codes": [
+        "PW_CONNECTION"
+      ]
+    },
+    {
+      "name": "unsupported-auth",
+      "mutations": [
+        {
+          "path": [
+            "integration",
+            "auth_profile"
+          ],
+          "value": "github_app"
+        }
+      ],
+      "expected_codes": [
+        "PW_SHAPE"
+      ]
+    },
+    {
+      "name": "wrong-binding",
+      "mutations": [
+        {
+          "path": [
+            "integration",
+            "public_web_policy",
+            "tool_bindings",
+            "search"
+          ],
+          "value": "tavily#extract"
+        }
+      ],
+      "expected_codes": [
+        "PW_TOOL_BINDING"
+      ]
+    },
+    {
+      "name": "research-marked-passive",
+      "mutations": [
+        {
+          "path": [
+            "registry",
+            "tools",
+            4,
+            "effect_class"
+          ],
+          "value": "passive_read"
+        },
+        {
+          "path": [
+            "registry",
+            "tools",
+            4,
+            "action_template_id"
+          ],
+          "value": null
+        }
+      ],
+      "expected_codes": [
+        "CAP_READ_ALLOWLIST",
+        "PW_RESEARCH_TEMPLATE",
+        "PW_TOOL_CLASS"
+      ]
+    },
+    {
+      "name": "research-in-passive-list",
+      "mutations": [
+        {
+          "path": [
+            "integration",
+            "allowed_read_tools"
+          ],
+          "value": [
+            "tavily_search",
+            "tavily_extract",
+            "tavily_map",
+            "tavily_crawl",
+            "tavily_research"
+          ]
+        }
+      ],
+      "expected_codes": [
+        "CAP_READ_ALLOWLIST"
+      ]
+    },
+    {
+      "name": "missing-effect-route",
+      "mutations": [
+        {
+          "path": [
+            "integration",
+            "writer_route_id"
+          ],
+          "value": null
+        }
+      ],
+      "expected_codes": [
+        "CAP_EFFECT_ROUTE",
+        "PW_RESEARCH_TEMPLATE"
+      ]
+    },
+    {
+      "name": "human-only-template",
+      "mutations": [
+        {
+          "path": [
+            "action_template",
+            "approval_requirement"
+          ],
+          "value": "human_gated"
+        }
+      ],
+      "expected_codes": [
+        "PW_RESEARCH_TEMPLATE"
+      ]
+    },
+    {
+      "name": "invented-idempotency",
+      "mutations": [
+        {
+          "path": [
+            "action_template",
+            "remote_idempotency"
+          ],
+          "value": "key"
+        }
+      ],
+      "expected_codes": [
+        "PW_RESEARCH_TEMPLATE"
+      ]
+    },
+    {
+      "name": "expired-pricing",
+      "mutations": [
+        {
+          "path": [
+            "integration",
+            "public_web_policy",
+            "pricing",
+            "valid_until"
+          ],
+          "value": "2026-10-01T00:00:00Z"
+        }
+      ],
+      "expected_codes": [
+        "PW_PRICING"
+      ]
+    },
+    {
+      "name": "unqualified-pricing",
+      "mutations": [
+        {
+          "path": [
+            "integration",
+            "public_web_policy",
+            "pricing",
+            "artifact_digest"
+          ],
+          "value": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        }
+      ],
+      "expected_codes": [
+        "PW_PRICING"
+      ]
+    },
+    {
+      "name": "underreserved-mini",
+      "mutations": [
+        {
+          "path": [
+            "integration",
+            "public_web_policy",
+            "pricing",
+            "research_credit_ceilings",
+            "mini"
+          ],
+          "value": 1
+        }
+      ],
+      "expected_codes": [
+        "PW_PRICING"
+      ]
+    },
+    {
+      "name": "unqualified-traversal",
+      "mutations": [
+        {
+          "path": [
+            "qualified_traversal_ids"
+          ],
+          "value": []
+        }
+      ],
+      "expected_codes": [
+        "PW_TRAVERSAL"
+      ]
+    },
+    {
+      "name": "missing-source-verifier",
+      "mutations": [
+        {
+          "path": [
+            "task",
+            "verification_tools"
+          ],
+          "value": []
+        }
+      ],
+      "expected_codes": [
+        "PW_RESEARCH_VERIFICATION"
+      ]
+    },
+    {
+      "name": "task-widens-tool-scope",
+      "mutations": [
+        {
+          "path": [
+            "task",
+            "selected_tools"
+          ],
+          "value": [
+            "search",
+            "unregistered"
+          ]
+        }
+      ],
+      "expected_codes": [
+        "PW_TASK_SCOPE"
+      ]
+    },
+    {
+      "name": "task-misses-required-tool",
+      "mutations": [
+        {
+          "path": [
+            "task",
+            "required_tools"
+          ],
+          "value": [
+            "unregistered"
+          ]
+        }
+      ],
+      "expected_codes": [
+        "PW_REQUIRED_CAPABILITY"
+      ]
+    },
+    {
+      "name": "unknown-template-field",
+      "mutations": [
+        {
+          "path": [
+            "action_template",
+            "status_api"
+          ],
+          "value": "invented"
+        }
+      ],
+      "expected_codes": [
+        "PW_SHAPE"
+      ]
+    },
+    {
+      "name": "knowledge-only-task",
+      "mutations": [
+        {
+          "path": [
+            "task",
+            "selected_tools"
+          ],
+          "value": []
+        },
+        {
+          "path": [
+            "task",
+            "verification_tools"
+          ],
+          "value": []
+        }
+      ],
+      "expected_codes": []
+    },
+    {
+      "name": "direct-only-profile",
+      "mutations": [
+        {
+          "path": [
+            "integration",
+            "public_web_policy",
+            "allowed_tools"
+          ],
+          "value": [
+            "search",
+            "extract",
+            "map",
+            "crawl"
+          ]
+        },
+        {
+          "path": [
+            "integration",
+            "public_web_policy",
+            "tool_bindings"
+          ],
+          "value": {
+            "search": "tavily#search",
+            "extract": "tavily#extract",
+            "map": "tavily#map",
+            "crawl": "tavily#crawl"
+          }
+        },
+        {
+          "path": [
+            "integration",
+            "public_web_policy",
+            "research"
+          ],
+          "value": null
+        },
+        {
+          "path": [
+            "integration",
+            "tool_definition_ids"
+          ],
+          "value": [
+            "tavily#search",
+            "tavily#extract",
+            "tavily#map",
+            "tavily#crawl"
+          ]
+        },
+        {
+          "path": [
+            "integration",
+            "writer_route_id"
+          ],
+          "value": null
+        },
+        {
+          "path": [
+            "task",
+            "selected_tools"
+          ],
+          "value": [
+            "search",
+            "extract",
+            "map",
+            "crawl"
+          ]
+        }
+      ],
+      "expected_codes": []
+    },
+    {
+      "name": "required-research-disabled",
+      "mutations": [
+        {
+          "path": [
+            "integration",
+            "public_web_policy",
+            "allowed_tools"
+          ],
+          "value": [
+            "search",
+            "extract",
+            "map",
+            "crawl"
+          ]
+        },
+        {
+          "path": [
+            "integration",
+            "public_web_policy",
+            "tool_bindings"
+          ],
+          "value": {
+            "search": "tavily#search",
+            "extract": "tavily#extract",
+            "map": "tavily#map",
+            "crawl": "tavily#crawl"
+          }
+        },
+        {
+          "path": [
+            "integration",
+            "public_web_policy",
+            "research"
+          ],
+          "value": null
+        },
+        {
+          "path": [
+            "integration",
+            "tool_definition_ids"
+          ],
+          "value": [
+            "tavily#search",
+            "tavily#extract",
+            "tavily#map",
+            "tavily#crawl"
+          ]
+        },
+        {
+          "path": [
+            "integration",
+            "writer_route_id"
+          ],
+          "value": null
+        },
+        {
+          "path": [
+            "task",
+            "selected_tools"
+          ],
+          "value": [
+            "search",
+            "extract",
+            "map",
+            "crawl"
+          ]
+        },
+        {
+          "path": [
+            "task",
+            "required_tools"
+          ],
+          "value": [
+            "research"
+          ]
+        }
+      ],
+      "expected_codes": [
+        "PW_REQUIRED_CAPABILITY"
+      ]
+    },
+    {
+      "name": "swapped-passive-semantics",
+      "mutations": [
+        {
+          "path": [
+            "integration",
+            "public_web_policy",
+            "tool_bindings",
+            "search"
+          ],
+          "value": "tavily#extract"
+        },
+        {
+          "path": [
+            "integration",
+            "public_web_policy",
+            "tool_bindings",
+            "extract"
+          ],
+          "value": "tavily#search"
+        }
+      ],
+      "expected_codes": [
+        "PW_TOOL_BINDING"
+      ]
+    },
+    {
+      "name": "price-quote-smaller-than-arguments",
+      "mutations": [
+        {
+          "path": [
+            "integration",
+            "public_web_policy",
+            "search",
+            "max_results"
+          ],
+          "value": 10
+        }
+      ],
+      "expected_codes": [
+        "PW_QUOTE_SCOPE"
+      ]
+    },
+    {
+      "name": "price-quote-unqualified-depth",
+      "mutations": [
+        {
+          "path": [
+            "integration",
+            "public_web_policy",
+            "search",
+            "depths"
+          ],
+          "value": [
+            "fast"
+          ]
+        }
+      ],
+      "expected_codes": [
+        "PW_QUOTE_SCOPE"
+      ]
+    },
+    {
+      "name": "verifier-not-admitted",
+      "mutations": [
+        {
+          "path": [
+            "task",
+            "selected_tools"
+          ],
+          "value": [
+            "research"
+          ]
+        },
+        {
+          "path": [
+            "admitted_verification_tools"
+          ],
+          "value": []
+        }
+      ],
+      "expected_codes": [
+        "PW_RESEARCH_VERIFICATION"
+      ]
+    },
+    {
+      "name": "documentation-verifier-admitted",
+      "mutations": [
+        {
+          "path": [
+            "task",
+            "selected_tools"
+          ],
+          "value": [
+            "research"
+          ]
+        },
+        {
+          "path": [
+            "task",
+            "verification_tools"
+          ],
+          "value": [
+            "documentation-read"
+          ]
+        }
+      ],
+      "expected_codes": []
+    },
+    {
+      "name": "research-in-direct-profile",
+      "mutations": [
+        {
+          "path": [
+            "registry",
+            "tool_profiles",
+            0,
+            "tool_ids"
+          ],
+          "value": [
+            "tavily#search",
+            "tavily#extract",
+            "tavily#map",
+            "tavily#crawl",
+            "tavily#research"
+          ]
+        }
+      ],
+      "expected_codes": [
+        "PW_PROFILE_SCOPE"
+      ]
+    },
+    {
+      "name": "role-without-research-profile",
+      "mutations": [
+        {
+          "path": [
+            "role",
+            "tool_profiles"
+          ],
+          "value": [
+            "public-web"
+          ]
+        }
+      ],
+      "expected_codes": [
+        "PW_TASK_SCOPE"
+      ]
+    },
+    {
+      "name": "wrong-effect-executor",
+      "mutations": [
+        {
+          "path": [
+            "integration",
+            "writer_route_id"
+          ],
+          "value": "other-effects-route"
+        }
+      ],
+      "expected_codes": [
+        "PW_RESEARCH_TEMPLATE"
+      ]
+    },
+    {
+      "name": "policy-on-wrong-server",
+      "mutations": [
+        {
+          "path": [
+            "integration",
+            "mcp_server_id"
+          ],
+          "value": "other-server"
+        }
+      ],
+      "expected_codes": [
+        "PW_SHAPE"
+      ]
+    },
+    {
+      "name": "qualified-service-account-oauth",
+      "mutations": [
+        {
+          "path": [
+            "integration",
+            "auth_profile"
+          ],
+          "value": "delegated_oauth"
+        },
+        {
+          "path": [
+            "integration",
+            "authentication_profile_id"
+          ],
+          "value": "tavily-delegated_oauth"
+        },
+        {
+          "path": [
+            "registry",
+            "mcp_servers",
+            0,
+            "auth_profiles"
+          ],
+          "value": [
+            "service_api_key",
+            "delegated_oauth"
+          ]
+        },
+        {
+          "path": [
+            "registry",
+            "authentication_profiles"
+          ],
+          "value": [
+            {
+              "profile_id": "tavily-service_api_key",
+              "auth_profile": "service_api_key",
+              "credential_scheme": "bearer_api_key",
+              "identity_verifier_id": "synthetic-verifier",
+              "issuer_binding_id": null,
+              "client_registration": "none",
+              "allowed_destination_binding_ids": [
+                "synthetic-destination"
+              ],
+              "allowed_resource_ids": [
+                "synthetic-resource"
+              ],
+              "scope_ceiling": [
+                "synthetic.read"
+              ],
+              "refresh_policy": "none",
+              "qualification_evidence_ref": "synthetic-not-runtime-evidence",
+              "target": {
+                "kind": "mcp",
+                "definition_id": "tavily"
+              }
+            },
+            {
+              "profile_id": "tavily-delegated_oauth",
+              "auth_profile": "delegated_oauth",
+              "credential_scheme": "oauth_authorization_code",
+              "identity_verifier_id": "synthetic-verifier",
+              "issuer_binding_id": "synthetic-issuer",
+              "client_registration": "pre_registered",
+              "allowed_destination_binding_ids": [
+                "synthetic-destination"
+              ],
+              "allowed_resource_ids": [
+                "synthetic-resource"
+              ],
+              "scope_ceiling": [
+                "synthetic.read"
+              ],
+              "refresh_policy": "none",
+              "qualification_evidence_ref": "synthetic-not-runtime-evidence",
+              "target": {
+                "kind": "mcp",
+                "definition_id": "tavily"
+              }
+            }
+          ]
+        }
+      ],
+      "expected_codes": []
+    }
+  ],
+  "receipts": {
+    "base": {
+      "request_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "authorized_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "provider_outcome": "unknown",
+      "submission_count": 1,
+      "reservation_state": "held",
+      "cleanup_complete": false,
+      "cancelled": true,
+      "published_as_current": false,
+      "claim_verified": false,
+      "original_sources_verified": false,
+      "provider_cancel_claimed": false,
+      "provider_cancel_evidence": false,
+      "reserved_microunits": 880000,
+      "qualified_ceiling_microunits": 880000,
+      "billing_outcome": "unknown"
+    },
+    "cases": [
+      {
+        "name": "unknown-cancel-retains-reservation",
+        "mutations": [],
+        "expected_codes": []
+      },
+      {
+        "name": "duplicate-research",
+        "mutations": [
+          {
+            "path": [
+              "submission_count"
+            ],
+            "value": 2
+          }
+        ],
+        "expected_codes": [
+          "PW_DUPLICATE_SUBMISSION"
+        ]
+      },
+      {
+        "name": "changed-brief",
+        "mutations": [
+          {
+            "path": [
+              "request_digest"
+            ],
+            "value": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          }
+        ],
+        "expected_codes": [
+          "PW_REQUEST_IDENTITY"
+        ]
+      },
+      {
+        "name": "timeout-refund",
+        "mutations": [
+          {
+            "path": [
+              "reservation_state"
+            ],
+            "value": "released"
+          }
+        ],
+        "expected_codes": [
+          "PW_UNKNOWN_SPEND"
+        ]
+      },
+      {
+        "name": "premature-clean-cancel",
+        "mutations": [
+          {
+            "path": [
+              "cleanup_complete"
+            ],
+            "value": true
+          }
+        ],
+        "expected_codes": [
+          "PW_UNKNOWN_CLEANUP"
+        ]
+      },
+      {
+        "name": "late-result-publication",
+        "mutations": [
+          {
+            "path": [
+              "published_as_current"
+            ],
+            "value": true
+          }
+        ],
+        "expected_codes": [
+          "PW_LATE_PUBLICATION"
+        ]
+      },
+      {
+        "name": "report-is-not-primary-proof",
+        "mutations": [
+          {
+            "path": [
+              "claim_verified"
+            ],
+            "value": true
+          }
+        ],
+        "expected_codes": [
+          "PW_UNVERIFIED_CLAIM"
+        ]
+      },
+      {
+        "name": "disconnect-is-not-cancel",
+        "mutations": [
+          {
+            "path": [
+              "provider_cancel_claimed"
+            ],
+            "value": true
+          }
+        ],
+        "expected_codes": [
+          "PW_UNPROVEN_CANCELLATION"
+        ]
+      },
+      {
+        "name": "insufficient-reservation",
+        "mutations": [
+          {
+            "path": [
+              "reserved_microunits"
+            ],
+            "value": 1000
+          }
+        ],
+        "expected_codes": [
+          "PW_RESERVATION"
+        ]
+      },
+      {
+        "name": "completed-verified-report",
+        "mutations": [
+          {
+            "path": [
+              "provider_outcome"
+            ],
+            "value": "completed"
+          },
+          {
+            "path": [
+              "reservation_state"
+            ],
+            "value": "settled"
+          },
+          {
+            "path": [
+              "cleanup_complete"
+            ],
+            "value": true
+          },
+          {
+            "path": [
+              "cancelled"
+            ],
+            "value": false
+          },
+          {
+            "path": [
+              "published_as_current"
+            ],
+            "value": true
+          },
+          {
+            "path": [
+              "original_sources_verified"
+            ],
+            "value": true
+          },
+          {
+            "path": [
+              "claim_verified"
+            ],
+            "value": true
+          },
+          {
+            "path": [
+              "billing_outcome"
+            ],
+            "value": "known"
+          }
+        ],
+        "expected_codes": []
+      },
+      {
+        "name": "report-returned-billing-unknown",
+        "mutations": [
+          {
+            "path": [
+              "provider_outcome"
+            ],
+            "value": "completed"
+          }
+        ],
+        "expected_codes": []
+      },
+      {
+        "name": "report-does-not-settle-unknown-billing",
+        "mutations": [
+          {
+            "path": [
+              "provider_outcome"
+            ],
+            "value": "completed"
+          },
+          {
+            "path": [
+              "reservation_state"
+            ],
+            "value": "settled"
+          }
+        ],
+        "expected_codes": [
+          "PW_UNKNOWN_SPEND"
+        ]
+      }
+    ]
+  }
+}

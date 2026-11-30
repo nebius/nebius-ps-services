@@ -1,0 +1,2738 @@
+{
+  "schema_version": 1,
+  "evidence_boundary": "Synthetic contract predicates only; no observed node, cgroup, cryptography, execution or resource qualification.",
+  "policy": {
+    "schema_version": 1,
+    "policy_id": "resource-test-v1",
+    "platform_profile_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "workload_profiles": [
+      {
+        "profile_id": "runtime-test",
+        "workload_class": "runtime",
+        "requests": {
+          "runtime_pods": 1,
+          "workspace_pods": 0,
+          "cpu_millicores": 500,
+          "memory_bytes": 2147483648,
+          "ephemeral_bytes": 4294967296,
+          "persistent_bytes": 1073741824,
+          "pids": 256,
+          "output_bytes": 1048576,
+          "storage_inodes": 20000
+        },
+        "limits": {
+          "runtime_pods": 1,
+          "workspace_pods": 0,
+          "cpu_millicores": 2000,
+          "memory_bytes": 2147483648,
+          "ephemeral_bytes": 4294967296,
+          "persistent_bytes": 1073741824,
+          "pids": 256,
+          "output_bytes": 1048576,
+          "storage_inodes": 20000
+        },
+        "memory_watermarks": {
+          "recovery_percent": 60,
+          "warning_percent": 70,
+          "shedding_percent": 80,
+          "draining_percent": 90
+        },
+        "response_reserve_bytes": 268435456,
+        "max_allocation_bytes_per_second": 1048576,
+        "max_uninterruptible_allocation_bytes": 1048576,
+        "checkpoint_guard_bytes": 33554432,
+        "storage_reserve_bytes": 134217728,
+        "inode_reserve": 1024,
+        "pid_reserve": 16,
+        "max_queue_items": 100,
+        "max_stream_bytes": 1048576,
+        "cpu_throttled_shedding_basis_points": 2000,
+        "control_latency_draining_ms": 500,
+        "pressure_window_ms": 5000
+      },
+      {
+        "profile_id": "workspace-test",
+        "workload_class": "workspace",
+        "requests": {
+          "runtime_pods": 0,
+          "workspace_pods": 1,
+          "cpu_millicores": 500,
+          "memory_bytes": 2147483648,
+          "ephemeral_bytes": 4294967296,
+          "persistent_bytes": 1073741824,
+          "pids": 256,
+          "output_bytes": 1048576,
+          "storage_inodes": 20000
+        },
+        "limits": {
+          "runtime_pods": 0,
+          "workspace_pods": 1,
+          "cpu_millicores": 2000,
+          "memory_bytes": 2147483648,
+          "ephemeral_bytes": 4294967296,
+          "persistent_bytes": 1073741824,
+          "pids": 256,
+          "output_bytes": 1048576,
+          "storage_inodes": 20000
+        },
+        "memory_watermarks": {
+          "recovery_percent": 60,
+          "warning_percent": 70,
+          "shedding_percent": 80,
+          "draining_percent": 90
+        },
+        "response_reserve_bytes": 268435456,
+        "max_allocation_bytes_per_second": 1048576,
+        "max_uninterruptible_allocation_bytes": 1048576,
+        "checkpoint_guard_bytes": 33554432,
+        "storage_reserve_bytes": 134217728,
+        "inode_reserve": 1024,
+        "pid_reserve": 16,
+        "max_queue_items": 100,
+        "max_stream_bytes": 1048576,
+        "cpu_throttled_shedding_basis_points": 2000,
+        "control_latency_draining_ms": 500,
+        "pressure_window_ms": 5000
+      },
+      {
+        "profile_id": "control-test",
+        "workload_class": "control",
+        "requests": {
+          "runtime_pods": 0,
+          "workspace_pods": 0,
+          "cpu_millicores": 500,
+          "memory_bytes": 2147483648,
+          "ephemeral_bytes": 4294967296,
+          "persistent_bytes": 1073741824,
+          "pids": 256,
+          "output_bytes": 1048576,
+          "storage_inodes": 20000
+        },
+        "limits": {
+          "runtime_pods": 0,
+          "workspace_pods": 0,
+          "cpu_millicores": 2000,
+          "memory_bytes": 2147483648,
+          "ephemeral_bytes": 4294967296,
+          "persistent_bytes": 1073741824,
+          "pids": 256,
+          "output_bytes": 1048576,
+          "storage_inodes": 20000
+        },
+        "memory_watermarks": {
+          "recovery_percent": 60,
+          "warning_percent": 70,
+          "shedding_percent": 80,
+          "draining_percent": 90
+        },
+        "response_reserve_bytes": 268435456,
+        "max_allocation_bytes_per_second": 1048576,
+        "max_uninterruptible_allocation_bytes": 1048576,
+        "checkpoint_guard_bytes": 33554432,
+        "storage_reserve_bytes": 134217728,
+        "inode_reserve": 1024,
+        "pid_reserve": 16,
+        "max_queue_items": 100,
+        "max_stream_bytes": 1048576,
+        "cpu_throttled_shedding_basis_points": 2000,
+        "control_latency_draining_ms": 500,
+        "pressure_window_ms": 5000
+      },
+      {
+        "profile_id": "hook-test",
+        "workload_class": "hook",
+        "requests": {
+          "runtime_pods": 0,
+          "workspace_pods": 1,
+          "cpu_millicores": 500,
+          "memory_bytes": 2147483648,
+          "ephemeral_bytes": 4294967296,
+          "persistent_bytes": 1073741824,
+          "pids": 256,
+          "output_bytes": 1048576,
+          "storage_inodes": 20000
+        },
+        "limits": {
+          "runtime_pods": 0,
+          "workspace_pods": 1,
+          "cpu_millicores": 2000,
+          "memory_bytes": 2147483648,
+          "ephemeral_bytes": 4294967296,
+          "persistent_bytes": 1073741824,
+          "pids": 256,
+          "output_bytes": 1048576,
+          "storage_inodes": 20000
+        },
+        "memory_watermarks": {
+          "recovery_percent": 60,
+          "warning_percent": 70,
+          "shedding_percent": 80,
+          "draining_percent": 90
+        },
+        "response_reserve_bytes": 268435456,
+        "max_allocation_bytes_per_second": 1048576,
+        "max_uninterruptible_allocation_bytes": 1048576,
+        "checkpoint_guard_bytes": 33554432,
+        "storage_reserve_bytes": 134217728,
+        "inode_reserve": 1024,
+        "pid_reserve": 16,
+        "max_queue_items": 100,
+        "max_stream_bytes": 1048576,
+        "cpu_throttled_shedding_basis_points": 2000,
+        "control_latency_draining_ms": 500,
+        "pressure_window_ms": 5000
+      },
+      {
+        "profile_id": "build-test",
+        "workload_class": "build",
+        "requests": {
+          "runtime_pods": 0,
+          "workspace_pods": 1,
+          "cpu_millicores": 500,
+          "memory_bytes": 2147483648,
+          "ephemeral_bytes": 4294967296,
+          "persistent_bytes": 1073741824,
+          "pids": 256,
+          "output_bytes": 1048576,
+          "storage_inodes": 20000
+        },
+        "limits": {
+          "runtime_pods": 0,
+          "workspace_pods": 1,
+          "cpu_millicores": 2000,
+          "memory_bytes": 2147483648,
+          "ephemeral_bytes": 4294967296,
+          "persistent_bytes": 1073741824,
+          "pids": 256,
+          "output_bytes": 1048576,
+          "storage_inodes": 20000
+        },
+        "memory_watermarks": {
+          "recovery_percent": 60,
+          "warning_percent": 70,
+          "shedding_percent": 80,
+          "draining_percent": 90
+        },
+        "response_reserve_bytes": 268435456,
+        "max_allocation_bytes_per_second": 1048576,
+        "max_uninterruptible_allocation_bytes": 1048576,
+        "checkpoint_guard_bytes": 33554432,
+        "storage_reserve_bytes": 134217728,
+        "inode_reserve": 1024,
+        "pid_reserve": 16,
+        "max_queue_items": 100,
+        "max_stream_bytes": 1048576,
+        "cpu_throttled_shedding_basis_points": 2000,
+        "control_latency_draining_ms": 500,
+        "pressure_window_ms": 5000
+      },
+      {
+        "profile_id": "ingestion-test",
+        "workload_class": "ingestion",
+        "requests": {
+          "runtime_pods": 0,
+          "workspace_pods": 0,
+          "cpu_millicores": 500,
+          "memory_bytes": 2147483648,
+          "ephemeral_bytes": 4294967296,
+          "persistent_bytes": 1073741824,
+          "pids": 256,
+          "output_bytes": 1048576,
+          "storage_inodes": 20000
+        },
+        "limits": {
+          "runtime_pods": 0,
+          "workspace_pods": 0,
+          "cpu_millicores": 2000,
+          "memory_bytes": 2147483648,
+          "ephemeral_bytes": 4294967296,
+          "persistent_bytes": 1073741824,
+          "pids": 256,
+          "output_bytes": 1048576,
+          "storage_inodes": 20000
+        },
+        "memory_watermarks": {
+          "recovery_percent": 60,
+          "warning_percent": 70,
+          "shedding_percent": 80,
+          "draining_percent": 90
+        },
+        "response_reserve_bytes": 268435456,
+        "max_allocation_bytes_per_second": 1048576,
+        "max_uninterruptible_allocation_bytes": 1048576,
+        "checkpoint_guard_bytes": 33554432,
+        "storage_reserve_bytes": 134217728,
+        "inode_reserve": 1024,
+        "pid_reserve": 16,
+        "max_queue_items": 100,
+        "max_stream_bytes": 1048576,
+        "cpu_throttled_shedding_basis_points": 2000,
+        "control_latency_draining_ms": 500,
+        "pressure_window_ms": 5000
+      }
+    ],
+    "local_sample_ms": 1000,
+    "node_sample_ms": 5000,
+    "local_stale_ms": 3000,
+    "node_stale_ms": 15000,
+    "decision_latency_ms": 1000,
+    "stop_latency_ms": 15000,
+    "visibility_loss_ms": 15000,
+    "recovery_stable_ms": 60000,
+    "max_clock_skew_ms": 1000,
+    "node_warning_available_bytes": 8589934592,
+    "node_shedding_available_bytes": 6442450944,
+    "node_draining_available_bytes": 4294967296,
+    "memory_request_equals_limit": true,
+    "unknown_reservations_held": true
+  },
+  "observation": {
+    "observation_id": "observation-test",
+    "source_id": "observer-test",
+    "source_incarnation": "boot-test",
+    "sequence": 1,
+    "source_kind": "trusted_node_adapter",
+    "resource_binding_id": "node-binding-test",
+    "scope": "node",
+    "scope_uid": "node-uid-test",
+    "resource_generation": 1,
+    "metric": "memory_bytes",
+    "unit": "bytes",
+    "observed_at": "2026-11-08T00:00:00Z",
+    "interval_ms": 5000,
+    "completeness": "complete",
+    "usage": 17179869184,
+    "limit": 34359738368,
+    "available": 17179869184
+  },
+  "decision": {
+    "decision_id": "decision-test",
+    "revision": 1,
+    "binding": {
+      "tenant_id": "synthetic-example",
+      "case_id": "synthetic-example",
+      "generation": 1,
+      "task_id": "synthetic-example",
+      "objective_revision": 1,
+      "execution_epoch": 1,
+      "recovery_generation": "synthetic-example",
+      "principal_id": "synthetic-example",
+      "audience_id": "synthetic-example",
+      "application_project_id": "project-example",
+      "project_authorization_revision": 1,
+      "run_id": "run-example"
+    },
+    "resource_generation": 1,
+    "policy_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "profile_id": "runtime-test",
+    "runtime_binding_id": "runtime-test",
+    "reservation_ids": [
+      "resource-test"
+    ],
+    "observation_ids": [
+      "observation-test"
+    ],
+    "state": "normal",
+    "reason_codes": [
+      "within_bounds"
+    ],
+    "allowed_work_classes": [
+      "new_task",
+      "model",
+      "tool",
+      "existing_bounded",
+      "checkpoint",
+      "cleanup",
+      "diagnosis"
+    ],
+    "expires_at": "2026-11-08T00:00:10Z",
+    "stop_deadline": null,
+    "containment_state": "running"
+  },
+  "view": {
+    "decision_id": "decision-test",
+    "revision": 1,
+    "state": "normal",
+    "reason_codes": [
+      "within_bounds"
+    ],
+    "observation_age_ms": 1000,
+    "allowed_work_classes": [
+      "new_task",
+      "model",
+      "tool",
+      "existing_bounded",
+      "checkpoint",
+      "cleanup",
+      "diagnosis"
+    ],
+    "next_action": "continue"
+  },
+  "schemas": [
+    {
+      "name": "ResourceQuantities-valid",
+      "definition": "ResourceQuantities",
+      "value": {
+        "runtime_pods": 1,
+        "workspace_pods": 0,
+        "cpu_millicores": 2000,
+        "memory_bytes": 2147483648,
+        "ephemeral_bytes": 4294967296,
+        "persistent_bytes": 1073741824,
+        "pids": 256,
+        "output_bytes": 1048576,
+        "storage_inodes": 20000
+      },
+      "valid": true
+    },
+    {
+      "name": "ResourceQuantities-unknown-field",
+      "definition": "ResourceQuantities",
+      "value": {
+        "runtime_pods": 1,
+        "workspace_pods": 0,
+        "cpu_millicores": 2000,
+        "memory_bytes": 2147483648,
+        "ephemeral_bytes": 4294967296,
+        "persistent_bytes": 1073741824,
+        "pids": 256,
+        "output_bytes": 1048576,
+        "unregistered_field": true,
+        "storage_inodes": 20000
+      },
+      "valid": false
+    },
+    {
+      "name": "ResourceWatermarks-valid",
+      "definition": "ResourceWatermarks",
+      "value": {
+        "recovery_percent": 60,
+        "warning_percent": 70,
+        "shedding_percent": 80,
+        "draining_percent": 90
+      },
+      "valid": true
+    },
+    {
+      "name": "ResourceWatermarks-unknown-field",
+      "definition": "ResourceWatermarks",
+      "value": {
+        "recovery_percent": 60,
+        "warning_percent": 70,
+        "shedding_percent": 80,
+        "draining_percent": 90,
+        "unregistered_field": true
+      },
+      "valid": false
+    },
+    {
+      "name": "ResourceWorkloadProfile-valid",
+      "definition": "ResourceWorkloadProfile",
+      "value": {
+        "profile_id": "runtime-test",
+        "workload_class": "runtime",
+        "requests": {
+          "runtime_pods": 1,
+          "workspace_pods": 0,
+          "cpu_millicores": 500,
+          "memory_bytes": 2147483648,
+          "ephemeral_bytes": 4294967296,
+          "persistent_bytes": 1073741824,
+          "pids": 256,
+          "output_bytes": 1048576,
+          "storage_inodes": 20000
+        },
+        "limits": {
+          "runtime_pods": 1,
+          "workspace_pods": 0,
+          "cpu_millicores": 2000,
+          "memory_bytes": 2147483648,
+          "ephemeral_bytes": 4294967296,
+          "persistent_bytes": 1073741824,
+          "pids": 256,
+          "output_bytes": 1048576,
+          "storage_inodes": 20000
+        },
+        "memory_watermarks": {
+          "recovery_percent": 60,
+          "warning_percent": 70,
+          "shedding_percent": 80,
+          "draining_percent": 90
+        },
+        "response_reserve_bytes": 268435456,
+        "max_allocation_bytes_per_second": 1048576,
+        "max_uninterruptible_allocation_bytes": 1048576,
+        "checkpoint_guard_bytes": 33554432,
+        "storage_reserve_bytes": 134217728,
+        "inode_reserve": 1024,
+        "pid_reserve": 16,
+        "max_queue_items": 100,
+        "max_stream_bytes": 1048576,
+        "cpu_throttled_shedding_basis_points": 2000,
+        "control_latency_draining_ms": 500,
+        "pressure_window_ms": 5000
+      },
+      "valid": true
+    },
+    {
+      "name": "ResourceWorkloadProfile-unknown-field",
+      "definition": "ResourceWorkloadProfile",
+      "value": {
+        "profile_id": "runtime-test",
+        "workload_class": "runtime",
+        "requests": {
+          "runtime_pods": 1,
+          "workspace_pods": 0,
+          "cpu_millicores": 500,
+          "memory_bytes": 2147483648,
+          "ephemeral_bytes": 4294967296,
+          "persistent_bytes": 1073741824,
+          "pids": 256,
+          "output_bytes": 1048576,
+          "storage_inodes": 20000
+        },
+        "limits": {
+          "runtime_pods": 1,
+          "workspace_pods": 0,
+          "cpu_millicores": 2000,
+          "memory_bytes": 2147483648,
+          "ephemeral_bytes": 4294967296,
+          "persistent_bytes": 1073741824,
+          "pids": 256,
+          "output_bytes": 1048576,
+          "storage_inodes": 20000
+        },
+        "memory_watermarks": {
+          "recovery_percent": 60,
+          "warning_percent": 70,
+          "shedding_percent": 80,
+          "draining_percent": 90
+        },
+        "response_reserve_bytes": 268435456,
+        "max_allocation_bytes_per_second": 1048576,
+        "max_uninterruptible_allocation_bytes": 1048576,
+        "checkpoint_guard_bytes": 33554432,
+        "storage_reserve_bytes": 134217728,
+        "inode_reserve": 1024,
+        "pid_reserve": 16,
+        "max_queue_items": 100,
+        "max_stream_bytes": 1048576,
+        "cpu_throttled_shedding_basis_points": 2000,
+        "control_latency_draining_ms": 500,
+        "pressure_window_ms": 5000,
+        "unregistered_field": true
+      },
+      "valid": false
+    },
+    {
+      "name": "ResourceManagementPolicy-valid",
+      "definition": "ResourceManagementPolicy",
+      "value": {
+        "schema_version": 1,
+        "policy_id": "resource-test-v1",
+        "platform_profile_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "workload_profiles": [
+          {
+            "profile_id": "runtime-test",
+            "workload_class": "runtime",
+            "requests": {
+              "runtime_pods": 1,
+              "workspace_pods": 0,
+              "cpu_millicores": 500,
+              "memory_bytes": 2147483648,
+              "ephemeral_bytes": 4294967296,
+              "persistent_bytes": 1073741824,
+              "pids": 256,
+              "output_bytes": 1048576,
+              "storage_inodes": 20000
+            },
+            "limits": {
+              "runtime_pods": 1,
+              "workspace_pods": 0,
+              "cpu_millicores": 2000,
+              "memory_bytes": 2147483648,
+              "ephemeral_bytes": 4294967296,
+              "persistent_bytes": 1073741824,
+              "pids": 256,
+              "output_bytes": 1048576,
+              "storage_inodes": 20000
+            },
+            "memory_watermarks": {
+              "recovery_percent": 60,
+              "warning_percent": 70,
+              "shedding_percent": 80,
+              "draining_percent": 90
+            },
+            "response_reserve_bytes": 268435456,
+            "max_allocation_bytes_per_second": 1048576,
+            "max_uninterruptible_allocation_bytes": 1048576,
+            "checkpoint_guard_bytes": 33554432,
+            "storage_reserve_bytes": 134217728,
+            "inode_reserve": 1024,
+            "pid_reserve": 16,
+            "max_queue_items": 100,
+            "max_stream_bytes": 1048576,
+            "cpu_throttled_shedding_basis_points": 2000,
+            "control_latency_draining_ms": 500,
+            "pressure_window_ms": 5000
+          },
+          {
+            "profile_id": "workspace-test",
+            "workload_class": "workspace",
+            "requests": {
+              "runtime_pods": 0,
+              "workspace_pods": 1,
+              "cpu_millicores": 500,
+              "memory_bytes": 2147483648,
+              "ephemeral_bytes": 4294967296,
+              "persistent_bytes": 1073741824,
+              "pids": 256,
+              "output_bytes": 1048576,
+              "storage_inodes": 20000
+            },
+            "limits": {
+              "runtime_pods": 0,
+              "workspace_pods": 1,
+              "cpu_millicores": 2000,
+              "memory_bytes": 2147483648,
+              "ephemeral_bytes": 4294967296,
+              "persistent_bytes": 1073741824,
+              "pids": 256,
+              "output_bytes": 1048576,
+              "storage_inodes": 20000
+            },
+            "memory_watermarks": {
+              "recovery_percent": 60,
+              "warning_percent": 70,
+              "shedding_percent": 80,
+              "draining_percent": 90
+            },
+            "response_reserve_bytes": 268435456,
+            "max_allocation_bytes_per_second": 1048576,
+            "max_uninterruptible_allocation_bytes": 1048576,
+            "checkpoint_guard_bytes": 33554432,
+            "storage_reserve_bytes": 134217728,
+            "inode_reserve": 1024,
+            "pid_reserve": 16,
+            "max_queue_items": 100,
+            "max_stream_bytes": 1048576,
+            "cpu_throttled_shedding_basis_points": 2000,
+            "control_latency_draining_ms": 500,
+            "pressure_window_ms": 5000
+          },
+          {
+            "profile_id": "control-test",
+            "workload_class": "control",
+            "requests": {
+              "runtime_pods": 0,
+              "workspace_pods": 0,
+              "cpu_millicores": 500,
+              "memory_bytes": 2147483648,
+              "ephemeral_bytes": 4294967296,
+              "persistent_bytes": 1073741824,
+              "pids": 256,
+              "output_bytes": 1048576,
+              "storage_inodes": 20000
+            },
+            "limits": {
+              "runtime_pods": 0,
+              "workspace_pods": 0,
+              "cpu_millicores": 2000,
+              "memory_bytes": 2147483648,
+              "ephemeral_bytes": 4294967296,
+              "persistent_bytes": 1073741824,
+              "pids": 256,
+              "output_bytes": 1048576,
+              "storage_inodes": 20000
+            },
+            "memory_watermarks": {
+              "recovery_percent": 60,
+              "warning_percent": 70,
+              "shedding_percent": 80,
+              "draining_percent": 90
+            },
+            "response_reserve_bytes": 268435456,
+            "max_allocation_bytes_per_second": 1048576,
+            "max_uninterruptible_allocation_bytes": 1048576,
+            "checkpoint_guard_bytes": 33554432,
+            "storage_reserve_bytes": 134217728,
+            "inode_reserve": 1024,
+            "pid_reserve": 16,
+            "max_queue_items": 100,
+            "max_stream_bytes": 1048576,
+            "cpu_throttled_shedding_basis_points": 2000,
+            "control_latency_draining_ms": 500,
+            "pressure_window_ms": 5000
+          },
+          {
+            "profile_id": "hook-test",
+            "workload_class": "hook",
+            "requests": {
+              "runtime_pods": 0,
+              "workspace_pods": 1,
+              "cpu_millicores": 500,
+              "memory_bytes": 2147483648,
+              "ephemeral_bytes": 4294967296,
+              "persistent_bytes": 1073741824,
+              "pids": 256,
+              "output_bytes": 1048576,
+              "storage_inodes": 20000
+            },
+            "limits": {
+              "runtime_pods": 0,
+              "workspace_pods": 1,
+              "cpu_millicores": 2000,
+              "memory_bytes": 2147483648,
+              "ephemeral_bytes": 4294967296,
+              "persistent_bytes": 1073741824,
+              "pids": 256,
+              "output_bytes": 1048576,
+              "storage_inodes": 20000
+            },
+            "memory_watermarks": {
+              "recovery_percent": 60,
+              "warning_percent": 70,
+              "shedding_percent": 80,
+              "draining_percent": 90
+            },
+            "response_reserve_bytes": 268435456,
+            "max_allocation_bytes_per_second": 1048576,
+            "max_uninterruptible_allocation_bytes": 1048576,
+            "checkpoint_guard_bytes": 33554432,
+            "storage_reserve_bytes": 134217728,
+            "inode_reserve": 1024,
+            "pid_reserve": 16,
+            "max_queue_items": 100,
+            "max_stream_bytes": 1048576,
+            "cpu_throttled_shedding_basis_points": 2000,
+            "control_latency_draining_ms": 500,
+            "pressure_window_ms": 5000
+          },
+          {
+            "profile_id": "build-test",
+            "workload_class": "build",
+            "requests": {
+              "runtime_pods": 0,
+              "workspace_pods": 1,
+              "cpu_millicores": 500,
+              "memory_bytes": 2147483648,
+              "ephemeral_bytes": 4294967296,
+              "persistent_bytes": 1073741824,
+              "pids": 256,
+              "output_bytes": 1048576,
+              "storage_inodes": 20000
+            },
+            "limits": {
+              "runtime_pods": 0,
+              "workspace_pods": 1,
+              "cpu_millicores": 2000,
+              "memory_bytes": 2147483648,
+              "ephemeral_bytes": 4294967296,
+              "persistent_bytes": 1073741824,
+              "pids": 256,
+              "output_bytes": 1048576,
+              "storage_inodes": 20000
+            },
+            "memory_watermarks": {
+              "recovery_percent": 60,
+              "warning_percent": 70,
+              "shedding_percent": 80,
+              "draining_percent": 90
+            },
+            "response_reserve_bytes": 268435456,
+            "max_allocation_bytes_per_second": 1048576,
+            "max_uninterruptible_allocation_bytes": 1048576,
+            "checkpoint_guard_bytes": 33554432,
+            "storage_reserve_bytes": 134217728,
+            "inode_reserve": 1024,
+            "pid_reserve": 16,
+            "max_queue_items": 100,
+            "max_stream_bytes": 1048576,
+            "cpu_throttled_shedding_basis_points": 2000,
+            "control_latency_draining_ms": 500,
+            "pressure_window_ms": 5000
+          },
+          {
+            "profile_id": "ingestion-test",
+            "workload_class": "ingestion",
+            "requests": {
+              "runtime_pods": 0,
+              "workspace_pods": 0,
+              "cpu_millicores": 500,
+              "memory_bytes": 2147483648,
+              "ephemeral_bytes": 4294967296,
+              "persistent_bytes": 1073741824,
+              "pids": 256,
+              "output_bytes": 1048576,
+              "storage_inodes": 20000
+            },
+            "limits": {
+              "runtime_pods": 0,
+              "workspace_pods": 0,
+              "cpu_millicores": 2000,
+              "memory_bytes": 2147483648,
+              "ephemeral_bytes": 4294967296,
+              "persistent_bytes": 1073741824,
+              "pids": 256,
+              "output_bytes": 1048576,
+              "storage_inodes": 20000
+            },
+            "memory_watermarks": {
+              "recovery_percent": 60,
+              "warning_percent": 70,
+              "shedding_percent": 80,
+              "draining_percent": 90
+            },
+            "response_reserve_bytes": 268435456,
+            "max_allocation_bytes_per_second": 1048576,
+            "max_uninterruptible_allocation_bytes": 1048576,
+            "checkpoint_guard_bytes": 33554432,
+            "storage_reserve_bytes": 134217728,
+            "inode_reserve": 1024,
+            "pid_reserve": 16,
+            "max_queue_items": 100,
+            "max_stream_bytes": 1048576,
+            "cpu_throttled_shedding_basis_points": 2000,
+            "control_latency_draining_ms": 500,
+            "pressure_window_ms": 5000
+          }
+        ],
+        "local_sample_ms": 1000,
+        "node_sample_ms": 5000,
+        "local_stale_ms": 3000,
+        "node_stale_ms": 15000,
+        "decision_latency_ms": 1000,
+        "stop_latency_ms": 15000,
+        "visibility_loss_ms": 15000,
+        "recovery_stable_ms": 60000,
+        "max_clock_skew_ms": 1000,
+        "node_warning_available_bytes": 8589934592,
+        "node_shedding_available_bytes": 6442450944,
+        "node_draining_available_bytes": 4294967296,
+        "memory_request_equals_limit": true,
+        "unknown_reservations_held": true
+      },
+      "valid": true
+    },
+    {
+      "name": "ResourceManagementPolicy-unknown-field",
+      "definition": "ResourceManagementPolicy",
+      "value": {
+        "schema_version": 1,
+        "policy_id": "resource-test-v1",
+        "platform_profile_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "workload_profiles": [
+          {
+            "profile_id": "runtime-test",
+            "workload_class": "runtime",
+            "requests": {
+              "runtime_pods": 1,
+              "workspace_pods": 0,
+              "cpu_millicores": 500,
+              "memory_bytes": 2147483648,
+              "ephemeral_bytes": 4294967296,
+              "persistent_bytes": 1073741824,
+              "pids": 256,
+              "output_bytes": 1048576,
+              "storage_inodes": 20000
+            },
+            "limits": {
+              "runtime_pods": 1,
+              "workspace_pods": 0,
+              "cpu_millicores": 2000,
+              "memory_bytes": 2147483648,
+              "ephemeral_bytes": 4294967296,
+              "persistent_bytes": 1073741824,
+              "pids": 256,
+              "output_bytes": 1048576,
+              "storage_inodes": 20000
+            },
+            "memory_watermarks": {
+              "recovery_percent": 60,
+              "warning_percent": 70,
+              "shedding_percent": 80,
+              "draining_percent": 90
+            },
+            "response_reserve_bytes": 268435456,
+            "max_allocation_bytes_per_second": 1048576,
+            "max_uninterruptible_allocation_bytes": 1048576,
+            "checkpoint_guard_bytes": 33554432,
+            "storage_reserve_bytes": 134217728,
+            "inode_reserve": 1024,
+            "pid_reserve": 16,
+            "max_queue_items": 100,
+            "max_stream_bytes": 1048576,
+            "cpu_throttled_shedding_basis_points": 2000,
+            "control_latency_draining_ms": 500,
+            "pressure_window_ms": 5000
+          },
+          {
+            "profile_id": "workspace-test",
+            "workload_class": "workspace",
+            "requests": {
+              "runtime_pods": 0,
+              "workspace_pods": 1,
+              "cpu_millicores": 500,
+              "memory_bytes": 2147483648,
+              "ephemeral_bytes": 4294967296,
+              "persistent_bytes": 1073741824,
+              "pids": 256,
+              "output_bytes": 1048576,
+              "storage_inodes": 20000
+            },
+            "limits": {
+              "runtime_pods": 0,
+              "workspace_pods": 1,
+              "cpu_millicores": 2000,
+              "memory_bytes": 2147483648,
+              "ephemeral_bytes": 4294967296,
+              "persistent_bytes": 1073741824,
+              "pids": 256,
+              "output_bytes": 1048576,
+              "storage_inodes": 20000
+            },
+            "memory_watermarks": {
+              "recovery_percent": 60,
+              "warning_percent": 70,
+              "shedding_percent": 80,
+              "draining_percent": 90
+            },
+            "response_reserve_bytes": 268435456,
+            "max_allocation_bytes_per_second": 1048576,
+            "max_uninterruptible_allocation_bytes": 1048576,
+            "checkpoint_guard_bytes": 33554432,
+            "storage_reserve_bytes": 134217728,
+            "inode_reserve": 1024,
+            "pid_reserve": 16,
+            "max_queue_items": 100,
+            "max_stream_bytes": 1048576,
+            "cpu_throttled_shedding_basis_points": 2000,
+            "control_latency_draining_ms": 500,
+            "pressure_window_ms": 5000
+          },
+          {
+            "profile_id": "control-test",
+            "workload_class": "control",
+            "requests": {
+              "runtime_pods": 0,
+              "workspace_pods": 0,
+              "cpu_millicores": 500,
+              "memory_bytes": 2147483648,
+              "ephemeral_bytes": 4294967296,
+              "persistent_bytes": 1073741824,
+              "pids": 256,
+              "output_bytes": 1048576,
+              "storage_inodes": 20000
+            },
+            "limits": {
+              "runtime_pods": 0,
+              "workspace_pods": 0,
+              "cpu_millicores": 2000,
+              "memory_bytes": 2147483648,
+              "ephemeral_bytes": 4294967296,
+              "persistent_bytes": 1073741824,
+              "pids": 256,
+              "output_bytes": 1048576,
+              "storage_inodes": 20000
+            },
+            "memory_watermarks": {
+              "recovery_percent": 60,
+              "warning_percent": 70,
+              "shedding_percent": 80,
+              "draining_percent": 90
+            },
+            "response_reserve_bytes": 268435456,
+            "max_allocation_bytes_per_second": 1048576,
+            "max_uninterruptible_allocation_bytes": 1048576,
+            "checkpoint_guard_bytes": 33554432,
+            "storage_reserve_bytes": 134217728,
+            "inode_reserve": 1024,
+            "pid_reserve": 16,
+            "max_queue_items": 100,
+            "max_stream_bytes": 1048576,
+            "cpu_throttled_shedding_basis_points": 2000,
+            "control_latency_draining_ms": 500,
+            "pressure_window_ms": 5000
+          },
+          {
+            "profile_id": "hook-test",
+            "workload_class": "hook",
+            "requests": {
+              "runtime_pods": 0,
+              "workspace_pods": 1,
+              "cpu_millicores": 500,
+              "memory_bytes": 2147483648,
+              "ephemeral_bytes": 4294967296,
+              "persistent_bytes": 1073741824,
+              "pids": 256,
+              "output_bytes": 1048576,
+              "storage_inodes": 20000
+            },
+            "limits": {
+              "runtime_pods": 0,
+              "workspace_pods": 1,
+              "cpu_millicores": 2000,
+              "memory_bytes": 2147483648,
+              "ephemeral_bytes": 4294967296,
+              "persistent_bytes": 1073741824,
+              "pids": 256,
+              "output_bytes": 1048576,
+              "storage_inodes": 20000
+            },
+            "memory_watermarks": {
+              "recovery_percent": 60,
+              "warning_percent": 70,
+              "shedding_percent": 80,
+              "draining_percent": 90
+            },
+            "response_reserve_bytes": 268435456,
+            "max_allocation_bytes_per_second": 1048576,
+            "max_uninterruptible_allocation_bytes": 1048576,
+            "checkpoint_guard_bytes": 33554432,
+            "storage_reserve_bytes": 134217728,
+            "inode_reserve": 1024,
+            "pid_reserve": 16,
+            "max_queue_items": 100,
+            "max_stream_bytes": 1048576,
+            "cpu_throttled_shedding_basis_points": 2000,
+            "control_latency_draining_ms": 500,
+            "pressure_window_ms": 5000
+          },
+          {
+            "profile_id": "build-test",
+            "workload_class": "build",
+            "requests": {
+              "runtime_pods": 0,
+              "workspace_pods": 1,
+              "cpu_millicores": 500,
+              "memory_bytes": 2147483648,
+              "ephemeral_bytes": 4294967296,
+              "persistent_bytes": 1073741824,
+              "pids": 256,
+              "output_bytes": 1048576,
+              "storage_inodes": 20000
+            },
+            "limits": {
+              "runtime_pods": 0,
+              "workspace_pods": 1,
+              "cpu_millicores": 2000,
+              "memory_bytes": 2147483648,
+              "ephemeral_bytes": 4294967296,
+              "persistent_bytes": 1073741824,
+              "pids": 256,
+              "output_bytes": 1048576,
+              "storage_inodes": 20000
+            },
+            "memory_watermarks": {
+              "recovery_percent": 60,
+              "warning_percent": 70,
+              "shedding_percent": 80,
+              "draining_percent": 90
+            },
+            "response_reserve_bytes": 268435456,
+            "max_allocation_bytes_per_second": 1048576,
+            "max_uninterruptible_allocation_bytes": 1048576,
+            "checkpoint_guard_bytes": 33554432,
+            "storage_reserve_bytes": 134217728,
+            "inode_reserve": 1024,
+            "pid_reserve": 16,
+            "max_queue_items": 100,
+            "max_stream_bytes": 1048576,
+            "cpu_throttled_shedding_basis_points": 2000,
+            "control_latency_draining_ms": 500,
+            "pressure_window_ms": 5000
+          },
+          {
+            "profile_id": "ingestion-test",
+            "workload_class": "ingestion",
+            "requests": {
+              "runtime_pods": 0,
+              "workspace_pods": 0,
+              "cpu_millicores": 500,
+              "memory_bytes": 2147483648,
+              "ephemeral_bytes": 4294967296,
+              "persistent_bytes": 1073741824,
+              "pids": 256,
+              "output_bytes": 1048576,
+              "storage_inodes": 20000
+            },
+            "limits": {
+              "runtime_pods": 0,
+              "workspace_pods": 0,
+              "cpu_millicores": 2000,
+              "memory_bytes": 2147483648,
+              "ephemeral_bytes": 4294967296,
+              "persistent_bytes": 1073741824,
+              "pids": 256,
+              "output_bytes": 1048576,
+              "storage_inodes": 20000
+            },
+            "memory_watermarks": {
+              "recovery_percent": 60,
+              "warning_percent": 70,
+              "shedding_percent": 80,
+              "draining_percent": 90
+            },
+            "response_reserve_bytes": 268435456,
+            "max_allocation_bytes_per_second": 1048576,
+            "max_uninterruptible_allocation_bytes": 1048576,
+            "checkpoint_guard_bytes": 33554432,
+            "storage_reserve_bytes": 134217728,
+            "inode_reserve": 1024,
+            "pid_reserve": 16,
+            "max_queue_items": 100,
+            "max_stream_bytes": 1048576,
+            "cpu_throttled_shedding_basis_points": 2000,
+            "control_latency_draining_ms": 500,
+            "pressure_window_ms": 5000
+          }
+        ],
+        "local_sample_ms": 1000,
+        "node_sample_ms": 5000,
+        "local_stale_ms": 3000,
+        "node_stale_ms": 15000,
+        "decision_latency_ms": 1000,
+        "stop_latency_ms": 15000,
+        "visibility_loss_ms": 15000,
+        "recovery_stable_ms": 60000,
+        "max_clock_skew_ms": 1000,
+        "node_warning_available_bytes": 8589934592,
+        "node_shedding_available_bytes": 6442450944,
+        "node_draining_available_bytes": 4294967296,
+        "memory_request_equals_limit": true,
+        "unknown_reservations_held": true,
+        "unregistered_field": true
+      },
+      "valid": false
+    },
+    {
+      "name": "ResourceObservation-valid",
+      "definition": "ResourceObservation",
+      "value": {
+        "observation_id": "observation-test",
+        "source_id": "observer-test",
+        "source_incarnation": "boot-test",
+        "sequence": 1,
+        "source_kind": "trusted_node_adapter",
+        "resource_binding_id": "node-binding-test",
+        "scope": "node",
+        "scope_uid": "node-uid-test",
+        "resource_generation": 1,
+        "metric": "memory_bytes",
+        "unit": "bytes",
+        "observed_at": "2026-11-08T00:00:00Z",
+        "interval_ms": 5000,
+        "completeness": "complete",
+        "usage": 17179869184,
+        "limit": 34359738368,
+        "available": 17179869184
+      },
+      "valid": true
+    },
+    {
+      "name": "ResourceObservation-unknown-field",
+      "definition": "ResourceObservation",
+      "value": {
+        "observation_id": "observation-test",
+        "source_id": "observer-test",
+        "source_incarnation": "boot-test",
+        "sequence": 1,
+        "source_kind": "trusted_node_adapter",
+        "resource_binding_id": "node-binding-test",
+        "scope": "node",
+        "scope_uid": "node-uid-test",
+        "resource_generation": 1,
+        "metric": "memory_bytes",
+        "unit": "bytes",
+        "observed_at": "2026-11-08T00:00:00Z",
+        "interval_ms": 5000,
+        "completeness": "complete",
+        "usage": 17179869184,
+        "limit": 34359738368,
+        "available": 17179869184,
+        "unregistered_field": true
+      },
+      "valid": false
+    },
+    {
+      "name": "ResourceObservationBatch-valid",
+      "definition": "ResourceObservationBatch",
+      "value": {
+        "batch_id": "batch-test",
+        "observations": [
+          {
+            "observation_id": "observation-test",
+            "source_id": "observer-test",
+            "source_incarnation": "boot-test",
+            "sequence": 1,
+            "source_kind": "trusted_node_adapter",
+            "resource_binding_id": "node-binding-test",
+            "scope": "node",
+            "scope_uid": "node-uid-test",
+            "resource_generation": 1,
+            "metric": "memory_bytes",
+            "unit": "bytes",
+            "observed_at": "2026-11-08T00:00:00Z",
+            "interval_ms": 5000,
+            "completeness": "complete",
+            "usage": 17179869184,
+            "limit": 34359738368,
+            "available": 17179869184
+          }
+        ]
+      },
+      "valid": true
+    },
+    {
+      "name": "ResourceObservationBatch-unknown-field",
+      "definition": "ResourceObservationBatch",
+      "value": {
+        "batch_id": "batch-test",
+        "observations": [
+          {
+            "observation_id": "observation-test",
+            "source_id": "observer-test",
+            "source_incarnation": "boot-test",
+            "sequence": 1,
+            "source_kind": "trusted_node_adapter",
+            "resource_binding_id": "node-binding-test",
+            "scope": "node",
+            "scope_uid": "node-uid-test",
+            "resource_generation": 1,
+            "metric": "memory_bytes",
+            "unit": "bytes",
+            "observed_at": "2026-11-08T00:00:00Z",
+            "interval_ms": 5000,
+            "completeness": "complete",
+            "usage": 17179869184,
+            "limit": 34359738368,
+            "available": 17179869184
+          }
+        ],
+        "unregistered_field": true
+      },
+      "valid": false
+    },
+    {
+      "name": "ResourceObservationReceipt-valid",
+      "definition": "ResourceObservationReceipt",
+      "value": {
+        "batch_id": "batch-test",
+        "receipt_id": "receipt-test",
+        "accepted_at": "2026-11-08T00:00:01Z",
+        "observation_ids": [
+          "observation-test"
+        ]
+      },
+      "valid": true
+    },
+    {
+      "name": "ResourceObservationReceipt-unknown-field",
+      "definition": "ResourceObservationReceipt",
+      "value": {
+        "batch_id": "batch-test",
+        "receipt_id": "receipt-test",
+        "accepted_at": "2026-11-08T00:00:01Z",
+        "observation_ids": [
+          "observation-test"
+        ],
+        "unregistered_field": true
+      },
+      "valid": false
+    },
+    {
+      "name": "ResourceDecision-valid",
+      "definition": "ResourceDecision",
+      "value": {
+        "decision_id": "decision-test",
+        "revision": 1,
+        "binding": {
+          "tenant_id": "synthetic-example",
+          "case_id": "synthetic-example",
+          "generation": 1,
+          "task_id": "synthetic-example",
+          "objective_revision": 1,
+          "execution_epoch": 1,
+          "recovery_generation": "synthetic-example",
+          "principal_id": "synthetic-example",
+          "audience_id": "synthetic-example",
+          "application_project_id": "project-example",
+          "project_authorization_revision": 1,
+          "run_id": "run-example"
+        },
+        "resource_generation": 1,
+        "policy_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "profile_id": "runtime-test",
+        "runtime_binding_id": "runtime-test",
+        "reservation_ids": [
+          "resource-test"
+        ],
+        "observation_ids": [
+          "observation-test"
+        ],
+        "state": "normal",
+        "reason_codes": [
+          "within_bounds"
+        ],
+        "allowed_work_classes": [
+          "new_task",
+          "model",
+          "tool",
+          "existing_bounded",
+          "checkpoint",
+          "cleanup",
+          "diagnosis"
+        ],
+        "expires_at": "2026-11-08T00:00:10Z",
+        "stop_deadline": null,
+        "containment_state": "running"
+      },
+      "valid": true
+    },
+    {
+      "name": "ResourceDecision-unknown-field",
+      "definition": "ResourceDecision",
+      "value": {
+        "decision_id": "decision-test",
+        "revision": 1,
+        "binding": {
+          "tenant_id": "synthetic-example",
+          "case_id": "synthetic-example",
+          "generation": 1,
+          "task_id": "synthetic-example",
+          "objective_revision": 1,
+          "execution_epoch": 1,
+          "recovery_generation": "synthetic-example",
+          "principal_id": "synthetic-example",
+          "audience_id": "synthetic-example",
+          "application_project_id": "project-example",
+          "project_authorization_revision": 1,
+          "run_id": "run-example"
+        },
+        "resource_generation": 1,
+        "policy_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "profile_id": "runtime-test",
+        "runtime_binding_id": "runtime-test",
+        "reservation_ids": [
+          "resource-test"
+        ],
+        "observation_ids": [
+          "observation-test"
+        ],
+        "state": "normal",
+        "reason_codes": [
+          "within_bounds"
+        ],
+        "allowed_work_classes": [
+          "new_task",
+          "model",
+          "tool",
+          "existing_bounded",
+          "checkpoint",
+          "cleanup",
+          "diagnosis"
+        ],
+        "expires_at": "2026-11-08T00:00:10Z",
+        "stop_deadline": null,
+        "containment_state": "running",
+        "unregistered_field": true
+      },
+      "valid": false
+    },
+    {
+      "name": "TaskResourceView-valid",
+      "definition": "TaskResourceView",
+      "value": {
+        "decision_id": "decision-test",
+        "revision": 1,
+        "state": "normal",
+        "reason_codes": [
+          "within_bounds"
+        ],
+        "observation_age_ms": 1000,
+        "allowed_work_classes": [
+          "new_task",
+          "model",
+          "tool",
+          "existing_bounded",
+          "checkpoint",
+          "cleanup",
+          "diagnosis"
+        ],
+        "next_action": "continue"
+      },
+      "valid": true
+    },
+    {
+      "name": "TaskResourceView-unknown-field",
+      "definition": "TaskResourceView",
+      "value": {
+        "decision_id": "decision-test",
+        "revision": 1,
+        "state": "normal",
+        "reason_codes": [
+          "within_bounds"
+        ],
+        "observation_age_ms": 1000,
+        "allowed_work_classes": [
+          "new_task",
+          "model",
+          "tool",
+          "existing_bounded",
+          "checkpoint",
+          "cleanup",
+          "diagnosis"
+        ],
+        "next_action": "continue",
+        "unregistered_field": true
+      },
+      "valid": false
+    },
+    {
+      "name": "active-reservation",
+      "definition": "RunResourceReservation",
+      "value": {
+        "reservation_id": "resource-test",
+        "run_id": "run-example",
+        "task_group_id": "group-test",
+        "parent_reservation_id": "parent-test",
+        "lease_epoch": 1,
+        "resource_class": "memory_bytes",
+        "reserved": 2147483648,
+        "consumed": 1073741824,
+        "uncertain": 0,
+        "state": "active",
+        "binding": {
+          "tenant_id": "synthetic-example",
+          "case_id": "synthetic-example",
+          "generation": 1,
+          "task_id": "synthetic-example",
+          "objective_revision": 1,
+          "execution_epoch": 1,
+          "recovery_generation": "synthetic-example",
+          "principal_id": "synthetic-example",
+          "audience_id": "synthetic-example",
+          "application_project_id": "project-example",
+          "project_authorization_revision": 1,
+          "run_id": "run-example"
+        },
+        "resource_generation": 1,
+        "profile_id": "runtime-test",
+        "policy_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "creation_intent_id": "creation-test",
+        "runtime_binding_id": "runtime-test",
+        "release_reason": null,
+        "release_receipt_id": null,
+        "resource_scope": "runtime",
+        "scope_binding_id": "runtime-test"
+      },
+      "valid": true
+    },
+    {
+      "name": "released-reservation",
+      "definition": "RunResourceReservation",
+      "value": {
+        "reservation_id": "resource-test",
+        "run_id": "run-example",
+        "task_group_id": "group-test",
+        "parent_reservation_id": "parent-test",
+        "lease_epoch": 1,
+        "resource_class": "memory_bytes",
+        "reserved": 2147483648,
+        "consumed": 1073741824,
+        "uncertain": 0,
+        "state": "released",
+        "binding": {
+          "tenant_id": "synthetic-example",
+          "case_id": "synthetic-example",
+          "generation": 1,
+          "task_id": "synthetic-example",
+          "objective_revision": 1,
+          "execution_epoch": 1,
+          "recovery_generation": "synthetic-example",
+          "principal_id": "synthetic-example",
+          "audience_id": "synthetic-example",
+          "application_project_id": "project-example",
+          "project_authorization_revision": 1,
+          "run_id": "run-example"
+        },
+        "resource_generation": 1,
+        "profile_id": "runtime-test",
+        "policy_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "creation_intent_id": "creation-test",
+        "runtime_binding_id": "runtime-test",
+        "release_reason": "quiescent",
+        "release_receipt_id": "receipt-test",
+        "resource_scope": "runtime",
+        "scope_binding_id": "runtime-test"
+      },
+      "valid": true
+    },
+    {
+      "name": "release-missing-receipt",
+      "definition": "RunResourceReservation",
+      "value": {
+        "reservation_id": "resource-test",
+        "run_id": "run-example",
+        "task_group_id": "group-test",
+        "parent_reservation_id": "parent-test",
+        "lease_epoch": 1,
+        "resource_class": "memory_bytes",
+        "reserved": 2147483648,
+        "consumed": 1073741824,
+        "uncertain": 0,
+        "state": "released",
+        "binding": {
+          "tenant_id": "synthetic-example",
+          "case_id": "synthetic-example",
+          "generation": 1,
+          "task_id": "synthetic-example",
+          "objective_revision": 1,
+          "execution_epoch": 1,
+          "recovery_generation": "synthetic-example",
+          "principal_id": "synthetic-example",
+          "audience_id": "synthetic-example",
+          "application_project_id": "project-example",
+          "project_authorization_revision": 1,
+          "run_id": "run-example"
+        },
+        "resource_generation": 1,
+        "profile_id": "runtime-test",
+        "policy_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "creation_intent_id": "creation-test",
+        "runtime_binding_id": "runtime-test",
+        "release_reason": "quiescent",
+        "release_receipt_id": null,
+        "resource_scope": "runtime",
+        "scope_binding_id": "runtime-test"
+      },
+      "valid": false
+    },
+    {
+      "name": "release-unknown-capacity",
+      "definition": "RunResourceReservation",
+      "value": {
+        "reservation_id": "resource-test",
+        "run_id": "run-example",
+        "task_group_id": "group-test",
+        "parent_reservation_id": "parent-test",
+        "lease_epoch": 1,
+        "resource_class": "memory_bytes",
+        "reserved": 2147483648,
+        "consumed": 1073741824,
+        "uncertain": 1,
+        "state": "released",
+        "binding": {
+          "tenant_id": "synthetic-example",
+          "case_id": "synthetic-example",
+          "generation": 1,
+          "task_id": "synthetic-example",
+          "objective_revision": 1,
+          "execution_epoch": 1,
+          "recovery_generation": "synthetic-example",
+          "principal_id": "synthetic-example",
+          "audience_id": "synthetic-example",
+          "application_project_id": "project-example",
+          "project_authorization_revision": 1,
+          "run_id": "run-example"
+        },
+        "resource_generation": 1,
+        "profile_id": "runtime-test",
+        "policy_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "creation_intent_id": "creation-test",
+        "runtime_binding_id": "runtime-test",
+        "release_reason": "quiescent",
+        "release_receipt_id": "receipt-test",
+        "resource_scope": "runtime",
+        "scope_binding_id": "runtime-test"
+      },
+      "valid": false
+    }
+  ],
+  "cases": [
+    {
+      "name": "valid",
+      "mutations": [],
+      "expected_codes": []
+    },
+    {
+      "name": "overcommit-memory",
+      "mutations": [
+        {
+          "path": [
+            "policy",
+            "workload_profiles",
+            0,
+            "requests",
+            "memory_bytes"
+          ],
+          "value": 1073741824
+        }
+      ],
+      "expected_codes": [
+        "RESOURCE_MEMORY_RESERVATION"
+      ]
+    },
+    {
+      "name": "cpu-inverted",
+      "mutations": [
+        {
+          "path": [
+            "policy",
+            "workload_profiles",
+            0,
+            "requests",
+            "cpu_millicores"
+          ],
+          "value": 3000
+        }
+      ],
+      "expected_codes": [
+        "RESOURCE_LIMIT_ORDER"
+      ]
+    },
+    {
+      "name": "insufficient-response-reserve",
+      "mutations": [
+        {
+          "path": [
+            "policy",
+            "workload_profiles",
+            0,
+            "response_reserve_bytes"
+          ],
+          "value": 1024
+        }
+      ],
+      "expected_codes": [
+        "RESOURCE_RESPONSE_RESERVE"
+      ]
+    },
+    {
+      "name": "invalid-watermarks",
+      "mutations": [
+        {
+          "path": [
+            "policy",
+            "workload_profiles",
+            0,
+            "memory_watermarks",
+            "warning_percent"
+          ],
+          "value": 90
+        }
+      ],
+      "expected_codes": [
+        "RESOURCE_WATERMARK_ORDER"
+      ]
+    },
+    {
+      "name": "node-watermarks-inverted",
+      "mutations": [
+        {
+          "path": [
+            "policy",
+            "node_draining_available_bytes"
+          ],
+          "value": 8589934592
+        }
+      ],
+      "expected_codes": [
+        "RESOURCE_NODE_ORDER"
+      ]
+    },
+    {
+      "name": "stale-node",
+      "mutations": [
+        {
+          "path": [
+            "observation",
+            "observed_at"
+          ],
+          "value": "2026-11-07T23:59:00Z"
+        }
+      ],
+      "expected_codes": [
+        "RESOURCE_OBSERVATION_STALE"
+      ]
+    },
+    {
+      "name": "future-node",
+      "mutations": [
+        {
+          "path": [
+            "observation",
+            "observed_at"
+          ],
+          "value": "2026-11-08T00:01:00Z"
+        }
+      ],
+      "expected_codes": [
+        "RESOURCE_OBSERVATION_STALE"
+      ]
+    },
+    {
+      "name": "wrong-node",
+      "mutations": [
+        {
+          "path": [
+            "observation",
+            "scope_uid"
+          ],
+          "value": "other"
+        }
+      ],
+      "expected_codes": [
+        "RESOURCE_OBSERVATION_IDENTITY"
+      ]
+    },
+    {
+      "name": "wrong-generation",
+      "mutations": [
+        {
+          "path": [
+            "observation",
+            "resource_generation"
+          ],
+          "value": 2
+        }
+      ],
+      "expected_codes": [
+        "RESOURCE_OBSERVATION_IDENTITY"
+      ]
+    },
+    {
+      "name": "replayed-sequence",
+      "mutations": [
+        {
+          "path": [
+            "last_sequence"
+          ],
+          "value": 1
+        }
+      ],
+      "expected_codes": [
+        "RESOURCE_OBSERVATION_REPLAY"
+      ]
+    },
+    {
+      "name": "untrusted-workspace",
+      "mutations": [
+        {
+          "path": [
+            "observation",
+            "source_kind"
+          ],
+          "value": "workspace_advisory"
+        }
+      ],
+      "expected_codes": [
+        "RESOURCE_OBSERVATION_AUTHORITY"
+      ]
+    },
+    {
+      "name": "missing-counters",
+      "mutations": [
+        {
+          "path": [
+            "observation",
+            "available"
+          ],
+          "value": null
+        }
+      ],
+      "expected_codes": [
+        "RESOURCE_OBSERVATION_UNKNOWN"
+      ]
+    },
+    {
+      "name": "partial",
+      "mutations": [
+        {
+          "path": [
+            "observation",
+            "completeness"
+          ],
+          "value": "partial"
+        }
+      ],
+      "expected_codes": [
+        "RESOURCE_OBSERVATION_UNKNOWN"
+      ]
+    },
+    {
+      "name": "bad-counter",
+      "mutations": [
+        {
+          "path": [
+            "observation",
+            "usage"
+          ],
+          "value": 99999999999
+        }
+      ],
+      "expected_codes": [
+        "RESOURCE_OBSERVATION_COUNTER"
+      ]
+    },
+    {
+      "name": "expired-decision",
+      "mutations": [
+        {
+          "path": [
+            "decision",
+            "expires_at"
+          ],
+          "value": "2026-11-08T00:00:00Z"
+        }
+      ],
+      "expected_codes": [
+        "RESOURCE_DECISION_STALE"
+      ]
+    },
+    {
+      "name": "wrong-policy",
+      "mutations": [
+        {
+          "path": [
+            "decision",
+            "policy_digest"
+          ],
+          "value": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        }
+      ],
+      "expected_codes": [
+        "RESOURCE_DECISION_IDENTITY",
+        "RESOURCE_RESERVATION_BINDING"
+      ]
+    },
+    {
+      "name": "no-reservation",
+      "mutations": [
+        {
+          "path": [
+            "reservations_live"
+          ],
+          "value": false
+        }
+      ],
+      "expected_codes": [
+        "RESOURCE_RESERVATION_REQUIRED"
+      ]
+    },
+    {
+      "name": "unknown-admits-work",
+      "mutations": [
+        {
+          "path": [
+            "decision",
+            "state"
+          ],
+          "value": "unknown"
+        }
+      ],
+      "expected_codes": [
+        "RESOURCE_STOP_DEADLINE",
+        "RESOURCE_WORK_CLASS"
+      ]
+    },
+    {
+      "name": "draining-admits-work",
+      "mutations": [
+        {
+          "path": [
+            "decision",
+            "state"
+          ],
+          "value": "draining"
+        }
+      ],
+      "expected_codes": [
+        "RESOURCE_STOP_DEADLINE",
+        "RESOURCE_WORK_CLASS"
+      ]
+    },
+    {
+      "name": "release-unknown",
+      "mutations": [
+        {
+          "path": [
+            "release_requested"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "uncertain"
+          ],
+          "value": 1
+        }
+      ],
+      "expected_codes": [
+        "RESOURCE_RELEASE_UNSAFE"
+      ]
+    },
+    {
+      "name": "release-without-proof",
+      "mutations": [
+        {
+          "path": [
+            "release_requested"
+          ],
+          "value": true
+        }
+      ],
+      "expected_codes": [
+        "RESOURCE_RELEASE_UNSAFE"
+      ]
+    },
+    {
+      "name": "release-quiescent",
+      "mutations": [
+        {
+          "path": [
+            "release_requested"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "quiescence_proven"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "release_receipt_present"
+          ],
+          "value": true
+        }
+      ],
+      "expected_codes": []
+    },
+    {
+      "name": "release-not-created",
+      "mutations": [
+        {
+          "path": [
+            "release_requested"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "not_created_proven"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "release_receipt_present"
+          ],
+          "value": true
+        }
+      ],
+      "expected_codes": []
+    },
+    {
+      "name": "hook-overlap",
+      "mutations": [
+        {
+          "path": [
+            "hook_retry_requested"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "hook_prior_attempt_quiescent"
+          ],
+          "value": false
+        }
+      ],
+      "expected_codes": [
+        "HOOK_RETRY_UNSAFE"
+      ]
+    },
+    {
+      "name": "hook-unknown-effect",
+      "mutations": [
+        {
+          "path": [
+            "hook_retry_requested"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "hook_external_outcome"
+          ],
+          "value": "unknown"
+        }
+      ],
+      "expected_codes": [
+        "HOOK_RETRY_UNSAFE"
+      ]
+    },
+    {
+      "name": "hook-stale-event",
+      "mutations": [
+        {
+          "path": [
+            "hook_retry_requested"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "hook_event_current"
+          ],
+          "value": false
+        }
+      ],
+      "expected_codes": [
+        "HOOK_RETRY_UNSAFE"
+      ]
+    },
+    {
+      "name": "reserve-crosses-shedding",
+      "mutations": [
+        {
+          "path": [
+            "policy",
+            "workload_profiles",
+            0,
+            "response_reserve_bytes"
+          ],
+          "value": 1073741824
+        }
+      ],
+      "expected_codes": [
+        "RESOURCE_WATERMARK_ORDER"
+      ]
+    },
+    {
+      "name": "inode-reserve-exceeds-limit",
+      "mutations": [
+        {
+          "path": [
+            "policy",
+            "workload_profiles",
+            0,
+            "inode_reserve"
+          ],
+          "value": 20000
+        }
+      ],
+      "expected_codes": [
+        "RESOURCE_RESERVE_RANGE"
+      ]
+    },
+    {
+      "name": "normal-without-observation",
+      "mutations": [
+        {
+          "path": [
+            "decision",
+            "observation_ids"
+          ],
+          "value": []
+        }
+      ],
+      "expected_codes": [
+        "RESOURCE_OBSERVATION_REQUIRED"
+      ]
+    },
+    {
+      "name": "stale-hook-result",
+      "mutations": [
+        {
+          "path": [
+            "hook_result_attempt_id"
+          ],
+          "value": "old-attempt"
+        }
+      ],
+      "expected_codes": [
+        "HOOK_RESULT_STALE"
+      ]
+    },
+    {
+      "name": "safe-unknown-reconciliation",
+      "mutations": [
+        {
+          "path": [
+            "decision",
+            "state"
+          ],
+          "value": "unknown"
+        },
+        {
+          "path": [
+            "decision",
+            "allowed_work_classes"
+          ],
+          "value": [
+            "checkpoint",
+            "cleanup",
+            "diagnosis"
+          ]
+        },
+        {
+          "path": [
+            "decision",
+            "stop_deadline"
+          ],
+          "value": "2026-11-08T00:00:10Z"
+        }
+      ],
+      "expected_codes": []
+    },
+    {
+      "name": "unknown-deadline-extends-budget",
+      "mutations": [
+        {
+          "path": [
+            "decision",
+            "state"
+          ],
+          "value": "unknown"
+        },
+        {
+          "path": [
+            "decision",
+            "allowed_work_classes"
+          ],
+          "value": [
+            "cleanup",
+            "diagnosis"
+          ]
+        },
+        {
+          "path": [
+            "decision",
+            "stop_deadline"
+          ],
+          "value": "2026-11-08T00:01:00Z"
+        }
+      ],
+      "expected_codes": [
+        "RESOURCE_STOP_DEADLINE"
+      ]
+    },
+    {
+      "name": "reservation-wrong-run",
+      "mutations": [
+        {
+          "path": [
+            "reservation",
+            "run_id"
+          ],
+          "value": "other-run"
+        }
+      ],
+      "expected_codes": [
+        "RESOURCE_RESERVATION_BINDING"
+      ]
+    },
+    {
+      "name": "reservation-overallocated",
+      "mutations": [
+        {
+          "path": [
+            "reservation",
+            "uncertain"
+          ],
+          "value": 2147483648
+        }
+      ],
+      "expected_codes": [
+        "RESOURCE_OVERALLOCATION"
+      ]
+    },
+    {
+      "name": "hook-input-substitution",
+      "mutations": [
+        {
+          "path": [
+            "hook_input_digest"
+          ],
+          "value": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        }
+      ],
+      "expected_codes": [
+        "HOOK_INPUT_CONFLICT"
+      ]
+    },
+    {
+      "name": "visibility-grace-needs-reserve",
+      "mutations": [
+        {
+          "path": [
+            "policy",
+            "workload_profiles",
+            0,
+            "max_allocation_bytes_per_second"
+          ],
+          "value": 4194304
+        },
+        {
+          "path": [
+            "policy",
+            "workload_profiles",
+            0,
+            "response_reserve_bytes"
+          ],
+          "value": 199229440
+        }
+      ],
+      "expected_codes": [
+        "RESOURCE_RESPONSE_RESERVE"
+      ]
+    },
+    {
+      "name": "unknown-restart-does-not-renew-deadline",
+      "mutations": [
+        {
+          "path": [
+            "now"
+          ],
+          "value": "2026-11-08T00:00:10Z"
+        },
+        {
+          "path": [
+            "decision",
+            "state"
+          ],
+          "value": "unknown"
+        },
+        {
+          "path": [
+            "decision",
+            "allowed_work_classes"
+          ],
+          "value": [
+            "cleanup",
+            "diagnosis"
+          ]
+        },
+        {
+          "path": [
+            "decision",
+            "expires_at"
+          ],
+          "value": "2026-11-08T00:00:30Z"
+        },
+        {
+          "path": [
+            "decision",
+            "stop_deadline"
+          ],
+          "value": "2026-11-08T00:00:20Z"
+        }
+      ],
+      "expected_codes": [
+        "RESOURCE_STOP_DEADLINE"
+      ]
+    }
+  ],
+  "base": {
+    "policy": {
+      "schema_version": 1,
+      "policy_id": "resource-test-v1",
+      "platform_profile_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "workload_profiles": [
+        {
+          "profile_id": "runtime-test",
+          "workload_class": "runtime",
+          "requests": {
+            "runtime_pods": 1,
+            "workspace_pods": 0,
+            "cpu_millicores": 500,
+            "memory_bytes": 2147483648,
+            "ephemeral_bytes": 4294967296,
+            "persistent_bytes": 1073741824,
+            "pids": 256,
+            "output_bytes": 1048576,
+            "storage_inodes": 20000
+          },
+          "limits": {
+            "runtime_pods": 1,
+            "workspace_pods": 0,
+            "cpu_millicores": 2000,
+            "memory_bytes": 2147483648,
+            "ephemeral_bytes": 4294967296,
+            "persistent_bytes": 1073741824,
+            "pids": 256,
+            "output_bytes": 1048576,
+            "storage_inodes": 20000
+          },
+          "memory_watermarks": {
+            "recovery_percent": 60,
+            "warning_percent": 70,
+            "shedding_percent": 80,
+            "draining_percent": 90
+          },
+          "response_reserve_bytes": 268435456,
+          "max_allocation_bytes_per_second": 1048576,
+          "max_uninterruptible_allocation_bytes": 1048576,
+          "checkpoint_guard_bytes": 33554432,
+          "storage_reserve_bytes": 134217728,
+          "inode_reserve": 1024,
+          "pid_reserve": 16,
+          "max_queue_items": 100,
+          "max_stream_bytes": 1048576,
+          "cpu_throttled_shedding_basis_points": 2000,
+          "control_latency_draining_ms": 500,
+          "pressure_window_ms": 5000
+        },
+        {
+          "profile_id": "workspace-test",
+          "workload_class": "workspace",
+          "requests": {
+            "runtime_pods": 0,
+            "workspace_pods": 1,
+            "cpu_millicores": 500,
+            "memory_bytes": 2147483648,
+            "ephemeral_bytes": 4294967296,
+            "persistent_bytes": 1073741824,
+            "pids": 256,
+            "output_bytes": 1048576,
+            "storage_inodes": 20000
+          },
+          "limits": {
+            "runtime_pods": 0,
+            "workspace_pods": 1,
+            "cpu_millicores": 2000,
+            "memory_bytes": 2147483648,
+            "ephemeral_bytes": 4294967296,
+            "persistent_bytes": 1073741824,
+            "pids": 256,
+            "output_bytes": 1048576,
+            "storage_inodes": 20000
+          },
+          "memory_watermarks": {
+            "recovery_percent": 60,
+            "warning_percent": 70,
+            "shedding_percent": 80,
+            "draining_percent": 90
+          },
+          "response_reserve_bytes": 268435456,
+          "max_allocation_bytes_per_second": 1048576,
+          "max_uninterruptible_allocation_bytes": 1048576,
+          "checkpoint_guard_bytes": 33554432,
+          "storage_reserve_bytes": 134217728,
+          "inode_reserve": 1024,
+          "pid_reserve": 16,
+          "max_queue_items": 100,
+          "max_stream_bytes": 1048576,
+          "cpu_throttled_shedding_basis_points": 2000,
+          "control_latency_draining_ms": 500,
+          "pressure_window_ms": 5000
+        },
+        {
+          "profile_id": "control-test",
+          "workload_class": "control",
+          "requests": {
+            "runtime_pods": 0,
+            "workspace_pods": 0,
+            "cpu_millicores": 500,
+            "memory_bytes": 2147483648,
+            "ephemeral_bytes": 4294967296,
+            "persistent_bytes": 1073741824,
+            "pids": 256,
+            "output_bytes": 1048576,
+            "storage_inodes": 20000
+          },
+          "limits": {
+            "runtime_pods": 0,
+            "workspace_pods": 0,
+            "cpu_millicores": 2000,
+            "memory_bytes": 2147483648,
+            "ephemeral_bytes": 4294967296,
+            "persistent_bytes": 1073741824,
+            "pids": 256,
+            "output_bytes": 1048576,
+            "storage_inodes": 20000
+          },
+          "memory_watermarks": {
+            "recovery_percent": 60,
+            "warning_percent": 70,
+            "shedding_percent": 80,
+            "draining_percent": 90
+          },
+          "response_reserve_bytes": 268435456,
+          "max_allocation_bytes_per_second": 1048576,
+          "max_uninterruptible_allocation_bytes": 1048576,
+          "checkpoint_guard_bytes": 33554432,
+          "storage_reserve_bytes": 134217728,
+          "inode_reserve": 1024,
+          "pid_reserve": 16,
+          "max_queue_items": 100,
+          "max_stream_bytes": 1048576,
+          "cpu_throttled_shedding_basis_points": 2000,
+          "control_latency_draining_ms": 500,
+          "pressure_window_ms": 5000
+        },
+        {
+          "profile_id": "hook-test",
+          "workload_class": "hook",
+          "requests": {
+            "runtime_pods": 0,
+            "workspace_pods": 1,
+            "cpu_millicores": 500,
+            "memory_bytes": 2147483648,
+            "ephemeral_bytes": 4294967296,
+            "persistent_bytes": 1073741824,
+            "pids": 256,
+            "output_bytes": 1048576,
+            "storage_inodes": 20000
+          },
+          "limits": {
+            "runtime_pods": 0,
+            "workspace_pods": 1,
+            "cpu_millicores": 2000,
+            "memory_bytes": 2147483648,
+            "ephemeral_bytes": 4294967296,
+            "persistent_bytes": 1073741824,
+            "pids": 256,
+            "output_bytes": 1048576,
+            "storage_inodes": 20000
+          },
+          "memory_watermarks": {
+            "recovery_percent": 60,
+            "warning_percent": 70,
+            "shedding_percent": 80,
+            "draining_percent": 90
+          },
+          "response_reserve_bytes": 268435456,
+          "max_allocation_bytes_per_second": 1048576,
+          "max_uninterruptible_allocation_bytes": 1048576,
+          "checkpoint_guard_bytes": 33554432,
+          "storage_reserve_bytes": 134217728,
+          "inode_reserve": 1024,
+          "pid_reserve": 16,
+          "max_queue_items": 100,
+          "max_stream_bytes": 1048576,
+          "cpu_throttled_shedding_basis_points": 2000,
+          "control_latency_draining_ms": 500,
+          "pressure_window_ms": 5000
+        },
+        {
+          "profile_id": "build-test",
+          "workload_class": "build",
+          "requests": {
+            "runtime_pods": 0,
+            "workspace_pods": 1,
+            "cpu_millicores": 500,
+            "memory_bytes": 2147483648,
+            "ephemeral_bytes": 4294967296,
+            "persistent_bytes": 1073741824,
+            "pids": 256,
+            "output_bytes": 1048576,
+            "storage_inodes": 20000
+          },
+          "limits": {
+            "runtime_pods": 0,
+            "workspace_pods": 1,
+            "cpu_millicores": 2000,
+            "memory_bytes": 2147483648,
+            "ephemeral_bytes": 4294967296,
+            "persistent_bytes": 1073741824,
+            "pids": 256,
+            "output_bytes": 1048576,
+            "storage_inodes": 20000
+          },
+          "memory_watermarks": {
+            "recovery_percent": 60,
+            "warning_percent": 70,
+            "shedding_percent": 80,
+            "draining_percent": 90
+          },
+          "response_reserve_bytes": 268435456,
+          "max_allocation_bytes_per_second": 1048576,
+          "max_uninterruptible_allocation_bytes": 1048576,
+          "checkpoint_guard_bytes": 33554432,
+          "storage_reserve_bytes": 134217728,
+          "inode_reserve": 1024,
+          "pid_reserve": 16,
+          "max_queue_items": 100,
+          "max_stream_bytes": 1048576,
+          "cpu_throttled_shedding_basis_points": 2000,
+          "control_latency_draining_ms": 500,
+          "pressure_window_ms": 5000
+        },
+        {
+          "profile_id": "ingestion-test",
+          "workload_class": "ingestion",
+          "requests": {
+            "runtime_pods": 0,
+            "workspace_pods": 0,
+            "cpu_millicores": 500,
+            "memory_bytes": 2147483648,
+            "ephemeral_bytes": 4294967296,
+            "persistent_bytes": 1073741824,
+            "pids": 256,
+            "output_bytes": 1048576,
+            "storage_inodes": 20000
+          },
+          "limits": {
+            "runtime_pods": 0,
+            "workspace_pods": 0,
+            "cpu_millicores": 2000,
+            "memory_bytes": 2147483648,
+            "ephemeral_bytes": 4294967296,
+            "persistent_bytes": 1073741824,
+            "pids": 256,
+            "output_bytes": 1048576,
+            "storage_inodes": 20000
+          },
+          "memory_watermarks": {
+            "recovery_percent": 60,
+            "warning_percent": 70,
+            "shedding_percent": 80,
+            "draining_percent": 90
+          },
+          "response_reserve_bytes": 268435456,
+          "max_allocation_bytes_per_second": 1048576,
+          "max_uninterruptible_allocation_bytes": 1048576,
+          "checkpoint_guard_bytes": 33554432,
+          "storage_reserve_bytes": 134217728,
+          "inode_reserve": 1024,
+          "pid_reserve": 16,
+          "max_queue_items": 100,
+          "max_stream_bytes": 1048576,
+          "cpu_throttled_shedding_basis_points": 2000,
+          "control_latency_draining_ms": 500,
+          "pressure_window_ms": 5000
+        }
+      ],
+      "local_sample_ms": 1000,
+      "node_sample_ms": 5000,
+      "local_stale_ms": 3000,
+      "node_stale_ms": 15000,
+      "decision_latency_ms": 1000,
+      "stop_latency_ms": 15000,
+      "visibility_loss_ms": 15000,
+      "recovery_stable_ms": 60000,
+      "max_clock_skew_ms": 1000,
+      "node_warning_available_bytes": 8589934592,
+      "node_shedding_available_bytes": 6442450944,
+      "node_draining_available_bytes": 4294967296,
+      "memory_request_equals_limit": true,
+      "unknown_reservations_held": true
+    },
+    "observation": {
+      "observation_id": "observation-test",
+      "source_id": "observer-test",
+      "source_incarnation": "boot-test",
+      "sequence": 1,
+      "source_kind": "trusted_node_adapter",
+      "resource_binding_id": "node-binding-test",
+      "scope": "node",
+      "scope_uid": "node-uid-test",
+      "resource_generation": 1,
+      "metric": "memory_bytes",
+      "unit": "bytes",
+      "observed_at": "2026-11-08T00:00:00Z",
+      "interval_ms": 5000,
+      "completeness": "complete",
+      "usage": 17179869184,
+      "limit": 34359738368,
+      "available": 17179869184
+    },
+    "decision": {
+      "decision_id": "decision-test",
+      "revision": 1,
+      "binding": {
+        "tenant_id": "synthetic-example",
+        "case_id": "synthetic-example",
+        "generation": 1,
+        "task_id": "synthetic-example",
+        "objective_revision": 1,
+        "execution_epoch": 1,
+        "recovery_generation": "synthetic-example",
+        "principal_id": "synthetic-example",
+        "audience_id": "synthetic-example",
+        "application_project_id": "project-example",
+        "project_authorization_revision": 1,
+        "run_id": "run-example"
+      },
+      "resource_generation": 1,
+      "policy_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "profile_id": "runtime-test",
+      "runtime_binding_id": "runtime-test",
+      "reservation_ids": [
+        "resource-test"
+      ],
+      "observation_ids": [
+        "observation-test"
+      ],
+      "state": "normal",
+      "reason_codes": [
+        "within_bounds"
+      ],
+      "allowed_work_classes": [
+        "new_task",
+        "model",
+        "tool",
+        "existing_bounded",
+        "checkpoint",
+        "cleanup",
+        "diagnosis"
+      ],
+      "expires_at": "2026-11-08T00:00:10Z",
+      "stop_deadline": null,
+      "containment_state": "running"
+    },
+    "view": {
+      "decision_id": "decision-test",
+      "revision": 1,
+      "state": "normal",
+      "reason_codes": [
+        "within_bounds"
+      ],
+      "observation_age_ms": 1000,
+      "allowed_work_classes": [
+        "new_task",
+        "model",
+        "tool",
+        "existing_bounded",
+        "checkpoint",
+        "cleanup",
+        "diagnosis"
+      ],
+      "next_action": "continue"
+    },
+    "now": "2026-11-08T00:00:01Z",
+    "expected_source_id": "observer-test",
+    "expected_source_incarnation": "boot-test",
+    "expected_scope_uid": "node-uid-test",
+    "expected_resource_binding_id": "node-binding-test",
+    "expected_resource_generation": 1,
+    "last_sequence": 0,
+    "source_authorized": true,
+    "expected_policy_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "current_binding": {
+      "tenant_id": "synthetic-example",
+      "case_id": "synthetic-example",
+      "generation": 1,
+      "task_id": "synthetic-example",
+      "objective_revision": 1,
+      "execution_epoch": 1,
+      "recovery_generation": "synthetic-example",
+      "principal_id": "synthetic-example",
+      "audience_id": "synthetic-example",
+      "application_project_id": "project-example",
+      "project_authorization_revision": 1,
+      "run_id": "run-example"
+    },
+    "reservations_live": true,
+    "release_requested": false,
+    "uncertain": 0,
+    "quiescence_proven": false,
+    "not_created_proven": false,
+    "release_receipt_present": false,
+    "hook_retry_requested": false,
+    "hook_prior_attempt_quiescent": true,
+    "hook_external_outcome": "none",
+    "hook_event_current": true,
+    "hook_result_attempt_id": "attempt-test",
+    "hook_current_attempt_id": "attempt-test",
+    "reservation": {
+      "reservation_id": "resource-test",
+      "run_id": "run-example",
+      "task_group_id": "group-test",
+      "parent_reservation_id": "parent-test",
+      "lease_epoch": 1,
+      "resource_class": "memory_bytes",
+      "reserved": 2147483648,
+      "consumed": 1073741824,
+      "uncertain": 0,
+      "state": "active",
+      "binding": {
+        "tenant_id": "synthetic-example",
+        "case_id": "synthetic-example",
+        "generation": 1,
+        "task_id": "synthetic-example",
+        "objective_revision": 1,
+        "execution_epoch": 1,
+        "recovery_generation": "synthetic-example",
+        "principal_id": "synthetic-example",
+        "audience_id": "synthetic-example",
+        "application_project_id": "project-example",
+        "project_authorization_revision": 1,
+        "run_id": "run-example"
+      },
+      "resource_generation": 1,
+      "profile_id": "runtime-test",
+      "policy_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "creation_intent_id": "creation-test",
+      "runtime_binding_id": "runtime-test",
+      "release_reason": null,
+      "release_receipt_id": null,
+      "resource_scope": "runtime",
+      "scope_binding_id": "runtime-test"
+    },
+    "hook_input_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "hook_admitted_input_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "first_visibility_loss_at": "2026-11-08T00:00:00Z",
+    "stop_started_at": "2026-11-08T00:00:00Z"
+  },
+  "projection_cases": [
+    {
+      "name": "matching-view",
+      "changes": {},
+      "errors": []
+    },
+    {
+      "name": "mismatched-decision_id",
+      "changes": {
+        "decision_id": "different"
+      },
+      "errors": [
+        "RESOURCE_VIEW_MISMATCH"
+      ]
+    },
+    {
+      "name": "mismatched-revision",
+      "changes": {
+        "revision": 2
+      },
+      "errors": [
+        "RESOURCE_VIEW_MISMATCH"
+      ]
+    },
+    {
+      "name": "mismatched-state",
+      "changes": {
+        "state": "warning"
+      },
+      "errors": [
+        "RESOURCE_VIEW_MISMATCH"
+      ]
+    },
+    {
+      "name": "mismatched-reason_codes",
+      "changes": {
+        "reason_codes": [
+          "missing_observation"
+        ]
+      },
+      "errors": [
+        "RESOURCE_VIEW_MISMATCH"
+      ]
+    },
+    {
+      "name": "mismatched-allowed_work_classes",
+      "changes": {
+        "allowed_work_classes": [
+          "cleanup"
+        ]
+      },
+      "errors": [
+        "RESOURCE_VIEW_MISMATCH"
+      ]
+    }
+  ]
+}

@@ -169,14 +169,15 @@ class ReadinessTraversalTests(unittest.TestCase):
         self.assertEqual(self.collect(), [evidence / "one.md"])
 
     def test_file_limit_and_deterministic_order(self):
-        evidence = self.root / "evidence/FEAT-001"
+        evidence = self.root / "context"
         evidence.mkdir(parents=True)
-        for index in range(256):
+        for index in range(4096):
             (evidence / f"{index:03d}.md").write_text("evidence")
-        self.assertEqual(self.collect(), sorted(evidence.iterdir()))
+        paths = list(evidence.iterdir())
+        self.assertEqual(readiness._input_files(self.root, "FEAT-001", paths, None), sorted(paths))
         (evidence / "overflow.md").touch()
         with self.assertRaisesRegex(WorkflowError, "file"):
-            self.collect()
+            readiness._input_files(self.root, "FEAT-001", list(evidence.iterdir()), None)
 
     def test_traversal_limit_counts_empty_directories_before_materialization(self):
         evidence = self.root / "evidence/FEAT-001"

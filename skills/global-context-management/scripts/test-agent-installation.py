@@ -357,6 +357,63 @@ class SourceOwnershipTests(unittest.TestCase):
                 self.assertEqual((dest / "create-pr/.install-source-id").read_text(), f"local:{source}\n")
                 self.assertIn("Installed/updated: 0, unchanged: 1", self.install(agent, source / "commit", dest, env).stdout)
 
+    def test_skill_sync_preserves_destination_caches_and_excludes_source_bytecode(self):
+        for agent in ("codex", "claude"):
+            with self.subTest(agent=agent):
+                source, dest, env = self.fixture(agent)
+                skill = source / "commit"
+                scripts = skill / "scripts"
+                scripts.mkdir()
+                (scripts / "module.py").write_text("revision = 1\n")
+                (scripts / "obsolete.py").write_text("retired = True\n")
+                self.install(agent, source, dest, env)
+                target = dest / "commit"
+                sibling = (dest / "control/SKILL.md").read_bytes()
+
+                destination_caches = {
+                    "scripts/__pycache__/module.cpython-315.pyc": b"retained compiled module",
+                    "scripts/__pycache__/destination-only.pyc": b"retained orphan cache",
+                    "scripts/nested/__pycache__/metadata": b"retained cache directory contents",
+                    "scripts/loose.pyc": b"retained loose bytecode",
+                    "scripts/optimized.pyo": b"retained optimized bytecode",
+                    "orphan.pyc": b"retained root bytecode",
+                }
+                source_caches = {
+                    "scripts/__pycache__/module.cpython-315.pyc": b"unrelated new compilation",
+                    "scripts/__pycache__/source-only.pyc": b"never install this cache",
+                    "scripts/nested/__pycache__/metadata": b"never copy cache directory contents",
+                    "scripts/loose.pyc": b"never overwrite loose bytecode",
+                    "scripts/optimized.pyo": b"never overwrite optimized bytecode",
+                    "source-only.pyc": b"never install root bytecode",
+                    "source-only.pyo": b"never install root optimized bytecode",
+                }
+                for directory, files in ((target, destination_caches), (skill, source_caches)):
+                    for relative, data in files.items():
+                        path = directory / relative
+                        path.parent.mkdir(parents=True, exist_ok=True)
+                        path.write_bytes(data)
+                        path.chmod(0o600)
+                (target / "__pycache__").mkdir()
+
+                def cache_snapshot():
+                    return {str(path.relative_to(target)): (path.read_bytes() if path.is_file() else None, path.stat().st_mode,
+                                                           path.stat().st_mtime_ns)
+                            for path in target.rglob("*")
+                            if "__pycache__" in path.relative_to(target).parts or path.suffix in {".pyc", ".pyo"}}
+
+                before = cache_snapshot()
+                (scripts / "module.py").write_text("revision = 200\n")
+                (scripts / "new.py").write_text("new_file = True\n")
+                (scripts / "module.pyc.txt").write_text("legitimate similarly named data\n")
+                (scripts / "obsolete.py").unlink()
+                self.install(agent, skill, dest, env)
+                for relative in ("scripts/module.py", "scripts/new.py", "scripts/module.pyc.txt"):
+                    self.assertEqual((target / relative).read_bytes(), (skill / relative).read_bytes())
+                self.assertFalse((target / "scripts/obsolete.py").exists())
+                self.assertEqual(cache_snapshot(), before)
+                self.assertEqual((dest / "control/SKILL.md").read_bytes(), sibling)
+                self.assertIn("Installed/updated: 0, unchanged: 1", self.install(agent, skill, dest, env).stdout)
+
     def test_catalog_skill_alias_matches_the_physical_source(self):
         for agent in ("codex", "claude"):
             with self.subTest(agent=agent):

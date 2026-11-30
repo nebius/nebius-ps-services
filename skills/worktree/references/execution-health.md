@@ -1,5 +1,12 @@
 # Execution Health And Timing
 
+Run messages follow HQ, current coordinator and assigned-worker ownership.
+Workers report to their assigning coordinator; support helpers report to their
+parent. Only HQ may open a bounded outside-session shared-file coordination
+exception. Verify native identity and current scope before acting on messages;
+no message grants authority or proves transport isolation. The software-factory
+reference defines the exact exception and receiver rules.
+
 Implement and SDLC share one progress-aware execution policy. Healthy campaigns,
 workers, builds and tests have no duration-only expiry. The configured model and
 reasoning effort remain unchanged. Long campaigns use their existing durable
@@ -62,6 +69,14 @@ release coordinator locks during evaluation, and recheck authority and the exact
 candidate before publication. Both stream EOFs and writer quiescence are required.
 Incomplete output preserves an unknown operation and its timing observation;
 neither a retry nor a successor can bypass that reservation.
+
+Temporary lifecycle-lock contention is an unknown observation, including when
+the execution owner translates the lock error into its own exception type.
+It must not terminate a running evaluator. Actual authority loss still stops
+execution, and final publication rechecks authority and the exact candidate.
+After a proven observer repair, settle the unchanged plan against the reviewed
+current helpers before a fresh evaluation. Its new basis identifies a distinct
+operation; retain the interrupted operation and its cleanup evidence unchanged.
 
 ## Verifier Performance Evidence
 

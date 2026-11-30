@@ -12,7 +12,7 @@ and operating instructions belong in the owning project folder.
 
 | Path | Purpose | Local docs |
 | --- | --- | --- |
-| `agents/agent-execution-platform/` | Planned public Agent Execution Platform application source. | Implementation pending. |
+| `agents/agent-execution-platform/` | Agent Execution Platform design, contracts, and validation tooling; application implementation pending. | [design documentation](agents/agent-execution-platform/docs/README.md) |
 | `.github/` | Repository automation, dependency updates, and shared workflows. | [root changelog](CHANGELOG.md) |
 | `github-ai-automation/` | Unactivated Actions PR/release controller source and deployment templates. | [README](github-ai-automation/README.md), [architecture](github-ai-automation/docs/architecture.md) |
 | `services/` | Service and CLI projects. | service-local `README.md` / `CHANGELOG.md` files |
@@ -22,9 +22,11 @@ and operating instructions belong in the owning project folder.
 | `skills/` | Public reusable Agent Skills and the local skills installer. | [README](skills/README.md), [changelog](skills/CHANGELOG.md) |
 | `examples/` | Example deployments and reference configurations. | example-local docs where present |
 
-The Agent Execution Platform directory is intentionally empty until scaffolding
-and implementation begin. Git does not track empty directories, so this path
-will appear in fresh checkouts once source files are added.
+The Agent Execution Platform directory contains its implementation-ready design
+package and offline validation tooling. Application implementation remains pending.
+Its frozen extraction artifacts retain their recorded bytes: scoped
+`.gitattributes` rules preserve CSV record endings and intentional Markdown line
+breaks without changing provenance hashes or whitespace checks for active source.
 
 Codex and Claude marketplace catalogs live at the Git root and point to the
 unchanged `skills/` catalog. See the [installation guide](skills/README.md#native-plugins-and-npx).

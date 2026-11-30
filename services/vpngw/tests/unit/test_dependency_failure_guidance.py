@@ -77,11 +77,11 @@ def test_member_preparation_wrapper_preserves_specific_reason_and_action(kind):
         if kind == "dependency"
         else GuestFailure("repair_repository_unavailable", "inspect", "private detail")
     )
-    wrapped = cli._VMHAAgentPackagePreparationFailed(2, cli._vm_ha_package_failure_reason(cause))
+    wrapped = cli._VMHAAgentPackagePreparationFailed(1, cli._vm_ha_package_failure_reason(cause))
     wrapped.__cause__ = cause
     expected = advice(Invocation("apply"), cause)
     actual = advice(Invocation("apply"), wrapped)
-    assert actual.reason_code == "package-preparation-failed-member-2"
+    assert actual.reason_code == "package-preparation-failed-member-1"
     assert actual.cause_code == expected.reason_code
     assert expected.reason in actual.reason
     assert actual.next_action == expected.next_action
@@ -197,3 +197,15 @@ def test_public_json_preserves_classified_failure_and_repair_context(
     assert "private detail" not in result.output
     if command == "apply":
         assert json.loads(json.dumps(reports)) == [payload]
+
+
+def test_route_scope_change_maps_to_specific_cause_on_every_path():
+    from nebius_vpngw.deploy.vm_ha_prehost import RetainedRouteScopeChanged
+
+    error = RetainedRouteScopeChanged("VM-HA managed route scope cannot change during apply")
+    recovery = advice(Invocation("apply"), error)
+    assert recovery.reason_code == "managed-route-scope-changed"
+    assert "local_prefixes" in recovery.reason or "local_prefixes" in recovery.next_action
+    wrapped = RuntimeError("wrapper")
+    wrapped.__cause__ = error
+    assert advice(Invocation("apply"), wrapped).reason_code == "managed-route-scope-changed"

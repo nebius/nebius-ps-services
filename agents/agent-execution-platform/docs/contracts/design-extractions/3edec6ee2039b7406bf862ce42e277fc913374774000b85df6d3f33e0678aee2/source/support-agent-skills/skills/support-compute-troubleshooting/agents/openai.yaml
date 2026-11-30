@@ -1,0 +1,6 @@
+interface:
+  display_name: "Support Compute Troubleshooting"
+  short_description: "Evidence-led compute troubleshooting"
+  default_prompt: "Use $support-compute-troubleshooting to investigate the admitted task and report evidence and uncertainty."
+policy:
+  allow_implicit_invocation: true

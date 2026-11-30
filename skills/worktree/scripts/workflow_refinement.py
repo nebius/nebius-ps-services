@@ -51,15 +51,20 @@ def ready(run_dir: Path) -> dict:
     return value
 
 
-def settle(run_dir: Path, claim: dict):
-    run, binding = validate_run(run_dir)
-    value = refinement(run_dir)
-    from workflow_program import verify_inputs
-    verify_inputs(run_dir, spec_checkout(run_dir, Path(run["project_root"])))
-    if claim.get("schema") != CLAIM_SCHEMA:
-        raise WorkflowError("OBJECTIVE_IMPACT_INVALID", "objective impact claim schema is unsupported")
-    write(run_dir / "objective-impact-claim.json", claim)
-    receipt, fingerprint = publish(Path(run["project_root"]), run_dir, binding, value)
-    write(run_dir / "requirements-refinement.json", value)
-    return {"status": "SETTLED", "receipt_sha256": fingerprint, "revision": receipt["revision"],
-            "effects": receipt["effects"], "plan_action": receipt["plan_action"]}
+def settle(run_dir: Path, claim: dict, *, execution_id: str | None = None):
+    from workflow_state import lock
+    with lock(run_dir.parent):
+        from workflow_author_operations import guard_mutation
+        guard_mutation(run_dir, "program")
+        run, binding = validate_run(run_dir)
+        value = refinement(run_dir)
+        from workflow_program import verify_inputs
+        verify_inputs(run_dir, spec_checkout(run_dir, Path(run["project_root"]), execution_id=execution_id))
+        if claim.get("schema") != CLAIM_SCHEMA:
+            raise WorkflowError("OBJECTIVE_IMPACT_INVALID", "objective impact claim schema is unsupported")
+        write(run_dir / "objective-impact-claim.json", claim)
+        receipt, fingerprint = publish(Path(run["project_root"]), run_dir, binding, value,
+                                       execution_id=execution_id)
+        write(run_dir / "requirements-refinement.json", value)
+        return {"status": "SETTLED", "receipt_sha256": fingerprint, "revision": receipt["revision"],
+                "effects": receipt["effects"], "plan_action": receipt["plan_action"]}

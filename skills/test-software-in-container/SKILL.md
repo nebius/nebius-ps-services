@@ -1,6 +1,6 @@
 ---
 name: test-software-in-container
-description: "Test the current project source live in disposable containers, or explicitly test installed images, installations, upgrades, patches and migrations. Not VM, hardware or production qualification."
+description: "Test project source, native agent skills/hooks with external models, or explicitly selected software lifecycle operations in disposable containers. Not VM, hardware or production qualification."
 disable-model-invocation: true
 ---
 
@@ -104,6 +104,13 @@ retain smoke checks and configured compatible default suites.
 | `--list-suites` | Static names, purpose, applicability, origin and defaults; only project-path/profile/test-target modifiers, no imports or collection. |
 | `--preflight-only` | Run bounded tooling/environment probes without collection, tests or product lifecycle actions; report and clean owned probe resources. |
 | `--plan-only` | Describe cases/unresolved inputs without collection, tests, pulls, builds or containers. |
+| `--harness codex\|claude` | Explicit native agent source-scenario mode; one harness per invocation. |
+| `--model <id>` | Exact external provider model; default native profile value. |
+| `--api-base-url <url>` | Compatible external HTTPS API base; default native profile value. |
+| `--api-token-env <NAME>` | Credential environment-variable name, never the value; default native profile value. |
+| `--api-auth bearer\|x-api-key\|api-key\|none` | Upstream auth; default bearer for Codex, x-api-key for Claude. |
+| `--model-context-tokens <N>` | Optional client context-capacity hint, not an input/spend budget. |
+| `--model-max-output-tokens <N>` | Required CLI/profile per-request output ceiling, including reasoning where applicable. |
 | `-h, --help` | Side-effect-free help as defined above. |
 
 Resolve relative CLI and profile filesystem paths from the selected project,
@@ -121,6 +128,11 @@ declarations are binding; contradictions fail. Heterogeneous images belong in
 the profile. Resolve changed images/platforms before freezing their digests; the
 offline planner rejects reinterpretation of frozen identities. Inspect image OS
 and platform, record native/emulated execution, and do not infer target-VM identity.
+
+With `--harness`, use only `--test --test-target source` and declared native suites.
+Read [native harness scenarios](references/native-harness.md) before setup. Native
+profile defaults alone never enable model calls. The model is always external;
+no model serving, weight downloads or protocol translation occurs in containers.
 
 These are skill inputs, not a bundled universal execution CLI. The agent/harness
 owns image/artifact resolution, engine selection, resource limits and output
@@ -183,12 +195,14 @@ stop after reporting; no pulls, builds, imports, collection or execution.
 
 Create private profiles, frozen bundles, reports and task-owned disposable
 resources; create scoped test glue when authorized. Reports use private directories
-(mode 0700) and new-only files (0600). Helpers are offline Python 3.11+ standard
-library and never execute profile commands. The optional pytest reporter requires
+(mode 0700) and new-only files (0600). Planning/evidence helpers are offline Python 3.11+ standard
+library and never execute profile commands. The separate optional native_harness.py
+executes reviewed source scenarios, owns its relay/containers and writes private
+results; read its native reference before use. The optional pytest reporter requires
 pytest in the project test environment; it observes hooks and never runs a container.
 Use source_manifest.py on an explicit reviewed input list; verify the staged copy
-and real restricted-user access separately. No new daemon, global runtime,
-provider integration or universal execution framework is required.
+and real restricted-user access separately. No persistent daemon, global runtime, provider lock-in or universal product
+execution framework is added. Only the scoped relay reads upstream credentials.
 
 ## Idempotency
 

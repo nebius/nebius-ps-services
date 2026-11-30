@@ -205,6 +205,60 @@ def parser() -> argparse.ArgumentParser:
     value = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     sub = value.add_subparsers(dest="command", required=True)
 
+    for name in ("factory-activate", "factory-queue-inputs", "factory-advance-epoch", "factory-revise-program", "factory-rebind-candidate",
+                 "factory-evidence-prepare", "factory-evidence-adopt",
+                 "composition-prepare", "composition-validate", "composition-retire", "composition-finalize", "composition-supersede-helper"):
+        command = sub.add_parser(name)
+        command.add_argument("--run-dir", type=Path, required=True)
+        if name == "factory-activate":
+            command.add_argument("--expected-policy", required=True)
+        elif name == "factory-evidence-adopt":
+            command.add_argument("--transaction", required=True)
+            command.add_argument("--operation-id", required=True)
+            command.add_argument("--message", required=True)
+        elif name.startswith("factory-"):
+            command.add_argument("--expected-epoch", required=True)
+            if name == "factory-evidence-prepare":
+                command.add_argument("--candidate", type=Path, required=True)
+            if name == "factory-queue-inputs":
+                command.add_argument("--proposal", type=Path, required=True)
+            if name == "factory-rebind-candidate":
+                command.add_argument("--execution", required=True)
+            if name == "factory-revise-program":
+                command.add_argument("--candidate", type=Path, required=True)
+                command.add_argument("--review", type=Path, required=True)
+        else:
+            command.add_argument("--execution", required=True)
+            if name == "composition-prepare":
+                command.add_argument("--expected-outer-head", required=True)
+            elif name == "composition-retire":
+                command.add_argument("--reference", required=True)
+                command.add_argument("--dispatch-id", required=True)
+            elif name == "composition-supersede-helper":
+                command.add_argument("--reference", required=True)
+                command.add_argument("--repair-execution", required=True)
+                command.add_argument("--dispatch-id", required=True)
+                command.add_argument("--helper-review", type=Path, required=True)
+                command.add_argument("--evidence", type=Path, required=True)
+            elif name == "composition-finalize":
+                command.add_argument("--evidence", required=True)
+                command.add_argument("--message", required=True)
+
+    for name in ("phase-register", "phase-read", "phase-checkpoint", "phase-upgrade"):
+        command = sub.add_parser(name)
+        command.add_argument("--run-dir", type=Path, required=True)
+        command.add_argument("--execution", required=True)
+        if name == "phase-register":
+            command.add_argument("--objective-sha256", required=True)
+        if name == "phase-upgrade":
+            command.add_argument("--expected-checkpoint-sha256", required=True)
+            command.add_argument("--expected-coordinator-sha256", required=True)
+            command.add_argument("--helper-review", type=Path, required=True)
+        if name == "phase-checkpoint":
+            command.add_argument("--state", type=Path, required=True)
+            command.add_argument("--fingerprints", type=Path, required=True)
+            command.add_argument("--expected-sha256", required=True)
+
     for name in ("steering-inputs", "steering-ready", "planning-check"):
         command = sub.add_parser(name)
         command.add_argument("--run-dir", type=Path, required=True)
@@ -212,6 +266,10 @@ def parser() -> argparse.ArgumentParser:
         command.add_argument("--plan", type=Path)
         if name == "steering-ready":
             command.add_argument("--inputs-sha256", required=True)
+    isolation = sub.add_parser("validation-isolation-review")
+    isolation.add_argument("--run-dir", type=Path, required=True)
+    isolation.add_argument("--execution", required=True)
+    isolation.add_argument("--review", type=Path, required=True)
     for name in ("corrections-pause", "corrections-resume"):
         command = sub.add_parser(name)
         command.add_argument("--run-dir", type=Path, required=True)
@@ -261,6 +319,7 @@ def parser() -> argparse.ArgumentParser:
     test_revision.add_argument("--dispatch-id", required=True)
     test_revision.add_argument("--termination", type=Path, action="append", required=True)
     test_revision.add_argument("--file", action="append", required=True)
+    test_revision.add_argument("--helper-review", type=Path)
 
     test_seal = sub.add_parser("seal-test-revision")
     test_seal.add_argument("--run-dir", type=Path, required=True)
@@ -268,6 +327,98 @@ def parser() -> argparse.ArgumentParser:
     test_seal.add_argument("--revision-id", required=True)
     test_seal.add_argument("--review", type=Path, required=True)
     test_seal.add_argument("--message", required=True)
+
+    completed_test = sub.add_parser("prepare-completed-test-revision")
+    completed_test.add_argument("--run-dir", type=Path, required=True)
+    completed_test.add_argument("--execution", required=True)
+    completed_test.add_argument("--classification-id", required=True)
+    completed_test.add_argument("--dispatch-id", required=True)
+    completed_test.add_argument("--composition-reference", required=True)
+    completed_test.add_argument("--declaration", type=Path, required=True)
+
+    completed_pin = sub.add_parser("prepare-completed-test-pin-revision")
+    completed_pin.add_argument("--run-dir", type=Path, required=True)
+    completed_pin.add_argument("--execution", required=True)
+    completed_pin.add_argument("--classification-id", required=True)
+    completed_pin.add_argument("--dispatch-id", required=True)
+    completed_pin.add_argument("--declaration", type=Path, required=True)
+
+    completed_observe = sub.add_parser("observe-completed-test-revision")
+    completed_observe.add_argument("--run-dir", type=Path, required=True)
+    completed_observe.add_argument("--execution", required=True)
+
+    completed_seal = sub.add_parser("seal-completed-test-revision")
+    completed_seal.add_argument("--run-dir", type=Path, required=True)
+    completed_seal.add_argument("--execution", required=True)
+    completed_seal.add_argument("--revision-id", required=True)
+    completed_seal.add_argument("--review", type=Path, required=True)
+    completed_seal.add_argument("--message", required=True)
+
+    validation_revision = sub.add_parser("prepare-validation-revision")
+    validation_revision.add_argument("--run-dir", type=Path, required=True)
+    validation_revision.add_argument("--execution", required=True)
+    validation_revision.add_argument("--classification-id", required=True)
+    validation_revision.add_argument("--dispatch-id", required=True)
+    validation_revision.add_argument("--termination", type=Path, action="append", required=True)
+    validation_revision.add_argument("--formatter", type=Path, required=True)
+    validation_revision.add_argument("--helper-review", type=Path)
+
+    validation_seal = sub.add_parser("seal-validation-revision")
+    validation_seal.add_argument("--run-dir", type=Path, required=True)
+    validation_seal.add_argument("--execution", required=True)
+    validation_seal.add_argument("--revision-id", required=True)
+    validation_seal.add_argument("--review", type=Path, required=True)
+    validation_seal.add_argument("--message", required=True)
+
+    baseline_revision = sub.add_parser("prepare-baseline-revision")
+    baseline_revision.add_argument("--run-dir", type=Path, required=True)
+    baseline_revision.add_argument("--execution", required=True)
+    baseline_revision.add_argument("--classification-id", required=True)
+    baseline_revision.add_argument("--dispatch-id", required=True)
+    baseline_revision.add_argument("--formatter", type=Path, required=True)
+    baseline_seal = sub.add_parser("seal-baseline-revision")
+    baseline_seal.add_argument("--run-dir", type=Path, required=True)
+    baseline_seal.add_argument("--execution", required=True)
+    baseline_seal.add_argument("--revision-id", required=True)
+    baseline_seal.add_argument("--review", type=Path, required=True)
+    baseline_seal.add_argument("--message", required=True)
+
+    source_revision = sub.add_parser("prepare-source-revision")
+    source_revision.add_argument("--run-dir", type=Path, required=True)
+    source_revision.add_argument("--execution", required=True)
+    source_revision.add_argument("--classification-id", required=True)
+    source_revision.add_argument("--dispatch-id", required=True)
+    source_revision.add_argument("--termination", type=Path, action="append", required=True)
+    source_revision.add_argument("--declaration", type=Path, required=True)
+    source_revision.add_argument("--helper-review", type=Path)
+
+    pending_helpers = sub.add_parser("adopt-pending-source-helpers")
+    pending_helpers.add_argument("--run-dir", type=Path, required=True)
+    pending_helpers.add_argument("--execution", required=True)
+    pending_helpers.add_argument("--classification-id", required=True)
+    pending_helpers.add_argument("--dispatch-id", required=True)
+
+    amendment = sub.add_parser("amend-prepared-source")
+    amendment.add_argument("--run-dir", type=Path, required=True)
+    amendment.add_argument("--execution", required=True)
+    amendment.add_argument("--classification-id", required=True)
+    amendment.add_argument("--dispatch-id", required=True)
+
+    source_seal = sub.add_parser("seal-source-revision")
+    source_seal.add_argument("--run-dir", type=Path, required=True)
+    source_seal.add_argument("--execution", required=True)
+    source_seal.add_argument("--revision-id", required=True)
+    source_seal.add_argument("--operation-id", required=True)
+    source_seal.add_argument("--review", type=Path, required=True)
+    source_seal.add_argument("--message", required=True)
+
+    source_bind = sub.add_parser("bind-source-verification")
+    source_bind.add_argument("--run-dir", type=Path, required=True)
+    source_bind.add_argument("--execution", required=True)
+    source_bind.add_argument("--dispatch-id", required=True)
+    source_bind.add_argument("--wave", required=True)
+    source_bind.add_argument("--task", required=True)
+    source_bind.add_argument("--review", type=Path, required=True)
 
     wave = sub.add_parser("wave-prepare")
     wave.add_argument("--run-dir", type=Path, required=True)
@@ -327,6 +478,7 @@ def parser() -> argparse.ArgumentParser:
     task_arm.add_argument("--wave", required=True)
     task_arm.add_argument("--task", required=True)
     task_arm.add_argument("--assignment-digest", required=True)
+    task_arm.add_argument("--next-session-sha256")
 
     task_requeue = sub.add_parser("task-requeue")
     task_requeue.add_argument("--run-dir", type=Path, required=True)
@@ -336,6 +488,7 @@ def parser() -> argparse.ArgumentParser:
     task_requeue.add_argument("--assignment-digest", required=True)
     task_requeue.add_argument("--expected-dispatched-at", required=True)
     task_requeue.add_argument("--confirmed-stopped", action="store_true")
+    task_requeue.add_argument("--termination", type=Path)
 
     task_heartbeat = sub.add_parser("task-heartbeat")
     task_heartbeat.add_argument("--run-dir", type=Path, required=True)
@@ -359,6 +512,27 @@ def parser() -> argparse.ArgumentParser:
     approval.add_argument("--task", required=True)
     approval.add_argument("--termination", type=Path, required=True)
     approval.add_argument("--next-session-sha256", required=True)
+
+    for name in ("prelaunch-context", "authorize-prelaunch-upgrade"):
+        prelaunch = sub.add_parser(name)
+        prelaunch.add_argument("--run-dir", type=Path, required=True)
+        prelaunch.add_argument("--execution", required=True)
+        prelaunch.add_argument("--wave", required=True)
+        prelaunch.add_argument("--task", required=True)
+        if name == "authorize-prelaunch-upgrade":
+            prelaunch.add_argument("--review", type=Path, required=True)
+
+    support_recovery = sub.add_parser("authorize-support-recovery")
+    support_recovery.add_argument("--run-dir", type=Path, required=True)
+    support_recovery.add_argument("--execution", required=True)
+    support_recovery.add_argument("--wave", required=True)
+    support_recovery.add_argument("--task", required=True)
+    support_recovery.add_argument("--termination", type=Path, required=True)
+    support_recovery.add_argument("--review", type=Path, required=True)
+    support_recovery.add_argument("--next-session-sha256", required=True)
+    helper_cohort = sub.add_parser("adopt-helper-cohort")
+    helper_cohort.add_argument("--run-dir", type=Path, required=True)
+    helper_cohort.add_argument("--manifest", type=Path, required=True)
 
     task_recover = sub.add_parser("task-recover")
     task_recover.add_argument("--run-dir", type=Path, required=True)
@@ -406,9 +580,27 @@ def parser() -> argparse.ArgumentParser:
 
     policy = sub.add_parser("configure-policy")
     policy.add_argument("--run-dir", type=Path, required=True)
-    policy.add_argument("--worker-limit", type=int, default=4)
+    policy.add_argument("--worker-limit", type=int, default=None)
     policy.add_argument("--wave-task-limit", type=int, default=None)
     policy.add_argument("--worker-worktree-limit", type=int, default=None)
+    policy.add_argument("--min-available-memory-gib", type=float, default=None)
+
+    revision = sub.add_parser("revise-policy")
+    revision.add_argument("--run-dir", type=Path, required=True)
+    revision.add_argument("--expected-sha256", required=True)
+    revision.add_argument("--max-parallel-workers", type=int, required=True)
+    revision.add_argument("--wave-task-limit", type=int, default=None)
+    revision.add_argument("--worker-worktree-limit", type=int, default=None)
+    revision.add_argument("--min-available-memory-gib", type=float, default=None)
+
+    shared_upgrade = sub.add_parser("upgrade-capacity-registry")
+    shared_upgrade.add_argument("--run-dir", type=Path, required=True)
+    shared_upgrade.add_argument("--expected-sha256", required=True)
+
+    retire_preparation = sub.add_parser("retire-unadmitted-preparation")
+    retire_preparation.add_argument("--run-dir", type=Path, required=True)
+    retire_preparation.add_argument("--execution", required=True)
+    retire_preparation.add_argument("--expected-base-sha256", required=True)
 
     capacity = sub.add_parser("observe-capacity")
     capacity.add_argument("--run-dir", type=Path, required=True)
@@ -426,6 +618,13 @@ def parser() -> argparse.ArgumentParser:
     candidate = sub.add_parser("validate-candidate")
     candidate.add_argument("--run-dir", type=Path, required=True)
     candidate.add_argument("--execution", required=True)
+
+    recover_validation = sub.add_parser("reconcile-validation")
+    recover_validation.add_argument("--run-dir", type=Path, required=True)
+    recover_validation.add_argument("--execution", required=True)
+    recover_validation.add_argument("--operation", required=True)
+    recover_validation.add_argument("--evidence", type=Path, required=True)
+    recover_validation.add_argument("--helper-review", type=Path, required=True)
 
     checkpoint = sub.add_parser("checkpoint-authoring")
     checkpoint.add_argument("--run-dir", type=Path, required=True)
@@ -457,6 +656,13 @@ def parser() -> argparse.ArgumentParser:
     complete_outer.add_argument("--run-dir", type=Path, required=True)
     complete_outer.add_argument("--project-root", type=Path, required=True)
 
+    dispatch = sub.add_parser("dispatch-status")
+    dispatch.add_argument("--run-dir", type=Path, required=True)
+
+    authoring = sub.add_parser("observe-initial-tdd-authoring")
+    authoring.add_argument("--run-dir", type=Path, required=True)
+    authoring.add_argument("--execution", required=True)
+
     status = sub.add_parser("status")
     status.add_argument("--run-dir", type=Path, required=True)
     status.add_argument("--execution", required=True)
@@ -465,9 +671,25 @@ def parser() -> argparse.ArgumentParser:
 
 def execute(args: argparse.Namespace) -> Any:
     from workflow_state import lock
-    if args.command in {"validate-target", "validate-candidate", "task-accept", "acceptance-resolve"}:
+    if args.command == "observe-capacity":
+        # An authenticated observation must remain refreshable during a long
+        # lifecycle transition. It grants no dispatch or reservation authority.
+        from workflow_capacity import observe
+        return observe(args.run_dir, native_slots=args.native_slots,
+                       evidence=args.evidence, session=runtime_session_identity())
+    if args.command == "observe-initial-tdd-authoring":
+        from workflow_tdd_authoring import observe
+        return observe(args.run_dir, args.execution, session=runtime_session_identity())
+    if args.command == "dispatch-status":
+        # The observational owner authenticates and takes only existing shared
+        # nonblocking locks. The ordinary wrapper would create an exclusive lock.
+        from workflow_dispatch_status import dispatch_status
+        return dispatch_status(args.run_dir, session=runtime_session_identity())
+    if args.command in {"validate-target", "validate-candidate", "reconcile-validation", "task-accept",
+                        "acceptance-resolve", "composition-validate", "task-start", "task-heartbeat", "task-recover", "wave-complete"}:
         # Producer owns short admission/publication locks; evaluators must not
         # block independent worker heartbeats behind the outer CLI lock.
+        # Worker liveness and recovery own acquisition-only waiting at their serialized entry.
         return _execute(args)
     if hasattr(args, "run_dir"):
         with lock(args.run_dir.parent):
@@ -498,6 +720,61 @@ def _execute(args: argparse.Namespace) -> Any:
     worker_actions = {"task-start", "task-heartbeat", "task-recover"}
     if args.command not in worker_actions | {"status", "task-watch"}:
         coordinator_run, _ = authorize_coordinator(args.run_dir, session)
+    if args.command.startswith("factory-"):
+        import workflow_factory
+        from workflow_state import read
+        if args.command == "factory-activate":
+            return workflow_factory.activate(args.run_dir, expected_policy=args.expected_policy, session=session)
+        if args.command == "factory-evidence-prepare":
+            from workflow_factory_evidence import prepare
+            return prepare(args.run_dir, read(args.candidate), expected_epoch=args.expected_epoch, session=session)
+        if args.command == "factory-evidence-adopt":
+            from workflow_factory_evidence import adopt
+            return adopt(args.run_dir, args.transaction, args.operation_id, args.message, session=session)
+        if args.command == "factory-queue-inputs":
+            return workflow_factory.queue_change(args.run_dir, read(args.proposal), expected_epoch=args.expected_epoch, session=session)
+        if args.command == "factory-rebind-candidate":
+            from workflow_factory_source import rebind_unallocated
+            return rebind_unallocated(args.run_dir, args.execution, expected_epoch=args.expected_epoch, session=session)
+        if args.command == "factory-revise-program":
+            from workflow_program_revision import revise
+            return revise(args.run_dir, read(args.candidate), read(args.review), expected_epoch=args.expected_epoch, session=session)
+        return workflow_factory.advance(args.run_dir, expected_epoch=args.expected_epoch, session=session)
+    if args.command.startswith("composition-"):
+        import workflow_composition
+        if args.command == "composition-supersede-helper":
+            from workflow_composition_recovery import supersede
+            return supersede(args.run_dir, args.execution, args.reference, args.repair_execution,
+                             args.dispatch_id, args.helper_review, args.evidence, session=session)
+        if args.command == "composition-finalize":
+            from workflow_execution import finalize_candidate
+            return finalize_candidate(args.run_dir, args.execution, args.evidence, args.message)
+        if args.command == "composition-retire":
+            return workflow_composition.retire(args.run_dir, args.execution,
+                reference=args.reference, dispatch_id=args.dispatch_id, session=session)
+        if args.command == "composition-prepare":
+            return workflow_composition.prepare(args.run_dir, args.execution,
+                expected_outer_head=args.expected_outer_head, session=session)
+        return workflow_composition.validate(args.run_dir, args.execution, session=session)
+    if args.command.startswith("phase-"):
+        import workflow_phase
+        from workflow_state import read, digest
+        if args.command == "phase-upgrade":
+            from workflow_phase_upgrade import adopt
+            result = adopt(args.run_dir, args.execution,
+                expected_checkpoint_sha256=args.expected_checkpoint_sha256,
+                expected_coordinator_sha256=args.expected_coordinator_sha256,
+                review_path=args.helper_review, session=session)
+        elif args.command == "phase-register":
+            result = workflow_phase.register(args.run_dir, args.execution,
+                objective_sha256=args.objective_sha256, session=session)
+        elif args.command == "phase-checkpoint":
+            result = workflow_phase.publish(args.run_dir, args.execution, read(args.state),
+                read(args.fingerprints), expected_sha256=args.expected_sha256, session=session)
+        else:
+            result = workflow_phase.current(args.run_dir, args.execution)
+        return {"execution_id": args.execution, "phase_root": str(workflow_phase.root(args.run_dir, args.execution)),
+                "state": result, "sha256": digest(result)}
     if args.command in {"corrections-pause", "corrections-resume"}:
         from workflow_corrections import pause
         from workflow_state import read
@@ -521,6 +798,10 @@ def _execute(args: argparse.Namespace) -> Any:
         if args.command == "steering-ready":
             return issue(args.run_dir, args.execution, args.inputs_sha256, session, args.plan)
         return require(args.run_dir, args.execution, args.plan)
+    if args.command == "validation-isolation-review":
+        from workflow_validation_isolation import admit_review
+        from workflow_state import read
+        return admit_review(args.run_dir, args.execution, read(args.review), session=session)
     if args.command == "diagnostic-admit":
         from workflow_diagnostics import reserve
         from workflow_state import read
@@ -533,7 +814,15 @@ def _execute(args: argparse.Namespace) -> Any:
         from workflow_state import read
         return ingest_result(args.run_dir, args.execution, args.wave, args.task,
                              read(args.result), args.termination, session)
-    if args.command == "authorize-recovery":
+    if args.command == "adopt-helper-cohort":
+        from workflow_helper_cohort import adopt
+        return adopt(args.run_dir, args.manifest, session)
+    if args.command in {"prelaunch-context", "authorize-prelaunch-upgrade"}:
+        import workflow_prelaunch
+        if args.command == "prelaunch-context":
+            return workflow_prelaunch.observe(args.run_dir, args.execution, args.wave, args.task, session)
+        return workflow_prelaunch.authorize(args.run_dir, args.execution, args.wave, args.task, args.review, session)
+    if args.command in {"authorize-recovery", "authorize-support-recovery"}:
         from agent_runtime import agent_home
         from workflow_reconcile import authorize_recovery
         from workflow_execution import assignment_path
@@ -542,9 +831,15 @@ def _execute(args: argparse.Namespace) -> Any:
             assignment_path(args.run_dir, args.execution, args.wave, args.task),
             agent_home(), session, recovery=True,
         )
-        result = authorize_recovery(args.run_dir, args.execution, args.wave, args.task,
-                                    args.termination, session, args.next_session_sha256)
-        prepare_launch_support(result["launch"])
+        if args.command == "authorize-support-recovery":
+            from workflow_support_revision import authorize
+            result = authorize(args.run_dir, args.execution, args.wave, args.task, args.review,
+                               args.termination, args.next_session_sha256, session)
+        else:
+            result = authorize_recovery(args.run_dir, args.execution, args.wave, args.task,
+                                        args.termination, session, args.next_session_sha256)
+        if "launch" in result:
+            prepare_launch_support(result["launch"])
         return result
     if args.command == "worker-reconcile":
         from workflow_reconcile import reconcile_worker
@@ -569,11 +864,64 @@ def _execute(args: argparse.Namespace) -> Any:
     if args.command == "prepare-test-revision":
         from workflow_revision import prepare_test_revision
         return prepare_test_revision(args.run_dir, args.execution, args.classification_id,
-                                     args.dispatch_id, args.termination, args.file, session)
+                                     args.dispatch_id, args.termination, args.file, session,
+                                     helper_review=args.helper_review)
     if args.command == "seal-test-revision":
         from workflow_revision import seal_test_revision
         return seal_test_revision(args.run_dir, args.execution, args.revision_id,
                                   args.review, args.message, session)
+    if args.command == "prepare-completed-test-revision":
+        from workflow_completed_test_revision import prepare_completed_test_revision
+        return prepare_completed_test_revision(args.run_dir, args.execution, args.classification_id,
+            args.dispatch_id, args.composition_reference, args.declaration, session)
+    if args.command == "observe-completed-test-revision":
+        from workflow_completed_test_revision import observe_completed_test_revision
+        return observe_completed_test_revision(args.run_dir, args.execution)
+    if args.command == "prepare-completed-test-pin-revision":
+        from workflow_completed_test_revision import prepare_completed_test_pin_revision
+        return prepare_completed_test_pin_revision(args.run_dir, args.execution, args.classification_id,
+            args.dispatch_id, args.declaration, session)
+    if args.command == "seal-completed-test-revision":
+        from workflow_completed_test_revision import seal_completed_test_revision
+        return seal_completed_test_revision(args.run_dir, args.execution, args.revision_id,
+                                            args.review, args.message, session)
+    if args.command == "prepare-validation-revision":
+        from workflow_revision import prepare_validation_revision
+        return prepare_validation_revision(args.run_dir, args.execution, args.classification_id,
+                                           args.dispatch_id, args.termination, args.formatter, session,
+                                           helper_review=args.helper_review)
+    if args.command == "seal-validation-revision":
+        from workflow_revision import seal_validation_revision
+        return seal_validation_revision(args.run_dir, args.execution, args.revision_id,
+                                        args.review, args.message, session)
+    if args.command == "prepare-baseline-revision":
+        from workflow_baseline_revision import prepare
+        return prepare(args.run_dir, args.execution, args.classification_id,
+                       args.dispatch_id, args.formatter, session)
+    if args.command == "seal-baseline-revision":
+        from workflow_baseline_revision import seal
+        return seal(args.run_dir, args.execution, args.revision_id, args.review, args.message, session)
+    if args.command == "prepare-source-revision":
+        from workflow_revision import prepare_source_revision
+        return prepare_source_revision(args.run_dir, args.execution, args.classification_id,
+                                       args.dispatch_id, args.termination, args.declaration, session,
+                                       helper_review=args.helper_review)
+    if args.command == "seal-source-revision":
+        from workflow_source_revision import seal_source_revision
+        return seal_source_revision(args.run_dir, args.execution, args.revision_id,
+                                    args.operation_id, args.review, args.message, session)
+    if args.command == "adopt-pending-source-helpers":
+        from workflow_pending_source import adopt_pending_source_helpers
+        return adopt_pending_source_helpers(args.run_dir, args.execution, args.classification_id,
+                                            args.dispatch_id, session)
+    if args.command == "amend-prepared-source":
+        from workflow_source_amendment import amend_prepared_source
+        return amend_prepared_source(args.run_dir, args.execution, args.classification_id,
+                                     args.dispatch_id, session)
+    if args.command == "bind-source-verification":
+        from workflow_source_obligations import bind_source_verification
+        return bind_source_verification(args.run_dir, args.execution, args.dispatch_id,
+                                        args.wave, args.task, args.review, session)
     if args.command == "wave-prepare":
         return prepare_wave(args.run_dir, args.execution, args.wave)
     if args.command == "wave-refill":
@@ -610,6 +958,7 @@ def _execute(args: argparse.Namespace) -> Any:
             args.wave,
             args.task,
             args.assignment_digest,
+            next_session_sha256=args.next_session_sha256,
         )
         prepare_launch_support(result["launch"])
         return result
@@ -622,6 +971,7 @@ def _execute(args: argparse.Namespace) -> Any:
             args.assignment_digest,
             args.expected_dispatched_at,
             confirmed_stopped=args.confirmed_stopped,
+            termination=args.termination,
         )
     if args.command == "task-heartbeat":
         return heartbeat_task(
@@ -679,17 +1029,30 @@ def _execute(args: argparse.Namespace) -> Any:
     if args.command == "validate-candidate":
         from workflow_validation import produce
         return produce(args.run_dir, args.execution, None, session=session)
+    if args.command == "reconcile-validation":
+        from workflow_validation_recovery import reconcile
+        return reconcile(args.run_dir, args.execution, args.operation, args.evidence, args.helper_review, session=session)
     if args.command == "checkpoint-authoring":
         from workflow_candidate import checkpoint
         return checkpoint(args.run_dir, args.execution, args.operation_id, args.message, session=session)
     if args.command == "configure-policy":
         from workflow_capacity import configure
-        return configure(args.run_dir, args.worker_limit, args.wave_task_limit, args.worker_worktree_limit, session)
-    if args.command == "observe-capacity":
-        from workflow_capacity import observe
-        return observe(args.run_dir, native_slots=args.native_slots, evidence=args.evidence, session=session)
+        return configure(args.run_dir, args.worker_limit, args.wave_task_limit, args.worker_worktree_limit, session,
+                         min_available_memory_gib=args.min_available_memory_gib)
+    if args.command == "revise-policy":
+        from workflow_capacity import revise_policy
+        return revise_policy(args.run_dir, expected_sha256=args.expected_sha256,
+                             worker_limit=args.max_parallel_workers, wave_task_limit=args.wave_task_limit,
+                             worker_worktree_limit=args.worker_worktree_limit, session=session,
+                             min_available_memory_gib=args.min_available_memory_gib)
+    if args.command == "upgrade-capacity-registry":
+        from workflow_projects import upgrade_capacity
+        return upgrade_capacity(args.run_dir, args.expected_sha256, session)
+    if args.command == "retire-unadmitted-preparation":
+        from workflow_preparation import retire
+        return retire(args.run_dir, args.execution, args.expected_base_sha256, session=session)
     if args.command == "wave-complete":
-        return complete_wave(args.run_dir, args.execution, args.wave, args.receipt)
+        return complete_wave(args.run_dir, args.execution, args.wave, args.receipt, session=session)
     if args.command == "wave-fail":
         return fail_wave(args.run_dir, args.execution, args.wave, args.classification, args.dispatch, args.evidence)
     if args.command == "seal-feature":

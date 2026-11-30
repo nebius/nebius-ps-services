@@ -173,7 +173,8 @@ class ThreeTierTargetTests(unittest.TestCase):
         initial = objectives.accept(self.project, self.home, 'agentic-sdlc', 'target-root', {
             'outcome':'Implement the planned behavior', 'scope':['fixture project'], 'constraints':[],
             'acceptance_criteria':['observable behavior passes'], 'clarifications':[],
-            'provenance':{'kind':'direct_request','source_sha256':'a'*64}})
+            'provenance':{'kind':'direct_request','source_sha256':'a'*64}},
+            max_parallel_workers=1)
         self.project = Path(initial['project_root'])
         self.run = Path(initial['run_dir'])
         self.run_id = self.run.name

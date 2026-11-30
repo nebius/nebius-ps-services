@@ -1,0 +1,6 @@
+interface:
+  display_name: "Create Document"
+  short_description: "Create documents, resumes, portfolios and slides"
+  default_prompt: "Use $create-document to create the requested document, resume, portfolio or presentation. Choose unspecified preferences from the brief, honor exact page counts, and verify the outputs."
+policy:
+  allow_implicit_invocation: true

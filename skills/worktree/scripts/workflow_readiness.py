@@ -12,7 +12,7 @@ from workflow_objectives import authorize_coordinator, validate_run
 from workflow_state import WorkflowError, digest, directory, lock, read, write
 
 SCHEMA = "workflow/steering-readiness-v1"
-MAX_INPUT_FILES = 256
+MAX_INPUT_FILES = 4096
 MAX_TRAVERSAL_ENTRIES = 4096
 _CLOCK_FIELDS = {"created_at", "updated_at", "observed_at", "completed_at", "started_at", "timestamp", "started_ns", "completed_ns", "deadline_ns", "received_at"}
 _METADATA_SCHEMAS = {
@@ -174,10 +174,27 @@ def inputs(run_dir: Path, execution_id: str, plan: Path | None = None) -> dict:
         plan = plan.absolute()
         if not plan.is_relative_to(run_dir / "plans") or ".." in plan.parts or plan.is_symlink():
             raise WorkflowError("READINESS_INVALID", "plan must be owned by this private run")
+    from workflow_resource_scopes import verified_source_reads
+    try:
+        source_reads = verified_source_reads(run_dir, execution_id, plan) if plan is not None else None
+    except WorkflowError as error:
+        raise WorkflowError("READINESS_INVALID", "resource source proof cannot be verified") from error
+    # These are exact, already-read raw bytes admitted by their source owner,
+    # not a suffix, folder or copied-proof exemption. All other inputs retain
+    # ordinary document screening and their existing semantic projection.
+    source_digests = {path: fingerprint for path, fingerprint in source_reads.sources
+                      if path.is_relative_to(run_dir / "evidence" / execution_id)} if source_reads else {}
     # Only this execution and its admitted context packs participate.
     for path in _input_files(run_dir, execution_id, context, plan):
         relative = path.relative_to(run_dir).as_posix()
-        files[relative] = _file_digest(path)
+        files[relative] = source_digests[path] if path in source_digests else _file_digest(path)
+    if source_reads is not None:
+        try:
+            current = verified_source_reads(run_dir, execution_id, plan)
+        except WorkflowError as error:
+            raise WorkflowError("READINESS_INVALID", "resource source proof changed during readiness") from error
+        if current != source_reads:
+            raise WorkflowError("READINESS_INVALID", "resource source proof changed during readiness")
     projection = {"schema": SCHEMA, "run_id": run_dir.name, "execution_id": execution_id,
                   "objective_sha256": objective["revisions"][-1]["sha256"],
                   "objective_revision": objective["revisions"][-1]["revision"],
@@ -188,7 +205,11 @@ def inputs(run_dir: Path, execution_id: str, plan: Path | None = None) -> dict:
 
 
 def _outputs(run_dir: Path, projection: dict) -> dict:
-    state = read(run_dir / "steering" / "auto-steering.json")
+    from workflow_phase import current, root
+    execution = projection["execution_id"]
+    current(run_dir, execution)
+    selected = root(run_dir, execution)
+    state = read(selected / "steering" / "auto-steering.json")
     if (state.get("state_version") != 2 or state.get("run_id") != run_dir.name
             or state.get("current_execution") != projection["execution_id"]
             or state.get("routing_request") is not None
@@ -204,7 +225,7 @@ def _outputs(run_dir: Path, projection: dict) -> dict:
                and entry.get("objective_revision") == projection["objective_revision"]
                for entry in state["entries"]):
         raise WorkflowError("STEERING_PENDING", "steering has not reviewed the accepted objective")
-    ledger = _bytes(run_dir / "STEERING.md").decode()
+    ledger = _bytes(selected / "STEERING.md").decode()
     ledger = re.sub(r"(?m)^- (?:Updated at|Current phase|Received at):[^\n]*\n?", "", ledger)
     semantic = _record_metadata(state, phase=True)
     semantic["entries"] = [_record_metadata(entry) for entry in state["entries"]]
@@ -216,6 +237,8 @@ def issue(run_dir: Path, execution_id: str, reviewed_inputs: str, session: str,
           plan: Path | None = None) -> dict:
     from workflow_timing import measure
     with lock(run_dir.parent), measure(run_dir, "readiness"):
+        from workflow_author_operations import guard_mutation
+        guard_mutation(run_dir, "plan", execution_id)
         authorize_coordinator(run_dir, session, owner="agentic-sdlc")
         projection = inputs(run_dir, execution_id, plan)
         if reviewed_inputs != projection["inputs_sha256"]:

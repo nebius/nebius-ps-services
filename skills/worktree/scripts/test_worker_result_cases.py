@@ -64,8 +64,10 @@ class WorkerResultContractCases:
 
     def result_start(self, assignment):
         args = (self.run_dir, 'FEAT-001', 'WAVE-001', assignment['task_id'])
-        armed = engine.arm_task(*args, assignment['assignment_digest'])
         native = 'receipt-native-stub-' + assignment['task_id']
+        from workflow_factory import active as factory_active
+        options = {'next_session_sha256': session_hash(native)} if factory_active(self.run_dir) else {}
+        armed = engine.arm_task(*args, assignment['assignment_digest'], **options)
         engine.start_task(*args, assignment['assignment_digest'], native, Path(assignment['scope_cwd']))
         return armed, native
 
@@ -113,25 +115,23 @@ class WorkerResultContractCases:
         import repair_control
         from test_repair_control import failure_payload
         payload = failure_payload(proposed=proposed)
-        state_path = self.run_dir / 'current-state.json'
-        state = read(state_path) if state_path.exists() else {}
+        from workflow_phase import current
+        from test_workflow_fixture import phase_checkpoint
+        state = current(self.run_dir, 'FEAT-001')
         run = read(self.run_dir / 'run.json')
         state.update(run_id=run['run_id'], project_id=run['project_id'], current_execution='FEAT-001')
         state['fingerprint_ids'] = [key + ':' + value for key, value in payload['fingerprints'].items()]
+        state['fingerprint_ids'].append('basis:sha256:' + read(receipt)['basis_sha256'])
         state['fingerprint_ids'] += ['context:sha256:' + '8' * 64, 'future-policy:sha256:' + '9' * 64]
-        state.setdefault('checkpoint_id', 'checkpoint-0099')
-        write(state_path, state)
-        # Publish matching synthetic phase evidence, as the coordinator does.
-        checkpoint = 'checkpoints/' + state['checkpoint_id'] + '.json'
-        write(self.run_dir / checkpoint, state)
-        write(self.run_dir / 'checkpoints/latest.json', {'path': checkpoint, 'checkpoint_id': state['checkpoint_id']})
+        # Publish matching synthetic evidence through the current phase owner.
+        phase_checkpoint(self.run_dir, state, session=self.result_session())
         for key in ('execution_id', 'phase', 'execution_lifecycle', 'integration_commit', 'fingerprints'):
             payload.pop(key)
         with mock.patch('workflow_transition.runtime_session_identity', return_value=self.result_session()):
             event = repair_control.capture_worker_failure(
                 self.run_dir, 'FEAT-001', 'WAVE-001', read(receipt)['worker_result']['task_id'],
                 read(receipt)['receipt_sha256'], payload)['event']
-        self.assertEqual(event['fingerprints'], repair_control._current_fingerprints(self.run_dir))
+        self.assertEqual(event['fingerprints'], repair_control._current_fingerprints(self.run_dir, 'FEAT-001'))
         classification = repair_control.classify_failure(
             self.run_dir, 'FEAT-001', event['event_id'], None)['classification']
         with mock.patch('workflow_transition.runtime_session_identity', return_value=self.result_session()):
@@ -189,6 +189,64 @@ class WorkerResultContractCases:
                 self.assertIn('target cadence of 30 seconds', prompt)
                 self.assertIn('There is no duration-only attempt deadline', prompt)
                 self.assertNotIn('at least every 30 seconds', prompt)
+                self.assertIn('umask 077 in the same process that creates the files', prompt)
+                self.assertIn('new directories with mode 0700 and new regular files with mode 0600', prompt)
+                self.assertIn('at most 4 MiB (4194304 bytes)', prompt)
+                self.assertIn('owned by the current user, not a symlink, and has exactly one hard link', prompt)
+                self.assertIn('Before the first check-result invocation', prompt)
+                self.assertIn('Never chmod shared parents, foreign files or whole trees', prompt)
+                self.assertIn('A rejected check still requires the blocked handoff', prompt)
+                self.assertLess(prompt.index('umask 077'), prompt.index('Check a result before returning'))
+
+    def test_result_check_keeps_private_file_and_semantic_failure_guards(self):
+        import argparse
+        import os
+        import stat
+        import workflow_transition
+        first, _ = self.result_fixture()
+        assignment = engine.assignment_path(self.run_dir, 'FEAT-001', 'WAVE-001', first['task_id'])
+        result = self.run_dir / 'private-worker-result.json'
+        payload = self.result_payload(first, 'blocked')
+        encoded = (json.dumps(payload) + '\n').encode()
+        prior_mask = os.umask(0o077)
+        try:
+            with result.open('xb') as handle:
+                handle.write(encoded)
+        finally:
+            os.umask(prior_mask)
+        metadata = result.lstat()
+        self.assertTrue(stat.S_ISREG(metadata.st_mode))
+        self.assertEqual((stat.S_IMODE(metadata.st_mode), metadata.st_uid, metadata.st_nlink),
+                         (0o600, os.getuid(), 1))
+        args = argparse.Namespace(command='check-result', assignment=assignment, result=result)
+        state_path = engine.task_path(self.run_dir, 'FEAT-001', 'WAVE-001', first['task_id'])
+        before = read(state_path)
+        result.chmod(0o644)  # Reproduce the unsafe handoff; never relax the reader.
+        with self.assertRaises(WorkflowError) as caught:
+            workflow_transition.execute(args)
+        self.assertEqual(caught.exception.code, 'UNSAFE_STATE')
+        self.assertEqual(result.read_bytes(), encoded)
+        result.chmod(0o600)  # Controlled fixture counterfactual, not worker retry authority.
+        checked = workflow_transition.execute(args)
+        self.assertEqual((checked['status'], checked['effects'], checked['read_only']),
+                         ('valid', 'none', True))
+        self.assertEqual(read(result), payload)
+        alias = self.run_dir / 'linked-worker-result.json'
+        os.link(result, alias)
+        with self.assertRaises(WorkflowError) as caught:
+            workflow_transition.execute(args)
+        self.assertEqual(caught.exception.code, 'UNSAFE_STATE')
+        alias.unlink()
+        oversized = self.run_dir / 'oversized-worker-result.json'
+        oversized.write_bytes(b' ' * (4 * 1024 * 1024 + 1))
+        oversized.chmod(0o600)
+        args.result = oversized
+        with self.assertRaises(WorkflowError) as caught:
+            workflow_transition.execute(args)
+        self.assertEqual(caught.exception.code, 'UNSAFE_STATE')
+        self.assertEqual(read(state_path), before)
+        self.assertFalse(receipt_path(first, before['attempt']).exists())
+        self.assertEqual(result.read_bytes(), encoded)
 
     def test_result_rejections_have_no_receipt_or_git_effect(self):
         first, _ = self.result_fixture()
@@ -407,10 +465,11 @@ class WorkerResultContractCases:
         import repair_control as repair
         control = repair._load_control(self.run_dir, 'FEAT-001')
         event = repair._load_event(self.run_dir, 'FEAT-001', control['current_event_id'])
-        state_path = self.run_dir / 'current-state.json'
-        state = read(state_path)
+        from workflow_phase import current
+        from test_workflow_fixture import phase_checkpoint
+        state = current(self.run_dir, 'FEAT-001')
         state['fingerprint_ids'].append('added-input:sha256:' + '7' * 64)
-        write(state_path, state)
+        phase_checkpoint(self.run_dir, state, session=self.result_session())
         before = {p: p.read_bytes() for p in (self.run_dir / 'repairs').rglob('*') if p.is_file()}
         with mock.patch('workflow_transition.runtime_session_identity', return_value=self.result_session()):
             diagnostic = {key: value for key, value in event.items() if key not in {
@@ -449,12 +508,12 @@ class WorkerResultContractCases:
         before = {p: p.read_bytes() for p in (self.run_dir / 'repairs').rglob('*') if p.is_file()}
         for key, value in (('run_id', 'foreign-run'), ('project_id', 'foreign-project'),
                            ('current_execution', 'FEAT-002')):
-            checkpoint = read(self.run_dir / 'current-state.json')
-            write(self.run_dir / 'current-state.json', {**checkpoint, key: value})
+            checkpoint = read(self.run_dir / 'phase/FEAT-001/current-state.json')
+            write(self.run_dir / 'phase/FEAT-001/current-state.json', {**checkpoint, key: value})
             with mock.patch('workflow_transition.runtime_session_identity', return_value=self.result_session()), \
                     self.assertRaises(repair.RepairControlError):
                 repair.capture_worker_failure(self.run_dir, 'FEAT-001', 'WAVE-001', first['task_id'], digest, payload)
-            write(self.run_dir / 'current-state.json', checkpoint)
+            write(self.run_dir / 'phase/FEAT-001/current-state.json', checkpoint)
         for session, wave, task, expected in (
             ('foreign-coordinator', 'WAVE-001', first['task_id'], digest),
             (self.result_session(), 'WAVE-002', first['task_id'], digest),

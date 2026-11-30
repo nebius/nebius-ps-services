@@ -271,6 +271,10 @@ def dispatch_sequential(
     results: list[dict[str, object]] = []
     for assignment_path in assignment_paths:
         assignment = worker_contract.load_assignment(assignment_path)
+        from workflow_factory import active as factory_active
+        if factory_active(Path(str(assignment["run_dir"]))):
+            raise DispatchError("HOST_CAPABILITY_REQUIRED",
+                                "factory dispatch requires an observed fresh native identity before arming")
         launch = worker_contract.launch_contract(assignment_path, assignment)
         if output_schema.resolve() != Path(launch["output_schema_path"]):
             raise DispatchError("EXECUTION_STATE_INVALID", "worker output schema must be canonical")

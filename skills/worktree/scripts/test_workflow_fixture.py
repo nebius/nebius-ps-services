@@ -55,6 +55,40 @@ def write_private(path: Path, value: object) -> None:
     path.chmod(0o600)
 
 
+def phase_checkpoint(run_dir, value, *, execution_id=None, session=None):
+    """Publish a synthetic fixture checkpoint through the actual phase owner."""
+    from agent_runtime import native_session_id
+    from workflow_phase import current, publish
+    session = session or native_session_id()
+    from workflow_state import digest
+    execution_id = execution_id or value.get("current_execution") or "FEAT-001"
+    old = current(run_dir, execution_id)
+    number = int(old["checkpoint_id"].removeprefix("checkpoint-")) + 1
+    state = {**old, **value, "checkpoint_id": f"checkpoint-{number:04}", "iteration": old["iteration"] + 1}
+    fingerprints = dict(item.split(":", 1) for item in state.get("fingerprint_ids", []))
+    return publish(run_dir, execution_id, state, fingerprints, expected_sha256=digest(old), session=session)
+
+
+def fake_author_native(testcase):
+    """Deterministic in-process author identity; the macOS ABI is a seam.
+
+    The product keeps its no-fallback platform contract; portable suites fake
+    the observation exactly like the author-native unit tests do.
+    """
+    import os
+    from unittest import mock
+    import workflow_author_native as native
+
+    def observe(pid):
+        return {"pid": pid, "boot_id": "00000000-0000-4000-8000-00000f1c7042",
+                "start_identity": f"fixture-proc-bsdinfo:{pid}:000001"}
+
+    for patcher in (mock.patch.object(native, "observe_owned_process", side_effect=observe),
+                    mock.patch.object(native, "self_process_identity", side_effect=lambda: observe(os.getpid()))):
+        patcher.start()
+        testcase.addCleanup(patcher.stop)
+
+
 def seed_validation(plan):
     from workflow_validation import plan_path
     from workflow_execution import parse_locked_plan
@@ -72,7 +106,8 @@ def seed_validation(plan):
         checks = [{"id": "fixture-readme", "argv": ["{python}", "-I", "-c",
                    "import subprocess; assert subprocess.check_output(['git', 'ls-files']).strip()"],
                    "execution_policy": {"observation_interval_seconds": 30, "deadline": None}, "environment_keys": []}]
-        write_private(path, {"schema": "workflow/validation-plan-v2", "wave_checks": checks,
+        write_private(path, {"schema": "workflow/validation-plan-v3", "wave_checks": checks,
+                            "final_checks": checks,
                             "task_checks": {task.task_id: checks for task in parse_locked_plan(plan.read_text())}})
 
 
@@ -101,7 +136,7 @@ def complete_wave(run_dir, execution_id, wave_id, _description, *, session):
     from workflow_execution import complete_wave as product_complete_wave, wave_path
     state = json.loads(wave_path(run_dir, execution_id, wave_id).read_text())
     receipt = state.get("combined_evidence") if state["status"] == "done" else produce(run_dir, execution_id, wave_id, session=session)["receipt_path"]
-    return product_complete_wave(run_dir, execution_id, wave_id, Path(receipt))
+    return product_complete_wave(run_dir, execution_id, wave_id, Path(receipt), session=session)
 
 
 def seed_readiness(run_dir, execution_id, plan=None, *, session="deterministic-coordinator"):
@@ -111,6 +146,10 @@ def seed_readiness(run_dir, execution_id, plan=None, *, session="deterministic-c
     run = read(run_dir / "run.json")
     if run["owner"] != "agentic-sdlc":
         return
+    from workflow_phase import register, root
+    objective = read(run_dir / "objective.json")
+    register(run_dir, execution_id, objective_sha256=objective["revisions"][-1]["sha256"], session=session)
+    phase_root = root(run_dir, execution_id)
     features = [execution_id]
     if execution_id.startswith("SLICE-"):
         from workflow_program import verify_inputs
@@ -124,7 +163,7 @@ def seed_readiness(run_dir, execution_id, plan=None, *, session="deterministic-c
         if not context.exists():
             context.write_text("# Synthetic fixture context\n")
     projection = inputs(run_dir, execution_id, plan)
-    write_private(run_dir / "steering" / "auto-steering.json", {
+    write_private(phase_root / "steering" / "auto-steering.json", {
         "state_version": 2, "run_id": run_dir.name, "current_execution": execution_id,
         "routing_request": None, "active_reminders": [], "entries": [{
             "status": "resolved", "disposition": "resolved",
@@ -132,5 +171,14 @@ def seed_readiness(run_dir, execution_id, plan=None, *, session="deterministic-c
             "objective_revision": projection["objective_revision"],
         }],
     })
-    (run_dir / "STEERING.md").write_text("# Synthetic fixture steering\n")
+    (phase_root / "STEERING.md").write_text("# Synthetic fixture steering\n")
     issue(run_dir, execution_id, projection["inputs_sha256"], session, plan)
+
+
+def cpu_observation(*, status="normal", load=1.0):
+    """Fresh synthetic CPU headroom for deterministic resource-owner tests."""
+    from datetime import datetime, timezone
+    now = datetime.now(timezone.utc).isoformat()
+    return {"status": status, "method": "host_load_average_1m", "observed_at": now,
+            "host_observed_at": now, "host_method": "linux_memavailable",
+            "logical_cpus": 8, "load_average_1m": load, "load_limit": 6.4}

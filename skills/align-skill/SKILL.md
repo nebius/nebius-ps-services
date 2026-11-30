@@ -214,6 +214,14 @@ snippets, and repair stale or unsafe variants that allow raw logs, secrets,
 environment-specific details, or unverified vendor claims. Report which target
 skills were updated, already compliant, skipped, or left uncertain.
 
+For encountered confirmed defects or steps required by an existing authorized
+outcome, use global-context-management's shared repair procedure. Keep optional
+optimizations as proposals. Review source provenance, independent acceptance,
+checkpoint compatibility and safe rollback; keep source, installation, activation
+and resumed-operation evidence separate. Required wording is structural evidence,
+not proof of self-repair. See the repair qualification section of
+`references/evaluation-guide.md`; do not duplicate the runtime procedure here.
+
 ## Evidence and Vendor Verification
 
 For every product, framework, SDK, CLI, API, or cloud service used by the target

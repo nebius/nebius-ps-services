@@ -712,3 +712,36 @@ def test_streamed_unstarted_lock_layout_without_installed_package(tmp_path):
         [sys.executable, "-I", "-B", "-"], input=code, capture_output=True, text=True, timeout=15
     )
     assert result.returncode == 0, result.stderr
+
+
+def test_package_unresolved_projects_bounded_sanitized_guest_evidence():
+    from nebius_vpngw.deploy.ordinary_handoff import PackageUnresolved
+
+    plain = PackageUnresolved("identity", "package-worker-failed")
+    assert "(" not in str(plain)
+    detailed = PackageUnresolved(
+        "identity",
+        "package-worker-failed",
+        error="RuntimeError\x00" + "x" * 80,
+        detail="dpkg was interrupted\x1b[31m" + "y" * 400,
+    )
+    text = str(detailed)
+    assert "package-worker-failed" in text
+    assert "RuntimeError" in text
+    assert "dpkg was interrupted" in text
+    assert "\x00" not in text and "\x1b" not in text
+    assert len(detailed.guest_error) <= 64
+    assert len(detailed.guest_detail) <= 240
+
+
+def test_package_unresolved_re_sanitizes_untrusted_wire_detail():
+    from nebius_vpngw.deploy.ordinary_handoff import PackageUnresolved
+
+    detailed = PackageUnresolved(
+        "identity",
+        "package-worker-failed",
+        error="RuntimeError",
+        detail="apt: password hunter2 rejected",
+    )
+    assert "hunter2" not in str(detailed)
+    assert "[redacted]" in str(detailed)

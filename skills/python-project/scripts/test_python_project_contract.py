@@ -6,6 +6,7 @@ import csv
 import json
 import tomllib
 import unittest
+import tempfile
 
 import yaml
 from pathlib import Path
@@ -19,6 +20,24 @@ def read(relative_path: str) -> str:
 
 
 class PythonProjectContractTests(unittest.TestCase):
+    def test_generated_scm_configuration_parses_with_declared_toolchain(self):
+        from setuptools_scm import Configuration
+        from packaging.requirements import Requirement
+        from importlib.metadata import version
+
+        template = read("assets/pyproject.toml.template")
+        rendered = template.replace("{{project_slug}}", "example-project").replace("{{package_name}}", "example_project").replace("{{short_description}}", "Example project")
+        document = tomllib.loads(rendered)
+        installed = version("setuptools-scm")
+        for requirements in (document["build-system"]["requires"], document["dependency-groups"]["dev"]):
+            requirement = next(Requirement(r) for r in requirements if r.startswith("setuptools-scm"))
+            self.assertIn(installed, requirement.specifier)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "pyproject.toml"
+            path.write_text(rendered)
+            config = Configuration.from_file(path)
+            self.assertIn("example-project-v*", config.scm.git.describe_command)
+
     def test_skill_routes_uv_dependency_work_and_preserves_ownership(self) -> None:
         skill = read("SKILL.md")
 

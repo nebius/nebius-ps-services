@@ -1,4 +1,5 @@
 """Source-bound implementation admission, independent of optional runtime UAT."""
+from pathlib import Path
 import time
 import uuid
 
@@ -9,6 +10,34 @@ from workflow_qualification import require, target
 SCHEMA = "workflow/delivery-admission-v1"
 
 
+def validate_source_coverage(plan, slice_definition):
+    """Reject absent final coverage before allocating an execution or replan."""
+    from workflow_validation import checks_for
+    checks = checks_for(plan, stage="delivery")
+    coverage = slice_definition.get("implementation_coverage")
+    identifiers = {check["id"] for check in checks}
+    require(isinstance(coverage, dict)
+            and all(isinstance(ids, list) and ids and all(isinstance(item, str) for item in ids)
+                    and len(ids) == len(set(ids)) and set(ids) <= identifiers for ids in coverage.values()),
+            "every implementation criterion must map to frozen final checks")
+
+
+def _checks(run_dir, execution_id, basis_sha256, *, historical=False):
+    """Resolve the receipt's basis digest before selecting its final checks."""
+    from workflow_validation import load_frozen_plan, checks_for, digest as basis_digest
+    candidates = sorted((run_dir / "bases" / execution_id).glob("*.json"))
+    require(0 < len(candidates) <= 4096, "delivery validation requires bounded immutable bases")
+    matches = []
+    for path in candidates:
+        basis = read(path)
+        if digest(basis) == basis_sha256:
+            require(path.stem == basis_digest(basis), "delivery validation basis changed")
+            matches.append(path.stem)
+    require(len(matches) == 1, "delivery validation must bind one exact immutable basis")
+    plan = load_frozen_plan(run_dir, execution_id, matches[0], historical=historical)
+    return checks_for(plan, stage="delivery", historical=historical)
+
+
 def _proof(run_dir, execution_id):
     import workflow_execution as engine
     coordinator = engine._load_coordinator(run_dir, execution_id)
@@ -17,9 +46,16 @@ def _proof(run_dir, execution_id):
             "delivery requires a sealed and promoted implementation")
     require(coordinator.get("wave_ids") and all(engine._wave_satisfied(run_dir, execution_id, coordinator, wave)
             for wave in coordinator["wave_ids"]), "required implementation checks are incomplete")
-    return {"promoted_head": coordinator["promoted_head"], "final_evidence": coordinator["final_evidence"],
+    value = {"promoted_head": coordinator["promoted_head"], "final_evidence": coordinator["final_evidence"],
             "waves": {wave: digest(read(engine.wave_path(run_dir, execution_id, wave)))
                       for wave in coordinator["wave_ids"]}}
+    if coordinator.get("factory_epoch") is not None:
+        from workflow_composition import proof
+        composed = proof(run_dir, execution_id, reference=coordinator.get("composition"), historical=True)
+        require(composed["intent"]["candidate_head"] == coordinator["integration_head"]
+                and composed["receipt"]["head"] == coordinator["promoted_head"], "composed delivery proof changed")
+        value["composition"] = coordinator["composition"]
+    return value
 
 
 def implementation_criteria(run_dir, expected):
@@ -40,19 +76,19 @@ def admit(run_dir, execution_id, checks=None):
     from workflow_objectives import authorize_coordinator, check_dispatch
     from workflow_task_acceptance import final_snapshot
     from workflow_uat import context, require_delivery
-    from workflow_validation import validate_plan, _run_check, load_plan, require_quiescent, SCHEMA as VALIDATION
+    from workflow_validation import validate_plan, _run_check, require_quiescent, SCHEMA as VALIDATION
     session = native_session_id()
     with lock(run_dir.parent):
         run, _ = authorize_coordinator(run_dir, session)
         check_dispatch(run_dir)
-        require_quiescent(run_dir)
+        require_quiescent(run_dir, None if execution_id.startswith("PHASE:") else execution_id)
         expected = target(run_dir, execution_id)
         criteria = implementation_criteria(run_dir, expected)
         if execution_id.startswith("PHASE:"):
             require(isinstance(checks, list) and {c.get("id") for c in checks} == set(criteria),
                     "phase-only implementation criteria need explicit executable checks")
             if checks:
-                validate_plan({"schema": VALIDATION, "wave_checks": checks, "task_checks": {}}, [])
+                validate_plan({"schema": VALIDATION, "wave_checks": checks, "final_checks": checks, "task_checks": {}}, [])
             frozen = run_dir / "delivery-admission" / execution_id / (expected["objective_sha256"] + ".plan.json")
             definition = {"checks": checks}
             if frozen.exists():
@@ -64,14 +100,19 @@ def admit(run_dir, execution_id, checks=None):
         else:
             require(checks is None, "slice checks are owned by implementation execution")
             proof = _proof(run_dir, execution_id)
-            checks = load_plan(run_dir, execution_id)["wave_checks"]
+            checks = _checks(run_dir, execution_id, expected["basis_sha256"])
             coverage = expected["definition"]["implementation_coverage"]
         require(set(coverage) == set(criteria)
                 and all(isinstance(ids, list) and ids and len(ids) == len(set(ids))
                         and set(ids) <= {check["id"] for check in checks} for ids in coverage.values()),
                 "every implementation criterion must map to frozen required checks")
+        from workflow_composition import delivery_scope
+        execution_scope = None if execution_id.startswith("PHASE:") else delivery_scope(run_dir, execution_id)
         task_acceptance = final_snapshot(run_dir, expected["project"], expected["head"],
-                                         phase_without_tasks=execution_id.startswith("PHASE:"))
+                                         phase_without_tasks=execution_id.startswith("PHASE:"), executions=execution_scope)
+        # Frozen core commands are repository-relative, as in task and wave
+        # validation. Keep the selected project scope for all source proofs.
+        command_cwd = Path(_git(expected["project"], "rev-parse", "--show-toplevel"))
         operation = run_dir / "delivery-admission/operations" / (uuid.uuid4().hex + ".json")
         intent = {"schema": "workflow/delivery-admission-operation-v1", "status": "running",
                   "target": {"execution_id": execution_id, "head": expected["head"],
@@ -101,7 +142,7 @@ def admit(run_dir, execution_id, checks=None):
                 time.sleep(check["execution_policy"]["observation_interval_seconds"])
             writer_quiescent = False
             try:
-                results.append(_run_check(check, expected["project"], control=authority))
+                results.append(_run_check(check, command_cwd, control=authority))
                 writer_quiescent = results[-1].get("local_group_quiescent") is True
             except BaseException as error:
                 writer_quiescent = getattr(error, "observation", {}).get("local_group_quiescent") is True
@@ -114,11 +155,11 @@ def admit(run_dir, execution_id, checks=None):
             require(read(operation) == intent, "delivery evaluator reservation changed")
             require(target(run_dir, execution_id) == expected, "implementation candidate changed")
             require(final_snapshot(run_dir, expected["project"], expected["head"],
-                                   phase_without_tasks=execution_id.startswith("PHASE:")) == task_acceptance,
+                                   phase_without_tasks=execution_id.startswith("PHASE:"), executions=execution_scope) == task_acceptance,
                     "implementation acceptance changed")
             if not execution_id.startswith("PHASE:"):
                 require(_proof(run_dir, execution_id) == proof
-                        and load_plan(run_dir, execution_id)["wave_checks"] == checks,
+                        and _checks(run_dir, execution_id, expected["basis_sha256"]) == checks,
                         "implementation proof or checks changed")
             else:
                 require(read(frozen) == definition, "phase checks changed during evaluation")
@@ -177,8 +218,7 @@ def verify_receipt(run_dir, reference, *, current=True):
         require(value["implementation"] == {"phase": value["execution_id"]}, "phase evidence changed")
     else:
         require(value["implementation"] == _proof(run_dir, value["execution_id"]), "implementation evidence changed")
-        from workflow_validation import load_plan
-        checks = load_plan(run_dir, value["execution_id"])["wave_checks"]
+        checks = _checks(run_dir, value["execution_id"], value["basis_sha256"], historical=not current)
     validation = value["validation"]
     require(validation["checks"] == checks and len(validation["outcomes"]) == len(checks)
             and set(validation["coverage"]) == set(value["criteria"])
@@ -189,7 +229,11 @@ def verify_receipt(run_dir, reference, *, current=True):
                     for check, row in zip(checks, validation["outcomes"])), "final implementation evidence changed")
     require(value["uat"]["delivery_eligible"] is True and value["uat"]["status"] in {"not_requested", "pending", "passed", "incomplete"}
             and value["uat"]["policy_sha256"] == digest(value["uat_policy"]), "delivery admission misrepresents UAT")
-    verify_final_snapshot(run_dir, repository(run_dir), value["head"], value["task_acceptance"], current=current)
+    from workflow_composition import delivery_scope
+    scope = None if value["execution_id"].startswith("PHASE:") else delivery_scope(run_dir, value["execution_id"], historical=not current)
+    require(value["task_acceptance"] is None or value["task_acceptance"].get("executions") == scope,
+            "delivery acceptance scope differs from its composition")
+    verify_final_snapshot(run_dir, repository(run_dir), value["head"], value["task_acceptance"], current=current, executions=scope)
     if current:
         expected = target(run_dir, value["execution_id"])
         require(all(value[k] == expected[k] for k in ("head", "objective_sha256", "basis_sha256", "inputs", "obligation_basis"))

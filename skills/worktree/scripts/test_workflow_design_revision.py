@@ -39,10 +39,7 @@ class RevisionFixture(unittest.TestCase):
         })
         environment.start()
         self.addCleanup(environment.stop)
-        self.fixture.plan.write_text(
-            self.fixture.plan.read_text().split("### TASK-002", 1)[0].replace(
-                "- Conflict domains: code:a", "- Conflict domains: code:a; runtime:design-test")
-        )
+        self.configure_plan()
         coordinator = self.fixture.prepare()
         self.integration = Path(coordinator["integration_worktree"])
         (self.integration / "tests").mkdir()
@@ -71,6 +68,12 @@ class RevisionFixture(unittest.TestCase):
         import repair_control
         self.repair = repair_control
         self.classify(coordinator)
+
+    def configure_plan(self):
+        self.fixture.plan.write_text(
+            self.fixture.plan.read_text().split("### TASK-002", 1)[0].replace(
+                "- Conflict domains: code:a", "- Conflict domains: code:a; runtime:design-test")
+        )
 
     def classify(self, coordinator):
         from test_repair_control import failure_payload, design_diagnosis
@@ -141,9 +144,14 @@ class RevisionFixture(unittest.TestCase):
 
 class DesignRevisionTests(RevisionFixture):
     def test_fresh_disjoint_task_dispatches_after_real_impact_reconciliation(self):
+        import contextlib
+        import io
+        import json
         from workflow_refinement import refinement, settle
         from project_specs_lib.impact import statement_inventory
         import workflow_impact as impact
+        import workflow_intake as intake
+        from workflow_state import write
         self.prepare_revision()
         self.publish_correction()
         self.seal()
@@ -156,6 +164,30 @@ class DesignRevisionTests(RevisionFixture):
                          "effects": ["design"], "reason": None,
                      } for item in statement_inventory(value["extracted"])])
         settle(self.run_dir, claim)
+        # Global settlement intentionally reads the unchanged aggregate. A
+        # late candidate design revision must select its registered execution.
+        aggregate_design = (self.project / "docs/design.md").read_bytes()
+        self.assertEqual(impact.load_current(self.run_dir)[0]["design_sha256"],
+                         hashlib.sha256(aggregate_design).hexdigest())
+        with self.assertRaisesRegex(impact.ObjectiveImpactError, "canonical project specs drifted"):
+            impact.verify_current(self.run_dir, self.project, execution_id="FEAT-001")
+        claim_path = self.run_dir / "context/candidate-impact.json"
+        write(claim_path, claim)
+        argv = ["--owner", read(self.run_dir / "run.json")["owner"], "settle-objective",
+                "--run-dir", str(self.run_dir), "--claim", str(claim_path), "--execution"]
+        previous = impact.load_current(self.run_dir)
+        captured = io.StringIO()
+        with contextlib.redirect_stdout(captured):
+            self.assertEqual(intake.main([*argv, "FEAT-999"]), 2)
+        self.assertEqual(json.loads(captured.getvalue())["status"], "blocked")
+        self.assertEqual(impact.load_current(self.run_dir), previous)
+        captured = io.StringIO()
+        with contextlib.redirect_stdout(captured):
+            self.assertEqual(intake.main([*argv, "FEAT-001"]), 0)
+        self.assertEqual(json.loads(captured.getvalue())["status"], "SETTLED")
+        self.assertEqual(impact.verify_current(self.run_dir, self.project, execution_id="FEAT-001")[0]
+                         ["design_sha256"], self.spec_digests()["design"])
+        self.assertEqual((self.project / "docs/design.md").read_bytes(), aggregate_design)
         original = self.fixture.plan.read_text()
         replacement = self.fixture.plan.with_name("FEAT-001.plan.v2.md")
         replacement.write_text(original.replace("Plan v1", "Plan v2") + "### TASK-002" +
@@ -170,7 +202,6 @@ class DesignRevisionTests(RevisionFixture):
             engine._assert_current_assignment(self.run_dir, "FEAT-001",
                 engine._load_coordinator(self.run_dir, "FEAT-001"), self.assignment)
         import base64
-        import json
         archive = self.run_dir / "execution/FEAT-001/retired-workers" / self.assignment["assignment_digest"]
         saved = json.loads((archive / "snapshot.json").read_bytes())
         self.assertEqual(base64.b64decode(saved["candidate"]["files"]["src/a.py"]["content"]), self.candidate_bytes)

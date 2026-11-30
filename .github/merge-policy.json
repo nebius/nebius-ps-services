@@ -70,7 +70,9 @@
       "paths": [
         "agents/ai-support-agent/**",
         ".github/workflows/ai-support-agent-ci.yml",
-        "README.md"
+        "README.md",
+        "agents/agent-execution-platform/**",
+        ".github/merge-policy.json"
       ]
     },
     {

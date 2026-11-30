@@ -71,6 +71,8 @@ Define success before implementation by creating tests that prove the current fe
 
 ## Required Reads
 
+- Follow the shared continuation policy owned by `sdlc-start`: ten repair attempts per distinct issue within a feature; queue unresolved issues and continue independent work.
+
 - `../sdlc-start/references/state-schema.md` for the root checkpoint fields;
   phase output labels belong in `current_phase`, not the run's `status`.
 
@@ -96,6 +98,13 @@ Define success before implementation by creating tests that prove the current fe
 
 ## Process
 
+- When another candidate has an active or reserved worker, use only the
+  independent initial-test lane in
+  `../worktree/references/coordinator-authoring.md`. Require its frozen test
+  claims and fresh `observe-initial-tdd-authoring` admission before and after
+  a bounded edit batch. The candidate must be prepared, unsealed and unallocated;
+  no shared runtime execution is granted by this observation. Otherwise retain
+  the ordinary serial authoring boundary and report the precise blocker.
 - Identify acceptance criteria that can be tested.
 - Use `integration_worktree / project_scope` as the authoring cwd (the integration
   root when scope is `.`). Re-observe the recorded integration Git root,
@@ -125,11 +134,31 @@ Define success before implementation by creating tests that prove the current fe
 
 ### Classified Late Test Repair
 
+For `candidate_test_repair`, consume only the classifier's typed stopped-worker
+proof and exact diagnosed file set. These are changed/new test sources within
+the current assignment, outside frozen acceptance inputs and shared fixtures.
+Use ordinary authorized fresh-worker recovery in the existing worker checkout;
+do not write directly in the integration checkout or widen claims. Keep the
+original oracle first, accepted criteria unchanged and all pending product
+repairs intact. Review the exact test-only diff and actual regression result
+before completing the counted test repair. A passing eligibility proof alone
+does not prove a test or product fix. This route does not revise baseline tests.
+
 For an active unmerged worker wave, consume the classifier's `test_revision`
 route and counted localized dispatch. Read the exact private transition and
 review contract in the `Late Test Revision` section of
 `../sdlc-prepare-execution/references/execution-plane.md`.
-Stop every allocated native writer, prove termination and release runtime leases.
+Stop every allocated native writer in the target wave, prove termination,
+quiesce target validators and release target runtime leases. A pure test repair
+without helper adoption may proceed while independent executions continue only
+when the execution owner's shared guard proves disjoint frozen claims, isolated
+owned checkouts/resources and unchanged shared inputs at every revision boundary.
+Helper adoption, overlaps and ambiguous or shared evaluator targets still require
+global quiescence; a different slice ID alone is insufficient.
+The reviewed test helper path may retain admitted siblings only through the
+owner's exact global stopped-inventory proof. Seal each affected wave through
+its own counted dispatch before ordinary fresh-plan settlement and allocation;
+retained acceptance never transfers to replacement tasks.
 Select only existing tracked tests or test-only fixtures/configuration required
 by the proven cause; preserve accepted criteria and independent harnesses.
 
@@ -139,10 +168,24 @@ bytes, document why assertions and accepted behavior remain intact, and create
 the private review receipt. Seal through `seal-test-revision`; never commit
 directly, change an assignment, reopen `seal-tdd` or relabel the cause as design.
 
-Return to planning for an appended corrective task and fresh execution basis.
-Preserve the failed worker candidate and original TDD evidence. Reacquire
-preparation and TDD observations at the new basis, record the remaining expected
-red or already-green state, and rerun every invalidated downstream gate. When
+Return to ordinary planning for a fresh replacement graph through
+`replan-future` and a fresh execution basis. Preserve started and superseded
+task definitions, historical worker candidates and original TDD evidence;
+replace only eligible unallocated future work. Give replacements fresh task and
+criterion IDs, preserve exact original check definitions and bind consumers to
+fresh producers. Historical acceptance does not transfer.
+
+Ordinary post-TEST plans and tasks may use `Diagnosis: none` and
+`Regression oracle: none`. Do not bind the incident-wide oracle to every fresh
+task: each bound task must prove it at its own result HEAD. The counted TEST
+repair and pending parent obligations remain with the existing test-verification
+continuation owner and its original-check review after fresh replacement
+acceptance. Post-evaluation corrective tasks retain their separate mandatory
+diagnosis and exact-oracle bindings.
+
+Reacquire preparation and TDD observations at the new basis without reopening
+the initial `seal-tdd`, record the remaining expected red or already-green
+state, require fresh acceptance, and rerun every invalidated downstream gate. When
 fixture-only correction cannot run without unfinished product code, record that
 specific expected red boundary; verify the original failure after fresh worker
 implementation. A review or sealed fixture alone never constitutes acceptance.
@@ -187,9 +230,10 @@ implementation. A review or sealed fixture alone never constitutes acceptance.
   write their respective managed records; all other phase skills route changes
   through those adapters and return validation to the shared owner.
 - Keep run state, plans, evidence, steering, screenshots, and transcripts under `<agent-home>/sdlc-runs/<project-id>/<run-id>/`.
-- When an active run exists, reload `current-state.json` and the latest
-  checkpoint before changing phase or writing evidence.
-- Keep one delivery candidate active; eligible tasks may span features within its frozen slice.
+- When an active run exists, select the exact execution through the phase owner and reload its latest
+  checkpoint before changing phase or writing evidence; never swap global selection.
+- Use execution-keyed state for independent factory candidates under the shared
+  run policy; retain one aggregate writer and each slice's frozen wave barriers.
 - Classify every failure before retrying or routing backward.
 - Use MCP servers for browser, GitHub, internal docs, Slack, Confluence, Jira, and other external systems when they are available and appropriate.
 - Treat hooks as invariant guardrails only; do not make hooks orchestrate the workflow.

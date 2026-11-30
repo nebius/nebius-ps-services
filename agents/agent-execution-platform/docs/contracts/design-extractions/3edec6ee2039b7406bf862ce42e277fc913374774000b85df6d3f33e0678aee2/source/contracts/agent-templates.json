@@ -1,0 +1,306 @@
+{
+  "schema_version": 1,
+  "edition": "1.41",
+  "status": "design-candidate-not-deployed",
+  "owner": "runner",
+  "behavior": "behavior/workspace-tools-and-sandboxes.md",
+  "runtime_profile_id": "managed-sdk",
+  "templates": [
+    {
+      "template_id": "managed-agent",
+      "name": "General agent",
+      "subsystem": "core",
+      "required_support_bundle": null,
+      "output_contract_id": "task-result",
+      "runtime": "OpenAI Agents SDK",
+      "user_executable_code": "separate-qualified-workspace",
+      "role_id": "managed-agent",
+      "mandatory_policy_ids": [
+        "authority",
+        "context-management",
+        "effect-review-and-verification"
+      ],
+      "role_bundle_source": "immutable agent revision + platform template + effective tenant/project extension closure"
+    },
+    {
+      "template_id": "support-agent",
+      "name": "support agent",
+      "subsystem": "support_agent",
+      "required_support_bundle": "../support-agent-skills/catalog.json",
+      "output_contract_id": "diagnostic-task-result",
+      "runtime": "OpenAI Agents SDK",
+      "mandatory_duties": [
+        "independent-review",
+        "independent-verification"
+      ]
+    },
+    {
+      "template_id": "decision-advisor",
+      "name": "Decision Advisor",
+      "subsystem": "core",
+      "required_support_bundle": null,
+      "output_contract_id": "decision-task-result",
+      "runtime": "OpenAI Agents SDK",
+      "user_executable_code": "separate-qualified-workspace",
+      "role_id": "decision-advisor",
+      "mandatory_policy_ids": [
+        "authority",
+        "context-management",
+        "effect-review-and-verification"
+      ],
+      "role_bundle_source": "immutable agent revision + platform template + effective tenant/project extension closure",
+      "mandatory_duties": [
+        "independent-review",
+        "independent-verification"
+      ]
+    },
+    {
+      "template_id": "troubleshooter",
+      "name": "Troubleshooter",
+      "subsystem": "core",
+      "required_support_bundle": null,
+      "output_contract_id": "troubleshooting-task-result",
+      "runtime": "OpenAI Agents SDK",
+      "user_executable_code": "separate-qualified-workspace",
+      "role_id": "troubleshooter",
+      "mandatory_policy_ids": [
+        "authority",
+        "context-management",
+        "effect-review-and-verification"
+      ],
+      "role_bundle_source": "immutable agent revision + platform template + effective tenant/project extension closure",
+      "mandatory_duties": [
+        "independent-review",
+        "independent-verification"
+      ]
+    },
+    {
+      "template_id": "judge",
+      "name": "Judge",
+      "subsystem": "core",
+      "required_support_bundle": null,
+      "output_contract_id": "judge-task-result",
+      "runtime": "OpenAI Agents SDK",
+      "user_executable_code": "separate-qualified-workspace",
+      "role_id": "judge",
+      "mandatory_policy_ids": [
+        "authority",
+        "context-management",
+        "effect-review-and-verification"
+      ],
+      "role_bundle_source": "immutable agent revision + platform template + effective tenant/project extension closure",
+      "mandatory_duties": [
+        "independent-review",
+        "independent-verification"
+      ]
+    }
+  ],
+  "profiles": [
+    {
+      "profile_id": "general",
+      "revision": 1,
+      "digest": "7c55fbe674efb690f32f2a095a644ce8b7ff1e406edfe6010b0c6baa52d5cf4b",
+      "name": "General",
+      "category": "general",
+      "template_id": "managed-agent",
+      "purpose": "Help plan, write, summarize and coordinate bounded work.",
+      "instructions": "Help plan, write, summarize and coordinate bounded work. Respect configured access, cite evidence, disclose missing coverage and request required approvals.",
+      "examples": [
+        "Draft a project brief"
+      ],
+      "requested_capabilities": [],
+      "output_contract_id": "task-result",
+      "model_requirements": [
+        "qualified-interactive",
+        "structured-output"
+      ],
+      "evaluation_status": "not-run",
+      "origin": "release_catalog"
+    },
+    {
+      "profile_id": "coding",
+      "revision": 1,
+      "digest": "0db1f8302cd55af3256d2484385124743e5f0aee25bca5560eb7c321079a5858",
+      "name": "Coding",
+      "category": "coding",
+      "template_id": "managed-agent",
+      "purpose": "Implement and verify changes against an accepted specification.",
+      "instructions": "Implement and verify changes against an accepted specification. Respect configured access, cite evidence, disclose missing coverage and request required approvals.",
+      "examples": [
+        "Fix a failing test"
+      ],
+      "requested_capabilities": [
+        "workspace-files",
+        "isolated-code"
+      ],
+      "output_contract_id": "task-result",
+      "model_requirements": [
+        "qualified-interactive",
+        "structured-output"
+      ],
+      "evaluation_status": "not-run",
+      "origin": "release_catalog"
+    },
+    {
+      "profile_id": "research",
+      "revision": 1,
+      "digest": "34e9bdcec21e4f54ad5d33897b25840e269bc880571bfda946a1745409b7fe6e",
+      "name": "Research",
+      "category": "specialized",
+      "template_id": "managed-agent",
+      "purpose": "Investigate questions using attributed evidence and explicit uncertainty.",
+      "instructions": "Investigate questions using attributed evidence and explicit uncertainty. Respect configured access, cite evidence, disclose missing coverage and request required approvals.",
+      "examples": [
+        "Compare documented approaches"
+      ],
+      "requested_capabilities": [
+        "public-web"
+      ],
+      "output_contract_id": "task-result",
+      "model_requirements": [
+        "qualified-interactive",
+        "structured-output"
+      ],
+      "evaluation_status": "not-run",
+      "origin": "release_catalog"
+    },
+    {
+      "profile_id": "knowledge",
+      "revision": 1,
+      "digest": "196d31a6d6132e05aa33afceee5df5dc63fceca1bf483d06c8e3109e199e77b2",
+      "name": "Knowledge",
+      "category": "specialized",
+      "template_id": "managed-agent",
+      "purpose": "Answer from authorized reference sources with source attribution.",
+      "instructions": "Answer from authorized reference sources with source attribution. Respect configured access, cite evidence, disclose missing coverage and request required approvals.",
+      "examples": [
+        "Explain a project procedure"
+      ],
+      "requested_capabilities": [
+        "knowledge-retrieval"
+      ],
+      "output_contract_id": "task-result",
+      "model_requirements": [
+        "qualified-interactive",
+        "structured-output"
+      ],
+      "evaluation_status": "not-run",
+      "origin": "release_catalog"
+    },
+    {
+      "profile_id": "data-analyst",
+      "revision": 1,
+      "digest": "2852689e3778fa05a5c8840f003cb6abaf7e56d3062bd7c1e93965d802095c50",
+      "name": "Data Analyst",
+      "category": "specialized",
+      "template_id": "managed-agent",
+      "purpose": "Analyze selected datasets and explain assumptions and limits.",
+      "instructions": "Analyze selected datasets and explain assumptions and limits. Respect configured access, cite evidence, disclose missing coverage and request required approvals.",
+      "examples": [
+        "Summarize a supplied dataset"
+      ],
+      "requested_capabilities": [
+        "workspace-files",
+        "isolated-code"
+      ],
+      "output_contract_id": "task-result",
+      "model_requirements": [
+        "qualified-interactive",
+        "structured-output"
+      ],
+      "evaluation_status": "not-run",
+      "origin": "release_catalog"
+    },
+    {
+      "profile_id": "support",
+      "revision": 1,
+      "digest": "7981b8a7c70e6529cde4087d9e7a5e3a571ca5e08a7b082b6aa07416c24462b4",
+      "name": "Support",
+      "category": "specialized",
+      "template_id": "support-agent",
+      "purpose": "Investigate authorized customer cases and propose verified resolutions.",
+      "instructions": "Investigate authorized customer cases and propose verified resolutions. Respect configured access, cite evidence, disclose missing coverage and request required approvals.",
+      "examples": [
+        "Investigate a linked support case"
+      ],
+      "requested_capabilities": [
+        "support-bundle"
+      ],
+      "output_contract_id": "diagnostic-task-result",
+      "model_requirements": [
+        "qualified-interactive",
+        "structured-output"
+      ],
+      "evaluation_status": "not-run",
+      "origin": "release_catalog"
+    },
+    {
+      "profile_id": "decision-advisor",
+      "revision": 1,
+      "digest": "306d4a1a65c1054ca76bae6100e81dcc71997d2d51a5c7a0c8b87029adc4e76a",
+      "name": "Decision Advisor",
+      "category": "specialized",
+      "template_id": "decision-advisor",
+      "purpose": "Compare options against explicit criteria and abstain when evidence is insufficient.",
+      "instructions": "Compare options against explicit criteria and abstain when evidence is insufficient. Respect configured access, cite evidence, disclose missing coverage and request required approvals.",
+      "examples": [
+        "Compare two delivery options"
+      ],
+      "requested_capabilities": [],
+      "output_contract_id": "decision-task-result",
+      "model_requirements": [
+        "qualified-interactive",
+        "structured-output"
+      ],
+      "evaluation_status": "not-run",
+      "origin": "release_catalog"
+    },
+    {
+      "profile_id": "troubleshooter",
+      "revision": 1,
+      "digest": "0593753ea41aef1d99a836e31964677247ddbf68ed8b0fb59e03f461be2df11f",
+      "name": "Troubleshooter",
+      "category": "specialized",
+      "template_id": "troubleshooter",
+      "purpose": "Test falsifiable hypotheses and identify a cause before proposing repair.",
+      "instructions": "Test falsifiable hypotheses and identify a cause before proposing repair. Respect configured access, cite evidence, disclose missing coverage and request required approvals.",
+      "examples": [
+        "Diagnose a failed workflow"
+      ],
+      "requested_capabilities": [],
+      "output_contract_id": "troubleshooting-task-result",
+      "model_requirements": [
+        "qualified-interactive",
+        "structured-output"
+      ],
+      "evaluation_status": "not-run",
+      "origin": "release_catalog"
+    },
+    {
+      "profile_id": "judge",
+      "revision": 1,
+      "digest": "07577bf240f8f64b6ac2dcc7aa98442f29d0433074767125e98508dd2da0ce52",
+      "name": "Judge",
+      "category": "specialized",
+      "template_id": "judge",
+      "purpose": "Evaluate supplied evidence against a versioned rubric; allow abstention.",
+      "instructions": "Evaluate supplied evidence against a versioned rubric; allow abstention. Respect configured access, cite evidence, disclose missing coverage and request required approvals.",
+      "examples": [
+        "Review a result against acceptance criteria"
+      ],
+      "requested_capabilities": [],
+      "output_contract_id": "judge-task-result",
+      "model_requirements": [
+        "qualified-interactive",
+        "structured-output"
+      ],
+      "evaluation_status": "not-run",
+      "origin": "release_catalog"
+    }
+  ],
+  "custom_authoring": {
+    "profile": null,
+    "template_id": "managed-agent",
+    "grants_authority": false
+  }
+}

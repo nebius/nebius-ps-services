@@ -399,6 +399,9 @@ class OwnerTests(unittest.TestCase):
         report = statistics.status(self.run_dir)
         self.assertEqual(report["repair_dispatches"][0]["dispatch_id"], attempt["dispatch_id"])
         self.assertEqual(report["repair_controls"][0]["feature_dispatches"], 1)
+        self.assertIsNone(report["repair_controls"][0]["feature_dispatch_limit"])
+        self.assertEqual(report["repair_controls"][0]["repair_policy"], "repair-policy/issue-v1")
+        self.assertEqual(report["repair_controls"][0]["attempts_per_issue"], 10)
         self.assertEqual(report["timing"]["recovery_operations"], [])
         self.assertIn("1 counted repair dispatch", chat(report))
         self.assertEqual(before, {p: p.read_bytes() for p in before})
@@ -407,6 +410,27 @@ class OwnerTests(unittest.TestCase):
         tampered["ordinal"] += 1
         write(dispatch, tampered)
         self.assertEqual(statistics.status(self.run_dir)["status"], "unavailable")
+
+    def test_issue_policy_reporting_rejects_stale_limits_and_incomplete_counts(self):
+        first, _ = self.result_fixture()
+        receipt, _, _ = self.result_ingest(first, "blocked")
+        self.result_classify_blocked(receipt)
+        path = self.run_dir / "repairs/FEAT-001/repair-control.json"
+        original = read(path)
+        self.assertNotEqual(statistics.status(self.run_dir).get("status"), "unavailable")
+        for changes in ({"repair_policy": "unknown"}, {"feature_dispatch_limit": 4},
+                        {"feature_dispatch_limit": False}, {"feature_dispatches": 0},
+                        {"feature_dispatches": True}):
+            with self.subTest(changes=changes):
+                write(path, {**original, **changes})
+                self.assertEqual(statistics.status(self.run_dir)["status"], "unavailable")
+        missing = {k: v for k, v in original.items() if k != "feature_dispatch_limit"}
+        write(path, missing)
+        self.assertEqual(statistics.status(self.run_dir)["status"], "unavailable")
+        write(path, original)
+        before = path.read_bytes()
+        self.assertEqual(statistics.status(self.run_dir)["repair_controls"][0]["feature_dispatches"], 1)
+        self.assertEqual(path.read_bytes(), before)
 
     def test_submitted_result_is_distinct_from_acceptance_and_integration(self):
         first, _ = self.result_fixture()
@@ -467,6 +491,111 @@ class OwnerTests(unittest.TestCase):
             fixture.seal_tdd_base(self.run_dir, "FEAT-001", "test: base")
         self.assertEqual(require(self.run_dir, "FEAT-001", self.plan), readiness)
         self.assertEqual(fixture.execution_core.read_json(fixture.coordinator_path(self.run_dir, "FEAT-001"))["status"], "tdd_sealed")
+        progress = statistics.status(self.run_dir)["progress"]
+        self.assertEqual(progress["frontier"][0]["state"], "tdd_sealed")
+        self.assertIn("TDD sealed", progress["tree"])
+        self.assertEqual(progress["counts"]["workflow_claims"], 0)
+        self.assertIsNone(progress["counts"]["native_running"])
+
+
+class SelectedAssignmentTests(unittest.TestCase):
+    def test_baseline_blocked_attempt_preserves_independent_helper_claim(self):
+        # Real owner publication/recovery; native exits remain synthetic facts.
+        import test_workflow_baseline_revision as baseline_fixture
+        import workflow_execution as engine
+        import workflow_objectives as objectives
+        import workflow_reconcile as reconcile
+
+        owner = baseline_fixture.BaselineRevisionTests()
+        self.addCleanup(owner.doCleanups)
+        owner.setUp()
+        owner.review(owner.prepare())
+        owner.seal()
+        run = owner.run
+        for plan in (run / "plans").glob("*.md*"):
+            plan.chmod(0o600)
+        write(run / "checkpoints/checkpoint-0001.json", read(run / "current-state.json"))
+        write(run / "checkpoints/latest.json", {"path": "checkpoints/checkpoint-0001.json"})
+
+        selected = {}
+        for execution, task_id, prior, session in (
+                ("FEAT-001", "TASK-002", owner.profile, "statistics-baseline-recovery"),
+                ("FEAT-002", "TASK-001", owner.helper.records[("FEAT-002", "TASK-001")],
+                 "statistics-helper-recovery")):
+            assignment = read(engine.assignment_path(run, execution, "WAVE-001", task_id))
+            reconcile.authorize_recovery(run, execution, "WAVE-001", task_id, prior[3],
+                                         owner.f.session, objectives.session_hash(session))
+            engine.recover_task(run, execution, "WAVE-001", task_id, session, Path(assignment["scope_cwd"]),
+                                expected_attempt=1, confirmed_stopped=True)
+            selected[execution] = assignment
+        target_path = engine.assignment_path(run, "FEAT-001", "WAVE-001", "TASK-002")
+        self.assertEqual(target_path.parent.parent.name, "baseline-revisions")
+        self.assertEqual(engine.assignment_path(run, "FEAT-002", "WAVE-001", "TASK-001").parent.parent.name,
+                         "helper-revisions")
+        receipt, termination, _ = owner.f.result_ingest(selected["FEAT-001"], "blocked")
+
+        def observed():
+            before = {p: p.read_bytes() for p in run.rglob("*") if p.is_file()}
+            report = statistics.status(run)
+            self.assertEqual(before, {p: p.read_bytes() for p in run.rglob("*") if p.is_file()})
+            return report
+
+        report = observed()
+        self.assertNotEqual(report["status"], "unavailable", report)
+        rows = {row["id"]: row for row in report["tasks"]}
+        target = rows["FEAT-001/TASK-002"]
+        self.assertEqual(target["status"], "blocked")
+        self.assertEqual((target["owner_status"], target["attempt"]), ("running", 2))
+        self.assertEqual(target["worker_result"]["receipt_sha256"], read(receipt)["receipt_sha256"])
+        self.assertEqual(rows["FEAT-001/TASK-001"]["owner_status"], "baseline_revision_pending")
+        self.assertEqual(rows["FEAT-001/TASK-001"]["status"], "blocked")
+        self.assertEqual((rows["FEAT-002/TASK-001"]["status"], rows["FEAT-002/TASK-001"]["attempt"]),
+                         ("running", 2))
+        self.assertIsNone(rows["FEAT-002/TASK-001"]["worker_result"])
+        self.assertEqual(report["task_counts"]["running"], 1)
+        self.assertEqual(report["task_counts"]["blocked"], 3)
+        self.assertEqual(report["task_counts"]["accepted"], 0)
+        self.assertEqual(report["progress"]["counts"]["workflow_claims"], 1)
+        self.assertEqual(report["progress"]["counts"]["reserved"], 4)
+        self.assertIsNone(report["progress"]["counts"]["native_running"])
+        self.assertEqual(sum(row["active_slots"] for row in report["executions"]), 4)
+
+        # The same selected assignment also binds termination-only observations.
+        receipt_bytes, termination_bytes = receipt.read_bytes(), termination.read_bytes()
+        receipt.unlink()
+        try:
+            terminated = observed()
+            row = next(row for row in terminated["tasks"] if row["id"] == target["id"])
+            self.assertEqual(row["status"], "terminated")
+            self.assertEqual(terminated["progress"]["counts"]["workflow_claims"], 1)
+            wrong = read(termination)
+            wrong["worker_session_hash"] = "0" * 64
+            write(termination, wrong)
+            unbound = observed()
+            row = next(row for row in unbound["tasks"] if row["id"] == target["id"])
+            self.assertEqual(row["status"], "running")
+        finally:
+            receipt.write_bytes(receipt_bytes)
+            receipt.chmod(0o600)
+            termination.write_bytes(termination_bytes)
+
+        # Missing or changed selected lineage must not fall back to raw running.
+        for path in (target_path, target_path.with_name("receipt.json"),
+                     target_path.with_name("published.json"), receipt):
+            original = path.read_bytes()
+            for missing in (False, True):
+                with self.subTest(path=path.name, missing=missing):
+                    try:
+                        if missing:
+                            path.unlink()
+                        else:
+                            write(path, {})
+                        if missing and path == receipt:
+                            continue  # Absence is a valid termination-only observation, checked above.
+                        self.assertEqual(observed()["status"], "unavailable")
+                    finally:
+                        path.write_bytes(original)
+                        path.chmod(0o600)
 
 
 if __name__ == "__main__":

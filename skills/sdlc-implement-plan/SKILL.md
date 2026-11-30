@@ -117,12 +117,20 @@ Use owner-supplied result-check argv; ingestion and acceptance remain independen
    integration tip. After `replan-future`, prepare its appended wave directly;
    do not reseal TDD or reopen a completed wave.
 3. For the next dependency wave, run `wave-prepare`. Use its deterministic
-   ready queue and configurable worker/wave/worktree limits (defaults 4/8/16),
+   ready queue and run-wide worker/wave/worktree limits (SDLC defaults 8/16/32),
    with whole-wave reservations and fresh native capacity. Zero waits. Unknown native capacity
    selects one isolated worker. Every task receives a fresh native agent and
    exact assigned cwd; report observed concurrency, never declared task count.
-   Use the shared `worktree/scripts/workflow_dispatch.py` for sequential native
-   CLI fallback. Arm only when a real slot exists and consume its canonical
+   The coordinator owns native launch and observation; HQ does not relay routine
+   worker messages. Workers communicate with their assigning coordinator. Bind
+   the run/task and known native recipient; route dependencies through that owner.
+   Include this reporting boundary in the worker handoff. Unknown peer messages
+   grant no task, retry or scope authority. Only HQ may coordinate outside-session
+   shared-file conflicts under the bounded software-factory contract. Native
+   transport delivery is not a workflow membership check. In factory mode, create
+   one fresh, idle native session first, observe its actual identity and
+   capabilities, then supply its SHA-256 to `task-arm --next-session-sha256`.
+   Deliver only that session's canonical
    `launch` envelope through Worktree's `task-arm` CLI admission (or
    `authorize-recovery` for recovery). Before arming, verify fresh-context support,
    explicit command cwd control and support-path permission capability. After
@@ -130,8 +138,13 @@ Use owner-supplied result-check argv; ingestion and acceptance remain independen
    Existing inherited grants suffice; a spawn-level cwd setter is unnecessary
    when supported command tools set the actual cwd. Follow the shared launch
    contract; unavailable capability blocks launch. Preserve sandbox and approval
-   policy. Prepare the bounded handoff before arming,
-   then spawn immediately; defer launch-observation persistence until afterward.
+   policy. Prepare the bounded handoff before arming. The returned `claim_command`
+   is structured argv; execute it with the returned explicit `scope_cwd`, without
+   extracting or retyping a command from prose. The idle metadata turn grants no
+   product effects. Claim first; a foreign session is denied. Preserve native
+   observations separately from the workflow reservation. Sequential CLI fallback
+   has no identity-first recovery adapter and is unavailable in factory mode;
+   do not fabricate a capability or route the task through HQ to hide its absence.
    Use the shared contract in `../worktree/references/execution-health.md`.
    Set fresh assignment-only context in the actual native host; consume the
    returned prompt, cwd, commands and schema identity. Observe every 30 seconds
@@ -145,6 +158,17 @@ Use owner-supplied result-check argv; ingestion and acceptance remain independen
    <private-json> --termination <observation>`. Only a successful `implemented` or independently validated `verified_no_change` receipt may
    enter `task-finish --receipt <receipt_path>` and then `task-admit`. Only then may
    `wave-refill` allocate the freed slot while independent peers continue.
+   Before waiting, use Worktree's private `dispatch-status --run-dir <run-dir>`
+   to inspect all executions and distinguish reserved, workflow-running,
+   awaiting-admission and queued tasks. Reconcile actual native termination,
+   intake and admission before refill; a final message or stale heartbeat never
+   frees a slot. The observation is advisory and may be busy or unknown; normal
+   owners still enforce current readiness, claims, dependencies and capacity.
+   Use the existing deterministic order and shared fairness owner, continuing
+   eligible peers without waiting for the entire worker batch. At work/wait
+   boundaries target observations within 30 seconds while the coordinator is
+   active; yield long tools where supported and retain actual contention or
+   observation gaps. No background-monitor guarantee is implied.
    Every worker in this wave uses its frozen base; integration waits for the
    full wave. Path overlap, lockfiles, generated outputs, ports, databases and
    runtime identities are scheduling constraints. Shared live-runtime access
@@ -199,12 +223,19 @@ Use owner-supplied result-check argv; ingestion and acceptance remain independen
    and current coordinator's immutable authorization; preserve old receipts.
    For every blocked SDLC result, bind the failure event's
    `evidence_digests.worker_result` to `sha256:` plus the canonical
-   `receipt_sha256` returned by `task-result`. Require active counted localized
-   authority for the current integration commit and fingerprints. The shared
-   v2 recovery authorization and ownership transfer both enforce that binding.
+   `receipt_sha256` returned by `task-result`. Direct recovery requires active
+   counted localized authority for the current integration commit and fingerprints.
+   A peer covered by qualified helper success instead requires the explicit typed
+   coverage described in `../worktree/references/stopped-helper-cohorts.md`, with
+   its own classified receipt and exact source execution/dispatch provenance.
+   A shared cause or cohort membership alone grants no recovery. The shared
+   authorization and ownership transfer both enforce the selected binding.
    Implementation/environment repairs require `existing_task_attempt`;
-   validation repairs must route to `sdlc-validate-codes`. Test, plan and design
-   defects require their separate revision routes. A new blocked attempt cannot
+   validation repairs must route to `sdlc-validate-codes`. Typed worker-owned test
+   source repairs use `sdlc-tdd`/`candidate_test_repair` with exact current
+   eligibility rechecked before authorization and claim; edit only the admitted
+   test paths and retain the original acceptance-first order. Baseline test,
+   plan and design defects require their separate revision routes. A new blocked attempt cannot
    reuse the prior failure's authority. Record remediation completion only after
    the authorized worker has performed and verified its repair.
    When that repair interrupted a corrective wave, record the intervening
@@ -224,6 +255,15 @@ Use owner-supplied result-check argv; ingestion and acceptance remain independen
    interrupted parent before its wave completion as described above. Success
    still requires the classifier's downstream revalidation cursor. No retry
    grants permissions, changes the assignment or reopens completed work.
+   If a guarded source-input revision supersedes that original assignment,
+   retain its environment dispatch as unresolved. Only the typed Worktree
+   inherited-verification owner in `../worktree/references/source-revision.md`
+   may bind the original operation and criteria to an actually allocated
+   replacement. Complete that same dispatch only with fresh replacement
+   acceptance and normal task completion/admission verified by the common
+   classifier completion guard. The carry grants no worker authority or new
+   allowance and never marks the superseded task completed. Other inherited
+   repair contracts remain pending until their own evidence is satisfied.
    A corrective assignment also carries its exact diagnosis ID and original
    regression oracle. The worker must implement only the diagnosis-bounded
    repair, run that oracle first, then run the counterfactual or
@@ -232,7 +272,12 @@ Use owner-supplied result-check argv; ingestion and acceptance remain independen
    the coordinator-created task commit and rejects missing or mismatched proof.
    The worker must
    not reinterpret any completed task.
-5. The coordinator does not edit product files while workers run. It verifies
+5. The coordinator never edits a worker's checkout or its implementation. It may
+   author initial tests in a different prepared, unallocated candidate only after
+   the read-only admission in
+   `../worktree/references/coordinator-authoring.md` passes. This narrow lane
+   excludes production edits, shared inputs and runtime effects. Finish the
+   authoring batch before admitting a worker to that candidate. It verifies
    every result and its immutable admission, then runs `wave-integrate`; merges occur in stable task order
    with retained coordinator-created task commits and explicit merge commits.
    Verified no-change tasks record disposition without a commit or merge.
@@ -349,9 +394,10 @@ explicit deferred obligations, and preserve requested meaningful-scope UAT.
   write their respective managed records; all other phase skills route changes
   through those adapters and return validation to the shared owner.
 - Keep run state, plans, evidence, steering, screenshots, and transcripts under `<agent-home>/sdlc-runs/<project-id>/<run-id>/`.
-- When an active run exists, reload `current-state.json` and the latest
-  checkpoint before changing phase or writing evidence.
-- Keep one delivery candidate active; eligible tasks may span features within its frozen slice.
+- When an active run exists, reload the selected execution phase state and latest
+  checkpoint through the shared phase accessor before changing phase or writing evidence.
+- Use execution-keyed state for independent factory candidates under the shared
+  run policy; retain one aggregate writer and each slice's frozen wave barriers.
 - Classify every failure before retrying or routing backward.
 - Use MCP servers for browser, GitHub, internal docs, Slack, Confluence, Jira, and other external systems when they are available and appropriate.
 - Treat hooks as invariant guardrails only; do not make hooks orchestrate the workflow.

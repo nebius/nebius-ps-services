@@ -234,8 +234,9 @@ def test_protected_receipt_rejects_symlink_and_permissions(transport):
     worker.publish(value.path, json.loads(original))
 
 
-def test_changed_source_cannot_restart_existing_worker(transport):
+def test_changed_source_cannot_restart_live_worker(transport, monkeypatch):
     value, request = transport
+    monkeypatch.setattr(worker, "unit_running", lambda *_a, **_k: True)
     with pytest.raises(RuntimeError, match="bootstrap differs"):
         worker.start(request, "foreign", retry=True)
 
@@ -340,3 +341,64 @@ def test_native_lock_contention_uses_existing_operation_deadline(monkeypatch, tm
         pytest.fail("held lock admitted")
     assert sleeps == [0.5, 0.25]
     assert path.stat().st_ino == inode
+
+
+def test_failure_detail_is_bounded_sanitized_single_line():
+    detail = worker.failure_detail(
+        RuntimeError("apt failed: E: repo TOKEN=abc secretkey=zzz\nsecond line " + "x" * 400)
+    )
+    assert "\n" not in detail
+    assert "second line" not in detail
+    assert "TOKEN=abc" not in detail
+    assert "secretkey=zzz" not in detail
+    assert "[redacted]" in detail
+    assert len(detail) <= 240
+    assert worker.failure_detail(RuntimeError("")) == ""
+
+
+def test_failed_worker_result_carries_bounded_typed_evidence(transport):
+    value, request = transport
+    assert value.receive() == request
+    value.close(
+        True,
+        failure="package-worker-failed",
+        error="RuntimeError",
+        detail=worker.failure_detail(RuntimeError("dpkg was interrupted")),
+    )
+    _, saved = value.path, worker.record(value.key)[1]
+    entry = saved["requests"][worker.digest(request)]
+    result = worker.settled_result(saved, entry)
+    assert result["failure"] == "package-worker-failed"
+    assert result["error"] == "RuntimeError"
+    assert result["detail"] == "dpkg was interrupted"
+
+
+@pytest.mark.parametrize(
+    "evidence",
+    [
+        {"failure": "package-worker-failed", "error": "x" * 65},
+        {"failure": "package-worker-failed", "detail": "x" * 241},
+        {"failure": "package-worker-failed", "detail": "bad\nnewline"},
+        {"failure": "package-worker-failed", "error": 7},
+        {"failure": "package-worker-failed", "extra": "key"},
+    ],
+)
+def test_failed_receipt_rejects_unbounded_or_foreign_evidence(evidence):
+    with pytest.raises(RuntimeError, match="failure evidence is invalid"):
+        worker.settled_result({"generation": 1}, {"state": "failed", "result": evidence})
+
+
+@pytest.mark.parametrize(
+    "raw,leak",
+    [
+        ("apt failed: password hunter2 rejected", "hunter2"),
+        ("token: v1.abcdef0123", "v1.abcdef0123"),
+        ("Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.payload1", "eyJhbGciOiJIUzI1NiJ9"),
+        ("fetch https://user:pass@repo.example/dists failed", "user:pass"),
+        ("psk mismatch for 0c99b910ae59749234e7", "0c99b910ae59749234e7"),
+    ],
+)
+def test_sanitize_detail_redacts_label_adjacent_values(raw, leak):
+    cleaned = worker.sanitize_detail(raw)
+    assert leak not in cleaned
+    assert "[redacted]" in cleaned

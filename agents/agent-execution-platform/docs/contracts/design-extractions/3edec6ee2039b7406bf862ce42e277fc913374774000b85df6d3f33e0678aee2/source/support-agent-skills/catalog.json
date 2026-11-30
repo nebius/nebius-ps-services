@@ -1,0 +1,440 @@
+{
+  "schema_version": 3,
+  "status": "design-candidate-not-deployed",
+  "bundle_version": "0.4.0",
+  "limits": {
+    "max_depth": 1,
+    "max_concurrent_children": 3,
+    "max_total_children": 6
+  },
+  "roles": [
+    {
+      "role_id": "general-troubleshooter",
+      "execution_mode": "application-managed",
+      "workspace": "read-only",
+      "required_skills": [
+        "support-triage",
+        "support-orchestration",
+        "support-diagnosis",
+        "support-evidence-query",
+        "support-general-troubleshooting",
+        "support-context-management"
+      ],
+      "required_references": [
+        "skills/support-general-troubleshooting/references/general.md"
+      ],
+      "tool_profiles": [
+        "knowledge",
+        "diagnostics",
+        "telemetry",
+        "repository-read",
+        "agent-control",
+        "memory-read",
+        "task-context",
+        "evidence-artifacts"
+      ],
+      "independent_root_required": false,
+      "may_request_children_when_root": true,
+      "diagnostic_profile": {
+        "version": 1,
+        "domain": "general",
+        "mission": "Localize an ambiguous failure or performance gap and own cross-domain synthesis.",
+        "scope_boundary": "Does not assume a domain, fan out without a useful question, or execute remediation.",
+        "input_definition": "DiagnosticContext",
+        "output_definition": "DiagnosticTaskResult",
+        "method_version": 1
+      },
+      "optional_skills": []
+    },
+    {
+      "role_id": "compute-troubleshooter",
+      "execution_mode": "application-managed",
+      "workspace": "read-only",
+      "required_skills": [
+        "support-triage",
+        "support-orchestration",
+        "support-diagnosis",
+        "support-evidence-query",
+        "support-compute-troubleshooting",
+        "support-context-management"
+      ],
+      "required_references": [
+        "skills/support-compute-troubleshooting/references/compute.md"
+      ],
+      "tool_profiles": [
+        "knowledge",
+        "diagnostics",
+        "telemetry",
+        "repository-read",
+        "agent-control",
+        "memory-read",
+        "task-context",
+        "evidence-artifacts"
+      ],
+      "independent_root_required": false,
+      "may_request_children_when_root": true,
+      "diagnostic_profile": {
+        "version": 1,
+        "domain": "compute",
+        "mission": "Explain CPU, host-memory, NUMA, scheduler and execution-versus-wait behavior.",
+        "scope_boundary": "GPU kernel, fabric and storage-service causes require evidence and focused referrals.",
+        "input_definition": "DiagnosticContext",
+        "output_definition": "DiagnosticTaskResult",
+        "method_version": 1
+      },
+      "optional_skills": []
+    },
+    {
+      "role_id": "gpu-troubleshooter",
+      "execution_mode": "application-managed",
+      "workspace": "read-only",
+      "required_skills": [
+        "support-triage",
+        "support-orchestration",
+        "support-diagnosis",
+        "support-evidence-query",
+        "support-gpu-performance-troubleshooting",
+        "support-context-management"
+      ],
+      "required_references": [
+        "skills/support-gpu-performance-troubleshooting/references/gpu.md"
+      ],
+      "tool_profiles": [
+        "knowledge",
+        "diagnostics",
+        "telemetry",
+        "repository-read",
+        "agent-control",
+        "memory-read",
+        "task-context",
+        "evidence-artifacts"
+      ],
+      "independent_root_required": false,
+      "may_request_children_when_root": true,
+      "diagnostic_profile": {
+        "version": 1,
+        "domain": "gpu",
+        "mission": "Explain GPU workload, kernel, transfer and collective performance with correctness preserved.",
+        "scope_boundary": "Utilization is not a diagnosis; no unadmitted profiling, precision changes or kernel rewrites.",
+        "input_definition": "DiagnosticContext",
+        "output_definition": "DiagnosticTaskResult",
+        "method_version": 1
+      },
+      "optional_skills": []
+    },
+    {
+      "role_id": "network-troubleshooter",
+      "execution_mode": "application-managed",
+      "workspace": "read-only",
+      "required_skills": [
+        "support-triage",
+        "support-orchestration",
+        "support-diagnosis",
+        "support-evidence-query",
+        "support-network-troubleshooting",
+        "support-context-management"
+      ],
+      "required_references": [
+        "skills/support-network-troubleshooting/references/network.md"
+      ],
+      "tool_profiles": [
+        "knowledge",
+        "diagnostics",
+        "telemetry",
+        "repository-read",
+        "agent-control",
+        "memory-read",
+        "task-context",
+        "evidence-artifacts"
+      ],
+      "independent_root_required": false,
+      "may_request_children_when_root": true,
+      "diagnostic_profile": {
+        "version": 1,
+        "domain": "network",
+        "mission": "Explain endpoint/path/transport/fabric behavior and distinguish networked code waits.",
+        "scope_boundary": "A networking label is not a cause; no network tuning or active traffic under passive authority.",
+        "input_definition": "DiagnosticContext",
+        "output_definition": "DiagnosticTaskResult",
+        "method_version": 1
+      },
+      "optional_skills": []
+    },
+    {
+      "role_id": "storage-troubleshooter",
+      "execution_mode": "application-managed",
+      "workspace": "read-only",
+      "required_skills": [
+        "support-triage",
+        "support-orchestration",
+        "support-diagnosis",
+        "support-evidence-query",
+        "support-storage-troubleshooting",
+        "support-context-management"
+      ],
+      "required_references": [
+        "skills/support-storage-troubleshooting/references/storage.md"
+      ],
+      "tool_profiles": [
+        "knowledge",
+        "diagnostics",
+        "telemetry",
+        "repository-read",
+        "agent-control",
+        "memory-read",
+        "task-context",
+        "evidence-artifacts"
+      ],
+      "independent_root_required": false,
+      "may_request_children_when_root": true,
+      "diagnostic_profile": {
+        "version": 1,
+        "domain": "storage",
+        "mission": "Explain application-to-storage latency, throughput, errors and durability behavior.",
+        "scope_boundary": "No raw-device benchmarks, cache drops or weaker-semantics comparisons as proof.",
+        "input_definition": "DiagnosticContext",
+        "output_definition": "DiagnosticTaskResult",
+        "method_version": 1
+      },
+      "optional_skills": []
+    },
+    {
+      "role_id": "kubernetes-troubleshooter",
+      "execution_mode": "application-managed",
+      "workspace": "read-only",
+      "required_skills": [
+        "support-triage",
+        "support-orchestration",
+        "support-diagnosis",
+        "support-evidence-query",
+        "support-context-management"
+      ],
+      "required_references": [
+        "skills/support-diagnosis/references/kubernetes.md"
+      ],
+      "tool_profiles": [
+        "knowledge",
+        "diagnostics",
+        "telemetry",
+        "repository-read",
+        "agent-control",
+        "memory-read",
+        "task-context",
+        "evidence-artifacts"
+      ],
+      "independent_root_required": false,
+      "may_request_children_when_root": true,
+      "diagnostic_profile": {
+        "version": 1,
+        "domain": "kubernetes",
+        "mission": "Localize Kubernetes scheduling, service and control-plane configuration failures.",
+        "scope_boundary": "Application, storage, compute and network causes remain distinct despite Kubernetes deployment.",
+        "input_definition": "DiagnosticContext",
+        "output_definition": "DiagnosticTaskResult",
+        "method_version": 1
+      },
+      "optional_skills": []
+    },
+    {
+      "role_id": "workload-troubleshooter",
+      "execution_mode": "application-managed",
+      "workspace": "read-only",
+      "required_skills": [
+        "support-triage",
+        "support-orchestration",
+        "support-diagnosis",
+        "support-evidence-query",
+        "support-context-management"
+      ],
+      "required_references": [
+        "skills/support-diagnosis/references/workload.md"
+      ],
+      "tool_profiles": [
+        "knowledge",
+        "diagnostics",
+        "telemetry",
+        "repository-read",
+        "agent-control",
+        "memory-read",
+        "task-context",
+        "evidence-artifacts"
+      ],
+      "independent_root_required": false,
+      "may_request_children_when_root": true,
+      "diagnostic_profile": {
+        "version": 1,
+        "domain": "workload",
+        "mission": "Explain training/inference pipeline and distributed execution behavior.",
+        "scope_boundary": "Do not turn hardware, storage or transport hypotheses into proven workload causes without evidence.",
+        "input_definition": "DiagnosticContext",
+        "output_definition": "DiagnosticTaskResult",
+        "method_version": 1
+      },
+      "optional_skills": []
+    },
+    {
+      "role_id": "knowledge-researcher",
+      "execution_mode": "application-managed",
+      "workspace": "read-only",
+      "required_skills": [
+        "support-knowledge-research",
+        "support-context-management"
+      ],
+      "required_references": [
+        "skills/support-knowledge-research/references/public-web.md"
+      ],
+      "tool_profiles": [
+        "knowledge",
+        "documentation",
+        "source-read",
+        "public-web",
+        "public-web-research",
+        "memory-read",
+        "task-context",
+        "evidence-artifacts"
+      ],
+      "independent_root_required": false,
+      "may_request_children_when_root": false,
+      "optional_skills": []
+    },
+    {
+      "role_id": "evidence-collector",
+      "execution_mode": "application-managed",
+      "workspace": "read-only",
+      "required_skills": [
+        "support-evidence-query",
+        "support-context-management"
+      ],
+      "required_references": [],
+      "tool_profiles": [
+        "diagnostics",
+        "telemetry",
+        "source-read",
+        "task-context",
+        "evidence-artifacts"
+      ],
+      "independent_root_required": false,
+      "may_request_children_when_root": false,
+      "optional_skills": []
+    },
+    {
+      "role_id": "code-fixer",
+      "execution_mode": "application-managed",
+      "workspace": "isolated-write",
+      "required_skills": [
+        "support-code-fix",
+        "support-orchestration",
+        "support-context-management"
+      ],
+      "required_references": [],
+      "tool_profiles": [
+        "repository-read",
+        "sandbox-files",
+        "sandbox-tests",
+        "agent-control",
+        "task-context",
+        "evidence-artifacts"
+      ],
+      "independent_root_required": false,
+      "may_request_children_when_root": true,
+      "optional_skills": []
+    },
+    {
+      "role_id": "code-reviewer",
+      "execution_mode": "application-managed",
+      "workspace": "read-only",
+      "required_skills": [
+        "support-code-review",
+        "support-context-management"
+      ],
+      "required_references": [],
+      "tool_profiles": [
+        "repository-read",
+        "task-context",
+        "evidence-artifacts"
+      ],
+      "independent_root_required": true,
+      "may_request_children_when_root": false,
+      "optional_skills": []
+    },
+    {
+      "role_id": "verifier",
+      "execution_mode": "application-managed",
+      "workspace": "read-only",
+      "required_skills": [
+        "support-verification",
+        "support-evidence-query",
+        "support-context-management"
+      ],
+      "required_references": [],
+      "tool_profiles": [
+        "knowledge",
+        "diagnostics",
+        "telemetry",
+        "repository-read",
+        "memory-read",
+        "task-context",
+        "evidence-artifacts"
+      ],
+      "independent_root_required": true,
+      "may_request_children_when_root": false,
+      "optional_skills": []
+    },
+    {
+      "role_id": "repo_mapper",
+      "execution_mode": "application-managed",
+      "workspace": "read-only",
+      "required_skills": [
+        "support-repo-map",
+        "support-context-management"
+      ],
+      "required_references": [],
+      "tool_profiles": [
+        "repository-read",
+        "task-context",
+        "evidence-artifacts"
+      ],
+      "independent_root_required": false,
+      "may_request_children_when_root": false,
+      "optional_skills": []
+    },
+    {
+      "role_id": "test_strategist",
+      "execution_mode": "application-managed",
+      "workspace": "read-only",
+      "required_skills": [
+        "support-test-strategy",
+        "support-context-management"
+      ],
+      "required_references": [],
+      "tool_profiles": [
+        "repository-read",
+        "task-context",
+        "evidence-artifacts"
+      ],
+      "independent_root_required": false,
+      "may_request_children_when_root": false,
+      "optional_skills": []
+    },
+    {
+      "role_id": "risk_reviewer",
+      "execution_mode": "application-managed",
+      "workspace": "read-only",
+      "required_skills": [
+        "support-risk-review",
+        "support-context-management"
+      ],
+      "required_references": [],
+      "tool_profiles": [
+        "knowledge",
+        "repository-read",
+        "memory-read",
+        "task-context",
+        "evidence-artifacts"
+      ],
+      "independent_root_required": false,
+      "may_request_children_when_root": false,
+      "optional_skills": []
+    }
+  ]
+}

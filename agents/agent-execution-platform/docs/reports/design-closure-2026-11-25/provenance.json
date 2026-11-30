@@ -1,0 +1,1571 @@
+{
+  "base_edition": "1.41",
+  "active_revision": "2026-11-25",
+  "archive_revision": "3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2",
+  "rule": "Archive/source immutable; active contracts own implementation. Dated research and reviews remain evidence, not competing current authority.",
+  "files": [
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/Agent-Execution-Platform-Design.md",
+      "active": "contracts/system-design.md",
+      "source_sha256": "eddd9bc28f686941b0b854caf3512050e0f10f67338593f1aa740b4ba6d9ad22",
+      "active_sha256": "337150a6ca8dbbbf56b29c192f922587095529af4774acf2d0a03fa810043869"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/source-coverage.json",
+      "active": "contracts/source-coverage.json",
+      "source_sha256": "e9c95daf5e950adce22bfdac49e534c0722feb4c910ee7a11b93df312232b067",
+      "active_sha256": "9a4fec664090786fe03fefa6caa8cc62a52e6cdb9c3ae636c775a27198b0a2a0"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/protocols.json",
+      "active": "contracts/protocols.json",
+      "source_sha256": "240e0522ea715eb52384a74982dd2efafa469dac5ed7c44432a9db990d301643",
+      "active_sha256": "53e2c845ac4403d97b59834f9983718b67bc8e16f0693ba57907237a9e3a0a27"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/data-model.json",
+      "active": "contracts/data-model.json",
+      "source_sha256": "239ed3be9cc5c918b9afb383417cc709f3196de323b21d60fd5cf4790fd442e4",
+      "active_sha256": "257efb21ea4eb977b7d9210d7434c99328cbbdc6dab8bf61f896b9701e3b995d"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/agent-templates.json",
+      "active": "contracts/agent-templates.json",
+      "source_sha256": "c101969c7d991a0bcabc5680f8039f975f41023841e149a6e772c845773be0f9",
+      "active_sha256": "978f2f692f045e755b1cb29cf8b0a66c7e9c5d1014210fc81e785cf728998f5d"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/deployment.json",
+      "active": "contracts/deployment.json",
+      "source_sha256": "70a4a3094af89b62fa3d112c472475e14dd1313b71c4779602c084c162ee4283",
+      "active_sha256": "70a4a3094af89b62fa3d112c472475e14dd1313b71c4779602c084c162ee4283"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/capabilities.json",
+      "active": "contracts/capabilities.json",
+      "source_sha256": "547e6ecac3d07af591e50f664a2e460bdd62b877ea8f56a60413995e32a8f671",
+      "active_sha256": "df753c171c30cb0f2790fb30405afd3153427b2f730baceef90a1026ed1c5001"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/implementation.json",
+      "active": "contracts/implementation.json",
+      "source_sha256": "d606fbaa6a1d45555f33521a1642ae4cc6487fa95b95f3dbb22fcbf52131f052",
+      "active_sha256": "fc8c25acc13a2255fdc20453d96068bb9ebb4d516f9eaa1d114bd9f56103a1b4"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/acceptance.json",
+      "active": "contracts/acceptance.json",
+      "source_sha256": "c262eec18557b8e79e14d36dfd74eadc3dcaf3d44e9f939c9b216527f48caf40",
+      "active_sha256": "d9e34c1f048f83cb7afc7e50581520062e2ebb3bc9f70976dbde3a43616f8891"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/design-readiness.json",
+      "active": "contracts/design-readiness.json",
+      "source_sha256": "6aca60fffdd737e29e1b9133978dfe20d1033c98f3abe5cbe858b1b653179376",
+      "active_sha256": "15879ecfe474f363d8862819ffe6fe58aa50b09c6478b3d29e0a4f792089ce09"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/distributed-execution.json",
+      "active": "contracts/distributed-execution.json",
+      "source_sha256": "e60c93d7ca40b024c3115001993427b0d0cef2868960db8a4e7f3552095dbc92",
+      "active_sha256": "e60c93d7ca40b024c3115001993427b0d0cef2868960db8a4e7f3552095dbc92"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/decisions.json",
+      "active": "contracts/decisions.json",
+      "source_sha256": "17f296c601fdd82ace73f0083bd7fb7263492d45a924ef2c9f1ac55b941d86d2",
+      "active_sha256": "e91aa5b608f9fd14f95d820fc902ca45867e4120e092304621fc2224b75e5b15"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/compatibility.json",
+      "active": "contracts/compatibility.json",
+      "source_sha256": "337a3336c21570fddafaf156e0777547abeebebf21f94c4ebe0021af8ab3878e",
+      "active_sha256": "f60618b645d07c1c9f3e652a30612149829056d171954a272807ba955d5f7044"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/information-boundaries.json",
+      "active": "contracts/information-boundaries.json",
+      "source_sha256": "cf13f986c268d494ec6c073d6511c27e0e8f049ae5a45d66991c4f12c8e59ca8",
+      "active_sha256": "cf13f986c268d494ec6c073d6511c27e0e8f049ae5a45d66991c4f12c8e59ca8"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/observability.json",
+      "active": "contracts/observability.json",
+      "source_sha256": "03ddfdb0019fe9f90a82e45f8dd46a931bf83664b2d9515e4c04cce1d274c7a1",
+      "active_sha256": "03ddfdb0019fe9f90a82e45f8dd46a931bf83664b2d9515e4c04cce1d274c7a1"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/README.md",
+      "active": "contracts/README.md",
+      "source_sha256": "54923b53d6aa0a91adeac49573ea046f99157af52834414a9def55c4ce32e3e5",
+      "active_sha256": "ec9981b8c8470f9664a319fc78fef324899b171bcdc3ee60001e53231bd9c9e9"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/extensions.json",
+      "active": "contracts/extensions.json",
+      "source_sha256": "8afbf23c2c6bd42642362b533dc89362c7a96bb22ed6eaddd0d319d3d9d3fa80",
+      "active_sha256": "8afbf23c2c6bd42642362b533dc89362c7a96bb22ed6eaddd0d319d3d9d3fa80"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/human-access.json",
+      "active": "contracts/human-access.json",
+      "source_sha256": "2e226e4c3088a4b7be7855fd9f4a1005036a812bdd36d7b02f9fe49bcc0ebe24",
+      "active_sha256": "3349b2342b099447608695296a207223afbf238d1bd5328f2916784176cd6613"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/packaging.json",
+      "active": "contracts/packaging.json",
+      "source_sha256": "5d533895113361c5a1ec58ae20948b0f28035af2396b6ef13fa4b2a6479aefc4",
+      "active_sha256": "5d533895113361c5a1ec58ae20948b0f28035af2396b6ef13fa4b2a6479aefc4"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/native-integrations.json",
+      "active": "contracts/native-integrations.json",
+      "source_sha256": "a32884380af2c81bce160fbc7edd177770338c5a787b055f927fe94d70bf474c",
+      "active_sha256": "db45b8bf55fcf50b051062b7a4e542d8544ed855f31b8e3c44f4b74f50e5c6ce"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/context-policy.json",
+      "active": "contracts/context-policy.json",
+      "source_sha256": "74eef3a066946376beadcd5d273ce35dd980e7a95d065a3cb7d29c6dadf7c6a2",
+      "active_sha256": "74eef3a066946376beadcd5d273ce35dd980e7a95d065a3cb7d29c6dadf7c6a2"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/interactions.json",
+      "active": "contracts/interactions.json",
+      "source_sha256": "86146ab65012456888ffd233dfbd67e9a665cf49c92b7ec058f792bafda1f8b5",
+      "active_sha256": "86146ab65012456888ffd233dfbd67e9a665cf49c92b7ec058f792bafda1f8b5"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/tenancy.json",
+      "active": "contracts/tenancy.json",
+      "source_sha256": "8c264983e32a49d249ed65b5f32a9dca274b285377b03ebaeb1ce36407f3c00b",
+      "active_sha256": "8c264983e32a49d249ed65b5f32a9dca274b285377b03ebaeb1ce36407f3c00b"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/components.json",
+      "active": "contracts/components.json",
+      "source_sha256": "da865742998ae1cd273e4d204be54b8b5540bfb90a2150df2e407bfc2008ecdf",
+      "active_sha256": "6654e706689774ccc09777eb8c96f270a3fc1e879c8b36d080767525c6e1465b"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/task-permissions.json",
+      "active": "contracts/task-permissions.json",
+      "source_sha256": "5c41486909a6f57db570e18a478c99c48e8da6dbbfd94b4ec5c8851d735abe6a",
+      "active_sha256": "5c41486909a6f57db570e18a478c99c48e8da6dbbfd94b4ec5c8851d735abe6a"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/openapi.json",
+      "active": "contracts/openapi.json",
+      "source_sha256": "36f47ca5bee3f413c2d724f1459c95f9e27a77eb36029716e307662175a2a476",
+      "active_sha256": "81bb19ad350ae22a8971c74905aa06dc08bed2489a472c82ef89e0aee89fc130"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/docs/nebius-capacity-planning.md",
+      "active": "contracts/provider-profiles/nebius-capacity-planning.md",
+      "source_sha256": "d3f3fd9f31aaabd2108d731594f590586a9ef0de057d05661afc24942ba0b722",
+      "active_sha256": "1ea665f923deca1e9f1201ef46351c556266949ef6ffd5d94f7852aa65d5ed5d"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/README.md",
+      "active": "contracts/support-agent-skills/README.md",
+      "source_sha256": "3591b1a183fe82d89e4872707e3cdb7ea70b19ab5c362955ccd4137767ac6db8",
+      "active_sha256": "76120054d48bfd9a6312993e0864fc81ba4fbd46d97b2bb02b582cfb26ab94e0"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/validation-report.md",
+      "active": "contracts/support-agent-skills/validation-report.md",
+      "source_sha256": "68b1e1bdfdc984f9ab0ffd8c32265ca2ae7ebc72f78e761222e143038e6ca691",
+      "active_sha256": "d1601b47cfd6391df038462c5dad1d73185b1bee3fc5a3afbc1beece6498c3ef"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/catalog.json",
+      "active": "contracts/support-agent-skills/catalog.json",
+      "source_sha256": "0caeaaf049dce2ad4f4daf03c9cec738f13276813456dcea0b9772d805603320",
+      "active_sha256": "0caeaaf049dce2ad4f4daf03c9cec738f13276813456dcea0b9772d805603320"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/task-permissions-and-sandboxing.md",
+      "active": "contracts/behavior/task-permissions-and-sandboxing.md",
+      "source_sha256": "1afeaa4ac4bd1601b222e34eed936b8e6619033ccf03a0c8a7f582edc903649a",
+      "active_sha256": "2c3475c254f122a4d6539021eb838fea0307bb4c1095f5fc2ae8f03d286e4b08"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/installation-and-upgrades.md",
+      "active": "contracts/behavior/installation-and-upgrades.md",
+      "source_sha256": "a15e01fea39f96eb533c407cc3b09526ff2809fb64c74ffe1fb87c3980acd615",
+      "active_sha256": "2283fb0374bf8dfc876094fccbab9289c11fb13616d270f5970db3f0b88b9847"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/model-provider-administration.md",
+      "active": "contracts/behavior/model-provider-administration.md",
+      "source_sha256": "e888b8a400d0e501b4f6a031ea23667c959c671c0f282f2af02c263aa0cf9bc2",
+      "active_sha256": "b78aa97478c6ddf0f605c5905956d720a6f4f1ec1b054d96438af3d3f6a0aa25"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/agent-feature-roadmap.md",
+      "active": "contracts/behavior/agent-feature-roadmap.md",
+      "source_sha256": "9f79833d89a58b4191d9126bfa9bdf4c329ce0936e46712a3a8021261ca6005d",
+      "active_sha256": "75b122fdea556c2e523fd7ad9077db3fdfcf7ee6930fa35e6d31da2cf79ff3bf"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/public-web-research.md",
+      "active": "contracts/behavior/public-web-research.md",
+      "source_sha256": "8d9ab578799996bb42d4d818d246fdf8d555b680f3dfa786e3269064dd139e8c",
+      "active_sha256": "78b1b3e6533911dc337cfa297e531e4bf58a2d9a5edee49b28c5f8ba82798cfd"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/web-ui.md",
+      "active": "contracts/behavior/web-ui.md",
+      "source_sha256": "fd79320544e03be89ecd4a985fed7be73e72fe1ec5e015e989b463510194f94a",
+      "active_sha256": "cc256fc41d95acfd1c62cfbcb60ca023c924fbde23f534ddd67f872e8a2cafb4"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/workflows-and-effects.md",
+      "active": "contracts/behavior/workflows-and-effects.md",
+      "source_sha256": "e6d3aaf1027afb6254244c6d6d5908e4e5171c36475640aae9f21ed1f2047ebc",
+      "active_sha256": "886b911d568962e2695690bf108c45ec6e9377489af80d0edb7b5901221be817"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/cache-and-redis.md",
+      "active": "contracts/behavior/cache-and-redis.md",
+      "source_sha256": "c8621d19fe76b75513bbb686c179f6d8062fc894c1566eb3a0e2c62cca108beb",
+      "active_sha256": "b20905cc46e36d701f6aca1778dca561744c90ae42e1ae2174cbf2a6db5b9ab1"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/sdk-runtime-integration.md",
+      "active": "contracts/behavior/sdk-runtime-integration.md",
+      "source_sha256": "c252926e2df93925d6dbeaf24a86e014e32b572c5068e6cd539834f607762fb3",
+      "active_sha256": "3113c67284311cbff0ef550cd64c3dd00ee4be322f546e7d9fb63711e677edfe"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/hosted-extensions.md",
+      "active": "contracts/behavior/hosted-extensions.md",
+      "source_sha256": "781607c79821e4c35e4e911b66d33784aa6f24170728944284952436dfded3bc",
+      "active_sha256": "c61bf39abeeb93ac6b3bcbd6bf1533de7c34e1e89f3db45788044e282827452e"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/observability-nebius.md",
+      "active": "contracts/behavior/observability-nebius.md",
+      "source_sha256": "349edf5492084249cfeaba94e371a263fb89cd8dce615a094c497f409ea1b786",
+      "active_sha256": "cac0bf1caefb58fb527da0648450278402b1ea06ee8a956070200ee0ec1797ad"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/federation-onboarding.md",
+      "active": "contracts/behavior/federation-onboarding.md",
+      "source_sha256": "e4725352f754cf55b4210168e9fc4c308de178284275f61a7a72f346f4381e50",
+      "active_sha256": "27932bf099471b196890039d5c9907b067f8f649e084bea9d85796e85c14743d"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/tenancy-and-projects.md",
+      "active": "contracts/behavior/tenancy-and-projects.md",
+      "source_sha256": "ca47fd1bb6421e29209a25a515fd0883339e3150374df471c0be1d7cfb601681",
+      "active_sha256": "499c49554e4270467ffb620391f38f02426e0f52acec710dc4a4931e46faa577"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/packaging-configuration-and-deployment.md",
+      "active": "contracts/behavior/packaging-configuration-and-deployment.md",
+      "source_sha256": "09679c227a655bc6d7cde39c42af9bfcbdda0ae8329c6fd39589a4d74e8c10b4",
+      "active_sha256": "db74842b43be475e5386673ce80ed80d62c83a20c8da57ddbf7c29caa61d84a7"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/capability-registration-and-configuration.md",
+      "active": "contracts/behavior/capability-registration-and-configuration.md",
+      "source_sha256": "a709cd24dfaab19c31bfca1aa185729eccdd8a6c4def59effd95a497e5bc490a",
+      "active_sha256": "1bc1db228962b5ccbf4d111b4bb41f4a8e8f8a3c174bc0dfbdc4e575ceacc970"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/cloud-workspaces-and-automation.md",
+      "active": "contracts/behavior/cloud-workspaces-and-automation.md",
+      "source_sha256": "9289481ee6c70344862eeb450e604200122eff0e348ffd9d49bb2e4bd75cdfc3",
+      "active_sha256": "11e01d747c551080a08909f7f3fbf8757ef9f4995db507f13cd70accf0e547d5"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/git-repositories-and-artifact-registries.md",
+      "active": "contracts/behavior/git-repositories-and-artifact-registries.md",
+      "source_sha256": "256f9246242c4a7af1d1445659125f3da1b10af28af61fb01f6365d9175b0957",
+      "active_sha256": "08b97a1b570206ac3123a7171d2e7336f874b0bf50d1ab4c21b5712c00ac7737"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/security-and-governance.md",
+      "active": "contracts/behavior/security-and-governance.md",
+      "source_sha256": "4199d5ffb317e8a0d64425bbff550288943fe4b0de54dd08b4f1dc3c4cf6bcc7",
+      "active_sha256": "efa0b55491f956fef94c347d2f3cd349ebe646cf56f4bc31d3cc460c940399da"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/agent-resource-management.md",
+      "active": "contracts/behavior/agent-resource-management.md",
+      "source_sha256": "56cd74107a16f6c94b42fa053d02789dd2f7a4510249a7ef1b6932cf335d6b51",
+      "active_sha256": "766876e6e83b4639675fac9f957f4f40888db66d48551a7527f3047096ad1580"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/identity-and-access-management.md",
+      "active": "contracts/behavior/identity-and-access-management.md",
+      "source_sha256": "8bae9dc1534d5e7e4812d712999d4a8c5f613b477f177b5923d96538c33da85a",
+      "active_sha256": "655259f9cd79bb565cf0bf12e16f71359b4f932d938bf3cc328adc2f768376f8"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/distributed-agent-runs.md",
+      "active": "contracts/behavior/distributed-agent-runs.md",
+      "source_sha256": "d59f8ec03e70448b1bbcabf9b6481c0c1e4c12684585dcb1f608867dec9e6280",
+      "active_sha256": "1d712656b229eba3eadb7a14a7ecea5b5e99bd2021720dff6d6d201130fa0109"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/agent-execution-and-skills.md",
+      "active": "contracts/behavior/agent-execution-and-skills.md",
+      "source_sha256": "1df97d621d8214728cec75d36b487c1469897ebf5edf86944e2a443b15c47e51",
+      "active_sha256": "acad8fbb4987090dfd3c8475ca3785e72692ea57cf4a6abbfe018b24c15f57a0"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/administration-and-connections.md",
+      "active": "contracts/behavior/administration-and-connections.md",
+      "source_sha256": "7bc330f105780a02d3f0e1a47c1161951c27354fe3a750ae7ef82afc8c996af0",
+      "active_sha256": "418d1dd16200b739f43c35126c1fc207d4096369bfb3fb92a623c4f4e09673c6"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/human-access-and-federation.md",
+      "active": "contracts/behavior/human-access-and-federation.md",
+      "source_sha256": "44ff463666a7a5b0626982cfc58601f2db2b09b0b739845660c02a49b1bd4257",
+      "active_sha256": "0b1bd5c64aadf0baa815e28df772ffdf4b8ececb70455028cb275675392e3b6e"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/troubleshooting-method.md",
+      "active": "contracts/behavior/troubleshooting-method.md",
+      "source_sha256": "bf5dee1b270ecd2f1754400f6f147ed23730d3299c3a3cd147eab1c041df50dc",
+      "active_sha256": "113e1f4cebf5695c31d4d38f66fa5f6c790e00062609af98533446884d3f5469"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/qualification-and-delivery.md",
+      "active": "contracts/behavior/qualification-and-delivery.md",
+      "source_sha256": "ab43ee2c2a7c8b1a266bf3cda071e49ee6059d3e717ad228db112e05e31c44e7",
+      "active_sha256": "f342dde8d95b1366445fbef374468210f8c07aef288a0a6d7b7f717a7bd3934a"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/workspace-tools-and-sandboxes.md",
+      "active": "contracts/behavior/workspace-tools-and-sandboxes.md",
+      "source_sha256": "86d3faee2155e7a8a7acab97ddd6ed9399b70b9437e0d107d42ed48b54199100",
+      "active_sha256": "908a19a39da6b2a7d01ac782082c813a10a29f3565dd149bf7b98234bdaf3b74"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/observability.md",
+      "active": "contracts/behavior/observability.md",
+      "source_sha256": "fd005076b3f6896fb15d264483581f8a7b9b7a1f26b63e6e20c4eda004dbd8d0",
+      "active_sha256": "e28d297c94adf3decbb443a9524a7f81f01edd74fb28a7c4790f84d14de26f80"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/builtin-specialist-agents.md",
+      "active": "contracts/behavior/builtin-specialist-agents.md",
+      "source_sha256": "992c18eb6ee5b29db12beef1aa682531abda271584d594388e1de5e9539c175a",
+      "active_sha256": "ee47ab5839ae8863a6fddd331e9196a73330942bac2101597279e315318837dd"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/integrations-and-credentials.md",
+      "active": "contracts/behavior/integrations-and-credentials.md",
+      "source_sha256": "cf6e3a96e30d755da0d8c76b0a1b3dc47d7fbd5b59803af34b87db48d9c5e823",
+      "active_sha256": "4bf6ee77bb69abfc264b154c9b88debf812e8045d5b74a3718e151a84c731845"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/prompt-prefix-caching.md",
+      "active": "contracts/behavior/prompt-prefix-caching.md",
+      "source_sha256": "d11989d1c34e3baf0096b9066e4316c21dfa17a405b787059f260bdc578406c3",
+      "active_sha256": "3560a515c5f8a923d46641428d4873caa898917dbd0488a000963e0cf76f3ba0"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/observability-runbooks.md",
+      "active": "contracts/behavior/observability-runbooks.md",
+      "source_sha256": "60115111178eeba73b7649046e40c877b5c81bc512e333b684ddd3b935234ce6",
+      "active_sha256": "028a9ec45841626f09e9a31d2a9a92543703da7f0878106852adcc103f4fad91"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/platform-and-agents.md",
+      "active": "contracts/behavior/platform-and-agents.md",
+      "source_sha256": "07f9e8d5f8345c98751033a12b7cadf0c36b35bd41fe6fed4933e959ff283e41",
+      "active_sha256": "70d983c96d810af6640b1106ca985c77f3ce72e082e724feec666b1ea90733dd"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/operations-ha-and-recovery.md",
+      "active": "contracts/behavior/operations-ha-and-recovery.md",
+      "source_sha256": "3789eb5bab961ea59853a94858975ebca0c1809f2347d64296dbc11ea083d208",
+      "active_sha256": "6f1003c8e1cea47b572762009749267f6c353a213089fb9599c4e98abf2a9000"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/information-boundaries.md",
+      "active": "contracts/behavior/information-boundaries.md",
+      "source_sha256": "53359eeb9e3cc8f370f4570554ae3b805e9fef4423644ae88b7cfecac0b46b41",
+      "active_sha256": "52fdfd307cfc713576f49fe3580119f504cf8682dfa47aeddae2f7d50c98f60c"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/knowledge-retrieval-and-memory.md",
+      "active": "contracts/behavior/knowledge-retrieval-and-memory.md",
+      "source_sha256": "502160309fe2f3f0d2bbab03cf60a8a6483c906fea411759dfb379970f8f84d6",
+      "active_sha256": "ed572cdc71af2869f8b6fbc835045917d550046a7455b53dd94aa93489091dcb"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/channels-and-public-api.md",
+      "active": "contracts/behavior/channels-and-public-api.md",
+      "source_sha256": "634581756803440251fd98f92fee8f04754652e3fb39d5407b9431663ac344c0",
+      "active_sha256": "06356a6574cb403f31ee1a3bf6828f96084b252e176784e6a60ab10efa8e8ea3"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/nebius-workload-identity.md",
+      "active": "contracts/behavior/nebius-workload-identity.md",
+      "source_sha256": "51661965ae1a51e1231b0aa719d19d336fba82879dbef5ca7a3686209a50f86d",
+      "active_sha256": "3e7ddab3de6ee1c9b6896d34cd7f610cb3eaa8963e6c7cead997563196b31c2f"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/research/builtin-specialist-agents-2026-11-21.md",
+      "active": "contracts/research/builtin-specialist-agents-2026-11-21.md",
+      "source_sha256": "2ec980ea0a708e276392dc3694a5b5d6542571347dea196320f495e9d68f7e1c",
+      "active_sha256": "6bf9ea94d82adcf4bb140718fb7e18833da49058dde444fc5784d1e68cb7c8d2"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/research/aep-platform-2026-11-07.md",
+      "active": "contracts/research/aep-platform-2026-11-07.md",
+      "source_sha256": "b7ee731021ee4bdd36141f23b75ff12a67a4363dda6d103a8c118df74c913e73",
+      "active_sha256": "9d6e88e68fe51270eabf25dc2ec5b601372ba2e931e600a5cc79e76c1a9bc154"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/research/provider-authentication-2026-11-05.md",
+      "active": "contracts/research/provider-authentication-2026-11-05.md",
+      "source_sha256": "1d8e111dd72e9974de6306bea6e1451217cc3b3c1458a735a6b13dfd263bc718",
+      "active_sha256": "7777e1a1a98d8c499d9677afbe3949f6f26d0ceba6e16b017112e1e1cc9e74e9"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/research/web-ui-2026-11-13.md",
+      "active": "contracts/research/web-ui-2026-11-13.md",
+      "source_sha256": "16663d7034524a8aa52f606ff27fbbec4e088fc295038c873fcce499a8dc146f",
+      "active_sha256": "2b3af7503e595d47a6c60f0c8bd971642797073b6d2e2fb9cbc3e5a4de9744da"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/research/cloud-workspaces-2026-11-20.md",
+      "active": "contracts/research/cloud-workspaces-2026-11-20.md",
+      "source_sha256": "5287622c742fd587ddac2e716afc617628af9e47ceb80123c86a3ea961a5867c",
+      "active_sha256": "b0861a812b1c9d4d44fb4de30dccf660c31637ff3fa4b0fac8fd52ef29c630c3"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/research/task-permissions-evidence.md",
+      "active": "contracts/research/task-permissions-evidence.md",
+      "source_sha256": "d56fc03107933caa0704a7bb829ab04fb443b670a63ac715201f22db7e356d43",
+      "active_sha256": "460c829972ab7d38acfc5ba8860fe5f6b93edef1a3e89f95d228c2381c3702a5"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/research/nebius-workload-identity-2026-11-01.md",
+      "active": "contracts/research/nebius-workload-identity-2026-11-01.md",
+      "source_sha256": "f0c30ecd836d0ae193d676b924278ac94a132ce42308a2c939b0848eb193baa7",
+      "active_sha256": "a108db05a7f1afc9fdc0df9b13bfd35eb16e81e779499046ffdec2020b843f26"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/research/capability-registration-evidence.md",
+      "active": "contracts/research/capability-registration-evidence.md",
+      "source_sha256": "0b19084dd653f02601b40a4a7d08a3ac74d8e487733573866251ae282b30242f",
+      "active_sha256": "e9838496175e61b01c02df0e3ff53912a935a118895640c5422c7b610d0f4d10"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/research/agent-resource-safety-2026-11-06.md",
+      "active": "contracts/research/agent-resource-safety-2026-11-06.md",
+      "source_sha256": "c5d155e21a2ced50542fbdbd62f3ffaf38f7f355d7f03c1d184bafb326d6e9bb",
+      "active_sha256": "d2dc81670932458b40faf18666721e7876837e74fc96612d3ecf2e5cb9fe972c"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/research/agent-context-management-2026-10-25.md",
+      "active": "contracts/research/agent-context-management-2026-10-25.md",
+      "source_sha256": "88c96eb83a34f96490a189169045c94a330928c2b6579a372f3a21abeafe6619",
+      "active_sha256": "c0380d6b7f3de1b9f78fc4650221287b46a75a62b8cb362d5082772aa29b5ecf"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/research/prompt-caching-2026-11-21.md",
+      "active": "contracts/research/prompt-caching-2026-11-21.md",
+      "source_sha256": "4d1b1d5b53ed0bf6edfd0e5d2314b5560bfa34107f58bc44dc7514993ad7e142",
+      "active_sha256": "422e5085262168b189f9d8f2a157328bdc69bad0443d557ac2bbec146afcebd6"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/research/distributed-workers-and-extensions-2026-11-06.md",
+      "active": "contracts/research/distributed-workers-and-extensions-2026-11-06.md",
+      "source_sha256": "616ee9e93f6c9eafa5ae74e7a2b9c0fc9444d0a2f03eda8c706e73cb94245225",
+      "active_sha256": "6d0d0ec9e480434128e97da2ee1cc9fb875fbaac74373fb9183d98e280213f0f"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/research/iam-rbac-2026-11-07.md",
+      "active": "contracts/research/iam-rbac-2026-11-07.md",
+      "source_sha256": "2a54c6e1969c43ca6376456bbbdd35c9998832e2bb653fe5289c252a09e60de6",
+      "active_sha256": "b7dcef4aa50d4de965ee155fef1f33797d35625ded86a57f568a6546ca328c51"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/research/agent-authoring-and-safeguards-2026-11-23.md",
+      "active": "contracts/research/agent-authoring-and-safeguards-2026-11-23.md",
+      "source_sha256": "1877cc606022e4239afe0892d4e73492c33041c695e1294f3004c99f92e1762f",
+      "active_sha256": "affe5fa88b6630e0abf58b890b8264efba50efb8981e355a4b39ce5589a1c2d9"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/research/kubernetes-node-placement-2026-10-26.md",
+      "active": "contracts/research/kubernetes-node-placement-2026-10-26.md",
+      "source_sha256": "efca385fd9c695ae50368868be583d5d3d6b37b882f83d225c8eb4cff8bef3bf",
+      "active_sha256": "a39fc94b9932a034c4917f30613ef21982bd289a17bc3ba89b80582cfb6c5743"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/research/implementation-readiness-2026-11-16.md",
+      "active": "contracts/research/implementation-readiness-2026-11-16.md",
+      "source_sha256": "4467e9aceedfb108e212fdc434a9ba6722b839e7f62045ddad05404e8479336c",
+      "active_sha256": "d11c15ac1dde0eedd8fb62ea873197cb1d8b4ec5dcac2b0d654bdccf10685c04"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/research/observability-evidence.md",
+      "active": "contracts/research/observability-evidence.md",
+      "source_sha256": "ebc7584a3644b7f23921e9fc1ee87f2619e3b2aa102d6c309a90388290b298d2",
+      "active_sha256": "4b8b810ea42b006b9d5f4a18527ce19a2099e4447430e8c24da033b326ff6829"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/research/troubleshooting-evidence.md",
+      "active": "contracts/research/troubleshooting-evidence.md",
+      "source_sha256": "963161cd12ddb0f51164059b50a2a963cfacb8c23bae0cf58c187a4f9c468c5c",
+      "active_sha256": "ceeb15f1ffa361d53b294c3223532c960b3c27943dcbb0a3f73537e42e9c6435"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/research/final-design-evidence-2026-11-08.md",
+      "active": "contracts/research/final-design-evidence-2026-11-08.md",
+      "source_sha256": "9729612ba6202d0ab5651df11277b54cd6aa49b66c4121d40aec3f8760d098fb",
+      "active_sha256": "b871498f22dcd6588f2bc7c476f7cd564d2293c18fac4f6dee844c688e367118"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/research/openai-agents-sdk-2026-10-28.md",
+      "active": "contracts/research/openai-agents-sdk-2026-10-28.md",
+      "source_sha256": "2a81fe4c5f4baa93e8b6e1ec94f41a113386f9ff152c9e631100c80a828de73c",
+      "active_sha256": "89a09a68249ad3030c820ac957e6a10854196af75bbd014fb9930d97be234401"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/research/corporate-sso-2026-11-07.md",
+      "active": "contracts/research/corporate-sso-2026-11-07.md",
+      "source_sha256": "feb0b54e2b97fc1e20f9794c8300f2c55327ca5a8154ff93799bba5c0a984e98",
+      "active_sha256": "6694bf3a14b656bec86c3754d9e7a03efa6c2ae9a31122f8540aea801ab7b4d9"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/research/packaging-evidence.md",
+      "active": "contracts/research/packaging-evidence.md",
+      "source_sha256": "cce50d0253251d322f99f3429f1a0020d98eb5401ccb606dfd74b5b3951054a7",
+      "active_sha256": "6b6caf90c6efd28444fa9169fa2e4b9e03db0ce9edd7adbdf769e1d2c3faa213"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/research/workspace-tools-and-boundaries-2026-11-20.md",
+      "active": "contracts/research/workspace-tools-and-boundaries-2026-11-20.md",
+      "source_sha256": "783a3b2dbf9fde90925c347c097bf50b9e2e3ef9952afa766718422a28d47513",
+      "active_sha256": "a478f158b50a68856bd8e859163c250f70cb810aaa7fd5fb960ccb7686c97ed8"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/research/owned-agent-runtime-2026-10-27.md",
+      "active": "contracts/research/owned-agent-runtime-2026-10-27.md",
+      "source_sha256": "ba8a571dcaedbfb12aa5c44f7779cd7530b2b8c52f83e554ddbd215331516cfa",
+      "active_sha256": "ac7215e40d03c6b382a7da5142ba2eaf3bf3699743c829d1d207ee72db15af5c"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/research/git-and-registry-integrations-2026-11-09.md",
+      "active": "contracts/research/git-and-registry-integrations-2026-11-09.md",
+      "source_sha256": "5b1db71ad83c2fe73814e436d42c833f8d0e5c39be8e3c70b37ba903e1b76903",
+      "active_sha256": "cc01081c838575630db8522d0380658d842a7ee6647303a145e48c1a4c05f2ea"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/research/knowledge-memory-evidence.md",
+      "active": "contracts/research/knowledge-memory-evidence.md",
+      "source_sha256": "9ea6c7da008f270906b0477652e99c9ced9ac4791c284370f54c8c6dc2b6f4a7",
+      "active_sha256": "959277b9b8ca26315a233566b39fcda6f48d46ee20dad7047b1c039b56acb087"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/research/human-access-evidence.md",
+      "active": "contracts/research/human-access-evidence.md",
+      "source_sha256": "50c222be08c5c28d561f4da55ed8a8ac68f026b1b2d6d567cc49654a56d8b1a3",
+      "active_sha256": "e9d3a3b0dd5c8b69840bcdbf77d638dd445750b5f7a2f90296b8de88a94d5a64"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/research/project-isolation-and-federation-2026-10-31.md",
+      "active": "contracts/research/project-isolation-and-federation-2026-10-31.md",
+      "source_sha256": "4ea62db7121a44cf004a73ab6d733de6ac2b4ef9c609b6613a291e3303052637",
+      "active_sha256": "4fbec9df8e75a6347a8fc35c46f417128b0f9d727d23851b39c7c003a80cc714"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/research/agent-features-sdk-2026-10-28.md",
+      "active": "contracts/research/agent-features-sdk-2026-10-28.md",
+      "source_sha256": "02b9561dda9ad547ecdbf8d0783df51334338a35330f34efa00981cc45f76d15",
+      "active_sha256": "79eb1a72256f630a9dc60eeabd1ff7751680581c3cf2d266de22dedd58c37b1c"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/research/public-web-evidence.md",
+      "active": "contracts/research/public-web-evidence.md",
+      "source_sha256": "68216aeec2b96d8379ba17d9362a777c8d8a6faadc9aac7de22c5e5357fa6496",
+      "active_sha256": "86ea1f1e4de6599e0b2f55c5cf288fd6b9af299c414f3dc356a0b5596c10abb2"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/research/administration-and-connections-evidence.md",
+      "active": "contracts/research/administration-and-connections-evidence.md",
+      "source_sha256": "a2d866161ead369b986d01c8809064003afbc73486c85655980f12c6284a2a34",
+      "active_sha256": "99fe63662510b092ffd40cac9454ff17c5f302f99d2a91550cf1e92b53006240"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/ui/README.md",
+      "active": "contracts/ui/README.md",
+      "source_sha256": "5b0cec4e2b8afcba361959e097196d22998f223f9feff4adbe512ad4396a97e4",
+      "active_sha256": "8c7cf46ea2146370e1feae6f3b8c6216830306c8327df948196d982eebd776c0"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/schemas/domain.schema.json",
+      "active": "contracts/schemas/domain.schema.json",
+      "source_sha256": "6f191d54137dbf830847f32504e93b8f5f7899993c35f270c4508cb1d1e15c81",
+      "active_sha256": "9e973c785d6af39c6e2557b744906767959b6c8dc5e3904162f0687dabeb5ec1"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/schemas/observability.schema.json",
+      "active": "contracts/schemas/observability.schema.json",
+      "source_sha256": "280bc50b62efd47c3182e6cdf6c4055ea05f4c5ee8d3ec5381ebb2c9cae63498",
+      "active_sha256": "291dcd53a31dc6d1c4b08fd39cc8c4b79c465416d5cc8f3f3dbdb88dd6d8cabf"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/schemas/deployment.schema.json",
+      "active": "contracts/schemas/deployment.schema.json",
+      "source_sha256": "906bc2a1e3e837f921a13d2fcefeebfa154074845be3260e4fa3d28f61a3300f",
+      "active_sha256": "906bc2a1e3e837f921a13d2fcefeebfa154074845be3260e4fa3d28f61a3300f"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/schemas/information-boundaries.schema.json",
+      "active": "contracts/schemas/information-boundaries.schema.json",
+      "source_sha256": "fd709d6af41bbe6843442c5edca60a0c75df5ef13038124a347fd294469aaab4",
+      "active_sha256": "fd709d6af41bbe6843442c5edca60a0c75df5ef13038124a347fd294469aaab4"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/schemas/packaging.schema.json",
+      "active": "contracts/schemas/packaging.schema.json",
+      "source_sha256": "8283912490bbe603307071ab4659f7cb88cc56dca00edab3b6c74e2c163a73f0",
+      "active_sha256": "8283912490bbe603307071ab4659f7cb88cc56dca00edab3b6c74e2c163a73f0"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/schemas/role-catalog.schema.json",
+      "active": "contracts/schemas/role-catalog.schema.json",
+      "source_sha256": "c82b595658ad7a568eff2bc45bc82b78189acaf2d9cee3952cae7bd530feaafe",
+      "active_sha256": "c82b595658ad7a568eff2bc45bc82b78189acaf2d9cee3952cae7bd530feaafe"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/schemas/capabilities.schema.json",
+      "active": "contracts/schemas/capabilities.schema.json",
+      "source_sha256": "98e687fb09f19c0e6ff61c596ec184ba774eab208755df18034bc7bc82cac29c",
+      "active_sha256": "c8e257e16d6a2c182cffb4daaa13d498e3faf45d0b5e05938cd65d83a78f2e0d"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/schemas/deployment-plan.schema.json",
+      "active": "contracts/schemas/deployment-plan.schema.json",
+      "source_sha256": "075ea160d2ef699ed33fbc5a064690d5c9d758fb7af12fcbb317d688747ca2a9",
+      "active_sha256": "075ea160d2ef699ed33fbc5a064690d5c9d758fb7af12fcbb317d688747ca2a9"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/fixtures/domain.json",
+      "active": "contracts/fixtures/domain.json",
+      "source_sha256": "0f73515cdff4177354546af9fb1f65d22dbc9836da5570571e13ffb90ebe04b2",
+      "active_sha256": "eb622f429817c21e32220f4d9ada92fddd4acc91a06194586aebfeaf5c0a0e3b"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/fixtures/iam.json",
+      "active": "contracts/fixtures/iam.json",
+      "source_sha256": "e69985f620d4160867cdd53584447f1ada37debced0fe31a0952fb9680f51a60",
+      "active_sha256": "e69985f620d4160867cdd53584447f1ada37debced0fe31a0952fb9680f51a60"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/fixtures/runtime.json",
+      "active": "contracts/fixtures/runtime.json",
+      "source_sha256": "5ae87715d059440422514563c743e863d6164473ef6bc9582fc0760bfe99e2f9",
+      "active_sha256": "5ae87715d059440422514563c743e863d6164473ef6bc9582fc0760bfe99e2f9"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/fixtures/agent-authoring.json",
+      "active": "contracts/fixtures/agent-authoring.json",
+      "source_sha256": "08d483c9f01fa1becde67de872075a6264f5d74be1bce9e94e18ace7757b6ce3",
+      "active_sha256": "19d7b66a99dbe5120bc1ece2ec431145bc17073f4fb92b090c061ca3a9147a09"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/fixtures/deployment.json",
+      "active": "contracts/fixtures/deployment.json",
+      "source_sha256": "28941812a95018e9722f144a3f067f27d3555186823ce850363394de1355102c",
+      "active_sha256": "28941812a95018e9722f144a3f067f27d3555186823ce850363394de1355102c"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/fixtures/capabilities.json",
+      "active": "contracts/fixtures/capabilities.json",
+      "source_sha256": "2ebca4f90edb5577b2153021d7fefa602aa38b46d5820f13627f5ba4d943e04c",
+      "active_sha256": "2ebca4f90edb5577b2153021d7fefa602aa38b46d5820f13627f5ba4d943e04c"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/fixtures/implementation.json",
+      "active": "contracts/fixtures/implementation.json",
+      "source_sha256": "b456810192d266ef896099a6eabc2a8612c2d193d164657ac6af8ee2f735929e",
+      "active_sha256": "06a8c9d192b6bca7eafba1effe20fa4800d68b578e592ae375960ba8aec47b44"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/fixtures/native-delivery.json",
+      "active": "contracts/fixtures/native-delivery.json",
+      "source_sha256": "f5af5ee37196a808a56c35a634f06f1ce9fde533dca0e55fca6697e81543fc24",
+      "active_sha256": "e3df30e5f1217ffc7f55c480beb26327ff7ab93b123acff82b5464cd449761fd"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/fixtures/memory.json",
+      "active": "contracts/fixtures/memory.json",
+      "source_sha256": "858314b880e98de2fca0f0386973755ae1610914db03ad854002185bb6d407b7",
+      "active_sha256": "858314b880e98de2fca0f0386973755ae1610914db03ad854002185bb6d407b7"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/fixtures/platform.json",
+      "active": "contracts/fixtures/platform.json",
+      "source_sha256": "97b48a47d33e6a51fbb481f7c1845d590cf00a7fa420974614a6c551e1a4c5d5",
+      "active_sha256": "37e3ae44fe42a6ccac37112519eeac7ff4722121179da07e45e121133f7d7cb4"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/fixtures/information-boundaries.json",
+      "active": "contracts/fixtures/information-boundaries.json",
+      "source_sha256": "19f7dfa7a6a5d5c5b860cbc3b7c13e2f02cd561d8747b77bec6fc2280ebcbbca",
+      "active_sha256": "19f7dfa7a6a5d5c5b860cbc3b7c13e2f02cd561d8747b77bec6fc2280ebcbbca"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/fixtures/resources.json",
+      "active": "contracts/fixtures/resources.json",
+      "source_sha256": "871f3341d82bedc6f21af580fd6e8707409d6d6def613cb42eec2d8e04f839d9",
+      "active_sha256": "871f3341d82bedc6f21af580fd6e8707409d6d6def613cb42eec2d8e04f839d9"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/fixtures/human-access.json",
+      "active": "contracts/fixtures/human-access.json",
+      "source_sha256": "55547a06832a7c5abd9459417065e6c0d5000bec0dcbcf17a79a98b987d18379",
+      "active_sha256": "55547a06832a7c5abd9459417065e6c0d5000bec0dcbcf17a79a98b987d18379"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/fixtures/packaging.json",
+      "active": "contracts/fixtures/packaging.json",
+      "source_sha256": "cb86f791cfd95c4f581d94aa444163b49e8e5f837c71561c288045cc96b2db53",
+      "active_sha256": "cb86f791cfd95c4f581d94aa444163b49e8e5f837c71561c288045cc96b2db53"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/fixtures/distributed.json",
+      "active": "contracts/fixtures/distributed.json",
+      "source_sha256": "987045f411ae273f6618ff490ccc17f77f9720eb574e2080c94e9d433d9c50b3",
+      "active_sha256": "b26216061f2139a2618d4d229d0b9e143c8867750b4d761ff4c4b27c35b882c4"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/fixtures/administration.json",
+      "active": "contracts/fixtures/administration.json",
+      "source_sha256": "47745d8dabe66c623b3371d8dd98bd73407ae896c9085fa3ead1e377b9da8c83",
+      "active_sha256": "47745d8dabe66c623b3371d8dd98bd73407ae896c9085fa3ead1e377b9da8c83"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/fixtures/context.json",
+      "active": "contracts/fixtures/context.json",
+      "source_sha256": "2792a025912a167fae22ee7df2492a6e0b890839436eb24fe2ae6a9e2b5f2a7e",
+      "active_sha256": "2792a025912a167fae22ee7df2492a6e0b890839436eb24fe2ae6a9e2b5f2a7e"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/fixtures/tenancy.json",
+      "active": "contracts/fixtures/tenancy.json",
+      "source_sha256": "0601cb015875b13707523199e1a90f0bbf4e53acd7ebcc021de139d115dc2631",
+      "active_sha256": "0601cb015875b13707523199e1a90f0bbf4e53acd7ebcc021de139d115dc2631"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/fixtures/public-web.json",
+      "active": "contracts/fixtures/public-web.json",
+      "source_sha256": "4f61f33383331ad2d7abddcb716e84ca7ad82f339d12dca56038a50120ac3e93",
+      "active_sha256": "4f61f33383331ad2d7abddcb716e84ca7ad82f339d12dca56038a50120ac3e93"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/fixtures/task-permissions.json",
+      "active": "contracts/fixtures/task-permissions.json",
+      "source_sha256": "c1350c79ca7efaa2e9059812041e4ea0eb45f243ce8faf0c30981ce93f66d0ef",
+      "active_sha256": "c1350c79ca7efaa2e9059812041e4ea0eb45f243ce8faf0c30981ce93f66d0ef"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/fixtures/workload-identity.json",
+      "active": "contracts/fixtures/workload-identity.json",
+      "source_sha256": "c1bf23376c883b04ba61da099abee82543feae25088d4090c79f72537bdda24e",
+      "active_sha256": "6e7d44cc3f3109cb368fa679d2548d301059ea9496169a3db6237a11878e2cee"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/fixtures/web-ui.json",
+      "active": "contracts/fixtures/web-ui.json",
+      "source_sha256": "a4f6c28bf4214d42011bed4fb2ea06278ed59970a2d80354c5ed4d697c2b3851",
+      "active_sha256": "58af524995b32f11f5a8f56b96796f50b13da16c7a58e26da854fa72405e9c7f"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/fixtures/prompt-caching.json",
+      "active": "contracts/fixtures/prompt-caching.json",
+      "source_sha256": "c59d6d64224288db329877f4016e4fae2dcf9dd13fb1e95cb5e609b95ec47842",
+      "active_sha256": "c59d6d64224288db329877f4016e4fae2dcf9dd13fb1e95cb5e609b95ec47842"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/reviews/builtin-specialist-agents-2026-11-21.md",
+      "active": "contracts/reviews/builtin-specialist-agents-2026-11-21.md",
+      "source_sha256": "b718d624c231c33f2bdc241a627d52613cef1034408eb35666956c43e7d9ed47",
+      "active_sha256": "6f5158a5cf3e3a24d45e89146122b0c7e40fbededec28acd04d0a57d7bd83203"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/reviews/agent-authoring-alignment-2026-11-23.md",
+      "active": "contracts/reviews/agent-authoring-alignment-2026-11-23.md",
+      "source_sha256": "661298692c0116ed4bcffe84d772ad351b1a5d2b059d914acfdb17ddbdc0e0f1",
+      "active_sha256": "d11cee2073cd6f035dee2a249fb3d238f08ec71319c88e4d40f1e8478226e4f9"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/reviews/distributed-extension-alignment-2026-11-06.md",
+      "active": "contracts/reviews/distributed-extension-alignment-2026-11-06.md",
+      "source_sha256": "f9a91edc650b1253a1b611f7dbdbf91aa5353e65cfadc01722083d6796aa1e77",
+      "active_sha256": "02049848744c5acdad1e8360f61183d8c502bdc26e8eedb606c51b1a7579149f"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/reviews/whole-design-alignment-2026-11-21.md",
+      "active": "contracts/reviews/whole-design-alignment-2026-11-21.md",
+      "source_sha256": "c72a6e7aa35abf3a1e1b7e030af6c6938e9655aa668551a4ced154bc338db259",
+      "active_sha256": "7ce1a5fc4e44d3e418e2c8b8cbd8d8d885cb49686c8706c0544cca9d410d863f"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/reviews/prompt-caching-2026-11-21.md",
+      "active": "contracts/reviews/prompt-caching-2026-11-21.md",
+      "source_sha256": "4955780d634675557402ddc784724acaa27d55e0029d75814be1f7472630bf8b",
+      "active_sha256": "f476bf36285496a09078485081a5200048df57f2843ef241d10aac2cfaf9985f"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/reviews/whole-package-alignment-2026-11-08.md",
+      "active": "contracts/reviews/whole-package-alignment-2026-11-08.md",
+      "source_sha256": "122c48727d19b40767301c7437b0e94bc01189549488fc6109dd4a08878a3992",
+      "active_sha256": "412532367059100c194d1cc542f7c4e71ea4c70fda8afb6a7db7766fb61ac7fd"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/reviews/implementation-readiness-2026-11-16.md",
+      "active": "contracts/reviews/implementation-readiness-2026-11-16.md",
+      "source_sha256": "37e0728953ffb2710b69933f6f1e88952abcbca75f2d4884f7110e55b6f8aada",
+      "active_sha256": "48d78b73dc1f109578108944eedd6595c2def09a5ff72995d8528692992a6563"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/reviews/cloud-workspaces-design-2026-11-20.md",
+      "active": "contracts/reviews/cloud-workspaces-design-2026-11-20.md",
+      "source_sha256": "c8d1622470262546d92d91b2b4a7979d23fd5b177562907e1dfe7c707e016465",
+      "active_sha256": "d761bbf7869a6a17887ab9f14df33db04268e4cf87f5c6c1aa0e58b55a58facc"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/reviews/final-design-review-2026-11-08.md",
+      "active": "contracts/reviews/final-design-review-2026-11-08.md",
+      "source_sha256": "58f1c6643898ff587bc231c91a034eae5cbb61839fd7b4337412be34ec2fe577",
+      "active_sha256": "d7a9da361259be2cee04236fd40511395ad9926492454a36067e5e6729decb5c"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/reviews/workspace-tools-and-boundaries-2026-11-20.md",
+      "active": "contracts/reviews/workspace-tools-and-boundaries-2026-11-20.md",
+      "source_sha256": "3831bbb77269ab478ebd050d8c886af7ba9949adf52d65039b157980e79cbf87",
+      "active_sha256": "bddcd15eb34d0e16706a85daff416b6e5ddb5295a528ea2e6babc48eb14adcae"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/reviews/implementation-readiness-2026-10-30.md",
+      "active": "contracts/reviews/implementation-readiness-2026-10-30.md",
+      "source_sha256": "cf75515074da6f13819a0371a636f543fc1d7af4901c76be16c37a7d0ef94aff",
+      "active_sha256": "fdafaf68de95b436fd8266333f95d3a20f98c209ff90d84873d2681c2a8a1c40"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/reviews/git-build-publication-alignment-2026-11-09.md",
+      "active": "contracts/reviews/git-build-publication-alignment-2026-11-09.md",
+      "source_sha256": "da706f1829b700fca7099985229bf6771cdcec447c00149ed47d61da137af904",
+      "active_sha256": "754e752617b83d90b0f9dc7593217b21ef6e1a2072372c53d6011d72a46874b8"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/reviews/web-ui-alignment-2026-11-13.md",
+      "active": "contracts/reviews/web-ui-alignment-2026-11-13.md",
+      "source_sha256": "1e20e80bb21068c41ab708787fb67d5c1cfe9c8fe4cefc01f2fbebe36fec8072",
+      "active_sha256": "ee1a06b1c7537cf602afbe1b98190bd8faa73b5462d746bb6917cbf8c6ec7c69"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/evals/troubleshooting-scenarios.json",
+      "active": "contracts/support-agent-skills/evals/troubleshooting-scenarios.json",
+      "source_sha256": "07e9a4fce2c2f5421a6973f36cdf66eaad4d7edce8e733a75ea1d4a0638c3864",
+      "active_sha256": "07e9a4fce2c2f5421a6973f36cdf66eaad4d7edce8e733a75ea1d4a0638c3864"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/evals/baselines/manifest.json",
+      "active": "contracts/support-agent-skills/evals/baselines/manifest.json",
+      "source_sha256": "1f0edfcbceb93849fe9a5164892f71574373b132f08129ea7c8b3cb32916097b",
+      "active_sha256": "1f0edfcbceb93849fe9a5164892f71574373b132f08129ea7c8b3cb32916097b"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-repo-map/SKILL.md",
+      "active": "contracts/support-agent-skills/skills/support-repo-map/SKILL.md",
+      "source_sha256": "e692ee3e317bd1e30d99cd51942f67b58d3944c7d8250a231cbb3d4b2d9fe6d7",
+      "active_sha256": "b092d0872fa356f46a8244281086c366e091f58faff8025e337cbabf1e0385e0"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-gpu-performance-troubleshooting/SKILL.md",
+      "active": "contracts/support-agent-skills/skills/support-gpu-performance-troubleshooting/SKILL.md",
+      "source_sha256": "bfa45d84573c21f3c1ff1726c487a260dbf33422d5ba525319cf652fbc869bbb",
+      "active_sha256": "ea76208be1365bf4e4cfb36663380293989647b68f3e854a8b2e1058fca93b55"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-triage/SKILL.md",
+      "active": "contracts/support-agent-skills/skills/support-triage/SKILL.md",
+      "source_sha256": "fa8043abfa5af449884fd590b45c3b55564f5cf81e9dcad8cdd1cd466d6c2de0",
+      "active_sha256": "784ec1904454c868253e3cf2eba5b0046654aec92570be49a8179a545ca2be16"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-test-strategy/SKILL.md",
+      "active": "contracts/support-agent-skills/skills/support-test-strategy/SKILL.md",
+      "source_sha256": "488ea97d8c510aea5162d39b7b1e8971461d5dcb7f1f9d041a9ed133fb89a2a2",
+      "active_sha256": "d24d74f0658cff2e7b43df9f550b15e230ee77a0aa80c4cf909da5dff5b59b94"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-compute-troubleshooting/SKILL.md",
+      "active": "contracts/support-agent-skills/skills/support-compute-troubleshooting/SKILL.md",
+      "source_sha256": "c01cf8dea61f2e32d344ed142f1c17aeb47ab6a445f909921855230ea4721779",
+      "active_sha256": "df87c09d7b5a4aa086a06153dfec5e8922111c79cebe9a986f76a48983e88b3c"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-risk-review/SKILL.md",
+      "active": "contracts/support-agent-skills/skills/support-risk-review/SKILL.md",
+      "source_sha256": "d743d6eac709eca03eae54e49cdb1c3be96e2fdbfbf19848557a51ae1bec5d07",
+      "active_sha256": "5628fcb9518f0be6e04e351f7537478be421a1e72fb5db39653d57756fd8e757"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-storage-troubleshooting/SKILL.md",
+      "active": "contracts/support-agent-skills/skills/support-storage-troubleshooting/SKILL.md",
+      "source_sha256": "4c0624d60fc3949b05c36f22ecff30abbcfb94409dfef372b3e7587db8c477fc",
+      "active_sha256": "b99d82ac9f0b92e965bee2f2459707499d34f42df54e24a37b9391214000c448"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-orchestration/SKILL.md",
+      "active": "contracts/support-agent-skills/skills/support-orchestration/SKILL.md",
+      "source_sha256": "f15fb5f91e7f868bf8f0e0e00f4bd91a90be8118cda4704cae5692f6b1aec778",
+      "active_sha256": "5f9a350f81b6f1f50e7ce758ca36d13c6a3ea090efad809734bc9a191dc1473f"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-verification/SKILL.md",
+      "active": "contracts/support-agent-skills/skills/support-verification/SKILL.md",
+      "source_sha256": "d9abd9d1af6625d4332fecf55a4c9eb428819d23bbd07f7a054cd405ef7e38fe",
+      "active_sha256": "208e1fdb47343314b7989ec1d22766257acdb72703215752ebeb946e23398e5f"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-diagnosis/SKILL.md",
+      "active": "contracts/support-agent-skills/skills/support-diagnosis/SKILL.md",
+      "source_sha256": "2413e3d44814601e663b2c223c3fb4d420fd06776f3ef2be1f53b51b36492911",
+      "active_sha256": "9d76d357c595375b86a2d6116a0e917f7ed49f27eb5e2cbbdc71c7ccb5b50d58"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-general-troubleshooting/SKILL.md",
+      "active": "contracts/support-agent-skills/skills/support-general-troubleshooting/SKILL.md",
+      "source_sha256": "dc47dafb799ea2eaa0a54303830ca50c231a81038241532eb12fde91db5e0f1b",
+      "active_sha256": "3d68853bff793f3c0a15ad41e8dd6d5e2c172246955fe5f126971c0b9ba48594"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-knowledge-research/SKILL.md",
+      "active": "contracts/support-agent-skills/skills/support-knowledge-research/SKILL.md",
+      "source_sha256": "98268be25e2d7e4c39971f843c1ae0492a03bbab8766b7d2ce395f69576733fb",
+      "active_sha256": "6a9e4de2d81f54c2e262152435e602f4b6a4e22dd4d5cf96957a188c3920c845"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-network-troubleshooting/SKILL.md",
+      "active": "contracts/support-agent-skills/skills/support-network-troubleshooting/SKILL.md",
+      "source_sha256": "5c337ddbf713ff7409359be2ecf0fa889da09640c12a8573b2b5bebf1bf182b4",
+      "active_sha256": "0dc19f691861c51dadda58100de6e32bb99804c41fcf03738350aa48e958ba91"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-context-management/SKILL.md",
+      "active": "contracts/support-agent-skills/skills/support-context-management/SKILL.md",
+      "source_sha256": "9205f4a6418f3936062d6228015016f1655c18856806d84eb0b532e5aaa8104a",
+      "active_sha256": "9ae834d9cb1092d3520226d2256ba8cdfb476ef49d7457513a6f543ba5477aff"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-code-review/SKILL.md",
+      "active": "contracts/support-agent-skills/skills/support-code-review/SKILL.md",
+      "source_sha256": "ee0231ba469a7790ee3660b256117b44c2e25bba6257c12d63c446319dca6f9f",
+      "active_sha256": "07e4ab216a88fea4ee4e98c9edd10b1d7618ad2058a2f00c96f8e331b08ddc60"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-evidence-query/SKILL.md",
+      "active": "contracts/support-agent-skills/skills/support-evidence-query/SKILL.md",
+      "source_sha256": "a98bc67e4cabcb9eb99ac3b0b7933523a6a1e9e31365f7958f1b167c9aa1f10f",
+      "active_sha256": "f04aec25e20ea67d8876d0400734f0f7d40007d4f4ed2cc6bde772ea9627e81e"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-code-fix/SKILL.md",
+      "active": "contracts/support-agent-skills/skills/support-code-fix/SKILL.md",
+      "source_sha256": "4ce20b53844b2f9f69c7bd72b37d3583f5d8a0ebbc86cd0d0f892b464eafdfdf",
+      "active_sha256": "a3cf9ee9a15bd869f04a093cbcf3a21d76dde0571496155f73d1bfdfb677ac61"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-repo-map/evals/evals.json",
+      "active": "contracts/support-agent-skills/skills/support-repo-map/evals/evals.json",
+      "source_sha256": "b3bec70b7f4c848f156970bac02c42b75782c49db15b99e216f0abe7437154af",
+      "active_sha256": "b3bec70b7f4c848f156970bac02c42b75782c49db15b99e216f0abe7437154af"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-repo-map/evals/trigger-prompts.csv",
+      "active": "contracts/support-agent-skills/skills/support-repo-map/evals/trigger-prompts.csv",
+      "source_sha256": "089c89f96f68e7914c7602f3f1a781c2ecb8817bdb7141840b591605d435665e",
+      "active_sha256": "17df6bae11381cd0d4da5c81817c7769a0ebd4d7246611e429d9ab3a741ea371"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-repo-map/agents/openai.yaml",
+      "active": "contracts/support-agent-skills/skills/support-repo-map/agents/openai.yaml",
+      "source_sha256": "41368ce86de00da52bc1b8ed6481a1127abc9e6d1c11cfd71ae854dfeac6c17b",
+      "active_sha256": "41368ce86de00da52bc1b8ed6481a1127abc9e6d1c11cfd71ae854dfeac6c17b"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-gpu-performance-troubleshooting/evals/evals.json",
+      "active": "contracts/support-agent-skills/skills/support-gpu-performance-troubleshooting/evals/evals.json",
+      "source_sha256": "7cd286094f773a3e26f48c3ebe98b0c30d62a1551a7c106e384c24465d1da6b2",
+      "active_sha256": "7cd286094f773a3e26f48c3ebe98b0c30d62a1551a7c106e384c24465d1da6b2"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-gpu-performance-troubleshooting/evals/trigger-prompts.csv",
+      "active": "contracts/support-agent-skills/skills/support-gpu-performance-troubleshooting/evals/trigger-prompts.csv",
+      "source_sha256": "69c496c273fec2cfb04ab4bdd1f79607e9853c6cc9db47f04cc27e872f8b3f28",
+      "active_sha256": "57c3ffe46a014b70bb81468327e16df781af6fbec94df2497510f7ce888ac2e6"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-gpu-performance-troubleshooting/references/gpu.md",
+      "active": "contracts/support-agent-skills/skills/support-gpu-performance-troubleshooting/references/gpu.md",
+      "source_sha256": "eb681aefc28182d3c9419b715468928d95da1e1dc440905b0f09e24c5b9cbd6b",
+      "active_sha256": "06d70b6cc5813ff913aee57e972512a33ce92a8189292b26196ae8e3561c748c"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-gpu-performance-troubleshooting/agents/openai.yaml",
+      "active": "contracts/support-agent-skills/skills/support-gpu-performance-troubleshooting/agents/openai.yaml",
+      "source_sha256": "22310217efcd4aff47cbc94f41fab9fe06998b897d14388697627c3e1c87effa",
+      "active_sha256": "22310217efcd4aff47cbc94f41fab9fe06998b897d14388697627c3e1c87effa"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-triage/evals/evals.json",
+      "active": "contracts/support-agent-skills/skills/support-triage/evals/evals.json",
+      "source_sha256": "b0d78f0ef5abcdebc663e04717ea0b85f25269cbf285939348669b1d5d325fe0",
+      "active_sha256": "b0d78f0ef5abcdebc663e04717ea0b85f25269cbf285939348669b1d5d325fe0"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-triage/evals/trigger-prompts.csv",
+      "active": "contracts/support-agent-skills/skills/support-triage/evals/trigger-prompts.csv",
+      "source_sha256": "fd0805add7d6cfb563b1fe442895ff20d0ee601f92cc025e6d6628393549dabb",
+      "active_sha256": "5bfe9f19c99590e7930a8ab4d5eae5e8ecc3e23a70651b9aec3d0ec82b827d5e"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-triage/agents/openai.yaml",
+      "active": "contracts/support-agent-skills/skills/support-triage/agents/openai.yaml",
+      "source_sha256": "089e9f0b2c16afff9de7dece94fae37e468baf3bbf410cae629aeea9f8eeecc0",
+      "active_sha256": "089e9f0b2c16afff9de7dece94fae37e468baf3bbf410cae629aeea9f8eeecc0"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-test-strategy/evals/evals.json",
+      "active": "contracts/support-agent-skills/skills/support-test-strategy/evals/evals.json",
+      "source_sha256": "de9df5205fb803142cfd921d97b888896282b4cca73ab3b3f863745ddd3ad914",
+      "active_sha256": "de9df5205fb803142cfd921d97b888896282b4cca73ab3b3f863745ddd3ad914"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-test-strategy/evals/trigger-prompts.csv",
+      "active": "contracts/support-agent-skills/skills/support-test-strategy/evals/trigger-prompts.csv",
+      "source_sha256": "a681277cb806651c1f52f4ccd77b50195207d464e8c1c75ac66b074519cdb3c0",
+      "active_sha256": "ad0b078e2dba1e0de167873f6cbc43fac3fab9861c1cfb4e6f0c1b94b518398d"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-test-strategy/agents/openai.yaml",
+      "active": "contracts/support-agent-skills/skills/support-test-strategy/agents/openai.yaml",
+      "source_sha256": "0ba03748799e8bf64d1263b9bfae2a5aed1ef271e180a9182f8920c6a30357bc",
+      "active_sha256": "0ba03748799e8bf64d1263b9bfae2a5aed1ef271e180a9182f8920c6a30357bc"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-compute-troubleshooting/evals/evals.json",
+      "active": "contracts/support-agent-skills/skills/support-compute-troubleshooting/evals/evals.json",
+      "source_sha256": "62373fb021226ca29a01042eed24a402e58528f40e343eecbeb7e3bce1499b30",
+      "active_sha256": "62373fb021226ca29a01042eed24a402e58528f40e343eecbeb7e3bce1499b30"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-compute-troubleshooting/evals/trigger-prompts.csv",
+      "active": "contracts/support-agent-skills/skills/support-compute-troubleshooting/evals/trigger-prompts.csv",
+      "source_sha256": "7df42fbd78c0c521832192d08a14fa7cd6f7e14ccf3cb039202f1db77305cf32",
+      "active_sha256": "928247e43621fd679dbe67a402e3bcd2de7ae680c7e1d76a72ff7498aa01e5e9"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-compute-troubleshooting/references/compute.md",
+      "active": "contracts/support-agent-skills/skills/support-compute-troubleshooting/references/compute.md",
+      "source_sha256": "4d3f89427f90b3bdf1492fbccb8117f1d5ea30380760720a1723cd98d185b8b6",
+      "active_sha256": "48b64316f4f7a0ebc12daae82f109fc27ccc019c0344646b098c718c1a90cccc"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-compute-troubleshooting/agents/openai.yaml",
+      "active": "contracts/support-agent-skills/skills/support-compute-troubleshooting/agents/openai.yaml",
+      "source_sha256": "ea4f1ec66736759c3e29dfa12e1b4ec2189a31473725521dd0da1639421ebf66",
+      "active_sha256": "ea4f1ec66736759c3e29dfa12e1b4ec2189a31473725521dd0da1639421ebf66"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-risk-review/evals/evals.json",
+      "active": "contracts/support-agent-skills/skills/support-risk-review/evals/evals.json",
+      "source_sha256": "696e9e766e65f1abe2e891a6d0e6fbcc86a51f4766ec814c748fcdd54014ef06",
+      "active_sha256": "696e9e766e65f1abe2e891a6d0e6fbcc86a51f4766ec814c748fcdd54014ef06"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-risk-review/evals/trigger-prompts.csv",
+      "active": "contracts/support-agent-skills/skills/support-risk-review/evals/trigger-prompts.csv",
+      "source_sha256": "08c61a8067f33e239cb69db146be40a742dd9d14f9820b2776ac8b63cacb5932",
+      "active_sha256": "69babdb27ecd0143078133ebdd1d2791dcd0bd7d4cf092763d39dc2a0ef4f7fe"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-risk-review/agents/openai.yaml",
+      "active": "contracts/support-agent-skills/skills/support-risk-review/agents/openai.yaml",
+      "source_sha256": "e3ff81332b4cb98acc264322292b0377b0a8b1f9800b6d733c6a45bd590aeb8d",
+      "active_sha256": "e3ff81332b4cb98acc264322292b0377b0a8b1f9800b6d733c6a45bd590aeb8d"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-storage-troubleshooting/evals/evals.json",
+      "active": "contracts/support-agent-skills/skills/support-storage-troubleshooting/evals/evals.json",
+      "source_sha256": "15c7a5bc40a269743beb57b974a2fcc5291bbcbd88c2ec4345f5583a13716cd1",
+      "active_sha256": "15c7a5bc40a269743beb57b974a2fcc5291bbcbd88c2ec4345f5583a13716cd1"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-storage-troubleshooting/evals/trigger-prompts.csv",
+      "active": "contracts/support-agent-skills/skills/support-storage-troubleshooting/evals/trigger-prompts.csv",
+      "source_sha256": "ea9c753d26fed8aaf3af118b28b58065486f5489de399e8b60f860969e8c2275",
+      "active_sha256": "16288d42104771cd1d9b27d3866bf60d1a21feb0ab5489d329eb832de9e01927"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-storage-troubleshooting/references/storage.md",
+      "active": "contracts/support-agent-skills/skills/support-storage-troubleshooting/references/storage.md",
+      "source_sha256": "def72997d15faf084854dbcb45870bb9e2995ce63db4a72005a0b3865287e7a4",
+      "active_sha256": "d174a27a5f1ce2fbcf3e5d7fb106784a0d3ceb032f1f255c2a2cd602fffd95e1"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-storage-troubleshooting/agents/openai.yaml",
+      "active": "contracts/support-agent-skills/skills/support-storage-troubleshooting/agents/openai.yaml",
+      "source_sha256": "92a752cdb9bccdce1566e0f7e89f5a4de3d52b6cd0d9391288f97e588937db1d",
+      "active_sha256": "92a752cdb9bccdce1566e0f7e89f5a4de3d52b6cd0d9391288f97e588937db1d"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-orchestration/evals/evals.json",
+      "active": "contracts/support-agent-skills/skills/support-orchestration/evals/evals.json",
+      "source_sha256": "f13284678cf67f11205986d5c46ff39855eeea974140f3450beb851526d17d5b",
+      "active_sha256": "f13284678cf67f11205986d5c46ff39855eeea974140f3450beb851526d17d5b"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-orchestration/evals/trigger-prompts.csv",
+      "active": "contracts/support-agent-skills/skills/support-orchestration/evals/trigger-prompts.csv",
+      "source_sha256": "1d30776deb5b56989270313c7c195987e897be50cdb2927a06435110b1eae3d7",
+      "active_sha256": "6f38b44a3c945f4e7192acab7e3643909d8545672bc817a4ac75e721844d8b19"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-orchestration/references/delegation.md",
+      "active": "contracts/support-agent-skills/skills/support-orchestration/references/delegation.md",
+      "source_sha256": "e0bb4d7091445ed96b14a0088ff81b8a097965d72b431b170826d0285d3381fc",
+      "active_sha256": "aabd6bf101077ae884a551a99c2c582e50ed5813a06c26d5a6ebcb9dc1919e28"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-orchestration/agents/openai.yaml",
+      "active": "contracts/support-agent-skills/skills/support-orchestration/agents/openai.yaml",
+      "source_sha256": "af221ac54ec748f302e0882e287081982318db52838f55a7c93a256af8488b20",
+      "active_sha256": "af221ac54ec748f302e0882e287081982318db52838f55a7c93a256af8488b20"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-verification/evals/evals.json",
+      "active": "contracts/support-agent-skills/skills/support-verification/evals/evals.json",
+      "source_sha256": "6c6eafc6093adc5ec3aa56f245e090b79cbe0bf8cf95a63d6179815f872f457d",
+      "active_sha256": "6c6eafc6093adc5ec3aa56f245e090b79cbe0bf8cf95a63d6179815f872f457d"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-verification/evals/trigger-prompts.csv",
+      "active": "contracts/support-agent-skills/skills/support-verification/evals/trigger-prompts.csv",
+      "source_sha256": "1492407ee4c73cdd29f5bc9c9844a3e2b87166f250e2e25e0a92fc71f8199597",
+      "active_sha256": "4560e2bb36d67c6169cfc5e7eb4479dcd8bbe8d27b3801b37c471368b86d4c7e"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-verification/agents/openai.yaml",
+      "active": "contracts/support-agent-skills/skills/support-verification/agents/openai.yaml",
+      "source_sha256": "31723bd25a3ff40ba4cec0c8d2c3d21f50713c27682cba5358986cfaa0ba804a",
+      "active_sha256": "31723bd25a3ff40ba4cec0c8d2c3d21f50713c27682cba5358986cfaa0ba804a"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-diagnosis/evals/evals.json",
+      "active": "contracts/support-agent-skills/skills/support-diagnosis/evals/evals.json",
+      "source_sha256": "f5cc0d8f08b9e260f407eff799af93f10825e291594aa839f9bd15d3b67d9fc8",
+      "active_sha256": "f5cc0d8f08b9e260f407eff799af93f10825e291594aa839f9bd15d3b67d9fc8"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-diagnosis/evals/trigger-prompts.csv",
+      "active": "contracts/support-agent-skills/skills/support-diagnosis/evals/trigger-prompts.csv",
+      "source_sha256": "27080fc3965c5338df8ec0b06e19d9cea01c5506e2e5c4429dd4abfedc48d096",
+      "active_sha256": "1e74983ccc80d9ad5ba9f46f98819153f840cc4fd0eaac04bd7df9813b6424ef"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-diagnosis/references/kubernetes.md",
+      "active": "contracts/support-agent-skills/skills/support-diagnosis/references/kubernetes.md",
+      "source_sha256": "da53213f85712cf158c391f6fc5d2218563e8ca7931b3cd660201754fdcb1fcb",
+      "active_sha256": "43116b19087d1a1c065bd7340c3b8fbba7171030c7d30372f63f616064c567ad"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-diagnosis/references/workload.md",
+      "active": "contracts/support-agent-skills/skills/support-diagnosis/references/workload.md",
+      "source_sha256": "938410df5a347f2e3a50c7e958684b1b144912b0c7f11e20b8b362b3efe07770",
+      "active_sha256": "03c41857db870106ce120627d1a2ef853cbe9236e49ddb843fd593ff0254a664"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-diagnosis/agents/openai.yaml",
+      "active": "contracts/support-agent-skills/skills/support-diagnosis/agents/openai.yaml",
+      "source_sha256": "8f55a0c2e411e978a836347313a81b56d9a414452df466651ba9f73cc4b687d2",
+      "active_sha256": "8f55a0c2e411e978a836347313a81b56d9a414452df466651ba9f73cc4b687d2"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-general-troubleshooting/evals/evals.json",
+      "active": "contracts/support-agent-skills/skills/support-general-troubleshooting/evals/evals.json",
+      "source_sha256": "f96e0b416da6913e01dc8e228a2c431cd94b6e6dfa7a46f02427e6aaf39d27dd",
+      "active_sha256": "f96e0b416da6913e01dc8e228a2c431cd94b6e6dfa7a46f02427e6aaf39d27dd"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-general-troubleshooting/evals/trigger-prompts.csv",
+      "active": "contracts/support-agent-skills/skills/support-general-troubleshooting/evals/trigger-prompts.csv",
+      "source_sha256": "a65e83f4964a87a7a402e4a41ba2c67c8802a9c9020cee3f009175f43ab781cc",
+      "active_sha256": "b174567039c2731413531896565d8b701ad47ec62fa328d354e4ff5247adc18f"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-general-troubleshooting/references/general.md",
+      "active": "contracts/support-agent-skills/skills/support-general-troubleshooting/references/general.md",
+      "source_sha256": "64252065b31a91feb903eca68d84bd75503162bd72e1f3a0aa31d8f099b6c168",
+      "active_sha256": "8169c288b01a0f452c7179c73fcebfe393588940373393a84b9b18b70a08f31b"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-general-troubleshooting/agents/openai.yaml",
+      "active": "contracts/support-agent-skills/skills/support-general-troubleshooting/agents/openai.yaml",
+      "source_sha256": "2f780b0bdcfa28081720f546387528bc5cfca470b27e76e88c4b1c44e8c7cd52",
+      "active_sha256": "2f780b0bdcfa28081720f546387528bc5cfca470b27e76e88c4b1c44e8c7cd52"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-knowledge-research/evals/evals.json",
+      "active": "contracts/support-agent-skills/skills/support-knowledge-research/evals/evals.json",
+      "source_sha256": "36a85a51d81ca1d2245ffd01030c351c71b521042951b481abad40ec55cd3d57",
+      "active_sha256": "36a85a51d81ca1d2245ffd01030c351c71b521042951b481abad40ec55cd3d57"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-knowledge-research/evals/trigger-prompts.csv",
+      "active": "contracts/support-agent-skills/skills/support-knowledge-research/evals/trigger-prompts.csv",
+      "source_sha256": "56b199210b964a8c85a640e386c101fd8151fd7e7ff41988b54dce172a238236",
+      "active_sha256": "4788b239cb67f9ce8fbc3d38b9c09984ccd116cb7c0b03454a15c39c6f49c30d"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-knowledge-research/references/public-web.md",
+      "active": "contracts/support-agent-skills/skills/support-knowledge-research/references/public-web.md",
+      "source_sha256": "836df0d014b81a07ff21ef61e2519cfa8a34a448135d65d4f04498dfcabbc0b1",
+      "active_sha256": "c8dbb1c2c8259fad070f49bd1eb95248a92c5fc93978abcbd0777acbe8980e5d"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-knowledge-research/agents/openai.yaml",
+      "active": "contracts/support-agent-skills/skills/support-knowledge-research/agents/openai.yaml",
+      "source_sha256": "52f8e30d1598fd0bddf4b0f146f604a334b74c967002211ddeba15c9f64373c5",
+      "active_sha256": "52f8e30d1598fd0bddf4b0f146f604a334b74c967002211ddeba15c9f64373c5"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-network-troubleshooting/evals/evals.json",
+      "active": "contracts/support-agent-skills/skills/support-network-troubleshooting/evals/evals.json",
+      "source_sha256": "9ff6c18710ca89a98b2055ae0b554828771090e04879aad7a2a4628f1ecde0ef",
+      "active_sha256": "9ff6c18710ca89a98b2055ae0b554828771090e04879aad7a2a4628f1ecde0ef"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-network-troubleshooting/evals/trigger-prompts.csv",
+      "active": "contracts/support-agent-skills/skills/support-network-troubleshooting/evals/trigger-prompts.csv",
+      "source_sha256": "de3d1a8c57712a16b9a88ceeb60d9417f59bb57435539a5bbf94cf25079443ef",
+      "active_sha256": "24d62cbfc95025b44a3bdba5df637efb7b43a5fcee7b41988277b4ffa8904a51"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-network-troubleshooting/references/network.md",
+      "active": "contracts/support-agent-skills/skills/support-network-troubleshooting/references/network.md",
+      "source_sha256": "adbd6af2854afc262849cf28119a2e2fd640c7940ce06c4c1479a9a4d90ba679",
+      "active_sha256": "322f1fb85c734d6cd65ca7d6e14a1200bb102fe1d81265bd33a60e098cfee5a0"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-network-troubleshooting/agents/openai.yaml",
+      "active": "contracts/support-agent-skills/skills/support-network-troubleshooting/agents/openai.yaml",
+      "source_sha256": "07f39d3e51937347fa18c2f7939487ed7ea6189bceb3c8a24d4a84d6610d0db4",
+      "active_sha256": "07f39d3e51937347fa18c2f7939487ed7ea6189bceb3c8a24d4a84d6610d0db4"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-context-management/agents/openai.yaml",
+      "active": "contracts/support-agent-skills/skills/support-context-management/agents/openai.yaml",
+      "source_sha256": "2b8a78fd4e3d7bdc6e7d917a8b1e17f0dfb6d3b7d7ffcab87d9f60bd0494e56e",
+      "active_sha256": "2b8a78fd4e3d7bdc6e7d917a8b1e17f0dfb6d3b7d7ffcab87d9f60bd0494e56e"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-code-review/evals/evals.json",
+      "active": "contracts/support-agent-skills/skills/support-code-review/evals/evals.json",
+      "source_sha256": "82a135f5eee96fae45534d58b6e14c8b190716c7eb536d4a5c7f43d20148356b",
+      "active_sha256": "82a135f5eee96fae45534d58b6e14c8b190716c7eb536d4a5c7f43d20148356b"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-code-review/evals/trigger-prompts.csv",
+      "active": "contracts/support-agent-skills/skills/support-code-review/evals/trigger-prompts.csv",
+      "source_sha256": "e0b4eb56883427355efa833a8bd4298f461a26459b1ff3e6f93dd12580227ccc",
+      "active_sha256": "22a46a77a7c1c8c57d72d95260fa852ede5be912f8389f14f0600b77de6d52b8"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-code-review/agents/openai.yaml",
+      "active": "contracts/support-agent-skills/skills/support-code-review/agents/openai.yaml",
+      "source_sha256": "3369004889540b091a0830602b44a1a4d925a88c3c3e9819ea8d1d8e8fae05ef",
+      "active_sha256": "3369004889540b091a0830602b44a1a4d925a88c3c3e9819ea8d1d8e8fae05ef"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-evidence-query/evals/evals.json",
+      "active": "contracts/support-agent-skills/skills/support-evidence-query/evals/evals.json",
+      "source_sha256": "5a8eeea9a1dc3aba0f97b2272f0f9ab0c24be84d8408feace3a1894d3b887c55",
+      "active_sha256": "5a8eeea9a1dc3aba0f97b2272f0f9ab0c24be84d8408feace3a1894d3b887c55"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-evidence-query/evals/trigger-prompts.csv",
+      "active": "contracts/support-agent-skills/skills/support-evidence-query/evals/trigger-prompts.csv",
+      "source_sha256": "f36be8020145153eada91483abce8b14bbc8b4254fb0b28cc13e2188af613472",
+      "active_sha256": "5544318be5356d947244078f3f497f8cc7bee4292f28a983e937a611d5f6b536"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-evidence-query/agents/openai.yaml",
+      "active": "contracts/support-agent-skills/skills/support-evidence-query/agents/openai.yaml",
+      "source_sha256": "8d7141d397926cfa4f84f8347404a425dfed0f73fa03bf4aa7f8d9b318700f3f",
+      "active_sha256": "8d7141d397926cfa4f84f8347404a425dfed0f73fa03bf4aa7f8d9b318700f3f"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-code-fix/evals/evals.json",
+      "active": "contracts/support-agent-skills/skills/support-code-fix/evals/evals.json",
+      "source_sha256": "7350196beccb63c2dd903a6219ec15b1bab69f87cabc111d1dbe69293bd5ddc4",
+      "active_sha256": "7350196beccb63c2dd903a6219ec15b1bab69f87cabc111d1dbe69293bd5ddc4"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-code-fix/evals/trigger-prompts.csv",
+      "active": "contracts/support-agent-skills/skills/support-code-fix/evals/trigger-prompts.csv",
+      "source_sha256": "ffbb498e969318e90476e422e5924f70c6356e264084b105a17adbe39568ae4b",
+      "active_sha256": "b2dbb45f109c3285cd0d48f521d6e253c0d3a680c955b40fb26a6c997583c673"
+    },
+    {
+      "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/support-agent-skills/skills/support-code-fix/agents/openai.yaml",
+      "active": "contracts/support-agent-skills/skills/support-code-fix/agents/openai.yaml",
+      "source_sha256": "ce34283e17c5585791a9b662aa30a16e9875f21c2db6b79dda39e89a5b1d2d72",
+      "active_sha256": "ce34283e17c5585791a9b662aa30a16e9875f21c2db6b79dda39e89a5b1d2d72"
+    }
+  ],
+  "alignment_additions": [
+    {
+      "active": "contracts/fixtures/alignment.json",
+      "origin": "Derived regression examples for ALIGN-01 through ALIGN-07; no runtime evidence.",
+      "active_sha256": "3c194d8f4f5a90b978b99012dedb1bd4aba2311f64cf23c701190127e0fa15ea"
+    },
+    {
+      "active": "contracts/fixtures/design-alignment.json",
+      "origin": "Whole-package alignment schema regressions and unexecuted semantic plans; no runtime evidence.",
+      "active_sha256": "52b44cc830210ce5b4bf6761d0acec516a7c6f92e6818af72b569d0d889dacc8"
+    },
+    {
+      "active": "contracts/behavior/contract-consistency.md",
+      "origin": "Active design-closure addition; implementation contract or static regression evidence, not runtime proof.",
+      "active_sha256": "5440bc64091e46f6a97a36333329ba628c981fb81835a526e215c8b0423c7c6a"
+    },
+    {
+      "active": "contracts/behavior/model-and-evaluation-profiles.md",
+      "origin": "Active design-closure addition; implementation contract or static regression evidence, not runtime proof.",
+      "active_sha256": "87a68f74c37d5e916ed987f163f901571dd700c42aca4cb3e44710903b1aaa07"
+    },
+    {
+      "active": "contracts/behavior/portable-execution-profiles.md",
+      "origin": "Active design-closure addition; implementation contract or static regression evidence, not runtime proof.",
+      "active_sha256": "f2e62292619045b39b372cad66c9d8d8c78247dd1f5b684a3b9dbf1268678136"
+    },
+    {
+      "active": "contracts/behavior/provider-neutral-platform.md",
+      "origin": "Active design-closure addition; implementation contract or static regression evidence, not runtime proof.",
+      "active_sha256": "9f92fb2806b4088faea72ae2939d43f4c8c2087360297854b8a92f36140f3f27"
+    },
+    {
+      "active": "contracts/behavior/smtp-email.md",
+      "origin": "Active design-closure addition; implementation contract or static regression evidence, not runtime proof.",
+      "active_sha256": "6af892c8a01858cae29e1697a3a695575aa7820c23951874a797542cbfb39834"
+    },
+    {
+      "active": "contracts/behavior/workspace-lifecycle-and-schedules.md",
+      "origin": "Active design-closure addition; implementation contract or static regression evidence, not runtime proof.",
+      "active_sha256": "17efdf69a050c54a3d20f855d1e36100dc97080a6bc06580f0a57a69c86641ac"
+    },
+    {
+      "active": "contracts/fixtures/design-closure.json",
+      "origin": "Active design-closure addition; implementation contract or static regression evidence, not runtime proof.",
+      "active_sha256": "1656851f420d2a5afc25e039ddfce0541c3fbeb180f287d298312b93df969650"
+    },
+    {
+      "active": "contracts/research/design-closure-2026-11-25.md",
+      "origin": "Active design-closure addition; implementation contract or static regression evidence, not runtime proof.",
+      "active_sha256": "808d92ed3f5b4e15b235cf9235e55fb944fb4aa46d6cd28c47fcdde1bbdcef42"
+    }
+  ],
+  "tooling": {
+    "origin": "Project-owned ports of the reviewed historical design predicates, updated for current contracts; no external runtime imports.",
+    "files": [
+      {
+        "project_relative": "tools/design-validation/Makefile",
+        "sha256": "55f7cb6e37c7003eadb0c1def5530b809bcffbd1eaac432ebd9220fb06d79a5e"
+      },
+      {
+        "project_relative": "tools/design-validation/README.md",
+        "sha256": "3a8daaf03643c9ac736d096193cd7c05f3da58e47bdfa01ebab1978af45d5741"
+      },
+      {
+        "project_relative": "tools/design-validation/pyproject.toml",
+        "sha256": "57cd9df0f1190483ff2341a3a80fac280889381038e09864170515cbfde31ceb"
+      },
+      {
+        "project_relative": "tools/design-validation/scripts/smoke-wheel.py",
+        "sha256": "61668459cc57cba993c28476665fcd4ededffc86ecda4145a72c9a43a1e49936"
+      },
+      {
+        "project_relative": "tools/design-validation/src/aep_design_validation/__init__.py",
+        "sha256": "57b973c34bdda37b90c14c017005389deb354936154897f88fa8c19b099cae0e"
+      },
+      {
+        "project_relative": "tools/design-validation/src/aep_design_validation/cli.py",
+        "sha256": "1cf89e8a7c8bb5de0c72892c9e6a21e79b0d9f123ea056a8f4860a3fdaf240a4"
+      },
+      {
+        "project_relative": "tools/design-validation/src/aep_design_validation/current.py",
+        "sha256": "9632a7302ec90e0e9ac04d9958e675fbaa144c2c3833beb056d7931cb394f3bb"
+      },
+      {
+        "project_relative": "tools/design-validation/src/aep_design_validation/extras.py",
+        "sha256": "bcc25eb2bdf2350c796c55fb0c0c58fd8bb2e1ebcb33a8992fc4debd5fa103c7"
+      },
+      {
+        "project_relative": "tools/design-validation/src/aep_design_validation/family_runners.py",
+        "sha256": "a6031410cf78540d05382f70eb69bf9e0c22ee1ae30f46fbb00663b666f3b009"
+      },
+      {
+        "project_relative": "tools/design-validation/src/aep_design_validation/fixture-registry.json",
+        "sha256": "d8bc2c31ef9edd2437c66778e500eaa046a0ddc9cbf4ee86a156a6f5f5cf64ce"
+      },
+      {
+        "project_relative": "tools/design-validation/src/aep_design_validation/predicates/__init__.py",
+        "sha256": "ec29e91c3d1beba90ed1bca7f0b6d71903b09da4e9cd9b2c052affca499d4714"
+      },
+      {
+        "project_relative": "tools/design-validation/src/aep_design_validation/predicates/administration_validation.py",
+        "sha256": "e2bfcec3051201844fe7fbb85b15ad01de5139a9de88c54fb63032ada2086d43"
+      },
+      {
+        "project_relative": "tools/design-validation/src/aep_design_validation/predicates/authoring_validation.py",
+        "sha256": "2adeeaa09c7f4f312e8a90269dfcb48f8b627cfaa4d313d88ad9ad597b2921c3"
+      },
+      {
+        "project_relative": "tools/design-validation/src/aep_design_validation/predicates/capability_validation.py",
+        "sha256": "2669f98b5a52f9bfa7a84c95a5f599312707d7c1eee2447d9ea7712593c2707c"
+      },
+      {
+        "project_relative": "tools/design-validation/src/aep_design_validation/predicates/context_validation.py",
+        "sha256": "e59c107ac350fd4f72b6ce2dfd1d2aa3296637dace94039d373dd7a214c00785"
+      },
+      {
+        "project_relative": "tools/design-validation/src/aep_design_validation/predicates/delivery_validation.py",
+        "sha256": "58d254cfc9c775b03481791be140a8cc3b5cf11d53ec83f2a6ea18f4b5e786f0"
+      },
+      {
+        "project_relative": "tools/design-validation/src/aep_design_validation/predicates/deployment_fixture_support.py",
+        "sha256": "2f2356cd087debfec235304a1a91f5899960538bb3a5efc8424f9335ecfb8063"
+      },
+      {
+        "project_relative": "tools/design-validation/src/aep_design_validation/predicates/deployment_validation.py",
+        "sha256": "0acfe146107373f8dda1770305cc8eb19122fdb374634575cb22a3cd0c62369e"
+      },
+      {
+        "project_relative": "tools/design-validation/src/aep_design_validation/predicates/distributed_validation.py",
+        "sha256": "9f222c8df438634e31d2c1894c785f6d45018454845e51d9b084ac1218935e54"
+      },
+      {
+        "project_relative": "tools/design-validation/src/aep_design_validation/predicates/human_access_validation.py",
+        "sha256": "8c8502966dbfc04dc5cde605c4f21d4f665e02431f3a563a63d4b302930970e3"
+      },
+      {
+        "project_relative": "tools/design-validation/src/aep_design_validation/predicates/iam_validation.py",
+        "sha256": "202f689c58f334f4263f03c1a9b1940773008aa286be8db5d17425cbd92cab1f"
+      },
+      {
+        "project_relative": "tools/design-validation/src/aep_design_validation/predicates/information_boundaries_validation.py",
+        "sha256": "4c194cb427458e2e52687f76a47897170d5ab975cbd345cd6c10b93367481a93"
+      },
+      {
+        "project_relative": "tools/design-validation/src/aep_design_validation/predicates/memory_validation.py",
+        "sha256": "ec41ede2d9cf816bbfa224b6189146f89a9e9be0694b7f8777916a2f769dd055"
+      },
+      {
+        "project_relative": "tools/design-validation/src/aep_design_validation/predicates/native_delivery_validation.py",
+        "sha256": "fb144bece86352db63467a01e6f6772dfad633ebf9dfefd63f1ceb45e98e9ad2"
+      },
+      {
+        "project_relative": "tools/design-validation/src/aep_design_validation/predicates/observability_validation.py",
+        "sha256": "1a95f8e2dbf7483bad8577d41f9d79afd5f91dc71418f6d6c0bd7730cb20316f"
+      },
+      {
+        "project_relative": "tools/design-validation/src/aep_design_validation/predicates/packaging_validation.py",
+        "sha256": "666d6ef22d3283838f11cbb98b7d15447f29557bf33d54fdc4e8f089d0f8411f"
+      },
+      {
+        "project_relative": "tools/design-validation/src/aep_design_validation/predicates/platform_validation.py",
+        "sha256": "bb2968825cf2c3fa0f6062f117b74d44bb39cc4f102728bc6e61814f96e48915"
+      },
+      {
+        "project_relative": "tools/design-validation/src/aep_design_validation/predicates/prompt_cache_validation.py",
+        "sha256": "e9eed163735f48d5c7992a6e78b8edc1ff00cd2a82d04d2d3660a0ebfbef75ac"
+      },
+      {
+        "project_relative": "tools/design-validation/src/aep_design_validation/predicates/public_web_validation.py",
+        "sha256": "d11877f6ad70cacf456edce4f33d1d036bda5f0529acb0d0c07f95b9bf42aa7f"
+      },
+      {
+        "project_relative": "tools/design-validation/src/aep_design_validation/predicates/resource_validation.py",
+        "sha256": "a3eeaec651a6326546808257ac6edd9af020af6f521368e18455e2a2e2937416"
+      },
+      {
+        "project_relative": "tools/design-validation/src/aep_design_validation/predicates/runtime_validation.py",
+        "sha256": "962272e629bf5a9ca05aa1a5026e95af794f069710a9697d44af9d88e18e4442"
+      },
+      {
+        "project_relative": "tools/design-validation/src/aep_design_validation/predicates/sdk_runtime_validation.py",
+        "sha256": "a68b4e0758babeab19178ceb9811a28c730f2b34f72c4edb502d42f1467cc91f"
+      },
+      {
+        "project_relative": "tools/design-validation/src/aep_design_validation/predicates/task_permissions_validation.py",
+        "sha256": "573e6118e77abf3be63f64c5491f7bcfdd692ddffb1f6677ef4f8a48d03f34f3"
+      },
+      {
+        "project_relative": "tools/design-validation/src/aep_design_validation/predicates/tenancy_validation.py",
+        "sha256": "77188762b0ef20b8c5de0d7c42f0d1494856d243392bf0772fa09a28801fb0a4"
+      },
+      {
+        "project_relative": "tools/design-validation/src/aep_design_validation/predicates/web_ui_validation.py",
+        "sha256": "983a81838082ba890eff40daebef02e9540544bfed6fe5d48445a8fe900dbb62"
+      },
+      {
+        "project_relative": "tools/design-validation/src/aep_design_validation/predicates/workload_identity_validation.py",
+        "sha256": "a6232415ab2c0215787c102e417a9cb70bf90dc818ea6a4be09a81c47dce210b"
+      },
+      {
+        "project_relative": "tools/design-validation/src/aep_design_validation/schemas.py",
+        "sha256": "2be00e9ff6f9d90acb31a83327627b9d31ac3b7c4421ebe876bb03980efa204e"
+      },
+      {
+        "project_relative": "tools/design-validation/src/aep_design_validation/snapshot.py",
+        "sha256": "cfea856e5b6b3610ac6f18191af70ee5db879b3969707fbde7c88805a4e650d2"
+      },
+      {
+        "project_relative": "tools/design-validation/src/aep_design_validation/validation.py",
+        "sha256": "314442ae88f8abe6e2c76c4f25aaf92747217fc9fd8afb9ed12b2549a3957c2b"
+      },
+      {
+        "project_relative": "tools/design-validation/tests/conftest.py",
+        "sha256": "e1168f14749a90edb7eea365cd43bf69a9c03e3a6da83ab868ccb510aa940c42"
+      },
+      {
+        "project_relative": "tools/design-validation/tests/unit/test_package.py",
+        "sha256": "98bf8fdaf2f532c835413e8bb695ca9659eb33070001d7e1db4897d747162d6b"
+      },
+      {
+        "project_relative": "tools/design-validation/tests/unit/test_validation.py",
+        "sha256": "1345e86ad00f1cbb62430f8f351be8efeb95eb9076c7319e53c94129d36e8949"
+      },
+      {
+        "project_relative": "tools/design-validation/uv.lock",
+        "sha256": "179527d81feeb1f57d61a7bc36297ea5b437a784e6cd38f52424d30bf44b7163"
+      },
+      {
+        "project_relative": "tools/design-validation/validate.py",
+        "sha256": "2f6189be7660bb60c9b92330c816764958ab8000e23d9375bd7b1062e2cf8bc4"
+      }
+    ]
+  },
+  "canonical_pair": {
+    "docs/requirements.md": "0791414c2fc4ece00d4d0ed29a189a09d75f245c4758acd4337c2f1067d418b5",
+    "docs/design.md": "240f05f5bd48ce8e0be2838b274df7f6e1aed8c4dd3176145588da659e1dd88a"
+  }
+}

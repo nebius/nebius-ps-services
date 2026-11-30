@@ -693,6 +693,13 @@ class EnforcedRoutingConfig(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    enabled: bool = Field(
+        default=True,
+        description=(
+            "False keeps the block in the YAML but retires enforcement on the next "
+            "apply through the same restoration as removing the block"
+        ),
+    )
     source_subnets: list[str] = Field(min_length=1)
     destinations: list[str] = Field(min_length=1)
 
@@ -742,6 +749,9 @@ class ConnectionConfig(BaseModel):
         result = handler(self)
         if self.enforced_routing is None:
             result.pop("enforced_routing", None)
+        elif self.enforced_routing.enabled:
+            # Keep effective-config digests stable for pre-flag configurations.
+            result.get("enforced_routing", {}).pop("enabled", None)
         return t.cast(dict[str, t.Any], result)
 
     # Optional escape hatch for custom metadata
@@ -761,7 +771,9 @@ class ConnectionConfig(BaseModel):
         """Validate BGP config matches routing mode."""
         # In static mode, require remote_prefixes (connection-level or per-tunnel)
         if self.routing_mode == RoutingMode.STATIC:
-            if not self.remote_prefixes and self.enforced_routing is None:
+            if not self.remote_prefixes and (
+                self.enforced_routing is None or not self.enforced_routing.enabled
+            ):
                 # Check if any tunnel has static_routes.remote_prefixes
                 has_tunnel_remote_prefixes = any(
                     t.static_routes and t.static_routes.remote_prefixes for t in self.tunnels
@@ -1385,7 +1397,7 @@ class VPNGatewayConfig(BaseModel):
                 or connection.remote_prefixes
                 or []
             )
-            if connection.enforced_routing is not None:
+            if connection.enforced_routing is not None and connection.enforced_routing.enabled:
                 remote = [*remote, *connection.enforced_routing.destinations]
             if not any(
                 ipaddress.ip_address(probe.target_ip) in ipaddress.ip_network(p, strict=False)

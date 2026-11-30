@@ -104,8 +104,10 @@ Elaborate detailed task graphs only for the next ready slices. Use vertical
 flows through the relevant layers; isolate horizontal foundation work only
 when it is a genuine prerequisite. Keep source dependencies in the task graph,
 not lexical order. Context packs stay per FEAT; execution plans and receipts use
-the selected FEAT or SLICE execution identity. One delivery candidate remains
-active, with bounded parallel tasks and retained worktrees under existing owners.
+the selected FEAT or SLICE execution identity. Each delivery candidate has its
+own integration and bounded task waves. Independent candidates may advance under
+the run-wide capacity and current-writer claim owners; shared publication and
+actual conflicting writers remain serialized.
 
 Before dispatch, review source -> REQ -> FEAT -> phase -> slice -> task -> check
 coverage. Before completion, use current exact-candidate evidence; progress,

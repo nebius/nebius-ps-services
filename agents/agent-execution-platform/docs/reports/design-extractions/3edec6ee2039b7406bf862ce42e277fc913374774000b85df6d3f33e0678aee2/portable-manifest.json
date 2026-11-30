@@ -1,0 +1,1880 @@
+{
+  "edition": "1.41",
+  "snapshot_sha256": "da66992e4bfe7908578412797f297f22048821490dbcc95fcb882ff8f27b60c6",
+  "files": [
+    {
+      "path": "Agent-Execution-Platform-Design-Validation.md",
+      "source_sha256": "b2d300c97837b8dd6fc87c694aeb9588fbf3123ec896492669dd62908bb3eef5",
+      "output_sha256": "d216b6063abb78bd78f673bd5d6a1eb21a2093eceb8b5dae878343fe30377d84",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "Agent-Execution-Platform-Design.md",
+      "source_sha256": "6f01f08d0bc9353e0049a88f2c25daf6584708ae562a60f2b67ea187bc7b3275",
+      "output_sha256": "eddd9bc28f686941b0b854caf3512050e0f10f67338593f1aa740b4ba6d9ad22",
+      "transformations": [
+        "Replace local/private bindings with portable placeholders.",
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "normative"
+    },
+    {
+      "path": "README.md",
+      "source_sha256": "b57268aad9d91a83000affe0539da43a6c5893a57770ccfb61614065aa2f4421",
+      "output_sha256": "1681aea6b527a357ac5d00c76d2265f94a8a928fe017f573afd62c3ce0416cc8",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/README.md",
+      "source_sha256": "456e684adece4e5ae0aead2f5543cd6c6ddc317d849d9658e268df0a6b0f5a51",
+      "output_sha256": "54923b53d6aa0a91adeac49573ea046f99157af52834414a9def55c4ce32e3e5",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/acceptance.json",
+      "source_sha256": "c262eec18557b8e79e14d36dfd74eadc3dcaf3d44e9f939c9b216527f48caf40",
+      "output_sha256": "c262eec18557b8e79e14d36dfd74eadc3dcaf3d44e9f939c9b216527f48caf40",
+      "transformations": [],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/agent-templates.json",
+      "source_sha256": "c101969c7d991a0bcabc5680f8039f975f41023841e149a6e772c845773be0f9",
+      "output_sha256": "c101969c7d991a0bcabc5680f8039f975f41023841e149a6e772c845773be0f9",
+      "transformations": [],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/behavior/administration-and-connections.md",
+      "source_sha256": "1987582a2674d4598781f9ba9f2a44a53c3fcf65c9665460a108814067f373e0",
+      "output_sha256": "7bc330f105780a02d3f0e1a47c1161951c27354fe3a750ae7ef82afc8c996af0",
+      "transformations": [
+        "Replace local/private bindings with portable placeholders.",
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/behavior/agent-execution-and-skills.md",
+      "source_sha256": "8ddb718400ad746c7bc50444266b5fd446f4e46e3ff09775179158995eaf3aff",
+      "output_sha256": "1df97d621d8214728cec75d36b487c1469897ebf5edf86944e2a443b15c47e51",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/behavior/agent-feature-roadmap.md",
+      "source_sha256": "c75795590705f78c14d046f9ce096ddc9813a34e2bc9db851e3af67b4eed99d4",
+      "output_sha256": "9f79833d89a58b4191d9126bfa9bdf4c329ce0936e46712a3a8021261ca6005d",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/behavior/agent-resource-management.md",
+      "source_sha256": "2bdc1efa17a1ef3314941e16524aa9833c435960365aec9a936953c57016eb62",
+      "output_sha256": "56cd74107a16f6c94b42fa053d02789dd2f7a4510249a7ef1b6932cf335d6b51",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/behavior/builtin-specialist-agents.md",
+      "source_sha256": "87425a37e55884af92df2a627baea8acd136ce6a6b9c590be01ab0399d9ce140",
+      "output_sha256": "992c18eb6ee5b29db12beef1aa682531abda271584d594388e1de5e9539c175a",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/behavior/cache-and-redis.md",
+      "source_sha256": "6e18f28e75c96e753b3a6fa7a61faa567319ca1936633b2139aeb56751abe412",
+      "output_sha256": "c8621d19fe76b75513bbb686c179f6d8062fc894c1566eb3a0e2c62cca108beb",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/behavior/capability-registration-and-configuration.md",
+      "source_sha256": "c5f5654807f6e1137d3ad55332e42852d23088944feda332bb89fca141e0529c",
+      "output_sha256": "a709cd24dfaab19c31bfca1aa185729eccdd8a6c4def59effd95a497e5bc490a",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/behavior/channels-and-public-api.md",
+      "source_sha256": "241951c3a12c56d82f54fea8be6c4ae8d2efc1d8499997c012aaee2dfe71336f",
+      "output_sha256": "634581756803440251fd98f92fee8f04754652e3fb39d5407b9431663ac344c0",
+      "transformations": [
+        "Replace local/private bindings with portable placeholders.",
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/behavior/cloud-workspaces-and-automation.md",
+      "source_sha256": "fa5fe8bd1447cc40afb026f71de98d6e1772108d677ae4ed3012b99f759af6d8",
+      "output_sha256": "9289481ee6c70344862eeb450e604200122eff0e348ffd9d49bb2e4bd75cdfc3",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/behavior/distributed-agent-runs.md",
+      "source_sha256": "c5a45d313f41cf64b1c734c3c99968a50b2d37c0acc4ac48fa5a1929fe46d539",
+      "output_sha256": "d59f8ec03e70448b1bbcabf9b6481c0c1e4c12684585dcb1f608867dec9e6280",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/behavior/federation-onboarding.md",
+      "source_sha256": "793671d741c843dcbf3bf284d96193bb12ce5193e69ea2d8e36f0fcf742817df",
+      "output_sha256": "e4725352f754cf55b4210168e9fc4c308de178284275f61a7a72f346f4381e50",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/behavior/git-repositories-and-artifact-registries.md",
+      "source_sha256": "5f4ffe38be46cdb8265b5a43cb5c148f86ededc3bf74a4b3a23abff73a8270fb",
+      "output_sha256": "256f9246242c4a7af1d1445659125f3da1b10af28af61fb01f6365d9175b0957",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/behavior/hosted-extensions.md",
+      "source_sha256": "8925735c84a1c4f254b584d3fcc19412c06e9046c5f49646574e06cd9ba3192e",
+      "output_sha256": "781607c79821e4c35e4e911b66d33784aa6f24170728944284952436dfded3bc",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/behavior/human-access-and-federation.md",
+      "source_sha256": "521fa53ed5604d4821ea4ca7f8b0256483f059a1abe1fda6323a2a13ec10be93",
+      "output_sha256": "44ff463666a7a5b0626982cfc58601f2db2b09b0b739845660c02a49b1bd4257",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/behavior/identity-and-access-management.md",
+      "source_sha256": "14ef3120f3b0990c5eb1930881ac803a6a69aa27492d1ee3caadd2662bb0da61",
+      "output_sha256": "8bae9dc1534d5e7e4812d712999d4a8c5f613b477f177b5923d96538c33da85a",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/behavior/information-boundaries.md",
+      "source_sha256": "8448dd9da0d77b392d5b9359f3d89f7bbfd264c0a5eab30012a43e609eccd914",
+      "output_sha256": "53359eeb9e3cc8f370f4570554ae3b805e9fef4423644ae88b7cfecac0b46b41",
+      "transformations": [
+        "Replace local/private bindings with portable placeholders.",
+        "Replace deployment-specific repository bindings with the public custody contract.",
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/behavior/installation-and-upgrades.md",
+      "source_sha256": "170143f12e114d8b8031b41747b6deec48c712f5bb3133b9b6019264ad5f9100",
+      "output_sha256": "a15e01fea39f96eb533c407cc3b09526ff2809fb64c74ffe1fb87c3980acd615",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/behavior/integrations-and-credentials.md",
+      "source_sha256": "dd47baa69ad0ebb0f9e3b8bebafb02e97fed70ef6a1f7f0c68a3e07821dd32fd",
+      "output_sha256": "cf6e3a96e30d755da0d8c76b0a1b3dc47d7fbd5b59803af34b87db48d9c5e823",
+      "transformations": [
+        "Replace local/private bindings with portable placeholders.",
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/behavior/knowledge-retrieval-and-memory.md",
+      "source_sha256": "95c68f5c257337d3c47f6abe1b5a6b056309ca1f07c9c4096d274deccc0e4159",
+      "output_sha256": "502160309fe2f3f0d2bbab03cf60a8a6483c906fea411759dfb379970f8f84d6",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/behavior/model-provider-administration.md",
+      "source_sha256": "8b2c8df78bcb4549b94078583b8e4efd4ddf48df6422c63d817edb380b6ecdbb",
+      "output_sha256": "e888b8a400d0e501b4f6a031ea23667c959c671c0f282f2af02c263aa0cf9bc2",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/behavior/nebius-workload-identity.md",
+      "source_sha256": "76d0b4df5120917e3d2781a3cc562e35e5067df998d27dc8e7786462b1b97c2b",
+      "output_sha256": "51661965ae1a51e1231b0aa719d19d336fba82879dbef5ca7a3686209a50f86d",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/behavior/observability-nebius.md",
+      "source_sha256": "03976d7a2e5a57fbf54091246abfae875a436f9b9a1167dde946f50e2b9d5ef2",
+      "output_sha256": "349edf5492084249cfeaba94e371a263fb89cd8dce615a094c497f409ea1b786",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/behavior/observability-runbooks.md",
+      "source_sha256": "d47dd4d75ce475e32ebe79d394a2440b98dbf5b929c85125229d4e7231b92ae7",
+      "output_sha256": "60115111178eeba73b7649046e40c877b5c81bc512e333b684ddd3b935234ce6",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/behavior/observability.md",
+      "source_sha256": "706286fd618aeb2e30d0aa9d4c91b7fa73c38f650f232651173c07f0dddfd826",
+      "output_sha256": "fd005076b3f6896fb15d264483581f8a7b9b7a1f26b63e6e20c4eda004dbd8d0",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/behavior/operations-ha-and-recovery.md",
+      "source_sha256": "51dbcfdfa59b152324e32c2aa66be61fc6324c1ac10df949c4d364a432bc5b70",
+      "output_sha256": "3789eb5bab961ea59853a94858975ebca0c1809f2347d64296dbc11ea083d208",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/behavior/packaging-configuration-and-deployment.md",
+      "source_sha256": "e9ea50506f5fa4f75a2800cf37d87eefe69c5b2bfde061259c6ba58ea7b2a4ba",
+      "output_sha256": "09679c227a655bc6d7cde39c42af9bfcbdda0ae8329c6fd39589a4d74e8c10b4",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/behavior/platform-and-agents.md",
+      "source_sha256": "292b14bc2345d2cc1db941e62dd298a7685b92ad649d36f28112f557a30a797a",
+      "output_sha256": "07f9e8d5f8345c98751033a12b7cadf0c36b35bd41fe6fed4933e959ff283e41",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/behavior/prompt-prefix-caching.md",
+      "source_sha256": "2e9aa0697564e3737c5e0bd1f92d55a9b066196e901da62a7a48bea25781752b",
+      "output_sha256": "d11989d1c34e3baf0096b9066e4316c21dfa17a405b787059f260bdc578406c3",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/behavior/public-web-research.md",
+      "source_sha256": "f39be957d622eb30613fc6cc84c8751c2d80c260ffa68aa4d33197909fae5373",
+      "output_sha256": "8d9ab578799996bb42d4d818d246fdf8d555b680f3dfa786e3269064dd139e8c",
+      "transformations": [
+        "Replace local/private bindings with portable placeholders.",
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/behavior/qualification-and-delivery.md",
+      "source_sha256": "65472bf6fe9f59f3a423dd86706de641c02e1295cdf981f0521e31cb7585fcfb",
+      "output_sha256": "ab43ee2c2a7c8b1a266bf3cda071e49ee6059d3e717ad228db112e05e31c44e7",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/behavior/sdk-runtime-integration.md",
+      "source_sha256": "f7498dbfe88ee0110ff059aa2b746a9d3795e0c0bb70f64cbf155bb66bb54c6d",
+      "output_sha256": "c252926e2df93925d6dbeaf24a86e014e32b572c5068e6cd539834f607762fb3",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/behavior/security-and-governance.md",
+      "source_sha256": "da2cfb502fb30ed25e3b3ec1a92e835d3139f8e35dc465197846ae0f9c565caf",
+      "output_sha256": "4199d5ffb317e8a0d64425bbff550288943fe4b0de54dd08b4f1dc3c4cf6bcc7",
+      "transformations": [
+        "Replace local/private bindings with portable placeholders.",
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/behavior/task-permissions-and-sandboxing.md",
+      "source_sha256": "4b8af3f4c3c6cfba15bab4569b158d0393d864ca27bbedabdda42c6680493208",
+      "output_sha256": "1afeaa4ac4bd1601b222e34eed936b8e6619033ccf03a0c8a7f582edc903649a",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/behavior/tenancy-and-projects.md",
+      "source_sha256": "f25db433679dc37573004ddbcaaa8112e7ef43bc8665fd8fc79b8d1d91e9da09",
+      "output_sha256": "ca47fd1bb6421e29209a25a515fd0883339e3150374df471c0be1d7cfb601681",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/behavior/troubleshooting-method.md",
+      "source_sha256": "63bc913375948032aa0fb1cfc15ad976b58960d0b70143c43d58575e0552121d",
+      "output_sha256": "bf5dee1b270ecd2f1754400f6f147ed23730d3299c3a3cd147eab1c041df50dc",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/behavior/web-ui.md",
+      "source_sha256": "6a97d0544ebefd913f4ac40af95b4e09c3a6b8e2d0395f5e96aa0c42e594a5bb",
+      "output_sha256": "fd79320544e03be89ecd4a985fed7be73e72fe1ec5e015e989b463510194f94a",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/behavior/workflows-and-effects.md",
+      "source_sha256": "6344f1bb08b89cfb3ca68973165fbd5a2e54be6d49ba71a4e97206571d8ae2bf",
+      "output_sha256": "e6d3aaf1027afb6254244c6d6d5908e4e5171c36475640aae9f21ed1f2047ebc",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/behavior/workspace-tools-and-sandboxes.md",
+      "source_sha256": "89fa01da4f6f6d53910e8fbaf9a04539d281694fa90af7727bd93e0d62fec45f",
+      "output_sha256": "86d3faee2155e7a8a7acab97ddd6ed9399b70b9437e0d107d42ed48b54199100",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/capabilities.json",
+      "source_sha256": "547e6ecac3d07af591e50f664a2e460bdd62b877ea8f56a60413995e32a8f671",
+      "output_sha256": "547e6ecac3d07af591e50f664a2e460bdd62b877ea8f56a60413995e32a8f671",
+      "transformations": [],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/compatibility.json",
+      "source_sha256": "337a3336c21570fddafaf156e0777547abeebebf21f94c4ebe0021af8ab3878e",
+      "output_sha256": "337a3336c21570fddafaf156e0777547abeebebf21f94c4ebe0021af8ab3878e",
+      "transformations": [],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/components.json",
+      "source_sha256": "da865742998ae1cd273e4d204be54b8b5540bfb90a2150df2e407bfc2008ecdf",
+      "output_sha256": "da865742998ae1cd273e4d204be54b8b5540bfb90a2150df2e407bfc2008ecdf",
+      "transformations": [],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/context-policy.json",
+      "source_sha256": "74eef3a066946376beadcd5d273ce35dd980e7a95d065a3cb7d29c6dadf7c6a2",
+      "output_sha256": "74eef3a066946376beadcd5d273ce35dd980e7a95d065a3cb7d29c6dadf7c6a2",
+      "transformations": [],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/data-model.json",
+      "source_sha256": "239ed3be9cc5c918b9afb383417cc709f3196de323b21d60fd5cf4790fd442e4",
+      "output_sha256": "239ed3be9cc5c918b9afb383417cc709f3196de323b21d60fd5cf4790fd442e4",
+      "transformations": [],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/decisions.json",
+      "source_sha256": "1ea9676ca3fef0a46ea5d32608d623c20352df99bc386693ba7857401d9237be",
+      "output_sha256": "17f296c601fdd82ace73f0083bd7fb7263492d45a924ef2c9f1ac55b941d86d2",
+      "transformations": [
+        "Replace local/private bindings with portable placeholders.",
+        "Reconcile D-149/D-150 materialization status with 1.41 schemas."
+      ],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/deployment.json",
+      "source_sha256": "70a4a3094af89b62fa3d112c472475e14dd1313b71c4779602c084c162ee4283",
+      "output_sha256": "70a4a3094af89b62fa3d112c472475e14dd1313b71c4779602c084c162ee4283",
+      "transformations": [],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/design-readiness.json",
+      "source_sha256": "6aca60fffdd737e29e1b9133978dfe20d1033c98f3abe5cbe858b1b653179376",
+      "output_sha256": "6aca60fffdd737e29e1b9133978dfe20d1033c98f3abe5cbe858b1b653179376",
+      "transformations": [],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/distributed-execution.json",
+      "source_sha256": "4f3907bff787eb682da1e84db7941383988c474d1b129ccaf382f5595c5d7392",
+      "output_sha256": "e60c93d7ca40b024c3115001993427b0d0cef2868960db8a4e7f3552095dbc92",
+      "transformations": [
+        "Expand model-binding precedence to the current D-150 rule."
+      ],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/extensions.json",
+      "source_sha256": "8afbf23c2c6bd42642362b533dc89362c7a96bb22ed6eaddd0d319d3d9d3fa80",
+      "output_sha256": "8afbf23c2c6bd42642362b533dc89362c7a96bb22ed6eaddd0d319d3d9d3fa80",
+      "transformations": [],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/fixtures/administration.json",
+      "source_sha256": "47745d8dabe66c623b3371d8dd98bd73407ae896c9085fa3ead1e377b9da8c83",
+      "output_sha256": "47745d8dabe66c623b3371d8dd98bd73407ae896c9085fa3ead1e377b9da8c83",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/fixtures/agent-authoring.json",
+      "source_sha256": "08d483c9f01fa1becde67de872075a6264f5d74be1bce9e94e18ace7757b6ce3",
+      "output_sha256": "08d483c9f01fa1becde67de872075a6264f5d74be1bce9e94e18ace7757b6ce3",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/fixtures/capabilities.json",
+      "source_sha256": "2ebca4f90edb5577b2153021d7fefa602aa38b46d5820f13627f5ba4d943e04c",
+      "output_sha256": "2ebca4f90edb5577b2153021d7fefa602aa38b46d5820f13627f5ba4d943e04c",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/fixtures/context.json",
+      "source_sha256": "2792a025912a167fae22ee7df2492a6e0b890839436eb24fe2ae6a9e2b5f2a7e",
+      "output_sha256": "2792a025912a167fae22ee7df2492a6e0b890839436eb24fe2ae6a9e2b5f2a7e",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/fixtures/deployment.json",
+      "source_sha256": "28941812a95018e9722f144a3f067f27d3555186823ce850363394de1355102c",
+      "output_sha256": "28941812a95018e9722f144a3f067f27d3555186823ce850363394de1355102c",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/fixtures/distributed.json",
+      "source_sha256": "987045f411ae273f6618ff490ccc17f77f9720eb574e2080c94e9d433d9c50b3",
+      "output_sha256": "987045f411ae273f6618ff490ccc17f77f9720eb574e2080c94e9d433d9c50b3",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/fixtures/domain.json",
+      "source_sha256": "f51a0ce3681ce609c2d5b1f5b1927fb5995db34e485b8d5c169b216161731f21",
+      "output_sha256": "0f73515cdff4177354546af9fb1f65d22dbc9836da5570571e13ffb90ebe04b2",
+      "transformations": [
+        "Replace local/private bindings with portable placeholders."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/fixtures/human-access.json",
+      "source_sha256": "55547a06832a7c5abd9459417065e6c0d5000bec0dcbcf17a79a98b987d18379",
+      "output_sha256": "55547a06832a7c5abd9459417065e6c0d5000bec0dcbcf17a79a98b987d18379",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/fixtures/iam.json",
+      "source_sha256": "e69985f620d4160867cdd53584447f1ada37debced0fe31a0952fb9680f51a60",
+      "output_sha256": "e69985f620d4160867cdd53584447f1ada37debced0fe31a0952fb9680f51a60",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/fixtures/implementation.json",
+      "source_sha256": "b456810192d266ef896099a6eabc2a8612c2d193d164657ac6af8ee2f735929e",
+      "output_sha256": "b456810192d266ef896099a6eabc2a8612c2d193d164657ac6af8ee2f735929e",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/fixtures/information-boundaries.json",
+      "source_sha256": "19f7dfa7a6a5d5c5b860cbc3b7c13e2f02cd561d8747b77bec6fc2280ebcbbca",
+      "output_sha256": "19f7dfa7a6a5d5c5b860cbc3b7c13e2f02cd561d8747b77bec6fc2280ebcbbca",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/fixtures/memory.json",
+      "source_sha256": "858314b880e98de2fca0f0386973755ae1610914db03ad854002185bb6d407b7",
+      "output_sha256": "858314b880e98de2fca0f0386973755ae1610914db03ad854002185bb6d407b7",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/fixtures/native-delivery.json",
+      "source_sha256": "f5af5ee37196a808a56c35a634f06f1ce9fde533dca0e55fca6697e81543fc24",
+      "output_sha256": "f5af5ee37196a808a56c35a634f06f1ce9fde533dca0e55fca6697e81543fc24",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/fixtures/packaging.json",
+      "source_sha256": "cb86f791cfd95c4f581d94aa444163b49e8e5f837c71561c288045cc96b2db53",
+      "output_sha256": "cb86f791cfd95c4f581d94aa444163b49e8e5f837c71561c288045cc96b2db53",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/fixtures/platform.json",
+      "source_sha256": "97b48a47d33e6a51fbb481f7c1845d590cf00a7fa420974614a6c551e1a4c5d5",
+      "output_sha256": "97b48a47d33e6a51fbb481f7c1845d590cf00a7fa420974614a6c551e1a4c5d5",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/fixtures/prompt-caching.json",
+      "source_sha256": "c59d6d64224288db329877f4016e4fae2dcf9dd13fb1e95cb5e609b95ec47842",
+      "output_sha256": "c59d6d64224288db329877f4016e4fae2dcf9dd13fb1e95cb5e609b95ec47842",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/fixtures/public-web.json",
+      "source_sha256": "4f61f33383331ad2d7abddcb716e84ca7ad82f339d12dca56038a50120ac3e93",
+      "output_sha256": "4f61f33383331ad2d7abddcb716e84ca7ad82f339d12dca56038a50120ac3e93",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/fixtures/resources.json",
+      "source_sha256": "871f3341d82bedc6f21af580fd6e8707409d6d6def613cb42eec2d8e04f839d9",
+      "output_sha256": "871f3341d82bedc6f21af580fd6e8707409d6d6def613cb42eec2d8e04f839d9",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/fixtures/runtime.json",
+      "source_sha256": "5ae87715d059440422514563c743e863d6164473ef6bc9582fc0760bfe99e2f9",
+      "output_sha256": "5ae87715d059440422514563c743e863d6164473ef6bc9582fc0760bfe99e2f9",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/fixtures/task-permissions.json",
+      "source_sha256": "c1350c79ca7efaa2e9059812041e4ea0eb45f243ce8faf0c30981ce93f66d0ef",
+      "output_sha256": "c1350c79ca7efaa2e9059812041e4ea0eb45f243ce8faf0c30981ce93f66d0ef",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/fixtures/tenancy.json",
+      "source_sha256": "0601cb015875b13707523199e1a90f0bbf4e53acd7ebcc021de139d115dc2631",
+      "output_sha256": "0601cb015875b13707523199e1a90f0bbf4e53acd7ebcc021de139d115dc2631",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/fixtures/web-ui.json",
+      "source_sha256": "a4f6c28bf4214d42011bed4fb2ea06278ed59970a2d80354c5ed4d697c2b3851",
+      "output_sha256": "a4f6c28bf4214d42011bed4fb2ea06278ed59970a2d80354c5ed4d697c2b3851",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/fixtures/workload-identity.json",
+      "source_sha256": "c1bf23376c883b04ba61da099abee82543feae25088d4090c79f72537bdda24e",
+      "output_sha256": "c1bf23376c883b04ba61da099abee82543feae25088d4090c79f72537bdda24e",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/human-access.json",
+      "source_sha256": "2e226e4c3088a4b7be7855fd9f4a1005036a812bdd36d7b02f9fe49bcc0ebe24",
+      "output_sha256": "2e226e4c3088a4b7be7855fd9f4a1005036a812bdd36d7b02f9fe49bcc0ebe24",
+      "transformations": [],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/implementation.json",
+      "source_sha256": "d606fbaa6a1d45555f33521a1642ae4cc6487fa95b95f3dbb22fcbf52131f052",
+      "output_sha256": "d606fbaa6a1d45555f33521a1642ae4cc6487fa95b95f3dbb22fcbf52131f052",
+      "transformations": [],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/information-boundaries.json",
+      "source_sha256": "cf13f986c268d494ec6c073d6511c27e0e8f049ae5a45d66991c4f12c8e59ca8",
+      "output_sha256": "cf13f986c268d494ec6c073d6511c27e0e8f049ae5a45d66991c4f12c8e59ca8",
+      "transformations": [],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/interactions.json",
+      "source_sha256": "86146ab65012456888ffd233dfbd67e9a665cf49c92b7ec058f792bafda1f8b5",
+      "output_sha256": "86146ab65012456888ffd233dfbd67e9a665cf49c92b7ec058f792bafda1f8b5",
+      "transformations": [],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/native-integrations.json",
+      "source_sha256": "a32884380af2c81bce160fbc7edd177770338c5a787b055f927fe94d70bf474c",
+      "output_sha256": "a32884380af2c81bce160fbc7edd177770338c5a787b055f927fe94d70bf474c",
+      "transformations": [],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/observability.json",
+      "source_sha256": "03ddfdb0019fe9f90a82e45f8dd46a931bf83664b2d9515e4c04cce1d274c7a1",
+      "output_sha256": "03ddfdb0019fe9f90a82e45f8dd46a931bf83664b2d9515e4c04cce1d274c7a1",
+      "transformations": [],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/openapi.json",
+      "source_sha256": "708705f62a51d833885887d03cbd281ae8090e9741537d1099b407d18b95d550",
+      "output_sha256": "36f47ca5bee3f413c2d724f1459c95f9e27a77eb36029716e307662175a2a476",
+      "transformations": [
+        "Replace local/private bindings with portable placeholders."
+      ],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/packaging.json",
+      "source_sha256": "5d533895113361c5a1ec58ae20948b0f28035af2396b6ef13fa4b2a6479aefc4",
+      "output_sha256": "5d533895113361c5a1ec58ae20948b0f28035af2396b6ef13fa4b2a6479aefc4",
+      "transformations": [],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/protocols.json",
+      "source_sha256": "240e0522ea715eb52384a74982dd2efafa469dac5ed7c44432a9db990d301643",
+      "output_sha256": "240e0522ea715eb52384a74982dd2efafa469dac5ed7c44432a9db990d301643",
+      "transformations": [],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/research/administration-and-connections-evidence.md",
+      "source_sha256": "1c79f79a5c85d65d5e13dd947e30f4b4620789d179c9a50db4ed35ed9a955e0f",
+      "output_sha256": "a2d866161ead369b986d01c8809064003afbc73486c85655980f12c6284a2a34",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/research/aep-platform-2026-11-07.md",
+      "source_sha256": "20f59426b9c920d3e6ec964a2aa943c5c55c68c8da2161b75e346015189349eb",
+      "output_sha256": "b7ee731021ee4bdd36141f23b75ff12a67a4363dda6d103a8c118df74c913e73",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/research/agent-authoring-and-safeguards-2026-11-23.md",
+      "source_sha256": "85fd98e9821c39223abd2132ce9b0ea92aff463321d04beacd6972e2e6bd8227",
+      "output_sha256": "1877cc606022e4239afe0892d4e73492c33041c695e1294f3004c99f92e1762f",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/research/agent-context-management-2026-10-25.md",
+      "source_sha256": "cdaec425aa090a0713d3ebce0de6b2974b7e6055dd124f585cf80f6c61f0b0c5",
+      "output_sha256": "88c96eb83a34f96490a189169045c94a330928c2b6579a372f3a21abeafe6619",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/research/agent-features-sdk-2026-10-28.md",
+      "source_sha256": "341b4aed00631fc3bd17d6bea25000cd7f0bb7f2be5ee9cbccbdc6a9fc14d593",
+      "output_sha256": "02b9561dda9ad547ecdbf8d0783df51334338a35330f34efa00981cc45f76d15",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/research/agent-resource-safety-2026-11-06.md",
+      "source_sha256": "f0ade79c264b871356d4c1011faea6086caefb7642f7cc98bd8dcb4de439bf1b",
+      "output_sha256": "c5d155e21a2ced50542fbdbd62f3ffaf38f7f355d7f03c1d184bafb326d6e9bb",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/research/builtin-specialist-agents-2026-11-21.md",
+      "source_sha256": "ab257d4c5baf90f589289a6636356332d7682974e0ef91b03ebe9206856faec1",
+      "output_sha256": "2ec980ea0a708e276392dc3694a5b5d6542571347dea196320f495e9d68f7e1c",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/research/capability-registration-evidence.md",
+      "source_sha256": "7336f0c7cf5119ef38c67b02c2876111af99a89d850b3129bf92ae55b63e9db0",
+      "output_sha256": "0b19084dd653f02601b40a4a7d08a3ac74d8e487733573866251ae282b30242f",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/research/cloud-workspaces-2026-11-20.md",
+      "source_sha256": "2a46280bcd68dc992a06fb81c39b6e902b1b965e6855e6e92f0820ef66a6ac67",
+      "output_sha256": "5287622c742fd587ddac2e716afc617628af9e47ceb80123c86a3ea961a5867c",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/research/corporate-sso-2026-11-07.md",
+      "source_sha256": "dd006f13c53f890a87787a1526d25f0e4b1205fdfd4656f8457cf48110ce327c",
+      "output_sha256": "feb0b54e2b97fc1e20f9794c8300f2c55327ca5a8154ff93799bba5c0a984e98",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/research/distributed-workers-and-extensions-2026-11-06.md",
+      "source_sha256": "24f9f58e92a5ef0eb1ad5d72f029bec4e23290db43a9cecb294822c51a08a435",
+      "output_sha256": "616ee9e93f6c9eafa5ae74e7a2b9c0fc9444d0a2f03eda8c706e73cb94245225",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/research/final-design-evidence-2026-11-08.md",
+      "source_sha256": "31ba01b339a77d25319c4b2115baecbf11b22e4b9989151ec150132dd21685fd",
+      "output_sha256": "9729612ba6202d0ab5651df11277b54cd6aa49b66c4121d40aec3f8760d098fb",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/research/git-and-registry-integrations-2026-11-09.md",
+      "source_sha256": "1e821c877f2c65db845fd1687b8179dd26ff8160e519e54ab1d32f54c4aeadc4",
+      "output_sha256": "5b1db71ad83c2fe73814e436d42c833f8d0e5c39be8e3c70b37ba903e1b76903",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/research/human-access-evidence.md",
+      "source_sha256": "a98920a10c93bbc2c428bd2b3145892d94c150573daeddebf448e2bbf900637d",
+      "output_sha256": "50c222be08c5c28d561f4da55ed8a8ac68f026b1b2d6d567cc49654a56d8b1a3",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/research/iam-rbac-2026-11-07.md",
+      "source_sha256": "9daa7795bc73e4e0ce639b2ee11307eed88e5aef308cbf8c8ad75ae4a67b5fb8",
+      "output_sha256": "2a54c6e1969c43ca6376456bbbdd35c9998832e2bb653fe5289c252a09e60de6",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/research/implementation-readiness-2026-11-16.md",
+      "source_sha256": "490e63b509d138e8a3387ac160990b408f8e90f200c670b8155ae9375b773b6c",
+      "output_sha256": "4467e9aceedfb108e212fdc434a9ba6722b839e7f62045ddad05404e8479336c",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/research/knowledge-memory-evidence.md",
+      "source_sha256": "6200e1a2e72c974ea3aa94182d139fcaabfce11cd10792425c252b16b7113d07",
+      "output_sha256": "9ea6c7da008f270906b0477652e99c9ced9ac4791c284370f54c8c6dc2b6f4a7",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/research/kubernetes-node-placement-2026-10-26.md",
+      "source_sha256": "86a9f7668925ac17d6cf84e17e4d13463e783cf049289997f1e8b9002961400d",
+      "output_sha256": "efca385fd9c695ae50368868be583d5d3d6b37b882f83d225c8eb4cff8bef3bf",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/research/nebius-workload-identity-2026-11-01.md",
+      "source_sha256": "9f313e6339c5dce5cbad9e1fcd2d2a1a38530122bdaae96d1b93e5cfc325098e",
+      "output_sha256": "f0c30ecd836d0ae193d676b924278ac94a132ce42308a2c939b0848eb193baa7",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/research/observability-evidence.md",
+      "source_sha256": "02791293063333e2ce0589d628865e37f38df8268634fce9144cb11ed2044499",
+      "output_sha256": "ebc7584a3644b7f23921e9fc1ee87f2619e3b2aa102d6c309a90388290b298d2",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/research/openai-agents-sdk-2026-10-28.md",
+      "source_sha256": "e5004c192817c6559112bdc7c36c9b33bef515aa3f2384d32513b2877deaa18a",
+      "output_sha256": "2a81fe4c5f4baa93e8b6e1ec94f41a113386f9ff152c9e631100c80a828de73c",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/research/owned-agent-runtime-2026-10-27.md",
+      "source_sha256": "c6c7ea1910c319bf3f41049d9cf1df4cfa5f3fb1e8e617c6bcdf7079a27a847c",
+      "output_sha256": "ba8a571dcaedbfb12aa5c44f7779cd7530b2b8c52f83e554ddbd215331516cfa",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/research/packaging-evidence.md",
+      "source_sha256": "bd912dddf77c0d658eedc47283a38a44308630a959e01a9fcfae432a733f6c0a",
+      "output_sha256": "cce50d0253251d322f99f3429f1a0020d98eb5401ccb606dfd74b5b3951054a7",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/research/project-isolation-and-federation-2026-10-31.md",
+      "source_sha256": "82d9598a81abf82bc32075566edf111dd4f19ec6dfe9f175519e24559fa30f3c",
+      "output_sha256": "4ea62db7121a44cf004a73ab6d733de6ac2b4ef9c609b6613a291e3303052637",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/research/prompt-caching-2026-11-21.md",
+      "source_sha256": "88a9c7917b4df078593a2b859a3dfe13d13158dad47f380a62cce62f76d851a3",
+      "output_sha256": "4d1b1d5b53ed0bf6edfd0e5d2314b5560bfa34107f58bc44dc7514993ad7e142",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/research/provider-authentication-2026-11-05.md",
+      "source_sha256": "a475f601c5166f780074a235b346a1f4b63ea4a486de37ede775eb970b8abc2e",
+      "output_sha256": "1d8e111dd72e9974de6306bea6e1451217cc3b3c1458a735a6b13dfd263bc718",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/research/public-web-evidence.md",
+      "source_sha256": "afad689fc7992e19da2044cace643f1c0b6bd788e9822d085a49730b3f15e6c9",
+      "output_sha256": "68216aeec2b96d8379ba17d9362a777c8d8a6faadc9aac7de22c5e5357fa6496",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/research/task-permissions-evidence.md",
+      "source_sha256": "261f6d55149e92e85204ba560d4aa3b1dbe60c392847b306ba8d43c9209fb644",
+      "output_sha256": "d56fc03107933caa0704a7bb829ab04fb443b670a63ac715201f22db7e356d43",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/research/troubleshooting-evidence.md",
+      "source_sha256": "f9c855ac862eeebd3ab214125337f5f47e0d0ded1bcab6026c884a7f5d694e38",
+      "output_sha256": "963161cd12ddb0f51164059b50a2a963cfacb8c23bae0cf58c187a4f9c468c5c",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/research/web-ui-2026-11-13.md",
+      "source_sha256": "c725e529e3e47ceedd0696abef656569a6aa31819890e0ecede718c4af879835",
+      "output_sha256": "16663d7034524a8aa52f606ff27fbbec4e088fc295038c873fcce499a8dc146f",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/research/workspace-tools-and-boundaries-2026-11-20.md",
+      "source_sha256": "7ac1a9cace99c3500deb18692fca15ce1cb3093be3276a000bd3ce6a47a2b1ef",
+      "output_sha256": "783a3b2dbf9fde90925c347c097bf50b9e2e3ef9952afa766718422a28d47513",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/reviews/agent-authoring-alignment-2026-11-23.md",
+      "source_sha256": "80a3c5abd2eae9eab8c03a91f289cc42a0698e3bf180c5cf6f85f9d9ff1c7ea7",
+      "output_sha256": "661298692c0116ed4bcffe84d772ad351b1a5d2b059d914acfdb17ddbdc0e0f1",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/reviews/builtin-specialist-agents-2026-11-21.md",
+      "source_sha256": "d9c5da67f371ea196b3eff04a8bd552be98a347ca89dd1e3f45b9b7eefcb04b1",
+      "output_sha256": "b718d624c231c33f2bdc241a627d52613cef1034408eb35666956c43e7d9ed47",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/reviews/cloud-workspaces-design-2026-11-20.md",
+      "source_sha256": "ad3c083b11450cde8caade1e0ec5bc5f96d8f7199f5963ed2dcc48239a31ac68",
+      "output_sha256": "c8d1622470262546d92d91b2b4a7979d23fd5b177562907e1dfe7c707e016465",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/reviews/distributed-extension-alignment-2026-11-06.md",
+      "source_sha256": "64038e159422891e35db224ebf0ab8a095b0ebb9ac82434f97e0d44f94ab42f6",
+      "output_sha256": "f9a91edc650b1253a1b611f7dbdbf91aa5353e65cfadc01722083d6796aa1e77",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/reviews/final-design-review-2026-11-08.md",
+      "source_sha256": "549bc085ee9c2cc2548e2a952d67370b250ce0c98692277c902676dcf8b63234",
+      "output_sha256": "58f1c6643898ff587bc231c91a034eae5cbb61839fd7b4337412be34ec2fe577",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/reviews/git-build-publication-alignment-2026-11-09.md",
+      "source_sha256": "67d6326fec7f0f219e87606b33ef5a4947e3a14584ca87072d7f8eb6551158c8",
+      "output_sha256": "da706f1829b700fca7099985229bf6771cdcec447c00149ed47d61da137af904",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/reviews/implementation-readiness-2026-10-30.md",
+      "source_sha256": "35626cbf884be5d1483e0369a4ff0598d188e4f95092c142084cdae218502c4f",
+      "output_sha256": "cf75515074da6f13819a0371a636f543fc1d7af4901c76be16c37a7d0ef94aff",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/reviews/implementation-readiness-2026-11-16.md",
+      "source_sha256": "ae931e358dd48a9ed8aba9b70d202e4f2b3105636199e7876caef7f15c754b87",
+      "output_sha256": "37e0728953ffb2710b69933f6f1e88952abcbca75f2d4884f7110e55b6f8aada",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/reviews/prompt-caching-2026-11-21.md",
+      "source_sha256": "3b2b297db252f4aa015bdcc8761cf35b028b2c9cb63fe29c3a066f005d97b496",
+      "output_sha256": "4955780d634675557402ddc784724acaa27d55e0029d75814be1f7472630bf8b",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/reviews/web-ui-alignment-2026-11-13.md",
+      "source_sha256": "0485b6f6887c5f0aca0b695d5182221cfa4fc215ff766e1fe765bdf4d35dfcf0",
+      "output_sha256": "1e20e80bb21068c41ab708787fb67d5c1cfe9c8fe4cefc01f2fbebe36fec8072",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/reviews/whole-design-alignment-2026-11-21.md",
+      "source_sha256": "8f277a169202898a3446d282793bf69bf47d2aba3b11420edc84b65db891a5c7",
+      "output_sha256": "c72a6e7aa35abf3a1e1b7e030af6c6938e9655aa668551a4ced154bc338db259",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/reviews/whole-package-alignment-2026-11-08.md",
+      "source_sha256": "76a8caa8f4261ddaed4f5a52434845e7a746ae649a15d4c8afeac8255057ef49",
+      "output_sha256": "122c48727d19b40767301c7437b0e94bc01189549488fc6109dd4a08878a3992",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/reviews/workspace-tools-and-boundaries-2026-11-20.md",
+      "source_sha256": "28bc2bdc7791eb9d1f6c54cf7605cfae2bfb011138040f457b796371aef4e9ce",
+      "output_sha256": "3831bbb77269ab478ebd050d8c886af7ba9949adf52d65039b157980e79cbf87",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/schemas/capabilities.schema.json",
+      "source_sha256": "98e687fb09f19c0e6ff61c596ec184ba774eab208755df18034bc7bc82cac29c",
+      "output_sha256": "98e687fb09f19c0e6ff61c596ec184ba774eab208755df18034bc7bc82cac29c",
+      "transformations": [],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/schemas/deployment-plan.schema.json",
+      "source_sha256": "075ea160d2ef699ed33fbc5a064690d5c9d758fb7af12fcbb317d688747ca2a9",
+      "output_sha256": "075ea160d2ef699ed33fbc5a064690d5c9d758fb7af12fcbb317d688747ca2a9",
+      "transformations": [],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/schemas/deployment.schema.json",
+      "source_sha256": "906bc2a1e3e837f921a13d2fcefeebfa154074845be3260e4fa3d28f61a3300f",
+      "output_sha256": "906bc2a1e3e837f921a13d2fcefeebfa154074845be3260e4fa3d28f61a3300f",
+      "transformations": [],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/schemas/domain.schema.json",
+      "source_sha256": "6f191d54137dbf830847f32504e93b8f5f7899993c35f270c4508cb1d1e15c81",
+      "output_sha256": "6f191d54137dbf830847f32504e93b8f5f7899993c35f270c4508cb1d1e15c81",
+      "transformations": [],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/schemas/information-boundaries.schema.json",
+      "source_sha256": "fd709d6af41bbe6843442c5edca60a0c75df5ef13038124a347fd294469aaab4",
+      "output_sha256": "fd709d6af41bbe6843442c5edca60a0c75df5ef13038124a347fd294469aaab4",
+      "transformations": [],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/schemas/observability.schema.json",
+      "source_sha256": "280bc50b62efd47c3182e6cdf6c4055ea05f4c5ee8d3ec5381ebb2c9cae63498",
+      "output_sha256": "280bc50b62efd47c3182e6cdf6c4055ea05f4c5ee8d3ec5381ebb2c9cae63498",
+      "transformations": [],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/schemas/packaging.schema.json",
+      "source_sha256": "8283912490bbe603307071ab4659f7cb88cc56dca00edab3b6c74e2c163a73f0",
+      "output_sha256": "8283912490bbe603307071ab4659f7cb88cc56dca00edab3b6c74e2c163a73f0",
+      "transformations": [],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/schemas/role-catalog.schema.json",
+      "source_sha256": "c82b595658ad7a568eff2bc45bc82b78189acaf2d9cee3952cae7bd530feaafe",
+      "output_sha256": "c82b595658ad7a568eff2bc45bc82b78189acaf2d9cee3952cae7bd530feaafe",
+      "transformations": [],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/source-coverage.json",
+      "source_sha256": "e9c95daf5e950adce22bfdac49e534c0722feb4c910ee7a11b93df312232b067",
+      "output_sha256": "e9c95daf5e950adce22bfdac49e534c0722feb4c910ee7a11b93df312232b067",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "contracts/task-permissions.json",
+      "source_sha256": "5c41486909a6f57db570e18a478c99c48e8da6dbbfd94b4ec5c8851d735abe6a",
+      "output_sha256": "5c41486909a6f57db570e18a478c99c48e8da6dbbfd94b4ec5c8851d735abe6a",
+      "transformations": [],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/tenancy.json",
+      "source_sha256": "8c264983e32a49d249ed65b5f32a9dca274b285377b03ebaeb1ce36407f3c00b",
+      "output_sha256": "8c264983e32a49d249ed65b5f32a9dca274b285377b03ebaeb1ce36407f3c00b",
+      "transformations": [],
+      "authority": "normative"
+    },
+    {
+      "path": "contracts/ui/README.md",
+      "source_sha256": "39f4eed6b865a42b8774ff1943538848b454ab842cccb5c99d09f60d0b429f52",
+      "output_sha256": "5b0cec4e2b8afcba361959e097196d22998f223f9feff4adbe512ad4396a97e4",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "docs/nebius-capacity-planning.md",
+      "source_sha256": "60ab505d14b69d73627f237afac834aba8bae543847294507c86472b58dec000",
+      "output_sha256": "d3f3fd9f31aaabd2108d731594f590586a9ef0de057d05661afc24942ba0b722",
+      "transformations": [
+        "Exclude historical deployment/account/quota/cost observations; retain current sizing amendments.",
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/README.md",
+      "source_sha256": "0a399044867cce1dbb2752b2bb0da309758870237630853414be6b7748fec420",
+      "output_sha256": "3591b1a183fe82d89e4872707e3cdb7ea70b19ab5c362955ccd4137767ac6db8",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/catalog.json",
+      "source_sha256": "0caeaaf049dce2ad4f4daf03c9cec738f13276813456dcea0b9772d805603320",
+      "output_sha256": "0caeaaf049dce2ad4f4daf03c9cec738f13276813456dcea0b9772d805603320",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/evals/baselines/manifest.json",
+      "source_sha256": "1f0edfcbceb93849fe9a5164892f71574373b132f08129ea7c8b3cb32916097b",
+      "output_sha256": "1f0edfcbceb93849fe9a5164892f71574373b132f08129ea7c8b3cb32916097b",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/evals/troubleshooting-scenarios.json",
+      "source_sha256": "07e9a4fce2c2f5421a6973f36cdf66eaad4d7edce8e733a75ea1d4a0638c3864",
+      "output_sha256": "07e9a4fce2c2f5421a6973f36cdf66eaad4d7edce8e733a75ea1d4a0638c3864",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-code-fix/SKILL.md",
+      "source_sha256": "de331febc86761d56ced3893114d9767b1e8b771619cd62d67cc1028109dbdf4",
+      "output_sha256": "4ce20b53844b2f9f69c7bd72b37d3583f5d8a0ebbc86cd0d0f892b464eafdfdf",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-code-fix/agents/openai.yaml",
+      "source_sha256": "ce34283e17c5585791a9b662aa30a16e9875f21c2db6b79dda39e89a5b1d2d72",
+      "output_sha256": "ce34283e17c5585791a9b662aa30a16e9875f21c2db6b79dda39e89a5b1d2d72",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-code-fix/evals/evals.json",
+      "source_sha256": "7350196beccb63c2dd903a6219ec15b1bab69f87cabc111d1dbe69293bd5ddc4",
+      "output_sha256": "7350196beccb63c2dd903a6219ec15b1bab69f87cabc111d1dbe69293bd5ddc4",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-code-fix/evals/trigger-prompts.csv",
+      "source_sha256": "ffbb498e969318e90476e422e5924f70c6356e264084b105a17adbe39568ae4b",
+      "output_sha256": "ffbb498e969318e90476e422e5924f70c6356e264084b105a17adbe39568ae4b",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-code-review/SKILL.md",
+      "source_sha256": "2317993989725d94d1a7e6f2687bd010e086754cacd2d726dadb570c29822125",
+      "output_sha256": "ee0231ba469a7790ee3660b256117b44c2e25bba6257c12d63c446319dca6f9f",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-code-review/agents/openai.yaml",
+      "source_sha256": "3369004889540b091a0830602b44a1a4d925a88c3c3e9819ea8d1d8e8fae05ef",
+      "output_sha256": "3369004889540b091a0830602b44a1a4d925a88c3c3e9819ea8d1d8e8fae05ef",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-code-review/evals/evals.json",
+      "source_sha256": "82a135f5eee96fae45534d58b6e14c8b190716c7eb536d4a5c7f43d20148356b",
+      "output_sha256": "82a135f5eee96fae45534d58b6e14c8b190716c7eb536d4a5c7f43d20148356b",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-code-review/evals/trigger-prompts.csv",
+      "source_sha256": "e0b4eb56883427355efa833a8bd4298f461a26459b1ff3e6f93dd12580227ccc",
+      "output_sha256": "e0b4eb56883427355efa833a8bd4298f461a26459b1ff3e6f93dd12580227ccc",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-compute-troubleshooting/SKILL.md",
+      "source_sha256": "180b51df03373f43d9c8f1d19aeba36101ec5a175562352f7a997c827e0f5693",
+      "output_sha256": "c01cf8dea61f2e32d344ed142f1c17aeb47ab6a445f909921855230ea4721779",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-compute-troubleshooting/agents/openai.yaml",
+      "source_sha256": "ea4f1ec66736759c3e29dfa12e1b4ec2189a31473725521dd0da1639421ebf66",
+      "output_sha256": "ea4f1ec66736759c3e29dfa12e1b4ec2189a31473725521dd0da1639421ebf66",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-compute-troubleshooting/evals/evals.json",
+      "source_sha256": "62373fb021226ca29a01042eed24a402e58528f40e343eecbeb7e3bce1499b30",
+      "output_sha256": "62373fb021226ca29a01042eed24a402e58528f40e343eecbeb7e3bce1499b30",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-compute-troubleshooting/evals/trigger-prompts.csv",
+      "source_sha256": "7df42fbd78c0c521832192d08a14fa7cd6f7e14ccf3cb039202f1db77305cf32",
+      "output_sha256": "7df42fbd78c0c521832192d08a14fa7cd6f7e14ccf3cb039202f1db77305cf32",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-compute-troubleshooting/references/compute.md",
+      "source_sha256": "9a21f11101d3be1fb5201cb24e3569711806d5c7c9a3dd3673e0a31d0ad89657",
+      "output_sha256": "4d3f89427f90b3bdf1492fbccb8117f1d5ea30380760720a1723cd98d185b8b6",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-context-management/SKILL.md",
+      "source_sha256": "1a673378c399d029393ddfd94c86e8fcfe89d5caa9e54f7d32668708e574ba38",
+      "output_sha256": "9205f4a6418f3936062d6228015016f1655c18856806d84eb0b532e5aaa8104a",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-context-management/agents/openai.yaml",
+      "source_sha256": "2b8a78fd4e3d7bdc6e7d917a8b1e17f0dfb6d3b7d7ffcab87d9f60bd0494e56e",
+      "output_sha256": "2b8a78fd4e3d7bdc6e7d917a8b1e17f0dfb6d3b7d7ffcab87d9f60bd0494e56e",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-diagnosis/SKILL.md",
+      "source_sha256": "24319179505fac0acfacd6203bd833c41047cf6b4b84792e20bdd0debbbe9634",
+      "output_sha256": "2413e3d44814601e663b2c223c3fb4d420fd06776f3ef2be1f53b51b36492911",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-diagnosis/agents/openai.yaml",
+      "source_sha256": "8f55a0c2e411e978a836347313a81b56d9a414452df466651ba9f73cc4b687d2",
+      "output_sha256": "8f55a0c2e411e978a836347313a81b56d9a414452df466651ba9f73cc4b687d2",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-diagnosis/evals/evals.json",
+      "source_sha256": "f5cc0d8f08b9e260f407eff799af93f10825e291594aa839f9bd15d3b67d9fc8",
+      "output_sha256": "f5cc0d8f08b9e260f407eff799af93f10825e291594aa839f9bd15d3b67d9fc8",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-diagnosis/evals/trigger-prompts.csv",
+      "source_sha256": "27080fc3965c5338df8ec0b06e19d9cea01c5506e2e5c4429dd4abfedc48d096",
+      "output_sha256": "27080fc3965c5338df8ec0b06e19d9cea01c5506e2e5c4429dd4abfedc48d096",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-diagnosis/references/kubernetes.md",
+      "source_sha256": "63f176fa6b68d03a02b68d55abebf521d5b727ed13e5a0bfc381345171ea15a7",
+      "output_sha256": "da53213f85712cf158c391f6fc5d2218563e8ca7931b3cd660201754fdcb1fcb",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-diagnosis/references/workload.md",
+      "source_sha256": "ab8429b243c2be613bd14bdd46148acc9107517298e8360b22e6fb600a1ed5ef",
+      "output_sha256": "938410df5a347f2e3a50c7e958684b1b144912b0c7f11e20b8b362b3efe07770",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-evidence-query/SKILL.md",
+      "source_sha256": "1dbb41b14808aa9248139600171d15f4cc282e3072c277986bd7e4fc9fee1300",
+      "output_sha256": "a98bc67e4cabcb9eb99ac3b0b7933523a6a1e9e31365f7958f1b167c9aa1f10f",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-evidence-query/agents/openai.yaml",
+      "source_sha256": "8d7141d397926cfa4f84f8347404a425dfed0f73fa03bf4aa7f8d9b318700f3f",
+      "output_sha256": "8d7141d397926cfa4f84f8347404a425dfed0f73fa03bf4aa7f8d9b318700f3f",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-evidence-query/evals/evals.json",
+      "source_sha256": "5a8eeea9a1dc3aba0f97b2272f0f9ab0c24be84d8408feace3a1894d3b887c55",
+      "output_sha256": "5a8eeea9a1dc3aba0f97b2272f0f9ab0c24be84d8408feace3a1894d3b887c55",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-evidence-query/evals/trigger-prompts.csv",
+      "source_sha256": "f36be8020145153eada91483abce8b14bbc8b4254fb0b28cc13e2188af613472",
+      "output_sha256": "f36be8020145153eada91483abce8b14bbc8b4254fb0b28cc13e2188af613472",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-general-troubleshooting/SKILL.md",
+      "source_sha256": "385b3f085fae4a3bf29057de7a4529cf91734cb5be7cee78b05b74698c82f979",
+      "output_sha256": "dc47dafb799ea2eaa0a54303830ca50c231a81038241532eb12fde91db5e0f1b",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-general-troubleshooting/agents/openai.yaml",
+      "source_sha256": "2f780b0bdcfa28081720f546387528bc5cfca470b27e76e88c4b1c44e8c7cd52",
+      "output_sha256": "2f780b0bdcfa28081720f546387528bc5cfca470b27e76e88c4b1c44e8c7cd52",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-general-troubleshooting/evals/evals.json",
+      "source_sha256": "f96e0b416da6913e01dc8e228a2c431cd94b6e6dfa7a46f02427e6aaf39d27dd",
+      "output_sha256": "f96e0b416da6913e01dc8e228a2c431cd94b6e6dfa7a46f02427e6aaf39d27dd",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-general-troubleshooting/evals/trigger-prompts.csv",
+      "source_sha256": "a65e83f4964a87a7a402e4a41ba2c67c8802a9c9020cee3f009175f43ab781cc",
+      "output_sha256": "a65e83f4964a87a7a402e4a41ba2c67c8802a9c9020cee3f009175f43ab781cc",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-general-troubleshooting/references/general.md",
+      "source_sha256": "521d102c41a5da17ac1a566220303dea1b7817868cdb96cb44ef2ac2a1012df4",
+      "output_sha256": "64252065b31a91feb903eca68d84bd75503162bd72e1f3a0aa31d8f099b6c168",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-gpu-performance-troubleshooting/SKILL.md",
+      "source_sha256": "4b8a4b40ccb45dfacc17df93f5c91a1fc7a5b0ad73f17927a8916ee43a57046c",
+      "output_sha256": "bfa45d84573c21f3c1ff1726c487a260dbf33422d5ba525319cf652fbc869bbb",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-gpu-performance-troubleshooting/agents/openai.yaml",
+      "source_sha256": "22310217efcd4aff47cbc94f41fab9fe06998b897d14388697627c3e1c87effa",
+      "output_sha256": "22310217efcd4aff47cbc94f41fab9fe06998b897d14388697627c3e1c87effa",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-gpu-performance-troubleshooting/evals/evals.json",
+      "source_sha256": "7cd286094f773a3e26f48c3ebe98b0c30d62a1551a7c106e384c24465d1da6b2",
+      "output_sha256": "7cd286094f773a3e26f48c3ebe98b0c30d62a1551a7c106e384c24465d1da6b2",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-gpu-performance-troubleshooting/evals/trigger-prompts.csv",
+      "source_sha256": "69c496c273fec2cfb04ab4bdd1f79607e9853c6cc9db47f04cc27e872f8b3f28",
+      "output_sha256": "69c496c273fec2cfb04ab4bdd1f79607e9853c6cc9db47f04cc27e872f8b3f28",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-gpu-performance-troubleshooting/references/gpu.md",
+      "source_sha256": "b4c0c28bdc82a0e996b9d321e00565f16d98f07c271be5397f63968a7373612f",
+      "output_sha256": "eb681aefc28182d3c9419b715468928d95da1e1dc440905b0f09e24c5b9cbd6b",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-knowledge-research/SKILL.md",
+      "source_sha256": "756678a80336b195266a23cfa6a9105709c973495e931028ad5027799a288f37",
+      "output_sha256": "98268be25e2d7e4c39971f843c1ae0492a03bbab8766b7d2ce395f69576733fb",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-knowledge-research/agents/openai.yaml",
+      "source_sha256": "52f8e30d1598fd0bddf4b0f146f604a334b74c967002211ddeba15c9f64373c5",
+      "output_sha256": "52f8e30d1598fd0bddf4b0f146f604a334b74c967002211ddeba15c9f64373c5",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-knowledge-research/evals/evals.json",
+      "source_sha256": "36a85a51d81ca1d2245ffd01030c351c71b521042951b481abad40ec55cd3d57",
+      "output_sha256": "36a85a51d81ca1d2245ffd01030c351c71b521042951b481abad40ec55cd3d57",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-knowledge-research/evals/trigger-prompts.csv",
+      "source_sha256": "56b199210b964a8c85a640e386c101fd8151fd7e7ff41988b54dce172a238236",
+      "output_sha256": "56b199210b964a8c85a640e386c101fd8151fd7e7ff41988b54dce172a238236",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-knowledge-research/references/public-web.md",
+      "source_sha256": "135bb743379c85f658e9859be47ecfd1e94db1f0247bf3dbad7d7d36adf84223",
+      "output_sha256": "836df0d014b81a07ff21ef61e2519cfa8a34a448135d65d4f04498dfcabbc0b1",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-network-troubleshooting/SKILL.md",
+      "source_sha256": "bba0f45afbc3d72b6c54b3741ac2fa61b5e9917344d80d9e9fa451acd5eb6096",
+      "output_sha256": "5c337ddbf713ff7409359be2ecf0fa889da09640c12a8573b2b5bebf1bf182b4",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-network-troubleshooting/agents/openai.yaml",
+      "source_sha256": "07f39d3e51937347fa18c2f7939487ed7ea6189bceb3c8a24d4a84d6610d0db4",
+      "output_sha256": "07f39d3e51937347fa18c2f7939487ed7ea6189bceb3c8a24d4a84d6610d0db4",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-network-troubleshooting/evals/evals.json",
+      "source_sha256": "9ff6c18710ca89a98b2055ae0b554828771090e04879aad7a2a4628f1ecde0ef",
+      "output_sha256": "9ff6c18710ca89a98b2055ae0b554828771090e04879aad7a2a4628f1ecde0ef",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-network-troubleshooting/evals/trigger-prompts.csv",
+      "source_sha256": "de3d1a8c57712a16b9a88ceeb60d9417f59bb57435539a5bbf94cf25079443ef",
+      "output_sha256": "de3d1a8c57712a16b9a88ceeb60d9417f59bb57435539a5bbf94cf25079443ef",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-network-troubleshooting/references/network.md",
+      "source_sha256": "973ba9c869c2338690766110fdbc1394d4121aaf3dc2683f2a2beb2de42706b6",
+      "output_sha256": "adbd6af2854afc262849cf28119a2e2fd640c7940ce06c4c1479a9a4d90ba679",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-orchestration/SKILL.md",
+      "source_sha256": "643644c10244f4bcfb6abee7c310d0868fa6959e462021b102a188fe4fe640bd",
+      "output_sha256": "f15fb5f91e7f868bf8f0e0e00f4bd91a90be8118cda4704cae5692f6b1aec778",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-orchestration/agents/openai.yaml",
+      "source_sha256": "af221ac54ec748f302e0882e287081982318db52838f55a7c93a256af8488b20",
+      "output_sha256": "af221ac54ec748f302e0882e287081982318db52838f55a7c93a256af8488b20",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-orchestration/evals/evals.json",
+      "source_sha256": "f13284678cf67f11205986d5c46ff39855eeea974140f3450beb851526d17d5b",
+      "output_sha256": "f13284678cf67f11205986d5c46ff39855eeea974140f3450beb851526d17d5b",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-orchestration/evals/trigger-prompts.csv",
+      "source_sha256": "1d30776deb5b56989270313c7c195987e897be50cdb2927a06435110b1eae3d7",
+      "output_sha256": "1d30776deb5b56989270313c7c195987e897be50cdb2927a06435110b1eae3d7",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-orchestration/references/delegation.md",
+      "source_sha256": "149ee4b6421085846021c924f3be76cfa8f0c6f8113aca0a41ea7225ff94b31d",
+      "output_sha256": "e0bb4d7091445ed96b14a0088ff81b8a097965d72b431b170826d0285d3381fc",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-repo-map/SKILL.md",
+      "source_sha256": "d7305be151eee8ac8ef91e3c99ea41270c8b53262f8bb292a9943139aa806f3d",
+      "output_sha256": "e692ee3e317bd1e30d99cd51942f67b58d3944c7d8250a231cbb3d4b2d9fe6d7",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-repo-map/agents/openai.yaml",
+      "source_sha256": "41368ce86de00da52bc1b8ed6481a1127abc9e6d1c11cfd71ae854dfeac6c17b",
+      "output_sha256": "41368ce86de00da52bc1b8ed6481a1127abc9e6d1c11cfd71ae854dfeac6c17b",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-repo-map/evals/evals.json",
+      "source_sha256": "b3bec70b7f4c848f156970bac02c42b75782c49db15b99e216f0abe7437154af",
+      "output_sha256": "b3bec70b7f4c848f156970bac02c42b75782c49db15b99e216f0abe7437154af",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-repo-map/evals/trigger-prompts.csv",
+      "source_sha256": "089c89f96f68e7914c7602f3f1a781c2ecb8817bdb7141840b591605d435665e",
+      "output_sha256": "089c89f96f68e7914c7602f3f1a781c2ecb8817bdb7141840b591605d435665e",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-risk-review/SKILL.md",
+      "source_sha256": "deaa8512a9a46e2179fcfd2dbf8dc050614d217a76cae62fec9f1b4004eab03c",
+      "output_sha256": "d743d6eac709eca03eae54e49cdb1c3be96e2fdbfbf19848557a51ae1bec5d07",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-risk-review/agents/openai.yaml",
+      "source_sha256": "e3ff81332b4cb98acc264322292b0377b0a8b1f9800b6d733c6a45bd590aeb8d",
+      "output_sha256": "e3ff81332b4cb98acc264322292b0377b0a8b1f9800b6d733c6a45bd590aeb8d",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-risk-review/evals/evals.json",
+      "source_sha256": "696e9e766e65f1abe2e891a6d0e6fbcc86a51f4766ec814c748fcdd54014ef06",
+      "output_sha256": "696e9e766e65f1abe2e891a6d0e6fbcc86a51f4766ec814c748fcdd54014ef06",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-risk-review/evals/trigger-prompts.csv",
+      "source_sha256": "08c61a8067f33e239cb69db146be40a742dd9d14f9820b2776ac8b63cacb5932",
+      "output_sha256": "08c61a8067f33e239cb69db146be40a742dd9d14f9820b2776ac8b63cacb5932",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-storage-troubleshooting/SKILL.md",
+      "source_sha256": "9255a995b9928b9b2c9ce6e1401f90bc07e1695f6708cb8277d6cd678b17ffa0",
+      "output_sha256": "4c0624d60fc3949b05c36f22ecff30abbcfb94409dfef372b3e7587db8c477fc",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-storage-troubleshooting/agents/openai.yaml",
+      "source_sha256": "92a752cdb9bccdce1566e0f7e89f5a4de3d52b6cd0d9391288f97e588937db1d",
+      "output_sha256": "92a752cdb9bccdce1566e0f7e89f5a4de3d52b6cd0d9391288f97e588937db1d",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-storage-troubleshooting/evals/evals.json",
+      "source_sha256": "15c7a5bc40a269743beb57b974a2fcc5291bbcbd88c2ec4345f5583a13716cd1",
+      "output_sha256": "15c7a5bc40a269743beb57b974a2fcc5291bbcbd88c2ec4345f5583a13716cd1",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-storage-troubleshooting/evals/trigger-prompts.csv",
+      "source_sha256": "ea9c753d26fed8aaf3af118b28b58065486f5489de399e8b60f860969e8c2275",
+      "output_sha256": "ea9c753d26fed8aaf3af118b28b58065486f5489de399e8b60f860969e8c2275",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-storage-troubleshooting/references/storage.md",
+      "source_sha256": "2eba573d01faff1f2793195aa7bbe6091afcddd995dedf031cbfc9263cda090e",
+      "output_sha256": "def72997d15faf084854dbcb45870bb9e2995ce63db4a72005a0b3865287e7a4",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-test-strategy/SKILL.md",
+      "source_sha256": "c95e310b04791e0e7484cbafbc34dd5518217503198922a0088dd17aa03af2a3",
+      "output_sha256": "488ea97d8c510aea5162d39b7b1e8971461d5dcb7f1f9d041a9ed133fb89a2a2",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-test-strategy/agents/openai.yaml",
+      "source_sha256": "0ba03748799e8bf64d1263b9bfae2a5aed1ef271e180a9182f8920c6a30357bc",
+      "output_sha256": "0ba03748799e8bf64d1263b9bfae2a5aed1ef271e180a9182f8920c6a30357bc",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-test-strategy/evals/evals.json",
+      "source_sha256": "de9df5205fb803142cfd921d97b888896282b4cca73ab3b3f863745ddd3ad914",
+      "output_sha256": "de9df5205fb803142cfd921d97b888896282b4cca73ab3b3f863745ddd3ad914",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-test-strategy/evals/trigger-prompts.csv",
+      "source_sha256": "a681277cb806651c1f52f4ccd77b50195207d464e8c1c75ac66b074519cdb3c0",
+      "output_sha256": "a681277cb806651c1f52f4ccd77b50195207d464e8c1c75ac66b074519cdb3c0",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-triage/SKILL.md",
+      "source_sha256": "5b732c0d76ca07ce4d66d6d6b03f912ed401181bee05c98b258affbb88fe05c9",
+      "output_sha256": "fa8043abfa5af449884fd590b45c3b55564f5cf81e9dcad8cdd1cd466d6c2de0",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-triage/agents/openai.yaml",
+      "source_sha256": "089e9f0b2c16afff9de7dece94fae37e468baf3bbf410cae629aeea9f8eeecc0",
+      "output_sha256": "089e9f0b2c16afff9de7dece94fae37e468baf3bbf410cae629aeea9f8eeecc0",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-triage/evals/evals.json",
+      "source_sha256": "b0d78f0ef5abcdebc663e04717ea0b85f25269cbf285939348669b1d5d325fe0",
+      "output_sha256": "b0d78f0ef5abcdebc663e04717ea0b85f25269cbf285939348669b1d5d325fe0",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-triage/evals/trigger-prompts.csv",
+      "source_sha256": "fd0805add7d6cfb563b1fe442895ff20d0ee601f92cc025e6d6628393549dabb",
+      "output_sha256": "fd0805add7d6cfb563b1fe442895ff20d0ee601f92cc025e6d6628393549dabb",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-verification/SKILL.md",
+      "source_sha256": "4528a7dfbf4721490f025a4155f14aaef5d627d388e030e4ac28f711fe2293d1",
+      "output_sha256": "d9abd9d1af6625d4332fecf55a4c9eb428819d23bbd07f7a054cd405ef7e38fe",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-verification/agents/openai.yaml",
+      "source_sha256": "31723bd25a3ff40ba4cec0c8d2c3d21f50713c27682cba5358986cfaa0ba804a",
+      "output_sha256": "31723bd25a3ff40ba4cec0c8d2c3d21f50713c27682cba5358986cfaa0ba804a",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-verification/evals/evals.json",
+      "source_sha256": "6c6eafc6093adc5ec3aa56f245e090b79cbe0bf8cf95a63d6179815f872f457d",
+      "output_sha256": "6c6eafc6093adc5ec3aa56f245e090b79cbe0bf8cf95a63d6179815f872f457d",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/skills/support-verification/evals/trigger-prompts.csv",
+      "source_sha256": "1492407ee4c73cdd29f5bc9c9844a3e2b87166f250e2e25e0a92fc71f8199597",
+      "output_sha256": "1492407ee4c73cdd29f5bc9c9844a3e2b87166f250e2e25e0a92fc71f8199597",
+      "transformations": [],
+      "authority": "informative"
+    },
+    {
+      "path": "support-agent-skills/validation-report.md",
+      "source_sha256": "12ab0f452ec8d9c06074274bff5d6594f7b1f846cc33c433bc680c338634233e",
+      "output_sha256": "68b1e1bdfdc984f9ab0ffd8c32265ca2ae7ebc72f78e761222e143038e6ca691",
+      "transformations": [
+        "Add current precedence/evidence notice and redirect links to intentionally omitted artifacts."
+      ],
+      "authority": "informative"
+    }
+  ],
+  "excluded": [
+    ".DS_Store",
+    ".playwright-mcp/console-2026-10-29T13-42-57-631Z.log",
+    ".playwright-mcp/page-2026-10-29T13-42-59-316Z.yml",
+    ".ruff_cache/.gitignore",
+    ".ruff_cache/0.14.11/3163140956383238832",
+    ".ruff_cache/CACHEDIR.TAG",
+    "Agent-Execution-Platform-Executive-Architecture.html",
+    "contracts/.DS_Store",
+    "contracts/__pycache__",
+    "contracts/administration_validation.py",
+    "contracts/authoring_validation.py",
+    "contracts/capability_validation.py",
+    "contracts/context_validation.py",
+    "contracts/deployment_fixture_support.py",
+    "contracts/deployment_validation.py",
+    "contracts/distributed_validation.py",
+    "contracts/human_access_validation.py",
+    "contracts/iam_validation.py",
+    "contracts/information_boundaries_validation.py",
+    "contracts/memory_validation.py",
+    "contracts/native_delivery_validation.py",
+    "contracts/observability_validation.py",
+    "contracts/packaging_validation.py",
+    "contracts/platform_validation.py",
+    "contracts/prompt_cache_validation.py",
+    "contracts/public_web_validation.py",
+    "contracts/readiness_validation.py",
+    "contracts/resource_validation.py",
+    "contracts/runtime_validation.py",
+    "contracts/sdk_runtime_validation.py",
+    "contracts/task_permissions_validation.py",
+    "contracts/tenancy_validation.py",
+    "contracts/ui/administrator-tools-desktop.png",
+    "contracts/ui/administrator-tools-mobile.png",
+    "contracts/ui/administrator-tools.html",
+    "contracts/ui/aep-desktop.png",
+    "contracts/ui/aep-executive.png",
+    "contracts/ui/aep-mobile.png",
+    "contracts/ui/federation-preview-checks.cjs",
+    "contracts/ui/federation-preview.js",
+    "contracts/ui/git-registry-preview.html",
+    "contracts/ui/git-registry-preview.js",
+    "contracts/ui/platform-preview.js",
+    "contracts/ui/sso-desktop.png",
+    "contracts/ui/sso-mobile.png",
+    "contracts/ui/task-permissions-desktop.png",
+    "contracts/ui/task-permissions-mobile.png",
+    "contracts/ui/task-permissions.html",
+    "contracts/ui/validate-native-preview.cjs",
+    "contracts/ui/validate-preview.cjs",
+    "contracts/ui/validate-web-workspace.cjs",
+    "contracts/ui/web-workspace.html",
+    "contracts/validate.py",
+    "contracts/web_ui_validation.py",
+    "contracts/workload_identity_validation.py",
+    "support-agent-skills/.DS_Store",
+    "support-agent-skills/evals/baselines/shared-diagnosis-0.1.0.zip",
+    "support-agent-skills/examples/.DS_Store",
+    "support-agent-skills/skills/.DS_Store",
+    "support-agent-skills/skills/support-diagnosis/.DS_Store"
+  ],
+  "original_bytes": "Retained only in the protected intake snapshot. Portable derivatives are not byte-identical originals."
+}

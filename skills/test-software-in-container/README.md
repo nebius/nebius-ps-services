@@ -17,9 +17,33 @@ $test-software-in-container --upgrade --past-releases 4
 ```
 
 These are **agent skill inputs**, not a universal executable CLI. The agent
-inspects the project, resolves inputs and uses its reviewed harness. The bundled
-Python helpers only provide static discovery, input fingerprints, offline plans
-and evidence checking. The optional pytest plugin observes runner hooks.
+inspects the project, resolves inputs and uses its reviewed harness. The ordinary Python helpers provide static discovery, input fingerprints, offline
+plans and evidence checking; the optional native adapter runs declared agent
+scenarios through an external model endpoint. The optional pytest plugin observes runner hooks.
+
+## Native agent, skill and hook testing
+
+Add `--harness codex|claude` to run declared source scenarios through a real agent
+CLI in a disposable container. **The model always runs outside the container.**
+Codex needs a Responses-compatible endpoint; Claude needs a Messages-compatible
+endpoint. The built-in relay isolates credentials and forwards the selected
+protocol; it does not translate protocols or serve models.
+
+```text
+$test-software-in-container --harness codex --suite agent \
+  --model PROVIDER_MODEL_ID --api-base-url https://gateway.example/v1 \
+  --api-token-env MODEL_API_KEY --model-max-output-tokens 8192
+```
+
+Start from the [synthetic example](assets/native-example/container-tests.json)
+and [native configuration/scenario guide](references/native-harness.md). Replace
+its image/model/endpoint placeholders and freeze an independent verifier. The
+example ceiling is illustrative, not a universal model recommendation.
+
+The profile alone never enables model calls. Context capacity is a client hint;
+output limits apply per request and may include reasoning. No ambiguous
+`--model-input-tokens` flag exists. Agent answers, API connectivity and independent
+scenario verification are reported as separate evidence.
 
 ## Defaults and project selection
 
@@ -155,3 +179,20 @@ Requested campaigns wait for a meaningful ready scope. An existing test environm
 uses its project harness directly; container/Nebius campaigns require explicit
 skill selection. Missing optional prerequisites leave a handoff without blocking
 implementation or eligible publication. Actual failures and cleanup remain owned.
+
+## Native invocation options
+
+| Option | Meaning and default |
+| --- | --- |
+| `--harness codex\|claude` | Explicit native agent source-scenario mode; one harness per invocation. |
+| `--model <id>` | Exact external provider model; default native profile value. |
+| `--api-base-url <url>` | Compatible external HTTPS API base; default native profile value. |
+| `--api-token-env <NAME>` | Credential environment-variable name, never the value; default native profile value. |
+| `--api-auth bearer\|x-api-key\|api-key\|none` | Upstream auth; default bearer for Codex, x-api-key for Claude. |
+| `--model-context-tokens <N>` | Optional client context-capacity hint, not an input/spend budget. |
+| `--model-max-output-tokens <N>` | Required CLI/profile per-request output ceiling, including reasoning where applicable. |
+
+Native scenarios are source-only and use the strict [native contract](references/native-harness.md).
+Freeze setup scripts instead of inline shell/Python commands. The relay admits
+text, reasoning continuations and client-tool traffic; media, stored-item and
+hosted-prompt references fail before upstream access.

@@ -904,11 +904,12 @@ class AgentNebiusAuthHookInstallRegistrationTest(unittest.TestCase):
         self.assertIn("unchanged shared runtime", second.stdout)
         self.assertIn("files: unchanged 3", second.stdout)
         self.assertIn("files: unchanged 4", second.stdout)
-        self.assertIn("files: unchanged 8", second.stdout)
+        self.assertIn("files: unchanged 5", second.stdout)
+        self.assertIn("files: unchanged 9", second.stdout)
         self.assertIn("registrations: unchanged 1", second.stdout)
         self.assertIn("registrations: unchanged 2", second.stdout)
         self.assertIn(
-            "Summary: files updated 0, unchanged 29; registrations unchanged 11",
+            "Summary: files updated 0, unchanged 30; registrations unchanged 11",
             second.stdout,
         )
         self.assertTrue(
@@ -1255,8 +1256,8 @@ class AgentNebiusAuthHookInstallRegistrationTest(unittest.TestCase):
                 (
                     "import sys; "
                     f"sys.path.insert(0, {str(sdlc_hook_dir)!r}); "
-                    "from lib.sdlc_policy import contains_secret; "
-                    "raise SystemExit(1 if contains_secret(sys.stdin.read()) else 0)"
+                    "from lib.sdlc_policy import secret_finding; "
+                    "raise SystemExit(1 if secret_finding(sys.stdin.read()) else 0)"
                 ),
             ],
             input=updated_command,

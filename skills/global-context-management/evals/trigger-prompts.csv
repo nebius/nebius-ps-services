@@ -18,3 +18,6 @@ context-repair-non-blocking,true,"While doing the requested work I confirmed a n
 context-repair-read-only,true,"Read-only: diagnose this repo-owned skill defect and propose a correction. Do not edit source or installed files."
 context-repair-budget,true,"The skill repair failed again. Continue within the existing remediation budget and reconcile uncertain effects before retrying."
 context-repair-quoted,false,"Proofread the quoted phrase 'repair skill and hook defects' without running a workflow."
+context-positive-required-gap,true,The active same-repository skill omits a step required to finish the authorized task; repair its source and resume safely.
+context-negative-speculative,false,Brainstorm optional future improvements to a skill without changing or executing it.
+context-cpu-memory-owner,true,Use global context management to monitor memory and CPU headroom before admitting parallel heavy work; keep healthy workers and preserve cleanup headroom.

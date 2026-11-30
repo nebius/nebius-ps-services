@@ -50,7 +50,14 @@ REPAIR: ContextVar[bool] = ContextVar("ha_package_admitted_repair", default=Fals
 class PackageUnresolved(DiagnosticFailure):
     """A settled guest needs owner diagnosis; transport failures are not retries."""
 
-    def __init__(self, identity: str, predicate: str | None = None):
+    def __init__(
+        self,
+        identity: str,
+        predicate: str | None = None,
+        *,
+        error: str | None = None,
+        detail: str | None = None,
+    ):
         from ..package_worker import FAILURE_CODES
 
         if predicate is not None and predicate not in FAILURE_CODES:
@@ -59,8 +66,22 @@ class PackageUnresolved(DiagnosticFailure):
         if predicate is not None:
             self.first = Failure("prepare-packages", predicate)
             message += ": " + predicate
+        def bounded(value: str | None, limit: int) -> str | None:
+            if not isinstance(value, str) or not value:
+                return None
+            from ..package_worker import sanitize_detail
+
+            # Re-apply the guest sanitizer here; the wire is not trusted to
+            # have run it.
+            return sanitize_detail(value)[:limit] or None
+
+        error, detail = bounded(error, 64), bounded(detail, 240)
+        if error is not None:
+            message += f" ({error}" + (f": {detail}" if detail is not None else "") + ")"
         super().__init__(message)
         self.identity = identity
+        self.guest_error = error
+        self.guest_detail = detail
 
 
 class PackageDetached(KeyboardInterrupt):
@@ -189,7 +210,12 @@ class PackageJob:
                 return result["result"]
             if result["state"] == "READY_TO_CONTINUE":
                 detail = result.get("result") or {}
-                raise PackageUnresolved(str(self.identity), detail.get("failure"))
+                raise PackageUnresolved(
+                    str(self.identity),
+                    detail.get("failure"),
+                    error=detail.get("error"),
+                    detail=detail.get("detail"),
+                )
             if result["state"] == "NOT_SUBMITTED" and admission is not None:
                 try:
                     result = self.control(admission)

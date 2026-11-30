@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from collections.abc import Callable, Sequence
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -145,12 +146,18 @@ def retained_binding(instance: Any) -> dict:
     return result
 
 
-def settle_resource(service: Any, identifier: str) -> tuple[str, ...]:
+def settle_resource(
+    service: Any, identifier: str, progress: Callable[[str], None] | None = None
+) -> tuple[str, ...]:
     """Wait for every listed operation on an exact resource, including failures.
 
-    This is not proof that a lost request never existed. The caller additionally
-    excludes old writers, settles known accepted receipts, and proves both HA
-    members Stopped before permitting ownership reconstruction.
+    A listed operation that already carries terminal ``status`` is settled
+    evidence by the provider contract (status is set only when the operation
+    completed), so only operations without terminal status are read and waited
+    individually. This is not proof that a lost request never existed. The
+    caller additionally excludes old writers, settles known accepted receipts,
+    and proves both HA members Stopped before permitting ownership
+    reconstruction.
     """
     from nebius.api.nebius.common.v1 import GetOperationRequest, ListOperationsRequest
 
@@ -165,10 +172,21 @@ def settle_resource(service: Any, identifier: str) -> tuple[str, ...]:
         item_identity=nebius_resource_id,
     )
     completed = []
+    pending = []
     for item in inventory:
         operation_id = nebius_resource_id(item)
         if not operation_id or str(getattr(item, "resource_id", "")) != identifier:
             raise RuntimeError("Provider operation inventory has ambiguous resource identity")
+        if getattr(item, "status", None) is not None:
+            completed.append(operation_id)
+        else:
+            pending.append(operation_id)
+    for index, operation_id in enumerate(pending):
+        if progress is not None:
+            progress(
+                f"{len(completed) + index} of {len(inventory)} recorded operations settled; "
+                f"waiting on pending operation {index + 1} of {len(pending)}"
+            )
         operation = endpoint.get(
             GetOperationRequest(id=operation_id), **vm_ha_request_kwargs()
         ).wait()
@@ -211,21 +229,45 @@ class RetainedCloud:
     def settle(self) -> dict[str, list[str]]:
         from nebius.api.nebius.compute.v1 import InstanceServiceClient
 
+        from . import repair_progress
+
         self.owner.settle()
         service = InstanceServiceClient(self.sdk)
-        return {
-            name: list(settle_resource(service, self.require(name).metadata.id))
-            for name in sorted(self.bindings)
-        }
+        settled: dict[str, list[str]] = {}
+        for name in sorted(self.bindings):
+            repair_progress.waiting(
+                repair_progress.Wait.SETTLING, detail=f"member {name}: reading recorded operations"
+            )
 
-    def stop_all(self) -> None:
+            def report(message: str, member: str = name) -> None:
+                repair_progress.waiting(
+                    repair_progress.Wait.SETTLING, detail=f"member {member}: {message}"
+                )
+
+            settled[name] = list(
+                settle_resource(service, self.require(name).metadata.id, progress=report)
+            )
+        return settled
+
+    def stop_order(self, order: Sequence[str] | None) -> list[str]:
+        names = list(order) if order is not None else sorted(self.bindings)
+        if sorted(names) != sorted(self.bindings):
+            raise RuntimeError("Repair stop order must cover exactly the retained members")
+        return names
+
+    def stop_all(self, order: Sequence[str] | None = None) -> None:
         from nebius.api.nebius.compute.v1 import InstanceServiceClient, StopInstanceRequest
+
+        from . import repair_progress
 
         service = InstanceServiceClient(self.sdk)
         self.settle()
-        for name in sorted(self.bindings):
+        for name in self.stop_order(order):
             current = self.require(name)
             if instance_cloud_state(current) is not InstanceCloudState.STOPPED:
+                repair_progress.waiting(
+                    repair_progress.Wait.STOPPING, detail=f"member {name}: stopping"
+                )
                 self.owner.mutate(
                     self.transition_label("repair-stop", name),
                     StopInstanceRequest(id=current.metadata.id),

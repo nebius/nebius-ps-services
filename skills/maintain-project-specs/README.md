@@ -83,10 +83,28 @@ controls.
 ## Canonical Documents
 
 Document-driven SDLC uses source-bundle-v2 with a reviewed phase-planning record.
+Digest-bound public reports under `docs/reports/` may be included only as
+identifier-free informative context. This supports derived provenance alongside
+the canonical pair; normative sources remain under `docs/contracts/`, and all
+other path, byte, ownership and coverage checks still apply.
 The source owner validates references and structure; the program owner requires
 exact phase agreement before admission and on revalidation. See
 [phase planning](../worktree/references/phase-planning.md) for supplied versus
 derived milestones, early null planning and semantic review limits.
+
+Catalogs with local IDs declare disjoint JSON Pointer scopes and namespaces in
+`id_field`. Exact recursive extraction still covers every identifier occurrence;
+coverage uses qualified identities while source IDs stay unchanged. Missing,
+overlapping or duplicate definitions fail before admission. See the
+[source inventory contract](../worktree/references/document-delivery.md).
+
+Mixed catalogs can declare disjoint definition collections: object keys for
+named schemas and direct row fields for roles, profiles or evaluation cases.
+Integer case IDs retain their decimal identity under an explicit namespace.
+Each selected collection is complete; semantic definition/reference classification
+remains root-reviewed. Empty collections, omitted members, invalid types,
+duplicate JSON keys and qualified identity collisions fail. No source rewriting
+or informative reclassification is needed.
 
 The skill understands canonical managed regions in:
 

@@ -72,16 +72,33 @@ def reconcile_worker(run_dir: Path, feature: str, wave: str, task: str, evidence
         return receipt
 
 
+def _verified_deferred_executions(run_dir: Path):
+    """Retain historical candidates only after their immutable owner proof passes."""
+    from workflow_continuation import verify_deferred
+    verified = set()
+    for path in sorted((run_dir / "execution").glob("*/coordinator.json")):
+        if read(path).get("status") == "deferred":
+            execution = path.parent.name
+            verify_deferred(run_dir, execution)
+            verified.add(execution)
+    return verified
+
+
 def retire_fenced_waves(run_dir: Path, session: str):
     """Record incomplete waves as historical; delivered commits are never rolled back."""
+    from workflow_author_operations import guard_mutation
+    guard_mutation(run_dir, "admission")
     run, _ = authorize_coordinator(run_dir, session)
     if not run.get("fence"):
         raise WorkflowError("RECONCILIATION_INVALID", "execution is not fenced")
     _writers_quiescent(run_dir)
     from workflow_resources import require_released
     require_released(run_dir)
+    deferred = _verified_deferred_executions(run_dir)
     retained = []
     for path in sorted((run_dir / "execution").glob("*/waves/*.json")):
+        if path.parent.parent.name in deferred:
+            continue  # Deferral already owns exact stopped history and capacity.
         wave = read(path)
         if wave["status"] == "superseded":
             from workflow_capacity import reconcile_retired_wave
@@ -209,17 +226,20 @@ def _release_removed_outer_cancellation(run_dir: Path, row: dict) -> None:
 def resume_replanned(run_dir: Path, session: str):
     from workflow_impact import verify_execution
     with lock(run_dir.parent):
+        from workflow_author_operations import guard_mutation
+        guard_mutation(run_dir, "resume")
         run, _ = authorize_coordinator(run_dir, session)
         if run.get("fence") != "steering":
             raise WorkflowError("RECONCILIATION_INVALID", "no accepted steering is pending")
         _writers_quiescent(run_dir)
         from workflow_resources import require_released
         require_released(run_dir)
+        deferred = _verified_deferred_executions(run_dir)
         coordinators = list((run_dir / "execution").glob("*/coordinator.json"))
         # Verify before lifting the durable fence; failure leaves it intact.
         for path in coordinators:
             coordinator = read(path)
-            if coordinator["status"] == "done":
+            if coordinator["status"] == "done" or path.parent.name in deferred:
                 continue
             verify_execution(run_dir, coordinator["execution_id"], coordinator["plan_digest"],
                              Path(coordinator["selected_project_root"]), allow_fenced=True)
@@ -235,6 +255,82 @@ def resume_replanned(run_dir: Path, session: str):
         return {"status": "REPLANNED", "run_id": run_dir.name}
 
 
+def worker_assignments(run_dir: Path, *, execution_id: str | None = None):
+    """Yield canonical selected assignments after validating their path identity."""
+    from workflow_execution import assignment_path, execution_dir
+    paths = ((run_dir / 'execution').glob('*/assignments/*/*.json')
+             if execution_id is None else execution_dir(run_dir, execution_id).glob('assignments/*/*.json'))
+    for path in sorted(paths):
+        identity = (path.parents[2].name, path.parent.name, path.stem)
+        original = read(path)
+        keys = ('execution_id', 'wave_id', 'task_id')
+        if tuple(original.get(key) for key in keys) != identity:
+            raise WorkflowError('RECONCILIATION_INVALID', 'worker inventory assignment identity differs from its path')
+        assignment = read(assignment_path(run_dir, *identity))
+        if tuple(assignment.get(key) for key in keys) != identity:
+            raise WorkflowError('RECONCILIATION_INVALID', 'worker inventory selected assignment identity changed')
+        yield assignment
+
+
+def worker_inventory(run_dir: Path, *, execution_id: str | None = None):
+    """Fresh worker diagnostics for one execution, or all executions when omitted.
+
+    Selection precedes candidate reads. A scoped result says nothing about other
+    executions and never authorizes admission or resource release.
+    """
+    from workflow_revision_retirement import protected_disposition
+    records = []
+    for assignment in worker_assignments(run_dir, execution_id=execution_id):
+        protected = protected_disposition(run_dir, assignment)
+        if protected is not None:
+            records.append(protected)
+        elif Path(assignment['worktree']).exists():
+            records.append({'kind': 'worker', 'path': assignment['worktree'], 'branch': assignment['branch'],
+                            'execution_id': assignment['execution_id'],
+                            'assignment_digest': assignment['assignment_digest'], 'disposition': 'retained-recovery'})
+    return records
+
+
+class _WorkerInventoryProof:
+    """One execution-excluded read interval; private, single-use and not durable."""
+
+    def __init__(self, run_dir, execution_id):
+        self.run_dir, self.execution_id = run_dir, execution_id
+        self._consumed = False
+        self._binding = self._observe()
+        self.rows = worker_inventory(run_dir, execution_id=execution_id)
+        if self._observe() != self._binding:
+            raise WorkflowError("CONCURRENT_MODIFICATION", "retained inventory changed during its full proof")
+
+    def _observe(self):
+        from workflow_revision_retirement import _inventory_binding, _inventory_record
+        from workflow_execution import assignment_path, execution_dir
+        # Use the selected-assignment owner on every observation. Its helper and
+        # baseline ancestry checks remain canonical, including publication.
+        assignments = list(worker_assignments(self.run_dir, execution_id=self.execution_id))
+        rows = []
+        for assignment in assignments:
+            wave, task = assignment["wave_id"], assignment["task_id"]
+            original = execution_dir(self.run_dir, self.execution_id) / "assignments" / wave / (task + ".json")
+            selected = assignment_path(self.run_dir, self.execution_id, wave, task)
+            pointer = execution_dir(self.run_dir, self.execution_id) / "current-assignments" / wave / (task + ".json")
+            rows.append({"assignment": assignment, "original": _inventory_record(original),
+                         "selected_path": selected, "selected": _inventory_record(selected),
+                         "pointer": _inventory_record(pointer),
+                         "proof": _inventory_binding(self.run_dir, assignment)})
+        # The complete ordered row set binds additions/removals, not just the
+        # records that happened to exist on the first traversal.
+        return rows
+
+    def consume(self):
+        if self._consumed:
+            raise WorkflowError("RECONCILIATION_INVALID", "retained inventory proof was already consumed")
+        self._consumed = True
+        if self._observe() != self._binding:
+            raise WorkflowError("CONCURRENT_MODIFICATION", "retained inventory changed before publication")
+        return self.rows
+
+
 def resource_inventory(run_dir: Path):
     """Account for exact registered recovery resources without deleting user work."""
     from workflow_resources import active_leases
@@ -246,11 +342,7 @@ def resource_inventory(run_dir: Path):
             if target and Path(target).exists():
                 records.append({'kind': kind, 'path': target, 'execution_id': coordinator['execution_id'],
                                 'branch': coordinator.get('integration_branch'), 'disposition': 'retained-recovery'})
-    for path in sorted((run_dir / 'execution').glob('*/assignments/*/*.json')):
-        assignment = read(path)
-        if Path(assignment['worktree']).exists():
-            records.append({'kind': 'worker', 'path': assignment['worktree'], 'branch': assignment['branch'],
-                            'assignment_digest': assignment['assignment_digest'], 'disposition': 'retained-recovery'})
+    records.extend(worker_inventory(run_dir))
     # The outer owner remains authoritative; never delete or appropriate its checkout.
     for path in [run_dir / 'execution/interop.json']:
         if not path.exists():
@@ -264,6 +356,7 @@ def resource_inventory(run_dir: Path):
 
 def validate_retained_wave(run_dir, feature, wave):
     from workflow_execution import assignment_path
+    from workflow_resources import require_released
     value = read(run_dir / 'execution' / feature / 'retentions' / (wave['wave_id'] + '.json'))
     if value.get('schema') != 'workflow/retained-wave-v1' or value.get('wave_id') != wave['wave_id']:
         raise WorkflowError('RECONCILIATION_INVALID', 'superseded wave lacks a resource disposition')
@@ -285,8 +378,9 @@ def validate_retained_wave(run_dir, feature, wave):
         proof = read(run_dir / row['proof_path'])
         if digest(proof) != row.get('proof_sha256') or proof.get('assignment_digest') != assignment['assignment_digest']:
             raise WorkflowError('RECONCILIATION_INVALID', 'retained native reconciliation evidence changed')
-    from workflow_resources import require_released
-    require_released(run_dir)
+        # Historical proof may be read while another wave or slice holds leases.
+        # Only the assignments represented by this retention must be released.
+        require_released(run_dir, assignment)
     return value
 
 
@@ -298,6 +392,8 @@ def recovery_path(run_dir, feature, task, attempt, coordinator_session_hash):
 def recovery_failure_binding(run_dir, feature, coordinator, assignment, state):
     """Bind a blocked attempt to its owning repair; interruption is not a failure."""
     from workflow_worker_results import receipt_path, read_receipt
+    from workflow_support_revision import prior_assignment
+    assignment = prior_assignment(run_dir, assignment, state)
     binding = {'worker_result_receipt_sha256': None, 'repair_authority': None}
     path = receipt_path(assignment, state['attempt'])
     if not path.exists() and not path.is_symlink():
@@ -329,16 +425,39 @@ def authorize_recovery(run_dir, feature, wave, task, evidence, session, next_ses
     from workflow_execution import _load_coordinator, _assert_current_assignment
     import re
     with lock(run_dir.parent):
+        from workflow_author_operations import guard_mutation
+        guard_mutation(run_dir, "admission", (feature, wave, task))
         from workflow_validation import require_quiescent
         require_quiescent(run_dir, feature, wave_id=wave, task_id=task)
-        assignment, state, observation = termination(run_dir, feature, wave, task, evidence, session)
+        from workflow_support_revision import PENDING, _selected_revision, stopped_revision_context
+        from workflow_execution import assignment_path, task_path
+        assignment = read(assignment_path(run_dir, feature, wave, task))
+        state = read(task_path(run_dir, feature, wave, task))
+        selected = _selected_revision(run_dir, assignment)
+        stopped_revision = (state.get('status') in {PENDING, 'baseline_revision_pending'}
+                            and selected is not None
+                            and selected[0].get('kind') in {'stopped-cohort', 'stopped-baseline'})
+        if stopped_revision:
+            authorize_coordinator(run_dir, session, owner='agentic-sdlc')
+            context = stopped_revision_context(run_dir, assignment, state)
+            observation = context['termination']
+            if evidence != Path(context['blocked']['termination_path']) or read(evidence) != observation:
+                raise WorkflowError('OWNERSHIP_INVALID', 'stopped revision recovery termination changed')
+        else:
+            assignment, state, observation = termination(run_dir, feature, wave, task, evidence, session)
         coordinator = _load_coordinator(run_dir, feature)
         _assert_current_assignment(run_dir, feature, coordinator, assignment)
-        if state['status'] != 'running':
+        if state['status'] != 'running' and not stopped_revision:
             raise WorkflowError('RECOVERY_REQUIRED', 'only a running task can authorize recovery')
         failure_binding = recovery_failure_binding(run_dir, feature, coordinator, assignment, state)
+        from workflow_candidate_tests import require_candidate_test_recovery
+        require_candidate_test_recovery(run_dir, feature, assignment, failure_binding)
         if re.fullmatch(r'[0-9a-f]{64}', next_session_sha256) is None:
             raise WorkflowError('OWNERSHIP_INVALID', 'fresh native worker identity is required')
+        from workflow_factory import active as factory_active
+        if factory_active(run_dir):
+            from workflow_native_launch import reserve
+            reserve(run_dir, assignment, next_session_sha256, recovery_attempt=state['attempt'])
         receipt = {'schema': 'workflow/recovery-authorization-v2', 'assignment_digest': assignment['assignment_digest'],
                    'attempt': state['attempt'], 'prior_worker_session_hash': state['worker_session_hash'],
                    'next_worker_session_hash': next_session_sha256,
@@ -356,11 +475,13 @@ def authorize_recovery(run_dir, feature, wave, task, evidence, session, next_ses
         return {**receipt, 'launch': launch_contract(
             assignment_path(run_dir, feature, wave, task), assignment,
             recovery_attempt=state['attempt'],
+            native_session_sha256=next_session_sha256,
         )}
 
 
 def observe_worker_repair(run_dir, feature, wave, task):
     """Read the still-active charged repair of an already recovered SDLC worker."""
+    from workflow_support_revision import prior_assignment
     from workflow_execution import (
         _assert_current_assignment, _execution_transition_lock, _load_coordinator,
         _validate_assignment_record, _validate_task_liveness, _validated_session_history,
@@ -408,7 +529,7 @@ def observe_worker_repair(run_dir, feature, wave, task):
         observed = read(termination_path)
         if (digest(observed) != approval['termination_sha256']
                 or observed.get('schema') != 'workflow/worker-termination-v1'
-                or observed.get('assignment_digest') != assignment['assignment_digest']
+                or observed.get('assignment_digest') != prior_assignment(run_dir, assignment, previous)['assignment_digest']
                 or observed.get('worker_session_hash') != history[-2]
                 or observed.get('observer_session_hash') != coordinator_hash
                 or observed.get('status') != 'terminated'

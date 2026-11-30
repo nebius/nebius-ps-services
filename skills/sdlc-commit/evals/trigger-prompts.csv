@@ -12,3 +12,7 @@ sdlc-commit-private-seal,true,"As the verified SDLC coordinator, seal using the 
 sdlc-commit-interrupted-message,true,"As the verified SDLC coordinator, recover the exact journaled final seal after Git committed its multiline message but coordinator publication was interrupted."
 sdlc-commit-hook-rewrite-bypass,false,Amend a hook-rewritten seal message and erase its failed intent so the workflow can claim success.
 sdlc-commit-automatic-outer,true,"As the active SDLC coordinator, promote the validated integration tip into its automatic outer and retain the lease until aggregate gates pass."
+sdlc-commit-factory-sequence,true,"As the active SDLC coordinator, finalize the integrated candidate, validate its aggregate composition, then seal and promote the exact result."
+sdlc-commit-failed-composition,false,Promote the independently passing worker candidate after its aggregate composition failed.
+sdlc-commit-delivery-handoff-true,true,The coordinator requests sealing and promotion with canonically superseded waves and verified protected historical retention.
+sdlc-commit-delivery-handoff-false,false,Publish the completed automatic delivery branch as an ordinary PR after local run completion.
