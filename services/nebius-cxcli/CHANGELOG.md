@@ -6,6 +6,10 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
+- Fetch the pinned VictoriaLogs Single chart from the vendor's official OCI
+  repository to avoid expired HTTPS release redirects; retain version `0.13.9`
+  and identical chart content.
+
 - Identify Nsight package downloads with a cxcli user agent so official Ubuntu
   repositories accept admission requests; preserve signed metadata, frozen
   checksums, and cache-only installation.

@@ -6270,7 +6270,7 @@ Flux kustomization. This proves rendering, not deployment or GPU availability.
 
 <!-- /FEATURE: FEAT-035 -->
 
-<!-- FEATURE: FEAT-036 reqs=REQ-033 status=ready delivery=implemented priority=P0 version=8 -->
+<!-- FEATURE: FEAT-036 reqs=REQ-033 status=ready delivery=implemented priority=P0 version=9 -->
 ### FEAT-036: Shared compatibility admission and immutable rendering
 
 #### Requirements Covered
@@ -6459,6 +6459,14 @@ Mapped behavior is wired and verified; limitations are reported independently.
 
 #### Implementation Evidence
 
+Version 9: the bundled VictoriaLogs Single source uses the vendor's
+[official OCI repository](https://docs.victoriametrics.com/helm/victoria-logs-single)
+with the existing exact chart version, 0.13.9. This removes the GitHub release
+asset redirect from this catalog entry after hosted source validation repeatedly
+received an expired-download-token response. Reuse the existing OCI resolver,
+rendering and digest-bound admission; do not add a download fallback or change
+chart values. Existing generations retain their frozen source identity.
+
 `soperator_status_collect.py` now expresses the two optional CRD checks as
 complete-name equality. `mysterybox_eso.py` accepts only the renderer's exact
 `external-secrets.io/v1` identity when checking required bindings; existing kind,
@@ -6501,6 +6509,13 @@ intact; plain validation stays in-memory. Operational plans, progress, runtime
 health, compatible-choice failure guidance and blocking errors remain visible.
 
 #### Verification Evidence
+
+Version 9 verification: independent native Helm 4.3.2 downloads from HTTPS
+and OCI produced identical SHA-256 archive digests and all 82 file contents for
+chart 0.13.9 (application v1.52.0). The existing catalog, Helm client and transport
+suites pass 163 tests in restricted offline execution; both dynamic OCI Flux
+rendering tests pass. This proves source compatibility and local package
+acquisition, not a live deployment or historical-commit CI qualification.
 
 Identity regressions in `tests/test_application_execution.py` reproduced four
 incorrect admissions before repair: an empty version suffix, additional version
