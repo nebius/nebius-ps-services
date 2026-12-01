@@ -253,3 +253,17 @@ bounded journal scans for uncertain effects. Target-specific malformed receipts
 produce blocked matrix entries and failing run status while valid independent
 targets proceed. Global API, authentication and incomplete-listing errors stop
 all candidate effects and preserve sanitized diagnostics.
+
+## Explicit failed-result recovery
+
+After an explicitly authorized troubleshooting repair, an allowlisted operator
+may freshly dispatch the trusted completion workflow with `retry_run_id` and
+`retry_run_attempt`. These private workflow inputs select one current terminal
+failed result run; they are not merge-pr flags and ordinary merge observation
+does not request them. They cannot accompany source-notification inputs.
+The owner binds the original broker and merged result through its routing receipt,
+verifies actor and triggering actor, and journals before one replacement dispatch
+using the current default workflow. The tested result and all success gates stay
+unchanged. Schedules never retry failures. A rerun grants no new effect, and an
+uncertain journal without a unique authenticated replacement stops without a
+duplicate dispatch. Preserve the failed run as historical evidence.

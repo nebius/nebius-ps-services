@@ -6270,7 +6270,7 @@ Flux kustomization. This proves rendering, not deployment or GPU availability.
 
 <!-- /FEATURE: FEAT-035 -->
 
-<!-- FEATURE: FEAT-036 reqs=REQ-033 status=ready delivery=implemented priority=P0 version=8 -->
+<!-- FEATURE: FEAT-036 reqs=REQ-033 status=ready delivery=implemented priority=P0 version=9 -->
 ### FEAT-036: Shared compatibility admission and immutable rendering
 
 #### Requirements Covered
@@ -6459,6 +6459,14 @@ Mapped behavior is wired and verified; limitations are reported independently.
 
 #### Implementation Evidence
 
+Version 9: the bundled VictoriaLogs Single source uses the vendor's
+[official OCI repository](https://docs.victoriametrics.com/helm/victoria-logs-single)
+with the existing exact chart version, 0.13.9. This removes the GitHub release
+asset redirect from this catalog entry after hosted source validation repeatedly
+received an expired-download-token response. Reuse the existing OCI resolver,
+rendering and digest-bound admission; do not add a download fallback or change
+chart values. Existing generations retain their frozen source identity.
+
 `soperator_status_collect.py` now expresses the two optional CRD checks as
 complete-name equality. `mysterybox_eso.py` accepts only the renderer's exact
 `external-secrets.io/v1` identity when checking required bindings; existing kind,
@@ -6501,6 +6509,13 @@ intact; plain validation stays in-memory. Operational plans, progress, runtime
 health, compatible-choice failure guidance and blocking errors remain visible.
 
 #### Verification Evidence
+
+Version 9 verification: independent native Helm 4.3.2 downloads from HTTPS
+and OCI produced identical SHA-256 archive digests and all 82 file contents for
+chart 0.13.9 (application v1.52.0). The existing catalog, Helm client and transport
+suites pass 163 tests in restricted offline execution; both dynamic OCI Flux
+rendering tests pass. This proves source compatibility and local package
+acquisition, not a live deployment or historical-commit CI qualification.
 
 Identity regressions in `tests/test_application_execution.py` reproduced four
 incorrect admissions before repair: an empty version suffix, additional version
@@ -6821,7 +6836,7 @@ performed to test this second repair.
 
 <!-- /FEATURE: FEAT-038 -->
 
-<!-- FEATURE: FEAT-039 reqs=REQ-036 status=ready delivery=implemented priority=P1 version=13 -->
+<!-- FEATURE: FEAT-039 reqs=REQ-036 status=ready delivery=implemented priority=P1 version=14 -->
 ### FEAT-039: Nsight tools and catalog viewers
 
 #### Requirements Covered
@@ -6836,6 +6851,23 @@ rootfs population. The official 2026.4.1 chart renders separate nsys 2026.4.1
 and ncu 2026.2.1 Deployments with HTTP and TURN TCP Services.
 
 #### Design Details
+
+Revision 14 identifies artifact requests with the product user agent
+`nebius-cxcli/nsight-admission`. This restores admission when an official Ubuntu
+repository refuses Python's default client identifier. Use one explicit request
+path for NVIDIA and Ubuntu archives; preserve HTTPS host validation, signed
+Ubuntu metadata, frozen SHA256 and package identity, the existing timeout and
+size limit, and cache-only installation. No retry, mirror, alternate artifact,
+credential, or user-agent fallback is introduced.
+
+The regression reproduces HTTP 403 without the product identifier and checks
+that a changed response still fails the frozen checksum before package metadata
+is consumed. All 61 focused package and installation tests passed. A disposable
+native Ubuntu 24.04/ARM64 admission probe failed on an Ubuntu dependency before
+the repair and passed with the same package version after it; signed metadata,
+artifact hashes and package identities were verified. This is admission-boundary
+evidence, not full native installation, historical-result CI, cluster, GPU, or
+browser-streaming qualification.
 
 Revision 13 adds `soperator profiling show CONFIG --target TARGET`, using the
 existing positional configuration convention. A separate live access reader

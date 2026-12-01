@@ -1633,7 +1633,8 @@ def check_execution_plane_contract(ctx: Context) -> None:
             [
                 "publication-guard --publication-action create-pr",
                 "Before staging, committing, fetching for publication",
-                "Only a genuinely unmanaged manual worktree may pass as `unmanaged`",
+                "Only a genuinely unmanaged manual worktree or an authenticated released "
+                "automatic delivery checkout may pass as `unmanaged`",
             ],
         ),
         "active SDLC PR review mode": (
@@ -1755,8 +1756,10 @@ def check_repair_loop_contract(ctx: Context) -> None:
                 "agentic-sdlc/repair-state-pointer-v1",
                 "repair-control-v3",
                 "conditional diagnostic branch",
-                "60 active",
-                "four repair dispatches",
+                "repair-policy/issue-v1",
+                "ten attempts per stable issue",
+                "no feature-wide ceiling",
+                "no implicit diagnostic deadline",
                 "revalidation-cursor-v2",
             ],
         ),
@@ -2965,10 +2968,13 @@ def _check_hooks_with_fixtures(ctx: Context) -> None:
     retry = run_hook(stop_hook, stop_payload(ctx), ctx)
     ctx.add(
         "Stop continuation test results",
-        "Retry budget stops",
+        "Phase retry counters do not impose a repair ceiling",
         "PASS"
-        if retry.get("continue") is False
-        and "Retry budget exceeded" in str(retry.get("stopReason"))
+        if retry.get("decision") == "block"
+        and f"Use $sdlc-start continue {shlex.quote(str(ctx.selected_project))}" in str(retry.get("reason"))
+        and "Next recommended skill: sdlc-validate-codes" in str(retry.get("reason"))
+        and retry.get("continue") is not False
+        and not retry.get("stopReason")
         else "FAIL",
         str(retry.get("stopReason") or retry),
     )

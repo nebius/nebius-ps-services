@@ -587,7 +587,13 @@ def _preview_tree(root: Path, private_root: Path) -> tuple[str, str]:
     preview_index = Path(temporary_name)
     try:
         if source_index.exists():
+            index_stat = source_index.stat()
             shutil.copyfile(source_index, preview_index)
+            # Git uses index mtime to detect racily clean entries. A fresh
+            # copy timestamp can hide same-size edits from the preview.
+            os.utime(
+                preview_index, ns=(index_stat.st_atime_ns, index_stat.st_mtime_ns)
+            )
         else:
             preview_index.unlink(missing_ok=True)
         environment = _git_environment(root)
@@ -2445,7 +2451,7 @@ def publish_target(arguments):
                 or arguments.reviewed_head != target["head"]
                 or arguments.reviewed_base != state["base_head"]):
             raise TransactionError("publication needs a clean reviewed checkpoint", "history_changed")
-        binding = grant["pr_targets"].get(ref)
+        binding = _review.execution_binding(_module(), root, grant, ref)
         destination = binding["push"] if binding else _pr.origin_destination(root, _run_git)
         remote_ref = "refs/heads/" + binding["head_ref"] if binding else ref
         publication = target["publication"]
@@ -4419,6 +4425,7 @@ def _parser() -> argparse.ArgumentParser:
     for name in (
         "begin",
         "begin-review",
+        "begin-isolated",
         "open-review",
         "review-context",
         "cleanup-review",
@@ -4457,7 +4464,7 @@ def _parser() -> argparse.ArgumentParser:
             )
             task_parser.add_argument("--merged-target")
             task_parser.add_argument("--result-sha")
-        elif name in {"begin", "begin-review"}:
+        elif name in {"begin", "begin-review", "begin-isolated"}:
             task_parser.add_argument("--pr-bindings", help="Private JSON map of local refs to repository/number selectors")
             task_parser.add_argument(
                 "--checkout-policy", choices=("ordinary", "preserve")
@@ -4497,6 +4504,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         result = {
             "begin": begin,
             "begin-review": lambda args: _review.begin_review(_module(), args),
+            "begin-isolated": lambda args: _review.begin_isolated(_module(), args),
             "open-review": lambda args: _review.open_review(_module(), args),
             "review-context": lambda args: _review.context_command(_module(), args),
             "cleanup-review": lambda args: _review.cleanup(_module(), args),

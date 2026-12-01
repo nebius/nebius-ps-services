@@ -1290,12 +1290,17 @@ class ManagedSdlcCompletionTests(unittest.TestCase):
         # These cases exercise explicit/manual completion. A default-branch
         # intake selects the existing direct promotion policy, not an automatic
         # outer whose separate delivery receipt is covered by automatic tests.
-        f.initial_branch = "main"
-        f.setUp()
+        f.initial_branch = "feature/source" if owner == "implement" else "main"
+        # Exercise manual source delivery before introducing the synthetic outer lease.
+        with mock.patch("workflow_automatic.eligible", return_value=False):
+            f.setUp()
         self.addCleanup(f.doCleanups)
         self.addCleanup(f.tearDown)
         self.assertFalse(read(f.run_dir / "run.json")["automatic_outer"])
-        f.deliver()
+        delivered = f.deliver()
+        if owner == "implement":
+            self.assertEqual(delivered["delivery_mode"], "source")
+            self.assertFalse(Path(delivered["integration_worktree"]).exists())
         return f
 
     def state(self, integrated=False):

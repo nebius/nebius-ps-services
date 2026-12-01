@@ -2594,7 +2594,7 @@ not verified, pending that qualification and subsequent rollout.
 
 <!-- /FEATURE: FEAT-009 -->
 
-<!-- FEATURE: FEAT-010 reqs=REQ-011 status=ready delivery=implemented priority=P0 version=10 -->
+<!-- FEATURE: FEAT-010 reqs=REQ-011 status=ready delivery=implemented priority=P0 version=12 -->
 ### FEAT-010: Claim-bound whole-repository commit transaction
 
 #### Requirements Covered
@@ -2643,6 +2643,19 @@ Begin returns the canonical authorization path and a per-target claim-path map,
 so a branch switch never requires guessing private paths from the intake ref.
 A retained conflict supports a private temporary-index preview before reviewed
 continuation; preview never changes the real index.
+
+Copy the real index timestamp into the private preview before staging. Git uses
+that timestamp to detect potentially stale file metadata; renewing it can hide
+a same-size edit whose file timestamp is unchanged. Capture the original stat
+before copying, retain private temporary-file creation and directory ownership,
+and leave the real index untouched. Existing reviewed-tree, staged-blob and
+committed-tree checks remain mandatory.
+
+Verification of the timestamp correction: the real-Git regression fails with
+the original copy behavior and passes after preserving timestamps. All 67
+commit-transaction tests and nine support-repair tests pass. A scoped private
+installation matches source and passes the regression plus all nine support
+checks. This does not establish activation in existing native agent sessions.
 
 `prepare`, `execute` and `review` retain exact per-attempt tree claims. Direct
 root attempts use new schema identities; delegated Implement and
@@ -2809,6 +2822,11 @@ their existing owners.
   commit permits metadata-only review without reopening execution. Recorded
   base advancement cannot be replaced by a sibling descendant.
 
+- TDD-011: A same-size edit with unchanged file timestamps produces the same
+  preview and actual staged tree, distinct from the original tree. Previewing
+  preserves real-index bytes and timestamp, starts with a private temporary
+  index and removes it afterward.
+
 #### Validation Plan
 
 Run commit contract and disposable-repository transaction tests first, then
@@ -2908,6 +2926,17 @@ separately in the task result; no native session restart, real commit, push or
 PR publication is claimed by these source checks.
 
 #### Private Review Execution (implemented source contract)
+
+Explicitly authorized new publication branches use the same private execution
+boundary before a PR exists. The original owner freezes the current remote
+default and an absent target, publishes authority before allocation, and leaves
+caller files, index and refs unchanged. An interrupted allocation resumes its
+frozen basis. The first reviewed push compares against remote absence; after PR
+creation, an immutable grant-bound checkpoint selects the exact same-repository
+PR without replacing authority. Parent closure revokes execution. Cleanup may
+remove an untouched cancelled allocation, but retains unpublished authored work
+and all uncertain effects. This repairs private allocation, not public scope,
+commit admission, protected merge policy or candidate execution isolation.
 
 Every review invocation keeps the caller checkout, index, files and refs unchanged.
 Metadata-only review remains allocation-free. The canonical Git owner creates an
@@ -9143,7 +9172,7 @@ acceptance rather than inferred from deterministic tests.
 
 <!-- /FEATURE: FEAT-041 -->
 
-<!-- FEATURE: FEAT-042 reqs=REQ-043 status=ready delivery=implemented priority=P1 version=10 -->
+<!-- FEATURE: FEAT-042 reqs=REQ-043 status=ready delivery=implemented priority=P1 version=12 -->
 ### FEAT-042: Reviewed ordinary PR and publication completion
 
 #### Requirements Covered
@@ -9155,6 +9184,8 @@ acceptance rather than inferred from deterministic tests.
 The existing reviewed broker already requires operator dispatch, exact review evidence and protected merge. PR #223 exposed a duplicated setup-uv release hash in cxcli workflow tests and a latent Required CI self-gate: matrix-expanded orchestration check names miss name-only exclusions. The accepted revision separates default PR creation from explicit merge intent and repairs both causal owners.
 
 #### Design Details
+
+Manual completion recovery accepts a complete failed-run ID/attempt pair, mutually exclusive with ordinary source callbacks. The trusted completion owner validates the numeric operator and triggering actor, fresh dispatch attempt, default workflow, original result routing receipt and broker intent, merged result containment, and the current terminal failed producer. Under the existing per-PR result-CI concurrency group it journals the failed run number, workflow, original broker and result identities before a replacement dispatch. A distinct newer correlated run settles that request only with matching trusted routing; missing or ambiguous replacement evidence blocks retries. A successful or running producer, stale attempt, foreign workflow/broker or unauthorized actor cannot request effects. The new workflow tests the original result SHA; old failures remain visible. Ordinary schedules and callbacks never initiate replacements. Retry journal discovery rejects non-workflow-dispatch producers before ancestry checks and artifact downloads, reducing work across retained automatic recovery history. Every manual-dispatch journal remains subject to provenance and uncertainty validation even when its original operator is no longer allowlisted; actor revocation cannot erase evidence of a possible prior effect. Existing whole-run success, exact-result artifacts, service qualification and Pages gates remain authoritative. GitHub provides no atomic compare-and-swap against an independent human rerun, so recheck immediately before the effect and preserve any concurrent evidence.
 
 Plain create-pr performs nested read-only code-review of the complete proposed diff and affected callers after final base synchronization, before push or PR creation. The parent owns bounded safe repairs, validation and renewed review. After publication, review-pr refreshes GitHub state and readiness; create-pr stops at the reviewed PR. Remove the redundant create-pr --prepare-only interface without a compatibility alias. Multi-branch preparation does not assume previous branches were merged.
 
@@ -9260,6 +9291,16 @@ Revision 5 implements PR-only create-pr defaults, complete nested code-review be
 
 #### Verification Evidence
 
+Implemented manual failed-result recovery in the completion helper, workflow and
+reusable template. Focused completion and merge-gate tests pass, including
+unauthorized/stale requests, untrusted artifact names, missing journals, distinct
+replacement routing and accepted dispatch with a lost acknowledgement. Workflow
+and release-qualification contract tests pass. Scoped private installation through
+the supported installer matched source bytes, and all ten recovery tests passed
+from the installed helper. Global activation is deferred to preserve concurrent
+consumers of the existing source-owned installation. Deployed recovery and
+renewed exact-result success remain pending.
+
 Revision 9 local verification: the new empty-association and discovery-to-publication regressions failed against the original helper and pass with the repair. All 69 merge-gate, 40 completion and 5 workflow-contract tests pass (114 total); the latter uses the CI-pinned PyYAML 6.0.3 in an isolated environment. Scoped Ruff lint, changed-range formatting, Python syntax, Markdown, paired-spec and diff checks pass. Unrelated pre-existing whole-file formatting was preserved. Independent read-only code/security review found no blocking issue and separately passed all 69 merge-gate tests. No deployment or installed-copy parity is claimed. After default-branch activation, a dedicated unmerged maintainer-owned fork PR must prove the empty-association path and same-head rerun transitions in the corresponding CI event handlers before hourly/manual recovery intervenes. Source tests, deployment, installed-copy parity and live evidence remain separate; no GitHub scheduling SLA is promised.
 
 Local workflow rationalization verification: 58 merge-gate, 37 completion, 10 publication primitive, 18 publication evidence, 5 workflow contract, 2 template ownership, 57 release-session/doer, 39 cxcli publication/workflow/catalog and 11 VPN release tests pass (237 tests plus 56 release subtests). The VPN frozen-binary test initially lacked PyInstaller; it passed with the declared build dependency supplied through an isolated uv environment. Python lint/format, Markdown, paired-spec validation, core/Codex/Claude skill structure and workflow/template actionlint pass. Actionlint 1.7.12 does not recognize the currently documented concurrency.queue key: only that exact syntax diagnostic was excluded, with queue:max/noncanceling locks checked separately by contract tests. Independent read-only code/security review findings were repaired and covered by regressions. These are local source, fixture and installed-payload results; no GitHub deployment, live merge, release, registry push or native skill-trigger behavior is certified.
@@ -9293,6 +9334,17 @@ installed copies or repeat live publication acceptance.
 Source, installed, bootstrap CI and live merge evidence are distinct. Real Dependabot acceptance remains unverified because no eligible PR was open; Docker admission is covered offline. The workflow-changing bootstrap used a maintainer; built-in-token workflow-file permission behavior is not established by that result. Native trigger and comparative quality evaluation remain authentication-unavailable. Full delivery remains implemented rather than verified.
 
 #### Private Review Execution (implemented source contract)
+
+Explicitly authorized new publication branches use the same private execution
+boundary before a PR exists. The original owner freezes the current remote
+default and an absent target, publishes authority before allocation, and leaves
+caller files, index and refs unchanged. An interrupted allocation resumes its
+frozen basis. The first reviewed push compares against remote absence; after PR
+creation, an immutable grant-bound checkpoint selects the exact same-repository
+PR without replacing authority. Parent closure revokes execution. Cleanup may
+remove an untouched cancelled allocation, but retains unpublished authored work
+and all uncertain effects. This repairs private allocation, not public scope,
+commit admission, protected merge policy or candidate execution isolation.
 
 Every review invocation keeps the caller checkout, index, files and refs unchanged.
 Metadata-only review remains allocation-free. The canonical Git owner creates an
@@ -11733,7 +11785,7 @@ fresh model selection, deployment health or unrelated authorization paths.
 
 <!-- /FEATURE: FEAT-051 -->
 
-<!-- FEATURE: FEAT-052 reqs=REQ-053 status=ready delivery=implemented priority=P1 version=3 -->
+<!-- FEATURE: FEAT-052 reqs=REQ-053 status=ready delivery=implemented priority=P1 version=4 -->
 ### FEAT-052: Contribution acceptance and fork-safe specification repair
 
 #### Requirements Covered
@@ -11809,6 +11861,17 @@ Permission-preflight verification: the broader 63-case publication suite passed 
 Passing source checks: 61 merge-gate tests, 39 merge-completion tests, 16 real disposable publication cases, a targeted interruption-at-settlement regression, 47 release-consumer tests, 6 commit-contract checks and the SDLC direct-helper guard case. Codex/Claude structural validation, standard-field checks, Ruff and Markdown checks pass. Real pinned npx installation validates both hosts, copied resources, repeat installation and isolation. All 90 transaction regression cases pass on the final helper code: 89 passed in the parallel run and one 30-second checkout-completion timeout passed unchanged in an isolated 12.8-second rerun. Two focused native installed-helper/upgrade cases pass on both hosts using a frozen source snapshot whose four product-helper files match the final source. Together the focused suites cover 262 distinct cases. The ten affected skills pass Codex/Claude structure and disposable copied-payload checks. Native comparative quality runs were attempted on both hosts but authentication was unavailable in isolated homes. No live GitHub PR mutation, workflow activation, protected bootstrap, native semantic quality pass or production deployment is claimed.
 
 #### Private Review Execution (implemented source contract)
+
+Explicitly authorized new publication branches use the same private execution
+boundary before a PR exists. The original owner freezes the current remote
+default and an absent target, publishes authority before allocation, and leaves
+caller files, index and refs unchanged. An interrupted allocation resumes its
+frozen basis. The first reviewed push compares against remote absence; after PR
+creation, an immutable grant-bound checkpoint selects the exact same-repository
+PR without replacing authority. Parent closure revokes execution. Cleanup may
+remove an untouched cancelled allocation, but retains unpublished authored work
+and all uncertain effects. This repairs private allocation, not public scope,
+commit admission, protected merge policy or candidate execution isolation.
 
 Every review invocation keeps the caller checkout, index, files and refs unchanged.
 Metadata-only review remains allocation-free. The canonical Git owner creates an

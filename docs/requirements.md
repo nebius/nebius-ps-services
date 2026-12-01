@@ -76,6 +76,10 @@ Ordinary PRs and all configured Dependabot updates, including Docker, use one lo
 - AC-018: Reviewer routing adds configured nonauthor reviewers for same-repository nondraft PRs using trusted base policy, and preserves manually requested users and teams. It never executes PR code or removes reviewers.
 - AC-019: Retire github-report and its release workflow while preserving strict Required CI during the trusted-policy transition. Keep the existing CI workflow identity temporarily as a read-only retirement validator; remove that validator in a follow-up PR after the policy no longer requires it on the default branch. Do not restore the retired product or weaken branch protection.
 
+- AC-020: Explicit operator recovery may replace one exact failed terminal result-CI run using the current trusted default workflow and unchanged merged result. Require original intent and route provenance, allowlisted fresh manual dispatch, current failed run/attempt, serialized pre-effect journal, and unique replacement reconciliation. Schedules never retry failures; uncertain dispatches stop without duplicate effects. Preserve historical failures and every CI, qualification and Pages success gate, subject only to the explicit historical test-suite exemption in AC-021.
+
+- AC-021: Only trusted post-merge verification of PR #270 result `697efb50673654e5e93c7cf5483d96068a3a24fd` may omit the newer `test_ci_parallelism.py` suite, which is absent from that immutable tree. Bind this approved exception to the authenticated result SHA and post-merge identity, never mutable workspace file presence. Every other revision/event must execute the suite; all other CI, qualification and Pages gates remain mandatory.
+
 #### Negative Criteria
 
 - NC-001: Do not change Agentic SDLC, dependency schedules/ecosystem scope, unrelated user work or existing credentials by revocation.
@@ -106,8 +110,8 @@ workflows from starting through `pull_request_target`.
 #### Acceptance Criteria
 
 - AC-001: Three active repository policies partition workflow paths. Reviewer
-  routing permits only `pull_request_target`; protected merge permits
-  `pull_request_target`, `workflow_run`, and `workflow_dispatch`; all other
+  routing permits only `pull_request_target`; CI status observation permits
+  `pull_request_target` and `workflow_run`; the dispatch-only merge broker and all other
   paths permit the frozen documented event inventory except `pull_request_target`.
 - AC-002: Exceptions match exact workflow paths and use existing trusted code
   with least-privilege jobs. Policy permission never authorizes contributor code
@@ -123,7 +127,9 @@ workflows from starting through `pull_request_target`.
 
 - NC-001: Do not change workflow code, deploy new credentials, relax inherited
   restrictions, approve fork runs, or dispatch approval/merge to test policies.
-- NC-002: Do not silently allow new event types or broaden path exceptions.
+- NC-002: Move the former broker exception to the reviewed CI status observer
+  when that responsibility moves; keep exactly two privileged PR paths.
+  Do not silently allow new event types or broaden path exceptions.
   Do not claim live acceptance from historical workflow runs.
 
 #### Validation Method

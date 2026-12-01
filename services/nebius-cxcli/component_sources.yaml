@@ -404,7 +404,7 @@ components:
     victoria-logs-single:
       source:
         portable:
-          repo: https://victoriametrics.github.io/helm-charts/
+          repo: oci://ghcr.io/victoriametrics/helm-charts
           chart: victoria-logs-single
           version: 0.13.9
       ui:

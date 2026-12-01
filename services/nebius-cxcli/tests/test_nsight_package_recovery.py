@@ -1,4 +1,8 @@
 import copy
+import hashlib
+import io
+import urllib.error
+from pathlib import Path
 
 import pytest
 
@@ -131,6 +135,43 @@ def test_cache_only_install_does_not_download_missing_archive(tmp_path, monkeypa
             },
             cached_only=True,
         )
+
+
+@pytest.mark.parametrize("valid_checksum", [True, False])
+def test_download_identifies_cxcli_and_preserves_frozen_checksum(
+    tmp_path, monkeypatch, valid_checksum
+):
+    payload = b"frozen package payload"
+    artifact = {
+        "package": "example-package",
+        "version": "1.0",
+        "url": "https://ports.ubuntu.com/ubuntu-ports/pool/example.deb",
+        "sha256": hashlib.sha256(payload).hexdigest(),
+    }
+    monkeypatch.setattr(jail, "CACHE", tmp_path)
+
+    def fetch(request, *, timeout):
+        if (
+            not isinstance(request, jail.urllib.request.Request)
+            or request.get_header("User-agent") != "nebius-cxcli/nsight-admission"
+        ):
+            raise urllib.error.HTTPError(artifact["url"], 403, "Forbidden", {}, None)
+        assert request.full_url == artifact["url"]
+        assert timeout == 90
+        return io.BytesIO(payload if valid_checksum else b"changed package payload")
+
+    def package_metadata(command):
+        assert valid_checksum, "Package metadata must not be read before checksum validation"
+        assert command[:3] == ["dpkg-deb", "--show", "--showformat=${Package}\n${Version}\n"]
+        return "example-package\n1.0"
+
+    monkeypatch.setattr(jail.urllib.request, "urlopen", fetch)
+    monkeypatch.setattr(jail, "run", package_metadata)
+    if valid_checksum:
+        assert Path(jail.download(artifact)).read_bytes() == payload
+    else:
+        with pytest.raises(RuntimeError, match="frozen SHA256"):
+            jail.download(artifact)
 
 
 def test_request_codec_rejects_trailing_data_old_json_and_expansion_bombs():
