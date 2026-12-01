@@ -2594,7 +2594,7 @@ not verified, pending that qualification and subsequent rollout.
 
 <!-- /FEATURE: FEAT-009 -->
 
-<!-- FEATURE: FEAT-010 reqs=REQ-011 status=ready delivery=implemented priority=P0 version=10 -->
+<!-- FEATURE: FEAT-010 reqs=REQ-011 status=ready delivery=implemented priority=P0 version=11 -->
 ### FEAT-010: Claim-bound whole-repository commit transaction
 
 #### Requirements Covered
@@ -2643,6 +2643,19 @@ Begin returns the canonical authorization path and a per-target claim-path map,
 so a branch switch never requires guessing private paths from the intake ref.
 A retained conflict supports a private temporary-index preview before reviewed
 continuation; preview never changes the real index.
+
+Copy the real index timestamp into the private preview before staging. Git uses
+that timestamp to detect potentially stale file metadata; renewing it can hide
+a same-size edit whose file timestamp is unchanged. Capture the original stat
+before copying, retain private temporary-file creation and directory ownership,
+and leave the real index untouched. Existing reviewed-tree, staged-blob and
+committed-tree checks remain mandatory.
+
+Verification of the timestamp correction: the real-Git regression fails with
+the original copy behavior and passes after preserving timestamps. All 67
+commit-transaction tests and nine support-repair tests pass. A scoped private
+installation matches source and passes the regression plus all nine support
+checks. This does not establish activation in existing native agent sessions.
 
 `prepare`, `execute` and `review` retain exact per-attempt tree claims. Direct
 root attempts use new schema identities; delegated Implement and
@@ -2808,6 +2821,11 @@ their existing owners.
   unused claim admits independently authorized new work; a cancelled actual
   commit permits metadata-only review without reopening execution. Recorded
   base advancement cannot be replaced by a sibling descendant.
+
+- TDD-011: A same-size edit with unchanged file timestamps produces the same
+  preview and actual staged tree, distinct from the original tree. Previewing
+  preserves real-index bytes and timestamp, starts with a private temporary
+  index and removes it afterward.
 
 #### Validation Plan
 

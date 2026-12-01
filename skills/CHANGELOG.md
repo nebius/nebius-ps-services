@@ -4,6 +4,10 @@ All notable changes to the reusable Agent Skills are tracked here.
 
 ## [Unreleased]
 
+- Preserve the real index timestamp in temporary commit previews so Git's
+  cached file metadata cannot hide same-size edits. Keep exact reviewed-tree
+  checks, private preview ownership and real-index preservation unchanged.
+
 - Add explicit, journaled recovery for one failed result-CI run after its causal
   repair, retaining original merge identity, failed history and publication gates.
 

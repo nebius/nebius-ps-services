@@ -132,6 +132,9 @@ Final status report
 - Repository-shaping Git environment is rejected before discovery or
   mutation; only the transaction-owned temporary preview may override
   `GIT_INDEX_FILE`.
+- The preview preserves the original index timestamp so Git still detects
+  same-size edits with unchanged file timestamps. It leaves the real index
+  unchanged and retains private temporary-file creation and cleanup.
 - Project lifecycle status is advisory and never gates direct execution.
   The original task authorization plus the transaction's Git, branch,
   Worktree, secret, and workflow-conflict checks remain authoritative.
