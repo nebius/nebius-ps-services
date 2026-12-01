@@ -927,7 +927,10 @@ Its dedicated NAT probe integration step requires Docker and verifies the privat
 SSH collector with two isolated Linux SSH servers, without cloud credentials.
 The fixture simulates foreign Linux input ownership on every host and stages
 known-hosts data and private keys in owner-only container runtime files, keeping
-strict SSH trust and client-identity checks active.
+strict SSH trust and client-identity checks active. Both NAT test images use
+signed official Ubuntu mirror selection, bounded HTTP waits and strict index
+failures. Plain build output retains acquisition errors in CI diagnostics; gateway
+bootstrap and package choices remain unchanged.
 Merge-identity and result-evidence jobs also verify authenticated post-merge runs.
 Workflow tests require exactly one setup-uv action pinned to a full commit SHA,
 while preserving uv version, cache inputs, conditions and setup ordering.

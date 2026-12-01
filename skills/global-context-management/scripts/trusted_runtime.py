@@ -22,6 +22,7 @@ _SOURCES = {
     "lib.sdlc_state": "sdlc-start/assets/hooks/lib/sdlc_state.py",
     "lib.sdlc_policy": "sdlc-start/assets/hooks/lib/sdlc_policy.py",
     "merge_gate": "merge-pr/scripts/merge_gate.py",
+    "merge_recovery": "merge-pr/scripts/merge_recovery.py",
     "merge_completion": "merge-pr/scripts/merge_completion.py",
 }
 _GROUPS = {
@@ -32,7 +33,7 @@ _GROUPS = {
     "context-dependencies": ("git_environment", "agent_runtime", "task_state_permissions"),
     "global-context": ("git_environment", "agent_runtime", "task_state_permissions", "global_context_state"),
     "sdlc-hook-state": ("git_environment", "agent_runtime", "lib", "lib.sdlc_state", "lib.sdlc_policy"),
-    "protected-merge": ("merge_gate", "merge_completion"),
+    "protected-merge": ("merge_gate", "merge_recovery", "merge_completion"),
 }
 def _read_source(path):
     raise ImportError("shared support requires its verified bootstrap")

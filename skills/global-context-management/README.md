@@ -546,6 +546,11 @@ when useful, or state the active runtime/tool reason it cannot spawn them.
 
 ## Shared Host Runtime
 
+The protected merge support group loads `merge_gate`, `merge_recovery`, then
+`merge_completion` from the same verified catalog. Keep new local dependencies
+in this closed group so isolated workflow delivery can load them without
+ambient Python paths.
+
 The verified support bundle includes `git_environment.py`. Disposable SDLC
 fixtures alone opt into its sealed profile: fixed configuration/attributes,
 generation and origin binding, exact Git scope and local configuration checks.

@@ -9,8 +9,13 @@ python3 platform-infra/modules/nat-gateway/tests/systemd/run.py
 The development fixture builds a pinned Ubuntu 24.04 base, renders the actual
 module cloud-init template with Terraform, and executes its files and bootstrap
 commands in a disposable systemd container. Dependencies are installed from Ubuntu
-repositories during the image build. It generates temporary test keys inside the
-container; no real credentials are used or exported.
+repositories during the image build. Native APT mirror selection uses the official
+Ubuntu Azure and archive mirrors for main suites, and security then Azure for
+security suites. Ten-second HTTP waits and strict index-update failures keep
+unavailable repositories visible; signing keys and package verification remain
+unchanged. Plain Docker build output retains dependency errors in CI logs.
+It generates temporary test keys inside the container; no real credentials are
+used or exported.
 
 The fixture requires root and privileged networking to exercise systemd, iptables
 and a private network namespace. It has private PID, cgroup and network namespaces,

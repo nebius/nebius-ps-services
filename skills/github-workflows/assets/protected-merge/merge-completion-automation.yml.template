@@ -8,6 +8,10 @@ on:
     - cron: '17 * * * *'
   workflow_dispatch:
     inputs:
+      supersede_pr:
+        description: Issue the exact historical supersession approved in merge policy (exclusive input)
+        type: string
+        required: false
       source_run_id:
         description: Verified result producer run (requires source_run_attempt)
         type: string
@@ -21,11 +25,45 @@ permissions:
   pull-requests: read
   actions: read
 jobs:
+  supersede-recovery:
+    name: supersede-recovery
+    if: >-
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+      github.event_name == 'workflow_dispatch' && inputs.supersede_pr != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: result-ci-${{ github.repository }}-${{ inputs.supersede_pr }}
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      MERGE_OPERATOR_IDS: ${{ vars.MERGE_OPERATOR_IDS }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Validate approved historical recovery disposition
+        id: disposition
+        run: python3 .github/scripts/merge_completion.py supersede --output "$RUNNER_TEMP/supersession.json"
+      - name: Preserve distinct supersession record
+        id: receipt
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ${{ steps.disposition.outputs.artifact_name }}
+          path: ${{ runner.temp }}/supersession.json
+          retention-days: 30
+          if-no-files-found: error
+      - name: Verify actual uploaded identity and retention
+        env:
+          SUPERSESSION_ARTIFACT_ID: ${{ steps.receipt.outputs.artifact-id }}
+          SUPERSESSION_ARTIFACT_DIGEST: sha256:${{ steps.receipt.outputs.artifact-digest }}
+        run: python3 .github/scripts/merge_completion.py verify-supersession --supersession-record "$RUNNER_TEMP/supersession.json"
   recovery-ci-targets:
     name: recovery-ci-targets
     if: >-
       github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
-      (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.source_run_id == '' && inputs.source_run_attempt == ''))
+      (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.supersede_pr == '' && inputs.source_run_id == '' && inputs.source_run_attempt == ''))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -89,6 +127,7 @@ jobs:
   candidates:
     name: completion-candidates
     if: >-
+      inputs.supersede_pr == '' &&
       github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
       (github.event_name != 'workflow_run' ||
         (github.event.workflow_run.event == 'workflow_dispatch' &&

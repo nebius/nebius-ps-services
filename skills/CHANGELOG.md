@@ -4,6 +4,17 @@ All notable changes to the reusable Agent Skills are tracked here.
 
 ## [Unreleased]
 
+- Synchronize the Worktree liveness lock regression after acquisition unwind
+  and before retry, preventing the probe from racing valid lock ownership.
+  Retain real-process contention, lock-release and exactly-once body assertions;
+  production lock and retry behavior is unchanged.
+
+- Add explicit historical recovery supersession with exact original/successor
+  identities, authenticated evidence, operator-only issuance and expiry checks.
+  Preserve failed CI and uncertain journals; current PR, CI and release gates
+  remain unchanged. Missing disposition evidence blocks only its target.
+  Include the recovery helper in the closed protected-merge support group.
+
 - Exclude scheduled and workflow-completion journals before downloading manual
   retry evidence. Preserve revoked-operator history, uncertain-dispatch guards
   and exact-result checks while reducing retained-history scan costs.

@@ -31,6 +31,10 @@ Reusable modules under `modules/`:
 Each module has its own README and one or more runnable example roots under
 `modules/<module>/examples/`.
 
+The NAT fixture validation contract and its implementation are recorded in
+[requirements](docs/requirements.md) and [design](docs/design.md). Other module
+contracts remain documented in their module READMEs.
+
 ## Shared Requirements
 
 These requirements apply to direct consumers of the modules in this repo:

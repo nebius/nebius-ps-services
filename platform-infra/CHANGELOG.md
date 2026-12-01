@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+- Make the disposable NAT SSH test fixture use signed official Ubuntu mirror
+  selection with bounded HTTP waits and strict index failures. Retain detailed
+  image-build errors without changing deployed gateway behavior or test coverage.
+
 - Persist Tailscale guest enrollment receipts and original temporary keys with
   root-only permissions; fence interrupted operations before recovery or retirement.
 
