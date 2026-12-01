@@ -103,6 +103,8 @@ Source checks, workflow adapters, native harness regressions and four Worktree
 test shards run independently after checkout identity validation. Shards keep
 whole test classes together and cover every discovered test exactly once;
 failures remain blocking. Candidate and post-merge evidence wait for all lanes.
+Document dependency installation and rendering validation each have a separate
+five-minute step limit, so setup cannot consume the validation budget.
 All skill resources still trigger the workflow because installed payload and
 catalog checks cross skill boundaries.
 
@@ -128,6 +130,9 @@ hourly recovery at minute 17 UTC and supports manual recovery;
 there is no per-minute or 15-minute merge polling. The registered CI identities
 and their exact-result evidence remain separate. See the
 [merge protocol](.github/merge-automation.md) for recovery and trust boundaries.
+An explicitly approved historical supersession can retire only the identified
+old recovery target after its successor is verified. It preserves failed history
+and uncertainty and grants no CI success or release qualification.
 
 Independent CI workflows already execute concurrently. VPN source builds also
 start after identity validation, while lint, unit and native qualification

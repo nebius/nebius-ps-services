@@ -65,10 +65,34 @@ class WorkflowContracts(unittest.TestCase):
                     )
                     # Exercise the deployed logical predicate with event fixtures.
                     actual = eval(expression, {"__builtins__": {}}, {
-                        "github": github, "format": str.format,
+                        "github": github, "format": str.format, "inputs": SimpleNamespace(supersede_pr=""),
                         "startsWith": str.startswith,
                     })
                     self.assertEqual(actual, expected)
+
+    def test_supersession_mode_excludes_other_recovery_jobs(self):
+        paths = [WORKFLOWS / "merge-completion.yml",
+                 ROOT / "skills/github-workflows/assets/protected-merge/merge-completion.yml.template",
+                 ROOT / "skills/github-workflows/assets/protected-merge/merge-completion-automation.yml.template",
+                 ROOT / "github-ai-automation/deployment/workflows/merge-completion.yml.template"]
+        for path in paths:
+            with self.subTest(path=path):
+                value = yaml.load(path.read_text(), Loader=yaml.BaseLoader)
+                inputs = SimpleNamespace(supersede_pr="270", source_run_id="", source_run_attempt="",
+                                         retry_run_id="", retry_run_attempt="")
+                github = SimpleNamespace(event_name="workflow_dispatch", ref="refs/heads/main",
+                                         event=SimpleNamespace(repository=SimpleNamespace(default_branch="main")))
+                for name, expected in (("supersede-recovery", True), ("candidates", False), ("recovery-ci-targets", False)):
+                    expression = value["jobs"][name]["if"].replace("&&", "and").replace("||", "or")
+                    self.assertEqual(eval(expression, {"__builtins__": {}},
+                                          {"github": github, "inputs": inputs, "format": str.format}), expected)
+                issuer = value["jobs"]["supersede-recovery"]
+                self.assertEqual(issuer["concurrency"]["group"], "result-ci-${{ github.repository }}-${{ inputs.supersede_pr }}")
+                self.assertNotIn("permissions", issuer)
+                self.assertTrue(all(permission == "read" for permission in value["permissions"].values()))
+                commands = " ".join(s.get("run", "") for s in issuer["steps"])
+                self.assertIn("verify-supersession", commands)
+                self.assertNotIn(" --request", commands)
 
     def test_generic_release_passes_operator_identity_to_qualification(self):
         path = ROOT / "skills/github-workflows/assets/project-name-release-publish.yml.template"

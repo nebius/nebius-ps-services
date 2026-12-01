@@ -330,7 +330,7 @@ jobs:
           python -B -m unittest discover -s test-software-in-container/scripts -p 'test_*.py'
           ruff check --no-cache test-software-in-container/scripts
 
-      - name: Validate document helpers and browser rendering
+      - name: Install document validation dependencies
         timeout-minutes: 5
         env:
           PYTHONDONTWRITEBYTECODE: "1"
@@ -344,6 +344,14 @@ jobs:
             -r create-document/scripts/requirements-docx.txt \
             -r create-document/scripts/requirements-pptx.txt
           "$document_python" -m playwright install --with-deps chromium
+
+      - name: Validate document helpers and browser rendering
+        timeout-minutes: 5
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: |
+          set -euo pipefail
+          document_python="${RUNNER_TEMP}/create-document-validation/bin/python"
           "$document_python" -B create-document/scripts/preflight.py --format html,pdf
           "$document_python" -B create-document/scripts/sync_html_contract.py --check
           "$document_python" -B -m unittest discover -s create-document/scripts -p 'test_*.py' -v
