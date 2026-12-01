@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Install `libatomic1` in the final sandbox image so its copied Node 26 runtime
+  can start the Codex launcher.
+
 - Keep the prepared completion listener independent of dynamic broker run titles
   by matching the broker workflow path before receipt validation.
 
