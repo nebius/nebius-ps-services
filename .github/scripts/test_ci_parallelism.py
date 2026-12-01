@@ -119,6 +119,22 @@ class Example(unittest.TestCase):
         self.assertEqual(json.loads(result.stdout)["selected"], 1)
 
 
+class DependabotTests(unittest.TestCase):
+    def test_docker_update_directories_contain_manifests(self):
+        config = yaml.load((ROOT / ".github/dependabot.yml").read_text(), Loader=yaml.BaseLoader)
+        updates = [item for item in config["updates"] if item["package-ecosystem"] == "docker"]
+        self.assertTrue(updates)
+        for item in updates:
+            directories = item.get("directories", [item.get("directory")])
+            self.assertTrue(directories)
+            for directory in directories:
+                with self.subTest(directory=directory):
+                    self.assertIsInstance(directory, str)
+                    path = ROOT / directory.lstrip("/")
+                    self.assertTrue((path / "Dockerfile").is_file(),
+                                    "Dependabot Docker scan must select a directory with a Dockerfile")
+
+
 class WorkflowTests(unittest.TestCase):
     def test_all_skills_lanes_are_required_by_both_evidence_owners(self):
         jobs = workflow("skills-project-specs-ci.yml")["jobs"]

@@ -2595,7 +2595,7 @@ not verified, pending that qualification and subsequent rollout.
 
 <!-- /FEATURE: FEAT-009 -->
 
-<!-- FEATURE: FEAT-010 reqs=REQ-011 status=ready delivery=implemented priority=P0 version=11 -->
+<!-- FEATURE: FEAT-010 reqs=REQ-011 status=ready delivery=implemented priority=P0 version=13 -->
 ### FEAT-010: Claim-bound whole-repository commit transaction
 
 #### Requirements Covered
@@ -2644,6 +2644,19 @@ Begin returns the canonical authorization path and a per-target claim-path map,
 so a branch switch never requires guessing private paths from the intake ref.
 A retained conflict supports a private temporary-index preview before reviewed
 continuation; preview never changes the real index.
+
+Copy the real index timestamp into the private preview before staging. Git uses
+that timestamp to detect potentially stale file metadata; renewing it can hide
+a same-size edit whose file timestamp is unchanged. Capture the original stat
+before copying, retain private temporary-file creation and directory ownership,
+and leave the real index untouched. Existing reviewed-tree, staged-blob and
+committed-tree checks remain mandatory.
+
+Verification of the timestamp correction: the real-Git regression fails with
+the original copy behavior and passes after preserving timestamps. All 67
+commit-transaction tests and nine support-repair tests pass. A scoped private
+installation matches source and passes the regression plus all nine support
+checks. This does not establish activation in existing native agent sessions.
 
 `prepare`, `execute` and `review` retain exact per-attempt tree claims. Direct
 root attempts use new schema identities; delegated Implement and
@@ -2809,6 +2822,11 @@ their existing owners.
   unused claim admits independently authorized new work; a cancelled actual
   commit permits metadata-only review without reopening execution. Recorded
   base advancement cannot be replaced by a sibling descendant.
+
+- TDD-011: A same-size edit with unchanged file timestamps produces the same
+  preview and actual staged tree, distinct from the original tree. Previewing
+  preserves real-index bytes and timestamp, starts with a private temporary
+  index and removes it afterward.
 
 #### Validation Plan
 
@@ -9155,7 +9173,7 @@ acceptance rather than inferred from deterministic tests.
 
 <!-- /FEATURE: FEAT-041 -->
 
-<!-- FEATURE: FEAT-042 reqs=REQ-043 status=ready delivery=implemented priority=P1 version=11 -->
+<!-- FEATURE: FEAT-042 reqs=REQ-043 status=ready delivery=implemented priority=P1 version=14 -->
 ### FEAT-042: Reviewed ordinary PR and publication completion
 
 #### Requirements Covered
@@ -9167,6 +9185,72 @@ acceptance rather than inferred from deterministic tests.
 The existing reviewed broker already requires operator dispatch, exact review evidence and protected merge. PR #223 exposed a duplicated setup-uv release hash in cxcli workflow tests and a latent Required CI self-gate: matrix-expanded orchestration check names miss name-only exclusions. The accepted revision separates default PR creation from explicit merge intent and repairs both causal owners.
 
 #### Design Details
+
+Approved historical recovery disposition:
+
+The user approved stopping recurring recovery for PR #270's exact original
+result using independently verified PR #296 as successor. Repository policy
+freezes the original and successor repository/PR/head/result/broker identities,
+failed run attempts and the retained uncertain dispatch artifact ID and digest.
+Portable templates provide the mechanism without this repository-specific pair.
+No generic failure exemption or compatibility path is introduced.
+
+A distinct `merge-recovery-superseded/v1` receipt has outcome `superseded`.
+Only a fresh allowlisted actor and triggering actor on the trusted default
+completion workflow, attempt one, may issue it under the existing per-PR
+recovery concurrency group. The dedicated manual mode excludes ordinary
+candidate discovery and unrelated Required CI status writes. Independently
+authenticate both merge intents/results and containment, the successor's
+successful completion producer/job and exact CI/Pages evidence, the failed
+attempts and the uncertain journal. Require prior target writers to be terminal;
+quiescence never proves that an uncertain dispatch had no remote effect.
+
+Issuance writes only the disposition artifact. Verify uploaded identity, digest
+and actual expiry covering the original intent's remaining 30-day discovery
+window. Consumers require a successful trusted issuance job and keep superseded
+targets separate from completed targets. Hourly and targeted recovery report the
+disposition without scheduling dispatch or Pages work; manual retries reject it.
+Recheck before dispatch to fence a plan selected before disposition issuance.
+Missing, conflicting, malformed or expired records fail closed for that target
+without weakening unrelated target handling or global transport failures.
+
+Leave normal exact-result CI verification, Pages verification and successful
+completion emission strict. Release qualification cannot consume a disposition
+as proof. Historical failures and the uncertain journal remain unchanged. No
+credential, permission expansion, CI inventory, PR admission, merge, release,
+cancellation or Pages-publication effect is authorized by issuance. Existing
+recovery and Required CI behavior for every other PR remains unchanged.
+
+Focused validation covers exact-pair issuance; actor/rerun/source/identity and
+successor-proof rejection; journal tampering; active writers; duplicate, expired
+or deleted evidence; hourly/callback/retry routing; stale-plan fencing; zero
+external effects; unchanged unrelated targets; and continued original-result
+verification/release rejection. Publish through normal review and protected
+merge, then issue the single disposition and independently observe actual
+scheduled recovery. Local tests and source deployment do not prove live outcome.
+
+Implemented the separate manual issuance job, authenticated disposition reader,
+all-route filtering and pre-effect fence in the completion owner and aligned
+ordinary/automation templates. The exact repository pair is policy-bound; no
+portable default exception is present. Source validation passed 149 merge,
+completion and publication cases, 11 workflow contracts and 19 release
+qualification cases, including supersession schema rejection. Ruff, workflow
+syntax and changed-scope Markdown checks passed. Independent review identified
+missing-receipt admission, newer uncertain-producer attempts and noncanonical
+lock identities; all now block with focused regressions. Before issuance and
+upload verification, drain other completion runs, including queued old-code
+dispatch and Pages writers. The supported task-private installation matches
+source bytes; shared hook bytes and registration are unchanged. Protected publication,
+actual issuance and scheduled recovery verification remain separate pending
+boundaries. The first hosted candidate exposed an undeclared dependency in the
+closed protected-merge support group. The same local regression failed before
+adding merge_recovery between merge_gate and merge_completion; all 14 trusted
+runtime tests then passed. This repairs isolated loading without ambient import
+fallbacks. Shared global runtime adoption is deferred to a coordinated update;
+the hosted workflow uses its own reviewed repository registry. Delivery remains
+implemented, not live verified.
+
+Manual completion recovery accepts a complete failed-run ID/attempt pair, mutually exclusive with ordinary source callbacks. The trusted completion owner validates the numeric operator and triggering actor, fresh dispatch attempt, default workflow, original result routing receipt and broker intent, merged result containment, and the current terminal failed producer. Under the existing per-PR result-CI concurrency group it journals the failed run number, workflow, original broker and result identities before a replacement dispatch. A distinct newer correlated run settles that request only with matching trusted routing; missing or ambiguous replacement evidence blocks retries. A successful or running producer, stale attempt, foreign workflow/broker or unauthorized actor cannot request effects. The new workflow tests the original result SHA; old failures remain visible. Ordinary schedules and callbacks never initiate replacements. Retry journal discovery rejects non-workflow-dispatch producers before ancestry checks and artifact downloads, reducing work across retained automatic recovery history. Every manual-dispatch journal remains subject to provenance and uncertainty validation even when its original operator is no longer allowlisted; actor revocation cannot erase evidence of a possible prior effect. Existing whole-run success, exact-result artifacts, service qualification and Pages gates remain authoritative. GitHub provides no atomic compare-and-swap against an independent human rerun, so recheck immediately before the effect and preserve any concurrent evidence.
 
 Plain create-pr performs nested read-only code-review of the complete proposed diff and affected callers after final base synchronization, before push or PR creation. The parent owns bounded safe repairs, validation and renewed review. After publication, review-pr refreshes GitHub state and readiness; create-pr stops at the reviewed PR. Remove the redundant create-pr --prepare-only interface without a compatibility alias. Multi-branch preparation does not assume previous branches were merged.
 
@@ -9271,6 +9355,16 @@ Implemented candidate diagnostic visibility in the deployed completion workflow 
 Revision 5 implements PR-only create-pr defaults, complete nested code-review before publication, early one-time combined review-and-merge delegation and mandatory parent-owned review-pr for every unmerged PR. Updated instructions, metadata, evaluations, direct release/image/Helm callers and documentation preserve receipts, grants, deadlines, publication checkpoints and SDLC isolation. Removed the redundant create-pr preparation flag and check-name exclusions. CI now resolves orchestration producer provenance; cxcli workflow tests enforce structural immutable action pinning without a golden release hash. Refreshed all eight affected installed skill payloads while preserving their owners. No commit, deployment, PR update or live merge was performed.
 
 #### Verification Evidence
+
+Implemented manual failed-result recovery in the completion helper, workflow and
+reusable template. Focused completion and merge-gate tests pass, including
+unauthorized/stale requests, untrusted artifact names, missing journals, distinct
+replacement routing and accepted dispatch with a lost acknowledgement. Workflow
+and release-qualification contract tests pass. Scoped private installation through
+the supported installer matched source bytes, and all ten recovery tests passed
+from the installed helper. Global activation is deferred to preserve concurrent
+consumers of the existing source-owned installation. Deployed recovery and
+renewed exact-result success remain pending.
 
 Revision 9 local verification: the new empty-association and discovery-to-publication regressions failed against the original helper and pass with the repair. All 69 merge-gate, 40 completion and 5 workflow-contract tests pass (114 total); the latter uses the CI-pinned PyYAML 6.0.3 in an isolated environment. Scoped Ruff lint, changed-range formatting, Python syntax, Markdown, paired-spec and diff checks pass. Unrelated pre-existing whole-file formatting was preserved. Independent read-only code/security review found no blocking issue and separately passed all 69 merge-gate tests. No deployment or installed-copy parity is claimed. After default-branch activation, a dedicated unmerged maintainer-owned fork PR must prove the empty-association path and same-head rerun transitions in the corresponding CI event handlers before hourly/manual recovery intervenes. Source tests, deployment, installed-copy parity and live evidence remain separate; no GitHub scheduling SLA is promised.
 
@@ -19863,6 +19957,14 @@ The explicit phase-upgrade owner preserves completed old assignments and support
 reviewed helper settlement without granting another worker or test attempt.
 
 #### Verification Evidence
+
+The liveness lock regression now observes failed execution acquisition after the
+owner has unwound the project lock and holds the next attempt until an independent
+process probes that release. A controlled scheduling pause reproduced the former
+false-positive contention result before repair and passes afterward. All six
+focused lock-contract tests pass, retaining real-process contention and the
+exactly-once body assertion. Production lock acquisition and retry behavior are
+unchanged; this qualifies the test oracle, not a new native runtime behavior.
 
 The first installed engine upgrade was observed at a quiescent live run. Exact
 source/installed parity, fresh hook loading, one-way phase adoption and normal

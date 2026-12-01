@@ -1328,7 +1328,10 @@ class GitLifecycleTests(WorkerResultContractCases, unittest.TestCase):
             snapshot["clarifications"].append(intent)
             _revision(self.run_dir, binding, snapshot)
             intent = binding["revisions"][-1]["intent_sha256"]
+            from workflow_impact import load_current
+            prior_sha256 = load_current(self.run_dir, required=True)[1]
             receipt = {
+                "prior_impact_sha256": prior_sha256,
                 "schema": "workflow/objective-impact-receipt-v1",
                 "workflow": "agentic-sdlc",
                 "generation": generation,
@@ -3492,7 +3495,7 @@ class ManagedOuterLifecycleTests(unittest.TestCase):
                 "constraints": [], "acceptance_criteria": ["all declared tests pass"],
                 "clarifications": [],
                 "provenance": {"kind": "direct_request", "source_sha256": "a" * 64},
-            })["run_dir"])
+            }, max_parallel_workers=1)["run_dir"])
             refined = refinement(run_dir)
             claim = {key: refined[key] for key in ("objective_id", "revision", "intent_sha256")}
             claim.update(schema=CLAIM_SCHEMA, declared_effects=["execution"],

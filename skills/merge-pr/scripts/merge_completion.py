@@ -16,6 +16,8 @@ import sys
 from urllib.parse import quote
 import zipfile
 
+import merge_recovery
+
 from merge_gate import (
     ACTIONS_BOT_ID,
     ApiFailure,
@@ -230,14 +232,127 @@ def validate_ci_run(api, run, intent, result, workflow, policy):
     }
 
 
-def prepare_dispatch(api, intent, policy):
+def retry_request(api, policy, event):
+    """Admit one fresh operator request; callbacks never grant retry authority."""
+    inputs = event.get("inputs") or {}
+    fields = ("retry_run_id", "retry_run_attempt")
+    if not any(inputs.get(key) for key in fields):
+        return None
+    default = trusted_runtime(api)
+    require(not any(inputs.get(key) for key in ("source_run_id", "source_run_attempt")),
+            "Retry and notification inputs are mutually exclusive")
+    require(os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"
+            and os.environ.get("GITHUB_RUN_ATTEMPT") == "1"
+            and int(os.environ.get("GITHUB_ACTOR_ID", "0")) in operator_ids(),
+            "Result retry requires a fresh allowlisted operator dispatch")
+    producer = api.api(f"actions/runs/{int(os.environ['GITHUB_RUN_ID'])}")
+    trusted_run(api, producer, policy["completion_workflow"], default)
+    require(producer["event"] == "workflow_dispatch" and producer["run_attempt"] == 1
+            and producer["actor"]["id"] in operator_ids()
+            and producer.get("triggering_actor", {}).get("id") in operator_ids(),
+            "Unauthorized retry producer or rerun")
+    run = notification_source(api, {"source_run_id": inputs.get(fields[0]),
+                                    "source_run_attempt": inputs.get(fields[1])})
+    current = api.api(f"actions/runs/{run['id']}")
+    require(current["run_attempt"] == run["run_attempt"]
+            and current["status"] == "completed"
+            and current["conclusion"] in {"failure", "timed_out", "cancelled", "startup_failure"},
+            "Retry source is not the current terminal failed attempt")
+    target = route_target(api, policy, current)
+    return {**target, "retry": {
+        "run_id": current["id"], "run_attempt": current["run_attempt"],
+        "run_number": current["run_number"],
+        "workflow": current["path"].removeprefix(".github/workflows/"),
+        "broker_run_id": target["run_id"], "broker_run_attempt": target["run_attempt"],
+    }}
+
+
+def retry_dispatch_plan(api, intent, policy, retry, result, *, for_dispatch=False):
+    require(all(retry[key] == intent[key] for key in ("pr", "head", "run_id", "run_attempt")),
+            "Retry target differs from the original merge intent")
+    failed = retry["retry"]
+    workflow = failed["workflow"]
+    require(workflow in intent["ci_workflows"], "Retry workflow is outside the merge intent")
+    current = api.api(f"actions/runs/{failed['run_id']}")
+    require(current["run_attempt"] == failed["run_attempt"]
+            and current["status"] == "completed"
+            and current["conclusion"] in {"failure", "timed_out", "cancelled", "startup_failure"},
+            "Retry source changed before dispatch")
+    require(route_target(api, policy, current) == {k: retry[k] for k in ("pr", "head", "run_id", "run_attempt")},
+            "Retry routing changed before dispatch")
+    runs = matching_runs(api, workflow, correlation(api.repo, intent["pr"], result, workflow))
+    require(any(run["id"] == failed["run_id"] and run["run_attempt"] == failed["run_attempt"] for run in runs),
+            "Retry source is not a correlated result run")
+    newer = [run for run in runs if (run["run_number"], run["run_attempt"]) >
+             (failed["run_number"], failed["run_attempt"])]
+    previous = []
+    prefix = f"merge-dispatch-{intent['pr']}-{result}-"
+    for artifact in api.pages("actions/artifacts", "artifacts"):
+        if not artifact["name"].startswith(prefix) or artifact["expired"]:
+            continue
+        candidate = api.api(f"actions/runs/{artifact['workflow_run']['id']}")
+        # Retry authority can only originate from workflow_dispatch. Retain
+        # manual journals even if their operator has since been revoked.
+        if candidate["event"] != "workflow_dispatch":
+            continue
+        if not producer_matches(api, candidate, policy["completion_workflow"], intent["base"]):
+            continue
+        trusted_run(api, candidate, policy["completion_workflow"], intent["base"])
+        value = api.artifact(artifact["id"], "dispatch.json")
+        if value.get("retry") != failed:
+            continue
+        producer = api.api(f"actions/runs/{artifact['workflow_run']['id']}/attempts/{value['run_attempt']}")
+        trusted_run(api, producer, policy["completion_workflow"], intent["base"])
+        require(value["schema"] == "merge-dispatch/v1" and value["repository"] == api.repo
+                and value["pr"] == intent["pr"] and value["result_sha"] == result
+                and value["run_id"] == producer["id"] and value["run_attempt"] == producer["run_attempt"]
+                and producer["event"] == "workflow_dispatch" and producer["actor"]["id"] in operator_ids()
+                and artifact["name"] == prefix + f"{producer['id']}-{producer['run_attempt']}",
+                "Invalid retry dispatch journal provenance")
+        owned = (producer["id"], producer["run_attempt"]) == (
+            int(os.environ["GITHUB_RUN_ID"]), int(os.environ["GITHUB_RUN_ATTEMPT"]))
+        if not (for_dispatch and owned):
+            previous.append(value)
+    if newer:
+        require(previous and len(newer) == 1, "Stale retry source or ambiguous replacement")
+        require(route_target(api, policy, newer[0]) == {k: retry[k] for k in ("pr", "head", "run_id", "run_attempt")},
+                "Replacement routing differs from the original intent")
+        return []
+    require(not previous, "Previous retry dispatch has an uncertain outcome; reconcile before retry")
+    return [workflow]
+
+
+def request_result_ci(api, intent, result, workflow):
+    response = api.api(f"actions/workflows/{quote(workflow, safe='')}/dispatches", "POST", {
+        "ref": intent["base"], "inputs": {
+            "result_sha": result, "merge_pr": str(intent["pr"]),
+            "broker_run_id": str(intent["run_id"]), "broker_run_attempt": str(intent["run_attempt"]),
+            "correlation_id": correlation(api.repo, intent["pr"], result, workflow),
+        },
+    })
+    require(type(response.get("workflow_run_id")) is int,
+            "Dispatch response is ambiguous; reconcile before retry")
+    return {"workflow": workflow, "run_id": response["workflow_run_id"]}
+
+
+def dispatch_retry(api, intent, policy, retry, journal):
+    expected = prepare_dispatch(api, intent, policy, retry=retry, for_dispatch=True)
+    artifact_id = int(os.environ.get("DISPATCH_ARTIFACT_ID", "0"))
+    require(journal == expected and artifact_id > 0
+            and api.artifact(artifact_id, "dispatch.json") == journal,
+            "Retry dispatch journal must be uploaded before effects")
+    pending = [request_result_ci(api, intent, journal["result_sha"], workflow)
+               for workflow in journal["workflows"]]
+    return {"outcome": "pending", "pr": intent["pr"], "result_sha": journal["result_sha"], "pending": pending}
+
+
+def prepare_dispatch(api, intent, policy, *, retry=None, for_dispatch=False):
     result = merged_result(api, intent)
-    missing = [
-        w
-        for w in intent["ci_workflows"]
+    missing = retry_dispatch_plan(api, intent, policy, retry, result, for_dispatch=for_dispatch) if retry else [
+        w for w in intent["ci_workflows"]
         if not matching_runs(api, w, correlation(api.repo, intent["pr"], result, w))
     ]
-    if missing:
+    if missing and not retry:
         prefix = f"merge-dispatch-{intent['pr']}-{result}-"
         for artifact in api.pages("actions/artifacts", "artifacts"):
             if not artifact["name"].startswith(prefix) or artifact["expired"]:
@@ -266,6 +381,7 @@ def prepare_dispatch(api, intent, policy):
         "pr": intent["pr"],
         "result_sha": result,
         "workflows": missing,
+        **({"retry": retry["retry"]} if retry else {}),
         "run_id": int(os.environ["GITHUB_RUN_ID"]),
         "run_attempt": int(os.environ["GITHUB_RUN_ATTEMPT"]),
     }
@@ -297,27 +413,7 @@ def verify_or_dispatch(api, intent, policy, dispatch=False, journal=None):
                 )
                 # A failed/ambiguous response is never blindly retried. A later
                 # reconciliation first searches the stable correlation identity.
-                response = api.api(
-                    f"actions/workflows/{quote(workflow, safe='')}/dispatches",
-                    "POST",
-                    {
-                        "ref": intent["base"],
-                        "inputs": {
-                            "result_sha": result,
-                            "merge_pr": str(intent["pr"]),
-                            "broker_run_id": str(intent["run_id"]),
-                            "broker_run_attempt": str(intent["run_attempt"]),
-                            "correlation_id": corr,
-                        },
-                    },
-                )
-                require(
-                    type(response.get("workflow_run_id")) is int,
-                    "Dispatch response is ambiguous; reconcile before retry",
-                )
-                pending.append(
-                    {"workflow": workflow, "run_id": response["workflow_run_id"]}
-                )
+                pending.append(request_result_ci(api, intent, result, workflow))
             else:
                 pending.append({"workflow": workflow})
             continue
@@ -521,10 +617,21 @@ def notify_result(api, policy, event):
 
 
 def targets(api, policy, event):
+    return merge_recovery.filter_targets(
+        api, policy, recovery_targets(api, policy, event),
+        retry=bool((event.get("inputs") or {}).get("retry_run_id")),
+    )
+
+
+def recovery_targets(api, policy, event):
     # Listing/transport failures remain global. Receipt errors are isolated by
     # artifact identity and become failing matrix entries, not successful skips.
     default = api.repo_info()["default_branch"]
     inputs = event.get("inputs") or {}
+    require(not inputs.get("supersede_pr"), "Supersession uses a separate issuance job")
+    retry = retry_request(api, policy, event)
+    if retry:
+        return [{k: retry[k] for k in ("pr", "head", "run_id", "run_attempt")}]
     if any(inputs.get(k) for k in ("source_run_id", "source_run_attempt")):
         require(os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch",
                 "Notification inputs require workflow_dispatch")
@@ -804,6 +911,8 @@ def main():
     parser.add_argument(
         "action",
         choices=[
+            "supersede",
+            "verify-supersession",
             "notify-result",
             "targets",
             "prepare-dispatch",
@@ -827,6 +936,7 @@ def main():
     parser.add_argument("--output")
     parser.add_argument("--dispatch-record")
     parser.add_argument("--pages-record")
+    parser.add_argument("--supersession-record")
     parser.add_argument("--request", action="store_true")
     args = parser.parse_args()
     try:
@@ -842,6 +952,8 @@ def main():
             else {}
         )
         if args.action in {
+            "supersede",
+            "verify-supersession",
             "notify-result",
             "targets",
             "prepare-dispatch",
@@ -850,7 +962,11 @@ def main():
             "pages",
         }:
             trusted_runtime(api)
-        if args.action == "notify-result":
+        if args.action == "supersede":
+            result = merge_recovery.issue(api, policy, event)
+        elif args.action == "verify-supersession":
+            result = merge_recovery.verify_upload(api, policy, args.supersession_record)
+        elif args.action == "notify-result":
             result = notify_result(api, policy, event)
         elif args.action == "targets":
             result = targets(api, policy, event)
@@ -876,8 +992,10 @@ def main():
             intent = read_intent(
                 api, args.run_id, args.run_attempt, args.pr, args.head, policy
             )
+            if args.action in {"prepare-dispatch", "dispatch", "prepare-pages", "pages"}:
+                merge_recovery.fence(api, policy, intent)
             if args.action == "prepare-dispatch":
-                result = prepare_dispatch(api, intent, policy)
+                result = prepare_dispatch(api, intent, policy, retry=retry_request(api, policy, event))
                 with open(os.environ["GITHUB_OUTPUT"], "a") as stream:
                     stream.write(f"result_sha={result['result_sha']}\n")
             elif args.action == "prepare-pages":
@@ -927,6 +1045,9 @@ def main():
                             + str(result["outcome"] == "complete").lower()
                             + "\n"
                         )
+            elif args.action == "dispatch" and retry_request(api, policy, event):
+                result = dispatch_retry(api, intent, policy, retry_request(api, policy, event),
+                                        json.loads(Path(args.dispatch_record).read_text()))
             else:
                 result = verify_or_dispatch(
                     api,

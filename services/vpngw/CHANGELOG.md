@@ -55,6 +55,11 @@ All notable changes to this project are tracked here. This changelog follows
   mixed topologies and all-owner qualification remain separate from these checks
   and local simulated-cloud verification.
 
+- Use APT's native mirror selection in the disposable native and historical
+  package fixtures, with official Ubuntu mirrors, bounded connection waits and
+  strict index-update failures. Retain package signatures, version/hash checks,
+  product deadlines and the complete qualification matrix.
+
 ## [nebius-vpngw-v0.7.2] - 2026-11-29
 
 - Upgrade healthy retained VM-HA pairs with a rolling release transition: plain

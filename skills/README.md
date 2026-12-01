@@ -2752,6 +2752,12 @@ documents the native runner and reports unavailable credentials or traces as
 
 ## Ordinary PR and publication completion
 
+Failed result CI stays blocking. After an authorized causal repair, the existing
+completion owner supports a fresh allowlisted operator request for one exact
+failed run. It tests the original merged result with the current trusted workflow,
+journals before effects and preserves failures; scheduled recovery never retries.
+See [the protected Actions protocol](merge-pr/references/actions-protocol.md).
+
 `create-pr` defaults to complete code-review before publication, safe fixes and
 a reviewed PR. Only explicit merge intent continues to merge-pr. `merge-pr` is the only ordinary merge
 owner used by create-pr and all three publish skills. Review agents run locally;

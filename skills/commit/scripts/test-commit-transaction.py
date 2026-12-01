@@ -307,6 +307,43 @@ class TransactionFixture(unittest.TestCase):
 
 
 class CommitTransactionTest(TransactionFixture):
+    def test_preview_detects_racy_same_size_edit_and_preserves_real_index(self):
+        git(self.root, "config", "core.trustctime", "false")
+        git(self.root, "config", "core.checkStat", "minimal")
+        path = self.root / "racy.txt"
+        path.write_text("before\n", encoding="utf-8")
+        stamp = int(time.time()) - 5
+        os.utime(path, (stamp, stamp))
+        git(self.root, "add", "-A")
+        original_tree = git(self.root, "write-tree")
+        index = transaction._index_path(self.root)
+        os.utime(index, (stamp, stamp))
+        index_bytes, index_mtime = index.read_bytes(), index.stat().st_mtime_ns
+        path.write_text("after!\n", encoding="utf-8")
+        os.utime(path, (stamp, stamp))
+        private = self.base / "preview"
+        original_run = transaction._run_git
+        initial_modes = []
+
+        def inspect_private_index(root, arguments, **kwargs):
+            environment = kwargs.get("env", {})
+            if arguments == ("add", "-A") and "GIT_INDEX_FILE" in environment:
+                initial_modes.append(
+                    Path(environment["GIT_INDEX_FILE"]).stat().st_mode & 0o777
+                )
+            return original_run(root, arguments, **kwargs)
+
+        with mock.patch.object(transaction, "_run_git", side_effect=inspect_private_index):
+            tree, _ = transaction._preview_tree(self.root, private)
+        self.assertEqual(initial_modes, [0o600])
+        self.assertEqual(private.stat().st_mode & 0o777, 0o700)
+        self.assertEqual(index.read_bytes(), index_bytes)
+        self.assertEqual(index.stat().st_mtime_ns, index_mtime)
+        self.assertEqual(list(private.iterdir()), [])
+        git(self.root, "add", "-A")
+        self.assertNotEqual(tree, original_tree)
+        self.assertEqual(tree, git(self.root, "write-tree"))
+
     def test_terminal_old_task_evidence_survives_fresh_task(self):
         self.configure_origin()
         for outcome in ("completed", "cancelled"):

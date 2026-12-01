@@ -184,7 +184,7 @@ class SourceRevisionTests(SourceFixture):
                          "statement": item["key"], "disposition": "changed_contract", "requirements": ["REQ-001"],
                          "design": ["FEAT-001"], "effects": ["design", "requirements"], "reason": None,
                      } for item in statement_inventory(value["extracted"])])
-        settle(self.run, claim)
+        settle(self.run, claim, execution_id="SLICE-001")
         original = self.fixture.plan.read_text()
         plan = self.fixture.plan.with_name("SLICE-001.plan.v2.md")
         plan.write_text(original.replace("Plan v1", "Plan v2") + "\n### TASK-002" +

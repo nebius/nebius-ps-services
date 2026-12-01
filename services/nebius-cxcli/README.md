@@ -458,6 +458,11 @@ modules retain their containing package through `platform-infra//modules/...`
 source addresses. This lets Terraform initialize their shared sibling VM module.
 After updating the catalog, rerun `render` to refresh existing generated sources.
 
+The bundled VictoriaLogs Single chart uses the vendor's official OCI repository
+at `oci://ghcr.io/victoriametrics/helm-charts`, retaining chart version `0.13.9`.
+This avoids expiring release-download redirects while using the same chart
+archive. Existing rendered generations retain their frozen source identity.
+
 The MK8s wizard offers None, Label, Taint, or Both for each new node group and
 saves native `node_labels` and `taints` in `config.yaml`. When adding SFS and
 MK8s together, ordinary wizards configure shared storage before node groups.
@@ -971,7 +976,10 @@ Its dedicated NAT probe integration step requires Docker and verifies the privat
 SSH collector with two isolated Linux SSH servers, without cloud credentials.
 The fixture simulates foreign Linux input ownership on every host and stages
 known-hosts data and private keys in owner-only container runtime files, keeping
-strict SSH trust and client-identity checks active.
+strict SSH trust and client-identity checks active. Both NAT test images use
+signed official Ubuntu mirror selection, bounded HTTP waits and strict index
+failures. Plain build output retains acquisition errors in CI diagnostics; gateway
+bootstrap and package choices remain unchanged.
 Merge-identity and result-evidence jobs also verify authenticated post-merge runs.
 Workflow tests require exactly one setup-uv action pinned to a full commit SHA,
 while preserving uv version, cache inputs, conditions and setup ordering.

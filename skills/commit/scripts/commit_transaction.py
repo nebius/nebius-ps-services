@@ -587,7 +587,13 @@ def _preview_tree(root: Path, private_root: Path) -> tuple[str, str]:
     preview_index = Path(temporary_name)
     try:
         if source_index.exists():
-            shutil.copy2(source_index, preview_index)
+            index_stat = source_index.stat()
+            shutil.copyfile(source_index, preview_index)
+            # Git uses index mtime to detect racily clean entries. A fresh
+            # copy timestamp can hide same-size edits from the preview.
+            os.utime(
+                preview_index, ns=(index_stat.st_atime_ns, index_stat.st_mtime_ns)
+            )
         else:
             preview_index.unlink(missing_ok=True)
         environment = _git_environment(root)

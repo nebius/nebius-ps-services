@@ -6383,6 +6383,12 @@ checks that an unrelated BGP session, its routes and traffic remain intact under
 both owner bindings. Cloud fencing, peer-provider
 return routing and genuine release upgrades require their separate live trials.
 
+Both native and historical fixtures use APT's built-in selection between official
+Ubuntu mirrors, retaining signed indexes, suites and components. Bounded connection
+waits and strict update failures keep unavailable mirrors from silently producing
+incomplete package indexes. Product observation deadlines and qualification checks
+remain unchanged.
+
 Historical package qualification uses a separate Ubuntu 24.04 fixture:
 
 ```bash

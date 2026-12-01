@@ -406,6 +406,7 @@ class VerifierContractTests(unittest.TestCase):
         self.assertIn("Unbound active run does not infer ownership", [check.name for check in ctx.checks])
         self.assertIn("Committed features do not invent a UAT route", [check.name for check in ctx.checks])
         self.assertIn("Continue to coordinator-selected slice UAT", [check.name for check in ctx.checks])
+        self.assertIn("Phase retry counters do not impose a repair ceiling", [check.name for check in ctx.checks])
 
     def test_hook_fixture_seed_isolates_a_distinct_source_catalog(self):
         source = self.source_contract_context().skills_root
@@ -454,7 +455,7 @@ class VerifierContractTests(unittest.TestCase):
         ctx = self.source_contract_context()
         spec = verifier.suite_checks.suite_catalog(ctx.skills_root)["objective"]
         result = verifier.suite_checks.execute(spec, dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
-        self.assertEqual(result.returncode, 0, "direct intake suite failed to execute")
+        self.assertEqual(result.returncode, 0, result.detail)
         methods = {name.rsplit(".", 1)[-1] for name in result.passed}
         self.assertIn("test_public_interface_is_mirrored", methods)
         self.assertIn("test_valid_specs_emit_current_advisory_snapshot", methods)
@@ -1223,7 +1224,8 @@ class VerifierContractTests(unittest.TestCase):
                 [
                     "publication-guard --publication-action create-pr",
                     "Before staging, committing, fetching for publication",
-                    "Only a genuinely unmanaged manual worktree may pass as `unmanaged`",
+                    "Only a genuinely unmanaged manual worktree or an authenticated released "
+                    "automatic delivery checkout may pass as `unmanaged`",
                 ]
             ),
         }

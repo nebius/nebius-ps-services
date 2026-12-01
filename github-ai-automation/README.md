@@ -166,6 +166,8 @@ redirect its key. Kimi K3 is a candidate, not a qualified winner.
 `AI_AUTOMATION_IMAGE_QUALIFICATION_RUN_ID` selects the image producer run.
 The image workflow resolves the Codex selector to one exact version and SHA-512
 integrity value before building; `uv.lock` pins Python dependencies.
+The sandbox's final image includes `libatomic1` for the copied Node 26 runtime;
+copying the Node executable from its builder does not include shared libraries.
 
 `config/policy.json`, `config/skills.json`, `config/validation.json` and
 `config/release-projects.json` are

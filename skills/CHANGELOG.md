@@ -85,6 +85,34 @@ All notable changes to the reusable Agent Skills are tracked here.
   Bind issue handoff and UAT eligibility to the verified combined delivery,
   retaining the original execution evidence separately.
 
+- Synchronize the Worktree liveness lock regression after acquisition unwind
+  and before retry, preventing the probe from racing valid lock ownership.
+  Retain real-process contention, lock-release and exactly-once body assertions;
+  production lock and retry behavior is unchanged.
+
+- Add explicit historical recovery supersession with exact original/successor
+  identities, authenticated evidence, operator-only issuance and expiry checks.
+  Preserve failed CI and uncertain journals; current PR, CI and release gates
+  remain unchanged. Missing disposition evidence blocks only its target.
+  Include the recovery helper in the closed protected-merge support group.
+
+- Exclude scheduled and workflow-completion journals before downloading manual
+  retry evidence. Preserve revoked-operator history, uncertain-dispatch guards
+  and exact-result checks while reducing retained-history scan costs.
+
+- Preserve the real index timestamp in temporary commit previews so Git's
+  cached file metadata cannot hide same-size edits. Keep exact reviewed-tree
+  checks, private preview ownership and real-index preservation unchanged.
+
+- Add explicit, journaled recovery for one failed result-CI run after its causal
+  repair, retaining original merge identity, failed history and publication gates.
+
+- Repair CI fixtures to use execution-scoped phase state, authenticated impact
+  ancestry, explicit worker ceilings, per-issue repair budgets and owner-private
+  locks without weakening production validation or cleanup guards. Align
+  statistics task identities, complete document-program capability coverage,
+  and verifier expectations with the current publication and repair contracts.
+
 - Verify retained resource-isolation source through its complete owning proof
   during readiness, preserving original byte hashes and detecting proof drift.
   Distinguish narrow Python reference/generation expressions from embedded
@@ -2206,6 +2234,11 @@ All notable changes to the reusable Agent Skills are tracked here.
   Testmon feedback intersects affected tests with the same safety exclusions.
 
 ### Changed
+
+- Allow explicitly requested new PR branches in private execution repositories
+  while preserving a dirty caller. Freeze the remote base and absent target,
+  retain canonical commit and push gates, and bind the created PR without
+  replacing the original authority or absorbing unrelated work.
 
 - Make `design` load and apply relevant `nebius`, `ai-agent-design`, `ai-stack`
   and `app-stack` workflows, reusing AI component decisions before application
