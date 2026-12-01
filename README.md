@@ -103,6 +103,8 @@ Source checks, workflow adapters, native harness regressions and four Worktree
 test shards run independently after checkout identity validation. Shards keep
 whole test classes together and cover every discovered test exactly once;
 failures remain blocking. Candidate and post-merge evidence wait for all lanes.
+Document dependency installation and rendering validation each have a separate
+five-minute step limit, so setup cannot consume the validation budget.
 All skill resources still trigger the workflow because installed payload and
 catalog checks cross skill boundaries.
 

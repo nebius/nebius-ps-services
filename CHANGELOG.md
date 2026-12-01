@@ -6,6 +6,9 @@ project folder.
 
 ## [Unreleased]
 
+- Give document CI dependency installation and validation separate mandatory
+  five-minute steps, preserving all rendering checks and failure propagation.
+
 - Add explicit historical recovery supersession with exact original/successor
   identities, authenticated evidence, operator-only issuance and expiry checks.
   Preserve failed CI and uncertain journals; current PR, CI and release gates

@@ -397,7 +397,7 @@ remain unverified; the requirement stays active and delivery implemented.
 
 <!-- /FEATURE: FEAT-003 -->
 
-<!-- FEATURE: FEAT-004 reqs=REQ-004 status=ready delivery=implemented priority=P1 version=1 -->
+<!-- FEATURE: FEAT-004 reqs=REQ-004 status=ready delivery=implemented priority=P1 version=2 -->
 ### FEAT-004: Independent Skills validation lanes
 
 #### Requirements Covered
@@ -427,6 +427,13 @@ and result evidence depend on all validation jobs. Keep the workflow identity,
 input protocol and result-routing artifacts unchanged. Include helper source
 and tests in both workflow path filters and merge policy. VPN build depends
 only on validated identity; terminal evidence retains all existing test gates.
+
+Document dependency installation and rendering validation remain sequential
+mandatory steps in the source lane, each with its own five-minute limit.
+They share the isolated virtual environment; the validation step explicitly
+resolves its interpreter. The combined maximum is ten minutes. Dependency
+setup failure prevents validation and still fails the job; neither step uses
+continue-on-error. All preflight, contract, rendering and lint commands remain.
 
 #### Selected Option
 
@@ -517,6 +524,14 @@ Baseline timings came from hosted run metadata and bounded job log summaries.
 No modified hosted run has executed. Local timings are not comparable hosted
 performance evidence; deployment, queue behavior and latency gains remain
 unverified until representative PR and exact-result attempts complete.
+
+Follow-up incident evidence: hosted Skills run 46654862939 completed 36 document
+tests with one expected Office-rendering skip and passed lint, but the combined
+step expired after five minutes. Dependency mirror retries consumed about four
+minutes before successful fallback; the tests took 47 seconds. Separate setup
+and validation limits address that budget coupling. Hosted verification of the
+split remains pending; this change does not claim to repair Ubuntu mirror
+availability or alter product rendering behavior.
 
 <!-- /FEATURE: FEAT-004 -->
 
