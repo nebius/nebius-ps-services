@@ -152,6 +152,20 @@ class HelperCohortTests(unittest.TestCase):
     def adopt(self):
         return cohort.adopt(self.f.run_dir, self.manifest, self.f.session)
 
+    def test_helper_maintenance_observes_stopped_writers_without_deferring_them(self):
+        f = self.fixture()
+        from workflow_deferred_writers import repair_quiescence
+        before = {p: p.read_bytes() for p in (f.run_dir / "execution").rglob("*.json")}
+        proof = repair_quiescence(f.run_dir)
+        self.assertEqual(set(proof), {"FEAT-001", "FEAT-002"})
+        self.assertEqual(sum(len(value["tasks"]) for value in proof.values()), 4)
+        self.assertEqual(before, {p: p.read_bytes() for p in (f.run_dir / "execution").rglob("*.json")})
+        _, _, _, termination = self.records[("FEAT-001", "TASK-001")]
+        value = read(termination)
+        write(termination, {**value, "status": "running"})
+        with self.assertRaises((WorkflowError, engine.ExecutionError)):
+            repair_quiescence(f.run_dir)
+
     def assert_no_recovery_effects(self):
         for path in (self.f.run_dir / "execution").glob("*/recoveries/*.json"):
             self.fail("cohort adoption wrote recovery authorization: " + str(path))

@@ -18,6 +18,11 @@ import tempfile
 import time
 from typing import Any
 
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "worktree/scripts"))
+    from workflow_runtime import dispatch
+    dispatch(__file__)
+
 
 FAILURE_EVENT_SCHEMA = "agentic-sdlc/failure-event-v2"
 DIAGNOSIS_SCHEMA = "agentic-sdlc/diagnosis-v3"
@@ -330,6 +335,19 @@ def _initial_tdd_call(operation, *args):
         raise RepairControlError(error.code, str(error)) from error
     except (OSError, KeyError, TypeError, ValueError) as error:
         raise RepairControlError("REPAIR_NOT_AUTHORIZED", "initial TDD continuation evidence is unavailable or malformed") from error
+
+
+def _initial_setup_call(operation, *args, **kwargs):
+    from types import SimpleNamespace
+    import repair_initial_setup
+    engine = _workflow_engine()
+    from workflow_state import WorkflowError
+    try:
+        return getattr(repair_initial_setup, operation)(SimpleNamespace(**globals()), *args, **kwargs)
+    except (WorkflowError, engine.ExecutionError) as error:
+        raise RepairControlError(error.code, str(error)) from error
+    except (OSError, KeyError, TypeError, ValueError) as error:
+        raise RepairControlError("REPAIR_NOT_AUTHORIZED", "initial setup retry evidence is unavailable or malformed") from error
 
 
 def _stopped_call(operation, *args, **kwargs):
@@ -2790,6 +2808,11 @@ def _classification_from(
     elif (classification == "VALIDATION_DEFECT" and event["execution_lifecycle"] == "prepared"
             and event["phase"] == "sdlc-tdd"):
         route, corrective_mode, invalidates = "sdlc-tdd", "initial_tdd_draft_repair", []
+    elif (classification == "ENVIRONMENT_DEFECT" and event["execution_lifecycle"] == "prepared"
+            and event["phase"] == "sdlc-tdd"):
+        # Retry only the failed setup/collection at the retained initial draft.
+        # This grants no TDD qualification, sealing or implementation dispatch.
+        route, corrective_mode, invalidates = "sdlc-tdd", "initial_tdd_setup_retry", []
     elif classification == "VALIDATION_DEFECT" and event["execution_lifecycle"] == "unprepared":
         # Artifact validation before preparation cannot require an integration checkout.
         route = event["phase"] if event["phase"] in PREPARATION_VALIDATION_OWNERS else None
@@ -2970,7 +2993,18 @@ def _classify_failure_unlocked(
     if (history and history[-1].get("event_id") == event_id
             and history[-1].get("diagnosis_id") == diagnosis_id):
         record = _load_classification(run_dir, execution_id, history[-1]["classification_id"])
-        return {"created": False, "classification": record, "control": control}
+        # An owner repair may make this previously unsupported route available.
+        # Append its new classification to the same issue; never rewrite the
+        # old evidence, invent another failure or reset its accounting.
+        reassess_setup = (
+            record["status"] == control["status"] == "blocked"
+            and record["classification"] == routed["classification"] == "ENVIRONMENT_DEFECT"
+            and record["next_recommended_skill"] is None
+            and routed.get("corrective_mode") == "initial_tdd_setup_retry"
+            and not control["active_blocker"]["attempts"]
+        )
+        if not reassess_setup:
+            return {"created": False, "classification": record, "control": control}
     inherited = _validated_invalidations(run_dir, execution_id, control["invalidations"])
     if routed["status"] == "routed":
         surfaces = set(routed["invalidates"]) | {item["surface"] for item in inherited}
@@ -4013,6 +4047,12 @@ def _begin_remediation_unlocked(
                     or engine.head(Path(coordinator["integration_worktree"])) != coordinator["integration_head"]
                     or any((run_dir / "execution" / execution_id / "assignments").rglob("*.json"))):
                 raise RepairControlError("REPAIR_NOT_AUTHORIZED", "initial TDD repair requires prepared unsealed drafts with no workers")
+            if (classification.get("corrective_mode") == "initial_tdd_setup_retry"
+                    and (coordinator["integration_head"] != event["integration_commit"]
+                         or remedy_scale != "localized")):
+                raise RepairControlError("REPAIR_NOT_AUTHORIZED", "initial TDD setup retry requires its original head and fingerprints")
+            if classification.get("corrective_mode") == "initial_tdd_setup_retry":
+                _initial_setup_call("admit", run_dir, event, classification, evidence_reference)
     count = _issue_count(run_dir, execution_id, blocker["blocker_key"])
     blocker["total_attempts"] = max(blocker["total_attempts"], count)
     if blocker["total_attempts"] >= _continuation().REPAIR_ATTEMPTS_PER_ISSUE:
@@ -4240,6 +4280,9 @@ def _complete_remediation_unlocked(
     classification = _load_classification(
         run_dir, _feature_id(execution_id), attempt["classification_id"]
     )
+    if result == "succeeded" and classification.get("corrective_mode") == "initial_tdd_setup_retry":
+        _initial_setup_call("completion", run_dir, execution_id, classification, attempt,
+                            verification_reference, historical=attempt["result"] is not None)
     if attempt["result"] is not None:
         if (
             attempt["result"] == result
@@ -4315,12 +4358,15 @@ def _complete_remediation_unlocked(
         )
     if result == "failed_verification":
         current_classification, pending = _pending_repair(run_dir, execution_id, control)
+        setup_failure = (classification["classification"] == "ENVIRONMENT_DEFECT"
+                         and classification["next_recommended_skill"] == "sdlc-tdd"
+                         and classification.get("corrective_mode") == "initial_tdd_setup_retry")
         if (pending != attempt or current_classification != classification
-                or classification["classification"] != "VALIDATION_DEFECT"
-                or classification["next_recommended_skill"] != "sdlc-validate-codes"
-                or classification.get("corrective_mode") is not None
+                or (not setup_failure and (classification["classification"] != "VALIDATION_DEFECT"
+                    or classification["next_recommended_skill"] != "sdlc-validate-codes"
+                    or classification.get("corrective_mode") is not None))
                 or attempt["remedy_scale"] != "localized"):
-            raise RepairControlError("REPAIR_NOT_AUTHORIZED", "qualification requires the active helper repair")
+            raise RepairControlError("REPAIR_NOT_AUTHORIZED", "qualification requires the active helper or setup repair")
         qualification = _verify_failed_qualification(run_dir, execution_id, dispatch_id, verification_reference)
     if control["suspended_repairs"]:
         if control["status"] == "exhausted" or blocker["status"] == "exhausted":
@@ -4966,6 +5012,15 @@ def _replacement_completion_proof(run_dir, execution_id, dispatch_id, result, re
 
 
 def _verify_failed_qualification(run_dir, execution_id, dispatch_id, reference, *, admitted=None):
+    dispatch = _read_json(_repair_root(run_dir, execution_id) / "dispatches" / (dispatch_id + ".json"))
+    classification = _load_classification(run_dir, execution_id, dispatch["classification_id"])
+    if classification.get("corrective_mode") == "initial_tdd_setup_retry":
+        receipt = _initial_setup_call("completion", run_dir, execution_id, classification, dispatch,
+            reference, historical=admitted is not None, expected_outcome="failed")
+        proof = {"initial_setup_receipt_sha256": _digest(receipt)}
+        if admitted is not None and admitted != proof:
+            raise RepairControlError("STATE_TAMPERED", "failed initial setup receipt changed")
+        return proof
     _workflow_engine()
     from workflow_state import WorkflowError
     from workflow_support_revision import verify_failed_qualification
@@ -5366,7 +5421,7 @@ def _load_input(path: Path) -> dict[str, Any]:
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     subparsers = parser.add_subparsers(dest="command", required=True)
     for name in (
         "record-failure",
@@ -5375,26 +5430,26 @@ def _parser() -> argparse.ArgumentParser:
         "record-revalidation",
         "record-environment-recovery",
     ):
-        command = subparsers.add_parser(name)
+        command = subparsers.add_parser(name, allow_abbrev=False)
         command.add_argument("--run-dir", type=Path, required=True)
         command.add_argument(
             "--input", type=Path, required=True,
             help="JSON record; created_at uses YYYY-MM-DDTHH:MM:SSZ (whole-second UTC)",
         )
-    capture = subparsers.add_parser("capture-worker-failure")
+    capture = subparsers.add_parser("capture-worker-failure", allow_abbrev=False)
     capture.add_argument("--run-dir", type=Path, required=True)
     capture.add_argument("--execution", required=True)
     capture.add_argument("--wave", required=True)
     capture.add_argument("--task", required=True)
     capture.add_argument("--receipt-sha256", required=True)
     capture.add_argument("--input", type=Path, required=True)
-    binding = subparsers.add_parser("publish-worker-binding-correction")
+    binding = subparsers.add_parser("publish-worker-binding-correction", allow_abbrev=False)
     binding.add_argument("--run-dir", type=Path, required=True)
     binding.add_argument("--execution", required=True)
     binding.add_argument("--dispatch", required=True)
     binding.add_argument("--review", type=Path, required=True)
     binding.add_argument("--helper-review", type=Path, required=True)
-    prelaunch = subparsers.add_parser("capture-prelaunch-failure")
+    prelaunch = subparsers.add_parser("capture-prelaunch-failure", allow_abbrev=False)
     prelaunch.add_argument("--run-dir", type=Path, required=True)
     prelaunch.add_argument("--execution", required=True)
     prelaunch.add_argument("--wave", required=True)
@@ -5402,35 +5457,35 @@ def _parser() -> argparse.ArgumentParser:
     prelaunch.add_argument("--input", type=Path, required=True)
     prelaunch.add_argument("--finding", type=Path, required=True)
     prelaunch.add_argument("--review", type=Path, required=True)
-    replan = subparsers.add_parser("capture-replan-failure")
+    replan = subparsers.add_parser("capture-replan-failure", allow_abbrev=False)
     replan.add_argument("--run-dir", type=Path, required=True)
     replan.add_argument("--execution", required=True)
     replan.add_argument("--input", type=Path, required=True)
     replan.add_argument("--observation", type=Path, required=True)
     replan.add_argument("--kind", choices=("plan", "owner-gap", "draft-format"), required=True)
     replan.add_argument("--review", type=Path)
-    post_source = subparsers.add_parser("capture-post-source-failure")
+    post_source = subparsers.add_parser("capture-post-source-failure", allow_abbrev=False)
     post_source.add_argument("--run-dir", type=Path, required=True)
     post_source.add_argument("--execution", required=True)
     post_source.add_argument("--input", type=Path, required=True)
     post_source.add_argument("--observation", type=Path, required=True)
     post_source.add_argument("--kind", choices=("owner-gap", "inventory-capacity"), required=True)
     post_source.add_argument("--review", type=Path)
-    authored_source = subparsers.add_parser("capture-authored-source-failure")
+    authored_source = subparsers.add_parser("capture-authored-source-failure", allow_abbrev=False)
     authored_source.add_argument("--run-dir", type=Path, required=True)
     authored_source.add_argument("--execution", required=True)
     authored_source.add_argument("--input", type=Path, required=True)
     authored_source.add_argument("--observation", type=Path, required=True)
     authored_source.add_argument("--amendment", type=Path, required=True)
     authored_source.add_argument("--review", type=Path)
-    pending_source = subparsers.add_parser("capture-pending-source-failure")
+    pending_source = subparsers.add_parser("capture-pending-source-failure", allow_abbrev=False)
     pending_source.add_argument("--run-dir", type=Path, required=True)
     pending_source.add_argument("--execution", required=True)
     pending_source.add_argument("--input", type=Path, required=True)
     pending_source.add_argument("--observation", type=Path, required=True)
     pending_source.add_argument("--kind", choices=("owner-gap", "draft-format"), required=True)
     pending_source.add_argument("--review", type=Path)
-    recurrence = subparsers.add_parser("capture-suspended-recurrence")
+    recurrence = subparsers.add_parser("capture-suspended-recurrence", allow_abbrev=False)
     recurrence.add_argument("--run-dir", type=Path, required=True)
     recurrence.add_argument("--execution", required=True)
     recurrence.add_argument("--wave", required=True)
@@ -5438,13 +5493,17 @@ def _parser() -> argparse.ArgumentParser:
     recurrence.add_argument("--receipt-sha256", required=True)
     recurrence.add_argument("--input", type=Path, required=True)
     recurrence.add_argument("--review", type=Path, required=True)
-    initial_tdd = subparsers.add_parser("capture-initial-tdd-continuation")
+    initial_tdd = subparsers.add_parser("capture-initial-tdd-continuation", allow_abbrev=False)
     initial_tdd.add_argument("--run-dir", type=Path, required=True)
     initial_tdd.add_argument("--execution", required=True)
     initial_tdd.add_argument("--input", type=Path, required=True)
     initial_tdd.add_argument("--review", type=Path, required=True)
+    setup_retry = subparsers.add_parser("retry-initial-tdd-setup", allow_abbrev=False)
+    setup_retry.add_argument("--run-dir", type=Path, required=True)
+    setup_retry.add_argument("--execution", required=True)
+    setup_retry.add_argument("--dispatch", required=True)
     for name in ("capture-reviewed-worker-failure", "capture-candidate-test-failure"):
-        stopped = subparsers.add_parser(name)
+        stopped = subparsers.add_parser(name, allow_abbrev=False)
         stopped.add_argument("--run-dir", type=Path, required=True)
         stopped.add_argument("--execution", required=True)
         stopped.add_argument("--wave", required=True)
@@ -5455,17 +5514,17 @@ def _parser() -> argparse.ArgumentParser:
             stopped.add_argument("--review", type=Path, required=True)
         else:
             stopped.add_argument("--file", action="append", required=True)
-    refresh = subparsers.add_parser("refresh-revalidation-routes")
+    refresh = subparsers.add_parser("refresh-revalidation-routes", allow_abbrev=False)
     refresh.add_argument("--run-dir", type=Path, required=True)
     refresh.add_argument("--execution", required=True)
     refresh.add_argument("--expected-cursor", required=True)
     refresh.add_argument("--evidence-reference", required=True)
-    classify = subparsers.add_parser("classify")
+    classify = subparsers.add_parser("classify", allow_abbrev=False)
     classify.add_argument("--run-dir", type=Path, required=True)
     classify.add_argument("--execution", required=True)
     classify.add_argument("--event", required=True)
     classify.add_argument("--diagnosis")
-    dispatch = subparsers.add_parser("dispatch")
+    dispatch = subparsers.add_parser("dispatch", allow_abbrev=False)
     dispatch.add_argument("--run-dir", type=Path, required=True)
     dispatch.add_argument("--execution", required=True)
     dispatch.add_argument("--classification", required=True)
@@ -5475,7 +5534,7 @@ def _parser() -> argparse.ArgumentParser:
     dispatch.add_argument("--hypothesis", required=True)
     dispatch.add_argument("--evidence-reference", required=True)
     dispatch.add_argument("--active-seconds", type=int, default=0)
-    complete = subparsers.add_parser("complete")
+    complete = subparsers.add_parser("complete", allow_abbrev=False)
     complete.add_argument("--run-dir", type=Path, required=True)
     complete.add_argument("--execution", required=True)
     complete.add_argument("--dispatch", required=True)
@@ -5485,24 +5544,24 @@ def _parser() -> argparse.ArgumentParser:
     complete.add_argument("--verification-reference", required=True)
     complete.add_argument("--active-seconds", type=int, default=0)
     complete.add_argument("--helper-continuation", type=Path)
-    helper = subparsers.add_parser("prepare-helper-continuation")
+    helper = subparsers.add_parser("prepare-helper-continuation", allow_abbrev=False)
     helper.add_argument("--run-dir", type=Path, required=True)
     helper.add_argument("--execution", required=True)
     helper.add_argument("--dispatch", required=True)
     helper.add_argument("--review-reference", type=Path, required=True)
-    qualify = subparsers.add_parser("qualify-helper-operations")
+    qualify = subparsers.add_parser("qualify-helper-operations", allow_abbrev=False)
     qualify.add_argument("--run-dir", type=Path, required=True)
     qualify.add_argument("--execution", required=True)
     qualify.add_argument("--dispatch", required=True)
     qualify.add_argument("--review", type=Path, required=True)
-    peers = subparsers.add_parser("publish-helper-peer-coverage")
+    peers = subparsers.add_parser("publish-helper-peer-coverage", allow_abbrev=False)
     peers.add_argument("--run-dir", type=Path, required=True)
     peers.add_argument("--review", type=Path, required=True)
-    prerequisite = subparsers.add_parser("begin-prerequisite-work")
+    prerequisite = subparsers.add_parser("begin-prerequisite-work", allow_abbrev=False)
     prerequisite.add_argument("--run-dir", type=Path, required=True)
     prerequisite.add_argument("--execution", required=True)
     prerequisite.add_argument("--cursor", required=True)
-    completed_prerequisite = subparsers.add_parser("complete-prerequisite-work")
+    completed_prerequisite = subparsers.add_parser("complete-prerequisite-work", allow_abbrev=False)
     completed_prerequisite.add_argument("--run-dir", type=Path, required=True)
     completed_prerequisite.add_argument("--execution", required=True)
     completed_prerequisite.add_argument("--receipt-sha256", required=True)
@@ -5588,6 +5647,8 @@ def main() -> int:
                 args.evidence_reference,
                 args.active_seconds,
             )
+        elif args.command == "retry-initial-tdd-setup":
+            result = _initial_setup_call("run_retry", args.run_dir, args.execution, args.dispatch)
         elif args.command == "prepare-helper-continuation":
             result = prepare_helper_continuation(args.run_dir, args.execution, args.dispatch, _load_input(args.review_reference))
         elif args.command == "qualify-helper-operations":

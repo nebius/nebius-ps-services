@@ -67,6 +67,7 @@ from functools import partial as partial
 
 import typer
 import yaml
+from click.core import ParameterSource
 from rich.console import Console
 from rich.live import Live
 from rich.markup import escape
@@ -90,6 +91,19 @@ from .compatibility_execution import (
     frozen_manifest_inputs,
 )
 from .compatibility_runtime import assess_config, materialize_selection
+from .component_addition import (
+    ComponentAdditionServices,
+    ComponentAdditionWorkflow,
+)
+from .component_addition import (
+    ComponentAddTarget as _ComponentAddTarget,
+)
+from .component_addition import (
+    create_config_component_selectors as _create_config_component_selectors,
+)
+from .component_addition import (
+    create_target_config_path as _create_target_config_path,
+)
 from .component_defaults import (
     default_target_paths,
     literal_default_input_leaf_names,
@@ -20304,14 +20318,6 @@ def _prompt_component_instance_selection(
             f"Unknown {scope} component instance '{token}'. Choose a listed instance id or index."
         )
     return selected
-
-
-@dataclass(frozen=True)
-class _ComponentAddTarget:
-    scope: ComponentScope
-    component_id: str
-    requested_instance_id: str | None = None
-    allocate_new_infra_instance_if_enabled: bool = False
 
 
 @dataclass(frozen=True)
@@ -52412,10 +52418,14 @@ def _resolve_soperator_onboard_config_target(
 
 @app.command(
     "create",
-    short_help="Use DEPLOYMENTS_ROOT to bootstrap one name-based tenant/project folder with config.yaml plus generated/ skeleton.",
+    short_help="Create a project from DEPLOYMENTS_ROOT, or add components to existing CONFIG_YAML.",
     epilog=(
         "Examples: "
         "nebius-cxcli create ./deployments (full interactive wizard); "
+        "nebius-cxcli create ./deployments/tenant/project/config.yaml "
+        "(add components using the saved project identity); "
+        "nebius-cxcli create ./deployments/tenant/project/config.yaml --infra tailscale-gw "
+        "(configure only the selected addition); "
         "nebius-cxcli create ./deployments --client-name acme --tenant-id TENANT --project-id PROJECT --region-id eu-north1; "
         "nebius-cxcli create /path/to/deployments-root --client-name client-slug "
         "--tenant-id TENANT_ID --project-id PROJECT_ID "
@@ -52433,11 +52443,16 @@ def _resolve_soperator_onboard_config_target(
     ),
 )
 def create_command(
+    ctx: typer.Context,
     target_path: Annotated[
         Path,
         typer.Argument(
-            metavar="DEPLOYMENTS_ROOT",
-            help=_DEPLOYMENTS_ROOT_ARGUMENT_HELP,
+            metavar="DEPLOYMENTS_ROOT_OR_CONFIG_YAML",
+            help=(
+                "Deployments root directory for a new project, or existing canonical config.yaml "
+                "to add components using its saved identity. File mode preserves existing "
+                "settings and project files; validate, render and deploy separately."
+            ),
         ),
     ],
     client_name: Annotated[
@@ -52454,14 +52469,14 @@ def create_command(
         str | None,
         typer.Option(
             "--region-id",
-            help="Nebius region identifier, for example eu-north1 (defaults to eu-north1)",
+            help="Nebius region identifier; directory mode defaults to eu-north1, file mode uses the saved region",
         ),
     ] = None,
     email: Annotated[
         str | None,
         typer.Option(
             "--email",
-            help="Optional notifications email for deploy report updates",
+            help="Optional notifications email for deploy report updates (directory targets only)",
         ),
     ] = None,
     infra_components_opt: Annotated[
@@ -52493,7 +52508,7 @@ def create_command(
             "--app-namespace",
             help=(
                 "Override app namespace with '<app-id>=<namespace>' (repeatable or comma-separated). "
-                "Applies to enabled apps."
+                "Applies to enabled apps in directory mode, only additions in file mode."
             ),
         ),
     ] = None,
@@ -52503,7 +52518,8 @@ def create_command(
             "--app-releasename",
             help=(
                 "Override app release name with '<app-id>=<release-name>' "
-                "(repeatable or comma-separated). Applies to enabled apps."
+                "(repeatable or comma-separated). Applies to enabled apps in directory mode, "
+                "only additions in file mode."
             ),
         ),
     ] = None,
@@ -52580,7 +52596,7 @@ def create_command(
         typer.Option(
             "--validate-config/--no-validate-config",
             help=(
-                "Run post-write runtime validation against the resulting config.yaml "
+                "Directory targets only: run post-write runtime validation against config.yaml "
                 "after create finishes (enabled by default). `--no-validate-config` "
                 "skips that validation only; create still runs its warning-only live "
                 "quota/capacity assessment."
@@ -52602,7 +52618,7 @@ def create_command(
         typer.Option(
             "--force",
             help=(
-                "Overwrite the resolved existing project folder from scratch using the "
+                "Directory targets only: overwrite the resolved existing project folder using the "
                 "current create inputs and component selections. Existing component values, "
                 "generated artifacts, and other files under that project folder are not "
                 "preserved. Does not delete the deployments root or other projects."
@@ -52610,13 +52626,70 @@ def create_command(
         ),
     ] = False,
 ) -> None:
-    """Use DEPLOYMENTS_ROOT to bootstrap one name-based tenant/project folder with config.yaml plus generated/ skeleton, or overwrite an existing resolved project folder from scratch after confirmation unless --force is provided.
+    """Create a project in DEPLOYMENTS_ROOT, or add components to existing CONFIG_YAML.
+
+    An existing config uses the shared component-add wizard. Supplied client,
+    tenant, project and region flags must match its saved identity. Explicit
+    --infra/--app selections leave omitted scopes empty; without selection flags,
+    show both pickers. File mode rejects --force, --email and explicit
+    --validate-config/--no-validate-config. It saves configuration only.
+
+    Directory mode bootstraps one name-based tenant/project folder with config.yaml
+    and generated/ skeleton. Replacing a resolved existing project requires
+    confirmation unless --force is supplied.
 
     The post-create quota/capacity assessment is warning-only. It is not a
     reservation, not a quota request, and not a wizard-selectable deployment
     gate.
     """
     try:
+        config_target = _create_target_config_path(target_path)
+        if config_target is not None:
+            if force or email is not None:
+                option = "--force" if force else "--email"
+                raise ValueError(f"{option} is only supported with a deployments-root directory")
+            if ctx.get_parameter_source("validate_config") not in {None, ParameterSource.DEFAULT}:
+                raise ValueError(
+                    "--validate-config/--no-validate-config is only supported with a "
+                    "deployments-root directory; use validate CONFIG_YAML separately."
+                )
+            _require_generic_selection_excludes_soperator(apps_components_opt, command="create")
+            selectors = _create_config_component_selectors(
+                infra_components_opt,
+                apps_components_opt,
+                entries_for_scope=lambda scope: (
+                    _with_infra_provider_groups(component_entries(scope))
+                    if scope == "infra"
+                    else component_entries(scope)
+                ),
+                split_values=_split_multi_value_tokens,
+                parse_selector=_parse_scoped_component_selector,
+                resolve_ids=_resolve_component_ids_from_tokens,
+            )
+            if selectors is None and no_interactive:
+                raise ValueError(
+                    "Specify --infra or --app, or omit --no-interactive to choose components"
+                )
+            _add_components_to_config(
+                component_ids=selectors,
+                config_path=config_target,
+                no_interactive=no_interactive,
+                validate_sources=validate_sources,
+                app_namespace_opt=app_namespace_opt,
+                app_releasename_opt=app_releasename_opt,
+                app_version_opt=app_version_opt,
+                network_ids_opt=network_ids_opt,
+                subnet_ids_opt=subnet_ids_opt,
+                network_refs_opt=network_refs_opt,
+                subnet_refs_opt=subnet_refs_opt,
+                identity_assertions={
+                    "client_name": client_name,
+                    "tenant_id": tenant_id,
+                    "project_id": project_id,
+                    "region_id": region_id,
+                },
+            )
+            return
         _require_generic_selection_excludes_soperator(apps_components_opt, command="create")
         _create_project(
             target_path=target_path,
@@ -53032,788 +53105,95 @@ def component_add_command(
 
       nebius-cxcli component add apps:gateway-helm@serving-cluster --config <config.yaml> --no-interactive
     """
-    try:
-        _require_generic_selection_excludes_soperator(
-            component_ids,
-            command="component add",
-        )
-        config_path = _require_component_config_option(config_path)
-        source_preimage = config_path.resolve().read_bytes()
-        payload = _read_config_payload(config_path.resolve())
-        ordinary_selection = _payload_has_soperator_lifecycle(payload)
-        _config, _paths = _load_context_readonly(config_path)
-        if not ordinary_selection:
-            payload = _load_config_payload(config_path.resolve())
-        if validate_sources:
-            _validate_component_sources_or_raise(selected_app_ids=set())
-        interactive_mode = not no_interactive
-        client_name, tenant_id, project_id, region_id, email = _identity_values_from_payload(
-            payload
-        )
-        app_namespace_overrides = _parse_component_value_overrides(
-            raw_values=app_namespace_opt,
-            option_name="--app-namespace",
-        )
-        app_releasename_overrides = _parse_component_value_overrides(
-            raw_values=app_releasename_opt,
-            option_name="--app-releasename",
-        )
-        app_version_overrides = _parse_component_value_overrides(
-            raw_values=app_version_opt,
-            option_name="--app-version",
-        )
-        provider_lookup = ProviderOptionLookup()
-        provider_lookup.configure_vpc_identity(_paths)
-        provider_scope_validated = False
+    _add_components_to_config(
+        component_ids=component_ids,
+        config_path=config_path,
+        no_interactive=no_interactive,
+        app_namespace_opt=app_namespace_opt,
+        app_releasename_opt=app_releasename_opt,
+        app_version_opt=app_version_opt,
+        network_ids_opt=network_ids_opt,
+        subnet_ids_opt=subnet_ids_opt,
+        network_refs_opt=network_refs_opt,
+        subnet_refs_opt=subnet_refs_opt,
+        validate_sources=validate_sources,
+    )
 
-        def _ensure_provider_scope_validated() -> None:
-            nonlocal tenant_id, project_id, provider_scope_validated
-            if provider_scope_validated:
-                return
-            if interactive_mode:
-                console.print(
-                    "[dim]Validating Nebius tenant/project scope before "
-                    "provider-backed field prompts...[/dim]"
-                )
-            tenant_id, project_id = _validate_tenant_project_ids_or_prompt(
-                tenant_id=tenant_id,
-                project_id=project_id,
-                interactive=False,
-                provider_lookup=provider_lookup,
-            )
-            provider_scope_validated = True
 
-        infra_entries = _with_infra_provider_groups(component_entries("infra"))
-        app_entries = tuple(
-            entry for entry in component_entries("apps") if entry.id != _SOPERATOR_APP_ID
-        )
-        enabled_infra = _enabled_ids_from_runtime_payload(payload=payload, entries=infra_entries)
-        enabled_apps = _enabled_ids_from_runtime_payload(payload=payload, entries=app_entries)
-        initially_enabled_app_rows = _enabled_app_row_identities_after_single_target_bindings(
-            payload
-        )
-        existing_grafana_targets = frozenset(
-            target for component, target in initially_enabled_app_rows if component == "grafana"
-        )
-        source_validated_app_ids: set[str] = set()
-
-        raw_tokens = _split_multi_value_tokens(component_ids)
-        if not raw_tokens and interactive_mode:
-            requested_infra: set[str] = set()
-            requested_apps: set[str] = set()
-            while True:
-                try:
-                    requested_infra = _prompt_component_scope_selection(
-                        action="add",
-                        scope="infra",
-                        entries=infra_entries,
-                        defaults=requested_infra,
-                    )
-                except (_WizardBackRequested, _WizardQuitRequested):
-                    console.print("No component changes applied.")
-                    return
-                try:
-                    requested_apps = _prompt_component_scope_selection(
-                        action="add",
-                        scope="apps",
-                        entries=app_entries,
-                        defaults=requested_apps,
-                    )
-                except _WizardBackRequested:
-                    continue
-                except _WizardQuitRequested:
-                    console.print("No component changes applied.")
-                    return
-                app_target_issue = _app_selection_without_cluster_target_issue(
-                    selected_infra=set(enabled_infra) | requested_infra,
-                    selected_apps=set(enabled_apps) | requested_apps,
-                    infra_entries=infra_entries,
-                )
-                if app_target_issue:
-                    console.print(f"{warning_markup('Invalid app selection:')} {app_target_issue}")
-                    continue
-                break
-            add_targets = [
-                *(
-                    _ComponentAddTarget(
-                        scope="infra",
-                        component_id=component_id,
-                        allocate_new_infra_instance_if_enabled=True,
-                    )
-                    for component_id in sorted(requested_infra)
-                ),
-                *(
-                    _ComponentAddTarget(scope="apps", component_id=component_id)
-                    for component_id in sorted(requested_apps)
-                ),
-            ]
-        elif not raw_tokens and not interactive_mode:
-            raise RuntimeError(
-                "Specify at least one component id, or omit --no-interactive to choose components interactively."
-            )
-        else:
-            add_targets = _resolve_component_add_targets(
-                tokens=raw_tokens,
-                infra_entries=infra_entries,
-                app_entries=app_entries,
-            )
-
-        if not add_targets:
-            console.print("No components selected for add.")
-            return
-
-        requested_infra_types = {
-            target.component_id for target in add_targets if target.scope == "infra"
-        }
-        requested_apps_types = {
-            target.component_id for target in add_targets if target.scope == "apps"
-        }
-        selected_infra_raw = set(enabled_infra) | requested_infra_types
-        selected_apps_raw = set(enabled_apps) | requested_apps_types
-        app_target_issue = _app_selection_without_cluster_target_issue(
-            selected_infra=selected_infra_raw,
-            selected_apps=selected_apps_raw,
-            infra_entries=infra_entries,
-        )
-        if app_target_issue:
-            raise RuntimeError(app_target_issue)
-        dependency_seed_payload = _dependency_seed_payload(
-            client_name=client_name,
-            tenant_id=tenant_id,
-            project_id=project_id,
-            region_id=region_id,
-            email=email,
-            selected_infra=selected_infra_raw,
-            selected_apps=selected_apps_raw,
-            infra_entries=infra_entries,
-            app_entries=app_entries,
-            existing_payload=payload,
-            merge_existing=True,
-            app_version_overrides=app_version_overrides,
-        )
-        dependency_resolution_started = time.monotonic()
-        app_chart_dependency_payload = dependency_seed_payload if requested_apps_types else None
-        selected_infra, selected_apps = _normalize_component_dependencies(
-            selected_infra=selected_infra_raw,
-            selected_apps=selected_apps_raw,
-            infra_entries=infra_entries,
-            app_entries=app_entries,
-            payload_for_app_chart_deps=app_chart_dependency_payload,
-        )
-        dependency_resolution_elapsed = time.monotonic() - dependency_resolution_started
-        if dependency_resolution_elapsed >= 1:
-            console.print(
-                "[dim]App dependency resolution finished in "
-                f"{dependency_resolution_elapsed:.1f}s[/dim]"
-            )
-
-        auto_added_infra_types = (selected_infra - enabled_infra) - requested_infra_types
-        auto_added_apps_types = (selected_apps - enabled_apps) - requested_apps_types
-        apps_to_validate = (selected_apps - enabled_apps) | requested_apps_types
-        if validate_sources and apps_to_validate:
-            _validate_component_sources_or_raise(
-                selected_app_ids=apps_to_validate,
-                include_infra=False,
-            )
-            source_validated_app_ids.update(apps_to_validate)
-        add_targets.extend(
-            _ComponentAddTarget(scope="infra", component_id=component_id)
-            for component_id in sorted(auto_added_infra_types)
-        )
-        add_targets.extend(
-            _ComponentAddTarget(scope="apps", component_id=component_id)
-            for component_id in sorted(auto_added_apps_types)
-        )
-
-        confirmed_infra_resource_names: set[tuple[str, str]] = set()
-        if interactive_mode:
-            resolved_add_targets = _prompt_infra_add_resource_names(
-                payload=payload,
-                add_targets=add_targets,
-                infra_entries=infra_entries,
-                confirmed_resource_names=confirmed_infra_resource_names,
-            )
-            if resolved_add_targets is None:
-                console.print("No component changes applied.")
-                return
-            add_targets = resolved_add_targets
-
-        if interactive_mode and not _wizard_continue_phase(
-            "Add selected components to config.yaml now?",
-            default=True,
-        ):
-            console.print("No component changes applied.")
-            return
-
-        next_payload = copy.deepcopy(payload)
-        _scope_rows(next_payload, scope="infra")
-        _scope_rows(next_payload, scope="apps")
-
-        added_infra_instances: list[str] = []
-        added_apps_instances: list[str] = []
-        added_apps_selectors: list[str] = []
-        added_infra_labels: list[str] = []
-        added_apps_labels: list[str] = []
-        added_app_rows: list[dict[str, Any]] = []
-        skipped_add_labels: list[str] = []
-        infra_lookup = {entry.id: entry for entry in infra_entries}
-        app_lookup = {entry.id: entry for entry in app_entries}
-        for target in add_targets:
-            entry = (
-                infra_lookup.get(target.component_id)
-                if target.scope == "infra"
-                else app_lookup.get(target.component_id)
-            )
-            if entry is None:
-                raise RuntimeError(
-                    f"Component '{target.component_id}' is no longer available in the active catalog."
-                )
-            existing_label = _enabled_component_add_label(
-                payload=next_payload,
-                entry=entry,
-                requested_instance_id=target.requested_instance_id,
-                allow_unassigned_app_target=interactive_mode,
-            )
-            if (
-                existing_label
-                and target.scope == "infra"
-                and target.requested_instance_id is None
-                and target.allocate_new_infra_instance_if_enabled
-                and interactive_mode
-            ):
-                existing_label = None
-            if existing_label:
-                if existing_label not in skipped_add_labels:
-                    skipped_add_labels.append(existing_label)
-                continue
-            row = _append_component_instance_row(
-                payload=next_payload,
-                entry=entry,
-                requested_instance_id=target.requested_instance_id,
-                allow_unassigned_app_target=interactive_mode,
-            )
-            instance_id = component_instance_id(row)
-            if target.scope == "infra":
-                added_infra_instances.append(instance_id)
-                added_infra_labels.append(component_instance_label(entry.id, instance_id))
-            else:
-                added_apps_instances.append(instance_id)
-                added_app_rows.append(row)
-                app_label = component_instance_label(entry.id, instance_id)
-                added_apps_selectors.append(app_label)
-                added_apps_labels.append(app_label)
-        if not added_infra_instances and not added_apps_instances:
-            console.print(f"Config up-to-date: {config_path.resolve()}")
-            if skipped_add_labels:
-                console.print(
-                    f"{warning_markup('Skipped already-enabled components:')} "
-                    + ", ".join(skipped_add_labels)
-                )
-            _print_component_edit_config_only_note()
-            _print_component_edit_next_steps(config_path)
-            return
-
-        _materialize_single_target_app_bindings(next_payload)
-        _raise_if_soperator_production_service_layout_invalid(next_payload)
-        _ensure_provider_scope_validated()
-        _seed_infra_project_scope_defaults(
-            payload=next_payload,
-            infra_entries=infra_entries,
-        )
-        _seed_infra_shared_admin_ssh_public_key(
-            payload=next_payload,
-            infra_entries=infra_entries,
-        )
-        materialize_shared_defaults(
-            payload=next_payload,
-            infra_entries=infra_entries,
-            app_entries=app_entries,
-        )
-        _apply_vpc_ref_overrides(
-            payload=next_payload,
-            selected_infra=set(added_infra_instances),
-            network_refs=network_refs_opt,
-            subnet_refs=subnet_refs_opt,
-        )
-        _apply_vpc_id_overrides(
-            payload=next_payload,
-            selected_infra=set(added_infra_instances),
-            network_ids=network_ids_opt,
-            subnet_ids=subnet_ids_opt,
-        )
-        wizard_completed = True
-        _materialize_singleton_provider_defaults(
-            payload=next_payload,
-            selected_infra=set(added_infra_instances),
-            infra_entries=infra_entries,
-            provider_lookup=provider_lookup,
-        )
-        _materialize_mk8s_image_defaults(
-            payload=next_payload,
-            selected_infra=set(added_infra_instances),
-            infra_entries=infra_entries,
-            provider_lookup=provider_lookup,
-        )
-        _materialize_vm_image_defaults(
-            payload=next_payload,
-            selected_infra=set(added_infra_instances),
-            infra_entries=infra_entries,
-            provider_lookup=provider_lookup,
-        )
-        materialize_compute_boot_disk_defaults(
-            next_payload,
-            provider_lookup=provider_lookup,
-        )
-        from .wireguard_dependencies import materialize_wireguard_dependencies
-
-        dependencies = materialize_wireguard_dependencies(
-            next_payload, selected_instances=set(added_infra_instances)
-        )
-        from .tailscale_dependencies import materialize as materialize_tailscale
-
-        dependencies += materialize_tailscale(
-            next_payload, selected_instances=set(added_infra_instances)
-        )
-        for dependency in dependencies:
-            added_infra_instances.append(dependency)
-            added_infra_labels.append(f"mysterybox@{dependency}")
-        normalize_mysterybox_eso_project_settings(next_payload)
-        config_yaml_override = yaml.safe_dump(next_payload, sort_keys=False)
-        wizard_added_eso_labels: tuple[str, ...] = ()
-        if interactive_mode:
-            skipped_components: set[tuple[ComponentScope, str, str]] = set()
-            before_wizard_app_labels = set(_enabled_app_instance_labels(next_payload))
-            config_yaml_override, wizard_completed = _run_component_field_wizard(
-                config_yaml=config_yaml_override,
-                selected_infra=set(added_infra_instances),
-                selected_apps=set(added_apps_selectors),
-                infra_entries=infra_entries,
-                app_entries=app_entries,
-                provider_lookup=provider_lookup,
-                skipped_components=skipped_components,
-                prompt_app_version_before_app_config=True,
-                existing_grafana_targets=existing_grafana_targets,
-                new_mk8s_target_refs=frozenset(added_infra_instances),
-                confirmed_infra_resource_names=frozenset(confirmed_infra_resource_names),
-            )
-            parsed_override = yaml.safe_load(config_yaml_override) or {}
-            if not isinstance(parsed_override, dict):
-                raise RuntimeError("Updated config payload must be a mapping")
-            known_infra = {
-                component_instance_id(r)
-                for r in next_payload.get("infra", {}).get("components", [])
-            }
-            next_payload = parsed_override
-            for new_row in next_payload.get("infra", {}).get("components", []):
-                identity = component_instance_id(new_row)
-                if component_type_id(new_row) == "mysterybox" and identity not in known_infra:
-                    added_infra_instances.append(identity)
-                    added_infra_labels.append(f"mysterybox@{identity}")
-            wizard_added_eso_labels = _new_enabled_app_instance_labels(
-                next_payload,
-                before_labels=before_wizard_app_labels,
-                app_ids=(EXTERNAL_SECRETS_APP_ID,),
-            )
-            for label in wizard_added_eso_labels:
-                if label not in added_apps_labels:
-                    added_apps_labels.append(label)
-            _materialize_planned_vpc_binding_tokens(next_payload)
-            skipped_infra_labels, skipped_infra_app_labels = (
-                _remove_skipped_component_add_infra_rows(
-                    payload=next_payload,
-                    skipped_components=skipped_components,
-                    added_infra_labels=added_infra_labels,
-                    infra_entries=infra_entries,
-                )
-            )
-            if skipped_infra_labels:
-                skipped_infra_label_set = set(skipped_infra_labels)
-                skipped_infra_app_label_set = set(skipped_infra_app_labels)
-                console.print(
-                    f"{warning_markup('Skipped newly added infra components:')} "
-                    + ", ".join(skipped_infra_labels)
-                )
-                added_infra_labels = [
-                    label for label in added_infra_labels if label not in skipped_infra_label_set
-                ]
-                added_infra_instances = [
-                    component_instance_id(row)
-                    for row in next_payload.get("infra", {}).get("components", [])
-                    if isinstance(row, dict)
-                    and component_instance_label(component_type_id(row), component_instance_id(row))
-                    in set(added_infra_labels)
-                ]
-                if skipped_infra_app_label_set:
-                    added_apps_selectors = [
-                        label
-                        for label in added_apps_selectors
-                        if label not in skipped_infra_app_label_set
-                    ]
-                    added_apps_labels = [
-                        label
-                        for label in added_apps_labels
-                        if label not in skipped_infra_app_label_set
-                    ]
-                    added_app_rows = [
-                        row
-                        for row in added_app_rows
-                        if component_instance_label(
-                            component_type_id(row), component_instance_id(row)
-                        )
-                        not in skipped_infra_app_label_set
-                    ]
-                    added_apps_instances = [component_instance_id(row) for row in added_app_rows]
-                if not added_infra_instances and not added_apps_selectors:
-                    console.print("No component changes applied.")
-                    return
-            selected_infra = _enabled_ids_from_runtime_payload(
-                payload=next_payload,
-                entries=infra_entries,
-            )
-            selected_apps = _enabled_ids_from_runtime_payload(
-                payload=next_payload,
-                entries=app_entries,
-            )
-
-        from .grafana_install import initialize_selected_grafana
-
-        if initialize_selected_grafana(next_payload, existing_targets=existing_grafana_targets):
-            selected_apps = _enabled_ids_from_runtime_payload(
-                payload=next_payload, entries=app_entries
-            )
-
-        from .wireguard_dependencies import materialize_wireguard_dependencies
-
-        dependencies = materialize_wireguard_dependencies(
-            next_payload, selected_instances=set(added_infra_instances)
-        )
-        from .tailscale_dependencies import materialize as materialize_tailscale
-
-        dependencies += materialize_tailscale(
-            next_payload, selected_instances=set(added_infra_instances)
-        )
-        for dependency in dependencies:
-            added_infra_instances.append(dependency)
-            added_infra_labels.append(f"mysterybox@{dependency}")
-        normalize_mysterybox_eso_project_settings(next_payload)
-        _materialize_mk8s_image_defaults(
-            payload=next_payload,
-            selected_infra=set(added_infra_instances),
-            infra_entries=infra_entries,
-            provider_lookup=provider_lookup,
-        )
-        _materialize_vm_image_defaults(
-            payload=next_payload,
-            selected_infra=set(added_infra_instances),
-            infra_entries=infra_entries,
-            provider_lookup=provider_lookup,
-        )
-        _materialize_singleton_provider_defaults(
-            payload=next_payload,
-            selected_infra=set(added_infra_instances),
-            infra_entries=infra_entries,
-            provider_lookup=provider_lookup,
-        )
-        _materialize_planned_vpc_binding_tokens(next_payload)
-        materialize_compute_boot_disk_defaults(
-            next_payload,
-            provider_lookup=provider_lookup,
-        )
-        if not interactive_mode:
-            _require_vpc_networking_for_noninteractive(
-                payload=next_payload,
-                selected_infra=set(added_infra_instances),
-                infra_entries=infra_entries,
-                provider_lookup=provider_lookup,
-            )
-        gpu_app_selection = resolve_mk8s_gpu_app_selection(
-            next_payload,
-            selected_app_ids=selected_apps,
-            app_entries=app_entries,
-        )
-        if gpu_app_selection.issues:
-            raise RuntimeError(
-                "MK8s GPU app defaults are incomplete:\n  - "
-                + "\n  - ".join(gpu_app_selection.issues)
-            )
-        before_gpu_app_labels = set(_enabled_app_instance_labels(next_payload))
-        if gpu_app_selection.auto_enabled_app_ids:
-            selected_apps = set(gpu_app_selection.selected_app_ids)
-            (
-                identity_client_name,
-                identity_tenant_id,
-                identity_project_id,
-                identity_region_id,
-                identity_email,
-            ) = _identity_values_from_payload(next_payload)
-            auto_enabled_seed = _starter_component_payload(
-                client_name=identity_client_name,
-                tenant_id=identity_tenant_id,
-                project_id=identity_project_id,
-                region_id=identity_region_id,
-                email=identity_email,
-                selected_infra=selected_infra,
-                selected_apps=selected_apps,
-                infra_entries=infra_entries,
-                app_entries=app_entries,
-            )
-            _ensure_payload_contains_component_rows(
-                payload=next_payload,
-                seed_payload=auto_enabled_seed,
-            )
-            next_payload = _filter_runtime_payload_for_selected_components(
-                payload=next_payload,
-                selected_infra=selected_infra,
-                selected_apps=selected_apps,
-                infra_entries=infra_entries,
-                app_entries=app_entries,
-            )
-            console.print(
-                f"{warning_markup('Adjusted component selection:')} enabling "
-                + ", ".join(f"'apps:{item}'" for item in gpu_app_selection.auto_enabled_app_ids)
-                + " because the selected MK8s GPU configuration requires them."
-            )
-        before_gpu_app_instances = {
-            component_instance_id(row)
-            for row in next_payload.get("apps", {}).get("charts", [])
-            if isinstance(row, dict)
-        }
-        if ensure_mk8s_gpu_app_rows(next_payload, app_entries=app_entries):
-            selected_apps = _enabled_ids_from_runtime_payload(
-                payload=next_payload,
-                entries=app_entries,
-            )
-            for row in next_payload.get("apps", {}).get("charts", []):
-                if not isinstance(row, dict):
-                    continue
-                instance_id = component_instance_id(row)
-                if instance_id in before_gpu_app_instances:
-                    continue
-                label = component_instance_label(component_type_id(row), instance_id)
-                if label not in added_apps_labels:
-                    added_apps_labels.append(label)
-        for label in _new_enabled_app_instance_labels(
-            next_payload,
-            before_labels=before_gpu_app_labels,
-            app_ids=gpu_app_selection.auto_enabled_app_ids,
-        ):
-            if "@" in label:
-                with suppress(ValueError):
-                    added_apps_labels.remove(label.split("@", maxsplit=1)[0])
-            if label not in added_apps_labels:
-                added_apps_labels.append(label)
-        observability_selection = resolve_observability_app_selection(
-            next_payload,
-            selected_app_ids=selected_apps,
-            app_entries=app_entries,
-        )
-        if observability_selection.issues:
-            raise RuntimeError(
-                "Observability app defaults are incomplete:\n  - "
-                + "\n  - ".join(observability_selection.issues)
-            )
-        before_observability_app_labels = set(_enabled_app_instance_labels(next_payload))
-        if observability_selection.auto_enabled_app_ids:
-            selected_apps = set(observability_selection.selected_app_ids)
-            (
-                identity_client_name,
-                identity_tenant_id,
-                identity_project_id,
-                identity_region_id,
-                identity_email,
-            ) = _identity_values_from_payload(next_payload)
-            auto_enabled_seed = _starter_component_payload(
-                client_name=identity_client_name,
-                tenant_id=identity_tenant_id,
-                project_id=identity_project_id,
-                region_id=identity_region_id,
-                email=identity_email,
-                selected_infra=selected_infra,
-                selected_apps=selected_apps,
-                infra_entries=infra_entries,
-                app_entries=app_entries,
-            )
-            _ensure_payload_contains_component_rows(
-                payload=next_payload,
-                seed_payload=auto_enabled_seed,
-            )
-            next_payload = _filter_runtime_payload_for_selected_components(
-                payload=next_payload,
-                selected_infra=selected_infra,
-                selected_apps=selected_apps,
-                infra_entries=infra_entries,
-                app_entries=app_entries,
-            )
-            console.print(
-                f"{warning_markup('Adjusted component selection:')} enabling "
-                + ", ".join(
-                    f"'apps:{item}'" for item in observability_selection.auto_enabled_app_ids
-                )
-                + " because the selected observability configuration requires them."
-            )
-        for label in _new_enabled_app_instance_labels(
-            next_payload,
-            before_labels=before_observability_app_labels,
-            app_ids=observability_selection.auto_enabled_app_ids,
-        ):
-            if "@" in label:
-                with suppress(ValueError):
-                    added_apps_labels.remove(label.split("@", maxsplit=1)[0])
-            if label not in added_apps_labels:
-                added_apps_labels.append(label)
-        infra_renames = _align_new_infra_instance_ids_with_resource_names(
-            next_payload,
-            selected_instance_ids=set(added_infra_instances),
-        )
-        if infra_renames:
-            added_infra_instances = [
-                infra_renames.get(instance_id, instance_id) for instance_id in added_infra_instances
-            ]
-            added_infra_labels = [
-                component_instance_label(component_type_id(row), component_instance_id(row))
-                for row in next_payload.get("infra", {}).get("components", [])
-                if isinstance(row, dict) and component_instance_id(row) in added_infra_instances
-            ]
-        _materialize_single_target_app_bindings(next_payload)
-        materialize_compute_boot_disk_defaults(
-            next_payload,
-            provider_lookup=provider_lookup,
-        )
-        normalize_mysterybox_eso_project_settings(next_payload)
-        selected_apps, nfs_csi_app_labels = _ensure_nfs_csi_app_dependency_selection(
-            next_payload,
-            selected_apps=selected_apps,
-            app_entries=app_entries,
-        )
-        for label in nfs_csi_app_labels:
-            if label not in added_apps_labels:
-                added_apps_labels.append(label)
-        _print_nfs_csi_app_dependency_adjustment(nfs_csi_app_labels)
-        materialize_mk8s_gpu_app_values(next_payload)
-        materialize_observability_infra_values(next_payload)
-        _prune_mk8s_node_group_defaults_without_soperator(
-            next_payload,
-            infra_entries=infra_entries,
-        )
-        _refresh_soperator_registration_fingerprints(next_payload)
-
-        add_required_field_issues = (
-            _wizard_followup_required_field_issues(
-                payload=next_payload,
-                infra_entries=infra_entries,
-            )
-            if interactive_mode and not wizard_completed
-            else []
-        )
-        if add_required_field_issues:
-            _print_incomplete_wizard_no_write_warning(
-                issues=add_required_field_issues,
-                message="No config.yaml changes were written.",
-                preserved_path=config_path.resolve(),
-            )
-            raise typer.Exit(code=1)
-
-        selection_issues = _selection_change_issues(
-            next_payload,
-            include_app_chart_dependencies=bool(requested_apps_types),
-        )
-        if selection_issues:
-            raise RuntimeError(
-                "Component add would leave config.yaml with unresolved dependencies:\n  - "
-                + "\n  - ".join(selection_issues)
-            )
-        _prune_redundant_app_chart_default_values(
-            payload=next_payload,
-            app_entries=app_entries,
-        )
-        _refresh_soperator_registration_fingerprints(next_payload)
-        newly_enabled_app_identities = {
-            (
-                component_type_id(row),
-                component_instance_id(row),
-            )
-            for row in _dynamic_enabled_app_chart_rows(next_payload)
-            if (
-                component_type_id(row),
-                component_instance_id(row),
-            )
-            not in initially_enabled_app_rows
-        }
-        newly_enabled_app_ids = {app_id for app_id, _instance_id in newly_enabled_app_identities}
-        _apply_app_release_overrides(
-            payload=next_payload,
-            selected_apps=newly_enabled_app_ids,
-            selected_app_identities=newly_enabled_app_identities,
-            namespace_overrides=app_namespace_overrides,
-            release_name_overrides=app_releasename_overrides,
-            version_overrides=app_version_overrides,
-        )
-        if validate_sources:
-            final_app_ids_to_validate = _enabled_app_ids_for_new_rows(
-                payload=next_payload,
-                previous_identities=initially_enabled_app_rows,
-            )
-            selected_apps = _validate_final_enabled_app_sources_or_raise(
-                payload=next_payload,
-                app_entries=app_entries,
-                already_validated_app_ids=source_validated_app_ids,
-                candidate_app_ids=final_app_ids_to_validate,
-            )
-            requested_version_app_identities = {
-                identity
-                for identity in newly_enabled_app_identities
-                if identity[0] in set(app_version_overrides)
-            }
-            requested_version_app_identities.update(
-                _app_chart_identities_with_non_catalog_versions(
-                    payload=next_payload,
-                    app_entries=app_entries,
-                )
-                & newly_enabled_app_identities
-            )
-            _validate_requested_app_chart_versions_or_raise(
-                payload=next_payload,
-                candidate_app_identities=requested_version_app_identities,
-            )
-
-        wrote_config = _write_runtime_payload_config(
-            config_path.resolve(),
-            next_payload,
-            ordinary_apps_only=_payload_has_soperator_lifecycle(payload),
-            observability_target_refs=frozenset(
-                target for app_id, target in newly_enabled_app_identities if app_id == "grafana"
-            ),
-            expected_bytes=source_preimage if _payload_has_soperator_lifecycle(payload) else None,
-        )
-        if wrote_config:
-            console.print(f"Updated: {config_path.resolve()}")
-        else:
-            console.print(f"Config up-to-date: {config_path.resolve()}")
-        if not interactive_mode and added_infra_labels:
-            console.print("Added infra components: " + ", ".join(added_infra_labels))
-        if added_apps_labels and (not interactive_mode or wizard_added_eso_labels):
-            console.print(
-                "Added apps components: "
-                + ", ".join(_target_aware_added_app_labels(next_payload, added_apps_labels))
-            )
-        if skipped_add_labels:
-            console.print(
-                f"{warning_markup('Skipped already-enabled components:')} "
-                + ", ".join(skipped_add_labels)
-            )
-        if _active_chart_count(next_payload) > 0 and _config_uses_private_cluster_handoff(
-            next_payload
-        ):
-            console.print(f"[yellow]NOTE:[/yellow] {_private_cluster_handoff_note()}")
-        _print_component_edit_config_only_note()
-        _print_component_edit_next_steps(config_path)
-    except typer.Exit:
-        raise
-    except (KeyboardInterrupt, EOFError, typer.Abort):
-        console.print("[yellow]Cancelled by user[/yellow].")
-        raise typer.Exit(code=130) from None
-    except Exception as exc:  # pragma: no cover - CLI surface
-        _exit_with_error(exc)
+_add_components_to_config = ComponentAdditionWorkflow(
+    lambda: ComponentAdditionServices(
+        active_chart_count=_active_chart_count,
+        align_new_infra_instance_ids_with_resource_names=_align_new_infra_instance_ids_with_resource_names,
+        app_chart_identities_with_non_catalog_versions=_app_chart_identities_with_non_catalog_versions,
+        app_selection_without_cluster_target_issue=_app_selection_without_cluster_target_issue,
+        append_component_instance_row=_append_component_instance_row,
+        apply_app_release_overrides=_apply_app_release_overrides,
+        apply_vpc_id_overrides=_apply_vpc_id_overrides,
+        apply_vpc_ref_overrides=_apply_vpc_ref_overrides,
+        config_uses_private_cluster_handoff=_config_uses_private_cluster_handoff,
+        dependency_seed_payload=_dependency_seed_payload,
+        dynamic_enabled_app_chart_rows=_dynamic_enabled_app_chart_rows,
+        enabled_app_ids_for_new_rows=_enabled_app_ids_for_new_rows,
+        enabled_app_instance_labels=_enabled_app_instance_labels,
+        enabled_app_row_identities_after_single_target_bindings=_enabled_app_row_identities_after_single_target_bindings,
+        enabled_component_add_label=_enabled_component_add_label,
+        enabled_ids_from_runtime_payload=_enabled_ids_from_runtime_payload,
+        ensure_nfs_csi_app_dependency_selection=_ensure_nfs_csi_app_dependency_selection,
+        ensure_payload_contains_component_rows=_ensure_payload_contains_component_rows,
+        exit_with_error=_exit_with_error,
+        filter_runtime_payload_for_selected_components=_filter_runtime_payload_for_selected_components,
+        identity_values_from_payload=_identity_values_from_payload,
+        load_config_payload=_load_config_payload,
+        load_context_readonly=_load_context_readonly,
+        materialize_mk8s_image_defaults=_materialize_mk8s_image_defaults,
+        materialize_planned_vpc_binding_tokens=_materialize_planned_vpc_binding_tokens,
+        materialize_single_target_app_bindings=_materialize_single_target_app_bindings,
+        materialize_singleton_provider_defaults=_materialize_singleton_provider_defaults,
+        materialize_vm_image_defaults=_materialize_vm_image_defaults,
+        new_enabled_app_instance_labels=_new_enabled_app_instance_labels,
+        normalize_component_dependencies=_normalize_component_dependencies,
+        parse_component_value_overrides=_parse_component_value_overrides,
+        payload_has_soperator_lifecycle=_payload_has_soperator_lifecycle,
+        print_component_edit_config_only_note=_print_component_edit_config_only_note,
+        print_component_edit_next_steps=_print_component_edit_next_steps,
+        print_incomplete_wizard_no_write_warning=_print_incomplete_wizard_no_write_warning,
+        print_nfs_csi_app_dependency_adjustment=_print_nfs_csi_app_dependency_adjustment,
+        private_cluster_handoff_note=_private_cluster_handoff_note,
+        prompt_component_scope_selection=_prompt_component_scope_selection,
+        prompt_infra_add_resource_names=_prompt_infra_add_resource_names,
+        prune_mk8s_node_group_defaults_without_soperator=_prune_mk8s_node_group_defaults_without_soperator,
+        prune_redundant_app_chart_default_values=_prune_redundant_app_chart_default_values,
+        raise_if_soperator_production_service_layout_invalid=_raise_if_soperator_production_service_layout_invalid,
+        read_config_payload=_read_config_payload,
+        refresh_soperator_registration_fingerprints=_refresh_soperator_registration_fingerprints,
+        remove_skipped_component_add_infra_rows=_remove_skipped_component_add_infra_rows,
+        require_component_config_option=_require_component_config_option,
+        require_generic_selection_excludes_soperator=_require_generic_selection_excludes_soperator,
+        require_vpc_networking_for_noninteractive=_require_vpc_networking_for_noninteractive,
+        resolve_component_add_targets=_resolve_component_add_targets,
+        run_component_field_wizard=_run_component_field_wizard,
+        seed_infra_project_scope_defaults=_seed_infra_project_scope_defaults,
+        seed_infra_shared_admin_ssh_public_key=_seed_infra_shared_admin_ssh_public_key,
+        selection_change_issues=_selection_change_issues,
+        split_multi_value_tokens=_split_multi_value_tokens,
+        starter_component_payload=_starter_component_payload,
+        target_aware_added_app_labels=_target_aware_added_app_labels,
+        validate_component_sources_or_raise=_validate_component_sources_or_raise,
+        validate_final_enabled_app_sources_or_raise=_validate_final_enabled_app_sources_or_raise,
+        validate_requested_app_chart_versions_or_raise=_validate_requested_app_chart_versions_or_raise,
+        validate_tenant_project_ids_or_prompt=_validate_tenant_project_ids_or_prompt,
+        with_infra_provider_groups=_with_infra_provider_groups,
+        wizard_continue_phase=_wizard_continue_phase,
+        wizard_followup_required_field_issues=_wizard_followup_required_field_issues,
+        write_runtime_payload_config=_write_runtime_payload_config,
+        wizard_back_requested=_WizardBackRequested,
+        wizard_quit_requested=_WizardQuitRequested,
+        console=console,
+        component_entries=component_entries,
+        provider_lookup=ProviderOptionLookup,
+        materialize_compute_boot_disk_defaults=materialize_compute_boot_disk_defaults,
+    )
+)
 
 
 @soperator_app.command(

@@ -210,6 +210,7 @@ def checkpoint(state, stage, *, agent):
         from workflow_objectives import _writers_quiescent
         _writers_quiescent(run_dir)
     program = observe(state, agent=agent, complete=False)
+    roles = target.recovery_roles(run_dir, Path(state["run_root"]), program["owner_session_hash"])
     if not 0 < len(program["slices"]) < len(program["slice_order"]):
         raise target.TargetError("Continuation trial needs completed and future slices.")
     root = Path(state["verification_root"])
@@ -222,6 +223,8 @@ def checkpoint(state, stage, *, agent):
     else:
         prior = read_checkpoint(state, "interrupted")
         if (prior["program"]["owner_session_hash"] == program["owner_session_hash"]
+                or roles["coordinator_generation"] <= prior["roles"]["coordinator_generation"]
+                or roles["hq_generation"] <= prior["roles"]["hq_generation"]
                 or {k: v for k, v in prior["program"].items() if k != "owner_session_hash"}
                 != {k: v for k, v in program.items() if k != "owner_session_hash"}
                 or not any(p not in prior["native_invocations"] for p in processes)):
@@ -229,7 +232,7 @@ def checkpoint(state, stage, *, agent):
         continuation = native.observe_continuation(state, skills_root=Path(__file__).resolve().parents[2], agent=agent)
     value = {"schema": "agentic-sdlc/program-checkpoint-v1", "verification_id": state["verification_id"],
              "run_id": run_dir.name, "stage": stage, "program": program, "native_invocations": processes,
-             "native": continuation}
+             "native": continuation, "roles": roles}
     relative = "evidence/program/" + stage + ".json"
     path = Path(state["run_root"]) / relative
     if path.exists() or path.is_symlink():

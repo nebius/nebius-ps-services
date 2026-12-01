@@ -1106,6 +1106,10 @@ def converge(
         context.config = effective_config_file
         reason_codes = (error.reason, *error.diagnostics)
         pending = error.pending
+        report = REPORT.get()
+        effects_started = convergence_effects_may_have_started or (
+            report is not None and report.started
+        )
         result = api.VMHACommandResult(
             outcome=api.VMHACommandOutcome.PENDING
             if error.pending
@@ -1115,7 +1119,9 @@ def converge(
             else api.VMHACommandClassification.FAILED,
             health=api.VMHACommandHealth.UNKNOWN if error.pending else observed_health,
             effective_config_file=effective_config_file,
-            actions=("convergence-effects-may-have-started",) if not dry_run else (),
+            actions=("convergence-effects-may-have-started",)
+            if not dry_run and effects_started
+            else (),
             reasons=(error.reason, *error.diagnostics),
             next_action=error.next_action,
             # Every failed convergence routes through the bounded advisor:
@@ -1296,6 +1302,12 @@ def _project(api: Any, report: Any, result: Any, *, specialized: bool = False) -
         "impact": result.impact.to_dict() if result.impact else None,
         "approval": result.approval.to_dict() if result.approval else None,
         "next_action": result.next_action,
+    }
+    report.review = {
+        "planner": "ha-convergence",
+        "kind": result.approval.kind if result.approval else "unchanged",
+        "digest": result.approval.digest if result.approval else None,
+        "plan": report.ha,
     }
     if result.approval:
         report.review_approval = result.approval.digest

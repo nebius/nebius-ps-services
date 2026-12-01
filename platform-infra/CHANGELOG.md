@@ -4,6 +4,12 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+- Fix Tailscale bootstrap on socket-activated SSH images by creating the SSH
+  runtime directory before configuration validation. Apply only gateway-owned
+  forwarding sysctls and reapply them before every tailscaled start, preserving
+  forwarding when image defaults disable it. Existing bootstrap payloads remain
+  immutable and require scoped recovery after a previous failure.
+
 - Persist Tailscale guest enrollment receipts and original temporary keys with
   root-only permissions; fence interrupted operations before recovery or retirement.
 

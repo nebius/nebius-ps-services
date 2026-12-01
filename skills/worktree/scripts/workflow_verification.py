@@ -288,7 +288,7 @@ class Events:
 def _run(group, env, *, inventory=False, cancel=None):
     owner = source_module("workflow_process", Path(__file__).with_name("workflow_process.py"))
     events = Events()
-    argv = [sys.executable, str(Path(__file__).resolve()), "--inventory" if inventory else "--execute", "--", *group.arguments]
+    argv = [sys.executable, "-B", str(Path(__file__).resolve()), "--inventory" if inventory else "--execute", "--", *group.arguments]
     try:
         result = owner.run_owned(argv, cwd=group.cwd, env=env, on_stdout=events.feed,
                                  policy={"observation_interval_seconds": 1, "deadline": None},

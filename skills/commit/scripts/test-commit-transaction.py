@@ -82,6 +82,28 @@ class TransactionFixture(unittest.TestCase):
             os.environ["CODEX_HOME"] = self.previous_home
         self.temporary.cleanup()
 
+    def test_preview_preserves_racy_index_timestamp_for_same_size_edits(self):
+        path = self.root / "project-a/tracked.txt"
+        cached = path.stat()
+        index = transaction._index_path(self.root)
+        # Freeze the stat-cache race without relying on wall-clock sleeps.
+        git(self.root, "config", "core.trustctime", "false")
+        git(self.root, "config", "core.checkStat", "minimal")
+        os.utime(index, ns=(cached.st_atime_ns, cached.st_mtime_ns))
+        path.write_text("modified\n")
+        os.utime(path, ns=(cached.st_atime_ns, cached.st_mtime_ns))
+        copyfile = transaction.shutil.copyfile
+        def delayed_copy(source, destination, *args, **kwargs):
+            result = copyfile(source, destination, *args, **kwargs)
+            later = cached.st_mtime_ns + 10_000_000_000
+            os.utime(destination, ns=(later, later))
+            return result
+        with mock.patch.object(transaction.shutil, "copyfile", side_effect=delayed_copy):
+            preview, _ = transaction._preview_tree(self.root, self.base / "preview")
+        git(self.root, "add", "-A")
+        self.assertEqual(preview, git(self.root, "write-tree"))
+        self.assertNotEqual(preview, git(self.root, "rev-parse", "HEAD^{tree}"))
+
     def authorize(
         self,
         prompt: str = "$commit Test complete repository change",

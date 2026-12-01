@@ -575,10 +575,10 @@ def _basis_path(run_dir: Path, execution_id: str) -> Path:
     return _root(run_dir) / "execution" / f"{execution_id}.json"
 
 
-def _identity_files(project_root: Path, *, owner: str, task_policy=None) -> dict[str, str]:
+def _identity_files(project_root: Path, *, owner: str, task_policy=None, catalog=None) -> dict[str, str]:
     """Freeze effective repository instructions and the execution helper closure."""
-    sources = {path for path in Path(__file__).parent.glob("*.py") if not path.name.startswith("test")}
-    catalog = Path(__file__).resolve().parents[2]
+    catalog = Path(__file__).resolve().parents[2] if catalog is None else catalog
+    sources = {path for path in (catalog / "worktree/scripts").glob("*.py") if not path.name.startswith("test")}
     dependencies = ["maintain-project-specs", "global-context-management", "merge-pr", "sdlc-classify-failure"]
     needs_container = bool(task_policy and any(c.get("purpose") == "implementation"
         and c.get("check", {}).get("kind") == "container" for row in task_policy["tasks"].values()
@@ -613,6 +613,7 @@ def _identity_files(project_root: Path, *, owner: str, task_policy=None) -> dict
         "worktree/references/worker-waves.md",
         "worktree/references/stopped-helper-cohorts.md",
         "worktree/references/software-factory.md",
+        "worktree/references/factory-material-inputs.md",
         "worktree/references/resource-scopes.md",
         "worktree/references/final-validation-isolation.md",
         "worktree/references/coordinator-authoring.md",
@@ -652,7 +653,9 @@ def _identity_files(project_root: Path, *, owner: str, task_policy=None) -> dict
     for path in sorted(sources):
         if path.is_symlink() or not path.is_file():
             raise ObjectiveImpactError("BASIS_INVALID", "an instruction/helper identity is unsafe")
-        identities[str(path)] = hashlib.sha256(path.read_bytes()).hexdigest()
+        from workflow_runtime import identity_catalog
+        name = str(identity_catalog(catalog) / path.relative_to(catalog)) if path.is_relative_to(catalog) else str(path)
+        identities[name] = hashlib.sha256(path.read_bytes()).hexdigest()
     return identities
 
 
@@ -660,7 +663,7 @@ _CURRENT_INPUTS = object()
 
 
 def _execution_basis(run_dir, execution_id, plan_digest, project_root, receipt, receipt_sha256,
-                     input_digest=_CURRENT_INPUTS, *, strict_head=True):
+                     input_digest=_CURRENT_INPUTS, *, strict_head=True, identity_catalog=None):
     from workflow_objectives import validate_run
     run, objective = validate_run(run_dir)
     plans = [path for path in (run_dir / "plans").rglob("*.md")
@@ -717,7 +720,7 @@ def _execution_basis(run_dir, execution_id, plan_digest, project_root, receipt, 
         "uat_policy": uat,
         "uat_policy_sha256": canonical_digest(uat),
         "ownership": {key: run[key] for key in ("owner", "run_id", "project_root", "git_common_dir")},
-        "identities": _identity_files(project_root, owner=run["owner"], task_policy=task_policy),
+        "identities": _identity_files(project_root, owner=run["owner"], task_policy=task_policy, catalog=identity_catalog),
         # Task ownership and validation requirements are part of these exact
         # locked plan bytes, and each immutable assignment binds this basis.
         "assignment_plan_sha256": plan_digest,
@@ -788,8 +791,10 @@ def verify_execution(run_dir: Path, execution_id: str, plan_digest: str, project
             or pointer.get("path") != f"bases/{execution_id}/{fingerprint}.json"):
         raise ObjectiveImpactError("BASIS_INVALID", "execution basis pointer is invalid")
     value = read(run_dir / pointer["path"])
+    from workflow_recovery_drain import historical_catalog
     current = _execution_basis(run_dir, execution_id, plan_digest, project_root, receipt, receipt_sha256,
-                               input_digest=value["input_dependencies_sha256"], strict_head=strict_head)
+                               input_digest=value["input_dependencies_sha256"], strict_head=strict_head,
+                               identity_catalog=historical_catalog(run_dir, execution_id))
     if canonical_digest(value) != fingerprint or value != current:
         raise ObjectiveImpactError("REPLAN_REQUIRED", "immutable execution basis is stale")
     return value

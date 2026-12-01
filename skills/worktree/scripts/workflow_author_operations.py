@@ -4,6 +4,10 @@ The private preflight journal records real children through workflow_process.
 It grants no candidate authority. Only a fully admitted same-invocation operation
 may publish data, and its terminal native result is required before closure.
 """
+
+if __name__ == "__main__":
+    from workflow_runtime import dispatch
+    dispatch(__file__)
 from contextlib import ExitStack, contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
@@ -102,6 +106,10 @@ class _PreflightRecorder:
         self.sequence = 0
         self.body = False
 
+    def workspace_run(self):
+        self.authority.check()
+        return self.authority.run_dir
+
     def _read(self, identity):
         return read(self.authority.root / "children" / (_identity(identity) + ".json"))
 
@@ -142,7 +150,7 @@ class _PreflightRecorder:
             if argv[position] in {"-C", "-c"}:
                 require(position + 1 < len(argv), "truncated Git inspection option")
                 if argv[position] == "-C":
-                    location = Path(argv[position + 1])
+                    location = (location / argv[position + 1]).absolute()
                 position += 2
             elif argv[position] in {"--no-pager", "--no-replace-objects", "--no-optional-locks"}:
                 position += 1
@@ -150,16 +158,8 @@ class _PreflightRecorder:
                 break
         require(position < len(argv), "Git inspection command is missing")
         command, options = argv[position], argv[position + 1:]
-        allowed = {"rev-parse", "rev-list", "ls-tree", "ls-files", "diff", "status",
-                   "show", "cat-file", "log", "for-each-ref", "check-ignore", "check-attr",
-                   "verify-pack", "fsck"}
-        safe = command in allowed and not any(arg in {"--lost-found", "--output", "--batch-command"}
-                                             or arg.startswith("--output=") for arg in options)
-        safe |= command == "branch" and bool(options) and options[0] in {"--show-current", "--list"}
-        safe |= command == "worktree" and bool(options) and options[0] == "list"
-        safe |= command == "symbolic-ref" and options in [["HEAD"], ["refs/remotes/origin/HEAD"]]
-        safe |= (command == "merge-base" and len(options) == 3 and options[0] == "--is-ancestor"
-                 and all(re.fullmatch(r"[0-9a-f]{40}", value) for value in options[1:]))
+        from workflow_process import _is_git_inspection
+        safe = _is_git_inspection(argv) and command != "config"
         if command == "config":
             prefix = read(self.authority.root / "intent.json")
             if prefix.get("schema") == "workflow/material-inspection-v1":
@@ -217,7 +217,7 @@ def _preflight(authority, intent):
 
 
 @contextmanager
-def _closure_inspection(run, intent, session):
+def _closure_inspection(run, intent, session, *, recovery=None):
     """Fresh close checks have their own custody; original body proof is frozen."""
     from workflow_objectives import _authorize_preflight_custody
     from workflow_author_native import self_process_identity
@@ -226,6 +226,10 @@ def _closure_inspection(run, intent, session):
     prefix = {"schema": "workflow/author-closure-inspection-v1", "operation_id": identity,
               "parent_operation": intent["operation_id"], "execution_id": intent["execution_id"],
               "session": session, "owner": self_process_identity()}
+    if recovery is not None:
+        prefix["recovery"] = recovery
+        from workflow_author_recovery import verify_inspection
+        verify_inspection(run, intent, prefix)
     with _preflight(authority, prefix) as recorder:
         try:
             yield recorder
@@ -256,9 +260,12 @@ def _verify_inspection(run, intent, proof):
             and prefix.get("operation_id") == proof["operation_id"]
             and prefix.get("parent_operation") == intent["operation_id"]
             and prefix.get("execution_id") == intent["execution_id"]
-            and prefix.get("session") == intent["session"]
+            and (prefix.get("session") == intent["session"] or prefix.get("recovery") is not None)
             and outcome == {"status": "observed", "children": _children(run, proof["operation_id"])}
             and digest(outcome) == proof["outcome_sha256"], "author closure inspection ancestry changed")
+    if prefix.get("recovery") is not None:
+        from workflow_author_recovery import verify_inspection
+        verify_inspection(run, intent, prefix)
 
 
 def selection(run):
@@ -295,6 +302,14 @@ def _locks(run, execution, identity):
 
 def guard_mutation(run, action, target=None):
     """Called under the existing P lock at the actual canonical effect owner."""
+    if action in {"authoring", "plan"}:
+        from workflow_workspace import guard_paths
+        record = read(run / "run.json")
+        if record.get("automatic_outer"):
+            import workflow_projects as projects
+            row = projects.get(run)
+            if row is not None and row["state"] == "allocated":
+                guard_paths(run, Path(record["project_root"]))
     from workflow_material_adoption import guard_participant, PARTICIPANTS
     material_action = "admission" if action in {"heartbeat", "verification", "delivery"} else action
     require(material_action in PARTICIPANTS, "unknown author custody participant")
@@ -497,6 +512,8 @@ def begin(run, execution, batch_path, batch_sha256, *, session):
     require(sys.argv == invocation["argv"][2:] and Path.cwd() == run,
             "author effects require the exact pinned owner invocation")
     with _locks(run, execution, identity):
+        from workflow_hq import require_execution_ready
+        require_execution_ready(run)
         authority.check()
         guard_mutation(run, "authoring", execution)
         prior = selection(run)
@@ -884,15 +901,15 @@ def main():
     from workflow_state import _load_skill_support
     _load_skill_support("runtime", __file__, "worktree/scripts/workflow_author_operations.py")
     from agent_runtime import native_session_id
-    parser = argparse.ArgumentParser(description="Coordinator-only bounded initial-TDD data custody")
+    parser = argparse.ArgumentParser(description="Coordinator-only bounded initial-TDD data custody", allow_abbrev=False)
     sub = parser.add_subparsers(dest="action", required=True)
-    body = sub.add_parser("run", help="Admit and apply one exact pinned data batch; never replay")
+    body = sub.add_parser("run", help="Admit and apply one exact pinned data batch; never replay", allow_abbrev=False)
     body.add_argument("--run-dir", type=Path, required=True)
     body.add_argument("--execution", required=True)
     body.add_argument("--batch", type=Path, required=True)
     body.add_argument("--batch-sha256", required=True)
     for action in ("close", "reconcile"):
-        selected = sub.add_parser(action, help="Verify original terminal evidence and close exact custody")
+        selected = sub.add_parser(action, help="Verify original terminal evidence and close exact custody", allow_abbrev=False)
         selected.add_argument("--run-dir", type=Path, required=True)
         selected.add_argument("--operation", required=True)
         selected.add_argument("--native-reference", type=Path, required=True)

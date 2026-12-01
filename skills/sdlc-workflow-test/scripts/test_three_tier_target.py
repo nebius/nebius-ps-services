@@ -143,8 +143,22 @@ class BrowserRepairAuthorityTests(unittest.TestCase):
 
 
 class ThreeTierTargetTests(unittest.TestCase):
+    def claim_fresh(self, accepted, hq_session, coordinator):
+        import workflow_hq as hq
+        run = Path(accepted["run_dir"])
+        nonce = hq.arm(run, hq_session, 1)["launch"]["nonce"]
+        hq.bind(run, hq_session, 1, nonce, coordinator)
+        hq.claim(run, self.home, coordinator, nonce)
+        hq.finish(run, coordinator, 1)
+        return hq.resume(run, self.home, coordinator)
+
     def setUp(self):
         self.enterContext(isolated_git_configuration())
+        # This composition fixture qualifies role/target records, not live CPU
+        # admission. The resource owner's tests cover its real policy; live
+        # verification continues to sample the host without this test seam.
+        from test_workflow_fixture import cpu_observation
+        self.enterContext(mock.patch("workflow_capacity._cpu_sample", side_effect=lambda *_: cpu_observation()))
         self.temporary = tempfile.TemporaryDirectory(
             dir=Path(tempfile.gettempdir()).resolve()
         )
@@ -170,11 +184,12 @@ class ThreeTierTargetTests(unittest.TestCase):
         )
         self.environment.start()
         self.addCleanup(self.environment.stop)
-        initial = objectives.accept(self.project, self.home, 'agentic-sdlc', 'target-root', {
+        initial = objectives.accept(self.project, self.home, 'agentic-sdlc', 'target-hq', {
             'outcome':'Implement the planned behavior', 'scope':['fixture project'], 'constraints':[],
             'acceptance_criteria':['observable behavior passes'], 'clarifications':[],
             'provenance':{'kind':'direct_request','source_sha256':'a'*64}},
-            max_parallel_workers=1)
+            max_parallel_workers=1, hq_session="target-hq")
+        initial = self.claim_fresh(initial, "target-hq", "target-root")
         self.project = Path(initial['project_root'])
         self.run = Path(initial['run_dir'])
         self.run_id = self.run.name
@@ -253,9 +268,18 @@ class ThreeTierTargetTests(unittest.TestCase):
     def test_explicit_new_session_continuation_preserves_startup_and_phase_evidence(self):
         coordinator = self.admit_and_prepare()
         startup = dict(self.state['workflow_startup'])
-        continued = objectives.continue_run(
-            self.logical, self.home, 'agentic-sdlc', 'continued-root'
-        )
+        import workflow_hq as hq
+        hq.continue_project(self.logical, self.home, "continued-hq")
+        hq.observe(self.run, "continued-hq", 2, {"schema": hq.OBSERVATION,
+            "native_session": "target-root",
+            "session_sha256": objectives.session_hash("target-root"), "status": "ended",
+            "source": "codex-native", "evidence_sha256": "b" * 64})
+        nonce = hq.arm(self.run, "continued-hq", 2)["launch"]["nonce"]
+        hq.bind(self.run, "continued-hq", 2, nonce, "continued-root")
+        hq.claim(self.run, self.home, "continued-root", nonce)
+        hq.finish(self.run, "continued-root", 2)
+        with mock.patch.dict(os.environ, {"CODEX_THREAD_ID": "continued-root"}):
+            continued = hq.resume(self.run, self.home, "continued-root")
         self.assertEqual(continued['run_dir'], str(self.run))
         # The original native session may bind another objective after handoff.
         old_binding = self.home / 'sdlc-runs/bindings' / (objectives.session_hash('target-root') + '.json')
@@ -2000,11 +2024,12 @@ class StartupObservationTests(unittest.TestCase):
             **lifecycle.owned_git_origin.environment(self.repo),
             "CODEX_HOME": str(self.home), "SKILLS_AGENT": "codex", "CODEX_THREAD_ID": "native-child",
         }))
-        accepted = objectives.accept(self.project, self.home, "agentic-sdlc", "native-child", {
+        accepted = objectives.accept(self.project, self.home, "agentic-sdlc", "native-hq", {
             "outcome": "Build the disposable application", "scope": ["fixture project"],
             "constraints": [], "acceptance_criteria": ["observable behavior passes"], "clarifications": [],
             "provenance": {"kind": "direct_request", "source_sha256": "a" * 64},
-        })
+        }, hq_session="native-hq")
+        accepted = ThreeTierTargetTests.claim_fresh(self, accepted, "native-hq", "native-child")
         self.project = Path(accepted["project_root"])
         self.run = Path(accepted["run_dir"])
 

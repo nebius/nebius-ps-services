@@ -43,6 +43,12 @@ class WorkerDispatchTests(unittest.TestCase):
             os.kill(int(marker.read_text()), 0)
 
     def setUp(self) -> None:
+        # This suite supplies synthetic process/assignment contracts; runtime
+        # ownership and version selection have their own disposable-run tests.
+        runtime_helper = mock.patch("workflow_runtime.assignment_helper",
+                                    side_effect=lambda assignment: Path(assignment["execution_helper"]))
+        runtime_helper.start()
+        self.addCleanup(runtime_helper.stop)
         self.temporary = tempfile.TemporaryDirectory()
         self.root = Path(self.temporary.name)
         self.schema = MODULE_PATH.parents[1] / "assets" / "worker-result.schema.json"

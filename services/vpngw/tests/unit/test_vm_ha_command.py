@@ -6680,6 +6680,8 @@ def test_vm_ha_final_health_failure_explains_verification_and_repair(
         cli_module, "_inspect_vm_ha_command_status", lambda *_a, **_kw: next(inspections, degraded)
     )
     monkeypatch.setattr(cli_module.time, "sleep", lambda _seconds: None)
+    execute = Mock(side_effect=AssertionError("Initial health verification cannot deploy"))
+    monkeypatch.setattr(cli_module, "_execute_vm_ha_apply_convergence", execute)
     result = CliRunner().invoke(
         app,
         [
@@ -6692,15 +6694,14 @@ def test_vm_ha_final_health_failure_explains_verification_and_repair(
         ],
     )
     assert result.exit_code == 1
+    execute.assert_not_called()
     if output_format == "json":
         payload = json.loads(result.stdout)
         assert payload["ha"]["reasons"] == ["health-observations-did-not-agree"]
         assert payload["recovery"]["reason_code"] == "health-observations-did-not-agree"
         assert "healthy HA" in payload["recovery"]["reason"]
         assert "--repair" in payload["recovery"]["repair_command"]
-        assert payload["ha"]["actions"] == (
-            [] if dry_run else ["convergence-effects-may-have-started"]
-        )
+        assert payload["ha"]["actions"] == []
     else:
         assert "healthy HA" in result.stdout
         assert "Reason:" in result.stdout
@@ -6712,8 +6713,13 @@ def test_apply_health_confirmation_retains_shared_verification_diagnostic(tmp_pa
 
     config = tmp_path / "gateway.yaml"
     observed = _inspection(_snapshot(overall="DEGRADED", action="inspect"))
+    events = []
     with pytest.raises(_VMHAApplyConvergenceFailed) as caught:
-        cli_module._confirm_vm_ha_healthy(config, observed, attempts=1)
+        cli_module._confirm_vm_ha_healthy(config, observed, attempts=1, progress_sink=events.append)
+    assert [event.state for event in events] == [
+        _VMHAProgressState.STARTED,
+        _VMHAProgressState.FAILED,
+    ]
     recovery = advice(Invocation("apply", str(config)), caught.value)
     assert recovery.reason_code == "health-observations-did-not-agree"
     assert "healthy HA" in recovery.reason

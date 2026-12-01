@@ -126,14 +126,14 @@ class ScopedAdmissionTests(unittest.TestCase):
                     self.accept()
                 self.assertEqual(raised.exception.code, "UNSUPPORTED_SUBMODULE_INPUT")
 
-    def test_expanded_parent_write_is_not_covered_by_owned_child(self):
+    def test_expanded_claim_does_not_reserve_human_sibling_bytes(self):
         with self.fixture():
             accepted = self.accept()
             run = Path(accepted["run_dir"])
             projects.claim(run, ["shared/owned"])
             (self.repo / "shared/config.txt").write_text("uncommitted sibling\n")
-            with self.assertRaises(WorkflowError):
-                inputs.check_expansion(run, [{"kind": "prefix", "path": "shared"}])
+            inputs.check_expansion(run, [{"kind": "prefix", "path": "shared"}])
+            self.assertEqual((self.repo / "shared/config.txt").read_text(), "uncommitted sibling\n")
 
     def test_both_owners_exclude_sibling_dirt_without_importing_or_changing_it(self):
         for owner in ("implement", "agentic-sdlc"):
@@ -152,39 +152,42 @@ class ScopedAdmissionTests(unittest.TestCase):
                 self.assertEqual(before, (self.git("rev-parse", "HEAD"), self.git("ls-files", "--stage"),
                                          self.git("status", "--porcelain"), busy.read_bytes()))
 
-    def test_protected_inputs_block_both_owners_before_outer_creation(self):
+    def test_human_input_edits_do_not_enter_either_owned_snapshot(self):
         for owner in ("implement", "agentic-sdlc"):
-            for relative in ("clean/a.txt", "clean/new.txt", "shared/config.txt", "AGENTS.md",
-                             "AGENTS.override.md", ".gitignore", "clean/docs/requirements.md"):
-                with self.subTest(owner=owner, path=relative), self.fixture():
-                    path = self.repo / relative
-                    path.parent.mkdir(parents=True, exist_ok=True)
-                    path.write_text("dirty\n")
-                    with self.assertRaisesRegex(WorkflowError, "uncommitted"):
-                        self.accept(owner)
-                    self.assertEqual(len(manager.list_worktrees(self.repo)), 1)
+            with self.subTest(owner=owner), self.fixture():
+                (self.repo / "clean/a.txt").write_text("human draft\n")
+                (self.repo / "AGENTS.md").write_text("uncommitted instructions\n")
+                before = self.git("status", "--porcelain")
+                accepted = self.accept(owner)
+                outer = Path(accepted["project_root"]).parent
+                self.assertNotEqual((outer / "clean/a.txt").read_text(), "human draft\n")
+                self.assertEqual((outer / "AGENTS.md").read_text(), "baseline\n")
+                self.assertEqual(self.git("status", "--porcelain"), before)
 
-    def test_missing_incomplete_and_stale_declarations_fail(self):
-        for bad in (None, "incomplete", "stale"):
+    def test_optional_declaration_can_be_absent_but_supplied_values_are_exact(self):
+        with self.fixture():
+            (self.repo / "busy/b.txt").write_text("dirty\n")
+            self.accept(declaration=False)
+        for bad in ("incomplete", "stale"):
             with self.subTest(case=bad), self.fixture():
-                (self.repo / "busy/b.txt").write_text("dirty\n")
                 if bad == "incomplete":
                     self.declaration["complete"] = False
-                elif bad == "stale":
+                else:
                     self.declaration["base_head"] = "0" * 40
-                with self.assertRaises(WorkflowError):
-                    self.accept(declaration=bad is not None)
-                self.assertEqual(len(manager.list_worktrees(self.repo)), 1)
-
-    def test_ignored_explicit_inputs_cannot_be_excluded(self):
-        for claim in ({"kind": "exact", "path": "ignored"}, {"kind": "prefix", "path": "shared"}):
-            with self.subTest(claim=claim), self.fixture():
-                path = self.repo / ("shared/ignored" if claim["kind"] == "prefix" else "ignored")
-                path.write_text("uncommitted dependency\n")
-                self.declaration["claims"] = [claim]
                 with self.assertRaises(WorkflowError):
                     self.accept()
                 self.assertEqual(len(manager.list_worktrees(self.repo)), 1)
+
+    def test_ignored_uncommitted_files_cannot_supply_declared_reads(self):
+        with self.fixture():
+            (self.repo / "ignored").write_text("uncommitted dependency\n")
+            self.declaration["claims"] = [{"kind": "exact", "path": "ignored"}]
+            with self.assertRaises(WorkflowError):
+                self.accept()
+        with self.fixture():
+            (self.repo / "shared/ignored").write_text("uncommitted dependency\n")
+            accepted = self.accept()
+            self.assertFalse((Path(accepted["project_root"]).parent / "shared/ignored").exists())
 
     def test_creation_crash_cannot_reuse_an_outer_from_another_declared_base(self):
         with self.fixture():
@@ -198,30 +201,33 @@ class ScopedAdmissionTests(unittest.TestCase):
             self.assertEqual(len(manager.list_worktrees(self.repo)), 2)
             self.git("commit", "--allow-empty", "-m", "advance original")
             self.declaration["base_head"] = self.git("rev-parse", "HEAD")
-            with self.assertRaisesRegex(WorkflowError, "recovery base differs"):
+            with self.assertRaisesRegex(WorkflowError, "captured source"):
                 objectives.continue_run(self.repo / "clean", self.home, "implement", "scoped-test",
                                         input_dependencies=self.declaration)
             self.assertEqual(len(manager.list_worktrees(self.repo)), 2)
 
-    def test_whole_repository_and_cross_scope_rename_remain_blocked(self):
-        with self.fixture():
-            self.git("mv", "busy/b.txt", "clean/b.txt")
-            with self.assertRaises(WorkflowError):
-                self.accept()
-        with self.fixture():
-            (self.repo / "busy/b.txt").write_text("dirty\n")
-            with self.assertRaises(WorkflowError):
-                self.accept(project=".")
+    def test_whole_repository_and_human_rename_use_committed_input(self):
+        for scope in ("clean", "."):
+            with self.subTest(scope=scope), self.fixture():
+                self.git("mv", "busy/b.txt", "clean/b.txt")
+                before = self.git("status", "--porcelain")
+                accepted = self.accept(project=scope)
+                selected = Path(accepted["project_root"])
+                outer = selected.parent if scope == "clean" else selected
+                self.assertTrue((outer / "busy/b.txt").exists())
+                self.assertFalse((outer / "clean/b.txt").exists())
+                self.assertEqual(self.git("status", "--porcelain"), before)
 
-    def test_second_preflight_catches_new_protected_dirt(self):
+    def test_second_preflight_does_not_import_racing_human_dirt(self):
         with self.fixture():
             original = manager._add_worktree_unlocked
             def race(**kwargs):
                 (self.repo / "clean/a.txt").write_text("racing writer\n")
                 return original(**kwargs)
-            with mock.patch.object(manager, "_add_worktree_unlocked", side_effect=race), self.assertRaises(WorkflowError):
-                self.accept()
-            self.assertEqual(len(manager.list_worktrees(self.repo)), 1)
+            with mock.patch.object(manager, "_add_worktree_unlocked", side_effect=race):
+                accepted = self.accept()
+            self.assertNotEqual((Path(accepted["project_root"]) / "a.txt").read_text(), "racing writer\n")
+            self.assertEqual((self.repo / "clean/a.txt").read_text(), "racing writer\n")
 
     def test_second_preflight_rejects_changed_declaration(self):
         with self.fixture():
@@ -231,29 +237,25 @@ class ScopedAdmissionTests(unittest.TestCase):
                 write(kwargs["automatic_run"] / "input-dependencies.json", changed)
                 return original(**kwargs)
             with mock.patch.object(manager, "_add_worktree_unlocked", side_effect=race), \
-                    self.assertRaisesRegex(WorkflowError, "declaration changed"):
+                    self.assertRaisesRegex((WorkflowError, manager.WorktreeError), "input changed"):
                 self.accept()
 
-    def test_queued_source_advance_requires_fresh_declaration(self):
+    def test_queued_source_advance_retains_original_committed_input(self):
         with self.fixture():
             with mock.patch.object(projects, "admit", return_value=False):
                 accepted = self.accept()
             self.git("commit", "--allow-empty", "-m", "source advance")
-            with self.assertRaisesRegex(WorkflowError, "captured source"):
-                objectives.continue_run(self.repo / "clean", self.home, "implement", "scoped-test")
-            self.declaration["base_head"] = self.git("rev-parse", "HEAD")
-            result = objectives.continue_run(self.repo / "clean", self.home, "implement", "scoped-test",
-                                             input_dependencies=self.declaration)
+            result = objectives.continue_run(self.repo / "clean", self.home, "implement", "scoped-test")
+            selected = Path(result["project_root"])
+            self.assertEqual(manager._git(selected, "rev-parse", "HEAD"), self.base)
             self.assertEqual(result["run_dir"], accepted["run_dir"])
-            self.assertNotEqual(result["project_root"], str(self.repo / "clean"))
 
-    def test_expanded_write_claims_recheck_original_dirt(self):
+    def test_expanded_write_claims_remain_in_owned_snapshot(self):
         with self.fixture():
             accepted = self.accept()
             (self.repo / "busy/b.txt").write_text("dirty\n")
-            with self.assertRaisesRegex(WorkflowError, "expanded shared"):
-                inputs.check_expansion(Path(accepted["run_dir"]), [{"kind": "exact", "path": "busy/b.txt"}])
-            inputs.check_expansion(Path(accepted["run_dir"]), [{"kind": "prefix", "path": "clean"}])
+            inputs.check_expansion(Path(accepted["run_dir"]), [{"kind": "exact", "path": "busy/b.txt"}])
+            self.assertEqual((self.repo / "busy/b.txt").read_text(), "dirty\n")
 
     def test_archive_preserves_earlier_declaration_and_detects_tampering(self):
         with self.fixture():

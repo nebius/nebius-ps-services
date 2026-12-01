@@ -497,6 +497,15 @@ class HookTestCase(unittest.TestCase):
 
     def register_phase(self, run_dir, execution):
         from workflow_phase import register
+        import workflow_projects as projects
+        import workflow_runtime as runtime
+        # Indexed hook reads execute the registered run's immutable runtime.
+        # Build that real fixture ownership instead of bypassing its dispatcher.
+        with mock.patch.dict(os.environ, {"CODEX_HOME": str(self.codex_home)}):
+            if projects.get(run_dir) is None:
+                record = json.loads((run_dir / "run.json").read_text())
+                projects.reserve(run_dir, record, self.codex_home, record["coordinator_session_sha256"])
+            runtime.pin(run_dir)
         objective = json.loads((run_dir / "objective.json").read_text())
         return register(run_dir, execution, objective_sha256=objective["revisions"][-1]["sha256"],
                         session="hook-test-session")
@@ -1188,7 +1197,7 @@ class HookTestCase(unittest.TestCase):
         self.active_run()
         for action in ("begin", "prepare", "execute", "review", "sync", "validate-order", "finish",
                        "checkout-target", "complete-checkout", "publish-target",
-                       "begin-review", "open-review", "review-context", "cleanup-review"):
+                       "begin-review", "begin-isolated", "open-review", "review-context", "cleanup-review"):
             command = (
                 "python3 /Users/example/.agents/skills/commit/scripts/"
                 f"commit_transaction.py {action} --private canonical"
@@ -2278,13 +2287,21 @@ class HookTestCase(unittest.TestCase):
         result = run_hook(STOP, self.stop_payload(), self.codex_home)
         self.assertEqual(result.get("decision"), "block")
         self.assertIn(
-            "Use $sdlc-start continue",
+            "Continue the bound coordinator process",
             result.get("reason", ""),
         )
         self.assertNotIn("Use $sdlc-start.", result.get("reason", ""))
         self.assertNotIn("Project ID:", result.get("reason", ""))
         self.assertNotIn("Run ID:", result.get("reason", ""))
         self.assertIn("sdlc-validate-codes", result.get("reason", ""))
+
+    def test_stop_retains_recovery_or_later_hq_pause(self):
+        run_dir = self.active_run(next_skill="sdlc-validate-codes")
+        for mode, requested in (("recovering", True), ("ready", False)):
+            write_json(run_dir / "continuation/current.json", {"mode": mode, "continue_requested": requested})
+            result = run_hook(STOP, self.stop_payload(), self.codex_home)
+            self.assertFalse(result["continue"])
+            self.assertIn("recovery", result["stopReason"])
 
     def test_stop_normalizes_short_next_skill_alias(self) -> None:
         cases = {
@@ -2299,7 +2316,7 @@ class HookTestCase(unittest.TestCase):
                 reason = result.get("reason", "")
                 self.assertEqual(result.get("decision"), "block")
                 self.assertIn(
-                    "Use $sdlc-start continue", reason
+                    "Continue the bound coordinator process", reason
                 )
                 self.assertIn(canonical_name, reason)
                 self.assertNotIn(f"Next recommended skill: {short_name}", reason)
@@ -2687,7 +2704,7 @@ class HookTestCase(unittest.TestCase):
         result = run_hook(STOP, self.stop_payload(), self.codex_home)
         self.assertEqual(result.get("decision"), "block")
         self.assertIn(
-            "Use $sdlc-start continue",
+            "Continue the bound coordinator process",
             result.get("reason", ""),
         )
         self.assertIn("STEERING.md", result.get("reason", ""))

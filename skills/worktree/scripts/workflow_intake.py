@@ -109,6 +109,10 @@ def _load_skill_support(group, anchor_file, declared_path, *, source_only=False)
 # END shared runtime bootstrap
 _load_skill_support('runtime', __file__, 'worktree/scripts/workflow_intake.py')
 from agent_runtime import agent_home, native_session_id  # noqa: E402 — verified runtime support precedes imports
+if __name__ == "__main__":
+    from workflow_runtime import dispatch
+    dispatch(__file__)
+
 from workflow_state import WorkflowError, read  # noqa: E402 — verified runtime support precedes imports
 from workflow_objectives import accept, continue_run, observe_binding, result, fence, authorize_coordinator, complete_run  # noqa: E402 — verified runtime support precedes imports
 
@@ -119,7 +123,7 @@ def main(argv=None):
     sub = parser.add_subparsers(dest='action', required=True)
     for action in ('accept', 'continue', 'observe', 'status'):
         command = sub.add_parser(action, allow_abbrev=False)
-        command.add_argument('--project-root', type=Path, required=True)
+        command.add_argument('--project-root', type=Path, default=Path.cwd())
         if action in {'accept', 'continue'}:
             command.add_argument('--input-dependencies', type=Path)
             command.add_argument('--max-parallel-workers', type=int, default=None)
@@ -132,6 +136,33 @@ def main(argv=None):
     command = sub.add_parser('fence', allow_abbrev=False)
     command.add_argument('--run-dir', type=Path, required=True)
     command.add_argument('--reason', choices=('steering', 'cancelled'), required=True)
+    for action in ('hq-status', 'hq-observe', 'hq-arm', 'hq-bind', 'hq-retire-launch', 'hq-qualify-verifier',
+                   'coordinator-claim', 'coordinator-resume', 'coordinator-recover', 'coordinator-control', 'recovery-finish', 'recovery-author-close', 'recovery-author-reconcile',
+                   'recovery-drain', 'recovery-adopt-runtime', 'hq-allocate-support-repair',
+                   'hq-seal-support-repair', 'coordinator-request-support', 'hq-control'):
+        command = sub.add_parser(action, allow_abbrev=False)
+        command.add_argument('--run-dir', type=Path, required=True)
+        if action in {'hq-observe', 'hq-arm', 'hq-bind', 'hq-retire-launch', 'hq-qualify-verifier', 'recovery-finish',
+                      'recovery-author-close', 'recovery-author-reconcile', 'recovery-drain', 'recovery-adopt-runtime',
+                      'hq-allocate-support-repair', 'hq-seal-support-repair', 'coordinator-request-support'}:
+            command.add_argument('--generation', type=int, required=True)
+        if action == 'hq-control':
+            command.add_argument('--generation', type=int, required=True)
+            command.add_argument('--control', choices=('pause', 'cancel'), required=True)
+        if action in {'hq-observe', 'hq-retire-launch', 'hq-qualify-verifier', 'recovery-drain', 'recovery-adopt-runtime',
+                      'hq-allocate-support-repair', 'hq-seal-support-repair', 'coordinator-request-support'}:
+            command.add_argument('--candidate', type=Path, required=True)
+        if action in {'hq-bind', 'coordinator-claim'}:
+            command.add_argument('--nonce', required=True)
+        if action == 'hq-bind':
+            command.add_argument('--target-session', required=True)
+        if action in {'recovery-author-close', 'recovery-author-reconcile'}:
+            command.add_argument('--operation', required=True)
+            command.add_argument('--native-reference', type=Path, required=True)
+            command.add_argument('--producer-source', type=Path, required=True)
+    command = sub.add_parser('coordinator-revise', allow_abbrev=False)
+    command.add_argument('--run-dir', type=Path, required=True)
+    command.add_argument('--objective', type=Path, required=True)
     for action in ('handoff-prepare', 'handoff-arm', 'handoff-bind', 'handoff-status'):
         command = sub.add_parser(action, allow_abbrev=False)
         command.add_argument('--run-dir', type=Path, required=True)
@@ -144,6 +175,10 @@ def main(argv=None):
     command = sub.add_parser('admit-program', allow_abbrev=False)
     command.add_argument('--run-dir', type=Path, required=True)
     command.add_argument('--candidate', type=Path, required=True)
+    for action in ('allocate-support-repair', 'adopt-runtime'):
+        command = sub.add_parser(action, allow_abbrev=False)
+        command.add_argument('--run-dir', type=Path, required=True)
+        command.add_argument('--candidate', type=Path, required=True)
     command = sub.add_parser('seal-support-repair', allow_abbrev=False)
     command.add_argument('--run-dir', type=Path, required=True)
     command.add_argument('--candidate', type=Path, required=True)
@@ -190,10 +225,63 @@ def main(argv=None):
     try:
         home = agent_home()
         session = native_session_id()
-        if hasattr(args, 'run_dir') and not args.action.startswith('handoff-'):
+        role_action = args.action.startswith('hq-') or args.action in {
+            'coordinator-claim', 'coordinator-resume', 'coordinator-recover', 'coordinator-control', 'recovery-finish', 'recovery-author-close', 'recovery-author-reconcile',
+            'recovery-drain', 'recovery-adopt-runtime', 'coordinator-request-support'}
+        if hasattr(args, 'run_dir') and not args.action.startswith('handoff-') and not role_action:
             authorize_coordinator(args.run_dir, session, owner=args.owner)
             authorized_run = args.run_dir
-        if args.action.startswith('handoff-'):
+        if role_action:
+            if args.owner != 'agentic-sdlc':
+                raise WorkflowError('OWNER_CONFLICT', 'HQ continuation is owned by SDLC')
+            import workflow_hq as hq
+            if args.action == 'hq-status':
+                value = hq.routing_status(args.run_dir, session)
+            elif args.action == 'hq-control':
+                value = hq.control(args.run_dir, session, args.generation, args.control)
+            elif args.action == 'hq-observe':
+                value = hq.observe(args.run_dir, session, args.generation, read(args.candidate))
+            elif args.action == 'hq-arm':
+                value = hq.arm(args.run_dir, session, args.generation)
+            elif args.action == 'hq-bind':
+                value = hq.bind(args.run_dir, session, args.generation, args.nonce, args.target_session)
+            elif args.action == 'hq-retire-launch':
+                value = hq.retire_launch(args.run_dir, session, args.generation, read(args.candidate))
+            elif args.action == 'coordinator-claim':
+                value = hq.claim(args.run_dir, home, session, args.nonce)
+            elif args.action == 'coordinator-resume':
+                value = hq.resume(args.run_dir, home, session)
+            elif args.action == 'coordinator-control':
+                value = hq.consume_control(args.run_dir, session)
+            elif args.action == 'coordinator-recover':
+                value = hq.begin_recovery(args.run_dir, session)
+            elif args.action == 'hq-qualify-verifier':
+                value = hq.qualify_verifier(args.run_dir, session, args.generation, read(args.candidate))
+            elif args.action == 'hq-allocate-support-repair':
+                from workflow_support_workspace import allocate
+                value = allocate(args.run_dir, session, read(args.candidate), hq_generation=args.generation)
+            elif args.action == 'hq-seal-support-repair':
+                from workflow_support_repair import seal
+                value = seal(args.run_dir, session, read(args.candidate), hq_generation=args.generation)
+            elif args.action == 'coordinator-request-support':
+                roles = hq.current(args.run_dir)
+                if roles is None or roles['coordinator_generation'] != args.generation:
+                    raise WorkflowError('OWNERSHIP_INVALID', 'coordinator request generation changed')
+                value = hq.request_support(args.run_dir, session, read(args.candidate),
+                                           recovery_generation=args.generation if roles['mode'] == 'recovering' else None)
+            elif args.action in {'recovery-author-close', 'recovery-author-reconcile'}:
+                from workflow_author_recovery import close
+                value = close(args.run_dir, args.operation, read(args.native_reference), args.producer_source,
+                              session=session, generation=args.generation, failed=args.action == 'recovery-author-reconcile')
+            elif args.action == 'recovery-drain':
+                from workflow_recovery_drain import drain
+                value = drain(args.run_dir, session, args.generation, read(args.candidate))
+            elif args.action == 'recovery-adopt-runtime':
+                from workflow_runtime import adopt
+                value = adopt(args.run_dir, session, read(args.candidate), recovery_generation=args.generation)
+            else:
+                value = hq.finish(args.run_dir, session, args.generation)
+        elif args.action.startswith('handoff-'):
             if args.owner != 'agentic-sdlc':
                 raise WorkflowError('OWNER_CONFLICT', 'coordinator renewal is owned by Agentic SDLC')
             import workflow_handoff
@@ -206,8 +294,18 @@ def main(argv=None):
             else:
                 value = workflow_handoff.status(args.run_dir)
         elif args.action == 'status':
-            from workflow_automatic import status
-            value = status(args.project_root.absolute(), home)
+            if args.owner == 'agentic-sdlc':
+                from workflow_hq import project_status
+                value = project_status(args.project_root.absolute(), home, session)
+            else:
+                from workflow_automatic import status
+                value = status(args.project_root.absolute(), home)
+        elif args.action == 'allocate-support-repair':
+            from workflow_support_workspace import allocate
+            value = allocate(args.run_dir, session, read(args.candidate))
+        elif args.action == 'adopt-runtime':
+            from workflow_runtime import adopt
+            value = adopt(args.run_dir, session, read(args.candidate))
         elif args.action == 'seal-support-repair':
             from workflow_support_repair import seal
             value = seal(args.run_dir, session, read(args.candidate))
@@ -296,14 +394,30 @@ def main(argv=None):
             value = accept(args.project_root, home, args.owner, session, read(args.objective), revise=args.revise,
                            input_dependencies=read(args.input_dependencies) if args.input_dependencies else None,
                            max_parallel_workers=args.max_parallel_workers,
-                           min_available_memory_gib=args.min_available_memory_gib)
+                           min_available_memory_gib=args.min_available_memory_gib,
+                           hq_session=session if args.owner == 'agentic-sdlc' else None)
+        elif args.action == 'coordinator-revise':
+            from workflow_objectives import validate_run
+            record, _ = validate_run(args.run_dir, owner='agentic-sdlc')
+            value = accept(Path(record['project_root']), home, args.owner, session,
+                           read(args.objective), revise=True)
         elif args.action == 'continue':
-            value = continue_run(args.project_root, home, args.owner, session, takeover=args.takeover,
+            if args.owner == 'agentic-sdlc':
+                from workflow_hq import continue_project
+                value = continue_project(args.project_root, home, session, takeover=args.takeover,
+                                         input_dependencies=args.input_dependencies,
+                                         max_parallel_workers=args.max_parallel_workers,
+                                         min_available_memory_gib=args.min_available_memory_gib)
+            else:
+                value = continue_run(args.project_root, home, args.owner, session, takeover=args.takeover,
                                  input_dependencies=read(args.input_dependencies) if args.input_dependencies else None,
                                  max_parallel_workers=args.max_parallel_workers,
                                  min_available_memory_gib=args.min_available_memory_gib)
         elif args.action == 'fence':
             value = fence(args.run_dir, session, args.reason)
+        elif args.owner == 'agentic-sdlc':
+            from workflow_hq import project_status
+            value = project_status(args.project_root, home, session)
         else:
             binding = observe_binding(home, args.owner, session, args.project_root)
             value = {'status': 'UNBOUND'} if binding is None else result(*binding, 'BOUND')
@@ -318,6 +432,7 @@ def main(argv=None):
     # A second CLI observation repeats a full snapshot even when no event is added.
     observed_by_owner = {'aggregate-prepare', 'aggregate-validate', 'aggregate-finish', 'aggregate-correct'}
     if (args.owner in {'agentic-sdlc', 'implement'} and hasattr(args, 'run_dir')
+            and not role_action
             and args.action not in {'status', 'observe', 'handoff-status'} | observed_by_owner):
         try:
             from workflow_statistics import safe_record

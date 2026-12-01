@@ -363,7 +363,7 @@ def _acquire_intake_lease(run_dir, run):
 
 def accept(project: Path, home: Path, owner: str, session: str, value: dict, *, revise: bool = False,
            input_dependencies: dict | None = None, max_parallel_workers=None,
-           min_available_memory_gib=None):
+           min_available_memory_gib=None, hq_session=None):
     from workflow_capacity import make_policy, policy
     make_policy(owner, worker_limit=max_parallel_workers, min_available_memory_gib=min_available_memory_gib)
     try:
@@ -373,6 +373,8 @@ def accept(project: Path, home: Path, owner: str, session: str, value: dict, *, 
         statistics_started = None
     from workflow_automatic import eligible, ensure
     value = normalize(value)
+    if hq_session is not None and (owner != "agentic-sdlc" or hq_session != session or revise):
+        raise WorkflowError("OWNERSHIP_INVALID", "HQ intake accepts only a fresh SDLC objective")
     if "issue_resolution" in value and owner != "implement":
         raise WorkflowError("OBJECTIVE_INVALID", "issue resolution is owned by Implement")
     root, context, branch, head = project_context(project, home, owner)
@@ -432,17 +434,14 @@ def accept(project: Path, home: Path, owner: str, session: str, value: dict, *, 
                 raise WorkflowError("CONTINUE_REQUIRED", "an objective is active; explicitly continue this project")
         run_dir = root / ("run-" + uuid.uuid4().hex)
         automatic = eligible(Path(context["project_root"]))
-        if owner == 'agentic-sdlc' and not automatic:
-            from workflow_interop import inspect_anchor
-            anchor = inspect_anchor(project)
-            if anchor.get('status') not in {'managed', 'unmanaged'}:
-                raise WorkflowError('OWNERSHIP_INVALID', 'SDLC requires a source or ordinary managed checkout')
         write(project_file, context)
         run = {**context, "schema": RUN_SCHEMA, "run_id": run_dir.name,
-               "coordinator_session_sha256": session_hash(session), "status": "accepted",
+               "coordinator_session_sha256": None if hq_session else session_hash(session), "status": "accepted",
                "fence": None, "source_branch": branch, "source_head": head,
                "automatic_outer": automatic, "shared_admission": True,
                "created_at": now(), "updated_at": now()}
+        if hq_session is not None:
+            run["hq_start"] = True
         objective = {"schema": OBJECTIVE_SCHEMA, "owner": owner, "run_id": run_dir.name,
                      "objective_id": "objective-" + uuid.uuid4().hex, "revisions": []}
         _revision(run_dir, objective, value)
@@ -451,12 +450,25 @@ def accept(project: Path, home: Path, owner: str, session: str, value: dict, *, 
                min_available_memory_gib=min_available_memory_gib)
         from workflow_projects import reserve
         reserve(run_dir, run, home, session_hash(session))
+        from workflow_workspace import capture
+        capture(run_dir, run)
         write(active, {"schema": "workflow/active-run-v1", "run_id": run_dir.name})
+        if hq_session is not None:
+            from workflow_hq import initialize, status
+            initialize(run_dir, hq_session, run, fresh=True)
+            if input_dependencies is not None:
+                from workflow_inputs import declare
+                declare(run_dir, input_dependencies)
+            from workflow_runtime import pin
+            pin(run_dir)
+            return status(run_dir)
         _bind(home, owner, session, run_dir, run, objective)
         if input_dependencies is not None:
             from workflow_inputs import declare
             declare(run_dir, input_dependencies)
         run = ensure(run_dir, run, home)
+        from workflow_runtime import pin
+        pin(run_dir)
         _bind(home, owner, session, run_dir, run, objective)
         _acquire_intake_lease(run_dir, run)
         try:
@@ -499,6 +511,27 @@ def continue_run(project: Path, home: Path, owner: str, session: str, *, takeove
         guard_mutation(run_dir, "handoff")
         if not matches(run, project):
             raise WorkflowError("OWNERSHIP_INVALID", "project selection disagrees with active run")
+        from workflow_runtime import adoption_pending, binding as runtime_binding
+        upgrade = adoption_pending(run_dir)
+        if upgrade:
+            from workflow_projects import get
+            from workflow_resources import require_released
+            entry = get(run_dir)
+            if (entry is None or entry["home"] != str(home) or entry["owner"] != owner
+                    or entry["git_common_dir"] != run["git_common_dir"]
+                    or not run.get("automatic_outer") or entry.get("outer") is None):
+                raise WorkflowError("OWNERSHIP_INVALID", "runtime adoption requires registered owned execution in this home")
+            if input_dependencies is not None or max_parallel_workers is not None or min_available_memory_gib is not None:
+                raise WorkflowError("WORKFLOW_UPGRADE_REQUIRED", "adopt the runtime before revising inputs or execution policy")
+            if run.get("fence") == "session-handoff" or run["status"] in TERMINAL:
+                raise WorkflowError("WORKFLOW_UPGRADE_REQUIRED", "retained handoff or terminal history needs its existing recovery owner")
+            from workflow_validation import require_quiescent
+            require_quiescent(run_dir)
+            if run["coordinator_session_sha256"] == session_hash(session):
+                _writers_quiescent(run_dir)
+            require_released(run_dir)
+        else:
+            runtime_binding(run_dir)
         policy(run_dir, worker_limit=max_parallel_workers,
                min_available_memory_gib=min_available_memory_gib)
         if run.get("fence") == "session-handoff":
@@ -524,6 +557,11 @@ def continue_run(project: Path, home: Path, owner: str, session: str, *, takeove
                     'session_sha256': run['coordinator_session_sha256'], 'takeover_sha256': proof})
             run["coordinator_session_sha256"] = session_hash(session)
             write(run_dir / "run.json", run)
+        if upgrade:
+            _bind(home, owner, session, run_dir, run, objective)
+            return {**result(run_dir, run, objective, "RUNTIME_ADOPTION_REQUIRED"),
+                    "execution_resumed": False,
+                    "next_action": "Use explicit quiescent adopt-runtime, then continue this project."}
         checkpoint = run_dir / "current-state.json"
         if owner == "agentic-sdlc" and run["status"] not in TERMINAL and checkpoint.exists():
             current = read(checkpoint)
@@ -594,10 +632,16 @@ def result(run_dir, run, objective, status):
             "uat_policy": value["uat"], "uat": __import__("workflow_uat").outcome(run_dir)}
 
 
-def authorize_coordinator(run_dir: Path, session: str, *, owner: str | None = None):
+def authorize_coordinator(run_dir: Path, session: str, *, owner: str | None = None, hq_control=None):
     run, objective = validate_run(run_dir, owner=owner)
     if run["coordinator_session_sha256"] != session_hash(session):
         raise WorkflowError("OWNERSHIP_INVALID", "only the bound native coordinator may change execution")
+    if run["owner"] == "agentic-sdlc":
+        from workflow_hq import authorize_execution, authorize_control
+        if hq_control is None:
+            authorize_execution(run_dir, session)
+        else:
+            authorize_control(run_dir, session, hq_control)
     return run, objective
 
 

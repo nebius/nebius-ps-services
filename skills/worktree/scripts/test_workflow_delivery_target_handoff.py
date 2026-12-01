@@ -13,7 +13,7 @@ import workflow_objectives as objectives
 import workflow_delivery_target as destination
 import workflow_projects as projects
 import worktree_manager as manager
-from workflow_state import WorkflowError, read, write
+from workflow_state import WorkflowError, digest, read, write
 from test_workflow_automatic import AutomaticTests
 
 
@@ -28,11 +28,12 @@ class DeliveryTargetTests(AutomaticTests):
         with mock.patch.object(objectives, "accept", side_effect=accept_after_feature_commit):
             super().setUp()
         self.remote = self.root / "origin.git"
-        self.git(self.root, "clone", "--bare", str(self.repo), str(self.remote))
+        self.git(self.repo, "push", "origin", "--all")
         self.git(self.remote, "symbolic-ref", "HEAD", "refs/heads/main")
-        self.policy = destination.configure(self.run, "automatic-test", {"mode": "fresh-default", "remote": "origin"})
+        self.policy = destination.configure(self.run, "automatic-test", {"mode": "current-checkout", "remote": "origin"})
         self.original = copy.deepcopy(read(self.run / "run.json"))
         self.original_outer = copy.deepcopy(projects.get(self.run)["outer"])
+        self.git(self.repo, "checkout", "main")
 
     def advance_default(self, *, conflict=False):
         seed = self.root / "seed"
@@ -52,7 +53,7 @@ class DeliveryTargetTests(AutomaticTests):
 
     def test_switched_dirty_checkout_preserved_through_full_delivery(self):
         default = self.advance_default()
-        self.git(self.repo, "checkout", "-b", "human/next", "main")
+        self.git(self.repo, "checkout", "main")
         (self.repo / "staged.txt").write_text("user staged\n")
         self.git(self.repo, "add", "-A")
         (self.repo / "untracked.txt").write_text("user untracked\n")
@@ -122,7 +123,7 @@ class DeliveryTargetTests(AutomaticTests):
 
     def test_foreign_destination_collision_has_no_creation_intent(self):
         name = self.original_outer["name"]
-        self.git(self.repo, "branch", "delivery/" + name)
+        self.git(self.repo, "branch", "delivery/" + name + "-delivery-1")
         self.freeze_basis()
         with self.assertRaises(WorkflowError):
             automatic.prepare_aggregation(self.run, "automatic-test")
@@ -142,6 +143,76 @@ class DeliveryTargetTests(AutomaticTests):
         result = automatic.prepare_aggregation(self.run, "automatic-test")
         self.assertEqual(result["status"], "validation-required")
         self.assertEqual(self.target()["intent"]["generation"], 1)
+
+    def test_creation_cut_after_branch_before_checkout_replays_exact_ref(self):
+        self.freeze_basis()
+        original = manager._git
+        def crash(repo, *args, **kwargs):
+            if args[:4] == ("worktree", "add", "--no-track", "-b"):
+                original(repo, "branch", args[4], args[-1])
+                raise RuntimeError("cut after delivery ref")
+            return original(repo, *args, **kwargs)
+        with mock.patch.object(manager, "_git", side_effect=crash), self.assertRaisesRegex(RuntimeError, "cut after delivery ref"):
+            automatic.prepare_aggregation(self.run, "automatic-test")
+        target = self.target()
+        self.assertEqual(target["status"], "planned")
+        result = automatic.prepare_aggregation(self.run, "automatic-test")
+        self.assertEqual(result["status"], "validation-required")
+        self.assertEqual(self.target()["intent_sha256"], target["intent_sha256"])
+
+    def interrupted_creation_then_move(self, *, branch_created, human_switch):
+        self.freeze_basis()
+        original = manager._git
+        def crash(repo, *args, **kwargs):
+            if args[:4] == ("worktree", "add", "--no-track", "-b"):
+                if branch_created:
+                    original(repo, "branch", args[4], args[-1])
+                raise RuntimeError("interrupted delivery creation")
+            return original(repo, *args, **kwargs)
+        with mock.patch.object(manager, "_git", side_effect=crash):
+            with self.assertRaisesRegex(RuntimeError, "interrupted delivery creation"):
+                automatic.prepare_aggregation(self.run, "automatic-test")
+        old = self.target()
+        self.assertEqual(old["status"], "planned")
+        self.assertFalse(Path(old["intent"]["checkout"]).exists())
+        if human_switch:
+            self.git(self.repo, "checkout", "-b", "human/next")
+        else:
+            self.advance_default()
+        automatic.prepare_aggregation(self.run, "automatic-test")
+        self.assertEqual(self.target()["intent"]["generation"], 2)
+        self.validate_final()
+        self.assertEqual(automatic.finish_aggregation(self.run, "automatic-test")["status"], "COMPLETE")
+        self.assertFalse(Path(old["intent"]["checkout"]).exists())
+        self.assertIsNone(manager._branch_head(self.repo, old["intent"]["branch"]))
+        self.assertFalse(any(row.path == old["intent"]["checkout"] for row in manager.list_worktrees(self.repo)))
+
+    def test_creation_cut_before_resources_then_default_move_completes_cleanup(self):
+        self.interrupted_creation_then_move(branch_created=False, human_switch=False)
+
+    def test_creation_cut_after_branch_then_human_switch_completes_cleanup(self):
+        self.interrupted_creation_then_move(branch_created=True, human_switch=True)
+
+    def test_retired_generation_cleanup_rejects_dangling_link_and_registration(self):
+        from types import SimpleNamespace
+        path = self.root / "retired-delivery"
+        item = {"kind": "owned-default", "checkout": str(path), "branch": "delivery/retired",
+                "base": self.git(self.repo, "rev-parse", "HEAD")}
+        proof = self.run / "aggregation/destination-cleanup" / (digest(item) + ".json")
+        write(proof, {"generation_sha256": digest(item), "head": item["base"], "status": "removed"})
+        for kind in ("dangling-link", "registered"):
+            with self.subTest(kind=kind):
+                if kind == "dangling-link":
+                    path.symlink_to(self.root / "missing-target")
+                rows = [SimpleNamespace(path=str(path), branch=item["branch"])] if kind == "registered" else []
+                with mock.patch.object(destination, "generations", return_value=[{}, item]), \
+                        mock.patch.object(manager, "_branch_head", return_value=None), \
+                        mock.patch.object(manager, "list_worktrees", return_value=rows):
+                    with self.assertRaises(WorkflowError):
+                        destination.cleanup_generations(self.run, projects.get(self.run), verify_only=True)
+                if kind == "dangling-link":
+                    self.assertTrue(path.is_symlink())
+                    path.unlink()
 
     def test_conflict_is_retained_only_in_candidate(self):
         self.advance_default(conflict=True)

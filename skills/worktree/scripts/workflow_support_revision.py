@@ -447,12 +447,17 @@ def _helper_delta(old, new, *, unresolved=False, completed_test=False):
     before, after = old["identities"], new["identities"]
     changed = {name: {"before": before.get(name), "after": after.get(name)}
                for name in set(before) | set(after) if before.get(name) != after.get(name)}
-    catalog = Path(__file__).resolve().parents[2]
+    from workflow_runtime import identity_catalog
+    catalog = identity_catalog(Path(__file__).resolve().parents[2])
     completed_test_files = {
         str(catalog / "maintain-project-specs/scripts/project_specs_lib" / name)
         for name in ("contracts.py", "targets.py", "transaction.py")
     }
     completed_test_files.add(str(catalog / "sdlc-start/SKILL.md"))
+    completed_test_files.update(str(catalog / relative) for relative in (
+        "implement/SKILL.md", "implement/references/implementation-loop.md",
+        "sdlc-start/references/state-schema.md",
+    ))
     for name, row in changed.items():
         path = Path(name)
         workflow_instruction = (path == catalog / "sdlc-implement-plan/SKILL.md"

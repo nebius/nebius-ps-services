@@ -119,6 +119,27 @@ class TerminalTests(unittest.TestCase):
         self.rows[-1] = output("call_original", chunk(json.dumps(self.owner), session=17))
         self.reject()
 
+    def test_exact_aborted_empty_poll_keeps_original_terminal_chain(self):
+        self.rows[-1] = output("call_original", chunk("", session=17))
+        self.rows.extend([
+            call("call_aborted", native.canonical_poll_call(17)),
+            record({"type": "custom_tool_call_output", "call_id": "call_aborted",
+                    "output": "aborted before dispatch"}),
+            call("call_terminal", native.canonical_poll_call(17)),
+            output("call_terminal", chunk(json.dumps(self.owner), exit_code=0)),
+        ])
+        self.save()
+        proof = self.verify()
+        self.assertEqual(proof["exit_code"], 0)
+        self.assertEqual([r["line"] for r in proof["evidence"]], list(range(2, 8)))
+        self.rows[4]["payload"]["output"] = "aborted after dispatch"
+        self.reject()
+
+    def test_aborted_initial_call_is_not_body_or_terminal_proof(self):
+        self.rows[-1] = record({"type": "custom_tool_call_output", "call_id": "call_original",
+                               "output": "aborted before dispatch"})
+        self.reject()
+
     def test_follow_original_session_and_accumulate_original_chunks(self):
         text = json.dumps(self.owner)
         self.rows[-1] = output("call_original", chunk(text[:15], session=17))

@@ -6821,7 +6821,7 @@ performed to test this second repair.
 
 <!-- /FEATURE: FEAT-038 -->
 
-<!-- FEATURE: FEAT-039 reqs=REQ-036 status=ready delivery=implemented priority=P1 version=13 -->
+<!-- FEATURE: FEAT-039 reqs=REQ-036 status=ready delivery=implemented priority=P1 version=14 -->
 ### FEAT-039: Nsight tools and catalog viewers
 
 #### Requirements Covered
@@ -6836,6 +6836,23 @@ rootfs population. The official 2026.4.1 chart renders separate nsys 2026.4.1
 and ncu 2026.2.1 Deployments with HTTP and TURN TCP Services.
 
 #### Design Details
+
+Revision 14 identifies artifact requests with the product user agent
+`nebius-cxcli/nsight-admission`. This restores admission when an official Ubuntu
+repository refuses Python's default client identifier. Use one explicit request
+path for NVIDIA and Ubuntu archives; preserve HTTPS host validation, signed
+Ubuntu metadata, frozen SHA256 and package identity, the existing timeout and
+size limit, and cache-only installation. No retry, mirror, alternate artifact,
+credential, or user-agent fallback is introduced.
+
+The regression reproduces HTTP 403 without the product identifier and checks
+that a changed response still fails the frozen checksum before package metadata
+is consumed. All 61 focused package and installation tests passed. A disposable
+native Ubuntu 24.04/ARM64 admission probe failed on an Ubuntu dependency before
+the repair and passed with the same package version after it; signed metadata,
+artifact hashes and package identities were verified. This is admission-boundary
+evidence, not full native installation, historical-result CI, cluster, GPU, or
+browser-streaming qualification.
 
 Revision 13 adds `soperator profiling show CONFIG --target TARGET`, using the
 existing positional configuration convention. A separate live access reader
@@ -9459,7 +9476,7 @@ signal ingestion/readback, capacity, HA and queue handoff qualification remain
 unverified.
 
 <!-- /FEATURE: FEAT-047 -->
-<!-- FEATURE: FEAT-048 reqs=REQ-017,REQ-031,REQ-040 status=ready delivery=implemented priority=P0 version=9 -->
+<!-- FEATURE: FEAT-048 reqs=REQ-017,REQ-031,REQ-040 status=ready delivery=implemented priority=P0 version=10 -->
 ### FEAT-048: Current-input deployment with command-local recovery
 
 #### Requirements Covered
@@ -9473,6 +9490,20 @@ unverified.
 Shared checkpoints coupled commands; local journals own recovery.
 
 #### Design Details
+
+Revision 10 makes attempt controls configuration-aware at the shared deployment
+boundary. `deployment_controls` projects serialized options using the frozen
+runtime configuration and includes Slurm job controls only when the canonical
+enabled Soperator selector finds a target. `DeployOptions.controls` remains the
+complete serializer used by Soperator/Nsight resume commands. The same control mapping drives attempt identity and saved-plan
+comparison. Non-Soperator terminal and noninteractive defaults therefore select
+the same attempt. Preserve target/validation controls, all Soperator job controls,
+strict native compatibility replay and immutable historical journals. Do not
+clear checkpoints, import older controls or treat prior success as fresh admission.
+Regressions must cover both terminal defaults, interrupted/resumed and completed
+repeat invocations, disabled Soperator, explicit target/validation differences,
+and preserved Soperator job-control distinctions. Revision 10 is implemented;
+local regressions and the scoped live repeat-deployment proof are recorded below.
 
 Revision 9 makes successful infrastructure-only completion an empty-target baseline publication. Internal enumeration requests all targets only when runtime configuration declares cluster targets; explicit public selections keep their strict errors. Baseline generation and source-preimage checks remain mandatory. No-target progress reports unavailable watcher coverage separately from SDK failures. The shared VPC module flattens supported `status.ipv4_private_pools[*].cidrs` and public equivalents into its existing CIDR-list outputs, without deprecated reads or compatibility branches. The VPC module and minimal example require Nebius provider `>= 0.6.74, < 0.7.0`; roots with older locks must refresh their provider selection.
 
@@ -9617,6 +9648,13 @@ independent resource postconditions. Run focused regressions and project alignme
 
 #### Implementation Evidence
 
+Revision 10 adds one applicable-control projection in `deployment_cli.py`, used
+both for attempt identity and saved-plan comparison. The complete option
+serializer remains shared with Soperator/Nsight resume commands. The projection
+preserves target selection and validation settings and retains every Slurm control
+when Soperator is enabled. Historical journals and compatibility replay are
+unchanged. README, changelog and the adapter fixtures use the same contract.
+
 Revision 9 updates `OrdinaryAppWorkflow.accept_baseline` to request all cluster targets only when runtime configuration declares them, while retaining the same baseline publisher. `DeploymentStatusReporter` labels absent API watcher coverage separately from access failures. The shared VPC module reads supported status pools and its example locks provider 0.6.74 with macOS ARM64 and Linux AMD64 checksums.
 
 Revision 8 regressions exercise real freeze/admit receipt comparison across
@@ -9682,6 +9720,25 @@ modules and command-owned checkpoint formats remain unchanged. README, command
 help, observability guides, changelog and regression tests describe the new flow.
 
 #### Verification Evidence
+
+Revision 10: exact local journal inspection identified byte-identical generated
+inputs selecting an old failed terminal attempt and a completed noninteractive
+attempt solely because of Slurm job-policy defaults in a non-Soperator project.
+Reintroducing the old mapping failed eight of twelve new regressions; the repaired
+suite passed all 148 focused control, recovery, compatibility, adapter, Nsight and
+Soperator-status tests. Ruff, Markdown checks and the existing mypy debt ratchet
+passed. The ratchet is not a claim of a clean project-wide type check.
+
+A terminal preview reported no infrastructure changes. Two consecutive ordinary
+live deploys on the same existing non-production configuration then succeeded:
+terminal followed by noninteractive, both with no Terraform infrastructure changes
+and passing configured cluster API acceptance. Independent journal/report reads
+proved the same canonical attempt was executed and completed twice, with identical
+source and generated-input digests and unchanged bytes for the historical failed
+attempt. Gateway infrastructure-ready coverage remained complete. No checkpoint
+was erased or rewritten outside the product workflow. This verifies the named
+repeat-deployment boundary; live Soperator campaigns, fresh provisioning, VPN
+traffic/failover and Kubernetes workload qualification were not part of the trial.
 
 Revision 9 reproduces the empty-target exception in both default and explicitly empty internal selections before repair; those tests pass afterward and persist generation-bound empty baselines without Kubernetes access. The affected suite passes 186 tests, including real baseline wiring through deployment orchestration, concurrent-input protection, explicit invalid target controls, SDK failures and four provider-independent VPC expression cases. The original VPC expression fails the multi-pool negative control. Seven native Terraform tests and module/example validation pass with provider 0.6.74; deprecated CIDR warnings are absent. Schema inspection confirms the new fields in 0.6.74 and their absence in the former 0.6.8 minimum. These are local source/provider-schema checks; no cloud deployment was replayed.
 
@@ -10262,7 +10319,7 @@ Baseline duplicate was reproduced locally and three existing wizard tests passed
 
 <!-- /FEATURE: FEAT-052 -->
 
-<!-- FEATURE: FEAT-053 reqs=REQ-045 status=ready delivery=verified priority=P1 version=2 -->
+<!-- FEATURE: FEAT-053 reqs=REQ-045 status=ready delivery=verified priority=P1 version=3 -->
 ### FEAT-053: Full add-only Infra and Apps wizard
 
 #### Requirements Covered
@@ -10274,6 +10331,30 @@ Baseline duplicate was reproduced locally and three existing wizard tests passed
 Component add already shares selection, naming, field prompting and writing owners. The previous optional Apps phase and repeated scalar-name prompting violate the interaction contract.
 
 #### Design Details
+
+Revision 3 accepts a deployments-root directory or existing canonical config.yaml
+in ordinary create. Classify regular files/directories before workflow dispatch;
+reject missing YAML paths, broken links and special files without side effects.
+Keep directory creation in ProjectCreationWorkflow and share one private component
+addition workflow between the create file adapter and component-add callback.
+The component_addition module owns this workflow with explicit invocation-time
+services supplied by cli.py; the composition root gains no domain definitions.
+Saved identity is authoritative; matching supplied tenant/project/region/client
+assertions are accepted, conflicts fail before auth/provider setup. File-mode
+--force, --email and explicitly supplied validation-config switches are errors.
+Use Click parameter sources to distinguish switches from implicit defaults.
+
+A scope-aware adapter preserves repeat/comma token syntax, catalog indexes and
+defaults, scoped all/none and named infrastructure/app targets. Numeric Infra
+selection must use the same provider-group ordering as the displayed picker. No selection flags
+opens both existing pickers; explicit flags leave omitted scopes empty. Preserve
+explicit empty selections rather than reopening pickers. Forward shared options,
+retain lifecycle ownership and existing authentication/provider validation, and
+configure only additions. The normal configuration writer and concurrency policy
+remain authoritative; no render, deployment, new IAM workflow or schema migration
+is introduced. Revision 3 is implemented and locally verified. The file adapter reuses displayed
+provider-group order for numeric Infra indexes. Prior verification records below
+retain the earlier component-add evidence.
 
 Always prompt Infra then Apps without the intermediate Apps question. Keep confirmed sets outside the selection retry loop and seed each revisited section with its prior choices. Start both sets empty. Resolve prompt tokens with the existing component-ID resolver over selectable entries only, retry invalid input within the current section, and show the resolved selection summary. Both empty is a no-op. Apps without a cluster target return to Infra with choices retained; selection back/quit keeps existing navigation semantics.
 
@@ -10291,12 +10372,15 @@ Documentation alone preserves the hidden Apps gate. A whole-configuration editor
 
 #### Implementation Boundaries
 
-Existing CLI selection helpers and component_add_command, focused CLI/navigation tests, command help, README and changelog. Preserve unrelated workspace work. Canonical requirements and design are published as a pair through maintain-project-specs.
+The component_addition module, existing CLI selection helpers, create and component-add adapters, focused CLI/navigation tests, command help, README and changelog. Preserve unrelated workspace work. Canonical requirements and design are published as a pair through maintain-project-specs.
 
 #### Test-First Success Criteria
 
 - TDD-001: Omitted selectors expose both lists and pass multiple additions through the existing field wizard and writer.
 - TDD-002: Invalid tokens, missing targets, backtracking and cancellation never lose confirmed choices or publish invalid selections.
+
+- TDD-003: Real create dispatch adds to existing configurations, reuses saved identity and preserves existing values/generated sentinels. Matching assertions succeed; invalid targets, conflicting flags and creation-only switches fail before auth/provider work or writes.
+- TDD-004: Cover explicit/omitted scopes, no-op and noninteractive selection, keywords/indexes/named instances, app targets/overrides, source failures and cancellation. Retain directory/Soperator behavior and verify CLI/help/docs contract alignment.
 
 #### Validation Plan
 
@@ -10320,11 +10404,44 @@ Both sections and input normalization pass regression checks; help/docs match th
 
 #### Implementation Evidence
 
+Alignment repair: resolve file-mode Infra selectors through the existing
+provider-group ordering helper. Apps retain their catalog order. This keeps
+numeric and named numeric selections consistent with the displayed pickers.
+
+Revision 3: file classification rejects missing YAML targets, broken symlinks and
+special files before dispatch. Both command adapters use ComponentAdditionWorkflow;
+identity assertions precede authentication, and explicit directory-only options
+fail before entering the workflow. Scoped selectors preserve supplied-only scopes,
+keywords, indexes and instance/target names. Directory project creation remains in
+ProjectCreationWorkflow. README, Tailscale examples, help and CLI fixture align.
+
 Single-confirmation refinement: pass confirmed component/instance identities into bound prompt paths. Retain handled nested names in structural discovery so their containing objects cannot re-prompt them.
 
 The selection helper and component-add orchestration implement unconditional Infra/Apps selection with retryable token parsing, preserved choices and aligned user documentation.
 
 #### Verification Evidence
+
+Alignment follow-up: plain and named numeric selectors failed the new regression
+before the repair by choosing a different component than the displayed index.
+After repair, nine focused selection tests and 190 CLI/component/help/docs/wizard
+and Soperator boundary checks pass. Independent read-only review checked all 12
+Infra and 20 Apps indexes, plain and named, with no remaining findings. Scoped
+Ruff/Markdown, architecture and type ratchets pass. A rebuilt wheel passes three
+help checks and numeric dispatch against an offline catalog fixture. No live
+cloud or customer configuration validation was performed.
+
+Initial revision 3 verification: 430 local CLI, component-add, help/docs, architecture and wizard
+regression cases and 43 Soperator boundary checks pass, including file-mode
+additions, preserved rows/files,
+identity and unsafe-option rejection, selector scopes, cancellation, app targets,
+source-validation failure, schema errors and symlink/space handling. The initial
+file-input controls failed with the prior directory-only implementation. Review
+confirmed all 70 service bindings and unchanged add-workflow AST after normalizing
+the moved service calls, apart from the intended identity assertions. Scoped Ruff,
+Markdown, architecture and type ratchets pass; the new workflow has no mypy
+errors. Existing package type debt remains 493 errors. An isolated local wheel
+build and its help smoke check pass; installed CLI help exposes both modes. No
+live customer configuration or provisioning was exercised.
 
 Single-confirmation verification: both real WireGuard default/custom CLI cases fail with the pre-fix wizard and pass after repair, with saved-YAML readback. All 267 final component-add and wizard checks pass. Independent review reproduced the nested-object fallback, then verified its regression and 12 controls pass after repair. Ruff, Markdown, architecture/type ratchets and installed source loading pass. No live config replay was performed.
 
@@ -10805,7 +10922,7 @@ Guest MTU/MSS, immutable bootstrap and client verification implemented. Empty pe
 
 <!-- /FEATURE: FEAT-060 -->
 
-<!-- FEATURE: FEAT-061 reqs=REQ-054 status=ready delivery=implemented priority=P1 version=11 -->
+<!-- FEATURE: FEAT-061 reqs=REQ-054 status=ready delivery=implemented priority=P1 version=14 -->
 ### FEAT-061: Tailscale HA gateways
 
 #### Requirements Covered
@@ -10817,6 +10934,57 @@ Guest MTU/MSS, immutable bootstrap and client verification implemented. Empty pe
 Source, intent, vendor docs.
 
 #### Design Details
+
+Revision 14 adds one pure human-handoff formatter over the existing request
+object. Default terminal output and Markdown exports show operator steps and a
+copyable administrator message before the full JSON. Keep explicit JSON output,
+JSON exports and intent fingerprints unchanged. Render exact rule pairings,
+routes, tags, scopes, ownership, prerequisites and the approval fingerprint.
+Explain OAuth issuance by the tailnet administrator, its use for enrollment and
+management, and protected credential delivery. A SecretStash name identifies the
+storage destination, never the credential. Empty tag owners remain managed by
+the administrator; explicit owners and administrator-issued-key mode receive
+matching guidance. Draft requests identify missing fields before handoff.
+This change is local presentation only, with no new dependencies, credential
+reads, cloud calls, tailnet writes or activation behavior.
+
+Revision 13 repairs gateway bootstrap and its management readiness boundary.
+Create `/run/sshd` with root ownership and mode 0755 before `sshd -t`, matching
+the ordinary VM bootstrap. Retain validation before restarting SSH. Replace
+`sysctl --system` with loading only `/etc/sysctl.d/90-cxcli-tailscale.conf`;
+load the same file through a tailscaled ExecStartPre on each service start.
+Do not rewrite image-wide sysctl settings or weaken host-key checks.
+
+The CLI probes pinned SSH with a fixed read-only command in a 300-second retry
+window before helper installation; each attempt retains bounded identity and SSH
+checks. Only transient connection failures may retry in that
+probe; actual helper installation and enrollment never retry implicitly.
+Separate cloud-init waiting from helper installation so a nonzero cloud-init
+result is reported as bootstrap failure, with an exit status and guest log
+location. Distinguish SSH transport/authentication/trust, remote operation,
+oversized output and malformed reports using fixed sanitized messages.
+The existing immutable-bootstrap contract remains: a source change does not
+repair already-provisioned VMs, and automatic replacement is forbidden.
+Revision 13 is implemented and locally verified. Authorized in-place recovery
+and ordinary deployment verified an existing non-production pair. Fresh first
+boot and tailnet traffic/failover remain outside that verification.
+
+Revision 12 adds a parent-help epilog with all eleven public Tailscale leaf
+commands and the ordinary create/validate/render/deploy lifecycle. Infrastructure
+deployment precedes administrator onboarding; render/deploy repeats for activation.
+Credential configuration, delegated policy application, pending-route approval and
+stopped-writer recovery have explicit conditional labels. Policy examples retain
+reviewed digests and an outside-Git path placeholder; credentials use protected
+references. Verify omits optional failover. Reuse shared example formatting.
+
+A Tailscale-scoped TyperGroup orders its command mapping as onboarding, auth,
+policy, routes, verify, status, doctor, recover, keeping help and the generated
+CLI contract consistent. Do not change callbacks, options, dependencies or other
+groups. Compare exact registry coverage before ordering so additions cannot be
+silently hidden. README and the Tailscale guide point to the workflow footer;
+the changelog records the presentation change. Rollback removes only this help
+metadata and ordering change. Revision 12 is implemented and locally verified for help presentation; the wider
+feature retains its separate live qualification boundary.
 
 Journal v3 stages infrastructure/active. Stage one avoids tailnet/payload reads. Deploy/recovery/route approval require accepted intent; safe cleanup remains. Credential-free cleanup requires never-activated proof.
 
@@ -10851,6 +11019,13 @@ Config, wizard, SDK, lifecycle, reports/guides.
 - TDD-005: Second-member and later-component failures retain complete pending coverage and earlier client evidence; single-member, HA and mixed-stage results produce accurate published summaries.
 - TDD-006: Status/route timeouts and malformed responses remain sanitized; optional/required/explicit verification have distinct correct outcomes. Public-safe upstream-format fixtures exercise real readers and API parsing; actual CLI dispatch covers operational status, diagnosis, verification and auth checks.
 
+- TDD-007: Parent help contains all public Tailscale leaves exactly once, in workflow order, after the command table. Both creation paths and both deployment stages parse without invoking callbacks. Validate exact registry coverage/order, conditional-action labels, placeholder guidance, command-only styling and 80/160-column color/no-color rendering. Regenerate the CLI contract and verify only the Tailscale parent metadata and path order change.
+
+- TDD-008: Execute the rendered bootstrap with a socket-activated SSH fixture lacking its runtime directory and with conflicting image sysctl defaults. Require successful bootstrap, strict config failure before restart, forwarding after bootstrap and after service restart, and no global sysctl reload.
+- TDD-009: Transient management startup retries only the read-only probe within its deadline. Authentication/trust failures, bootstrap errors, helper failures and unknown mutating outcomes fail without retry or sensitive output.
+
+- TDD-010: Exercise default and --json CLI output, Markdown/JSON exports, draft requests, empty/explicit tag owners, OAuth/administrator-issued keys, protected-reference/SecretStash delivery and all-traffic/mixed service grants. Preserve exact intent binding, original request data and secret-free read-only behavior.
+
 #### Validation Plan
 
 Focused tests, native policy, ratchets, align.
@@ -10873,9 +11048,89 @@ Separate local/live proof.
 
 #### Implementation Evidence
 
+Revision 14 adds `handoff()` beside the pure request generator and uses it in
+only the default request terminal output and Markdown export. The request
+object, shared emitter, JSON-only output/export and fingerprint are unchanged.
+Operator steps and the copyable administrator message preserve configured
+identities, rule pairings, route modes and owner choices. Credential guidance
+separates enrollment from API management, including administrator-issued keys
+with delegated route approval and retirement access. Display text escapes
+nonprinting Unicode, including C1 controls and bidirectional format characters,
+while preserving printable international text. Markdown exports use an indented
+literal handoff block to preserve markup-like names and separate rule lines;
+terminal output does not interpret Rich markup. README, handoff guide,
+changelog and focused onboarding tests describe the same contract.
+
+Revision 13 updates the Terraform module's cloud-init template to prepare the
+SSH runtime directory, load only its forwarding file and reload that file before
+each tailscaled start. `tailscale_ssh.py` probes management readiness separately,
+waits for cloud-init before installation, and reports safe phase-specific errors.
+Transient connection retries are restricted to the fixed read-only probe;
+authentication and host-key failures take precedence over connection-closure text.
+README, the Tailscale guide and both project changelogs describe the same behavior.
+
+Revision 12 is implemented in `tailscale_cli.py`: a scoped group orders the
+command mapping and an epilog supplies every public leaf plus ordinary lifecycle
+steps. README, the Tailscale guide, changelog and generated CLI contract are
+aligned. Existing command callbacks, parameters and decorators are unchanged.
+
 Existing tag validation remains implemented. `tailscale_deploy.py` now seeds current member coverage, gates aggregate readiness on exact unique coverage and preserves accumulated client evidence. `tailscale_verify.py` normalizes expected local command/response failures and safely handles absent router addresses. Schema 1, journal ownership and route approvals are unchanged. Regression and transport/CLI coverage lives in `tests/test_tailscale_reporting.py`, `tests/test_tailscale_verify.py` and `tests/test_tailscale_transports.py`, with synthetic vendor fixtures under `tests/fixtures/tailscale/`.
 
 #### Verification Evidence
+
+Revision 14: 65 focused onboarding, admission and CLI-contract tests pass,
+including default/JSON output, protected exports, mixed grants, drafts,
+credential modes and route-approval combinations. The review regression for
+administrator-issued keys with API approval failed before the presentation
+correction and passed afterward. A subsequent alignment pass reproduced two
+rendering defects before repair: raw C1/bidi controls and Markdown interpretation
+of handoff text. Added regressions verify escaped controls, preserved printable
+Unicode, literal rendered text and separate access-rule lines alongside one
+complete JSON block. Independent re-review confirms both corrections.
+Scoped Ruff lint/format, Markdown lint,
+whitespace and source mypy checks pass. Read-only code/security review reports
+no remaining blocking finding. A local public-CLI smoke on an existing config
+renders both output modes and preserves the task-start request intent and
+fingerprint. The installed entry point resolves to the changed source. This
+verifies local presentation only; no cloud/tailnet operation or credential
+payload read was performed. Broader gateway live qualification remains as
+recorded below.
+
+Revision 13: read-only authenticated guest observations found failed bootstrap
+with a missing SSH runtime directory and IPv4 forwarding overwritten by later
+image sysctl defaults. The ordinary VM template already prepared that directory.
+The rendered-template regressions reproduced both defects before correction;
+bootstrap, invalid-config and service-start tests pass after correction. Transport
+regressions cover the retry deadline, startup timeout, no retry for identity or
+mutating-operation failures, bootstrap exit codes and sanitized malformed reports.
+All 290 focused Tailscale/SSH tests passed; four Go-dependent policy tests skipped.
+Isolated Terraform 1.17.2 validation and all five mocked module tests passed with
+Nebius provider 0.6.92. Scoped Ruff, formatting and mypy checks passed. Read-only
+code/security review confirmed preserved identity checks and secret redaction.
+The installed editable CLI resolves to this source. Authorized in-place recovery
+updated only the installer and tailscaled drop-in, reran the installer, and
+rebooted each member sequentially under the project execution leases. Independent
+pinned SSH observations verified cloud-init success, IPv4/IPv6 forwarding, the
+pinned running Tailscale version and preserved VM/disk/IP/host-key identities.
+Original failure logs remain. Ordinary deploy then completed successfully with
+no Terraform infrastructure changes; both its report and the public status
+command reported INFRASTRUCTURE_READY. Status used the deployment credential
+context after local provider-cache initialization. The configured cluster API
+readiness check passed. This is recovery evidence after intervention, not a clean
+fresh-bootstrap replay. Tailnet enrollment, client traffic, failover and Kubernetes
+workloads were not verified.
+The original deployment discarded its subprocess diagnostics, so the exact first
+SSH exit cause cannot be recovered from that report alone.
+
+Revision 12: the new workflow regression first failed on the original command
+order. All 23 CLI contract tests then passed, including callback-disabled example
+parsing, full help rendering, exact leaf coverage, workflow ordering and
+80/160-column color/no-color styling. Scoped Ruff, formatting, Markdown lint,
+whitespace and source mypy checks passed. Independent read-only code/security
+review found no blocking issue and confirmed unchanged existing functions and
+decorators. The generated contract changes only Tailscale parent metadata and
+path ordering; public/hidden command sets and all leaf hashes are preserved.
+No product operation or live cloud/tailnet verification was performed.
 
 Before remediation, the new regressions produced 20 failures and four passes, reproducing the reporting and client-boundary defects. After remediation, 270 focused offline tests passed (Tailscale suites plus deployment reports); four native policy tests were deselected because Go is unavailable locally. Scoped Ruff, Markdown lint, whitespace checks and the existing mypy ratchet passed. Changed-scope alignment and read-only code/security review found no new blocker. CLI, guest, API and OS-route transports were mocked; no live tailnet, data-path, TLS or failover qualification was performed.
 

@@ -281,7 +281,7 @@ def test_guidance_is_dim_unhighlighted_and_describes_proposed_tags_and_email(mon
     codes = [part for code in re.findall(r"\x1b\[([0-9;]*)m", text) for part in code.split(";")]
     assert ("2" in codes) == terminal
     assert "1" not in codes
-    plain = re.sub(r"\x1b\[[0-9;]*m", "", text)
+    plain = " ".join(re.sub(r"\x1b\[[0-9;]*m", "", text).split())
     assert "approval before activation" in plain
     assert "shared" in plain and "not checked" in plain
     assert "Owner email:" in plain and "owner@example.com" in plain

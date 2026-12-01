@@ -76,11 +76,27 @@ class FactorySourceTests(SourceFixture):
         product = Path(self.assignment["worktree"]) / "pair.py"
         original = product.read_bytes()
         self.author(prepared)
-        sealed = self.seal()
-        self.assertEqual(self.seal(), sealed)
+        git_environment = engine.git_environment
+        def fixed_dates(cwd):
+            return {**git_environment(cwd), "GIT_AUTHOR_DATE": "2000-01-01T00:00:00+00:00",
+                    "GIT_COMMITTER_DATE": "2000-01-01T00:00:00+00:00"}
+        # Distinct checkout ownership does not imply distinct commit objects.
+        # Equal metadata makes the same-second case deterministic.
+        with mock.patch.object(engine, "git_environment", side_effect=fixed_dates):
+            sealed = self.seal()
+            self.assertEqual(self.seal(), sealed)
         aggregate = Path(prepared["factory_source"]["aggregate_root"])
+        self.assertNotEqual(aggregate.resolve(), self.integration.resolve())
+        self.assertNotEqual(engine.git(aggregate, ["symbolic-ref", "HEAD"], "aggregate ref"),
+                            engine.git(self.integration, ["symbolic-ref", "HEAD"], "integration ref"))
         self.assertEqual(engine.head(aggregate), sealed["factory_aggregate"]["head"])
-        self.assertNotEqual(sealed["head"], sealed["factory_aggregate"]["head"])
+        self.assertEqual(engine.head(self.integration), sealed["head"])
+        self.assertEqual(engine.git(aggregate, ["rev-parse", "HEAD^"], "aggregate parent"),
+                         prepared["factory_source"]["aggregate_head"])
+        self.assertEqual(engine.git(self.integration, ["rev-parse", "HEAD^"], "integration parent"), self.parent)
+        self.assertEqual(engine.git(aggregate, ["rev-parse", "HEAD^{tree}"], "aggregate tree"),
+                         engine.git(self.integration, ["rev-parse", "HEAD^{tree}"], "integration tree"))
+        self.assertEqual(sealed["head"], sealed["factory_aggregate"]["head"])
         self.assertEqual(product.read_bytes(), original)
         self.assertEqual((aggregate / "docs/contracts/contract.json").read_bytes(),
                          (self.integration / "docs/contracts/contract.json").read_bytes())

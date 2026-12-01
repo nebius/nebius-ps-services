@@ -20,7 +20,7 @@ import nebius_cxcli.component_sources as component_sources
 import nebius_cxcli.deploy_targets as deploy_targets_module
 import nebius_cxcli.soperator_config_materialization as soperator_config
 import nebius_cxcli.templates as templates_module
-from nebius_cxcli.cli import _load_context, _load_runtime_context, app
+from nebius_cxcli.cli import _load_context, _load_runtime_context, _with_infra_provider_groups, app
 from nebius_cxcli.cluster_config import cluster_rows, require_cluster_row
 from nebius_cxcli.cluster_handoffs import Handoff
 from nebius_cxcli.component_sources import (
@@ -675,6 +675,280 @@ def _component_add(config_path: Path, *extra: str, input_text: str | None = None
             "--no-validate-sources",
         ],
         input=input_text,
+    )
+
+
+def test_create_config_adds_named_tailscale_and_preserves_project(tmp_path):
+    created = _create_non_interactive(tmp_path, "--infra", "object-storage", "--app", "none")
+    assert created.exit_code == 0, created.output
+    config_path = _project_config_path(tmp_path)
+    original = yaml.safe_load(config_path.read_text())
+    sentinels = [config_path.parent / "keep.txt", config_path.parent / "generated" / "keep.txt"]
+    for sentinel in sentinels:
+        sentinel.write_bytes(b"preserve existing project files")
+
+    result = runner.invoke(
+        app,
+        [
+            "create",
+            str(config_path),
+            "--infra",
+            "tailscale-gw@router",
+            "--no-interactive",
+            "--no-validate-sources",
+            "--network-id",
+            "vpcnetwork-123",
+            "--subnet-id",
+            "vpcsubnet-123",
+            "--tenant-id",
+            "tenant-123",
+            "--project-id",
+            "project-456",
+            "--region-id",
+            "eu-north1",
+            "--client-name",
+            "client-a",
+        ],
+    )
+
+    assert result.exit_code == 0, result.output
+    updated = yaml.safe_load(config_path.read_text())
+    assert updated["client_info"] == original["client_info"]
+    for existing in original["infra"]["components"]:
+        assert existing in updated["infra"]["components"]
+    gateway = next(row for row in updated["infra"]["components"] if row["id"] == "tailscale-gw")
+    assert gateway["instance_id"] == "router"
+    assert gateway["tailscale"]["stage"] == "infrastructure"
+    assert all(
+        sentinel.read_bytes() == b"preserve existing project files" for sentinel in sentinels
+    )
+    assert "Only config.yaml was updated" in _normalized_cli_output(result.output)
+
+
+@pytest.mark.parametrize(
+    "flags",
+    [
+        ["--tenant-id", "different-tenant"],
+        ["--project-id", "different-project"],
+        ["--region-id", "different-region"],
+        ["--client-name", "different-client"],
+        ["--force"],
+        ["--email", "owner@example.test"],
+        ["--validate-config"],
+        ["--no-validate-config"],
+    ],
+)
+def test_create_config_rejects_conflicts_before_auth_or_writes(tmp_path, monkeypatch, flags):
+    created = _create_non_interactive(tmp_path, "--infra", "none", "--app", "none")
+    assert created.exit_code == 0, created.output
+    config_path = _project_config_path(tmp_path)
+    original = config_path.read_bytes()
+    for name in ("_ensure_project_auth_identity", "_ensure_runtime_auth_material"):
+        monkeypatch.setattr(cli_module, name, lambda *args, **kwargs: pytest.fail("auth reached"))
+    result = runner.invoke(app, ["create", str(config_path), "--infra", "none", *flags])
+    assert result.exit_code == 1, result.output
+    assert flags[0] in _normalized_cli_output(result.output)
+    assert config_path.read_bytes() == original
+
+
+@pytest.mark.parametrize("answers", ["none\nnone\n", "qq\n", "vm\nqq\n"])
+def test_create_config_interactive_selection_cancel_preserves_config(tmp_path, answers):
+    created = _create_non_interactive(tmp_path, "--infra", "none", "--app", "none")
+    assert created.exit_code == 0, created.output
+    config_path = _project_config_path(tmp_path)
+    original = config_path.read_bytes()
+    result = runner.invoke(
+        app, ["create", str(config_path), "--no-validate-sources"], input=answers
+    )
+    assert result.exit_code == 0, result.output
+    assert config_path.read_bytes() == original
+
+
+@pytest.mark.parametrize(
+    "flags", [["--infra", "none"], ["--app", "none"], ["--infra", "none", "--app", "none"]]
+)
+def test_create_config_explicit_empty_selection_does_not_prompt(tmp_path, flags):
+    created = _create_non_interactive(tmp_path, "--infra", "none", "--app", "none")
+    assert created.exit_code == 0, created.output
+    config_path = _project_config_path(tmp_path)
+    original = config_path.read_bytes()
+    result = runner.invoke(app, ["create", str(config_path), "--no-validate-sources", *flags])
+    assert result.exit_code == 0, result.output
+    assert "No components selected" in result.output
+    assert config_path.read_bytes() == original
+
+
+@pytest.mark.parametrize("kind", ["missing-yaml", "wrong-file", "broken-link", "fifo"])
+def test_create_config_invalid_targets_fail_before_auth(tmp_path, monkeypatch, kind):
+    import os
+
+    target = tmp_path / "config.yaml"
+    if kind == "wrong-file":
+        target = tmp_path / "other.txt"
+        target.write_text("not a config")
+    elif kind == "broken-link":
+        target.symlink_to(tmp_path / "missing-target")
+    elif kind == "fifo":
+        os.mkfifo(target)
+    monkeypatch.setattr(
+        cli_module, "_create_project", lambda **kwargs: pytest.fail("create reached")
+    )
+    monkeypatch.setattr(
+        cli_module, "_ensure_project_auth_identity", lambda **kwargs: pytest.fail("auth reached")
+    )
+    result = runner.invoke(app, ["create", str(target)])
+    assert result.exit_code == 1, result.output
+    assert isinstance(result.exception, SystemExit)
+    if kind == "missing-yaml":
+        assert not target.exists()
+
+
+@pytest.mark.parametrize(
+    ("flags", "expected"),
+    [
+        ([], None),
+        (["--infra", "all"], ["infra:vm", "infra:object-storage"]),
+        (["--app", "all"], ["apps:n8n", "apps:gateway-helm"]),
+        (["--infra", "default"], ["infra:vm"]),
+        (["--app", "defaults"], ["apps:n8n"]),
+        (["--infra", "none", "--app", "2"], ["apps:gateway-helm"]),
+        (
+            ["--infra", "2@logs,infra:vm@worker", "--app", "n8n@cluster", "--app", "2@cluster"],
+            [
+                "infra:object-storage@logs",
+                "infra:vm@worker",
+                "apps:n8n@cluster",
+                "apps:gateway-helm@cluster",
+            ],
+        ),
+    ],
+)
+def test_create_config_selection_scopes(tmp_path, monkeypatch, flags, expected):
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text("{}")
+    entries = {
+        "infra": (
+            ComponentEntry("hidden", "infra", "hidden", "", selectable=False),
+            ComponentEntry("vm", "infra", "vm", "", default_enabled=True, group="Compute"),
+            ComponentEntry("object-storage", "infra", "object_storage", "", group="Storage"),
+        ),
+        "apps": (
+            ComponentEntry("soperator", "apps", "soperator", ""),
+            ComponentEntry("n8n", "apps", "n8n", "", default_enabled=True),
+            ComponentEntry("gateway-helm", "apps", "gateway_helm", ""),
+        ),
+    }
+    monkeypatch.setattr(cli_module, "component_entries", entries.__getitem__)
+    calls = []
+    monkeypatch.setattr(
+        cli_module, "_add_components_to_config", lambda **kwargs: calls.append(kwargs)
+    )
+    result = runner.invoke(app, ["create", str(config_path), *flags])
+    assert result.exit_code == 0, result.output
+    assert len(calls) == 1
+    assert calls[0]["component_ids"] == expected
+    assert calls[0]["config_path"] == config_path.resolve()
+
+
+@pytest.mark.parametrize("selector", ["1", "infra:1@worker"])
+def test_create_config_infra_index_matches_displayed_picker(tmp_path, monkeypatch, selector):
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text("{}")
+    entries = (
+        ComponentEntry("vpc", "infra", "vpc", "", group="Network"),
+        ComponentEntry("vm", "infra", "vm", "", group="Compute"),
+    )
+    monkeypatch.setattr(
+        cli_module, "component_entries", lambda scope: entries if scope == "infra" else ()
+    )
+    monkeypatch.setattr(cli_module, "_with_infra_provider_groups", _with_infra_provider_groups)
+    displayed = cli_module._with_infra_provider_groups(entries)
+    assert displayed[0].id == "vm"
+    calls = []
+    monkeypatch.setattr(
+        cli_module, "_add_components_to_config", lambda **kwargs: calls.append(kwargs)
+    )
+    result = runner.invoke(app, ["create", str(config_path), "--infra", selector])
+    assert result.exit_code == 0, result.output
+    suffix = "@worker" if "@" in selector else ""
+    assert calls[0]["component_ids"] == [f"infra:vm{suffix}"]
+
+
+@pytest.mark.parametrize(
+    ("flags", "message"),
+    [
+        (["--no-interactive"], "Specify --infra or --app"),
+        (["--infra", "apps:n8n"], "conflicts with --infra scope"),
+        (["--app", "infra:vm"], "conflicts with --app scope"),
+        (["--infra", "none,vm"], "must be used alone"),
+        (["--infra", "9999"], "Invalid infra component index"),
+        (["--app", "soperator"], "soperator create"),
+    ],
+)
+def test_create_config_invalid_selection_fails_before_add(tmp_path, monkeypatch, flags, message):
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text("{}")
+    monkeypatch.setattr(
+        cli_module, "_add_components_to_config", lambda **kwargs: pytest.fail("add reached")
+    )
+    result = runner.invoke(app, ["create", str(config_path), *flags])
+    assert result.exit_code == 1, result.output
+    assert message in _normalized_cli_output(result.output)
+    assert config_path.read_text() == "{}"
+
+
+@pytest.mark.parametrize("kind", ["malformed-yaml", "missing-identity"])
+def test_create_config_preserves_loader_validation(tmp_path, kind):
+    created = _create_non_interactive(tmp_path, "--infra", "none", "--app", "none")
+    assert created.exit_code == 0, created.output
+    config_path = _project_config_path(tmp_path)
+    if kind == "malformed-yaml":
+        config_path.write_text("client_info: [")
+    elif kind == "missing-identity":
+        payload = yaml.safe_load(config_path.read_text())
+        del payload["client_info"]["nebius"]["project_id"]
+        config_path.write_text(yaml.safe_dump(payload))
+    original = config_path.read_bytes()
+    result = runner.invoke(
+        app,
+        [
+            "create",
+            str(config_path),
+            "--infra",
+            "object-storage",
+            "--no-interactive",
+            "--no-validate-sources",
+        ],
+    )
+    assert result.exit_code == 1, result.output
+    assert config_path.read_bytes() == original
+
+
+def test_create_config_symlink_and_spaces_resolve_to_existing_project(tmp_path):
+    root = tmp_path / "deployments with spaces"
+    root.mkdir()
+    created = _create_non_interactive(root, "--infra", "none", "--app", "none")
+    assert created.exit_code == 0, created.output
+    config_path = _project_config_path(root)
+    link = tmp_path / "config link.yaml"
+    link.symlink_to(config_path)
+    result = runner.invoke(
+        app,
+        [
+            "create",
+            str(link),
+            "--infra",
+            "object-storage@logs",
+            "--no-interactive",
+            "--no-validate-sources",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    assert link.is_symlink()
+    payload = yaml.safe_load(config_path.read_text())
+    assert any(
+        row["id"] == "object-storage" and row["instance_id"] == "logs"
+        for row in payload["infra"]["components"]
     )
 
 
@@ -1817,11 +2091,14 @@ def _patch_late_observability_enable_wizard(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setattr(cli_module, "_run_component_field_wizard", _fake_run_component_field_wizard)
 
 
-def test_create_target_path_help_mentions_any_existing_directory() -> None:
-    result = runner.invoke(app, ["create", "--help"])
+def test_create_target_path_help_mentions_directory_and_config_inputs() -> None:
+    result = runner.invoke(app, ["create", "--help"], terminal_width=160)
     assert result.exit_code == 0
     assert "DEPLOYMENTS_ROOT" in result.output
-    assert "Deployments root directory." in result.output
+    rendered = " ".join(re.sub(r"[\u2500-\u257f]", " ", result.output).split())
+    assert "Deployments root directory" in rendered
+    assert "for a new project" in rendered
+    assert "existing canonical config.yaml" in rendered
     assert "--env" not in result.output
     assert "Environment (dev|stage|prod)" not in result.output
 
@@ -1836,7 +2113,8 @@ def test_create_existing_instance_requires_force_to_overwrite(tmp_path: Path) ->
     second = _create_non_interactive(deployments_root)
     assert second.exit_code == 1, second.output
     normalized_output = " ".join(second.output.split())
-    assert "no longer reconciles existing configs" in normalized_output
+    assert "does not add to existing configs" in normalized_output
+    assert "create <config.yaml>" in normalized_output
     assert "component list/add/remove" in normalized_output
     assert "--force" in second.output
 
@@ -6220,8 +6498,10 @@ def test_component_add_list_remove_bind_app_instance_to_explicit_mk8s_target(
     assert "Removed apps components: n8n@mk8s-2" in removed.output
 
 
+@pytest.mark.parametrize("via_create", [False, True])
 def test_component_add_rejects_app_without_mk8s_target(
     tmp_path: Path,
+    via_create: bool,
 ) -> None:
     deployments_root = tmp_path / "deployments"
     deployments_root.mkdir(parents=True, exist_ok=True)
@@ -6230,7 +6510,21 @@ def test_component_add_rejects_app_without_mk8s_target(
     assert created.exit_code == 0, created.output
 
     config_path = _project_config_path(deployments_root)
-    result = _component_add(config_path, "n8n", "--no-interactive")
+    result = (
+        runner.invoke(
+            app,
+            [
+                "create",
+                str(config_path),
+                "--app",
+                "n8n",
+                "--no-interactive",
+                "--no-validate-sources",
+            ],
+        )
+        if via_create
+        else _component_add(config_path, "n8n", "--no-interactive")
+    )
     assert result.exit_code == 1, result.output
     assert "Apps are Helm charts and require an enabled MK8s target" in result.output
 
@@ -7287,8 +7581,10 @@ def test_component_add_mysterybox_interactive_preserves_existing_mk8s_target(
         assert "external-secrets@cluster1" in result.output.split("Added apps components:")[-1]
 
 
+@pytest.mark.parametrize("via_create", [False, True])
 def test_component_add_noninteractive_adds_app_chart_and_preserves_existing_values(
     tmp_path: Path,
+    via_create: bool,
 ) -> None:
     deployments_root = tmp_path / "deployments"
     deployments_root.mkdir(parents=True, exist_ok=True)
@@ -7315,7 +7611,21 @@ def test_component_add_noninteractive_adds_app_chart_and_preserves_existing_valu
     gateway_row["release-name"] = "edge-gateway"
     config_path.write_text(yaml.safe_dump(payload, sort_keys=False), encoding="utf-8")
 
-    result = _component_add(config_path, "n8n", "--no-interactive")
+    result = (
+        runner.invoke(
+            app,
+            [
+                "create",
+                str(config_path),
+                "--app",
+                "n8n@mk8s",
+                "--no-interactive",
+                "--no-validate-sources",
+            ],
+        )
+        if via_create
+        else _component_add(config_path, "n8n", "--no-interactive")
+    )
     assert result.exit_code == 0, result.output
     assert "Added apps components: n8n@mk8s" in result.output
     assert "Added infra components:" not in result.output
@@ -7338,7 +7648,10 @@ def test_component_add_noninteractive_adds_app_chart_and_preserves_existing_valu
     assert n8n_row["enabled"] is True
 
 
-def test_component_add_app_release_overrides_apply_to_added_chart(tmp_path: Path) -> None:
+@pytest.mark.parametrize("via_create", [False, True])
+def test_component_add_app_release_overrides_apply_to_added_chart(
+    tmp_path: Path, via_create: bool
+) -> None:
     deployments_root = tmp_path / "deployments"
     deployments_root.mkdir(parents=True, exist_ok=True)
 
@@ -7352,9 +7665,7 @@ def test_component_add_app_release_overrides_apply_to_added_chart(tmp_path: Path
     assert created.exit_code == 0, created.output
 
     config_path = _project_config_path(deployments_root)
-    result = _component_add(
-        config_path,
-        "n8n",
+    flags = [
         "--no-interactive",
         "--app-namespace",
         "n8n=automation",
@@ -7362,6 +7673,13 @@ def test_component_add_app_release_overrides_apply_to_added_chart(tmp_path: Path
         "n8n=workflow-core",
         "--app-version",
         "n8n=1.2.3-test.1",
+    ]
+    result = (
+        runner.invoke(
+            app, ["create", str(config_path), "--app", "n8n@mk8s", "--no-validate-sources", *flags]
+        )
+        if via_create
+        else _component_add(config_path, "n8n", *flags)
     )
 
     assert result.exit_code == 0, result.output
@@ -7413,9 +7731,11 @@ def test_component_add_app_release_overrides_apply_to_each_added_target(
     }
 
 
+@pytest.mark.parametrize("via_create", [False, True])
 def test_component_add_app_version_override_validates_requested_chart_before_write(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
+    via_create: bool,
 ) -> None:
     deployments_root = tmp_path / "deployments"
     deployments_root.mkdir(parents=True, exist_ok=True)
@@ -7450,11 +7770,11 @@ def test_component_add_app_version_override_validates_requested_chart_before_wri
     result = runner.invoke(
         app,
         [
-            "component",
-            "add",
-            "n8n",
-            "--config",
-            str(config_path),
+            *(
+                ["create", str(config_path), "--app", "n8n@mk8s"]
+                if via_create
+                else ["component", "add", "n8n", "--config", str(config_path)]
+            ),
             "--no-interactive",
             "--validate-sources",
             "--app-version",

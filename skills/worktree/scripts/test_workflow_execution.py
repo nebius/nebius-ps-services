@@ -954,6 +954,15 @@ class GitLifecycleTests(WorkerResultContractCases, unittest.TestCase):
 
     def setUp(self) -> None:
         import workflow_capacity
+        # Core execution fixtures construct synthetic run state rather than an
+        # automatic registered runtime. Runtime dispatch is qualified separately.
+        helper = mock.patch("workflow_runtime.assignment_helper",
+                            side_effect=lambda assignment: Path(assignment["execution_helper"]))
+        helper.start()
+        self.addCleanup(helper.stop)
+        workspace = mock.patch("workflow_workspace.guard_paths")
+        workspace.start()
+        self.addCleanup(workspace.stop)
         memory = mock.patch.object(workflow_capacity, "_memory_sample", side_effect=lambda: {
             "status": "normal", "available_bytes": 16 * 2**30,
             "observed_at": datetime.now(timezone.utc).isoformat(), "method": "linux_memavailable"})

@@ -11,6 +11,50 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
+- Report exhausted HA health checks as failed. When initial verification fails
+  before deployment effects, omit the warning that changes may have started;
+  retain that warning after an effect owner has begun work.
+- Recover ordinary BGP route reconciliation when a withdrawal's response is lost
+  and the prefix returns. Settle only the exact submitted deletion of an absent
+  route through its original idempotency key, then recreate current coverage;
+  retain withdrawal admission for present routes and unsubmitted requests.
+- Allow unchanged pair reapply after standalone regional repair retires the old
+  apply journal. Use the freshly verified unchanged result for pair coordination;
+  keep transaction barriers for commands with effects and block failed verification.
+- Clarify pair help and documentation: creation writes two regional YAMLs plus
+  a JSON pair manifest and private recovery files. Explain endpoint binding,
+  per-region apply, confirmed repair and status after completed pair deployment,
+  separate authentication and unchanged saved pair intent. Explain that HA
+  repair rebuilds managed certificates and runtime state while retaining the YAML.
+- Exclude pair network execution, settlement and endpoint publication from
+  overlapping standalone apply/repair using the canonical regional writer locks.
+  Reload reviewed inputs under lock and fail fast on contention with regional
+  retry guidance; keep read-only status available.
+- Keep the original regional apply failure when follow-up inspection fails;
+  retain pending recovery state without starting another deployment.
+- Show complete `create-config`, `apply` and `status` examples in `pair --help`.
+- Fix ordinary tunnel status and request admission using the bounded process
+  runner's supported arguments. Status waits up to five seconds for brief routing
+  lock contention while retaining exact authority and operation checks.
+- Preserve regional diagnostic codes and corrective guidance when pair inspection
+  or network preparation fails, while keeping raw provider errors hidden.
+- Add a two-command regional pair journey: `pair create-config --name NAME`
+  guides shared offline configuration into a private `./NAME/` directory, then
+  `pair apply NAME/pair.json` reviews networking and both deployment plans,
+  prepares endpoints, deploys concurrently and verifies peering/route coverage.
+- Generate inline matching PSKs, persist complete confirmed generation for exact
+  interrupted-publication recovery, and exclude generated contents from Git.
+  Preserve two-seed generation, explicit output paths and ordinary wizard behavior.
+- Bind combined approvals to planner/type, profiles, configuration and artifact;
+  dispatch canonical HA approval through its HA owner. Reconcile network requests
+  with native operation receipts and retain regional resources after partial failure.
+  Keep advanced preparation, observational preview/status and explicit digests.
+- Report workload traffic as not tested. Scoped live command checks passed for
+  Static/BGP with symmetric Single/Single and HA/HA deployments, including normal
+  resume after an HA BGP Compute-read timeout. Workload traffic, induced failover,
+  mixed topologies and all-owner qualification remain separate from these checks
+  and local simulated-cloud verification.
+
 ## [nebius-vpngw-v0.7.2] - 2026-11-29
 
 - Upgrade healthy retained VM-HA pairs with a rolling release transition: plain

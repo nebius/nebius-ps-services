@@ -31,9 +31,7 @@ def writer(manifest: Path):
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            raise WriterBusy(
-                "A paired deployment or its regional child is still running"
-            ) from None
+            raise WriterBusy("A paired deployment or its regional child is still running") from None
         yield fd
     finally:
         os.close(fd)
@@ -152,9 +150,10 @@ def _inspect_repairs(
         while any(child.poll() is None for child in children.values()):
             for side, child in children.items():
                 if child.poll() not in {None, 0}:
-                    value = json.loads(read_private_file(
-                        directory / (side + ".status.json"), required=False
-                    ) or b"null")
+                    value = json.loads(
+                        read_private_file(directory / (side + ".status.json"), required=False)
+                        or b"null"
+                    )
                     exact = (
                         isinstance(value, dict)
                         and value.get("run") == requests[side]["run"]
@@ -185,21 +184,23 @@ def _inspect_repairs(
 def apply(
     manifest_path: Path,
     *,
-    approvals: dict[str, str | None],
+    approvals: dict[str, dict | None],
     timeout: int = 1800,
     repair: bool = False,
+    lock_fd: int | None = None,
+    selected_artifact: Path | None = None,
 ) -> dict:
     manifest_path = manifest_path.expanduser().absolute()
     if not 300 <= timeout <= 7200:
         raise ValueError("Pair timeout must be between 300 and 7200 seconds")
-    with writer(manifest_path) as lock_fd:
+    with writer(manifest_path) if lock_fd is None else contextlib.nullcontext(lock_fd) as lock_fd:
         manifest, configs = pair_config.load(manifest_path, resolved=True)
         identity = {
             "pair": manifest["identity"],
             "configurations": {side: digest(configs[side]) for side in pair_config.SIDES},
             "operator_profiles": manifest["operator_profiles"],
         }
-        selected = artifact()
+        selected = selected_artifact or artifact()
         wheel = selected.read_bytes()
         wheel_digest = hashlib.sha256(wheel).hexdigest()
         identity["artifact"] = wheel_digest
@@ -213,6 +214,7 @@ def apply(
             and previous["phase"] != "complete"
             and previous["identity"] != identity
             and not repair
+            and not any(approvals.values())
         ):
             raise RuntimeError(
                 "Interrupted pair apply requires its exact configurations and artifact"
@@ -312,7 +314,9 @@ def apply(
                     if code is not None:
                         # Poll may observe exit after the earlier progress read.
                         # This child's terminal writer is now quiescent.
-                        terminal = read_private_file(directory / (side + ".status.json"), required=False)
+                        terminal = read_private_file(
+                            directory / (side + ".status.json"), required=False
+                        )
                         if terminal is not None:
                             value = json.loads(terminal)
                             if not isinstance(value, dict):
@@ -328,13 +332,19 @@ def apply(
                         raise RegionalFailure(side)
                 phases = {side: item["phase"] for side, item in observations.items()}
                 if phases != shown:
-                    print(
-                        "Pair phases: "
-                        + ", ".join(
-                            f"{side}={phases.get(side, 'starting')}" for side in pair_config.SIDES
-                        ),
-                        flush=True,
-                    )
+                    from rich.console import Console
+                    from rich.table import Table
+
+                    table = Table(title="Pair deployment progress")
+                    for column in ("Side", "Region", "Phase"):
+                        table.add_column(column)
+                    for side in pair_config.SIDES:
+                        table.add_row(
+                            side.upper(),
+                            manifest["deployments"][side]["region"],
+                            phases.get(side, "starting"),
+                        )
+                    Console().print(table)
                     shown = phases
                     state["children"] = observations
                     atomic_write_json(state_path, state)
@@ -372,7 +382,9 @@ def apply(
                     )
                 time.sleep(0.2)
         except (Exception, KeyboardInterrupt) as error:
-            state["recovery"] = advice(Invocation("pair apply", manifest_path, repair=repair), error).mapping()
+            state["recovery"] = advice(
+                Invocation("pair apply", manifest_path, repair=repair), error
+            ).mapping()
             atomic_write_json(state_path, state)
             raise
         finally:

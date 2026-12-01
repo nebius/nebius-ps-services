@@ -51,13 +51,18 @@ observe slice completion, native continuation and accepted future-plan changes.
    private root's isolated agent home for all accepted objective and phase state;
    never reuse or delete the user's ordinary Agentic SDLC run directory.
    Preparation also creates and seals `<run-root>/.sdlc-git-environment/context.json`.
-   Launch native coordinator commands through `scripts/run_with_git_environment.py`
+   Launch public HQ commands through `scripts/run_with_git_environment.py`
    with that profile and the owned checkout, after applying the native launch
    settings below. The runtime propagates the same
-   validated context to workers; every Git owner rechecks scope and integrity.
+   validated context to the separately claimed coordinator and its workers; every Git owner rechecks scope and integrity.
    Keep current runtime/hook installation inside the selected disposable native
    home. Use the existing installer and normal native hook review during setup,
    before freezing the trial; never copy trust state or use bypass flags. Do not overwrite ordinary hooks or substitute manual Git overrides.
+   Public SDLC intake is HQ. Use the product continuation owner to launch/bind the
+   separate coordinator; observe startup only after its claim, readiness and first
+   phase checkpoint. The verifier never creates those product transitions. Native
+   launcher exit proves only HQ process exit; independently observe child and
+   worker quiescence before cleanup or an interruption checkpoint.
 3. Establish the outer verifier as the physical-host memory owner before either
    native session starts: obtain a fresh reliable observation, keep a bounded
    monitor active, consume its results throughout both sessions and live runtime,

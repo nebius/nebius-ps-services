@@ -7,6 +7,34 @@ from workflow_state import WorkflowError, digest, read
 SCHEMA = "workflow/deferred-writers-v1"
 
 
+def repair_quiescence(run):
+    """Observe stopped blocked writers without deferring or admitting them.
+
+    Repair/adoption callers hold the run transition lock. This grants only
+    helper maintenance; task claims and fresh basis qualification stay fenced.
+    """
+    from workflow_validation import require_quiescent
+    from workflow_resources import require_released
+    require_quiescent(run)
+    require_released(run)
+    active = {path.parents[1].name for path in (run / "execution").glob("*/waves/*.json")
+              if read(path).get("active_task_ids")}
+    if not active:
+        require_no_live_writers(run)
+        return {}
+    from workflow_task_claims import inventory
+    from workflow_helper_cohort import _candidate
+    import workflow_execution as engine
+    _, writers, reserved, _ = inventory(run)
+    _require(reserved <= writers, "repair cannot adopt an unstarted writer reservation")
+    observer = read(run / "run.json")["coordinator_session_sha256"]
+    proofs = {execution: snapshot(run, execution, observer=observer) for execution in sorted(active)}
+    for execution, wave, task in sorted(writers):
+        assignment = read(engine.assignment_path(run, execution, wave, task))
+        _candidate(run, engine._load_coordinator(run, execution), assignment)
+    return proofs
+
+
 def _require(condition, message):
     if not condition:
         raise WorkflowError("WRITER_NOT_QUIESCENT", message)

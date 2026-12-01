@@ -43,6 +43,7 @@ write_files:
       [Service]
       ExecStartPre=/usr/sbin/iptables -P FORWARD DROP
       ExecStartPre=/usr/sbin/ip6tables -P FORWARD DROP
+      ExecStartPre=/usr/sbin/sysctl -p /etc/sysctl.d/90-cxcli-tailscale.conf
   - path: /usr/local/sbin/cxcli-tailscale-install
     permissions: '0700'
     content: |
@@ -57,9 +58,10 @@ write_files:
       DEBIAN_FRONTEND=noninteractive apt-get install -y tailscale=${version}
       apt-mark hold tailscale
       iptables -P FORWARD DROP
-      sysctl --system
+      sysctl -p /etc/sysctl.d/90-cxcli-tailscale.conf
       systemctl daemon-reload
       systemctl enable --now tailscaled
+      install -d -m 0755 /run/sshd
       sshd -t
       systemctl restart ssh
 runcmd:
