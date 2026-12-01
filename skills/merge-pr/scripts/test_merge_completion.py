@@ -1061,6 +1061,37 @@ class ResultRetryTests(unittest.TestCase):
         self.assertEqual(self.plan()["workflows"], ["ci.yml"])
         self.assertFalse(self.api.effects)
 
+    def test_large_automatic_history_is_not_downloaded_as_retry_authority(self):
+        automatic = [("schedule", 123), ("workflow_run", gate.ACTIONS_BOT_ID)]
+        for offset in range(313):
+            number = 1000 + offset
+            event, actor = automatic[offset % len(automatic)]
+            producer = self.api.run(number, "merge-completion.yml", actor)
+            producer["event"] = event
+            self.api.producers[number] = producer
+            self.api.artifacts.append(self.api.artifact_meta(
+                number, f"merge-dispatch-1-{RESULT}-{number}-1", number))
+            self.api.values[number] = {"workflows": []}
+        with patch.object(self.api, "artifact", wraps=self.api.artifact) as download:
+            self.assertEqual(self.plan()["workflows"], ["ci.yml"])
+        automatic_downloads = [call for call in download.call_args_list
+                               if call.args[0] >= 1000]
+        self.assertEqual(len(automatic_downloads), 0)
+        self.assertFalse(self.api.effects)
+
+    def test_revoked_operator_journal_still_blocks_uncertain_retry(self):
+        self.api.broker["actor"] = {"id": 456}
+        with patch.dict(os.environ, {"MERGE_OPERATOR_IDS": "[123, 456]"}):
+            self.journal()
+        self.api.consumer = self.api.run(401, "merge-completion.yml", 456)
+        self.api.consumer["triggering_actor"] = {"id": 456}
+        self.api.producers[401] = self.api.consumer
+        with patch.dict(os.environ, {"MERGE_OPERATOR_IDS": "[456]",
+                                     "GITHUB_ACTOR_ID": "456", "GITHUB_RUN_ID": "401"}):
+            with self.assertRaises(gate.Blocked):
+                self.plan()
+        self.assertFalse(self.api.effects)
+
     def test_uploaded_journal_with_no_replacement_never_retries(self):
         self.journal()
         with self.assertRaisesRegex(gate.Blocked, "uncertain"):

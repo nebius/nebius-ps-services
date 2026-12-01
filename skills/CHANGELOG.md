@@ -4,6 +4,10 @@ All notable changes to the reusable Agent Skills are tracked here.
 
 ## [Unreleased]
 
+- Exclude scheduled and workflow-completion journals before downloading manual
+  retry evidence. Preserve revoked-operator history, uncertain-dispatch guards
+  and exact-result checks while reducing retained-history scan costs.
+
 - Preserve the real index timestamp in temporary commit previews so Git's
   cached file metadata cannot hide same-size edits. Keep exact reviewed-tree
   checks, private preview ownership and real-index preservation unchanged.

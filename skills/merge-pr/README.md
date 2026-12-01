@@ -15,6 +15,11 @@ Independently verified terminal completion receipts keep finished operations
 settled when older intent artifacts remain after the cutover. Unfinished or
 unverified operations still fail closed.
 
+Manual retry discovery excludes scheduled and workflow-completion producers
+before ancestry checks and journal downloads. Manual journals still require
+complete provenance validation, including journals from revoked operators;
+an uncertain prior dispatch remains blocked.
+
 `merge-pr` verifies and merges a GitHub pull request outside the Agentic SDLC
 workflow. It is the general-purpose merge primitive used by release publishing
 skills after `create-pr` opens or reuses a release-prep PR. It reports merge,
