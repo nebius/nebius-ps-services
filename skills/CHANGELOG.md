@@ -8,6 +8,7 @@ All notable changes to the reusable Agent Skills are tracked here.
   identities, authenticated evidence, operator-only issuance and expiry checks.
   Preserve failed CI and uncertain journals; current PR, CI and release gates
   remain unchanged. Missing disposition evidence blocks only its target.
+  Include the recovery helper in the closed protected-merge support group.
 
 - Exclude scheduled and workflow-completion journals before downloading manual
   retry evidence. Preserve revoked-operator history, uncertain-dispatch guards

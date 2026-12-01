@@ -155,7 +155,13 @@ upload verification, drain other completion runs, including queued old-code
 dispatch and Pages writers. The supported task-private installation matches
 source bytes; shared hook bytes and registration are unchanged. Protected publication,
 actual issuance and scheduled recovery verification remain separate pending
-boundaries. Delivery is implemented, not live verified.
+boundaries. The first hosted candidate exposed an undeclared dependency in the
+closed protected-merge support group. The same local regression failed before
+adding merge_recovery between merge_gate and merge_completion; all 14 trusted
+runtime tests then passed. This repairs isolated loading without ambient import
+fallbacks. Shared global runtime adoption is deferred to a coordinated update;
+the hosted workflow uses its own reviewed repository registry. Delivery remains
+implemented, not live verified.
 
 Manual completion recovery accepts a complete failed-run ID/attempt pair, mutually exclusive with ordinary source callbacks. The trusted completion owner validates the numeric operator and triggering actor, fresh dispatch attempt, default workflow, original result routing receipt and broker intent, merged result containment, and the current terminal failed producer. Under the existing per-PR result-CI concurrency group it journals the failed run number, workflow, original broker and result identities before a replacement dispatch. A distinct newer correlated run settles that request only with matching trusted routing; missing or ambiguous replacement evidence blocks retries. A successful or running producer, stale attempt, foreign workflow/broker or unauthorized actor cannot request effects. The new workflow tests the original result SHA; old failures remain visible. Ordinary schedules and callbacks never initiate replacements. Existing whole-run success, exact-result artifacts, service qualification and Pages gates remain authoritative. GitHub provides no atomic compare-and-swap against an independent human rerun, so recheck immediately before the effect and preserve any concurrent evidence.
 
