@@ -2594,7 +2594,7 @@ not verified, pending that qualification and subsequent rollout.
 
 <!-- /FEATURE: FEAT-009 -->
 
-<!-- FEATURE: FEAT-010 reqs=REQ-011 status=ready delivery=implemented priority=P0 version=11 -->
+<!-- FEATURE: FEAT-010 reqs=REQ-011 status=ready delivery=implemented priority=P0 version=12 -->
 ### FEAT-010: Claim-bound whole-repository commit transaction
 
 #### Requirements Covered
@@ -2926,6 +2926,17 @@ separately in the task result; no native session restart, real commit, push or
 PR publication is claimed by these source checks.
 
 #### Private Review Execution (implemented source contract)
+
+Explicitly authorized new publication branches use the same private execution
+boundary before a PR exists. The original owner freezes the current remote
+default and an absent target, publishes authority before allocation, and leaves
+caller files, index and refs unchanged. An interrupted allocation resumes its
+frozen basis. The first reviewed push compares against remote absence; after PR
+creation, an immutable grant-bound checkpoint selects the exact same-repository
+PR without replacing authority. Parent closure revokes execution. Cleanup may
+remove an untouched cancelled allocation, but retains unpublished authored work
+and all uncertain effects. This repairs private allocation, not public scope,
+commit admission, protected merge policy or candidate execution isolation.
 
 Every review invocation keeps the caller checkout, index, files and refs unchanged.
 Metadata-only review remains allocation-free. The canonical Git owner creates an
@@ -9161,7 +9172,7 @@ acceptance rather than inferred from deterministic tests.
 
 <!-- /FEATURE: FEAT-041 -->
 
-<!-- FEATURE: FEAT-042 reqs=REQ-043 status=ready delivery=implemented priority=P1 version=11 -->
+<!-- FEATURE: FEAT-042 reqs=REQ-043 status=ready delivery=implemented priority=P1 version=12 -->
 ### FEAT-042: Reviewed ordinary PR and publication completion
 
 #### Requirements Covered
@@ -9323,6 +9334,17 @@ installed copies or repeat live publication acceptance.
 Source, installed, bootstrap CI and live merge evidence are distinct. Real Dependabot acceptance remains unverified because no eligible PR was open; Docker admission is covered offline. The workflow-changing bootstrap used a maintainer; built-in-token workflow-file permission behavior is not established by that result. Native trigger and comparative quality evaluation remain authentication-unavailable. Full delivery remains implemented rather than verified.
 
 #### Private Review Execution (implemented source contract)
+
+Explicitly authorized new publication branches use the same private execution
+boundary before a PR exists. The original owner freezes the current remote
+default and an absent target, publishes authority before allocation, and leaves
+caller files, index and refs unchanged. An interrupted allocation resumes its
+frozen basis. The first reviewed push compares against remote absence; after PR
+creation, an immutable grant-bound checkpoint selects the exact same-repository
+PR without replacing authority. Parent closure revokes execution. Cleanup may
+remove an untouched cancelled allocation, but retains unpublished authored work
+and all uncertain effects. This repairs private allocation, not public scope,
+commit admission, protected merge policy or candidate execution isolation.
 
 Every review invocation keeps the caller checkout, index, files and refs unchanged.
 Metadata-only review remains allocation-free. The canonical Git owner creates an
@@ -11763,7 +11785,7 @@ fresh model selection, deployment health or unrelated authorization paths.
 
 <!-- /FEATURE: FEAT-051 -->
 
-<!-- FEATURE: FEAT-052 reqs=REQ-053 status=ready delivery=implemented priority=P1 version=3 -->
+<!-- FEATURE: FEAT-052 reqs=REQ-053 status=ready delivery=implemented priority=P1 version=4 -->
 ### FEAT-052: Contribution acceptance and fork-safe specification repair
 
 #### Requirements Covered
@@ -11839,6 +11861,17 @@ Permission-preflight verification: the broader 63-case publication suite passed 
 Passing source checks: 61 merge-gate tests, 39 merge-completion tests, 16 real disposable publication cases, a targeted interruption-at-settlement regression, 47 release-consumer tests, 6 commit-contract checks and the SDLC direct-helper guard case. Codex/Claude structural validation, standard-field checks, Ruff and Markdown checks pass. Real pinned npx installation validates both hosts, copied resources, repeat installation and isolation. All 90 transaction regression cases pass on the final helper code: 89 passed in the parallel run and one 30-second checkout-completion timeout passed unchanged in an isolated 12.8-second rerun. Two focused native installed-helper/upgrade cases pass on both hosts using a frozen source snapshot whose four product-helper files match the final source. Together the focused suites cover 262 distinct cases. The ten affected skills pass Codex/Claude structure and disposable copied-payload checks. Native comparative quality runs were attempted on both hosts but authentication was unavailable in isolated homes. No live GitHub PR mutation, workflow activation, protected bootstrap, native semantic quality pass or production deployment is claimed.
 
 #### Private Review Execution (implemented source contract)
+
+Explicitly authorized new publication branches use the same private execution
+boundary before a PR exists. The original owner freezes the current remote
+default and an absent target, publishes authority before allocation, and leaves
+caller files, index and refs unchanged. An interrupted allocation resumes its
+frozen basis. The first reviewed push compares against remote absence; after PR
+creation, an immutable grant-bound checkpoint selects the exact same-repository
+PR without replacing authority. Parent closure revokes execution. Cleanup may
+remove an untouched cancelled allocation, but retains unpublished authored work
+and all uncertain effects. This repairs private allocation, not public scope,
+commit admission, protected merge policy or candidate execution isolation.
 
 Every review invocation keeps the caller checkout, index, files and refs unchanged.
 Metadata-only review remains allocation-free. The canonical Git owner creates an

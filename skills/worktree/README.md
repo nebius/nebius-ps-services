@@ -585,6 +585,10 @@ qualified observer repair uses ordinary same-plan helper settlement for a fresh
 evaluation while retaining the interrupted operation unchanged.
 Both verification runners bind result callbacks to the collected test identities,
 preserving case accounting when fixture setup changes test-object attributes.
+Factory source regression tests freeze Git commit dates and verify separate
+checkout paths and branch refs, parent bindings, and identical reviewed trees.
+Matching aggregate and integration commit hashes are valid when Git object
+content and metadata match; hash inequality is not an ownership boundary.
 Failure observations retain bounded exception types and catalog-relative source
 locations. Messages, source text, local values and external paths are excluded.
 

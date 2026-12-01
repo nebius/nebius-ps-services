@@ -152,7 +152,7 @@ class CommitContractTest(unittest.TestCase):
         self.assertIn("private-review", review)
         self.assertIn("caller checkout, index, files and local refs untouched", review)
         private = self.text("create-pr/references/private-review.md")
-        for action in ("begin-review", "open-review", "review-context", "cleanup-review"):
+        for action in ("begin-review", "begin-isolated", "open-review", "review-context", "cleanup-review"):
             self.assertIn(action, private)
         for skill, ref in (
             ("publish-release", "orchestration"),

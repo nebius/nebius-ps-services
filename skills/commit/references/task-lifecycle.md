@@ -46,6 +46,13 @@ acquire a new target or change its frozen starting commit on retry.
 Only standalone commit supports `--allow-default-branch`, after explicit user
 authorization for that branch. Publication tasks reject default-branch targets.
 
+If the explicit new-branch request also preserves a dirty caller, use private
+`begin-isolated` with one `--target` and the default `--pr-base`. The owner freezes
+the live base and absent target before creating a subordinate independent
+repository. Use its returned execution context for effects; never copy a receipt
+or prepare the caller's files. Bind the resulting published PR through original
+`open-review --pr-bindings`, then retain the same review and completion gates.
+
 Use `prepare --repo-root <root> --session-id <session> --authorization
 <canonical-path> --claim <canonical-path> --requested-action <action>
 --intent-sha256 <original-receipt-digest>` for each candidate. Review its complete

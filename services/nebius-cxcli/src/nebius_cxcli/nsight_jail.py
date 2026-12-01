@@ -181,8 +181,11 @@ def download(artifact, *, cached_only=False):
     if not path.is_file() or sha(path) != artifact["sha256"]:
         if cached_only:
             raise RuntimeError("Nsight installation requires its checksum-verified admitted cache")
+        request = urllib.request.Request(
+            artifact["url"], headers={"User-Agent": "nebius-cxcli/nsight-admission"}
+        )
         with (
-            urllib.request.urlopen(artifact["url"], timeout=90) as source,
+            urllib.request.urlopen(request, timeout=90) as source,
             tempfile.NamedTemporaryFile(dir=CACHE, suffix=".partial", delete=False) as out,
         ):
             temp = Path(out.name)
