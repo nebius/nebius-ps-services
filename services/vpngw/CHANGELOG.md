@@ -35,6 +35,14 @@ All notable changes to this project are tracked here. This changelog follows
   before the next request, the plan stayed pending, and `apply` refused while it
   waited. A resume now re-proves all verified effects once and continues with the
   next request; every new request is still admitted against a fresh observation.
+- Re-check the VM-HA shared-allocation cloud owner before the first apply lock,
+  writer stop, or owner-adoption declaration of a coordinated stopped-pair
+  `apply`. A failover that lands after the activation proof now refuses with
+  the typed `apply-owner-changed` cause before any fencing effect, instead of
+  locking both members and declaring the former owner. While only staging has
+  completed, the refusal records a validated owner refresh so a plain rerun
+  re-plans against the current owner rather than stopping at
+  `checkpoint-binding-changed`.
 - Use APT's native mirror selection in the disposable native and historical
   package fixtures, with official Ubuntu mirrors, bounded connection waits and
   strict index-update failures. Retain package signatures, version/hash checks,

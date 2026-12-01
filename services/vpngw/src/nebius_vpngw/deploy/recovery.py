@@ -982,6 +982,14 @@ CAUSES = {
         "A rolling leg only ever fences the member that is passive under the "
         "expected owner; a promoted target's apply lock is released on refusal.",
     ),
+    "apply-owner-changed": (
+        "The VM-HA shared allocation moved to another member after the activation "
+        "proof and before any apply lock, writer stop or owner-adoption marker.",
+        "Run status to confirm the pair settled, then rerun the same apply: a saved "
+        "activation that had not started fencing re-plans against the current owner.",
+        "Coordinated activation fences and declares only the member the cloud "
+        "currently selects as owner.",
+    ),
     "rolling-transition-pinned": (
         "A rolling release transition still owns this transaction, and the requested "
         "coordinated work carries no recovery evidence that retires its marker.",

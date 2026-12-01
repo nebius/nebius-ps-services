@@ -13112,6 +13112,39 @@ def _activate_bound_vm_ha(
     elif coordinated_upgrade:
         from .deploy import stopped_upgrade
 
+        fencing_started = any(
+            effect.startswith("install-apply-lock-")
+            for effect in (
+                *lifecycle_journal.state.transaction.completed_effects,
+                lifecycle_journal.state.transaction.pending_effect or "",
+            )
+        )
+        if not fencing_started:
+            # Ownership was resolved once at activation entry; staging and
+            # package planning ran since. Re-read the cloud owner before the
+            # first lock, writer stop or owner-adoption marker.
+            from .deploy import vm_ha_apply_owner
+
+            if vm_manager is None:
+                raise RuntimeError("VM-HA coordinated activation has no cloud owner observer")
+            owner_observation = vm_manager.observe_vm_ha_migration_state(
+                plan.gateway_group, plan.gateway.get("local_prefixes")
+            )
+            if (
+                vm_manager.observe_vm_ha_migration_state(
+                    plan.gateway_group, plan.gateway.get("local_prefixes")
+                )
+                != owner_observation
+            ):
+                raise RuntimeError("VM-HA cloud observation changed during owner re-check")
+            vm_ha_apply_owner.require_unchanged(
+                lifecycle_journal,
+                owner_observation,
+                node_ids={
+                    (node.compute_id, node.network_interface_name): node.node_id
+                    for node in vm_ha_runtime_binding.nodes
+                },
+            )
         stopped_readbacks: set[str] = set()
         lifecycle_journal.begin("prepare-heartbeat-upgrade")
         lifecycle_journal.complete(
