@@ -10,6 +10,7 @@ from ai_support.db.binding import check_identity, validate_binding, validate_con
 from ai_support.task_permissions.migration import migrate_permissions
 
 DOMAINS = {"application_db", "knowledge_db", "memory_db"}
+# Version-one definitions; subsequent migrations establish the current schema.
 TABLES = {
     "tenants": "tenant_id text PRIMARY KEY, slug text UNIQUE NOT NULL, display_name text NOT NULL, authorization_revision bigint NOT NULL CHECK (authorization_revision >= 0)",
     "identity_providers": "tenant_id text NOT NULL, identity_provider_id text NOT NULL, state text NOT NULL, revision bigint NOT NULL, connection jsonb NOT NULL, profile jsonb NOT NULL, credential_ciphertext text NOT NULL, PRIMARY KEY (tenant_id, identity_provider_id), FOREIGN KEY (tenant_id) REFERENCES aep.tenants(tenant_id)",
@@ -139,3 +140,14 @@ def migrate(database_urls, bindings):
             if domain == "application_db":
                 migrate_permissions(connection, ledger, runtime)
                 migrate_access(connection, runtime, ledger)
+                if not connection.execute(
+                    sql.SQL("SELECT version FROM {} WHERE version=4").format(ledger)
+                ).fetchone():
+                    # Discard historical ciphertext without converting it into
+                    # credential authority. Existing providers have no location
+                    # until the credential owner explicitly configures one.
+                    connection.execute(
+                        "ALTER TABLE aep.identity_providers "
+                        "DROP COLUMN credential_ciphertext, ADD COLUMN credential_location jsonb"
+                    )
+                    connection.execute(sql.SQL("INSERT INTO {}(version) VALUES (4)").format(ledger))
