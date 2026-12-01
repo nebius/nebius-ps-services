@@ -11,6 +11,10 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
+- Preserve bounded daemon negotiation history and key-free peer/kernel state
+  when a native simultaneous-restart traffic check fails, including its round
+  and policy identities. Keep the original traffic and timing assertions.
+
 - Use APT's native mirror selection in the disposable native and historical
   package fixtures, with official Ubuntu mirrors, bounded connection waits and
   strict index-update failures. Retain package signatures, version/hash checks,

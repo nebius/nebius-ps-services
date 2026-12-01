@@ -6263,6 +6263,11 @@ checks that an unrelated BGP session, its routes and traffic remain intact under
 both owner bindings. Cloud fencing, peer-provider
 return routing and genuine release upgrades require their separate live trials.
 
+Native simultaneous-restart failures retain bounded, redacted daemon history and
+capture both peers' IKE/CHILD sessions, kernel policies, key-free ESP state and
+XFRM counters after traffic loss. Diagnostics identify the failed
+round and do not relax packet delivery, policy identity or timing requirements.
+
 Both native and historical fixtures use APT's built-in selection between official
 Ubuntu mirrors, retaining signed indexes, suites and components. Bounded connection
 waits and strict update failures keep unavailable mirrors from silently producing

@@ -12446,6 +12446,14 @@ This is fixture dependency acquisition, not a product recovery or deadline chang
 The native result binds the built image identity, and historical evidence also
 fingerprints its Dockerfile. Full test and historical-upgrade coverage stays required.
 
+Native simultaneous-restart diagnostics preserve the final 2,000 daemon lines
+with fixture PSKs redacted. On failed strict traffic delivery, collect both
+synthetic peers' IKE/CHILD sessions, key-free ESP states, policies, XFRM counters
+and kernel version before fixture teardown. Record the restart round and policy
+identities. These observations occur only after the failure; they neither retry
+product transitions nor change the original deadlines or qualification oracle.
+Unavailable observations remain explicit and cannot mask the traffic failure.
+
 #### Selected Option
 
 Use explicit qualification profiles, immutable evidence and existing workflow

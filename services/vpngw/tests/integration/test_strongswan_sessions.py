@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import concurrent.futures
 import json
 import os
@@ -283,17 +284,13 @@ charon {
             # Only synthetic fixture identities exist in this namespace. Keep
             # the random PSK out of failure diagnostics even if daemon logging
             # changes in a later package version.
-            lines = log.read_text().replace(psk, "[redacted]").splitlines()
-            relevant = [
-                line
-                for line in lines
-                if re.search(
-                    r"failed|unable|not supported|not found|kernel|proposal|loaded plugins|initiating|retransmit|giving up",
-                    line,
-                    re.I,
-                )
-            ]
-            print(log.name, "\n".join(relevant[-40:]))
+            text = log.read_text().replace(psk, "[redacted]")
+            text = text.replace(base64.b64encode(psk.encode()).decode(), "[redacted]")
+            lines = text.splitlines()
+            # Preserve negotiation/installation ordering, not just the errors
+            # that follow a lost session. Pytest retains this only on failure.
+            print(log.name, f"last {min(len(lines), 2000)} of {len(lines)} lines")
+            print("\n".join(lines[-2000:]))
         for namespace in namespaces:
             run("ip", "netns", "delete", namespace, check=False)
 
@@ -482,6 +479,24 @@ def restart_ipsec(endpoint: Endpoint) -> None:
     assert result.returncode == 0, "product tunnel restart did not complete"
 
 
+def failed_traffic_state(endpoints: list[Endpoint]) -> None:
+    """Capture synthetic peer state after failure without exporting ESP keys."""
+    commands = (
+        ("swanctl", "--list-sas"),
+        ("ip", "xfrm", "state", "list", "nokeys"),
+        ("ip", "xfrm", "policy"),
+        ("cat", "/proc/net/xfrm_stat"),
+        ("uname", "-r"),
+    )
+    for endpoint in endpoints:
+        for command in commands:
+            try:
+                print(endpoint.namespace, command, endpoint.command(*command).stdout)
+            except (AssertionError, OSError, subprocess.SubprocessError) as exc:
+                # An unavailable diagnostic must not replace the traffic failure.
+                print(endpoint.namespace, command, "unavailable:", type(exc).__name__)
+
+
 def session_identities(endpoint: Endpoint, *, child: bool) -> set[str]:
     """Return only authenticated sessions with the fixture's installed ESP CHILD."""
     code = (
@@ -514,7 +529,7 @@ def test_simultaneous_restart_preserves_narrowed_policy_identity(restart_endpoin
             list(pool.map(lambda i: ping_packets(endpoints[i], endpoints[1 - i].address), (0, 1)))
             == [(30, 30)] * 2
         )
-        for _ in range(6):
+        for restart_round in range(6):
             before = list(pool.map(policy_identity, endpoints))
             probes = []
             try:
@@ -547,7 +562,12 @@ def test_simultaneous_restart_preserves_narrowed_policy_identity(restart_endpoin
                     pool.map(lambda i: ping_packets(endpoints[i], endpoints[1 - i].address), (0, 1))
                 )
                 after = list(pool.map(policy_identity, endpoints))
-                assert traffic == [(30, 30)] * 2, "successful restart lost encrypted traffic"
+                if traffic != [(30, 30)] * 2:
+                    failed_traffic_state(endpoints)
+                assert traffic == [(30, 30)] * 2, (
+                    f"successful restart lost encrypted traffic in round {restart_round + 1}; "
+                    f"policy before={before}, after={after}"
+                )
                 assert all(children == templates == {100} for children, templates, _ in after)
                 assert [row[2] for row in after] == [row[2] for row in before]
             finally:
