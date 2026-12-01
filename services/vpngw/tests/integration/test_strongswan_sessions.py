@@ -480,8 +480,8 @@ def restart_ipsec(endpoint: Endpoint) -> None:
     assert result.returncode == 0, "product tunnel restart did not complete"
 
 
-def failed_traffic_state(endpoints: list[Endpoint]) -> None:
-    """Capture synthetic peer state after failure without exporting ESP keys."""
+def failed_restart_state(endpoints: list[Endpoint]) -> None:
+    """Capture failed restart postconditions without exporting ESP keys."""
     commands = (
         ("swanctl", "--list-sas"),
         ("ip", "xfrm", "state", "list", "nokeys"),
@@ -494,7 +494,7 @@ def failed_traffic_state(endpoints: list[Endpoint]) -> None:
             try:
                 print(endpoint.namespace, command, endpoint.command(*command).stdout)
             except (AssertionError, OSError, subprocess.SubprocessError) as exc:
-                # An unavailable diagnostic must not replace the traffic failure.
+                # An unavailable diagnostic must not replace the original failure.
                 print(endpoint.namespace, command, "unavailable:", type(exc).__name__)
 
 
@@ -563,14 +563,24 @@ def test_simultaneous_restart_preserves_narrowed_policy_identity(restart_endpoin
                     pool.map(lambda i: ping_packets(endpoints[i], endpoints[1 - i].address), (0, 1))
                 )
                 after = list(pool.map(policy_identity, endpoints))
-                if traffic != [(30, 30)] * 2:
-                    failed_traffic_state(endpoints)
+                policies_ready = all(
+                    children == templates == {100} for children, templates, _ in after
+                )
+                counters_unchanged = [row[2] for row in after] == [row[2] for row in before]
+                if traffic != [(30, 30)] * 2 or not policies_ready or not counters_unchanged:
+                    failed_restart_state(endpoints)
                 assert traffic == [(30, 30)] * 2, (
                     f"successful restart lost encrypted traffic in round {restart_round + 1}; "
                     f"policy before={before}, after={after}"
                 )
-                assert all(children == templates == {100} for children, templates, _ in after)
-                assert [row[2] for row in after] == [row[2] for row in before]
+                assert policies_ready, (
+                    f"restart policy changed in round {restart_round + 1}; "
+                    f"policy before={before}, after={after}"
+                )
+                assert counters_unchanged, (
+                    f"restart mismatch counter changed in round {restart_round + 1}; "
+                    f"policy before={before}, after={after}"
+                )
             finally:
                 for process in probes:
                     if process.poll() is None:

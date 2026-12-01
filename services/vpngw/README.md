@@ -6265,8 +6265,9 @@ return routing and genuine release upgrades require their separate live trials.
 
 Native simultaneous-restart failures retain bounded, redacted daemon history and
 capture both peers' IKE/CHILD sessions, kernel policies, key-free ESP state and
-XFRM counters after traffic loss. Diagnostics identify the failed
-round and do not relax packet delivery, policy identity or timing requirements.
+XFRM counters after traffic, policy-identity or mismatch-counter failure.
+Diagnostics identify the failed round and do not relax packet delivery, policy
+identity or timing requirements.
 The draft investigation's manual `restart_diagnostic` workflow mode runs at most
 three fresh instances of the IKEv1 restart case, stopping at the first failure.
 Only this diagnostic mode adds 50ms of delay with 50% packet reordering and

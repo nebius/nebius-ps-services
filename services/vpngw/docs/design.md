@@ -12447,7 +12447,8 @@ The native result binds the built image identity, and historical evidence also
 fingerprints its Dockerfile. Full test and historical-upgrade coverage stays required.
 
 Native simultaneous-restart diagnostics preserve the final 2,000 daemon lines
-with fixture PSKs redacted. On failed strict traffic delivery, collect both
+with fixture PSKs redacted. On failed strict traffic delivery, policy identity
+or mismatch-counter checks, collect both
 synthetic peers' IKE/CHILD sessions, key-free ESP states, policies, XFRM counters
 and kernel version before fixture teardown. Record the restart round and policy
 identities. These observations occur only after the failure; they neither retry
