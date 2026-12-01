@@ -57,6 +57,9 @@ done-wave replay checkpoint. Execution-lock acquisition never waits while
 holding the project lock; worker liveness retries acquisition only. Failed-wave
 completion retains its serialized path. This does not isolate wave preparation
 or every final freshness check from project-lock cost.
+The liveness acquisition regression probes project-lock release after the
+contended owner has unwound, holding the next retry until the independent probe
+finishes; its real-process contention and exactly-once body checks remain required.
 
 The dispatch observation includes unregistered, undelivered program slices and
 their observed dependency, phase and retained-deferral waits. The coordinator

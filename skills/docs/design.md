@@ -19957,6 +19957,14 @@ reviewed helper settlement without granting another worker or test attempt.
 
 #### Verification Evidence
 
+The liveness lock regression now observes failed execution acquisition after the
+owner has unwound the project lock and holds the next attempt until an independent
+process probes that release. A controlled scheduling pause reproduced the former
+false-positive contention result before repair and passes afterward. All six
+focused lock-contract tests pass, retaining real-process contention and the
+exactly-once body assertion. Production lock acquisition and retry behavior are
+unchanged; this qualifies the test oracle, not a new native runtime behavior.
+
 The first installed engine upgrade was observed at a quiescent live run. Exact
 source/installed parity, fresh hook loading, one-way phase adoption and normal
 helper settlement passed. The original carry eligibility then exposed a valid
