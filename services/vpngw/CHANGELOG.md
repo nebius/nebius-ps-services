@@ -16,6 +16,7 @@ All notable changes to this project are tracked here. This changelog follows
   and policy identities. Keep the original traffic and timing assertions.
   The draft investigation includes a bounded manual repeat mode with distinct
   diagnostic artifacts, excluded from candidate, result and release qualification.
+  Retain passing filtered-case output for comparison with failed negotiations.
 
 - Use APT's native mirror selection in the disposable native and historical
   package fixtures, with official Ubuntu mirrors, bounded connection waits and

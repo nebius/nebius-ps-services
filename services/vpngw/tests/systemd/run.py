@@ -269,6 +269,8 @@ def main() -> None:
             command.remove("-x")  # Retain every declared recovery case.
         if args.case_filter:
             command.extend(("-k", args.case_filter))
+            # Temporary diagnostic control: retain healthy negotiation logs too.
+            command.append("-rfEP")
         if args.static_recovery_traffic_only:
             command[2:2] = ["-e", "VPNGW_STATIC_RECOVERY_OBSERVE_CONTRACT=1"]
         with evidence.with_suffix(".collection.log").open("x") as log:

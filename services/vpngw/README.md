@@ -6271,6 +6271,8 @@ The draft investigation's manual `restart_diagnostic` workflow mode runs at most
 five fresh instances of the unchanged IKEv1 restart case, stopping at the first
 failure. Its separate diagnostic artifacts cannot qualify a candidate, merged
 result or release; those identities are rejected together with this mode.
+Filtered diagnostic reports also retain captured output from passing cases so
+healthy and failed negotiations can be compared.
 
 Both native and historical fixtures use APT's built-in selection between official
 Ubuntu mirrors, retaining signed indexes, suites and components. Bounded connection

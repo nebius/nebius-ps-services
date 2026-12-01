@@ -12457,6 +12457,7 @@ For the draft investigation, a manual diagnostic mode runs up to five fresh
 fixtures of the original IKEv1 restart case and stops at its first failure.
 It rejects all candidate, merged-result and release qualification inputs, labels
 its artifacts as diagnostic, and leaves every ordinary CI path unchanged.
+Filtered diagnostic reports retain passing-case output for a healthy comparison.
 Remove this temporary workflow mode before the final repair is reviewed.
 
 #### Selected Option
