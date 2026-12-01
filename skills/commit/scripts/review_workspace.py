@@ -257,7 +257,7 @@ def validate_parent(tx, path, grant, root, session, *, allow_closed=False):
             "review lock identity changed")
 
 
-def initial_state(tx, grant):
+def initial_state(tx, grant, *, remote_absent=False):
     return {
         "schema": tx.TASK_STATE_SCHEMA, "grant_sha256": tx._digest_bytes(tx._stable_json(grant)),
         "base_head": grant["base_head"], "reviews": {},
@@ -265,13 +265,13 @@ def initial_state(tx, grant):
                        "fetch": "not-requested", "destination_head": None, "checkout": None},
         "targets": {ref: {"head": value["head"], "commits": 0, "last_claim": None, "sync": None,
                           "materialized": value["kind"] == "local", "merged_result": None,
-                          "publication": {"remote_head": value["head"], "published_head": None,
+                          "publication": {"remote_head": None if remote_absent else value["head"], "published_head": None,
                                           "pending": None, "last_rejected": None, "advanced_head": None}}
                     for ref, value in grant["targets"].items()},
     }
 
 
-def allocate(tx, source, task, ref, selector, base, default):
+def allocate(tx, source, task, ref, selector, base, default, *, new_head=None):
     directory = workspace_root(tx, task, ref)
     secure_tree(tx, directory, create=True)
     marker = directory / "allocation.json"
@@ -311,16 +311,22 @@ def allocate(tx, source, task, ref, selector, base, default):
     require(tx, tx._common_dir(root) == root / ".git" and (root / ".git").is_dir()
             and not (root / ".git/objects/info/alternates").exists(), "review repository is not independent")
     require(tx, tx._pr_origin_digest(root) == tx._pr_origin_digest(source), "review origin differs from source")
-    binding, head = tx._pr.intake(root, tx._run_git, selector, base)
-    fork = binding["head_repository_id"] != binding["base_repository_id"]
+    if new_head is None:
+        binding, head = tx._pr.intake(root, tx._run_git, selector, base)
+    else:
+        require(tx, selector == {"new_head": new_head} and tx._valid_object(new_head), "invalid new target basis")
+        require(tx, tx._pr.remote_head(root, tx._run_git, "origin", ref) is None,
+                "new target appeared on the remote", "history_changed")
+        binding, head = None, new_head
+    fork = binding is not None and binding["head_repository_id"] != binding["base_repository_id"]
     if fork:
         require(tx, tx.re.fullmatch(rf"refs/heads/pr/{binding['base_repository_id']}/{binding['number']}/[A-Za-z0-9_-]{{8,64}}", ref),
                 "fork requires its namespaced private target")
-    else:
+    elif binding is not None:
         require(tx, ref == "refs/heads/" + binding["head_ref"], "review target differs from PR head branch")
     require(tx, tx._valid_ref(root, ref, "refs/heads/") and ref not in {"refs/heads/" + base, "refs/heads/" + default},
             "review target must be a non-default PR branch")
-    base_head = tx._pr.remote_head(root, tx._run_git, "origin", "refs/heads/" + base)
+    base_head = new_head or tx._pr.remote_head(root, tx._run_git, "origin", "refs/heads/" + base)
     require(tx, tx._valid_object(base_head), "review base is unavailable")
     tx._run_git(root, ("fetch", "--no-tags", "--no-write-fetch-head", "--no-recurse-submodules", "origin", base_head))
     no_lfs(tx, root, tree=head)
@@ -339,11 +345,12 @@ def allocate(tx, source, task, ref, selector, base, default):
 
 
 def child_manifest(tx, task, grant, state, ref, root, binding, head, base_head, session):
+    require(tx, binding is not None or grant["targets"][ref]["kind"] == "new", "unbound execution needs a new target")
     original = tx._digest_bytes(tx._stable_json(grant))
     identity = tx._identity(root)
     child = {**copy.deepcopy(grant), **{k: identity[k] for k in ("repo_root", "worktree", "common_dir")},
              "initial_ref": ref, "initial_head": head, "targets": {ref: {"head": head, "kind": "local"}},
-             "pr_targets": {ref: binding}, "dependencies": {ref: []}, "base_head": base_head,
+             "pr_targets": {ref: binding} if binding is not None else {}, "dependencies": {ref: []}, "base_head": base_head,
              "validation_ref": None, "recovery_claim_sha256": None,
              "review_parent": {"task": str(task), "sha256": original, "ref": ref,
                                "hooks": read_private(tx, root.parent / "allocation.json", root.parent,
@@ -364,7 +371,7 @@ def child_manifest(tx, task, grant, state, ref, root, binding, head, base_head, 
                 "existing review execution manifest differs")
         tx._task_state(child_path, child)
     else:
-        tx._atomic_json(tx._task_state_path(child_path), initial_state(tx, child))
+        tx._atomic_json(tx._task_state_path(child_path), initial_state(tx, child, remote_absent=binding is None))
         tx._atomic_json(child_path, child)
     state["reviews"][ref] = record
     tx._atomic_json(tx._task_state_path(task), state)
@@ -388,6 +395,113 @@ def result(tx, grant, record, session):
     return {**tx._root_task_context(root, task, child, session), "repo_root": str(root),
             "source_task": child["review_parent"]["task"], "branch": ref,
             "head": state["targets"][ref]["head"], "base": state["base_head"]}
+
+
+def begin_isolated(tx, args):
+    """Allocate one explicitly requested new branch without touching caller Git."""
+    source = tx._canonical_repo(args.repo_root)
+    require(tx, args.requested_action == "create-pr" and args.pr_base
+            and args.target and len(args.target) == 1 and not args.pr_bindings
+            and not args.allow_default_branch and not args.dependency
+            and not args.validation_branch and args.checkout_policy is None,
+            "isolated intake requires one new target and no extra mutation scope")
+    ref = "refs/heads/" + args.target[0]
+    with tx._repository_lock(tx._common_dir(source)):
+        source_allowed(tx, source, args.session_id)
+        require(tx, tx._valid_ref(source, ref, "refs/heads/"), "invalid isolated target")
+        task = tx._task_path(source, args.session_id, args.intent_sha256)
+        if task.exists() or task.is_symlink():
+            _, grant, _ = tx._task_from_arguments(args, source)
+            require(tx, grant["review_parent"] is None and grant["completion"]["policy"] == "review"
+                    and grant["targets"] == {ref: {"kind": "new", "head": grant["base_head"]}}
+                    and not grant["pr_targets"] and grant["base_ref"] == "refs/remotes/origin/" + args.pr_base,
+                    "isolated scope changed")
+            state = tx._task_state(task, grant)
+        else:
+            identity = tx._identity(source)
+            receipt = read_private(tx, tx.expected_authorization_path(source, args.session_id).with_name("intent.json"),
+                                   tx._transaction_root(tx._common_dir(source)), "root receipt")
+            expected = {"schema": "commit-transaction.intent.v1",
+                        **{k: identity[k] for k in ("repo_root", "worktree", "common_dir", "ref")},
+                        "base_head": identity["head"], "session_sha256": tx._digest_text(args.session_id)}
+            require(tx, set(receipt) == {*expected, "turn_sha256", "prompt_sha256"}
+                    and all(receipt.get(k) == v for k, v in expected.items())
+                    and all(tx._valid_digest(receipt[k]) for k in ("turn_sha256", "prompt_sha256"))
+                    and tx._digest_bytes(tx._stable_json(receipt)) == args.intent_sha256,
+                    "root receipt does not match isolated intake")
+            default_ref = tx._git_text(source, "symbolic-ref", "refs/remotes/origin/HEAD")
+            require(tx, default_ref == "refs/remotes/origin/" + args.pr_base
+                    and ref != "refs/heads/" + args.pr_base
+                    and tx._local_head(source, ref) is None,
+                    "isolated target must be a new non-default branch")
+            destination = tx._pr.origin_destination(source, tx._run_git)
+            require(tx, tx._pr.remote_head(source, tx._run_git, destination, ref) is None,
+                    "isolated remote target already exists", "history_changed")
+            base_head = tx._pr.remote_head(source, tx._run_git, destination, "refs/heads/" + args.pr_base)
+            require(tx, tx._valid_object(base_head), "isolated remote base is unavailable")
+            grant = {"schema": tx.TASK_SCHEMA, **{k: identity[k] for k in ("repo_root", "worktree", "common_dir")},
+                     "session_sha256": receipt["session_sha256"], "requested_action": "create-pr",
+                     "receipt_sha256": args.intent_sha256, "turn_sha256": receipt["turn_sha256"],
+                     "prompt_sha256": receipt["prompt_sha256"], "initial_ref": identity["ref"], "initial_head": identity["head"],
+                     "targets": {ref: {"head": base_head, "kind": "new"}}, "pr_targets": {}, "review_parent": None,
+                     "dependencies": {ref: []}, "base_ref": default_ref, "base_head": base_head,
+                     "origin_sha256": tx._pr_origin_digest(source), "default_ref": default_ref,
+                     "allow_default_branch": False, "validation_ref": None, "recovery_claim_sha256": None,
+                     "completion": {"policy": "review", "final_ref": identity["ref"],
+                                    "refs": {r: tx._local_head(source, r) for r in {identity["ref"], "refs/heads/" + args.pr_base}}}}
+            state = initial_state(tx, grant, remote_absent=True)
+            state["reviews"][ref] = {"root": str(workspace_root(tx, task, ref) / "repo"), "task": "",
+                                     "task_sha256": None, "phase": "allocating", "identity": None,
+                                     "allocation_identity": None, "source_checkout": identity["ref"]}
+            tx._atomic_json(tx._task_state_path(task), state)
+            tx._atomic_json(task, grant)  # Freeze authority and base before creating any branch.
+        if state["reviews"][ref]["phase"] != "active":
+            head = grant["base_head"]
+            root, binding, head, base = allocate(tx, source, task, ref, {"new_head": head},
+                                               args.pr_base, args.pr_base, new_head=head)
+            child_manifest(tx, task, grant, state, ref, root, binding, head, base, args.session_id)
+        return {"status": "active", "task": str(task),
+                "executions": {ref: result(tx, grant, state["reviews"][ref], args.session_id)}}
+
+
+def execution_binding(tx, root, grant, ref):
+    binding = grant["pr_targets"].get(ref)
+    checkpoint = root.parent / "published-pr.json"
+    if binding is not None or grant["review_parent"] is None or not (checkpoint.exists() or checkpoint.is_symlink()):
+        return binding
+    record = read_private(tx, checkpoint, root.parent, "published PR binding")
+    require(tx, set(record) == {"grant_sha256", "binding"}
+            and record["grant_sha256"] == tx._digest_bytes(tx._stable_json(grant)), "published PR authority changed")
+    binding = record["binding"]
+    tx._pr.validate_binding(binding, root, tx._run_git)
+    require(tx, binding["head_repository_id"] == binding["base_repository_id"]
+            and binding["head_ref"] == ref.removeprefix("refs/heads/")
+            and "refs/remotes/origin/" + binding["base_ref"] == grant["base_ref"], "published PR scope changed")
+    return binding
+
+
+def bind_published(tx, grant, record, session, selectors):
+    root, path, child, state = execution(tx, grant, record, session)
+    ref = child["initial_ref"]
+    if child["pr_targets"]:
+        binding = child["pr_targets"][ref]
+        require(tx, selectors == {ref: {k: binding[k] for k in ("repository", "number")}}, "review selector changed")
+        return
+    require(tx, set(selectors) == {ref} and grant["targets"][ref]["kind"] == "new"
+            and not child["pr_targets"], "published binding requires the original isolated target")
+    head = ready_head(tx, root, child, state)
+    binding, observed = tx._pr.intake(root, tx._run_git, selectors[ref], grant["base_ref"].removeprefix("refs/remotes/origin/"))
+    require(tx, observed == head and binding["head_repository_id"] == binding["base_repository_id"]
+            and binding["push"] == tx._pr.origin_destination(root, tx._run_git)
+            and binding["head_ref"] == ref.removeprefix("refs/heads/"), "published PR does not match isolated target")
+    expected = {"grant_sha256": tx._digest_bytes(tx._stable_json(child)), "binding": binding}
+    checkpoint = root.parent / "published-pr.json"
+    if checkpoint.exists() or checkpoint.is_symlink():
+        require(tx, read_private(tx, checkpoint, root.parent, "published PR binding") == expected,
+                "published PR selection cannot change")
+    else:
+        tx._atomic_json(checkpoint, expected)
+    execution_binding(tx, root, child, ref)
 
 
 def begin_review(tx, args):
@@ -458,6 +572,9 @@ def open_review(tx, args):
         ref = "refs/heads/" + args.branch
         require(tx, ref in grant["targets"], "review target is outside the original grant")
         if ref in state["reviews"] and state["reviews"][ref]["phase"] == "active":
+            if args.pr_bindings:
+                bind_published(tx, grant, state["reviews"][ref], args.session_id,
+                               tx._load_json(Path(args.pr_bindings), "PR selectors"))
             return result(tx, grant, state["reviews"][ref], args.session_id)
         require(tx, not state["completion"]["pending"] and state["completion"]["phase"] in {"active", "paused"},
                 "parent completion has started")
@@ -586,7 +703,14 @@ def cleanup(tx, args):
                 "safe scoped review cleanup is unavailable")
         if record["phase"] != "removing":
             root, _, child, checkpoint = execution(tx, grant, record, args.session_id, allow_closed=True)
-            ready_head(tx, root, child, checkpoint)
+            target = checkpoint["targets"][ref]
+            untouched = (grant["targets"][ref]["kind"] == "new" and target["commits"] == 0
+                         and target["head"] == child["initial_head"] and not child["pr_targets"]
+                         and not (root.parent / "published-pr.json").exists()
+                         and all(value is None for value in target["publication"].values())
+                         and read_private(tx, tx._task_closed_path(task), tx._transaction_root(tx._common_dir(source)),
+                                          "original closure")["status"] == "cancelled")
+            ready_head(tx, root, child, checkpoint, published=not untouched)
             record["phase"] = "removing"
             tx._atomic_json(tx._task_state_path(task), state)
         # Source lock fences every canonical child process; no arbitrary path is accepted.
@@ -614,7 +738,7 @@ def verify_execution(tx, path, source, session, *, branch, head, repository, pr,
                                     root, session)
         parent = read_private(tx, Path(child["review_parent"]["task"]), tx._codex_home() / "commit-transactions", "original review task")
         ref = "refs/heads/" + branch
-        binding = child["pr_targets"].get(ref)
+        binding = execution_binding(tx, root, child, ref)
         require(tx, source.resolve(strict=True) == Path(parent["repo_root"])
                 and ref == child["initial_ref"] and binding is not None
                 and binding["repository"] == repository and binding["number"] == pr,

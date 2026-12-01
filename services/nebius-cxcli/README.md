@@ -723,6 +723,8 @@ for discovery, profiles, job controls, recovery and diagrams, and the
 [Nsight guide](docs/nsight-profiling.md) for profiling installation and recovery.
 Profiling installation preserves existing application ownership, including
 namespaces shared with Soperator, and refuses unrelated application changes.
+Profiler package downloads identify cxcli to the official repositories and retain
+signed dependency metadata, frozen checksums, and cache-only installation.
 
 ### Helm-chart (apps) upgrade
 

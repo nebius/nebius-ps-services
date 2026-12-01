@@ -6821,7 +6821,7 @@ performed to test this second repair.
 
 <!-- /FEATURE: FEAT-038 -->
 
-<!-- FEATURE: FEAT-039 reqs=REQ-036 status=ready delivery=implemented priority=P1 version=13 -->
+<!-- FEATURE: FEAT-039 reqs=REQ-036 status=ready delivery=implemented priority=P1 version=14 -->
 ### FEAT-039: Nsight tools and catalog viewers
 
 #### Requirements Covered
@@ -6836,6 +6836,23 @@ rootfs population. The official 2026.4.1 chart renders separate nsys 2026.4.1
 and ncu 2026.2.1 Deployments with HTTP and TURN TCP Services.
 
 #### Design Details
+
+Revision 14 identifies artifact requests with the product user agent
+`nebius-cxcli/nsight-admission`. This restores admission when an official Ubuntu
+repository refuses Python's default client identifier. Use one explicit request
+path for NVIDIA and Ubuntu archives; preserve HTTPS host validation, signed
+Ubuntu metadata, frozen SHA256 and package identity, the existing timeout and
+size limit, and cache-only installation. No retry, mirror, alternate artifact,
+credential, or user-agent fallback is introduced.
+
+The regression reproduces HTTP 403 without the product identifier and checks
+that a changed response still fails the frozen checksum before package metadata
+is consumed. All 61 focused package and installation tests passed. A disposable
+native Ubuntu 24.04/ARM64 admission probe failed on an Ubuntu dependency before
+the repair and passed with the same package version after it; signed metadata,
+artifact hashes and package identities were verified. This is admission-boundary
+evidence, not full native installation, historical-result CI, cluster, GPU, or
+browser-streaming qualification.
 
 Revision 13 adds `soperator profiling show CONFIG --target TARGET`, using the
 existing positional configuration convention. A separate live access reader

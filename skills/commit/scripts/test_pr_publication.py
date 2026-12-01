@@ -679,6 +679,128 @@ class ReviewWorkspaceTests(fixture.TransactionFixture):
         self.assertEqual(self.run_helper(*self.source_args("cleanup-review"), "--branch", self.alias, expected=2)["code"], "effect_unknown")
         self.assertTrue((self.root / "repair.txt").exists())
 
+class IsolatedPublicationTests(fixture.TransactionFixture):
+    setUp = PublicationTests.setUp
+    run_helper = PublicationTests.run_helper
+    repair = PublicationTests.repair
+    publish = PublicationTests.publish
+    snapshot = ReviewWorkspaceTests.snapshot
+    source_args = ReviewWorkspaceTests.source_args
+    close_source = ReviewWorkspaceTests.close_source
+
+    def api(self, path):
+        if path == 'repos/org/base/pulls/7':
+            value = copy.deepcopy(self.pr)
+            value['head'] = {'ref': self.alias, 'sha': git(self.origin, 'rev-parse', self.alias),
+                             'repo': {'id': 1, 'full_name': 'org/base'}}
+            return value
+        return PublicationTests.api(self, path)
+
+    def start_task(self):
+        self.source = self.root
+        self.alias = 'fix/isolated'
+        self.bindings.write_text(json.dumps({'refs/heads/' + self.alias: {'repository': 'org/base', 'number': 7}}))
+        (self.source / 'staged.txt').write_text('user work\n')
+        git(self.source, 'add', 'staged.txt')
+        (self.source / 'untracked.txt').write_text('keep me\n')
+        self.before = self.snapshot()
+        result = self.run_helper(*self.task_args('begin-isolated'), '--pr-base', 'trunk', '--target', self.alias)
+        self.source_task = Path(result['task'])
+        self.execution = result['executions']['refs/heads/' + self.alias]
+        self.root = Path(self.execution['repo_root'])
+        self.task_contexts['session-1'] = self.execution
+
+    def bind(self, expected=0):
+        return self.run_helper(*self.source_args('open-review'), '--branch', self.alias,
+                               '--pr-bindings', str(self.bindings), expected=expected)
+
+    def test_publish_bind_verify_and_close_preserve_dirty_caller(self):
+        self.assertEqual(self.snapshot(), self.before)
+        self.assertEqual(git(self.root, 'rev-parse', 'HEAD'), self.base_head)
+        self.assertFalse((self.root / 'staged.txt').exists())
+        repaired = self.repair()
+        self.assertEqual(self.publish()['head'], repaired)
+        self.bind()
+        proof = tx._review.verify_execution(tx, Path(self.execution['task']), self.source, 'session-1',
+                                           branch=self.alias, head=repaired, repository='org/base', pr=7)
+        self.assertEqual(proof['head'], repaired)
+        self.close_source()
+        self.run_helper(*self.source_args('cleanup-review'), '--branch', self.alias)
+        self.assertFalse(self.root.exists())
+        self.assertEqual(self.snapshot(), self.before)
+
+    def test_remote_branch_race_is_not_overwritten(self):
+        self.repair()
+        git(self.source, 'push', 'origin', 'trunk:refs/heads/' + self.alias)
+        result = self.publish(expected=2)
+        self.assertEqual(result['code'], 'history_changed')
+        self.assertEqual(git(self.origin, 'rev-parse', self.alias), self.base_head)
+
+    def test_retry_reuses_execution_without_adopting_new_remote_base(self):
+        again = self.run_helper(*self.source_args('begin-isolated'), '--pr-base', 'trunk', '--target', self.alias)
+        self.assertEqual(again['executions']['refs/heads/' + self.alias], self.execution)
+        self.assertEqual(self.snapshot(), self.before)
+
+    def test_no_binding_before_publication(self):
+        self.repair()
+        self.assertEqual(self.bind(expected=2)['code'], 'effect_unknown')
+
+    def test_binding_is_immutable_and_grant_bound(self):
+        self.repair()
+        self.publish()
+        self.bind()
+        checkpoint = self.root.parent / 'published-pr.json'
+        value = json.loads(checkpoint.read_text())
+        value['grant_sha256'] = '0' * 64
+        tx._atomic_json(checkpoint, value)
+        self.assertEqual(self.publish(expected=2)['code'], 'scope_changed')
+
+    def test_unpublished_work_is_retained_on_cancel(self):
+        self.repair()
+        self.run_helper(*self.source_args('finish'), '--outcome', 'cancelled')
+        self.assertEqual(self.run_helper(*self.source_args('cleanup-review'), '--branch', self.alias, expected=2)['code'],
+                         'effect_unknown')
+        self.assertTrue((self.root / 'repair.txt').exists())
+        self.assertEqual(self.pr_prepare(expected=2)['code'], 'task_closed')
+
+    def test_parent_cannot_materialize_target_in_caller(self):
+        result = self.run_helper(*self.source_args('checkout-target'), '--branch', self.alias, expected=2)
+        self.assertEqual(result['code'], 'scope_changed')
+        self.assertEqual(self.snapshot(), self.before)
+
+    def test_untouched_cancelled_allocation_can_be_cleaned(self):
+        self.run_helper(*self.source_args('finish'), '--outcome', 'cancelled')
+        self.run_helper(*self.source_args('cleanup-review'), '--branch', self.alias)
+        self.assertFalse(self.root.exists())
+        self.assertEqual(self.snapshot(), self.before)
+
+    def restart_before_allocation(self):
+        self.run_helper(*self.source_args('finish'), '--outcome', 'cancelled')
+        self.run_helper(*self.source_args('cleanup-review'), '--branch', self.alias)
+        self.root = self.source
+        self.authorize('Create a separate isolated repair branch')
+        with patch.object(tx._review, 'allocate', side_effect=tx.TransactionError('interrupted', 'effect_unknown')):
+            result = self.run_helper(*self.task_args('begin-isolated'), '--pr-base', 'trunk', '--target', self.alias, expected=2)
+        self.assertEqual(result['code'], 'effect_unknown')
+
+    def test_interrupted_allocation_retains_frozen_base(self):
+        self.restart_before_allocation()
+        git(self.origin, 'fetch', str(self.source), 'topic')
+        git(self.origin, 'update-ref', 'refs/heads/trunk', self.initial_head)
+        result = self.run_helper(*self.task_args('begin-isolated'), '--pr-base', 'trunk', '--target', self.alias)
+        execution = result['executions']['refs/heads/' + self.alias]
+        self.assertEqual(execution['head'], self.base_head)
+        self.assertEqual(execution['base'], self.base_head)
+        self.assertEqual(self.snapshot(), self.before)
+
+    def test_interrupted_allocation_rejects_new_remote_target(self):
+        self.restart_before_allocation()
+        git(self.origin, 'update-ref', 'refs/heads/' + self.alias, self.base_head)
+        result = self.run_helper(*self.task_args('begin-isolated'), '--pr-base', 'trunk', '--target', self.alias, expected=2)
+        self.assertEqual(result['code'], 'history_changed')
+        self.assertEqual(self.snapshot(), self.before)
+
+
 class ReviewHookTests(fixture.TransactionFixture):
     setUp = PublicationTests.setUp
     api = PublicationTests.api

@@ -6,6 +6,10 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
+- Identify Nsight package downloads with a cxcli user agent so official Ubuntu
+  repositories accept admission requests; preserve signed metadata, frozen
+  checksums, and cache-only installation.
+
 - Align offline contract and workflow assertions with release qualification,
   shared publisher dependencies and required PR-read permission.
 

@@ -2143,6 +2143,11 @@ All notable changes to the reusable Agent Skills are tracked here.
 
 ### Changed
 
+- Allow explicitly requested new PR branches in private execution repositories
+  while preserving a dirty caller. Freeze the remote base and absent target,
+  retain canonical commit and push gates, and bind the created PR without
+  replacing the original authority or absorbing unrelated work.
+
 - Make `design` load and apply relevant `nebius`, `ai-agent-design`, `ai-stack`
   and `app-stack` workflows, reusing AI component decisions before application
   selection. Add Nebius design-only advice for fixed or undecided providers
@@ -2177,6 +2182,10 @@ All notable changes to the reusable Agent Skills are tracked here.
   change together without converting old authority; delegated schemas stay intact.
 
 ### Fixed
+
+- Make the factory source epoch regression deterministic when aggregate and
+  integration commits share a timestamp. Verify checkout and branch ownership,
+  exact parents and source trees without requiring different commit hashes.
 
 - Validate synchronized PR publication against the authoritative live base ref,
   and settle proven successful pushes after concurrent PR closure or merge.
