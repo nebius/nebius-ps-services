@@ -289,6 +289,10 @@ def retry_dispatch_plan(api, intent, policy, retry, result, *, for_dispatch=Fals
         if not artifact["name"].startswith(prefix) or artifact["expired"]:
             continue
         candidate = api.api(f"actions/runs/{artifact['workflow_run']['id']}")
+        # Retry authority can only originate from workflow_dispatch. Retain
+        # manual journals even if their operator has since been revoked.
+        if candidate["event"] != "workflow_dispatch":
+            continue
         if not producer_matches(api, candidate, policy["completion_workflow"], intent["base"]):
             continue
         trusted_run(api, candidate, policy["completion_workflow"], intent["base"])
