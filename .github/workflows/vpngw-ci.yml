@@ -214,12 +214,18 @@ jobs:
 
           path = Path("tests/integration/test_strongswan_sessions.py")
           source = path.read_text()
-          original = '                                ".2",\n'
+          original = '        for restart_round in range(6):\n'
           assert source.count(original) == 1, "diagnostic fixture boundary changed"
-          path.write_text(source.replace(original, '                                ".01",\n'))
-          print("Diagnostic only: restart background ping interval 0.2s -> 0.01s")
+          injection = (
+              '        for endpoint in endpoints:\n'
+              '            endpoint.command("tc", "qdisc", "add", "dev", "eth0", "root",\n'
+              '                             "netem", "delay", "50ms", "reorder", "50%", "50%")\n'
+              '            print(endpoint.command("tc", "-s", "qdisc", "show", "dev", "eth0").stdout)\n'
+          )
+          path.write_text(source.replace(original, injection + original))
+          print("Diagnostic only: 50ms delay, 50% reordering, 50% correlation; original ping rate")
           PY
-          for trial in 1 2 3 4 5; do
+          for trial in 1 2 3; do
             python3 tests/systemd/run.py --modernization-only \
               --case-filter 'simultaneous_restart and ikev1' \
               --report "vpngw-systemd-test-diagnostic-${trial}.json"
