@@ -6268,8 +6268,10 @@ capture both peers' IKE/CHILD sessions, kernel policies, key-free ESP state and
 XFRM counters after traffic loss. Diagnostics identify the failed
 round and do not relax packet delivery, policy identity or timing requirements.
 The draft investigation's manual `restart_diagnostic` workflow mode runs at most
-five fresh instances of the unchanged IKEv1 restart case, stopping at the first
-failure. Its separate diagnostic artifacts cannot qualify a candidate, merged
+five fresh instances of the IKEv1 restart case, stopping at the first failure.
+Only this diagnostic mode changes background ping spacing from 0.2 to 0.01
+seconds to probe negotiation ordering; all traffic assertions remain strict.
+Its separate diagnostic artifacts cannot qualify a candidate, merged
 result or release; those identities are rejected together with this mode.
 Filtered diagnostic reports also retain captured output from passing cases so
 healthy and failed negotiations can be compared.

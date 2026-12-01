@@ -17,6 +17,8 @@ All notable changes to this project are tracked here. This changelog follows
   The draft investigation includes a bounded manual repeat mode with distinct
   diagnostic artifacts, excluded from candidate, result and release qualification.
   Retain passing filtered-case output for comparison with failed negotiations.
+  The diagnostic mode alone increases restart background traffic to probe
+  negotiation ordering without changing the ordinary CI workload.
 
 - Use APT's native mirror selection in the disposable native and historical
   package fixtures, with official Ubuntu mirrors, bounded connection waits and

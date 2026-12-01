@@ -209,6 +209,16 @@ jobs:
         working-directory: services/vpngw
         run: |
           set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("tests/integration/test_strongswan_sessions.py")
+          source = path.read_text()
+          original = '                                ".2",\n'
+          assert source.count(original) == 1, "diagnostic fixture boundary changed"
+          path.write_text(source.replace(original, '                                ".01",\n'))
+          print("Diagnostic only: restart background ping interval 0.2s -> 0.01s")
+          PY
           for trial in 1 2 3 4 5; do
             python3 tests/systemd/run.py --modernization-only \
               --case-filter 'simultaneous_restart and ikev1' \

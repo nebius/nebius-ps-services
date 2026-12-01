@@ -12454,7 +12454,9 @@ identities. These observations occur only after the failure; they neither retry
 product transitions nor change the original deadlines or qualification oracle.
 Unavailable observations remain explicit and cannot mask the traffic failure.
 For the draft investigation, a manual diagnostic mode runs up to five fresh
-fixtures of the original IKEv1 restart case and stops at its first failure.
+fixtures of the IKEv1 restart case and stops at its first failure. Only this
+diagnostic mode increases background traffic from 5 to 100 packets per second
+to probe negotiation ordering; strict traffic assertions remain unchanged.
 It rejects all candidate, merged-result and release qualification inputs, labels
 its artifacts as diagnostic, and leaves every ordinary CI path unchanged.
 Filtered diagnostic reports retain passing-case output for a healthy comparison.
