@@ -86,7 +86,7 @@ No independent verification evidence was recorded before schema migration.
 
 <!-- /FEATURE: FEAT-001 -->
 
-<!-- FEATURE: FEAT-002 reqs=REQ-002 status=ready delivery=implemented priority=P1 version=10 -->
+<!-- FEATURE: FEAT-002 reqs=REQ-002 status=ready delivery=implemented priority=P1 version=11 -->
 ### FEAT-002: Shared protected merge automation
 
 #### Requirements Covered
@@ -98,6 +98,64 @@ No independent verification evidence was recorded before schema migration.
 The earlier broker had separate ordinary-review and Dependabot metadata admission plus rollout controls. The accepted redesign replaces both paths with universal local review while preserving the existing completion and publication safeguards.
 
 #### Design Details
+
+Approved historical recovery disposition:
+
+The user approved stopping recurring recovery for PR #270's exact original
+result using independently verified PR #296 as successor. Repository policy
+freezes the original and successor repository/PR/head/result/broker identities,
+failed run attempts and the retained uncertain dispatch artifact ID and digest.
+Portable templates provide the mechanism without this repository-specific pair.
+No generic failure exemption or compatibility path is introduced.
+
+A distinct `merge-recovery-superseded/v1` receipt has outcome `superseded`.
+Only a fresh allowlisted actor and triggering actor on the trusted default
+completion workflow, attempt one, may issue it under the existing per-PR
+recovery concurrency group. The dedicated manual mode excludes ordinary
+candidate discovery and unrelated Required CI status writes. Independently
+authenticate both merge intents/results and containment, the successor's
+successful completion producer/job and exact CI/Pages evidence, the failed
+attempts and the uncertain journal. Require prior target writers to be terminal;
+quiescence never proves that an uncertain dispatch had no remote effect.
+
+Issuance writes only the disposition artifact. Verify uploaded identity, digest
+and actual expiry covering the original intent's remaining 30-day discovery
+window. Consumers require a successful trusted issuance job and keep superseded
+targets separate from completed targets. Hourly and targeted recovery report the
+disposition without scheduling dispatch or Pages work; manual retries reject it.
+Recheck before dispatch to fence a plan selected before disposition issuance.
+Missing, conflicting, malformed or expired records fail closed for that target
+without weakening unrelated target handling or global transport failures.
+
+Leave normal exact-result CI verification, Pages verification and successful
+completion emission strict. Release qualification cannot consume a disposition
+as proof. Historical failures and the uncertain journal remain unchanged. No
+credential, permission expansion, CI inventory, PR admission, merge, release,
+cancellation or Pages-publication effect is authorized by issuance. Existing
+recovery and Required CI behavior for every other PR remains unchanged.
+
+Focused validation covers exact-pair issuance; actor/rerun/source/identity and
+successor-proof rejection; journal tampering; active writers; duplicate, expired
+or deleted evidence; hourly/callback/retry routing; stale-plan fencing; zero
+external effects; unchanged unrelated targets; and continued original-result
+verification/release rejection. Publish through normal review and protected
+merge, then issue the single disposition and independently observe actual
+scheduled recovery. Local tests and source deployment do not prove live outcome.
+
+Implemented the separate manual issuance job, authenticated disposition reader,
+all-route filtering and pre-effect fence in the completion owner and aligned
+ordinary/automation templates. The exact repository pair is policy-bound; no
+portable default exception is present. Source validation passed 149 merge,
+completion and publication cases, 11 workflow contracts and 19 release
+qualification cases, including supersession schema rejection. Ruff, workflow
+syntax and changed-scope Markdown checks passed. Independent review identified
+missing-receipt admission, newer uncertain-producer attempts and noncanonical
+lock identities; all now block with focused regressions. Before issuance and
+upload verification, drain other completion runs, including queued old-code
+dispatch and Pages writers. The supported task-private installation matches
+source bytes; shared hook bytes and registration are unchanged. Protected publication,
+actual issuance and scheduled recovery verification remain separate pending
+boundaries. Delivery is implemented, not live verified.
 
 Manual completion recovery accepts a complete failed-run ID/attempt pair, mutually exclusive with ordinary source callbacks. The trusted completion owner validates the numeric operator and triggering actor, fresh dispatch attempt, default workflow, original result routing receipt and broker intent, merged result containment, and the current terminal failed producer. Under the existing per-PR result-CI concurrency group it journals the failed run number, workflow, original broker and result identities before a replacement dispatch. A distinct newer correlated run settles that request only with matching trusted routing; missing or ambiguous replacement evidence blocks retries. A successful or running producer, stale attempt, foreign workflow/broker or unauthorized actor cannot request effects. The new workflow tests the original result SHA; old failures remain visible. Ordinary schedules and callbacks never initiate replacements. Existing whole-run success, exact-result artifacts, service qualification and Pages gates remain authoritative. GitHub provides no atomic compare-and-swap against an independent human rerun, so recheck immediately before the effect and preserve any concurrent evidence.
 

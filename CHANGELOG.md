@@ -6,6 +6,11 @@ project folder.
 
 ## [Unreleased]
 
+- Add explicit historical recovery supersession with exact original/successor
+  identities, authenticated evidence, operator-only issuance and expiry checks.
+  Preserve failed CI and uncertain journals; current PR, CI and release gates
+  remain unchanged. Missing disposition evidence blocks only its target.
+
 - Add explicit, journaled recovery for one failed result-CI run after its causal
   repair, retaining original merge identity, failed history and publication gates.
   Limit the approved newer partition-suite exemption to PR #270's exact original

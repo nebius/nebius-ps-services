@@ -172,5 +172,58 @@
         }
       }
     }
-  }
+  },
+  "recovery_supersessions": [
+    {
+      "repository_id": 1024570282,
+      "original": {
+        "pr": 270,
+        "head": "33e01f469c53e639181aaa5d63988aefb79859bf",
+        "result_sha": "697efb50673654e5e93c7cf5483d96068a3a24fd",
+        "run_id": 44052442116,
+        "run_attempt": 1
+      },
+      "successor": {
+        "pr": 296,
+        "head": "c63bb2de8bbc4b4d7958c354bb0f97ea00618ad4",
+        "result_sha": "5d11543f66deb31161136842a9ad9b38fcc930e8",
+        "run_id": 46592124144,
+        "run_attempt": 1
+      },
+      "failed_runs": [
+        {
+          "run_id": 46565887024,
+          "run_attempt": 1,
+          "workflow": "nebius-cxcli-nsight.yml"
+        },
+        {
+          "run_id": 46568262250,
+          "run_attempt": 1,
+          "workflow": "nebius-cxcli-nsight.yml"
+        },
+        {
+          "run_id": 46566734648,
+          "run_attempt": 1,
+          "workflow": "nebius-cxcli-ci.yml"
+        },
+        {
+          "run_id": 46576733616,
+          "run_attempt": 1,
+          "workflow": "nebius-cxcli-ci.yml"
+        }
+      ],
+      "uncertain_journal": {
+        "artifact_id": 15444020293,
+        "digest": "sha256:3e3b3e7be1a4aca2c46fb95ec4620afe4e3f2ccafe1dcd66c75fac0928f0b29d",
+        "run_id": 46554232402,
+        "run_attempt": 1
+      },
+      "successor_completion": {
+        "artifact_id": 15466488881,
+        "digest": "sha256:dafbbed2c799eb459e1854acfcb50ac3686348aea3d44547822c9633ab21a83f",
+        "run_id": 46608156509,
+        "run_attempt": 1
+      }
+    }
+  ]
 }

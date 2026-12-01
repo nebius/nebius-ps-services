@@ -128,6 +128,9 @@ hourly recovery at minute 17 UTC and supports manual recovery;
 there is no per-minute or 15-minute merge polling. The registered CI identities
 and their exact-result evidence remain separate. See the
 [merge protocol](.github/merge-automation.md) for recovery and trust boundaries.
+An explicitly approved historical supersession can retire only the identified
+old recovery target after its successor is verified. It preserves failed history
+and uncertainty and grants no CI success or release qualification.
 
 Independent CI workflows already execute concurrently. VPN source builds also
 start after identity validation, while lint, unit and native qualification

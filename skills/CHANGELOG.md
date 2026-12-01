@@ -4,6 +4,11 @@ All notable changes to the reusable Agent Skills are tracked here.
 
 ## [Unreleased]
 
+- Add explicit historical recovery supersession with exact original/successor
+  identities, authenticated evidence, operator-only issuance and expiry checks.
+  Preserve failed CI and uncertain journals; current PR, CI and release gates
+  remain unchanged. Missing disposition evidence blocks only its target.
+
 - Exclude scheduled and workflow-completion journals before downloading manual
   retry evidence. Preserve revoked-operator history, uncertain-dispatch guards
   and exact-result checks while reducing retained-history scan costs.

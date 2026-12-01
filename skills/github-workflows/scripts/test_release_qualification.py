@@ -154,6 +154,14 @@ class QualificationTests(unittest.TestCase):
     def test_complete_exact_commit_qualifies(self):
         self.assertEqual(self.verify()["status"], "qualified")
 
+    def test_historical_supersession_cannot_qualify_a_release(self):
+        self.manifest.update(schema="merge-recovery-superseded/v1", outcome="superseded")
+        with self.assertRaisesRegex(pub.Unverifiable, "Qualification identity mismatch"):
+            self.verify()
+        self.run["conclusion"] = "failure"
+        with self.assertRaisesRegex(pub.Unverifiable, "Latest qualification failed"):
+            self.verify()
+
     def test_broker_rerun_keeps_historical_route_for_discovery_only(self):
         later = {
             **self.run, "id": 11, "run_attempt": 2,
