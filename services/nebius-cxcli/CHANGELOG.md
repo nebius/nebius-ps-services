@@ -6,6 +6,9 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
+- Use authenticated official Ubuntu mirror fallback in the disposable NAT probe
+  SSH image, preserving complete integration checks and deployed gateway behavior.
+
 - Fetch the pinned VictoriaLogs Single chart from the vendor's official OCI
   repository to avoid expired HTTPS release redirects; retain version `0.13.9`
   and identical chart content.

@@ -19,6 +19,10 @@ All notable changes to this project are tracked here. This changelog follows
   completed, the refusal records a validated owner refresh so a plain rerun
   re-plans against the current owner rather than stopping at
   `checkpoint-binding-changed`.
+- Use APT's native mirror selection in the disposable native and historical
+  package fixtures, with official Ubuntu mirrors, bounded connection waits and
+  strict index-update failures. Retain package signatures, version/hash checks,
+  product deadlines and the complete qualification matrix.
 
 ## [nebius-vpngw-v0.7.2] - 2026-11-29
 

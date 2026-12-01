@@ -80,6 +80,17 @@ Ordinary PRs and all configured Dependabot updates, including Docker, use one lo
 
 - AC-021: Only trusted post-merge verification of PR #270 result `697efb50673654e5e93c7cf5483d96068a3a24fd` may omit the newer `test_ci_parallelism.py` suite, which is absent from that immutable tree. Bind this approved exception to the authenticated result SHA and post-merge identity, never mutable workspace file presence. Every other revision/event must execute the suite; all other CI, qualification and Pages gates remain mandatory.
 
+- AC-022: An explicitly approved exact historical merge may receive a separate
+  authenticated superseded-recovery disposition after its configured successor
+  merge has verified exact-result CI and Pages. Bind original and successor
+  repository, PR, head, result and broker identities, failed attempts, retained
+  uncertain journal identity/digest and fresh allowlisted manual producer.
+  Preserve failed history and uncertainty; never treat disposition as successful
+  original CI, completion or release qualification. Suppress only that original
+  recovery across schedules and callbacks, reject its manual retries, fence
+  stale planned dispatches, and retain every current PR/CI/release gate. Invalid,
+  conflicting, expired or unavailable evidence cannot silently suppress recovery.
+
 #### Negative Criteria
 
 - NC-001: Do not change Agentic SDLC, dependency schedules/ecosystem scope, unrelated user work or existing credentials by revocation.

@@ -96,9 +96,8 @@ def test_real_private_probe_ssh_through_gateway_in_isolated_linux(tmp_path):
     cloud.chmod(0o600)
     try:
         subprocess.run(
-            ["docker", "build", "-q", "-t", image, str(fixture)],
+            ["docker", "build", "--progress=plain", "-t", image, str(fixture)],
             check=True,
-            capture_output=True,
             timeout=300,
         )
         # Fixture keys remain in the owner-only temporary mount, outside image layers.

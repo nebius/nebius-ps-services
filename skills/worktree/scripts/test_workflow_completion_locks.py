@@ -128,22 +128,26 @@ class CompletionLockTests(unittest.TestCase):
         run = self.root / "project/run"
         holder = self.hold(engine.execution_dir(run, "FEAT-001"))
         waited = threading.Event()
+        resume = threading.Event()
         calls = []
-        real_try = state.try_lock
+        real_acquire = engine._execution_transition_lock
         from contextlib import contextmanager
         @contextmanager
         def observed(*args, **kwargs):
             try:
-                with real_try(*args, **kwargs):
+                with real_acquire(*args, **kwargs):
                     yield
-            except state.WorkflowError as error:
+            except engine.ExecutionError as error:
                 if error.code == "WORKFLOW_BUSY":
+                    # The owner has unwound the project lock. Keep this retry
+                    # paused while the independent process probes that release.
                     waited.set()
+                    self.assertTrue(resume.wait(10), "acquisition observer was not released")
                 raise
         def heartbeat_task(run, execution):
             calls.append("body")
             return "completed"
-        with mock.patch.object(state, "try_lock", observed), \
+        with mock.patch.object(engine, "_execution_transition_lock", observed), \
                 mock.patch.object(recovery, "frozen", return_value=False), \
                 mock.patch.object(recovery, "require_execution_open"), \
                 ThreadPoolExecutor(max_workers=1) as executor:
@@ -154,6 +158,7 @@ class CompletionLockTests(unittest.TestCase):
                 self.probe(run.parent)
             finally:
                 holder.communicate("release\n", timeout=5)
+                resume.set()
             self.assertEqual(future.result(timeout=5), "completed")
         self.assertEqual(calls, ["body"])
 
