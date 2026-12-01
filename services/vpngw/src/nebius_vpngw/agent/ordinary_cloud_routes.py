@@ -150,6 +150,11 @@ class RuntimeDiscovery(Discovery):
             journal,
             RouteManager(value["project"]),
             summarize=value["policy"]["summarize"],
+            # The runtime owner keeps the conversion rule it has always had: a
+            # gateway bound before stage 4a with selected subnets sharing one
+            # table must keep reconciling every tick (REQ-048). Only a reviewed
+            # workstation apply plans a stage-4a private copy.
+            isolate_tables=False,
         )
         self.value, self.cfg = value, cfg
 

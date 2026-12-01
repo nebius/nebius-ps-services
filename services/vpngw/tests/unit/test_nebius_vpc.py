@@ -1609,6 +1609,152 @@ def test_consumers_without_a_default_work_when_every_subnet_has_a_table() -> Non
         _observed(routed("s3")).route_table_consumers("table-a", default_route_table_id="")
 
 
+# --- Stage 4a: one route table per managed subnet (E1) -----------------------------
+
+
+@pytest.mark.parametrize(
+    ("subnet_id", "table_is_default", "consumers", "expected"),
+    [
+        ("s1", False, {"s1"}, True),
+        ("s1", False, ["s1", "s1"], True),
+        ("s1", False, frozenset({"s1"}), True),
+        ("s1", False, ("s1",), True),
+        ("s1", True, {"s1"}, False),
+        ("s1", False, {"s1", "s2"}, False),
+        ("s1", True, {"s1", "s2"}, False),
+        ("s1", False, {"s2"}, False),
+        ("s1", False, set(), False),
+        ("", False, {""}, False),
+        ("", False, set(), False),
+    ],
+    ids=[
+        "only-consumer",
+        "only-consumer-repeated",
+        "only-consumer-frozenset",
+        "only-consumer-tuple",
+        "default-table",
+        "shared",
+        "default-and-shared",
+        "used-by-another-only",
+        "no-consumers",
+        "empty-subnet-id",
+        "empty-subnet-id-no-consumers",
+    ],
+)
+def test_route_table_isolated_matrix(
+    subnet_id: str, table_is_default: bool, consumers: Any, expected: bool
+) -> None:
+    assert (
+        vpc.route_table_isolated(subnet_id, table_is_default=table_is_default, consumers=consumers)
+        is expected
+    )
+
+
+def test_route_table_isolated_consumes_a_one_shot_iterable() -> None:
+    assert vpc.route_table_isolated("s1", table_is_default=False, consumers=iter(["s1"]))
+
+
+@pytest.mark.parametrize(
+    ("subnets", "subnet_index", "expected"),
+    [
+        ((routed("s1", table="table-a"), routed("s2", table="table-b")), 0, True),
+        ((routed("s1", table="table-a"), routed("s2", table="table-a")), 0, False),
+        ((routed("s1", table="table-a"), routed("s2", table="table-a")), 1, False),
+        ((routed("s1"), routed("s2", table="table-b")), 0, False),
+        ((routed("s1", table="table-default"), routed("s2", table="table-b")), 0, False),
+        # D-a: another project's consumer is not counted here (stage 4b).
+        (
+            (routed("s1", table="table-a"), routed("p1", parent="project-peer", table="table-a")),
+            0,
+            True,
+        ),
+    ],
+    ids=[
+        "exclusive-custom",
+        "shared-custom",
+        "shared-custom-second",
+        "inherited-default",
+        "attached-default",
+        "foreign-project-consumer-not-counted",
+    ],
+)
+def test_observation_route_table_isolated_for_derives_default_and_consumers(
+    subnets: tuple[SimpleNamespace, ...], subnet_index: int, expected: bool
+) -> None:
+    observation = _observed(*subnets)
+
+    assert (
+        observation.route_table_isolated_for(
+            subnets[subnet_index], scope=vpc.Scope(PROJECT), default_route_table_id="table-default"
+        )
+        is expected
+    )
+
+
+def test_observation_route_table_isolated_for_fails_closed_on_unsettled_or_idless_subnets() -> None:
+    unsettled = _observed(routed("s1", table="table-a"), routed("s2", spec_table="table-a"))
+    with pytest.raises(NebiusIdentityError) as raised:
+        unsettled.route_table_isolated_for(
+            unsettled.subnets[0], scope=vpc.Scope(PROJECT), default_route_table_id="table-default"
+        )
+    assert (raised.value.kind, raised.value.field) == ("Subnet", "route-table")
+
+    idless = _observed(routed("s1", table="table-a"), routed("", table="table-a"))
+    with pytest.raises(NebiusIdentityError) as raised:
+        idless.route_table_isolated_for(
+            idless.subnets[0], scope=vpc.Scope(PROJECT), default_route_table_id="table-default"
+        )
+    assert (raised.value.kind, raised.value.field) == ("Subnet", "id-missing")
+
+
+def test_observation_route_table_isolated_for_makes_no_reads(lab: Lab) -> None:
+    lab.subnet.script("list_by_network", page(routed("s1", table="table-a"), routed("s2")))
+    observation = vpc.observe_vpc_subnets(SDK, network_id="net-1")
+    calls = len(lab.calls)
+
+    assert observation.route_table_isolated_for(
+        observation.subnets[0], scope=vpc.Scope(PROJECT), default_route_table_id="table-default"
+    )
+    assert len(lab.calls) == calls == 1
+
+
+@pytest.mark.parametrize(
+    ("route_", "expected"),
+    [
+        (vpc_v1.Route(status=vpc_v1.RouteStatus(type=vpc_v1.RouteStatus.Type.REDISTRIBUTED)), True),
+        (SimpleNamespace(status=SimpleNamespace(type=vpc_v1.RouteStatus.Type.REDISTRIBUTED)), True),
+        (SimpleNamespace(status=SimpleNamespace(type=2)), True),
+        (vpc_v1.Route(status=vpc_v1.RouteStatus(type=vpc_v1.RouteStatus.Type.STATIC)), False),
+        (vpc_v1.Route(status=vpc_v1.RouteStatus()), False),
+        (vpc_v1.Route(), False),
+        (SimpleNamespace(), False),
+        (SimpleNamespace(status=None), False),
+        (SimpleNamespace(status=SimpleNamespace()), False),
+        (SimpleNamespace(status=SimpleNamespace(type=None)), False),
+        (SimpleNamespace(status=SimpleNamespace(type="REDISTRIBUTED")), False),
+        (SimpleNamespace(status=SimpleNamespace(type=7)), False),
+        (SimpleNamespace(status=SimpleNamespace(type=True)), False),
+    ],
+    ids=[
+        "sdk-redistributed",
+        "enum-redistributed",
+        "wire-value-redistributed",
+        "sdk-static",
+        "sdk-unspecified",
+        "sdk-default-status",
+        "no-status",
+        "status-none",
+        "no-type",
+        "type-none",
+        "type-name-text",
+        "unknown-value",
+        "bool",
+    ],
+)
+def test_route_is_redistributed_reads_the_type_defensively(route_: Any, expected: bool) -> None:
+    assert vpc.route_is_redistributed(route_) is expected
+
+
 # --- R4: an expired caller deadline is not a read failure --------------------------
 
 

@@ -7340,12 +7340,16 @@ def _prepare_ordinary_apply(
             ssh_policy=ssh._ssh_policy,
             runtime_changes=any(not item.noop for item in plans.values()),
             publication=publication,
+            check_quota=True,
         )
         if routes is not None and routes.required:
             from rich.markup import escape
 
             for line in routes.review_lines():
                 print("  - " + escape(line))
+            # A plan the quota cannot hold is refused here, dry-run included,
+            # before the approval prompt and before any cloud effect.
+            routes.require_quota()
     command: t.Any
     if fresh_names and deployment is not None and not recreate:
         command = provisioning_command.inspect(
@@ -7364,6 +7368,13 @@ def _prepare_ordinary_apply(
         )
         for child_effect in command.plan.effects:
             print(f"  - {child_effect.action} {child_effect.key} through {child_effect.owner}")
+        for line in command.route_quota_lines():
+            from rich.markup import escape
+
+            print("  - " + escape(line))
+        # As for an existing deployment: refused here, dry-run included, before
+        # the approval prompt and before any VM is created.
+        command.require_route_quota()
     else:
         command = inspect_command(
             command_journal,

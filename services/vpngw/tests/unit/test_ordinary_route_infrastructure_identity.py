@@ -357,8 +357,14 @@ SCENARIOS: dict[str, tuple[tuple[str, ...], Callable[[NS], None] | None, dict, d
 }
 
 
-def observe_scenario(name: str, setattr_: Callable[[Any, str, Any], None]) -> dict:
-    """The ``observation["infrastructure"]`` of one scenario, gateways included."""
+def observe_scenario(
+    name: str, setattr_: Callable[[Any, str, Any], None], *, isolate_tables: bool = False
+) -> dict:
+    """The ``observation["infrastructure"]`` of one scenario, gateways included.
+
+    ``isolate_tables`` picks the conversion rule (the runtime owner's or the
+    workstation's); it never changes the infrastructure.
+    """
 
     prefixes, change, options, transaction = SCENARIOS[name]
     cloud = _cloud()
@@ -380,16 +386,20 @@ def observe_scenario(name: str, setattr_: Callable[[Any, str, Any], None]) -> di
         _local(prefixes, **options),
         _Journal(transaction),
         RouteManager(PROJECT),
+        isolate_tables=isolate_tables,
     )
     infrastructure: dict = discovery.observe()["infrastructure"]
     return infrastructure
 
 
+@pytest.mark.parametrize("isolate_tables", [False, True], ids=["runtime-rule", "workstation-rule"])
 @pytest.mark.parametrize("name", sorted(SCENARIOS))
-def test_infrastructure_is_byte_identical_to_the_pre_package_capture(monkeypatch, name):
+def test_infrastructure_is_byte_identical_to_the_pre_package_capture(
+    monkeypatch, name, isolate_tables
+):
     expected = json.loads(FIXTURE.read_text())[name]
 
-    actual = observe_scenario(name, monkeypatch.setattr)
+    actual = observe_scenario(name, monkeypatch.setattr, isolate_tables=isolate_tables)
 
     # Same bytes (values and key order), and the same Python containers: the
     # agent compares this dict with its JSON-persisted copy using ``!=``.

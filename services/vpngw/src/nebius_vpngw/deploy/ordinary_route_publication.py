@@ -304,10 +304,12 @@ class Publication:
             raise RuntimeError("Runtime route operation is settling; retry parent verification")
         value = current["authority"]["binding"]
         journal = ObservedJournal(self.journal.project, self.journal.gateway, state)
+        # The runtime owner's view: no forced copy, and its conversion rule.
         observed = replace(
             discovery,
             journal=journal,
             force_copy=False,
+            isolate_tables=False,
             **({"summarize": value["policy"]["summarize"]} if self.runtime_enabled else {}),
         ).observe()
         if self.runtime_enabled and (
@@ -337,7 +339,11 @@ class Publication:
             from dataclasses import replace
 
             if self.runtime_enabled:
-                observation = replace(routes.discovery, force_copy=False).observe()
+                # The binding the runtime owner verifies every tick: observed as
+                # it observes (no forced copy, its conversion rule).
+                observation = replace(
+                    routes.discovery, force_copy=False, isolate_tables=False
+                ).observe()
                 value = binding.build(
                     project=self.journal.project,
                     gateway=self.journal.gateway,

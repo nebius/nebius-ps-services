@@ -1047,11 +1047,57 @@ installation and route publication do not establish workload reachability.
 When route changes require isolation from a default or shared table, the plan
 creates a private copy for each selected workload subnet. It preserves unrelated
 routes, verifies every copy and required addition, then changes only the approved
-subnet attachment with its exact cloud revision. The source table stays intact.
+subnet attachment with its exact cloud revision. When the move leaves the source
+table with no consumers, vpngw retires the routes it owns there (reason
+`conversion-source-emptied`) and keeps the table; routes vpngw does not own stay
+untouched, and a source that other subnets still use is only released.
+Redistributed routes, which the platform adds to every table, are never copied or
+retired; a subnet is attached to its copy only once the copy holds them.
 `add-routes-local --swap-route-table` uses this same transaction and writes private
 rollback files bound to the verified subnet revision. A later subnet change
 invalidates those rollback requests. `--summarize` uses exact prefix unions through
 the same gateway and verifies summary coverage before retiring working specifics.
+
+#### One route table per managed subnet
+
+In ordinary (non-HA) mode, `apply` requires every selected workload subnet to use
+a route table that is not the VPC default and that no other subnet uses; VM-HA and
+enforced routing follow in a later release. A table that already meets this rule,
+including one pre-created in Terraform, is used in place whatever its name.
+Otherwise `apply` creates a private copy per subnet, even for a custom table shared
+only by selected subnets or a static deployment with no route changes; the plan is
+then required and needs your approval, and `--dry-run` shows each conversion. A
+gateway installed before this change keeps reconciling until you run that reviewed
+`apply`. `add-routes-local --swap-route-table` never retires the old table, so it
+stays available for rollback.
+
+If workload subnets are managed by Terraform, set
+`lifecycle { ignore_changes = [route_table_id] }` on them. A reverted attachment
+cannot be detected beforehand and fails closed as a changed attachment.
+
+Before approval, `apply` reads the tenant's `vpc.routetable.count` and
+`vpc.route.count` allowances for the region (and the project's, when one is set)
+and shows what the plan needs; if usage plus need exceeds a limit it stops before
+any effect. An unreadable quota never blocks; the review says "quota not readable".
+Fresh provisioning runs the same check before approval and before any VM is created.
+Typed causes and the action for each:
+
+- `route-table-quota`: raise the tenant's route table quota, pre-create one
+  isolated route table per managed subnet, or narrow `gateway.local_prefixes`, then
+  rerun `apply`.
+- `route-quota`: raise the tenant's route quota, pre-create isolated tables that
+  already hold the needed routes, or narrow `gateway.local_prefixes`, then rerun
+  `apply`.
+- A creation the cloud refuses with `RESOURCE_EXHAUSTED` during `apply` reports
+  either cause above; it can also be a rate limit: if the quota allows the plan,
+  wait and rerun `apply`.
+- `subnet-update-permission`: grant the identity running `apply` permission to
+  update the workload subnets in the gateway project, then rerun `apply`.
+- `private-copy-incomplete`: the platform has not yet added the source's
+  redistributed routes to the copy; rerun `apply`.
+
+Tables already created stay unused, forwarding is unchanged, and the rerun resumes
+from them.
 
 VM replacement also requires the route ledger. It recreates exact owned routes
 through the candidate allocation because VPC route next hops are immutable.

@@ -14,7 +14,7 @@ from typing import Any
 
 from ..apply_approval import digest
 from .apply_plan import CommandPlan
-from .ordinary_route_conversion import resolve
+from .ordinary_route_conversion import resolve, retires_emptied_source
 from .ordinary_route_execute import _admit
 from .ordinary_route_ownership import snapshot
 from .recovery import ReplanRejected
@@ -44,8 +44,11 @@ def require_original(parent: dict, original: dict, current: dict) -> None:
     for key, earlier in before["operations"].items():
         later = after["operations"][key]
         wanted = before["plan"]["requests"][earlier["label"]]
-        if wanted["type"] != "DeleteRouteRequest" and not (
-            wanted["type"] == "CreateRouteRequest" and "instance_index" in wanted
+        # A retirement from an emptied conversion source belongs to that
+        # conversion: only its own executor proves the source has no consumer.
+        if retires_emptied_source(wanted) or (
+            wanted["type"] != "DeleteRouteRequest"
+            and not (wanted["type"] == "CreateRouteRequest" and "instance_index" in wanted)
         ):
             raise ReplanRejected(
                 "Partial route-table conversion needs its infrastructure owner",

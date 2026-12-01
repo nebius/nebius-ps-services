@@ -19,6 +19,8 @@ from ..nebius.vpc import (
     list_routes_in,
     observe_vpc_subnets,
     resolve_gateway_network,
+    route_is_redistributed,
+    route_table_isolated,
 )
 from ..nebius_pagination import NebiusPaginationError
 from .ordinary_route_ownership import RouteJournal
@@ -100,6 +102,10 @@ class Discovery:
     routes: RouteManager
     summarize: bool = False
     force_copy: bool = False
+    # Which active tables need a private copy (see ``observe_infrastructure``).
+    # Only workstation planning passes True; the default is the runtime owner's
+    # rule, so an agent never changes rule by omission.
+    isolate_tables: bool = False
 
     def routing_admission(self) -> dict[str, str]:
         """Reprove installed guest protection before workstation cloud effects.
@@ -155,6 +161,17 @@ class Discovery:
         the gateway project (``Scope``); a table's expected consumers are still
         computed from those subnets only (D-a), so a table shared with another
         project fails closed on its assignment check.
+
+        ``self.isolate_tables`` chooses which active tables need a private
+        copy. True is the workstation planning rule (stage 4a): every active table
+        that is not isolated (``nebius.vpc.route_table_isolated``) for a
+        selected subnet using it. False is the rule the runtime route owner
+        has always applied, kept so a running gateway bound before 4a keeps
+        reconciling: the VPC default table, a table another gateway-project
+        subnet also uses, or, with enforced routing, any table with more than
+        one consumer. Either way ``force_copy`` and an unowned route to an
+        enforced mandatory destination also convert, and the persisted
+        ``infrastructure`` is the same.
         """
         from nebius.api.nebius.vpc import v1 as vpc
 
@@ -338,12 +355,25 @@ class Discovery:
                 raise NebiusPaginationError(
                     "Ordinary route resource inventory is unavailable"
                 ) from error
+            if self.isolate_tables:
+                table_is_default = bool(table.status.default) or identifier == default_table
+                shared = any(
+                    not route_table_isolated(
+                        target["subnet_id"], table_is_default=table_is_default, consumers=assigned
+                    )
+                    for target in targets
+                    if target["table_id"] == identifier
+                )
+            else:
+                shared = bool(
+                    table.status.default
+                    or assigned - selected_ids
+                    or enforcement
+                    and len(assigned) > 1
+                )
             if identifier in active_tables and (
                 self.force_copy
-                or table.status.default
-                or assigned - selected_ids
-                or enforcement
-                and len(assigned) > 1
+                or shared
                 or any(
                     prefix(snapshot_route.spec.destination.cidr)
                     in policy.mandatory(tuple(assigned), enforced_sources)
@@ -378,7 +408,19 @@ class Discovery:
                 )
             conversion = conversion_requests.setdefault(
                 target["subnet_id"],
-                {"source": source, "routes": copy_inventory(inventory[source]), "subnets": {}},
+                {
+                    "source": source,
+                    # The platform adds redistributed routes to every table of
+                    # the network, the new copy included: never copy them.
+                    "routes": copy_inventory(
+                        tuple(
+                            route
+                            for route in inventory[source]
+                            if not route_is_redistributed(route)
+                        )
+                    ),
+                    "subnets": {},
+                },
             )
             conversion["subnets"][target["subnet_id"]] = request_record(
                 vpc.UpdateSubnetRequest(

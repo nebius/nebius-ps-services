@@ -5308,9 +5308,14 @@ the approved route-table rule below.
   used in place. Otherwise the existing reviewed `apply` path copies the table and
   moves only that subnet, then retires owned routes from a source table left with
   no consumers. `apply --dry-run` shows each conversion and the quota needed.
-  Missing subnet-update permission, quota, or a table attachment that
-  infrastructure as code would revert refuses before any effect with a typed
-  cause; running gateways keep reconciling.
+  Route-table or route quota (`route-table-quota`, `route-quota`) refuses before
+  any effect. A missing subnet-update permission cannot be read beforehand: the
+  attach stops with the typed cause `subnet-update-permission` before any
+  forwarding change, copies may exist unused, and the next `apply` resumes. An
+  attachment that infrastructure as code reverts cannot be detected beforehand:
+  the README requires `ignore_changes` on the workload `route_table_id`, and a
+  reverted attachment fails closed as a changed attachment. Running gateways keep
+  reconciling.
 - A workload subnet may belong to any project in the same tenant when it is
   attached to the VPC. Every other managed object stays in `project_id`. Only
   subnet attachment updates may run in a workload subnet's project.

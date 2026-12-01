@@ -74,6 +74,7 @@ def test_nebius_subpackage_modules_exist() -> None:
         "policy.py",
         "errors.py",
         "vpc.py",
+        "quotas.py",
     }
 
 

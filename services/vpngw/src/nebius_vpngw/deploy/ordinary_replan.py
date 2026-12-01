@@ -15,6 +15,7 @@ from .. import apply_approval
 from .apply_diagnostics import PreparationBlocked
 from .apply_plan import CommandPlan, Progress
 from .credential_enrollment import EnrollmentJournal
+from .ordinary_route_conversion import retires_emptied_source
 from .ordinary_route_ownership import RouteJournal
 from .ordinary_runtime_handoff import Handoff
 from .provisioning_journal import ProvisioningJournal
@@ -112,12 +113,13 @@ def require_child_settled(kind: str, snapshot: dict | None, parent: dict) -> Non
         for record in records:
             if safe:
                 wanted = child["plan"]["requests"][record["label"]]
-                if not (
+                if retires_emptied_source(wanted) or not (
                     wanted["type"] == "DeleteRouteRequest"
                     or wanted["type"] == "CreateRouteRequest" and "instance_index" in wanted
                 ):
-                    # A partial private-table conversion also owns infrastructure.
-                    # Keep that receipt until its own successor can reuse it.
+                    # A partial private-table conversion also owns infrastructure,
+                    # including the retirement from its emptied source. Keep that
+                    # receipt until its own successor can reuse it.
                     safe = False
             if safe and record["request_type"] == "CreateRouteRequest":
                 owned = snapshot["bindings"].get(record["resource_id"])

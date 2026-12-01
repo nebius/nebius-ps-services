@@ -10279,7 +10279,9 @@ creation bindings and select a fresh plan. Never mark unexecuted deletion comple
 or discard an intent or accepted-operation receipt. Regression coverage exercises
 publication interruption, route return, preserved cloud objects, archived history
 and subsequent HA handoff admission; live qualification is separate. Default/shared tables are copied per selected subnet before
-exact revision-bound attachment; source and unrelated routes stay intact.
+exact revision-bound attachment; unrelated routes stay intact, and since the
+fourth step (4a-i) the source keeps its routes only while another subnet uses it
+(a source left with no consumers has its vpngw-owned routes retired).
 The same reviewed conversion runs when BGP has not learned any prefixes yet;
 private runtime-table ownership must not depend on peer startup ordering.
 The empty-selection regression covers deferred preview and fresh selection,
@@ -14936,6 +14938,44 @@ route table per managed subnet and cross-project workload subnets, the remaining
 reads (allocations, security groups, compute, IAM, operations), and SDK
 construction, operation settling and write submission. Each step moves calls
 only; journals and receipts keep their formats.
+
+Delivered in the fourth step (4a-i, ordinary non-HA mode only; VM-HA and enforced
+routing follow): workstation `apply` planning applies one rule,
+`nebius.vpc.route_table_isolated`: every selected workload subnet must use a table
+that is not the VPC default and that no other subnet uses
+(`Discovery.isolate_tables=True`). An already isolated table is used in place,
+whatever its name, Terraform-precreated tables included. Otherwise a per-subnet
+private copy is made, which now also covers a custom table shared only by selected
+subnets and a static deployment with no route changes: a pending conversion alone
+makes the plan required, with interactive approval. Running gateways (agent
+`RuntimeDiscovery`, `isolate_tables=False`) and binding publication keep the
+previous rule, so a gateway bound before this change keeps reconciling until the
+reviewed `apply` converts it; an unstarted route intent frozen by an older release
+(a provisioning route intent included) resumes under the rule it was frozen with
+and selects as that release did (release, never retirement), and the next `apply`
+plans the conversion. A source table left with no consumers has its vpngw-owned
+routes retired (delete requests with reason `conversion-source-emptied`, after
+every subnet has moved); such a plan lists the source in the plan option
+`emptied_sources`, which an older release refuses to resume before any effect. The
+table is kept and routes vpngw does not own are untouched. A source that keeps
+other consumers is released as before, and `--swap-route-table`
+plans never retire because the old table stays for rollback. Redistributed routes
+(`status.type == REDISTRIBUTED`, added to every table by the platform) are never
+copied or retired, and a subnet is attached to its copy only once the copy holds
+the source's redistributed routes (else `private-copy-incomplete`, nothing
+attached, rerun). Before approval, `apply` reads the tenant's
+`vpc.routetable.count` and `vpc.route.count` allowances for the region (and the
+project's, when set) and refuses before any effect with the typed cause
+`route-table-quota` or `route-quota` when usage plus need exceeds the limit; an
+unreadable quota never refuses and the review says "quota not readable". Dry-run
+shows the quota lines; fresh provisioning runs the same check before approval and
+before any VM. Routes needed is the peak: creations less the replacement deletes
+that run before them. During execution a denied attach fails with
+`subnet-update-permission`, and a create's first submission rejected with
+`RESOURCE_EXHAUSTED` (quota or rate limit) fails with `route-table-quota` or
+`route-quota`; a replay after an uncertain submission stays uncertain. Created
+copies stay journaled and unused, forwarding is unchanged, and the next `apply`
+resumes.
 
 Every managed workload subnet gets its own non-default route table in all modes. One
 isolation predicate serves ordinary, VM-HA and enforced routing, reusing the

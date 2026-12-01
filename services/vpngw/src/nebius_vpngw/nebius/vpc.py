@@ -18,7 +18,7 @@ the SDK classes.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -433,6 +433,40 @@ def list_routes_in(
     return routes
 
 
+def route_is_redistributed(route: Any) -> bool:
+    """True only when the platform reports ``route`` as ``REDISTRIBUTED``.
+
+    The VPC adds redistributed routes to every route table of the network on
+    its own, so they are never table content vpngw copies, creates or retires.
+    ``status.type`` is read defensively: a missing status or type, an
+    unspecified type, or any value that is not exactly
+    ``RouteStatus.Type.REDISTRIBUTED`` is a static route (the behavior before
+    vpngw read this field).
+    """
+
+    from nebius.api.nebius.vpc.v1 import RouteStatus
+
+    kind = getattr(getattr(route, "status", None), "type", None)
+    if isinstance(kind, bool) or not isinstance(kind, int):
+        return False
+    return int(kind) == int(RouteStatus.Type.REDISTRIBUTED)
+
+
+def route_table_isolated(
+    subnet_id: str, *, table_is_default: bool, consumers: Iterable[str]
+) -> bool:
+    """The one-table-per-subnet rule (stage 4a, every mode).
+
+    A subnet's route table is isolated when it is not the VPC default table
+    and the subnet is its only consumer, whatever the table is called (a
+    table created outside vpngw counts). ``consumers`` is every subnet id the
+    caller proved uses the table; an empty ``subnet_id`` is never isolated.
+    Pure: no reads.
+    """
+
+    return bool(subnet_id) and not table_is_default and set(consumers) == {subnet_id}
+
+
 def _subnet_network_id(subnet: Any) -> str:
     return str(getattr(getattr(subnet, "spec", None), "network_id", "") or "")
 
@@ -533,6 +567,40 @@ class VpcObservation:
                 raise NebiusIdentityError("Subnet", "id-missing")
             consumers.add(subnet_id)
         return frozenset(consumers)
+
+    def route_table_isolated_for(
+        self, subnet: Any, *, scope: Scope, default_route_table_id: str
+    ) -> bool:
+        """``route_table_isolated`` for ``subnet``'s effective table, from this observation.
+
+        ``table_is_default`` is whether that table is the VPC default
+        (``default_route_table_id``). The consumers are the subnets ``scope``
+        includes whose effective table is the same one (stage-3 D-a: a
+        subnet of another project is not counted here; the caller's
+        assignment check against the table's ``status.assignment`` still
+        fails closed on it until stage 4b). An unsettled attachment of any
+        in-scope subnet, or a consuming subnet without an id, raises
+        ``NebiusIdentityError`` as ``effective_route_table_id`` and
+        ``route_table_consumers`` do. No further reads.
+        """
+
+        table = self.effective_route_table_id(subnet, default_route_table_id=default_route_table_id)
+        consumers: set[str] = set()
+        for candidate in self.subnets_in(scope):
+            effective = self.effective_route_table_id(
+                candidate, default_route_table_id=default_route_table_id
+            )
+            if effective != table:
+                continue
+            candidate_id = nebius_resource_id(candidate)
+            if not candidate_id:
+                raise NebiusIdentityError("Subnet", "id-missing")
+            consumers.add(candidate_id)
+        return route_table_isolated(
+            nebius_resource_id(subnet) or "",
+            table_is_default=bool(default_route_table_id) and table == default_route_table_id,
+            consumers=consumers,
+        )
 
 
 def observe_vpc_subnets(

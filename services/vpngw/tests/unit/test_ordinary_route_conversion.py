@@ -12,6 +12,7 @@ from nebius_vpngw.deploy.ordinary_route_plan import inspect, request_record
 from nebius_vpngw.deploy.ordinary_route_policy import Connection, Policy
 from nebius_vpngw.deploy.replacement_cloud import message_digest
 from nebius_vpngw.deploy.vm_ha_cloud import clone_nebius_sdk_message as clone
+from nebius_vpngw.nebius.vpc import route_is_redistributed
 
 
 @pytest.fixture
@@ -46,10 +47,21 @@ def copying(tmp_path, monkeypatch, request):
         subnets["selected"].metadata.__pb2_message__.MergeFromString(b"\xf8\x07\x01")
         subnets["selected"].spec.__pb2_message__.MergeFromString(b"\xf8\x07\x02")
         foreign.spec.__pb2_message__.MergeFromString(b"\xf8\x07\x03")
+    routes = {"foreign": foreign}
+    if getattr(request, "param", None) == "redistributed":
+        # The VPC adds a redistributed route to every table of the network.
+        routes["platform"] = vpc.Route(
+            metadata=meta("platform", "source", "platform-redistributed"),
+            spec=vpc.RouteSpec(
+                destination=vpc.DestinationMatch(cidr="10.200.0.0/16"),
+                next_hop=vpc.NextHop(default_egress_gateway=True),
+            ),
+            status=vpc.RouteStatus(type=vpc.RouteStatus.Type.REDISTRIBUTED),
+        )
     state = NS(
         tables={"source": source},
         subnets=subnets,
-        routes={"foreign": foreign},
+        routes=routes,
         operations={},
         effects=[],
         lose=None,
@@ -130,6 +142,19 @@ def copying(tmp_path, monkeypatch, request):
                     ),
                     spec=clone(request.spec),
                 )
+                # Like the platform: every redistributed route of the network
+                # appears in the new table without any vpngw request.
+                platform = {
+                    route.spec.destination.cidr: route
+                    for route in state.routes.values()
+                    if route.status.type == vpc.RouteStatus.Type.REDISTRIBUTED
+                }
+                for number, (_cidr, route) in enumerate(sorted(platform.items())):
+                    added = clone(route)
+                    added.metadata = meta(
+                        identifier + "-platform-" + str(number), identifier, route.metadata.name
+                    )
+                    state.routes[added.metadata.id] = added
             elif kind == "CreateRouteRequest":
                 assert not any(
                     r.metadata.parent_id == request.metadata.parent_id
@@ -237,7 +262,15 @@ def copying(tmp_path, monkeypatch, request):
         {
             "source": {
                 "source": "source",
-                "routes": copy_inventory(observation["routes"]["source"]),
+                # As ordinary discovery builds it: redistributed routes are
+                # never copied.
+                "routes": copy_inventory(
+                    tuple(
+                        route
+                        for route in observation["routes"]["source"]
+                        if not route_is_redistributed(route)
+                    )
+                ),
                 "subnets": {
                     "selected": request_record(
                         vpc.UpdateSubnetRequest(
@@ -370,7 +403,12 @@ def test_empty_bgp_selection_still_prepares_private_runtime_table(copying, defer
 
     state, journal, original, observe = copying
     policy = Policy((Connection("peer", "bgp", 0, (), (), 1),), ("10.0.0.0/16",))
-    discovery = NS(journal=journal, force_copy=False, learned=lambda policy: {"peer": ()})
+    discovery = NS(
+        journal=journal,
+        force_copy=False,
+        isolate_tables=True,
+        learned=lambda policy: {"peer": ()},
+    )
     observation = {
         **observe(),
         "policy": policy,
@@ -415,6 +453,64 @@ def test_complete_copy_precedes_exact_subnet_attachment_and_source_is_preserved(
     execute(object(), journal, plan, approval="a" * 64, observe=lambda: observe(completed=True))
     assert journal.path.read_bytes() == before
     assert len(state.effects) == 4
+
+
+@pytest.mark.parametrize("copying", ["redistributed"], indirect=True)
+def test_redistributed_routes_are_not_copied_and_do_not_confuse_copy_admission(copying):
+    state, journal, plan, observe = copying
+    assert set(plan["conversions"]["source"]["routes"]) == {"foreign"}
+    # The source's redistributed route is still observed exactly as before.
+    assert "platform" in plan["observed"]
+    assert not any(
+        record["type"] == "CreateRouteRequest"
+        and record["request"]["spec"]["destination"]["cidr"] == "10.200.0.0/16"
+        for record in plan["requests"].values()
+    )
+
+    execute(object(), journal, plan, approval="a" * 64, observe=observe)
+
+    assert [kind for kind, _ in state.effects] == [
+        "CreateRouteTableRequest",
+        "CreateRouteRequest",
+        "CreateRouteRequest",
+        "UpdateSubnetRequest",
+    ]
+    table = state.subnets["selected"].spec.route_table_id
+    assert table != "source"
+    copy = {
+        r.spec.destination.cidr: r for r in state.routes.values() if r.metadata.parent_id == table
+    }
+    # The platform's own route sits in the copy next to the reviewed ones.
+    assert set(copy) == {"10.200.0.0/16", "172.16.0.0/16", "192.168.1.0/24"}
+    assert copy["10.200.0.0/16"].metadata.id not in journal.inventory()
+    assert state.routes["platform"].metadata.parent_id == "source"
+    # Terminal re-verification (a lost final reply) is not confused either.
+    before = journal.path.read_bytes()
+    execute(object(), journal, plan, approval="a" * 64, observe=lambda: observe(completed=True))
+    assert journal.path.read_bytes() == before and len(state.effects) == 4
+
+
+def test_an_unreviewed_static_route_in_the_copy_still_fails_closed(copying):
+    state, journal, plan, observe = copying
+
+    def inject(kind):
+        if kind == "CreateRouteRequest" and "intruder" not in state.routes:
+            table = next(identifier for identifier in state.tables if identifier != "source")
+            state.routes["intruder"] = vpc.Route(
+                metadata=common.ResourceMetadata(
+                    id="intruder", parent_id=table, name="intruder", resource_version=1
+                ),
+                spec=vpc.RouteSpec(
+                    destination=vpc.DestinationMatch(cidr="10.201.0.0/16"),
+                    next_hop=vpc.NextHop(default_egress_gateway=True),
+                ),
+                status=vpc.RouteStatus(type=vpc.RouteStatus.Type.STATIC),
+            )
+
+    state.before = inject
+    with pytest.raises(RuntimeError, match="Route state changed outside the approved operations"):
+        execute(object(), journal, plan, approval="a" * 64, observe=observe)
+    assert state.subnets["selected"].spec.route_table_id == "source"
 
 
 def test_review_names_only_selected_subnet_and_preserved_copy(copying):
@@ -595,6 +691,7 @@ def test_composed_owner_resumes_conversion_then_reapply_is_mutation_free(copying
         observe=observe,
         learned=lambda policy: {},
         force_copy=False,
+        isolate_tables=True,
         routing_admission=lambda: {"gateway": "a" * 64},
     )
     monkeypatch.setattr(command, "Discovery", lambda *args, **kwargs: discovery)
@@ -1598,7 +1695,7 @@ def test_ha_to_ordinary_preserves_original_predecessor_and_exact_copy_authority(
         }
     }
     plan, unknown = _observe_plan(
-        NS(journal=ordinary, force_copy=False),
+        NS(journal=ordinary, force_copy=False, isolate_tables=True),
         {
             **first,
             "policy": policy,

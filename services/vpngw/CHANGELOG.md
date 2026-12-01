@@ -11,6 +11,24 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
+- Require one non-default route table per managed workload subnet when `apply`
+  plans ordinary (non-HA) routing (VM-HA and enforced routing follow). An
+  already isolated table is used in place; otherwise a private copy is made, now
+  also for a custom table shared only by selected subnets and for static
+  deployments with no route changes, which need interactive approval. Running
+  gateways and publication keep the previous rule until the reviewed `apply`
+  converts them.
+- Retire vpngw-owned routes from a source table left with no consumers after a
+  conversion (the table and unowned routes are kept); `--swap-route-table` never
+  retires. Redistributed routes are never copied or retired.
+- Check route-table and route quota before approval and refuse before any effect
+  with typed causes `route-table-quota` and `route-quota` (unreadable quota does
+  not refuse; dry-run shows the lines), fresh provisioning included. Execution
+  failures add `subnet-update-permission` and `private-copy-incomplete` (a copy
+  without the source's redistributed routes is not attached yet); created copies
+  stay unused and the next `apply` resumes. Document `ignore_changes` on workload
+  `route_table_id` for Terraform.
+
 ## [nebius-vpngw-v0.7.2] - 2026-11-29
 
 - Upgrade healthy retained VM-HA pairs with a rolling release transition: plain

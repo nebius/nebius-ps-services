@@ -51,6 +51,29 @@ class WorkloadCoverageUnavailable(DiagnosticFailure):
     first = Failure("planning", "no-covered-workload-subnets")
 
 
+class RouteConversionBlocked(DiagnosticFailure):
+    """A private route table plan cannot proceed until a quota or permission is corrected.
+
+    Raised before any effect when the planned tables or routes would exceed a
+    quota (phase ``planning``), or while executing when the cloud rejected a
+    table or route creation for quota or a subnet attachment for permission, or
+    vpngw held an attachment back because the private copy did not yet hold the
+    platform's redistributed routes (phase ``ordinary-route-execute``). In the
+    second case the private tables already created stay journaled and unused,
+    forwarding is unchanged, and the next apply resumes from the journal.
+    """
+
+    CODES = frozenset(
+        {"route-table-quota", "route-quota", "subnet-update-permission", "private-copy-incomplete"}
+    )
+
+    def __init__(self, code: str, detail: str | None = None, *, executing: bool = False):
+        if code not in self.CODES:
+            raise ValueError("Unknown route conversion predicate")
+        self.first = Failure("ordinary-route-execute" if executing else "planning", code)
+        super().__init__(CAUSES[code][0] + (" " + detail if detail else ""))
+
+
 class WriterBusy(DiagnosticFailure):
     first = Failure("command-lock", "deployment-writer-active")
 
@@ -876,6 +899,45 @@ CAUSES = {
         "select a wheel built from this exact CLI; an interrupted rolling release "
         "transition instead resumes with its original pinned artifact.",
         "The deployed agent artifact must be byte-identical to this CLI's package owner.",
+    ),
+    "route-table-quota": (
+        "The quota for route tables (vpc.routetable.count) does not allow the private "
+        "route tables this plan creates, or the cloud refused a route table creation for "
+        "a quota or rate limit (RESOURCE_EXHAUSTED).",
+        "Raise the tenant's route table quota, pre-create one isolated route table per "
+        "managed subnet (for example in Terraform), or narrow gateway.local_prefixes to "
+        "fewer subnets, then rerun apply; if the quota already allows them, a rate limit "
+        "refused the creation: wait and rerun apply. Route tables already created stay "
+        "unused and forwarding is unchanged; the rerun resumes from them.",
+        "Route table quota must cover the planned private tables first.",
+    ),
+    "route-quota": (
+        "The quota for routes (vpc.route.count) does not allow the routes this plan "
+        "creates, or the cloud refused a route creation for a quota or rate limit "
+        "(RESOURCE_EXHAUSTED).",
+        "Raise the tenant's route quota, pre-create isolated route tables that already hold "
+        "the needed routes, or narrow gateway.local_prefixes to fewer subnets, then rerun "
+        "apply; if the quota already allows them, a rate limit refused the creation: wait "
+        "and rerun apply. Routes already created stay unused and forwarding is unchanged; "
+        "the rerun resumes from them.",
+        "Route quota must cover the planned routes first.",
+    ),
+    "subnet-update-permission": (
+        "The operator identity is not permitted to update a workload subnet, so its private "
+        "route table could not be attached.",
+        "Grant the identity running apply permission to update the workload subnets in the "
+        "gateway project (or run apply as an identity that has it), then rerun apply. The "
+        "private route tables already created stay unused and forwarding is unchanged; the "
+        "rerun resumes from them.",
+        "Subnet update permission must be granted before the private tables can be attached.",
+    ),
+    "private-copy-incomplete": (
+        "The private copy does not yet hold the source's redistributed routes, which "
+        "the platform adds to a new route table on its own, so its subnet was not "
+        "attached.",
+        "Rerun apply; it resumes and attaches once the copy holds them. Nothing was "
+        "attached and forwarding is unchanged.",
+        "The private copy must hold the source's redistributed routes before attachment.",
     ),
     "no-covered-workload-subnets": (
         "No existing workload subnets are covered by gateway.local_prefixes.",

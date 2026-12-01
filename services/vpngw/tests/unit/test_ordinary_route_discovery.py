@@ -734,3 +734,219 @@ def test_a_malformed_listing_is_an_unavailable_inventory(scope, monkeypatch, lis
 
     assert str(raised.value) == "Ordinary route resource inventory is unavailable"
     assert isinstance(raised.value.__cause__, NebiusIdentityError)
+
+
+# --- Stage 4a-i: one route table per managed subnet (E2, E3, E4) ------------------
+#
+# These use the real-SDK cloud of the infrastructure identity test: subnets
+# wl-1 (table-wl1, with a peer route and default egress), wl-2 (inherits the
+# VPC default table-default), wl-3 (table-wl3), gateway gw-subnet (table-gw).
+
+
+def _stage4a(monkeypatch, change=None):
+    from tests.unit.test_ordinary_route_infrastructure_identity import _cloud, _install
+
+    cloud = _cloud()
+    if change is not None:
+        change(cloud)
+    _install(cloud, monkeypatch.setattr)
+    return cloud
+
+
+def _stage4a_discovery(cloud, prefixes, *, isolate_tables, journal=None):
+    from tests.unit.test_ordinary_route_infrastructure_identity import (
+        PROJECT,
+        _Journal,
+        _local,
+    )
+
+    manager = NS(
+        project_id=PROJECT,
+        _get_client=object,
+        inspect_ordinary_targets=lambda names: {n: ("compute-1", "transport") for n in names},
+        get_ha_instance=lambda _identifier: cloud.compute,
+    )
+    deployment = NS(
+        iter_instance_configs=lambda: iter([NS(hostname="gateway-0", instance_index=0)])
+    )
+    return Discovery(
+        manager,
+        deployment,
+        _local(prefixes),
+        journal or _Journal(),
+        RouteManager(PROJECT),
+        isolate_tables=isolate_tables,
+    )
+
+
+def _share_wl1_with_wl3(cloud):
+    shared = next(subnet for subnet in cloud.subnets if subnet.metadata.id == "wl-3")
+    shared.spec.route_table_id = "table-wl1"
+    shared.status.route_table = vpc.SubnetAssociatedRouteTable(id="table-wl1")
+    cloud.tables["table-wl1"].status.assignment.subnets = ["wl-1", "wl-3"]
+
+
+def _redistributed(identifier, table, cidr):
+    from tests.unit.test_ordinary_route_infrastructure_identity import _metadata
+
+    return vpc.Route(
+        metadata=_metadata(identifier, table),
+        spec=vpc.RouteSpec(
+            destination=vpc.DestinationMatch(cidr=cidr),
+            next_hop=vpc.NextHop(default_egress_gateway=True),
+        ),
+        status=vpc.RouteStatus(type=vpc.RouteStatus.Type.REDISTRIBUTED),
+    )
+
+
+def test_selected_subnets_sharing_a_custom_table_each_get_a_copy_on_the_workstation(monkeypatch):
+    cloud = _stage4a(monkeypatch, _share_wl1_with_wl3)
+    prefixes = ("10.0.1.0/24", "10.0.3.0/24")
+
+    workstation = _stage4a_discovery(cloud, prefixes, isolate_tables=True).observe()
+    runtime_rule = _stage4a_discovery(cloud, prefixes, isolate_tables=False).observe()
+
+    assert [item["subnet_id"] for item in workstation["conversions"]] == ["wl-1", "wl-3"]
+    assert {key: value["source"] for key, value in workstation["conversion_requests"].items()} == {
+        "wl-1": "table-wl1",
+        "wl-3": "table-wl1",
+    }
+    for conversion in workstation["conversion_requests"].values():
+        assert set(conversion["routes"]) == {"route-1", "route-egress-1"}
+    # Before stage 4a a custom table shared only by selected subnets was used
+    # as is; the runtime owner keeps that rule.
+    assert runtime_rule["conversions"] == [] and runtime_rule["conversion_requests"] == {}
+    # The rule never changes the persisted infrastructure.
+    assert workstation["infrastructure"] == runtime_rule["infrastructure"]
+
+
+def test_agent_runtime_discovery_keeps_reconciling_a_pre_4a_shared_table(monkeypatch):
+    from nebius.api.nebius.compute import v1 as compute
+    from tests.unit.test_ordinary_route_infrastructure_identity import PROJECT, _Journal, _local
+
+    from nebius_vpngw.agent.ordinary_cloud_routes import RuntimeDiscovery
+
+    cloud = _stage4a(monkeypatch, _share_wl1_with_wl3)
+    prefixes = ("10.0.1.0/24", "10.0.3.0/24")
+    bound = _stage4a_discovery(cloud, prefixes, isolate_tables=False).observe()
+    value = {
+        "project": PROJECT,
+        "node": "gateway-0",
+        "gateway_subnet_name": "vpngw-subnet",
+        "infrastructure": bound["infrastructure"],
+        "policy": bound["policy"].mapping(),
+    }
+    monkeypatch.setattr(
+        compute,
+        "InstanceServiceClient",
+        lambda _sdk: NS(get=lambda _request, **_kwargs: NS(wait=lambda: cloud.compute)),
+    )
+    discovery = RuntimeDiscovery(object(), value, _local(prefixes), _Journal())
+
+    assert discovery.isolate_tables is False
+    for _tick in range(2):
+        observed = discovery.observe()  # Never "infrastructure or policy changed".
+        assert observed["conversions"] == [] and observed["conversion_requests"] == {}
+        assert observed["infrastructure"] == value["infrastructure"]
+
+
+def test_an_already_isolated_custom_table_is_used_in_place(monkeypatch):
+    # table-wl1 and table-wl3 are custom tables with one consumer each,
+    # whatever they are called (e.g. precreated by Terraform).
+    cloud = _stage4a(monkeypatch)
+
+    result = _stage4a_discovery(
+        cloud, ("10.0.1.0/24", "10.0.3.0/24"), isolate_tables=True
+    ).observe()
+
+    assert result["active_tables"] == ("table-wl1", "table-wl3")
+    assert result["conversions"] == [] and result["conversion_requests"] == {}
+
+
+def test_a_table_shared_with_an_unselected_subnet_converts_only_the_selected_one(monkeypatch):
+    cloud = _stage4a(monkeypatch, _share_wl1_with_wl3)
+
+    result = _stage4a_discovery(cloud, ("10.0.1.0/24",), isolate_tables=True).observe()
+
+    assert [item["subnet_id"] for item in result["conversions"]] == ["wl-1"]
+    assert list(result["conversion_requests"]) == ["wl-1"]
+
+
+def _covered_default_table(cloud):
+    from tests.unit.test_ordinary_route_infrastructure_identity import _route
+
+    # Both static destinations already route to this gateway: no route delta.
+    cloud.routes["table-default"] += [
+        _route("covered-1", "table-default", "192.168.1.0/24", allocation="alloc-gw"),
+        _route("covered-50", "table-default", "192.168.50.0/24", allocation="alloc-gw"),
+    ]
+
+
+def test_static_policy_on_the_inherited_default_table_without_route_deltas_converts(monkeypatch):
+    from nebius_vpngw.deploy import ordinary_route_command
+    from nebius_vpngw.deploy.ordinary_route_conversion import table_label
+
+    cloud = _stage4a(monkeypatch, _covered_default_table)
+    discovery = _stage4a_discovery(cloud, ("10.0.2.0/24",), isolate_tables=True)
+    plan, unknown = ordinary_route_command._observe_plan(
+        discovery, discovery.observe(), defer_bgp=False
+    )
+
+    assert not unknown
+    assert list(plan["conversions"]) == ["wl-2"]
+    kinds = sorted(record["type"] for record in plan["requests"].values())
+    assert kinds == [
+        "CreateRouteRequest",
+        "CreateRouteRequest",
+        "CreateRouteRequest",
+        "CreateRouteTableRequest",
+        "UpdateSubnetRequest",
+    ]
+    # Every request is the private copy: no route delta on the source table.
+    assert all(
+        record.get("table_source") == "wl-2" or key == table_label("wl-2")
+        for key, record in plan["requests"].items()
+    )
+
+    # ``prepare`` (the reviewed apply) therefore requires the route command.
+    cloud_manager = discovery.manager
+    cloud_manager.auth_token = None
+    discovery.deployment.vm_ha = None
+    monkeypatch.setattr(
+        ordinary_route_command,
+        "RouteManager",
+        lambda project, **_kwargs: RouteManager(project),
+    )
+    prepared = ordinary_route_command.prepare(
+        cloud_manager,
+        discovery.deployment,
+        discovery.local,
+        ssh_policy=None,
+        runtime_changes=False,
+        journal=discovery.journal,
+    )
+    assert prepared.required
+    assert prepared.discovery.isolate_tables is True
+    assert list(prepared.intent["conversions"]) == ["wl-2"]
+    assert any(
+        line.startswith("copy route table table-default to a new private table")
+        for line in prepared.review_lines()
+    )
+
+
+def test_a_redistributed_route_is_never_part_of_the_copy_inventory(monkeypatch):
+    def change(cloud):
+        _share_wl1_with_wl3(cloud)
+        cloud.routes["table-wl1"].append(_redistributed("route-bgp", "table-wl1", "10.200.0.0/16"))
+
+    cloud = _stage4a(monkeypatch, change)
+
+    result = _stage4a_discovery(
+        cloud, ("10.0.1.0/24", "10.0.3.0/24"), isolate_tables=True
+    ).observe()
+
+    # Still observed as table content (route observation is unchanged) ...
+    assert "route-bgp" in {str(route.metadata.id) for route in result["routes"]["table-wl1"]}
+    # ... but never copied: the platform adds it to the new table on its own.
+    for conversion in result["conversion_requests"].values():
+        assert set(conversion["routes"]) == {"route-1", "route-egress-1"}
