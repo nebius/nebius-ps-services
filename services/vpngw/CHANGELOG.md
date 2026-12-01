@@ -11,6 +11,12 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
+- Fix VM-HA `apply` failing with "VM HA route inventory is unavailable" when a
+  route table retained from an earlier `local_prefixes` scope has since been
+  deleted. The paged route listing wraps the SDK's typed `NOT_FOUND`, so the
+  intended skip never ran; it now looks through that wrapping. Every other
+  route-listing failure, including untyped ones, still fails closed.
+
 ## [nebius-vpngw-v0.7.2] - 2026-11-29
 
 - Upgrade healthy retained VM-HA pairs with a rolling release transition: plain
