@@ -6267,6 +6267,10 @@ Native simultaneous-restart failures retain bounded, redacted daemon history and
 capture both peers' IKE/CHILD sessions, kernel policies, key-free ESP state and
 XFRM counters after traffic loss. Diagnostics identify the failed
 round and do not relax packet delivery, policy identity or timing requirements.
+The draft investigation's manual `restart_diagnostic` workflow mode runs at most
+five fresh instances of the unchanged IKEv1 restart case, stopping at the first
+failure. Its separate diagnostic artifacts cannot qualify a candidate, merged
+result or release; those identities are rejected together with this mode.
 
 Both native and historical fixtures use APT's built-in selection between official
 Ubuntu mirrors, retaining signed indexes, suites and components. Bounded connection

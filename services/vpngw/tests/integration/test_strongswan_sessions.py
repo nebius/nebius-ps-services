@@ -188,6 +188,7 @@ def _endpoints(tmp_path, ike_version, prior_peer, *, duplicate_negotiation):
   filelog {
     stdout {
       default = 1
+      ike_name = yes
       flush_line = yes
       time_format = %Y-%m-%dT%H:%M:%S
       time_add_ms = yes
