@@ -93,7 +93,8 @@ class StatisticsEvidenceTests(unittest.TestCase):
             product.record(self.run, "accepted", started=product.clock(), initial=True)
         running = deepcopy(baseline)
         running.update(phase="implementation", status="running", tasks=[{
-            "id": "FEAT-001/TASK-001", "name": "Implement API", "component": "COMP-api",
+            "id": "FEAT-001/TASK-001", "execution": "FEAT-001", "task_id": "TASK-001",
+            "name": "Implement API", "component": "COMP-api",
             "touched_components": [], "definition_sha256": "d" * 64, "status": "running",
             "accepted": False, "integrated": False, "attempt": 1, "dispatched_at": "dispatch",
             "worker_started_at": "worker"}])

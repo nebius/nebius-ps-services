@@ -1,6 +1,7 @@
 """Real-Git source-history intake; native identities and failed CLI output are fixtures."""
 import copy
 import hashlib
+
 from pathlib import Path
 import sys
 import unittest
@@ -11,6 +12,7 @@ import repair_control as owner
 import repair_post_source as post
 import workflow_execution as engine
 import workflow_source_revision as source
+from workflow_phase import root as phase_root
 from test_repair_control import failure_payload
 from test_workflow_source_revision import SourceFixture
 from workflow_state import read, write
@@ -83,11 +85,11 @@ class PostSourceTests(SourceFixture):
         # A current readiness receipt is still issued only by its original owner.
         for index in range(300):
             write(self.run / "evidence/SLICE-001" / f"decision-{index:03}.json", {"decision": index})
-        steering = read(self.run / "steering/auto-steering.json")
+        steering = read(phase_root(self.run, "SLICE-001") / "steering/auto-steering.json")
         latest = read(self.run / "objective.json")["revisions"][-1]
         steering["entries"].append({"status": "resolved", "disposition": "resolved",
                                     "objective_sha256": latest["sha256"], "objective_revision": latest["revision"]})
-        write(self.run / "steering/auto-steering.json", steering)
+        write(phase_root(self.run, "SLICE-001") / "steering/auto-steering.json", steering)
         projection = inputs(self.run, "SLICE-001", self.fixture.plan)
         self.assertGreater(len(projection["inputs"]), 256)
         issue(self.run, "SLICE-001", projection["inputs_sha256"], self.session, self.fixture.plan)

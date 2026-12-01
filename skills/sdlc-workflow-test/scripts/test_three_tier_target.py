@@ -69,6 +69,8 @@ class BrowserRepairAuthorityTests(unittest.TestCase):
         self.current = {"current_execution": "FEAT-001", "current_phase": "sdlc-evaluate",
                         "fingerprint_ids": [key + ":" + value for key, value in self.fingerprints.items()]}
         private_json(self.run / "current-state.json", self.current)
+        # This repair-ledger fixture has synthetic registration and no phase store.
+        self.enterContext(mock.patch("workflow_phase.current", return_value=self.current))
         self.state = {"run_root": str(self.run.parent)}
         self.target = {"execution_id": "FEAT-001", "run_id": self.run.name,
                        "head": self.head, "basis_sha256": "d" * 64, "phase": "sdlc-evaluate"}
@@ -96,7 +98,7 @@ class BrowserRepairAuthorityTests(unittest.TestCase):
         return target.browser_revalidation(self.state, self.target, skills_root=ROOT, agent="codex",
                                            binding=binding, require_complete=complete)
 
-    def test_fourth_dispatch_evaluation_and_completed_historical_binding(self):
+    def test_independent_repairs_invalidate_completed_historical_binding(self):
         for ordinal in range(1, 5):
             self.repair(ordinal)
         before = self.owner._load_control(self.run, "FEAT-001")
@@ -120,10 +122,18 @@ class BrowserRepairAuthorityTests(unittest.TestCase):
         self.assertEqual(self.owner._load_control(self.run, "FEAT-001")["feature_dispatches"], 4)
         with self.assertRaises(target.TargetError):
             self.observe({**binding, "repair_dispatch_id": "f" * 64}, complete=True)
-        with self.assertRaises(self.owner.RepairControlError):
-            self.repair(5)
-        self.assertEqual(self.owner._load_control(self.run, "FEAT-001")["feature_dispatches"], 4)
-        self.assertEqual(self.observe(binding, complete=True), binding)
+        self.repair(5)
+        self.assertEqual(self.owner._load_control(self.run, "FEAT-001")["feature_dispatches"], 5)
+        with self.assertRaises(target.TargetError):
+            self.observe(binding, complete=True)
+        self.gate("validation", 0)
+        self.gate("tests", 1)
+        replacement = self.observe()
+        self.assertNotEqual(replacement, binding)
+        self.gate("evaluation", 2)
+        self.assertEqual(self.observe(replacement, complete=True), replacement)
+        with self.assertRaises(target.TargetError):
+            self.observe(binding, complete=True)
 
     def test_stale_target_and_missing_gate_source_cannot_qualify(self):
         self.repair(1)
@@ -455,7 +465,7 @@ class ThreeTierTargetTests(unittest.TestCase):
                          "requirements": ["REQ-001"], "design": ["FEAT-001"],
                          "effects": ["design"], "reason": None,
                      } for item in statement_inventory(value["extracted"])])
-        refinement.settle(self.run, claim)
+        refinement.settle(self.run, claim, execution_id="FEAT-001")
         plan = self.run / "plans/FEAT-001-v1.md"
         replacement = plan.with_name("FEAT-001-v2.md")
         original = plan.read_text()
@@ -1212,7 +1222,7 @@ class ThreeTierTargetTests(unittest.TestCase):
             claim.update(declared_effects=[], declared_plan_action="retain_plan")
             for row in claim["dispositions"]:
                 row.update(disposition="existing_contract", effects=[])
-        refinement.settle(self.run, claim)
+        refinement.settle(self.run, claim, execution_id="FEAT-001")
         fixture_replan_future(self.run, "FEAT-001", Path(coordinator["plan_path"]), 1, session="target-root")
         current = json.loads((self.run / "current-state.json").read_text())
         private_json(self.run / "current-state.json", {**current, "current_phase": "sdlc-update-documents"})
@@ -1249,7 +1259,7 @@ class ThreeTierTargetTests(unittest.TestCase):
         claim.update(declared_effects=[], declared_plan_action="retain_plan")
         for row in claim["dispositions"]:
             row.update(disposition="existing_contract", effects=[])
-        refinement.settle(self.run, claim)
+        refinement.settle(self.run, claim, execution_id="FEAT-001")
         fixture_replan_future(self.run, "FEAT-001", Path(coordinator["plan_path"]), 1, session="target-root")
         with self.assertRaisesRegex(lifecycle.LifecycleError, "succession is missing or material"):
             lifecycle.validate_phase_pass_artifact(
@@ -1340,7 +1350,7 @@ class ThreeTierTargetTests(unittest.TestCase):
         claim.update(declared_effects=[], declared_plan_action="retain_plan")
         for row in claim["dispositions"]:
             row.update(disposition="existing_contract", effects=[])
-        refinement.settle(self.run, claim)
+        refinement.settle(self.run, claim, execution_id="FEAT-001")
         fixture_replan_future(self.run, "FEAT-001", new, 1, session="target-root")
         if authoring_checkpoint:
             from workflow_candidate import checkpoint
@@ -1699,7 +1709,7 @@ class ThreeTierTargetTests(unittest.TestCase):
             "Unexpected integration writer",
             path=integration,
         )
-        with self.assertRaisesRegex(target.TargetError, "stale"):
+        with self.assertRaisesRegex(target.TargetError, "Owned workflow execution target is unavailable or invalid"):
             self.resolve()
 
     def test_completed_execution_targets_exact_promoted_checkout(self):
@@ -1820,6 +1830,12 @@ print(outcome)
                        fingerprint_ids=[key + ":" + value for key, value in fingerprints.items()])
         private_json(current_path, current)
         private_json(self.run / "checkpoints" / (current["checkpoint_id"] + ".json"), current)
+        from test_workflow_fixture import phase_checkpoint
+        phase_checkpoint(
+            self.run,
+            {"current_phase": "sdlc-implement-plan", "fingerprint_ids": current["fingerprint_ids"]},
+            execution_id="FEAT-001", session="target-root",
+        )
         worker = GitLifecycleTests()
         worker.run_dir, worker.session = self.run, "target-root"
         worker.result_start(assignment)
@@ -1850,6 +1866,8 @@ print(outcome)
             self.run, "FEAT-001", "WAVE-001", "TASK-001", native,
             Path(assignment["scope_cwd"]), expected_attempt=1, confirmed_stopped=True)
         private_json(current_path, {**read(current_path), "current_phase": "sdlc-validate-codes"})
+        phase_checkpoint(self.run, {"current_phase": "sdlc-validate-codes"},
+                         execution_id="FEAT-001", session="target-root")
         assignment_path = execution.assignment_path(self.run, "FEAT-001", "WAVE-001", "TASK-001")
         resource = "sdlc-three-tier-" + self.state["verification_id"]
         resources.acquire(self.home, assignment_path, resource, native)

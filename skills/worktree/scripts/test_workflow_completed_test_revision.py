@@ -96,7 +96,7 @@ class CompletedTestRevisionTests(unittest.TestCase):
             mock.patch.object(engine, "_wave_satisfied", return_value=True),
             mock.patch("workflow_factory.active", return_value=True),
             mock.patch("workflow_factory.binding", side_effect=lambda *_: self.original["factory_epoch"]),
-            mock.patch.object(engine, "_verify_execution_objective_impact", side_effect=lambda *_: self.basis_value),
+            mock.patch.object(engine, "_verify_execution_objective_impact", side_effect=lambda *_, **__: self.basis_value),
             mock.patch("workflow_impact.verify_execution", side_effect=lambda *_, **__: self.basis_value),
             mock.patch.object(owner, "authorize_coordinator", return_value=({}, self.objective)),
             mock.patch.object(owner, "validate_run", return_value=({}, self.objective)),

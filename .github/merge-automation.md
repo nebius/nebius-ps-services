@@ -29,7 +29,7 @@ changing branch protection.
 
 ## Existing Actions policy baseline
 
-The pre-cutover deployment has three Actions event policies in
+The deployment has three Actions event policies in
 `nebius/nebius-ps-services`. They preserve the two reviewed uses of
 `pull_request_target` and explicitly prohibit that event for every other
 workflow path. GitHub's default restriction is scheduled for enforcement on
@@ -43,12 +43,15 @@ no actor rule. Configure the rule's `parameters.allowed_events` as follows:
 | --- | --- | --- |
 | Other workflow events | `10050` | The frozen inventory below |
 | Reviewer routing events | `10051` | `pull_request_target` |
-| Protected merge events | `10052` | `pull_request_target`, `workflow_run`, `workflow_dispatch` |
+| CI status observer events | `10052` | `pull_request_target`, `workflow_run` |
 
 The two exceptions use exact `conditions.workflow_path.include` entries:
 
 - Reviewer routing: `.github/workflows/pr-reviewer-trimmer.yml`.
-- Protected merge: `.github/workflows/skills-merge-pr.yml`.
+- CI status observation: `.github/workflows/ci-status-observer.yml`.
+
+The merge broker `.github/workflows/skills-merge-pr.yml` is dispatch-only and
+uses the remaining-workflows policy.
 
 Both exceptions have an empty `exclude` array. Other workflow events uses
 `include: ["~ALL"]` and excludes exactly those two paths. These scopes are
@@ -101,7 +104,7 @@ must execute only trusted code, retain minimal job permissions, and never
 execute contributor code. Preserve existing branch protection, token defaults,
 fork approval requirements and the explicit operator-dispatch merge gate.
 Do not replace this trigger with `pull_request` without redesigning and
-validating the broker's checkout and default-ref trust boundary.
+validating the observer's checkout and default-ref trust boundary.
 
 ### Activation and verification evidence
 
@@ -408,3 +411,39 @@ activation evidence in this document does not prove this cutover is deployed.
 
 Local source tests do not establish installed or deployed qualification. Record
 those outcomes separately; this implementation does not itself activate AI.
+
+## Repairing failed result CI
+
+A failed result run remains a publication blocker. Repair its causal owner first;
+rerunning an old workflow cannot pick up a workflow repair merged later. An
+allowlisted operator may then request one replacement using the current default
+workflow while testing the unchanged authoritative merged result:
+
+```bash
+gh workflow run merge-completion.yml --repo nebius/nebius-ps-services --ref main \
+  -f retry_run_id=FAILED_RESULT_RUN_ID -f retry_run_attempt=CURRENT_FAILED_ATTEMPT
+```
+
+Use a fresh dispatch, not a rerun of the recovery job. Both inputs are required
+and cannot be combined with source-notification inputs. The completion owner
+binds the original broker and result through the failed run's routing receipt,
+checks the current failed attempt and operator, and uploads a retry journal
+before one replacement dispatch under the existing per-PR concurrency group.
+Scheduled recovery never retries a failure. An uncertain dispatch without a
+unique authenticated replacement stops for reconciliation; repeating the same
+request cannot authorize another dispatch. Historical failures remain visible.
+
+One explicitly approved historical exception applies to PR #270 result
+`697efb50673654e5e93c7cf5483d96068a3a24fd`: it predates the repository CI partition
+test suite. Only trusted post-merge verification of that exact result may omit
+that newer suite. The condition uses the authenticated result SHA, never mutable
+workspace file presence. Every other revision and event still runs the suite;
+all original CI, qualification and Pages gates remain required. Report this
+omission separately when reporting the historical result's verification.
+All exact-result CI, release qualification and Pages gates must still pass.
+
+The policy correction on 2026-11-30 was read back independently, with branch
+protection, token defaults and fork approvals unchanged. GitHub rejected a rerun
+of the observed startup failure. A fresh natural
+[PR event run](https://github.com/nebius/nebius-ps-services/actions/runs/46528137092)
+subsequently completed the trusted observer successfully.

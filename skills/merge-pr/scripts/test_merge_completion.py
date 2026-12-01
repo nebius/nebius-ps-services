@@ -959,5 +959,157 @@ class NotificationTests(unittest.TestCase):
                 completion.notification_source(api, inputs)
 
 
+class ResultRetryTests(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(patch.dict(os.environ, {**ENV, "GITHUB_ACTOR_ID": "123"}, clear=True))
+        self.api = API()
+        self.api.consumer.update(actor={"id": 123}, triggering_actor={"id": 123})
+        self.api.ci["conclusion"] = "failure"
+        self.api.runs = [self.api.ci]
+        self.event = {"inputs": {"retry_run_id": "200", "retry_run_attempt": "1"}}
+        self.api.values[902] = {**self.api.evidence(), "schema": completion.ROUTE_SCHEMA}
+        original = self.api.pages
+        def pages(path, key=None):
+            if path == "actions/runs/200/artifacts":
+                return [self.api.artifact_meta(902, "result-route-200-1", 200)]
+            if path == "actions/runs/201/artifacts":
+                return [self.api.artifact_meta(906, "result-route-201-1", 201)]
+            return original(path, key)
+        self.enterContext(patch.object(self.api, "pages", side_effect=pages))
+        self.accept_before_failure = False
+        original_api = self.api.api
+        def api(path, method="GET", data=None):
+            if method == "POST" and path.endswith("/dispatches"):
+                self.api.effects.append((path, method, copy.deepcopy(data)))
+                if self.api.fail_dispatch and not self.accept_before_failure:
+                    raise gate.Blocked("Ambiguous network failure")
+                replacement = self.replacement()
+                replacement.update(status="queued", conclusion=None)
+                if self.api.fail_dispatch:
+                    raise gate.Blocked("Acknowledgement lost after acceptance")
+                return {"workflow_run_id": replacement["id"]}
+            return original_api(path, method, data)
+        self.enterContext(patch.object(self.api, "api", side_effect=api))
+
+    def request(self):
+        return completion.retry_request(self.api, POLICY, self.event)
+
+    def plan(self):
+        return completion.prepare_dispatch(self.api, self.api.intent, POLICY, retry=self.request())
+
+    def journal(self):
+        value = self.plan()
+        self.api.values[903] = value
+        self.api.artifacts.append(self.api.artifact_meta(903, f"merge-dispatch-1-{RESULT}-300-1", 300))
+        return value
+
+    def test_failed_run_requires_explicit_operator_request(self):
+        self.assertEqual(completion.targets(self.api, POLICY, self.event)[0]["pr"], 1)
+        value = self.plan()
+        self.assertEqual(value["workflows"], ["ci.yml"])
+        self.assertEqual(value["retry"]["run_id"], 200)
+        self.assertEqual(value["retry"]["broker_run_id"], 100)
+        with self.assertRaises(gate.Blocked):
+            completion.verify_or_dispatch(self.api, self.api.intent, POLICY)
+        self.assertFalse(self.api.effects)
+
+    def test_partial_mixed_automatic_and_unauthorized_requests_have_no_effect(self):
+        cases = [({"retry_run_id": "200"}, {}),
+                 ({**self.event["inputs"], "source_run_id": "200", "source_run_attempt": "1"}, {}),
+                 (self.event["inputs"], {"GITHUB_EVENT_NAME": "schedule"}),
+                 (self.event["inputs"], {"GITHUB_ACTOR_ID": "456"}),
+                 (self.event["inputs"], {"GITHUB_RUN_ATTEMPT": "2"})]
+        for inputs, env in cases:
+            with self.subTest(inputs=inputs, env=env), patch.dict(os.environ, env), self.assertRaises(gate.Blocked):
+                completion.retry_request(self.api, POLICY, {"inputs": inputs})
+        self.api.consumer["triggering_actor"] = {"id": 456}
+        with self.assertRaises(gate.Blocked):
+            self.request()
+        self.assertFalse(self.api.effects)
+
+    def test_success_running_stale_attempt_and_foreign_route_are_rejected(self):
+        original = copy.deepcopy(self.api.ci)
+        for change in ({"conclusion": "success"}, {"status": "in_progress"}, {"run_attempt": 2},
+                       {"actor": {"id": 123}}, {"head_branch": "foreign"}):
+            with self.subTest(change=change):
+                self.api.ci.update(change)
+                with self.assertRaises(gate.Blocked):
+                    self.request()
+                self.api.ci.clear()
+                self.api.ci.update(original)
+        self.api.values[902]["broker_run_id"] = 999
+        with self.assertRaises((gate.Blocked, KeyError)):
+            self.request()
+        self.assertFalse(self.api.effects)
+
+    def replacement(self):
+        newer = {**copy.deepcopy(self.api.ci), "id": 201, "run_number": 201, "conclusion": "success"}
+        self.api.producers[201] = newer
+        self.api.runs.append(newer)
+        self.api.values[906] = {**self.api.values[902], "run_id": 201}
+        return newer
+
+    def test_newer_run_without_retry_journal_is_stale(self):
+        self.replacement()
+        with self.assertRaises(gate.Blocked):
+            self.plan()
+        self.assertFalse(self.api.effects)
+
+    def test_spoofed_artifact_name_from_candidate_workflow_is_not_consumed(self):
+        self.api.artifacts.append(self.api.artifact_meta(999, f"merge-dispatch-1-{RESULT}-200-1", 200))
+        # No body is available: provenance filtering must happen before artifact download.
+        self.assertEqual(self.plan()["workflows"], ["ci.yml"])
+        self.assertFalse(self.api.effects)
+
+    def test_uploaded_journal_with_no_replacement_never_retries(self):
+        self.journal()
+        with self.assertRaisesRegex(gate.Blocked, "uncertain"):
+            self.plan()
+        self.assertFalse(self.api.effects)
+
+    def test_distinct_replacement_reconciles_only_with_bound_route(self):
+        self.journal()
+        self.replacement()
+        self.assertEqual(self.plan()["workflows"], [])
+        self.api.values[906]["broker_run_attempt"] = 2
+        with self.assertRaises(gate.Blocked):
+            self.plan()
+        self.assertFalse(self.api.effects)
+
+    def test_dispatch_preserves_result_and_requires_uploaded_journal(self):
+        value = self.plan()
+        with patch.dict(os.environ, {"DISPATCH_ARTIFACT_ID": "0"}), self.assertRaises(gate.Blocked):
+            completion.dispatch_retry(self.api, self.api.intent, POLICY, self.request(), value)
+        self.api.values[903] = value
+        result = completion.dispatch_retry(self.api, self.api.intent, POLICY, self.request(), value)
+        self.assertEqual(result["outcome"], "pending")
+        self.assertEqual(len(self.api.effects), 1)
+        self.assertEqual(result["pending"][0]["run_id"], 201)
+        self.assertEqual(self.api.ci["conclusion"], "failure")
+        data = self.api.effects[0][2]
+        self.assertEqual(data["ref"], "main")
+        self.assertEqual(data["inputs"]["result_sha"], RESULT)
+        self.assertEqual(data["inputs"]["broker_run_id"], "100")
+
+    def test_accepted_dispatch_with_lost_acknowledgement_reconciles_without_duplicate(self):
+        value = self.journal()
+        self.api.fail_dispatch = True
+        self.accept_before_failure = True
+        with self.assertRaisesRegex(gate.Blocked, "Acknowledgement lost"):
+            completion.dispatch_retry(self.api, self.api.intent, POLICY, self.request(), value)
+        self.assertEqual(self.api.ci["conclusion"], "failure")
+        self.assertEqual(self.plan()["workflows"], [])
+        self.assertEqual(len(self.api.effects), 1)
+
+    def test_uncertain_post_is_not_repeated(self):
+        value = self.journal()
+        self.api.fail_dispatch = True
+        with self.assertRaises(gate.Blocked):
+            completion.dispatch_retry(self.api, self.api.intent, POLICY, self.request(), value)
+        with self.assertRaisesRegex(gate.Blocked, "uncertain"):
+            self.plan()
+        self.assertEqual(len(self.api.effects), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -2594,7 +2594,7 @@ not verified, pending that qualification and subsequent rollout.
 
 <!-- /FEATURE: FEAT-009 -->
 
-<!-- FEATURE: FEAT-010 reqs=REQ-011 status=ready delivery=implemented priority=P0 version=10 -->
+<!-- FEATURE: FEAT-010 reqs=REQ-011 status=ready delivery=implemented priority=P0 version=11 -->
 ### FEAT-010: Claim-bound whole-repository commit transaction
 
 #### Requirements Covered
@@ -2643,6 +2643,19 @@ Begin returns the canonical authorization path and a per-target claim-path map,
 so a branch switch never requires guessing private paths from the intake ref.
 A retained conflict supports a private temporary-index preview before reviewed
 continuation; preview never changes the real index.
+
+Copy the real index timestamp into the private preview before staging. Git uses
+that timestamp to detect potentially stale file metadata; renewing it can hide
+a same-size edit whose file timestamp is unchanged. Capture the original stat
+before copying, retain private temporary-file creation and directory ownership,
+and leave the real index untouched. Existing reviewed-tree, staged-blob and
+committed-tree checks remain mandatory.
+
+Verification of the timestamp correction: the real-Git regression fails with
+the original copy behavior and passes after preserving timestamps. All 67
+commit-transaction tests and nine support-repair tests pass. A scoped private
+installation matches source and passes the regression plus all nine support
+checks. This does not establish activation in existing native agent sessions.
 
 `prepare`, `execute` and `review` retain exact per-attempt tree claims. Direct
 root attempts use new schema identities; delegated Implement and
@@ -2808,6 +2821,11 @@ their existing owners.
   unused claim admits independently authorized new work; a cancelled actual
   commit permits metadata-only review without reopening execution. Recorded
   base advancement cannot be replaced by a sibling descendant.
+
+- TDD-011: A same-size edit with unchanged file timestamps produces the same
+  preview and actual staged tree, distinct from the original tree. Previewing
+  preserves real-index bytes and timestamp, starts with a private temporary
+  index and removes it afterward.
 
 #### Validation Plan
 
@@ -9156,6 +9174,8 @@ The existing reviewed broker already requires operator dispatch, exact review ev
 
 #### Design Details
 
+Manual completion recovery accepts a complete failed-run ID/attempt pair, mutually exclusive with ordinary source callbacks. The trusted completion owner validates the numeric operator and triggering actor, fresh dispatch attempt, default workflow, original result routing receipt and broker intent, merged result containment, and the current terminal failed producer. Under the existing per-PR result-CI concurrency group it journals the failed run number, workflow, original broker and result identities before a replacement dispatch. A distinct newer correlated run settles that request only with matching trusted routing; missing or ambiguous replacement evidence blocks retries. A successful or running producer, stale attempt, foreign workflow/broker or unauthorized actor cannot request effects. The new workflow tests the original result SHA; old failures remain visible. Ordinary schedules and callbacks never initiate replacements. Existing whole-run success, exact-result artifacts, service qualification and Pages gates remain authoritative. GitHub provides no atomic compare-and-swap against an independent human rerun, so recheck immediately before the effect and preserve any concurrent evidence.
+
 Plain create-pr performs nested read-only code-review of the complete proposed diff and affected callers after final base synchronization, before push or PR creation. The parent owns bounded safe repairs, validation and renewed review. After publication, review-pr refreshes GitHub state and readiness; create-pr stops at the reviewed PR. Remove the redundant create-pr --prepare-only interface without a compatibility alias. Multi-branch preparation does not assume previous branches were merged.
 
 Explicit user intent to merge delegates merge-pr. Plain review-pr reviews/repairs only; a root combined review-and-merge entry delegates once to merge-pr before review work. Merge-pr always invokes parent-owned review-pr for every unmerged PR; that internal call returns to its parent and never re-delegates. Interpret intent semantically: discussion, negation, quoted commands, informational questions about behavior and base synchronization do not authorize merging a PR. An explicit action request phrased as a question, such as "Can you create a PR and merge it?", does authorize that requested sequence. Skill picker metadata must describe the PR-only default. Already-merged operations only observe and verify the exact result.
@@ -9259,6 +9279,16 @@ Implemented candidate diagnostic visibility in the deployed completion workflow 
 Revision 5 implements PR-only create-pr defaults, complete nested code-review before publication, early one-time combined review-and-merge delegation and mandatory parent-owned review-pr for every unmerged PR. Updated instructions, metadata, evaluations, direct release/image/Helm callers and documentation preserve receipts, grants, deadlines, publication checkpoints and SDLC isolation. Removed the redundant create-pr preparation flag and check-name exclusions. CI now resolves orchestration producer provenance; cxcli workflow tests enforce structural immutable action pinning without a golden release hash. Refreshed all eight affected installed skill payloads while preserving their owners. No commit, deployment, PR update or live merge was performed.
 
 #### Verification Evidence
+
+Implemented manual failed-result recovery in the completion helper, workflow and
+reusable template. Focused completion and merge-gate tests pass, including
+unauthorized/stale requests, untrusted artifact names, missing journals, distinct
+replacement routing and accepted dispatch with a lost acknowledgement. Workflow
+and release-qualification contract tests pass. Scoped private installation through
+the supported installer matched source bytes, and all ten recovery tests passed
+from the installed helper. Global activation is deferred to preserve concurrent
+consumers of the existing source-owned installation. Deployed recovery and
+renewed exact-result success remain pending.
 
 Revision 9 local verification: the new empty-association and discovery-to-publication regressions failed against the original helper and pass with the repair. All 69 merge-gate, 40 completion and 5 workflow-contract tests pass (114 total); the latter uses the CI-pinned PyYAML 6.0.3 in an isolated environment. Scoped Ruff lint, changed-range formatting, Python syntax, Markdown, paired-spec and diff checks pass. Unrelated pre-existing whole-file formatting was preserved. Independent read-only code/security review found no blocking issue and separately passed all 69 merge-gate tests. No deployment or installed-copy parity is claimed. After default-branch activation, a dedicated unmerged maintainer-owned fork PR must prove the empty-association path and same-head rerun transitions in the corresponding CI event handlers before hourly/manual recovery intervenes. Source tests, deployment, installed-copy parity and live evidence remain separate; no GitHub scheduling SLA is promised.
 
