@@ -217,15 +217,27 @@ jobs:
           original = '        for restart_round in range(6):\n'
           assert source.count(original) == 1, "diagnostic fixture boundary changed"
           injection = (
-              '        for endpoint in endpoints:\n'
+              '        for index, endpoint in enumerate(endpoints):\n'
               '            endpoint.command("tc", "qdisc", "add", "dev", "eth0", "root",\n'
-              '                             "netem", "delay", "50ms", "reorder", "50%", "50%")\n'
+              '                             "handle", "1:", "prio", "bands", "3")\n'
+              '            endpoint.command("tc", "qdisc", "add", "dev", "eth0",\n'
+              '                             "parent", "1:3", "handle", "30:", "netem",\n'
+              '                             "delay", "100ms" if index == 0 else "50ms")\n'
+              '            selector = ["match", "u8", "2" if index == 0 else "32", "0xff", "at", "46"]\n'
+              '            if index == 0:\n'
+              '                selector += ["match", "u16", "120", "0xffff", "at", "2"]\n'
+              '            endpoint.command("tc", "filter", "add", "dev", "eth0", "protocol", "ip",\n'
+              '                             "parent", "1:", "prio", "1", "u32",\n'
+              '                             "match", "ip", "protocol", "17", "0xff",\n'
+              '                             "match", "ip", "dport", "500", "0xffff",\n'
+              '                             *selector, "flowid", "1:3")\n'
               '            print(endpoint.command("tc", "-s", "qdisc", "show", "dev", "eth0").stdout)\n'
+              '            print(endpoint.command("tc", "-s", "filter", "show", "dev", "eth0", "parent", "1:").stdout)\n'
           )
           path.write_text(source.replace(original, injection + original))
-          print("Diagnostic only: 50ms delay, 50% reordering, 50% correlation; original ping rate")
+          print("Diagnostic only: peer 1 delays Main Mode authentication 100ms; peer 2 delays Quick Mode 50ms")
           PY
-          for trial in 1 2 3; do
+          for trial in 1; do
             python3 tests/systemd/run.py --modernization-only \
               --case-filter 'simultaneous_restart and ikev1' \
               --report "vpngw-systemd-test-diagnostic-${trial}.json"

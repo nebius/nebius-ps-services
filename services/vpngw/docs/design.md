@@ -12454,12 +12454,13 @@ and kernel version before fixture teardown. Record the restart round and policy
 identities. These observations occur only after the failure; they neither retry
 product transitions nor change the original deadlines or qualification oracle.
 Unavailable observations remain explicit and cannot mask the traffic failure.
-For the draft investigation, a manual diagnostic mode runs up to three fresh
-fixtures of the IKEv1 restart case and stops at its first failure. Only this
-diagnostic mode adds 50ms delay with 50% packet reordering and 50% correlation
-after warmup, recording each fixture queue. The original ping rate and strict
-traffic assertions remain unchanged. This is a new fault-injection trial,
-not qualification or proof of the original failure cause.
+For the draft investigation, a manual diagnostic mode runs one fresh IKEv1
+restart case. After warmup it delays peer 1 Main Mode authentication packets
+by 100ms and peer 2 Quick Mode packets by 50ms, using IPv4 UDP/500 filters
+inside the isolated fixture. These filters target the observed early Quick Mode
+ordering; ESP and the original ping rate remain unchanged. Record effective
+queues and filters. All strict assertions remain unchanged. This is a new
+fault-injection trial, not qualification or proof of the original failure cause.
 It rejects all candidate, merged-result and release qualification inputs, labels
 its artifacts as diagnostic, and leaves every ordinary CI path unchanged.
 Filtered diagnostic reports retain passing-case output for a healthy comparison.

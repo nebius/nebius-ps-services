@@ -6268,11 +6268,11 @@ capture both peers' IKE/CHILD sessions, kernel policies, key-free ESP state and
 XFRM counters after traffic, policy-identity or mismatch-counter failure.
 Diagnostics identify the failed round and do not relax packet delivery, policy
 identity or timing requirements.
-The draft investigation's manual `restart_diagnostic` workflow mode runs at most
-three fresh instances of the IKEv1 restart case, stopping at the first failure.
-Only this diagnostic mode adds 50ms of delay with 50% packet reordering and
-50% correlation after warmup. The original ping rate and strict traffic
-assertions remain unchanged; each fixture records its effective queue settings.
+The draft investigation's manual `restart_diagnostic` workflow mode runs one
+fresh IKEv1 restart case. After warmup, it delays the first peer's Main Mode
+authentication packets by 100ms and the second peer's Quick Mode packets by
+50ms. These fixture-only selectors target UDP/500; ESP and the original ping
+rate remain unchanged. Each fixture records its queue and filter settings.
 Its separate diagnostic artifacts cannot qualify a candidate, merged
 result or release; those identities are rejected together with this mode.
 Filtered diagnostic reports also retain captured output from passing cases so
