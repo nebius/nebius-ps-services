@@ -12411,7 +12411,7 @@ all-mode matrix remain unverified.
 
 <!-- /FEATURE: FEAT-039 -->
 
-<!-- FEATURE: FEAT-040 reqs=REQ-040 status=ready delivery=implemented priority=P1 version=3 -->
+<!-- FEATURE: FEAT-040 reqs=REQ-040 status=ready delivery=implemented priority=P1 version=4 -->
 ### FEAT-040: Reuse exact-commit release qualification
 
 #### Requirements Covered
@@ -12439,6 +12439,14 @@ result producer cannot disappear behind an older green run. Publication history
 accounts for deleted receipts and every attempt; proven pre-effect failures may
 retry, while every image or chart recovery effect retains new attempt-bound
 evidence for the original digest or archive before publication.
+
+Disposable native and historical Ubuntu fixtures use APT's native mirror transport
+with fixed official archive/Azure and security/Azure choices. Preserve the existing
+Ubuntu suites, components and archive signing key; bound each HTTP connection to
+ten seconds, disable same-mirror retries and reject incomplete index updates.
+This is fixture dependency acquisition, not a product recovery or deadline change.
+The native result binds the built image identity, and historical evidence also
+fingerprints its Dockerfile. Full test and historical-upgrade coverage stays required.
 
 #### Selected Option
 
@@ -12499,6 +12507,15 @@ AI controller remains disabled. Source templates and operator cutover guidance
 are aligned; installed and deployed qualification are separate boundaries.
 
 #### Verification Evidence
+
+An isolated probe on the exact Ubuntu 24.04 amd64 base (APT 2.8.3) rejected an
+unreachable sole archive, then recovered main and security indexes through the
+configured second official mirror with normal signature verification. The earlier
+single-mirror security timeout is retained as failed evidence. The planner-facing
+print-URI shape and exact archive download also passed. Both complete fixture
+images built for linux/amd64 through local emulation; the native build exercised
+recovery from a real security-mirror download failure. Scoped lint and independent
+review passed. Hosted native and package-history qualification remain required.
 
 Initial local validation passed 116 merge gate/completion tests, 71 release
 owner/recovery tests, 47 workflow/publication/qualification tests and the 2 MiB

@@ -9,9 +9,9 @@ review with independently verified CI, as described in merge-pr's
 [Actions protocol](../../../merge-pr/references/actions-protocol.md).
 
 Install the workflow templates under `.github/workflows` and the policy as
-`.github/merge-policy.json`. Copy both `merge-pr/scripts/merge_gate.py` and
-`merge_completion.py` from the same skill installation into `.github/scripts`.
-Keep this pair aligned with the templates. No agent runtime runs on Actions.
+`.github/merge-policy.json`. Copy `merge-pr/scripts/merge_gate.py`, `merge_completion.py` and
+`merge_recovery.py` from the same skill installation into `.github/scripts`.
+Keep these helpers aligned with the templates. No agent runtime runs on Actions.
 
 Use `ci.yml.template` as the complete input/checkout/evidence example. Replace
 `__CI_COMMAND__` with the repository's actual push-equivalent checks. For each
@@ -125,3 +125,36 @@ paired and exclusive of the five broker inputs. The current provider allows up
 to 25 workflow-dispatch inputs, as documented in [GitHub events](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_dispatch).
 Copy the optional producer only when its profile is configured. Tagged publishers
 are read-only consumers of qualification and never dispatch missing tests.
+
+## Historical recovery supersession
+
+A repository may approve an exact historical merge for recovery supersession
+when a verified successor contains its repairs. This is a distinct
+`merge-recovery-superseded/v1` record with outcome `superseded`, never successful
+CI, a completion receipt, or release qualification. Current CI, review,
+protection, merge and publication gates remain required.
+
+The optional `recovery_supersessions` policy freezes the repository ID, original
+and successor PR/head/result/broker identities, failed attempts, uncertain
+journal ID/digest, and successor completion artifact ID/digest. Generic policies
+have no approved pairs. A maintainer must approve and land that exact policy
+through normal review before issuing a fresh allowlisted default-branch manual
+dispatch with only `supersede_pr`. Actor and triggering actor must both be
+allowlisted; reruns and mixed inputs are rejected.
+
+The read-only issuance job shares the original per-PR dispatch lock. It verifies
+terminal prior producers and CI, authenticates successor exact-result CI and
+Pages, and preserves the uncertain journal as **unknown**. It uploads a separate
+30-day artifact and verifies the actual artifact ID, digest and expiry against
+the original intent's remaining 30-day discovery window. The record becomes
+usable only after the issuer job succeeds. Repeating issuance while a record
+exists is rejected; missing, changed, conflicting, expired or prematurely
+deleted evidence keeps that target blocked. Unrelated valid targets continue.
+
+Hourly recovery and targeted callbacks report the original as superseded and
+exclude it from dispatch/Pages matrices. Manual retry and a previously selected
+stale dispatch plan are fenced before effects. The ordinary `verify` and release
+paths still reject the failed original result. No CI cancellation, status write,
+merge, release, Pages request or journal deletion is part of issuance. Historical
+red runs remain visible. Policy reversal requires a separately accepted change;
+do not delete evidence to resume recovery.

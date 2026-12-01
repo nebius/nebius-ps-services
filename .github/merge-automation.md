@@ -279,7 +279,7 @@ Source, installed, CI and live acceptance evidence must be reported separately.
 ## Portability
 
 The canonical helpers are `skills/merge-pr/scripts/merge_gate.py` and
-`merge_completion.py`. Other repositories install them together under
+`merge_completion.py` and `merge_recovery.py`. Other repositories install them together under
 `.github/scripts` using the matching github-workflows templates. Adapt every CI
 workflow with the input/checkout/evidence contract and explicit path policy.
 Public examples use placeholders; repository-specific settings stay local.
@@ -447,3 +447,55 @@ protection, token defaults and fork approvals unchanged. GitHub rejected a rerun
 of the observed startup failure. A fresh natural
 [PR event run](https://github.com/nebius/nebius-ps-services/actions/runs/46528137092)
 subsequently completed the trusted observer successfully.
+
+## Historical recovery supersession
+
+A repository may approve an exact historical merge for recovery supersession
+when a verified successor contains its repairs. This is a distinct
+`merge-recovery-superseded/v1` record with outcome `superseded`, never successful
+CI, a completion receipt, or release qualification. Current CI, review,
+protection, merge and publication gates remain required.
+
+The optional `recovery_supersessions` policy freezes the repository ID, original
+and successor PR/head/result/broker identities, failed attempts, uncertain
+journal ID/digest, and successor completion artifact ID/digest. Generic policies
+have no approved pairs. A maintainer must approve and land that exact policy
+through normal review before issuing a fresh allowlisted default-branch manual
+dispatch with only `supersede_pr`. Actor and triggering actor must both be
+allowlisted; reruns and mixed inputs are rejected.
+
+The read-only issuance job shares the original per-PR dispatch lock. It verifies
+terminal prior producers and CI, authenticates successor exact-result CI and
+Pages, and preserves the uncertain journal as **unknown**. It uploads a separate
+30-day artifact and verifies the actual artifact ID, digest and expiry against
+the original intent's remaining 30-day discovery window. The record becomes
+usable only after the issuer job succeeds. Repeating issuance while a record
+exists is rejected; missing, changed, conflicting, expired or prematurely
+deleted evidence keeps that target blocked. Unrelated valid targets continue.
+
+Hourly recovery and targeted callbacks report the original as superseded and
+exclude it from dispatch/Pages matrices. Manual retry and a previously selected
+stale dispatch plan are fenced before effects. The ordinary `verify` and release
+paths still reject the failed original result. No CI cancellation, status write,
+merge, release, Pages request or journal deletion is part of issuance. Historical
+red runs remain visible. Policy reversal requires a separately accepted change;
+do not delete evidence to resume recovery.
+
+The approved repository pair is PR #270 at
+`697efb50673654e5e93c7cf5483d96068a3a24fd`, superseded for recovery by verified
+PR #296 at `5d11543f66deb31161136842a9ad9b38fcc930e8`. This does not qualify
+PR #270's failed source download or chart acquisition checks. The earlier
+exact-result partition-suite exception remains separate.
+
+After the policy and helper are deployed, issue this operation once:
+
+```bash
+gh workflow run merge-completion.yml --repo nebius/nebius-ps-services --ref main \
+  -f supersede_pr=270
+```
+
+Require successful `supersede-recovery`, then inspect the next scheduled
+`completion-candidates` summary for superseded PR #270 and its absence from the
+dispatch/Pages matrix. Check the unaffected current PR CI paths independently.
+Do not describe this retirement of historical recovery as successful historical
+CI or remove its failed evidence.

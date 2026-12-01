@@ -28,6 +28,17 @@ All notable changes to this project are tracked here. This changelog follows
   without the source's redistributed routes is not attached yet); created copies
   stay unused and the next `apply` resumes. Document `ignore_changes` on workload
   `route_table_id` for Terraform.
+- Fix Single-VM BGP route reconciliation that could stop making progress. When
+  the agent resumed a route plan, it re-observed the whole route inventory twice
+  for every request already verified, so each resumed tick cost more than the
+  last. Once about two requests were verified, the tick's 4-second budget expired
+  before the next request, the plan stayed pending, and `apply` refused while it
+  waited. A resume now re-proves all verified effects once and continues with the
+  next request; every new request is still admitted against a fresh observation.
+- Use APT's native mirror selection in the disposable native and historical
+  package fixtures, with official Ubuntu mirrors, bounded connection waits and
+  strict index-update failures. Retain package signatures, version/hash checks,
+  product deadlines and the complete qualification matrix.
 
 ## [nebius-vpngw-v0.7.2] - 2026-11-29
 

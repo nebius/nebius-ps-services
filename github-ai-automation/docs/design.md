@@ -1099,6 +1099,9 @@ inputs. Qualify actual Responses/tool/error loops, publish the same bytes in a
 separate packages-write job and independently verify anonymous pulls. Retain a
 manifest binding image, source/build inputs, Codex integrity, workflow and results.
 AI_AUTOMATION_AGENT_IMAGE_REF remains a manually promoted qualified immutable digest.
+The final sandbox stage explicitly installs `libatomic1`, required by the copied
+Node 26 runtime. Copying the Node executable alone does not transfer its shared
+library dependencies from the builder stage.
 
 #### Selected Option
 

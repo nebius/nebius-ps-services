@@ -420,7 +420,16 @@ def execute(
         # A reviewed ownership change deletes the old exact route before create.
         replacements = replaced_routes(plan)
         ordered = sorted(plan["requests"], key=lambda key: (priority(plan, key, replacements), key))
+        # A verified request already has its settled receipt, exact readback and
+        # ledger change saved, and the resume admission above re-proved every
+        # settled effect against one fresh observation. Skipping it makes no
+        # cloud call, so the next unverified request's own admission is the next
+        # observation. Re-admitting each verified request made a resume cost grow
+        # with progress until it no longer fit the agent's bounded tick.
+        verified = set(journal.state["transaction"]["verified"])
         for label in ordered:
+            if label in verified:
+                continue
             wanted = plan["requests"][label]
             actual = _admit(cloud, plan, observe)
             key = digest([approval, 0, label])
