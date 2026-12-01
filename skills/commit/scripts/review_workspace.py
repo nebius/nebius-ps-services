@@ -474,7 +474,10 @@ def execution_binding(tx, root, grant, ref):
             and record["grant_sha256"] == tx._digest_bytes(tx._stable_json(grant)), "published PR authority changed")
     binding = record["binding"]
     tx._pr.validate_binding(binding, root, tx._run_git)
+    origin = tx._git_text(root, "remote", "get-url", "--all", "origin")
     require(tx, binding["head_repository_id"] == binding["base_repository_id"]
+            and binding["head_repository"] == binding["repository"]
+            and origin in {tx._pr.repository_url(binding["repository"]), f"git@github.com:{binding['repository']}.git"}
             and binding["head_ref"] == ref.removeprefix("refs/heads/")
             and "refs/remotes/origin/" + binding["base_ref"] == grant["base_ref"], "published PR scope changed")
     return binding
@@ -492,7 +495,6 @@ def bind_published(tx, grant, record, session, selectors):
     head = ready_head(tx, root, child, state)
     binding, observed = tx._pr.intake(root, tx._run_git, selectors[ref], grant["base_ref"].removeprefix("refs/remotes/origin/"))
     require(tx, observed == head and binding["head_repository_id"] == binding["base_repository_id"]
-            and binding["push"] == tx._pr.origin_destination(root, tx._run_git)
             and binding["head_ref"] == ref.removeprefix("refs/heads/"), "published PR does not match isolated target")
     expected = {"grant_sha256": tx._digest_bytes(tx._stable_json(child)), "binding": binding}
     checkpoint = root.parent / "published-pr.json"

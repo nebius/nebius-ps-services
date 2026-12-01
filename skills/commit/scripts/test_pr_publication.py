@@ -755,6 +755,23 @@ class IsolatedPublicationTests(fixture.TransactionFixture):
         tx._atomic_json(checkpoint, value)
         self.assertEqual(self.publish(expected=2)['code'], 'scope_changed')
 
+    def test_foreign_repository_binding_is_rejected_before_publication(self):
+        self.repair()
+        self.publish()
+        self.bind()
+        checkpoint = self.root.parent / 'published-pr.json'
+        value = json.loads(checkpoint.read_text())
+        value['binding'].update(repository='person/fork', head_repository='person/fork',
+                                base_repository_id=2, head_repository_id=2, fetch=str(self.fork), push=str(self.fork))
+        tx._atomic_json(checkpoint, value)
+        self.assertEqual(self.publish(expected=2)['code'], 'scope_changed')
+
+    def test_binding_keeps_repository_identity_across_supported_transports(self):
+        self.repair()
+        self.publish()
+        with patch.object(tx._pr, 'origin_destination', return_value='git@github.com:org/base.git'):
+            self.bind()
+
     def test_unpublished_work_is_retained_on_cancel(self):
         self.repair()
         self.run_helper(*self.source_args('finish'), '--outcome', 'cancelled')
