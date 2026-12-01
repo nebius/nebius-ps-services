@@ -57,6 +57,9 @@ done-wave replay checkpoint. Execution-lock acquisition never waits while
 holding the project lock; worker liveness retries acquisition only. Failed-wave
 completion retains its serialized path. This does not isolate wave preparation
 or every final freshness check from project-lock cost.
+The liveness acquisition regression probes project-lock release after the
+contended owner has unwound, holding the next retry until the independent probe
+finishes; its real-process contention and exactly-once body checks remain required.
 
 The dispatch observation includes unregistered, undelivered program slices and
 their observed dependency, phase and retained-deferral waits. The coordinator
@@ -585,6 +588,10 @@ qualified observer repair uses ordinary same-plan helper settlement for a fresh
 evaluation while retaining the interrupted operation unchanged.
 Both verification runners bind result callbacks to the collected test identities,
 preserving case accounting when fixture setup changes test-object attributes.
+Factory source regression tests freeze Git commit dates and verify separate
+checkout paths and branch refs, parent bindings, and identical reviewed trees.
+Matching aggregate and integration commit hashes are valid when Git object
+content and metadata match; hash inequality is not an ownership boundary.
 Failure observations retain bounded exception types and catalog-relative source
 locations. Messages, source text, local values and external paths are excluded.
 

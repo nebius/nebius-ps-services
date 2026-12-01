@@ -16,6 +16,8 @@ import sys
 from urllib.parse import quote
 import zipfile
 
+import merge_recovery
+
 from merge_gate import (
     ACTIONS_BOT_ID,
     ApiFailure,
@@ -289,6 +291,10 @@ def retry_dispatch_plan(api, intent, policy, retry, result, *, for_dispatch=Fals
         if not artifact["name"].startswith(prefix) or artifact["expired"]:
             continue
         candidate = api.api(f"actions/runs/{artifact['workflow_run']['id']}")
+        # Retry authority can only originate from workflow_dispatch. Retain
+        # manual journals even if their operator has since been revoked.
+        if candidate["event"] != "workflow_dispatch":
+            continue
         if not producer_matches(api, candidate, policy["completion_workflow"], intent["base"]):
             continue
         trusted_run(api, candidate, policy["completion_workflow"], intent["base"])
@@ -611,10 +617,18 @@ def notify_result(api, policy, event):
 
 
 def targets(api, policy, event):
+    return merge_recovery.filter_targets(
+        api, policy, recovery_targets(api, policy, event),
+        retry=bool((event.get("inputs") or {}).get("retry_run_id")),
+    )
+
+
+def recovery_targets(api, policy, event):
     # Listing/transport failures remain global. Receipt errors are isolated by
     # artifact identity and become failing matrix entries, not successful skips.
     default = api.repo_info()["default_branch"]
     inputs = event.get("inputs") or {}
+    require(not inputs.get("supersede_pr"), "Supersession uses a separate issuance job")
     retry = retry_request(api, policy, event)
     if retry:
         return [{k: retry[k] for k in ("pr", "head", "run_id", "run_attempt")}]
@@ -897,6 +911,8 @@ def main():
     parser.add_argument(
         "action",
         choices=[
+            "supersede",
+            "verify-supersession",
             "notify-result",
             "targets",
             "prepare-dispatch",
@@ -920,6 +936,7 @@ def main():
     parser.add_argument("--output")
     parser.add_argument("--dispatch-record")
     parser.add_argument("--pages-record")
+    parser.add_argument("--supersession-record")
     parser.add_argument("--request", action="store_true")
     args = parser.parse_args()
     try:
@@ -935,6 +952,8 @@ def main():
             else {}
         )
         if args.action in {
+            "supersede",
+            "verify-supersession",
             "notify-result",
             "targets",
             "prepare-dispatch",
@@ -943,7 +962,11 @@ def main():
             "pages",
         }:
             trusted_runtime(api)
-        if args.action == "notify-result":
+        if args.action == "supersede":
+            result = merge_recovery.issue(api, policy, event)
+        elif args.action == "verify-supersession":
+            result = merge_recovery.verify_upload(api, policy, args.supersession_record)
+        elif args.action == "notify-result":
             result = notify_result(api, policy, event)
         elif args.action == "targets":
             result = targets(api, policy, event)
@@ -969,6 +992,8 @@ def main():
             intent = read_intent(
                 api, args.run_id, args.run_attempt, args.pr, args.head, policy
             )
+            if args.action in {"prepare-dispatch", "dispatch", "prepare-pages", "pages"}:
+                merge_recovery.fence(api, policy, intent)
             if args.action == "prepare-dispatch":
                 result = prepare_dispatch(api, intent, policy, retry=retry_request(api, policy, event))
                 with open(os.environ["GITHUB_OUTPUT"], "a") as stream:

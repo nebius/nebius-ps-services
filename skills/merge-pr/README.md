@@ -15,6 +15,11 @@ Independently verified terminal completion receipts keep finished operations
 settled when older intent artifacts remain after the cutover. Unfinished or
 unverified operations still fail closed.
 
+Manual retry discovery excludes scheduled and workflow-completion producers
+before ancestry checks and journal downloads. Manual journals still require
+complete provenance validation, including journals from revoked operators;
+an uncertain prior dispatch remains blocked.
+
 `merge-pr` verifies and merges a GitHub pull request outside the Agentic SDLC
 workflow. It is the general-purpose merge primitive used by release publishing
 skills after `create-pr` opens or reuses a release-prep PR. It reports merge,
@@ -210,3 +215,36 @@ Use `merge-pr --wait-for-result` to wait for full result CI and Pages. Release
 publication instead verifies its exact-commit service/shared publisher profile.
 Additional live/cloud/UAT campaigns are opt-in; required CI, review, recorded
 failures and cleanup remain binding. SDLC retains its accepted delivery boundary.
+
+## Historical recovery supersession
+
+A repository may approve an exact historical merge for recovery supersession
+when a verified successor contains its repairs. This is a distinct
+`merge-recovery-superseded/v1` record with outcome `superseded`, never successful
+CI, a completion receipt, or release qualification. Current CI, review,
+protection, merge and publication gates remain required.
+
+The optional `recovery_supersessions` policy freezes the repository ID, original
+and successor PR/head/result/broker identities, failed attempts, uncertain
+journal ID/digest, and successor completion artifact ID/digest. Generic policies
+have no approved pairs. A maintainer must approve and land that exact policy
+through normal review before issuing a fresh allowlisted default-branch manual
+dispatch with only `supersede_pr`. Actor and triggering actor must both be
+allowlisted; reruns and mixed inputs are rejected.
+
+The read-only issuance job shares the original per-PR dispatch lock. It verifies
+terminal prior producers and CI, authenticates successor exact-result CI and
+Pages, and preserves the uncertain journal as **unknown**. It uploads a separate
+30-day artifact and verifies the actual artifact ID, digest and expiry against
+the original intent's remaining 30-day discovery window. The record becomes
+usable only after the issuer job succeeds. Repeating issuance while a record
+exists is rejected; missing, changed, conflicting, expired or prematurely
+deleted evidence keeps that target blocked. Unrelated valid targets continue.
+
+Hourly recovery and targeted callbacks report the original as superseded and
+exclude it from dispatch/Pages matrices. Manual retry and a previously selected
+stale dispatch plan are fenced before effects. The ordinary `verify` and release
+paths still reject the failed original result. No CI cancellation, status write,
+merge, release, Pages request or journal deletion is part of issuance. Historical
+red runs remain visible. Policy reversal requires a separately accepted change;
+do not delete evidence to resume recovery.

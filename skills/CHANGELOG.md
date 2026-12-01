@@ -4,6 +4,21 @@ All notable changes to the reusable Agent Skills are tracked here.
 
 ## [Unreleased]
 
+- Synchronize the Worktree liveness lock regression after acquisition unwind
+  and before retry, preventing the probe from racing valid lock ownership.
+  Retain real-process contention, lock-release and exactly-once body assertions;
+  production lock and retry behavior is unchanged.
+
+- Add explicit historical recovery supersession with exact original/successor
+  identities, authenticated evidence, operator-only issuance and expiry checks.
+  Preserve failed CI and uncertain journals; current PR, CI and release gates
+  remain unchanged. Missing disposition evidence blocks only its target.
+  Include the recovery helper in the closed protected-merge support group.
+
+- Exclude scheduled and workflow-completion journals before downloading manual
+  retry evidence. Preserve revoked-operator history, uncertain-dispatch guards
+  and exact-result checks while reducing retained-history scan costs.
+
 - Preserve the real index timestamp in temporary commit previews so Git's
   cached file metadata cannot hide same-size edits. Keep exact reviewed-tree
   checks, private preview ownership and real-index preservation unchanged.
@@ -2139,6 +2154,11 @@ All notable changes to the reusable Agent Skills are tracked here.
 
 ### Changed
 
+- Allow explicitly requested new PR branches in private execution repositories
+  while preserving a dirty caller. Freeze the remote base and absent target,
+  retain canonical commit and push gates, and bind the created PR without
+  replacing the original authority or absorbing unrelated work.
+
 - Make `design` load and apply relevant `nebius`, `ai-agent-design`, `ai-stack`
   and `app-stack` workflows, reusing AI component decisions before application
   selection. Add Nebius design-only advice for fixed or undecided providers
@@ -2173,6 +2193,10 @@ All notable changes to the reusable Agent Skills are tracked here.
   change together without converting old authority; delegated schemas stay intact.
 
 ### Fixed
+
+- Make the factory source epoch regression deterministic when aggregate and
+  integration commits share a timestamp. Verify checkout and branch ownership,
+  exact parents and source trees without requiring different commit hashes.
 
 - Validate synchronized PR publication against the authoritative live base ref,
   and settle proven successful pushes after concurrent PR closure or merge.
