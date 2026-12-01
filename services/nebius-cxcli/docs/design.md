@@ -9924,7 +9924,7 @@ The focused report-contract, installation, progress, profiling and architecture 
 
 <!-- /FEATURE: FEAT-049 -->
 
-<!-- FEATURE: FEAT-050 reqs=REQ-042 status=ready delivery=implemented priority=P1 version=13 -->
+<!-- FEATURE: FEAT-050 reqs=REQ-042 status=ready delivery=implemented priority=P1 version=14 -->
 ### FEAT-050: Custom NAT component and staged routing
 
 #### Requirements Covered
@@ -10109,6 +10109,20 @@ The second Terraform stage compares authored subnet fields rather than raw provi
 Optional/computed pool exceptions require a selected subnet ID and exact resource address under the canonical bundled VPC source recorded in the frozen render manifest. Resolve catalog defaults with the renderer's options, honor Terraform's optional-null defaults, and reject unresolved subnet-input bindings or replacement module sources. Whole public-pool recomputation is permitted only when the canonical module leaves public pools inherited; schema optional/computed flags alone grant no permission.
 
 Implementation: nat_gateway_state.py owns recursive admission; nat_gateway_activation_inputs.py binds computed-default exceptions to effective VPC inputs and source/module identity; nat_gateway_deploy.py passes that evidence before applying the exact saved plan. An offline Terraform 1.17.0 plan with Nebius 0.6.75 reproduces the original rejection and passes the repaired guard. Regression coverage includes nested pool changes and unknowns, identity, labels, replacement actions, custom sources, address substitution, catalog defaults, bindings, null defaults and apply ordering. Source validation remains separate from live route activation, egress probes and cleanup; REQ-042 stays active and delivery stays implemented.
+
+Fixture acquisition follow-up: both isolated NAT images retain their pinned
+Ubuntu base, package lists, signing keys, test deadlines and security checks.
+Native APT mirror selection uses official Azure/archive endpoints for main
+suites and security/Azure endpoints for security suites, ten-second HTTP waits
+and strict index failures. This repairs the locally reproduced dependency
+setup failure; it does not change gateway bootstrap or SSH transport behavior.
+Both fixture runners retain plain build diagnostics; the probe build streams
+into pytest capture instead of hiding its subprocess output. Local image builds
+and focused runner contracts are distinct from hosted runtime qualification;
+both repaired complete amd64 images build successfully under local emulation,
+including observed security-mirror fallback. Three existing runner cleanup
+contracts pass in restricted execution. Hosted qualification of the updated
+images remains pending.
 
 <!-- /FEATURE: FEAT-050 -->
 <!-- FEATURE: FEAT-051 reqs=REQ-043 status=ready delivery=verified priority=P1 version=3 -->
