@@ -83,7 +83,13 @@ filtered collection, so a partial trial cannot be presented as all seven cases.
 
 Run `python3 tests/systemd/run.py` from the service directory. This explicitly
 builds and starts a disposable Ubuntu 24.04 container with systemd as PID 1,
-then removes its uniquely named container and image. Docker and a Linux kernel
+then removes its uniquely named container and image. Both native and historical
+package fixtures use APT's built-in mirror selection for Ubuntu archives, with
+official Azure/archive mirrors and a security/Azure mirror pair. Ubuntu suites,
+components and signing keys are retained. Each HTTP connection is bounded at ten
+seconds, same-mirror retries are disabled, and incomplete index updates fail.
+This fixture transport policy does not change product observation deadlines or
+the package/version/hash checks required for qualification. Docker and a Linux kernel
 with XFRM interface support (`CONFIG_XFRM_INTERFACE`) are required. Some Docker
 Desktop kernels lack that support; use a disposable Ubuntu VM or Linux runner
 for the complete lane. Missing XFRM support fails fixture setup, rather than
