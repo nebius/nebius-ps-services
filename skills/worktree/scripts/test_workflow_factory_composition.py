@@ -8,9 +8,25 @@ from unittest import mock
 import workflow_composition as composition
 import workflow_execution as engine
 import workflow_factory as factory
+import workflow_validation as validation
 import test_workflow_factory_epochs as epoch_fixture
 from workflow_state import WorkflowError, digest, read, write
 from test_workflow_execution import git
+
+
+def composition_process_fixture(run_dir):
+    """Retain real evaluators for composition-only synthetic lifecycle state."""
+    real_process = validation.run_owned
+
+    def fixture_process(*args, **options):
+        # Workspace registration is a neighboring seam; the expected composition
+        # checkout and all real process/control observations remain enforced.
+        assert options["workspace_run"] == run_dir
+        cwd = Path(options["cwd"])
+        assert cwd.name == "checkout" and cwd.parent.parent == run_dir / "factory/compositions"
+        return real_process(*args, **{**options, "workspace_run": None})
+
+    return mock.patch.object(validation, "run_owned", side_effect=fixture_process)
 
 
 class CompositionTests(unittest.TestCase):
@@ -53,6 +69,7 @@ class CompositionTests(unittest.TestCase):
                     f"p=Path({str(self.counter)!r}); p.write_text((p.read_text() if p.exists() else '')+'{name}\\n')"],
                     "execution_policy": {"observation_interval_seconds": 1, "deadline": None}, "environment_keys": []}}
         for patch in (
+            composition_process_fixture(self.run),
             mock.patch("workflow_objectives.authorize_coordinator", return_value=({"coordinator_session_sha256": "f" * 64}, {})),
             mock.patch("workflow_objectives.check_dispatch"),
             mock.patch.object(composition, "candidate_admission", side_effect=lambda _r, ex: {**self.binding, "execution_id": ex}),

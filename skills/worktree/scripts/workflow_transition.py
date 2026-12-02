@@ -115,6 +115,10 @@ def _load_skill_support(group, anchor_file, declared_path, *, source_only=False)
 # END shared runtime bootstrap
 _load_skill_support('runtime', __file__, 'worktree/scripts/workflow_transition.py')
 
+if __name__ == "__main__":
+    from workflow_runtime import dispatch
+    dispatch(__file__)
+
 from workflow_execution import (  # noqa: E402 — verified bootstrap precedes runtime imports
     ExecutionError,
     refill_wave,
@@ -205,10 +209,10 @@ def parser() -> argparse.ArgumentParser:
     value = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     sub = value.add_subparsers(dest="command", required=True)
 
-    for name in ("factory-activate", "factory-queue-inputs", "factory-advance-epoch", "factory-revise-program", "factory-rebind-candidate",
+    for name in ("factory-activate", "factory-queue-inputs", "factory-publish-inputs", "factory-advance-epoch", "factory-revise-program", "factory-rebind-candidate",
                  "factory-evidence-prepare", "factory-evidence-adopt",
                  "composition-prepare", "composition-validate", "composition-retire", "composition-finalize", "composition-supersede-helper"):
-        command = sub.add_parser(name)
+        command = sub.add_parser(name, allow_abbrev=False)
         command.add_argument("--run-dir", type=Path, required=True)
         if name == "factory-activate":
             command.add_argument("--expected-policy", required=True)
@@ -220,7 +224,7 @@ def parser() -> argparse.ArgumentParser:
             command.add_argument("--expected-epoch", required=True)
             if name == "factory-evidence-prepare":
                 command.add_argument("--candidate", type=Path, required=True)
-            if name == "factory-queue-inputs":
+            if name in {"factory-queue-inputs", "factory-publish-inputs"}:
                 command.add_argument("--proposal", type=Path, required=True)
             if name == "factory-rebind-candidate":
                 command.add_argument("--execution", required=True)
@@ -245,7 +249,7 @@ def parser() -> argparse.ArgumentParser:
                 command.add_argument("--message", required=True)
 
     for name in ("phase-register", "phase-read", "phase-checkpoint", "phase-upgrade"):
-        command = sub.add_parser(name)
+        command = sub.add_parser(name, allow_abbrev=False)
         command.add_argument("--run-dir", type=Path, required=True)
         command.add_argument("--execution", required=True)
         if name == "phase-register":
@@ -260,59 +264,59 @@ def parser() -> argparse.ArgumentParser:
             command.add_argument("--expected-sha256", required=True)
 
     for name in ("steering-inputs", "steering-ready", "planning-check"):
-        command = sub.add_parser(name)
+        command = sub.add_parser(name, allow_abbrev=False)
         command.add_argument("--run-dir", type=Path, required=True)
         command.add_argument("--execution", required=True)
         command.add_argument("--plan", type=Path)
         if name == "steering-ready":
             command.add_argument("--inputs-sha256", required=True)
-    isolation = sub.add_parser("validation-isolation-review")
+    isolation = sub.add_parser("validation-isolation-review", allow_abbrev=False)
     isolation.add_argument("--run-dir", type=Path, required=True)
     isolation.add_argument("--execution", required=True)
     isolation.add_argument("--review", type=Path, required=True)
     for name in ("corrections-pause", "corrections-resume"):
-        command = sub.add_parser(name)
+        command = sub.add_parser(name, allow_abbrev=False)
         command.add_argument("--run-dir", type=Path, required=True)
-    diagnostics = sub.add_parser("diagnostic-admit")
+    diagnostics = sub.add_parser("diagnostic-admit", allow_abbrev=False)
     diagnostics.add_argument("--run-dir", type=Path, required=True)
     diagnostics.add_argument("--event", type=Path, required=True)
     diagnostics.add_argument("--questions", type=Path, required=True)
-    result_check = sub.add_parser("check-result")
+    result_check = sub.add_parser("check-result", allow_abbrev=False)
     result_check.add_argument("--assignment", type=Path, required=True)
     result_check.add_argument("--result", type=Path, required=True)
 
-    specs = sub.add_parser("prepare-specs")
+    specs = sub.add_parser("prepare-specs", allow_abbrev=False)
     specs.add_argument("--run-dir", type=Path, required=True)
     specs.add_argument("--project-root", type=Path, required=True)
     specs.add_argument("--execution", required=True)
 
-    prepare = sub.add_parser("prepare")
+    prepare = sub.add_parser("prepare", allow_abbrev=False)
     prepare.add_argument("--run-dir", type=Path, required=True)
     prepare.add_argument("--project-root", type=Path, required=True)
     prepare.add_argument("--execution", required=True)
     prepare.add_argument("--plan", type=Path, required=True)
     prepare.add_argument("--capacity", type=int, default=None)
 
-    tdd = sub.add_parser("seal-tdd")
+    tdd = sub.add_parser("seal-tdd", allow_abbrev=False)
     tdd.add_argument("--run-dir", type=Path, required=True)
     tdd.add_argument("--execution", required=True)
     tdd.add_argument("--message", required=True)
 
-    revision = sub.add_parser("prepare-design-revision")
+    revision = sub.add_parser("prepare-design-revision", allow_abbrev=False)
     revision.add_argument("--run-dir", type=Path, required=True)
     revision.add_argument("--execution", required=True)
     revision.add_argument("--classification-id", required=True)
     revision.add_argument("--dispatch-id", required=True)
     revision.add_argument("--termination", type=Path, action="append", required=True)
 
-    revision_seal = sub.add_parser("seal-design-revision")
+    revision_seal = sub.add_parser("seal-design-revision", allow_abbrev=False)
     revision_seal.add_argument("--run-dir", type=Path, required=True)
     revision_seal.add_argument("--execution", required=True)
     revision_seal.add_argument("--revision-id", required=True)
     revision_seal.add_argument("--publication-operation-id", required=True)
     revision_seal.add_argument("--message", required=True)
 
-    test_revision = sub.add_parser("prepare-test-revision")
+    test_revision = sub.add_parser("prepare-test-revision", allow_abbrev=False)
     test_revision.add_argument("--run-dir", type=Path, required=True)
     test_revision.add_argument("--execution", required=True)
     test_revision.add_argument("--classification-id", required=True)
@@ -321,14 +325,14 @@ def parser() -> argparse.ArgumentParser:
     test_revision.add_argument("--file", action="append", required=True)
     test_revision.add_argument("--helper-review", type=Path)
 
-    test_seal = sub.add_parser("seal-test-revision")
+    test_seal = sub.add_parser("seal-test-revision", allow_abbrev=False)
     test_seal.add_argument("--run-dir", type=Path, required=True)
     test_seal.add_argument("--execution", required=True)
     test_seal.add_argument("--revision-id", required=True)
     test_seal.add_argument("--review", type=Path, required=True)
     test_seal.add_argument("--message", required=True)
 
-    completed_test = sub.add_parser("prepare-completed-test-revision")
+    completed_test = sub.add_parser("prepare-completed-test-revision", allow_abbrev=False)
     completed_test.add_argument("--run-dir", type=Path, required=True)
     completed_test.add_argument("--execution", required=True)
     completed_test.add_argument("--classification-id", required=True)
@@ -336,25 +340,25 @@ def parser() -> argparse.ArgumentParser:
     completed_test.add_argument("--composition-reference", required=True)
     completed_test.add_argument("--declaration", type=Path, required=True)
 
-    completed_pin = sub.add_parser("prepare-completed-test-pin-revision")
+    completed_pin = sub.add_parser("prepare-completed-test-pin-revision", allow_abbrev=False)
     completed_pin.add_argument("--run-dir", type=Path, required=True)
     completed_pin.add_argument("--execution", required=True)
     completed_pin.add_argument("--classification-id", required=True)
     completed_pin.add_argument("--dispatch-id", required=True)
     completed_pin.add_argument("--declaration", type=Path, required=True)
 
-    completed_observe = sub.add_parser("observe-completed-test-revision")
+    completed_observe = sub.add_parser("observe-completed-test-revision", allow_abbrev=False)
     completed_observe.add_argument("--run-dir", type=Path, required=True)
     completed_observe.add_argument("--execution", required=True)
 
-    completed_seal = sub.add_parser("seal-completed-test-revision")
+    completed_seal = sub.add_parser("seal-completed-test-revision", allow_abbrev=False)
     completed_seal.add_argument("--run-dir", type=Path, required=True)
     completed_seal.add_argument("--execution", required=True)
     completed_seal.add_argument("--revision-id", required=True)
     completed_seal.add_argument("--review", type=Path, required=True)
     completed_seal.add_argument("--message", required=True)
 
-    validation_revision = sub.add_parser("prepare-validation-revision")
+    validation_revision = sub.add_parser("prepare-validation-revision", allow_abbrev=False)
     validation_revision.add_argument("--run-dir", type=Path, required=True)
     validation_revision.add_argument("--execution", required=True)
     validation_revision.add_argument("--classification-id", required=True)
@@ -363,27 +367,27 @@ def parser() -> argparse.ArgumentParser:
     validation_revision.add_argument("--formatter", type=Path, required=True)
     validation_revision.add_argument("--helper-review", type=Path)
 
-    validation_seal = sub.add_parser("seal-validation-revision")
+    validation_seal = sub.add_parser("seal-validation-revision", allow_abbrev=False)
     validation_seal.add_argument("--run-dir", type=Path, required=True)
     validation_seal.add_argument("--execution", required=True)
     validation_seal.add_argument("--revision-id", required=True)
     validation_seal.add_argument("--review", type=Path, required=True)
     validation_seal.add_argument("--message", required=True)
 
-    baseline_revision = sub.add_parser("prepare-baseline-revision")
+    baseline_revision = sub.add_parser("prepare-baseline-revision", allow_abbrev=False)
     baseline_revision.add_argument("--run-dir", type=Path, required=True)
     baseline_revision.add_argument("--execution", required=True)
     baseline_revision.add_argument("--classification-id", required=True)
     baseline_revision.add_argument("--dispatch-id", required=True)
     baseline_revision.add_argument("--formatter", type=Path, required=True)
-    baseline_seal = sub.add_parser("seal-baseline-revision")
+    baseline_seal = sub.add_parser("seal-baseline-revision", allow_abbrev=False)
     baseline_seal.add_argument("--run-dir", type=Path, required=True)
     baseline_seal.add_argument("--execution", required=True)
     baseline_seal.add_argument("--revision-id", required=True)
     baseline_seal.add_argument("--review", type=Path, required=True)
     baseline_seal.add_argument("--message", required=True)
 
-    source_revision = sub.add_parser("prepare-source-revision")
+    source_revision = sub.add_parser("prepare-source-revision", allow_abbrev=False)
     source_revision.add_argument("--run-dir", type=Path, required=True)
     source_revision.add_argument("--execution", required=True)
     source_revision.add_argument("--classification-id", required=True)
@@ -392,19 +396,19 @@ def parser() -> argparse.ArgumentParser:
     source_revision.add_argument("--declaration", type=Path, required=True)
     source_revision.add_argument("--helper-review", type=Path)
 
-    pending_helpers = sub.add_parser("adopt-pending-source-helpers")
+    pending_helpers = sub.add_parser("adopt-pending-source-helpers", allow_abbrev=False)
     pending_helpers.add_argument("--run-dir", type=Path, required=True)
     pending_helpers.add_argument("--execution", required=True)
     pending_helpers.add_argument("--classification-id", required=True)
     pending_helpers.add_argument("--dispatch-id", required=True)
 
-    amendment = sub.add_parser("amend-prepared-source")
+    amendment = sub.add_parser("amend-prepared-source", allow_abbrev=False)
     amendment.add_argument("--run-dir", type=Path, required=True)
     amendment.add_argument("--execution", required=True)
     amendment.add_argument("--classification-id", required=True)
     amendment.add_argument("--dispatch-id", required=True)
 
-    source_seal = sub.add_parser("seal-source-revision")
+    source_seal = sub.add_parser("seal-source-revision", allow_abbrev=False)
     source_seal.add_argument("--run-dir", type=Path, required=True)
     source_seal.add_argument("--execution", required=True)
     source_seal.add_argument("--revision-id", required=True)
@@ -412,7 +416,7 @@ def parser() -> argparse.ArgumentParser:
     source_seal.add_argument("--review", type=Path, required=True)
     source_seal.add_argument("--message", required=True)
 
-    source_bind = sub.add_parser("bind-source-verification")
+    source_bind = sub.add_parser("bind-source-verification", allow_abbrev=False)
     source_bind.add_argument("--run-dir", type=Path, required=True)
     source_bind.add_argument("--execution", required=True)
     source_bind.add_argument("--dispatch-id", required=True)
@@ -420,51 +424,51 @@ def parser() -> argparse.ArgumentParser:
     source_bind.add_argument("--task", required=True)
     source_bind.add_argument("--review", type=Path, required=True)
 
-    wave = sub.add_parser("wave-prepare")
+    wave = sub.add_parser("wave-prepare", allow_abbrev=False)
     wave.add_argument("--run-dir", type=Path, required=True)
     wave.add_argument("--execution", required=True)
     wave.add_argument("--wave", required=True)
 
-    batch = sub.add_parser("wave-refill")
+    batch = sub.add_parser("wave-refill", allow_abbrev=False)
     batch.add_argument("--run-dir", type=Path, required=True)
     batch.add_argument("--execution", required=True)
     batch.add_argument("--wave", required=True)
 
-    reconciliation = sub.add_parser("worker-reconcile")
+    reconciliation = sub.add_parser("worker-reconcile", allow_abbrev=False)
     for name in ("execution", "wave", "task"):
         reconciliation.add_argument("--" + name, required=True)
     reconciliation.add_argument("--run-dir", type=Path, required=True)
     reconciliation.add_argument("--termination", type=Path, required=True)
 
-    accept = sub.add_parser("task-accept")
+    accept = sub.add_parser("task-accept", allow_abbrev=False)
     accept.add_argument("--assignment", type=Path, required=True)
-    resolve = sub.add_parser("acceptance-resolve")
+    resolve = sub.add_parser("acceptance-resolve", allow_abbrev=False)
     resolve.add_argument("--run-dir", type=Path, required=True)
     resolve.add_argument("--candidate", type=Path, required=True)
     resolve.add_argument("--criterion", action="append")
     resolve.add_argument("--repair-dispatch", type=Path)
 
     for command in ("runtime-acquire", "runtime-verify", "runtime-release"):
-        resource = sub.add_parser(command)
+        resource = sub.add_parser(command, allow_abbrev=False)
         resource.add_argument("--assignment", type=Path, required=True)
         resource.add_argument("--resource", required=True)
         if command == "runtime-release":
             resource.add_argument("--termination", type=Path)
 
-    admission = sub.add_parser("task-admit")
+    admission = sub.add_parser("task-admit", allow_abbrev=False)
     admission.add_argument("--run-dir", type=Path, required=True)
     admission.add_argument("--execution", required=True)
     admission.add_argument("--wave", required=True)
     admission.add_argument("--task", required=True)
     admission.add_argument("--termination", type=Path, required=True)
 
-    replan = sub.add_parser("replan-future")
+    replan = sub.add_parser("replan-future", allow_abbrev=False)
     replan.add_argument("--run-dir", type=Path, required=True)
     replan.add_argument("--execution", required=True)
     replan.add_argument("--plan", type=Path, required=True)
     replan.add_argument("--capacity", type=int, default=None)
 
-    task_start = sub.add_parser("task-start")
+    task_start = sub.add_parser("task-start", allow_abbrev=False)
     task_start.add_argument("--run-dir", type=Path, required=True)
     task_start.add_argument("--execution", required=True)
     task_start.add_argument("--wave", required=True)
@@ -472,7 +476,7 @@ def parser() -> argparse.ArgumentParser:
     task_start.add_argument("--assignment-digest", required=True)
     task_start.add_argument("--scope-cwd", type=Path, required=True)
 
-    task_arm = sub.add_parser("task-arm")
+    task_arm = sub.add_parser("task-arm", allow_abbrev=False)
     task_arm.add_argument("--run-dir", type=Path, required=True)
     task_arm.add_argument("--execution", required=True)
     task_arm.add_argument("--wave", required=True)
@@ -480,7 +484,7 @@ def parser() -> argparse.ArgumentParser:
     task_arm.add_argument("--assignment-digest", required=True)
     task_arm.add_argument("--next-session-sha256")
 
-    task_requeue = sub.add_parser("task-requeue")
+    task_requeue = sub.add_parser("task-requeue", allow_abbrev=False)
     task_requeue.add_argument("--run-dir", type=Path, required=True)
     task_requeue.add_argument("--execution", required=True)
     task_requeue.add_argument("--wave", required=True)
@@ -490,7 +494,7 @@ def parser() -> argparse.ArgumentParser:
     task_requeue.add_argument("--confirmed-stopped", action="store_true")
     task_requeue.add_argument("--termination", type=Path)
 
-    task_heartbeat = sub.add_parser("task-heartbeat")
+    task_heartbeat = sub.add_parser("task-heartbeat", allow_abbrev=False)
     task_heartbeat.add_argument("--run-dir", type=Path, required=True)
     task_heartbeat.add_argument("--execution", required=True)
     task_heartbeat.add_argument("--wave", required=True)
@@ -498,14 +502,14 @@ def parser() -> argparse.ArgumentParser:
     task_heartbeat.add_argument("--assignment-digest", required=True)
     task_heartbeat.add_argument("--phase", required=True)
 
-    task_watch = sub.add_parser("task-watch")
+    task_watch = sub.add_parser("task-watch", allow_abbrev=False)
     task_watch.add_argument("--run-dir", type=Path, required=True)
     task_watch.add_argument("--execution", required=True)
     task_watch.add_argument("--wave", required=True)
     task_watch.add_argument("--task", required=True)
     task_watch.add_argument("--assignment-digest", required=True)
 
-    approval = sub.add_parser("authorize-recovery")
+    approval = sub.add_parser("authorize-recovery", allow_abbrev=False)
     approval.add_argument("--run-dir", type=Path, required=True)
     approval.add_argument("--execution", required=True)
     approval.add_argument("--wave", required=True)
@@ -514,7 +518,7 @@ def parser() -> argparse.ArgumentParser:
     approval.add_argument("--next-session-sha256", required=True)
 
     for name in ("prelaunch-context", "authorize-prelaunch-upgrade"):
-        prelaunch = sub.add_parser(name)
+        prelaunch = sub.add_parser(name, allow_abbrev=False)
         prelaunch.add_argument("--run-dir", type=Path, required=True)
         prelaunch.add_argument("--execution", required=True)
         prelaunch.add_argument("--wave", required=True)
@@ -522,7 +526,7 @@ def parser() -> argparse.ArgumentParser:
         if name == "authorize-prelaunch-upgrade":
             prelaunch.add_argument("--review", type=Path, required=True)
 
-    support_recovery = sub.add_parser("authorize-support-recovery")
+    support_recovery = sub.add_parser("authorize-support-recovery", allow_abbrev=False)
     support_recovery.add_argument("--run-dir", type=Path, required=True)
     support_recovery.add_argument("--execution", required=True)
     support_recovery.add_argument("--wave", required=True)
@@ -530,11 +534,11 @@ def parser() -> argparse.ArgumentParser:
     support_recovery.add_argument("--termination", type=Path, required=True)
     support_recovery.add_argument("--review", type=Path, required=True)
     support_recovery.add_argument("--next-session-sha256", required=True)
-    helper_cohort = sub.add_parser("adopt-helper-cohort")
+    helper_cohort = sub.add_parser("adopt-helper-cohort", allow_abbrev=False)
     helper_cohort.add_argument("--run-dir", type=Path, required=True)
     helper_cohort.add_argument("--manifest", type=Path, required=True)
 
-    task_recover = sub.add_parser("task-recover")
+    task_recover = sub.add_parser("task-recover", allow_abbrev=False)
     task_recover.add_argument("--run-dir", type=Path, required=True)
     task_recover.add_argument("--execution", required=True)
     task_recover.add_argument("--wave", required=True)
@@ -543,7 +547,7 @@ def parser() -> argparse.ArgumentParser:
     task_recover.add_argument("--expected-attempt", type=int, required=True)
     task_recover.add_argument("--confirmed-stopped", action="store_true")
 
-    task_finish = sub.add_parser("task-finish")
+    task_finish = sub.add_parser("task-finish", allow_abbrev=False)
     task_finish.add_argument("--run-dir", type=Path, required=True)
     task_finish.add_argument("--termination", type=Path, required=True)
     task_finish.add_argument("--execution", required=True)
@@ -553,7 +557,7 @@ def parser() -> argparse.ArgumentParser:
     task_finish.add_argument("--message", default="")
     task_finish.add_argument("--oracle-evidence-json", default="null")
 
-    ingest = sub.add_parser("task-result")
+    ingest = sub.add_parser("task-result", allow_abbrev=False)
     ingest.add_argument("--run-dir", type=Path, required=True)
     ingest.add_argument("--execution", required=True)
     ingest.add_argument("--wave", required=True)
@@ -561,31 +565,31 @@ def parser() -> argparse.ArgumentParser:
     ingest.add_argument("--result", type=Path, required=True)
     ingest.add_argument("--termination", type=Path, required=True)
 
-    integrate = sub.add_parser("wave-integrate")
+    integrate = sub.add_parser("wave-integrate", allow_abbrev=False)
     integrate.add_argument("--run-dir", type=Path, required=True)
     integrate.add_argument("--execution", required=True)
     integrate.add_argument("--wave", required=True)
 
-    complete = sub.add_parser("wave-complete")
+    complete = sub.add_parser("wave-complete", allow_abbrev=False)
     complete.add_argument("--run-dir", type=Path, required=True)
     complete.add_argument("--execution", required=True)
     complete.add_argument("--wave", required=True)
     complete.add_argument("--receipt", type=Path, required=True)
 
-    validation = sub.add_parser("validate-target")
+    validation = sub.add_parser("validate-target", allow_abbrev=False)
     validation.add_argument("--run-dir", type=Path, required=True)
     validation.add_argument("--execution", required=True)
     validation.add_argument("--wave", required=True)
     validation.add_argument("--task", default=None)
 
-    policy = sub.add_parser("configure-policy")
+    policy = sub.add_parser("configure-policy", allow_abbrev=False)
     policy.add_argument("--run-dir", type=Path, required=True)
     policy.add_argument("--worker-limit", type=int, default=None)
     policy.add_argument("--wave-task-limit", type=int, default=None)
     policy.add_argument("--worker-worktree-limit", type=int, default=None)
     policy.add_argument("--min-available-memory-gib", type=float, default=None)
 
-    revision = sub.add_parser("revise-policy")
+    revision = sub.add_parser("revise-policy", allow_abbrev=False)
     revision.add_argument("--run-dir", type=Path, required=True)
     revision.add_argument("--expected-sha256", required=True)
     revision.add_argument("--max-parallel-workers", type=int, required=True)
@@ -593,21 +597,21 @@ def parser() -> argparse.ArgumentParser:
     revision.add_argument("--worker-worktree-limit", type=int, default=None)
     revision.add_argument("--min-available-memory-gib", type=float, default=None)
 
-    shared_upgrade = sub.add_parser("upgrade-capacity-registry")
+    shared_upgrade = sub.add_parser("upgrade-capacity-registry", allow_abbrev=False)
     shared_upgrade.add_argument("--run-dir", type=Path, required=True)
     shared_upgrade.add_argument("--expected-sha256", required=True)
 
-    retire_preparation = sub.add_parser("retire-unadmitted-preparation")
+    retire_preparation = sub.add_parser("retire-unadmitted-preparation", allow_abbrev=False)
     retire_preparation.add_argument("--run-dir", type=Path, required=True)
     retire_preparation.add_argument("--execution", required=True)
     retire_preparation.add_argument("--expected-base-sha256", required=True)
 
-    capacity = sub.add_parser("observe-capacity")
+    capacity = sub.add_parser("observe-capacity", allow_abbrev=False)
     capacity.add_argument("--run-dir", type=Path, required=True)
     capacity.add_argument("--native-slots", type=int, default=None)
     capacity.add_argument("--evidence", required=True)
 
-    failed = sub.add_parser("wave-fail")
+    failed = sub.add_parser("wave-fail", allow_abbrev=False)
     failed.add_argument("--run-dir", type=Path, required=True)
     failed.add_argument("--execution", required=True)
     failed.add_argument("--wave", required=True)
@@ -615,36 +619,36 @@ def parser() -> argparse.ArgumentParser:
     failed.add_argument("--dispatch", required=True)
     failed.add_argument("--evidence", required=True)
 
-    candidate = sub.add_parser("validate-candidate")
+    candidate = sub.add_parser("validate-candidate", allow_abbrev=False)
     candidate.add_argument("--run-dir", type=Path, required=True)
     candidate.add_argument("--execution", required=True)
 
-    recover_validation = sub.add_parser("reconcile-validation")
+    recover_validation = sub.add_parser("reconcile-validation", allow_abbrev=False)
     recover_validation.add_argument("--run-dir", type=Path, required=True)
     recover_validation.add_argument("--execution", required=True)
     recover_validation.add_argument("--operation", required=True)
     recover_validation.add_argument("--evidence", type=Path, required=True)
     recover_validation.add_argument("--helper-review", type=Path, required=True)
 
-    checkpoint = sub.add_parser("checkpoint-authoring")
+    checkpoint = sub.add_parser("checkpoint-authoring", allow_abbrev=False)
     checkpoint.add_argument("--run-dir", type=Path, required=True)
     checkpoint.add_argument("--execution", required=True)
     checkpoint.add_argument("--operation-id", required=True)
     checkpoint.add_argument("--message", required=True)
 
-    seal = sub.add_parser("seal-feature")
+    seal = sub.add_parser("seal-feature", allow_abbrev=False)
     seal.add_argument("--run-dir", type=Path, required=True)
     seal.add_argument("--execution", required=True)
     seal.add_argument("--evidence", required=True)
     seal.add_argument("--message", required=True)
     seal.add_argument("--issue-evidence", type=Path)
 
-    promote = sub.add_parser("promote")
+    promote = sub.add_parser("promote", allow_abbrev=False)
     promote.add_argument("--run-dir", type=Path, required=True)
     promote.add_argument("--execution", required=True)
     promote.add_argument("--evidence", required=True)
 
-    release = sub.add_parser("release-outer-lease")
+    release = sub.add_parser("release-outer-lease", allow_abbrev=False)
     release.add_argument("--run-dir", type=Path, required=True)
     release.add_argument("--project-root", type=Path, required=True)
     release.add_argument("--promoted-head", required=True)
@@ -652,18 +656,18 @@ def parser() -> argparse.ArgumentParser:
     release.add_argument("--uat", required=True)
     release.add_argument("--docs", required=True)
 
-    complete_outer = sub.add_parser("complete-outer-integration")
+    complete_outer = sub.add_parser("complete-outer-integration", allow_abbrev=False)
     complete_outer.add_argument("--run-dir", type=Path, required=True)
     complete_outer.add_argument("--project-root", type=Path, required=True)
 
-    dispatch = sub.add_parser("dispatch-status")
+    dispatch = sub.add_parser("dispatch-status", allow_abbrev=False)
     dispatch.add_argument("--run-dir", type=Path, required=True)
 
-    authoring = sub.add_parser("observe-initial-tdd-authoring")
+    authoring = sub.add_parser("observe-initial-tdd-authoring", allow_abbrev=False)
     authoring.add_argument("--run-dir", type=Path, required=True)
     authoring.add_argument("--execution", required=True)
 
-    status = sub.add_parser("status")
+    status = sub.add_parser("status", allow_abbrev=False)
     status.add_argument("--run-dir", type=Path, required=True)
     status.add_argument("--execution", required=True)
     return value
@@ -733,6 +737,9 @@ def _execute(args: argparse.Namespace) -> Any:
             return adopt(args.run_dir, args.transaction, args.operation_id, args.message, session=session)
         if args.command == "factory-queue-inputs":
             return workflow_factory.queue_change(args.run_dir, read(args.proposal), expected_epoch=args.expected_epoch, session=session)
+        if args.command == "factory-publish-inputs":
+            from workflow_factory_material import publish
+            return publish(args.run_dir, read(args.proposal), expected_epoch=args.expected_epoch, session=session)
         if args.command == "factory-rebind-candidate":
             from workflow_factory_source import rebind_unallocated
             return rebind_unallocated(args.run_dir, args.execution, expected_epoch=args.expected_epoch, session=session)
@@ -788,7 +795,7 @@ def _execute(args: argparse.Namespace) -> Any:
         from workflow_readiness import inputs, issue, require
         if args.command == "steering-inputs":
             projection = inputs(args.run_dir, args.execution, args.plan)
-            command = [sys.executable, str(Path(__file__).resolve()), "steering-ready", "--run-dir",
+            command = [sys.executable, "-B", str(Path(__file__).resolve()), "steering-ready", "--run-dir",
                        str(args.run_dir), "--execution", args.execution,
                        "--inputs-sha256", projection["inputs_sha256"]]
             if args.plan is not None:

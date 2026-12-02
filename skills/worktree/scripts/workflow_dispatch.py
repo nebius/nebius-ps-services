@@ -3,6 +3,10 @@
 
 from __future__ import annotations
 
+if __name__ == "__main__":
+    from workflow_runtime import dispatch
+    dispatch(__file__)
+
 import argparse
 import json
 import os
@@ -192,9 +196,10 @@ def _prestart_failure(
 def _transition(
     assignment: dict[str, object], action: str, *extra: str
 ) -> dict[str, object]:
+    from workflow_runtime import assignment_helper
     command = [
-        sys.executable,
-        str(assignment["execution_helper"]),
+        sys.executable, "-B",
+        str(assignment_helper(assignment)),
         action,
         "--run-dir",
         str(assignment["run_dir"]),
@@ -379,7 +384,7 @@ def dispatch_sequential(
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--assignment", type=Path, action="append", required=True)
     parser.add_argument(
         "--output-schema",

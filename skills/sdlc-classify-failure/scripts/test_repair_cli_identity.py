@@ -1,4 +1,8 @@
-"""Actual CLI process/error identity; disposable state and synthetic session only."""
+"""Core CLI process/error identity after runtime selection, with disposable state.
+
+Pinned runtime dispatch has independent subprocess coverage in
+test_workflow_runtime.py; this suite preserves the real CLI main and helper calls.
+"""
 from pathlib import Path
 import fcntl
 import json
@@ -22,8 +26,15 @@ class RepairCLIIdentityTests(unittest.TestCase):
         self.run = self.project / "run"
         self.project.mkdir(mode=0o700)
         self.run.mkdir(mode=0o700)
+        self.startup = self.root / "startup"
+        self.startup.mkdir(mode=0o700)
+        (self.startup / "sitecustomize.py").write_text(
+            "import workflow_runtime\n"
+            "workflow_runtime.dispatch = lambda entrypoint: None\n")
         self.env = {"PATH": os.environ.get("PATH", ""), "CODEX_THREAD_ID": "fixture-cli-identity",
-                    "PYTHONDONTWRITEBYTECODE": "1"}
+                    "PYTHONDONTWRITEBYTECODE": "1",
+                    "PYTHONPATH": os.pathsep.join((str(self.startup), str(SCRIPTS),
+                        str(SCRIPTS.parents[1] / "worktree/scripts")))}
 
     def cli(self, *, env=None):
         return subprocess.run([sys.executable, "-B", str(CLI), "complete-prerequisite-work",
@@ -75,15 +86,14 @@ else:
 
     def test_actual_cli_does_not_swallow_unexpected_helper_errors(self):
         # Test-only fault injection before entry; the real CLI/main still runs.
-        startup = self.root / "startup"
-        startup.mkdir(mode=0o700)
-        (startup / "sitecustomize.py").write_text(
+        startup = self.startup / "sitecustomize.py"
+        startup.write_text(startup.read_text() +
             "import repair_prerequisite_work\n"
             "def unexpected(*args, **kwargs):\n"
             "    raise RuntimeError('fixture unexpected helper failure')\n"
             "repair_prerequisite_work.complete = unexpected\n")
         before = self.inventory()
-        result = self.cli(env={**self.env, "PYTHONPATH": os.pathsep.join((str(startup), str(SCRIPTS)))})
+        result = self.cli()
         self.assertEqual(result.returncode, 1)
         self.assertEqual(result.stdout, "")
         self.assertIn("RuntimeError: fixture unexpected helper failure", result.stderr)

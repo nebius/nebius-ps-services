@@ -144,19 +144,26 @@ def _mkdir(fd, name, *, exist=False):
 
 
 @contextmanager
-def _store(run_root, archive_id, *, create=False):
+def _store(run_root, archive_id, *, create=False, binding_device=None):
     if not isinstance(archive_id, str) or HEX.fullmatch(archive_id) is None:
         _fail("protected archive identifier is invalid")
     with _directory(run_root, private=True) as run_fd:
         st = os.fstat(run_fd)
-        binding = _digest({"root": os.fsencode(run_root).hex(), "dev": st.st_dev, "ino": st.st_ino})
+        current_device = st.st_dev
+        # The recorded device is the original binding's namespace, not a
+        # permanent volume identifier. Keep the original path/root inode and
+        # proof bytes; use current device numbers only for this operation.
+        binding = _digest({"root": os.fsencode(run_root).hex(),
+                           "dev": current_device if binding_device is None else binding_device,
+                           "ino": st.st_ino})
         if create:
             store_fd = _mkdir(run_fd, STORE, exist=True)
         else:
             store_fd = os.open(STORE, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=run_fd)
         try:
             st = os.fstat(store_fd)
-            if st.st_uid != os.getuid() or stat.S_IMODE(st.st_mode) != 0o700:
+            if (st.st_uid != os.getuid() or stat.S_IMODE(st.st_mode) != 0o700
+                    or st.st_dev != current_device):
                 _fail("protected archive store ownership or mode is unsafe")
             yield store_fd, binding
         finally:
@@ -251,13 +258,14 @@ def _attempt_path(run_root, intent):
 def _attempt(run_root, expected_intent):
     """Existing inode only; every Git descendant keeps this flock descriptor."""
     target = _attempt_path(run_root, expected_intent)
-    with _store(run_root, expected_intent["archive_id"]) as (_, binding):
+    with _store(run_root, expected_intent["archive_id"],
+                binding_device=expected_intent["lock_identity"]["device"]) as (store_fd, binding):
         if binding != expected_intent["run_binding"]:
             _fail("protected archive attempt run binding differs")
         with _directory(target, private=True) as fd:
             with _file(fd, "activity.lock", limit=0) as (lock, st):
-                identity = {"device": st.st_dev, "inode": st.st_ino}
-                if identity != expected_intent["lock_identity"]:
+                if (st.st_ino != expected_intent["lock_identity"]["inode"]
+                        or st.st_dev != os.fstat(store_fd).st_dev):
                     _fail("protected archive activity lock was replaced")
                 try:
                     fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -413,7 +421,7 @@ def _git(repo, *args, data=None, input_file=None, sink=None, limit=MAX_METADATA)
             group.verify_absent()
 
 
-def _walk(root, sink=None):
+def _walk(root, sink=None, *, device_namespace=None):
     """Logical manifest and separate inode fingerprint; never follow symlinks."""
     rows = []
     identities = []
@@ -430,7 +438,10 @@ def _walk(root, sink=None):
         row = {"path": base64.b64encode(os.fsencode(relative)).decode(),
                "mode": stat.S_IMODE(before.st_mode)}
         rows.append(row)
-        identities.append(_identity(before))
+        identity = _identity(before)
+        if device_namespace is not None and identity[0] == device_namespace[0]:
+            identity = (device_namespace[1], *identity[1:])
+        identities.append(identity)
         if stat.S_ISDIR(before.st_mode):
             row["kind"] = "directory"
             child = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
@@ -741,10 +752,13 @@ def _capture_record(intent, manifest, encoded, source, tree_identity):
     stored = sum(row["bytes"] for row in manifest["payloads"].values()) + len(encoded)
     if stored > MAX_BYTES:
         _fail("protected archive stored payload bytes exceed their bound")
+    index_identity = source["index_identity"]
+    if index_identity[0] == os.fstat(_ACTIVITY.get()).st_dev:
+        index_identity = (intent["lock_identity"]["device"], *index_identity[1:])
     return {"schema": CAPTURE_SCHEMA, "archive_id": intent["archive_id"], "run_binding": intent["run_binding"],
             "intent_sha256": _digest(intent), "manifest_sha256": hashlib.sha256(encoded).hexdigest(),
             "logical_sha256": _digest(manifest["entries"]), "objects_sha256": _digest(manifest["objects"]),
-            "source_identity_sha256": _digest({"tree": tree_identity, "index": source["index_identity"]}),
+            "source_identity_sha256": _digest({"tree": tree_identity, "index": index_identity}),
             "counts": {**manifest["counts"], "stored_bytes": stored},
             "limits": {"combined_entries": MAX_ENTRIES, "logical_and_stored_bytes": MAX_BYTES,
                        "metadata_bytes": MAX_METADATA, "planned_recovery_copies": 2},
@@ -760,7 +774,8 @@ def _capture_new(worktree, *, run_root, archive_id, expected_head, expected_inte
         _fail("protected archive source and run store must be disjoint")
     with _directory(worktree):
         pass
-    rows, tree_identity, tree_bytes = _walk(worktree)
+    namespace = (os.fstat(_ACTIVITY.get()).st_dev, expected_intent["lock_identity"]["device"])
+    rows, tree_identity, tree_bytes = _walk(worktree, device_namespace=namespace)
     source = _source(worktree, expected_head)
     objects, _ = _objects(worktree, source)
     patch_hash = hashlib.sha256()
@@ -774,7 +789,8 @@ def _capture_new(worktree, *, run_root, archive_id, expected_head, expected_inte
     _patch(worktree, source["head"], measure_patch)
     patch_info = {"sha256": patch_hash.hexdigest(), "bytes": patch_bytes}
     counts = _account(rows, objects, tree_bytes, len(source["index"]), patch_bytes)
-    with _store(run_root, archive_id, create=True) as (store_fd, run_binding):
+    with _store(run_root, archive_id, create=True,
+                binding_device=expected_intent["lock_identity"]["device"]) as (store_fd, run_binding):
         # Archive plus two retained independent recoveries, pack/index overhead
         # and filesystem blocks. This sampled check does not reserve disk space.
         estimate = counts["logical_bytes"] + len(_json(rows)) + len(_json(objects))
@@ -782,7 +798,7 @@ def _capture_new(worktree, *, run_root, archive_id, expected_head, expected_inte
         archive_fd = os.open(archive_id, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=store_fd)
         try:
             with _file(archive_fd, "tree.bin", create=True) as (stream, _):
-                if _walk(worktree, stream.write) != (rows, tree_identity, tree_bytes):
+                if _walk(worktree, stream.write, device_namespace=namespace) != (rows, tree_identity, tree_bytes):
                     _fail("protected archive source drifted during capture")
             _write(archive_fd, "index.bin", source["index"])
             with _file(archive_fd, "staged.patch", create=True) as (stream, _):
@@ -808,7 +824,7 @@ def _capture_new(worktree, *, run_root, archive_id, expected_head, expected_inte
                 _fail("protected archive manifest readback failed")
             if _source(worktree, expected_head) != source or _objects(worktree, source)[0] != objects:
                 _fail("protected archive Git source drifted before publication")
-            if _walk(worktree) != (rows, tree_identity, tree_bytes):
+            if _walk(worktree, device_namespace=namespace) != (rows, tree_identity, tree_bytes):
                 _fail("protected archive source drifted before publication")
             if {name: _hash_file(archive_fd, name) for name in PAYLOADS} != payloads:
                 _fail("protected archive payload drifted before publication")
@@ -831,9 +847,10 @@ def _derive_capture(fd, intent):
     repo = Path(intent["source"]["worktree"])
     head = intent["source"]["expected_head"]
     observed_tree = []
+    namespace = (os.fstat(_ACTIVITY.get()).st_dev, intent["lock_identity"]["device"])
 
     def tree_bytes(sink):
-        observed_tree.append(_walk(repo, sink))
+        observed_tree.append(_walk(repo, sink, device_namespace=namespace))
 
     tree_info = _measure(tree_bytes)
     rows, tree_identity, size = observed_tree[0]
@@ -852,7 +869,7 @@ def _derive_capture(fd, intent):
     if (encoded != _json(derived) or manifest != derived
             or {name: _hash_file(fd, name) for name in PAYLOADS} != payloads):
         _fail("protected archive capture differs from independently observed source")
-    if (_walk(repo) != observed_tree[0] or _source(repo, head) != source
+    if (_walk(repo, device_namespace=namespace) != observed_tree[0] or _source(repo, head) != source
             or _objects(repo, source)[0] != objects):
         _fail("protected archive source drifted during reconciliation")
     proof = _capture_record(intent, derived, encoded, source, tree_identity)
@@ -1094,9 +1111,9 @@ def _derive_recovery(run_root, fd, target, intent):
     proof = intent["capture_proof"]
     verify_capture(run_root=run_root, archive_id=intent["archive_id"], expected_proof=proof)
     with _directory(Path(run_root) / STORE / intent["archive_id"], private=True) as archive_fd:
-        _, manifest = _verified_capture(archive_fd, intent["run_binding"], intent["archive_id"], proof)
+        _, manifest = _verified_capture(archive_fd, proof["run_binding"], intent["archive_id"], proof)
         git_metadata = _verify_checkout(target, fd, manifest)
-        _verified_capture(archive_fd, intent["run_binding"], intent["archive_id"], proof)
+        _verified_capture(archive_fd, proof["run_binding"], intent["archive_id"], proof)
     result = _recovery_record(intent, manifest, git_metadata)
     if _exists(fd, "recovery.json") and _read(fd, "recovery.json") != _json(result):
         _fail("protected archive recovery terminal conflicts with derived bytes")
@@ -1130,7 +1147,9 @@ def _recover_new(*, run_root, archive_id, recovery_id, expected_proof, expected_
     run_root = Path(run_root)
     if not isinstance(recovery_id, str) or HEX.fullmatch(recovery_id) is None:
         _fail("protected archive recovery identifier is invalid")
-    with _store(run_root, archive_id) as (store_fd, run_binding):
+    verify_capture(run_root=run_root, archive_id=archive_id, expected_proof=expected_proof)
+    with _store(run_root, archive_id) as (store_fd, _):
+        run_binding = expected_proof["run_binding"]
         archive_path = run_root / STORE / archive_id
         with _directory(archive_path, private=True) as archive_fd:
             proof, manifest = _verified_capture(archive_fd, run_binding, archive_id, expected_proof)

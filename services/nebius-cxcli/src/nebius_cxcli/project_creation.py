@@ -261,9 +261,9 @@ class ProjectCreationWorkflow:
             if not interactive_mode and not force:
                 raise RuntimeError(
                     "Existing project found: "
-                    f"{existing_config_path.parent}. `create` no longer reconciles existing configs. "
-                    "Use `component list/add/remove --config <config.yaml>` for day-2 "
-                    "component edits, or rerun with "
+                    f"{existing_config_path.parent}. `create DEPLOYMENTS_ROOT` does not add to existing configs. "
+                    "Use `create <config.yaml>` to add components, or "
+                    "`component list/add/remove --config <config.yaml>` for component edits. Rerun with "
                     "`--force` to overwrite this one project folder from scratch."
                 )
             if validate_sources:

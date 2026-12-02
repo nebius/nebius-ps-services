@@ -26,15 +26,26 @@ def reject(message):
 
 def _quiescent(run_dir):
     from workflow_resources import require_released
-    objectives._writers_quiescent(run_dir)
+    from workflow_deferred_writers import repair_quiescence
+    repair_quiescence(run_dir)
     require_released(run_dir)
-    if any(read(path).get("status") != "done"
-           for path in (run_dir / "execution").glob("*/coordinator.json")):
-        reject("finish the frozen execution before sealing support-source repairs")
+    from workflow_author_operations import guard_mutation
+    guard_mutation(run_dir, "helpers")
 
 
-def _source_catalog():
+def _source_catalog(run_dir=None):
     """Only the installed Worktree owner's recorded local source is eligible."""
+    if run_dir is not None:
+        from workflow_runtime import binding
+        binding(run_dir)
+        source = read(run_dir / "runtime/provenance.json")
+        if source.get("repair_eligible") is not True:
+            reject("support repair requires an authenticated local source owner")
+        catalog = Path(source["catalog"])
+        from workflow_objectives import _git
+        if (_git(catalog, "rev-parse", "--path-format=absolute", "--git-common-dir") != source["common"]):
+            reject("repair source repository identity changed")
+        return catalog
     from project_specs_lib.source_bundle import read_source
     installed = Path(__file__).resolve().parents[1]
     marker = read_source(installed, ".install-source-id", limit=4096).decode().strip()
@@ -63,7 +74,7 @@ def _changed(tx, repo, base):
     return result
 
 
-def seal(run_dir, session, candidate):
+def seal(run_dir, session, candidate, *, hq_generation=None):
     """One exact commit; replay recovers only its journaled clean direct child."""
     from project_specs_lib.source_bundle import read_source, relative_path
 
@@ -79,7 +90,11 @@ def seal(run_dir, session, candidate):
             or not isinstance(candidate["files"], dict) or not candidate["files"]
             or len(candidate["files"]) > 128):
         reject("support repair candidate is invalid")
-    run, objective = objectives.authorize_coordinator(run_dir, session)
+    from workflow_support_workspace import authorize as authorize_repair
+    def check_authority():
+        return authorize_repair(run_dir, session, hq_generation=hq_generation,
+                                operation=candidate["operation_id"], files=candidate["files"])
+    run, objective = check_authority()
     if run.get("fence") or run.get("status") != "accepted":
         reject("support repair requires an unfenced active coordinator")
     latest = objective["revisions"][-1]
@@ -92,18 +107,22 @@ def seal(run_dir, session, candidate):
             or hashlib.sha256(snapshot["constraints"][authority["constraint_index"]].encode()).hexdigest()
             != authority["sha256"]):
         reject("support repair lacks a current accepted authority reference")
-    _quiescent(run_dir)
+    if hq_generation is None:
+        _quiescent(run_dir)
     row = projects.get(run_dir)
     if row is None or row["state"] != "allocated" or not run.get("automatic_outer"):
         reject("support repair requires an allocated automatic source owner")
-    repo = Path(row["source_root"])
-    catalog = _source_catalog()
-    if not catalog.is_relative_to(repo) or catalog == repo:
-        reject("support source must belong to the workflow's original repository")
-    allowed_root = catalog.relative_to(repo).as_posix()
+    from workflow_support_workspace import load as repair_workspace
+    workspace = repair_workspace(run_dir, candidate["operation_id"])
+    repo = Path(workspace["checkout"])
+    allowed_root = workspace["catalog_scope"]
+    if (set(candidate["files"]) != set(workspace["allocation"]["files"])
+            or candidate["source_head"] != workspace["input_head"]
+            or candidate["authority"] != workspace["allocation"]["authority"]):
+        reject("support repair differs from its allocated source and claims")
     for path, facts in candidate["files"].items():
         relative_path(path)
-        if (not path.startswith(allowed_root + "/") or projects.overlaps(path, row["scope"])
+        if (not path.startswith(allowed_root + "/")
                 or not isinstance(facts, dict) or set(facts) != {"sha256", "mode"}
                 or not isinstance(facts["sha256"], str)
                 or not re.fullmatch(r"[0-9a-f]{64}", facts["sha256"])
@@ -130,18 +149,19 @@ def seal(run_dir, session, candidate):
         reject("support repair requires complete exact-source validation and review")
     tx = _transaction_owner()
     identity = tx._identity(repo)
-    if (identity["common_dir"] != run["git_common_dir"] or identity["branch"] != row["source_branch"]
+    if (identity["common_dir"] != workspace["common"] or identity["branch"] != workspace["branch"]
             or identity["branch"] != candidate["source_branch"]
             or tx._managed_worktree_name(tx._primary_worktree(repo), repo) is not None):
         reject("support repair source identity changed")
     operation = run_dir / "support-repairs" / candidate["operation_id"]
     with lock(run_dir.parent), tx._repository_lock(Path(identity["common_dir"])):
-        locked_run, locked_objective = objectives.authorize_coordinator(run_dir, session)
+        locked_run, locked_objective = check_authority()
         if (locked_run.get("fence") or locked_run.get("status") != "accepted"
                 or locked_objective["revisions"][-1]["sha256"] != candidate["objective_sha256"]
                 or hashlib.sha256(read_source(run_dir, review["path"])).hexdigest() != review["sha256"]):
             reject("support repair authority or evidence changed before sealing")
-        _quiescent(run_dir)
+        if hq_generation is None:
+            _quiescent(run_dir)
         tx._safety_checks(repo, allow_default_branch=False)
         if tx._active_worktree_claims(tx._primary_worktree(repo), identity["ref"]):
             reject("another Worktree transaction owns the source branch")
@@ -151,7 +171,6 @@ def seal(run_dir, session, candidate):
             tx._validate_claim(existing, repo, root_claim, historical=True)
             if existing["state"] != "COMMITTED":
                 reject("a root commit transaction still owns the source")
-        projects.claim(run_dir, list(candidate["files"]))
         intent_path, result_path = operation / "intent.json", operation / "result.json"
         current = tx._identity(repo)
         if current["ref"] != identity["ref"]:
@@ -208,4 +227,6 @@ def seal(run_dir, session, candidate):
                 reject("support repair result changed")
         else:
             write(result_path, result, exclusive=True)
+        from workflow_support_workspace import reviewed
+        reviewed(run_dir, candidate["operation_id"], result)
         return result

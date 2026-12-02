@@ -14,11 +14,11 @@ Reading completed status alone does not perform that transition.
 Use `$implement status [project-folder]` to see owned work and the next action.
 Explicit-only; no additional public flags except `-h, --help`.
 
-Each objective automatically owns an outer checkout from a named non-default
-branch, one active integration checkout and fresh task worktrees. The selected
-project and shared inputs must be clean; unrelated sibling dirt is allowed after
-the coordinator declares complete committed dependencies. Final promotion still
-waits for the entire original checkout to be clean. Shared Worktree
+Each objective automatically owns an outer checkout from committed input on a
+supported default, feature or linked checkout, one active integration checkout
+and fresh task worktrees. Human dirt is preserved and never imported. Final
+promotion selects the current non-default branch or an owned fresh-default
+checkout, and waits for that destination to be clean. Shared Worktree
 primitives freeze execution identity, schedule ready tasks, validate quiescent
 results, integrate full waves and deliver locally. The frozen basis includes
 mandatory workflow references, supporting owner instructions, and the worker
@@ -85,8 +85,8 @@ unchanged assignment and fresh identity; it never grants permission itself.
 ## Two projects from one aggregate branch
 
 Suppose `feature/release-batch` is checked out in a monorepo containing
-`project-a/` and `project-b/`. Start from committed history with clean selected
-projects and shared inputs; unrelated sibling edits may remain. In one native
+`project-a/` and `project-b/`. Start from committed history; human edits may remain
+while each workflow executes its retained committed input. In one native
 session opened in `project-a`, enter:
 
 ```text

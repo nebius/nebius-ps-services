@@ -1,5 +1,38 @@
 # Skills
 
+To resume, use `$sdlc-start --continue` in the project. The coordinator discovers
+the run, completed slices, pending tasks and retained branches from the existing
+workspace and execution records, corroborated by Git's worktree registry. Users
+do not need to locate worktrees or provide session identifiers. `--continue`
+selects the same continuation action as `continue`.
+
+Protected archive verification preserves original proofs across a numeric device
+change while checking original path/inode bindings, current lock identity and all
+payloads. Verification errors retain their precise codec cause. Prepared initial
+TDD setup failures have a counted retry at the same drafts and source checkpoint;
+reassessment appends a route to the original issue without resetting history.
+Failed setup receipts retain the charged attempt and return to diagnosis; reading
+a terminal result never reruns its command or claims successful qualification.
+Prepared setup binds its actual saved basis and locked plan rather than assuming
+later-phase checkpoint fields. Accepted source corrections can publish before a
+new slice has an execution through the coordinator's
+[material publication step](worktree/references/factory-material-inputs.md),
+followed by ordinary steering and fresh qualification.
+
+Sealed dependency pin repair can derive clean driver unions while an unrelated
+document conflict remains pending for normal composition. Full aggregate merging
+and validation remain required. Git screening distinguishes Python keyword variable
+references from literal credentials using the exact complete postimage blob;
+ambiguous fragments and bare assignments retain the original screening rules.
+
+SDLC public `continue [project-folder]` binds HQ and reconnects or replaces a
+separate coordinator through local owner journals. The folder defaults to the
+current project; users need no session identifier. See [session recovery](worktree/references/session-renewal.md).
+Recovery preserves the original operation's evidence and uses a reviewed runtime
+bundle. Packaged adoption resolves source provenance through the bundle's
+authenticated logical catalog before checking the installed source and Git metadata.
+Authorized coordinator resume publishes the global running checkpoint through a
+replayable journal, preserving the paused checkpoint and all repair accounting.
 SDLC continuation follows the validated logical/managed checkout binding and
 keeps indexed programs active across individual slice outcomes. Dispatch-cycle
 observations explain unused slots and direct reconciliation, refill and planning.
@@ -11,9 +44,16 @@ A counted [completed-candidate TEST revision](worktree/references/completed-test
 can correct an inherited delivered driver without reopening delivered history.
 Its typed helper bridge additionally admits the three named paired-publication
 helpers and the existing exact coordinator skill through reviewed provenance.
+The same typed review can carry the existing Implement skill, its implementation
+loop and SDLC state schema across session recovery. Every changed identity needs
+an exact reviewed link; this preserves provenance and grants no test PASS.
 Ordinary helper restrictions remain unchanged; product instructions are excluded.
 A distinct plan, fresh final validation and the complete original aggregate are
 still required.
+
+Historical repair events verify their exact selected revision prefix after later
+seals arrive. Current continuation still requires the complete sealed inventory;
+historical replay neither changes that inventory nor grants later acceptance.
 
 After a sealed correction, a counted dependency-pin revision can reconcile the
 exact delivered driver changes and update only the incoming driver's literal
@@ -352,11 +392,13 @@ a typed counted child repair. Helper adoption appends exact reviewed receipts;
 the original prepare and basis stay immutable. Restore the specification repair
 before publication or sealing, preserving failed drafts and all parent obligations.
 
-Explicitly authorized long-running SDLC runs can renew their coordinator at clean
-delivery boundaries through [fresh-session handoffs](worktree/references/session-renewal.md).
-The same run retains its objective, evidence, budgets and outer lease. The owner
-releases the predecessor before one native launch and admits only the observed
-successor; compaction, resume and history-copying forks are distinct mechanisms.
+SDLC [new-session continuation](worktree/references/session-renewal.md) discovers
+the run from the project folder, binds HQ and retains a healthy separate coordinator.
+Observed incapacity permits one replacement claim with recovery-only authority.
+Original workers, effects and lifetime repair budgets remain owned by their records.
+Recovery also retains prepared allocations that were never launched: owner checks
+must prove untouched assignments and checkouts, with no native reservations or
+worker effects. Corrective workers retain their original regression evidence.
 
 Implement and SDLC share [workflow invariants](worktree/references/workflow-invariants.md)
 and load detailed contracts when their operation requires them. Statistics reuse
@@ -475,13 +517,38 @@ owner can add only that missing identity to an older immutable TEST capture via
 a separate receipt. It preserves original evidence, repair accounting and every
 pending gate, then returns to ordinary test preparation and product verification.
 
-Automatic Implement/SDLC runs support an explicitly admitted
-[fresh-default delivery handoff](worktree/references/automatic-projects.md#delivery-target-handoff).
+Automatic Implement/SDLC runs share a
+[delivery-target handoff](worktree/references/automatic-projects.md#delivery-target-handoff).
 Product work stays in managed lanes while the human checkout can move on.
-Final delivery creates a separate branch from the current remote default,
-reconciles and validates the full result, and releases it for separately
+Final delivery selects the current non-default branch; when the default branch
+is checked out, it creates a separate branch from the fresh remote default.
+Automatic destination checks use that remote observation even when the local
+`origin/HEAD` cache is stale; explicit manual integration keeps its source-branch guard.
+It reconciles and validates the full result before releasing it for separately
 requested whole-branch publication. Skill maintenance may use the caller's
 checkout when authorized; validation and scoped installation still apply.
+
+Implement and Agentic SDLC allocate owned execution worktrees before all authored
+files, including specifications and repairs. Human Git work remains independent;
+delivery reconciles the current branch in a validated candidate. Each run pins
+an immutable runtime catalog. Registered repairs use the installer's
+`--build-runtime-bundle --run-dir <private-run> --operation <repair-id>` route;
+the bundle uses the sealed commit's file inventory and modes, excluding ignored
+working files. Interrupted promotion recovery preserves later human commits.
+Initial bundles also bind executable modes. Generated Python helper commands
+disable bytecode writes before importing immutable runtime modules. Delivery
+reselection first completes any reserved destination creation; cleanup checks both
+the filesystem and Git registration before certifying removal.
+Issue handoffs identify the verified combined delivery and evaluate UAT eligibility
+against that commit while retaining the original execution evidence.
+SDLC `continue [project-folder]` binds HQ, reconnects healthy execution or reserves
+one observed replacement coordinator, and reconciles retained effects through
+[the continuation owner](worktree/references/session-renewal.md). HQ replacement
+preserves coordinator and worker grants. Recovery preserves pause and budgets.
+Implement retains its quiescent coordinator continuation path.
+Bundle adoption supports registered owned executions; unmanaged checkpoint
+migration is not implemented. This does not activate global hooks or resume paused runs. See
+[automatic project workspaces](worktree/references/automatic-projects.md).
 
 ## Table of Contents
 
@@ -511,10 +578,10 @@ worker launch contracts, result ingestion, dependency waves, runtime leases and
 recovery. Both use `maintain-project-specs` for canonical requirements/design
 publication. The [portable workflow presentation](docs/parallel-project-workflow.html)
 explains the original → outer → integration → task hierarchy, distinct worktree
-roles, scoped automatic admission and pending-delivery continuation. Clean projects
-may start while unrelated siblings are dirty. Final promotion requires a clean
-selected delivery checkout: the original by default, or an admitted isolated
-fresh-default destination that preserves the human checkout.
+roles, scoped automatic admission and pending-delivery continuation. Committed snapshots
+can start while human files are dirty. Final promotion requires a clean selected
+destination: the current non-default branch, or an owned fresh-default checkout
+that preserves the human default checkout.
 Start independent objectives from `project-a` and `project-b` in separate native
 sessions; both coordinators retain original-folder identities and share admission
 and worker capacity. See the [two-project Implement example](implement/README.md).
@@ -1323,13 +1390,12 @@ without inventing a specification gap. The dispatcher returns `WORKER_BLOCKED`
 and stops later tasks; the coordinator owns diagnosis, and blocked work cannot
 enter completion, admission or integration.
 
-Execution uses committed history. Unrelated source dirt is preserved; dependencies
-on uncommitted inputs block preparation. An unchanged clean non-default source
-branch receives the verified result automatically. Default or unknown-default
-starts deliver a verified feature branch and checkout, leaving the default branch
-unchanged. Detached and unborn starts fail before execution. Source drift retains
-the verified result for recovery. Ordinary managed outer Worktree ownership still
-requires its own explicit integration boundary.
+Execution uses retained committed input on supported default, feature and linked
+checkouts. Human working files remain untouched. At delivery, reconcile into the
+current human non-default branch or an owned fresh-default branch/worktree.
+Validate the exact combined commit/tree and runtime version; revalidate after
+destination movement. Dirty final destinations stay pending with retained work
+and the owning continuation command. Detached and unborn starts fail.
 
 The old prompt-file commands, persistent lanes, unrelated-objective queue and
 capture subsystem are retired. Unsupported old state is preserved and rejected;

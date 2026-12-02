@@ -7,6 +7,10 @@ bind it to accepted members and exact commits before rendering closing lines.
 
 from __future__ import annotations
 
+if __name__ == "__main__":
+    from workflow_runtime import dispatch
+    dispatch(__file__)
+
 import argparse
 import json
 from pathlib import Path, PurePosixPath
@@ -142,6 +146,9 @@ def completion_receipt(run_dir, records):
     results = evidence(context, record.get("issue_evidence"))
     require(record.get("issue_evidence_head") == head
             and record.get("issue_objective_sha256") == revision["sha256"], "stale issue evidence")
+    if run.get("automatic_outer"):
+        from workflow_automatic import verify_delivery
+        head = verify_delivery(run_dir)["delivered_head"]
     from workflow_uat import context as uat_context, outcome as uat_outcome
     uat_policy, uat_result = uat_context(run_dir)[2], uat_outcome(run_dir, head)
     rows = []

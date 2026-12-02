@@ -73,12 +73,16 @@ def read_receipt(assignment: dict, state: dict) -> tuple[Path, dict]:
 
 
 def ingest_result(run_dir: Path, execution_id: str, wave_id: str, task_id: str,
-                  payload: object, termination_path: Path, session: str) -> dict:
+                  payload: object, termination_path: Path, session: str, *, recovery=None) -> dict:
     """Validate before output or effects; preserve an exact per-attempt receipt."""
     import workflow_execution as engine
     from workflow_reconcile import termination
     with engine._execution_transition_lock(run_dir, execution_id):
-        run, _ = authorize_coordinator(run_dir, session)
+        if recovery is None:
+            run, _ = authorize_coordinator(run_dir, session)
+        else:
+            from workflow_recovery_drain import check
+            run, _ = check(recovery, run_dir, execution_id, wave_id, task_id)
         assignment, state = _context(run_dir, execution_id, wave_id, task_id)
         path = receipt_path(assignment, state["attempt"])
         if run["owner"] == "agentic-sdlc" and not path.exists():
@@ -88,7 +92,7 @@ def ingest_result(run_dir: Path, execution_id: str, wave_id: str, task_id: str,
             if owner_feedback["status"] == "valid" or owner_feedback["correction_kind"] is not None:
                 # Structural feedback cannot excuse unknown worker effects or
                 # an unowned native termination observation.
-                termination(run_dir, execution_id, wave_id, task_id, termination_path, session)
+                termination(run_dir, execution_id, wave_id, task_id, termination_path, session, recovery=recovery)
             feedback = submit(run_dir, {"owner": "worktree", "run_id": run_dir.name,
                               "execution_id": execution_id, "wave_id": wave_id, "task_id": task_id,
                               "operation": "worker-result"}, {"result": payload},
@@ -116,6 +120,7 @@ def ingest_result(run_dir: Path, execution_id: str, wave_id: str, task_id: str,
                 raise WorkflowError("RESULT_INVALID", "worker result has no active slot")
             _, observed_state, observation = termination(
                 run_dir, execution_id, wave_id, task_id, termination_path, session,
+                recovery=recovery,
             )
             if observed_state != state:
                 raise WorkflowError("RESULT_INVALID", "worker changed during result ingestion")
@@ -123,7 +128,7 @@ def ingest_result(run_dir: Path, execution_id: str, wave_id: str, task_id: str,
                 "schema": SCHEMA, "assignment_digest": assignment["assignment_digest"],
                 "basis_sha256": assignment["basis_sha256"],
                 "worker_session_hash": state["worker_session_hash"], "attempt": state["attempt"],
-                "coordinator_session_hash": run["coordinator_session_sha256"],
+                "coordinator_session_hash": observation["observer_session_hash"],
                 "termination_path": str(termination_path.absolute()),
                 "termination_sha256": digest(observation), "worker_result": payload,
             }

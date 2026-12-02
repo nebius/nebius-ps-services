@@ -223,7 +223,7 @@ def require_quiescent(run_dir, execution_id=None, *, wave_id=None, task_id=None)
             raise WorkflowError("WRITER_NOT_QUIESCENT", "validation ownership is not quiescent; retain target and recover its evaluator")
 
 
-def _run_check(check, cwd, *, control=None):
+def _run_check(check, cwd, *, control=None, run_dir=None):
     env = {key: os.environ[key] for key in check["environment_keys"] if key in os.environ}
     env.update(PYTHONDONTWRITEBYTECODE="1", GIT_TERMINAL_PROMPT="0")
     argv = [sys.executable if arg == "{python}" else arg for arg in check["argv"]]
@@ -243,7 +243,7 @@ def _run_check(check, cwd, *, control=None):
     from workflow_timing import observed
     with observed("tools") as sample:
         try:
-            observation = run_owned(argv, cwd=cwd, env=env, policy=check["execution_policy"],
+            observation = run_owned(argv, cwd=cwd, env=env, policy=check["execution_policy"], workspace_run=run_dir,
                                     control=control, stdout_capture=Capture(MAX_BYTES))
         except BaseException as error:
             if isinstance(getattr(error, "observation", None), dict):
@@ -393,7 +393,7 @@ def _produce(run_dir: Path, execution_id: str, wave_id: str | None, task_id: str
                     verify_operation(run_dir, execution_id, digest(identity))
                 writer_quiescent = False
                 try:
-                    outcomes.append(_run_check(check, cwd, control=authority))
+                    outcomes.append(_run_check(check, cwd, control=authority, run_dir=run_dir))
                     writer_quiescent = outcomes[-1].get("local_group_quiescent") is True
                 except BaseException as error:
                     writer_quiescent = getattr(error, "observation", {}).get("local_group_quiescent") is True
@@ -454,7 +454,8 @@ def _historical_receipt(run_dir, execution_id, fingerprint, identity, *, failed=
     plan = read(root / "plans" / (basis["validation_plan_sha256"] + ".json"))
     checks = checks_for(plan, stage=_stage(identity["wave_id"], identity["task_id"]),
                         task_id=identity["task_id"], historical=True)
-    producer = basis["identities"].get(str(Path(__file__).resolve()))
+    from workflow_runtime import identity_name
+    producer = basis["identities"].get(identity_name(Path(__file__).resolve()))
     outcomes = receipt.get("outcomes", [])
     statuses_valid = (
         0 < len(outcomes) <= len(checks)

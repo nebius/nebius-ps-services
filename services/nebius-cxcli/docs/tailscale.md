@@ -6,11 +6,19 @@ hosted Tailscale tailnet. The default is two persistent Ubuntu 24.04 VMs, named
 the same selected private prefixes. One member is supported by explicitly setting
 `inputs.replicas: 1`; it provides no VM failover.
 
+`nebius-cxcli tailscale --help` ends with a workflow-ordered command reference,
+from ordinary project creation through infrastructure, onboarding, activation,
+verification and status. It includes every Tailscale command, with credential
+changes, delegated policy/route approval and stopped-writer recovery labeled as
+conditional. Replace `CONFIG_YAML` with the file printed by the create wizard
+and `POLICY_PLAN` with a private path outside Git; each deployment applies all
+pending project changes. The command table follows the same workflow order.
+
 Use the ordinary lifecycle in two stages. The wizard collects access intent and
 credential custody without requesting a secret value:
 
 ```bash
-nebius-cxcli component add --config ./config.yaml
+nebius-cxcli create ./config.yaml --infra tailscale-gw
 nebius-cxcli validate ./config.yaml
 nebius-cxcli render ./config.yaml
 nebius-cxcli deploy ./config.yaml
@@ -35,6 +43,28 @@ IDs. It prints proposed tags, routes, scoped VPN-style or detailed service
 rules, scopes, route auto-approvers, ownership, conditional prerequisites and an
 intent fingerprint. Export outside Git. Incomplete requests are marked `DRAFT`.
 
+Default terminal output and the exported Markdown begin with operator steps and
+a copyable message for the tailnet administrator, followed by the complete JSON.
+The Markdown handoff is a literal text block so names, markup-like text and
+separate access rules remain intact when copied. Nonprinting characters are
+escaped in the human summary; printable international text is preserved.
+`--json` and the JSON export contain only the complete structured request.
+The message preserves each access rule, route-approval choice and explicit tag
+owner. Empty `tag_owners` stay administrator-managed: leave them empty and ask
+the administrator to define the gateway tags and issue the OAuth credential for
+those exact tags. With OAuth, receive `client_id` and `client_secret` securely;
+cxcli uses them to issue enrollment keys and manage gateway devices. An authorized
+operator stores both fields in the selected SecretStash secret, or supplies the
+protected environment/file reference. A SecretStash name identifies storage,
+not the credential itself, and a container reference does not prove a payload
+exists. Administrator-issued-key mode instead requests one single-use,
+non-ephemeral tagged key and API key ID per gateway. These keys only enroll devices;
+delegated API route approval also needs OAuth credentials, and retirement requires
+API access. Return the approval reference,
+approved fingerprint and protected credential location; confirm any device or
+Tailnet Lock approval required after enrollment. The command performs no live
+approval or credential checks.
+
 The continuation wizard reviews approved settings and protected credential
 references and records the approval reference/fingerprint. It sets `stage: active`
 without enrolling. Ordinary deploy requires a durable previous infrastructure
@@ -55,6 +85,28 @@ newly discovered networks are never automatically advertised. The placement subn
 must support public allocations and Internet access. Restrict SSH to your operator
 or automation egress addresses. SSH remains an independent management path during
 VPN recovery; the CLI uses authenticated Nebius host identity and strict SSH pins.
+
+Management SSH runs from the machine executing cxcli to each gateway's public
+address on TCP port 22. It is separate from traffic between the routers.
+`inputs.ssh_public_key` is installed on the guests; the operator must have the
+matching private key in ssh-agent, a default local key file, or the protected
+`tailscale.auth.ssh_private_key_file` reference. The public login key does not
+replace server host-key verification.
+
+Deploy uses a 300-second retry window for a read-only management readiness probe.
+Each attempt retains bounded identity and SSH checks. Authentication and host-key
+failures stop immediately. After connecting, deploy checks cloud-init separately
+from installing the helper. A `cloud-init bootstrap` error names the exit status
+and `/var/log/cloud-init-output.log`; inspect that guest log instead of replacing
+the login key. Actual helper and enrollment operations are never retried blindly.
+
+The module creates the SSH runtime directory before checking sshd configuration.
+It applies only its own forwarding sysctls and reapplies them before tailscaled
+starts, including after reboot. Existing VMs retain their original cloud-init
+payload. Updating module source does not repair a previously failed bootstrap;
+inspect and recover those guests within the target's change authority before
+resuming deploy. Do not recreate the pair or clear cloud-init history to hide a
+bootstrap failure.
 
 There is no `tailscale install` or `tailscale deploy`, no separate Terraform root,
 and no required MysteryBox or ESO component. WireGuard can coexist; verify

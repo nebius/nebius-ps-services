@@ -337,6 +337,15 @@ class _TerminalSelection:
             _require(kind not in self.CALLS, "native exec chain contains an overlapping tool invocation")
             if kind in self.OUTPUTS and identity == self.current:
                 _require(kind == "custom_tool_call_output", "original exec result is absent or ambiguous")
+                if payload.get("output") == "aborted before dispatch":
+                    # Exact host cancellation envelope for a validated empty
+                    # poll only. It neither consumed bytes nor ended the exec.
+                    # Initial invocation cancellation cannot prove a body ran.
+                    _require(self.exec_session is not None,
+                             "original invocation was aborted before dispatch")
+                    self.evidence.append({"line": number, "sha256": hashlib.sha256(raw).hexdigest()})
+                    self.phase = "poll"
+                    return
                 result = _exec_output(payload)
                 self.evidence.append({"line": number, "sha256": hashlib.sha256(raw).hexdigest()})
                 self.output_bytes += len(result["output"].encode())

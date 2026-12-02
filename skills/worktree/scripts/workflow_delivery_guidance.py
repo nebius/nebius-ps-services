@@ -25,12 +25,15 @@ def guidance(run_dir: Path, reasons=()) -> dict | None:
     outer = row["outer"]
     primary = Path(row["source_root"])
     from workflow_delivery_target import load as load_destination
-    destination = load_destination(primary, outer["name"])
-    source_branch = destination["intent"]["branch"] if destination else outer["source_branch"]
-    delivery_checkout = Path(destination["intent"]["checkout"]) if destination else primary
-    stage = "recovery_pending"
+    source_branch = outer["source_branch"]
+    delivery_checkout = Path(row["human_checkout"])
+    stage = "promotion_uncertain"
     observed = list(reasons)
     try:
+        destination = load_destination(primary, outer["name"])
+        if destination:
+            source_branch = destination["intent"]["branch"]
+            delivery_checkout = Path(destination["intent"]["checkout"])
         from workflow_automatic import verify_delivery, _verify_validation
         from workflow_aggregation_gates import load as load_gates
         if row["state"] == "cleaned":
@@ -54,7 +57,7 @@ def guidance(run_dir: Path, reasons=()) -> dict | None:
                 promoted = True
                 break
             if promoted:
-                stage = "finalization_pending"
+                stage = "delivered_cleanup_pending"
             else:
                 from worktree_state import load_manifest
                 manifest = load_manifest(primary, outer["name"])
@@ -62,7 +65,18 @@ def guidance(run_dir: Path, reasons=()) -> dict | None:
                 # An integrated manifest or reachable child without full proof
                 # may be a crash/manual effect. Never label it unpromoted.
                 if manifest.status == "active" and not manager._is_ancestor(primary, child, tip):
-                    stage = "promotion_pending"
+                    stage = "pending_delivery"
+                    from worktree_interop import load_reservation
+                    reservation = load_reservation(primary, outer["name"])
+                    if reservation:
+                        candidate = Path(reservation["integration_worktree"])
+                        conflicts = candidate.exists() and manager._git(candidate, "ls-files", "--unmerged")
+                        moved = destination and (manager._git(delivery_checkout, "symbolic-ref", "-q", "--short", "HEAD", allowed=(0, 1)) != source_branch
+                                                 or tip != destination["intent"]["base"])
+                        if conflicts or moved:
+                            stage = "reconciliation_required"
+                            observed.append("Reconcile conflicts in the retained candidate and validate the current destination again." if conflicts
+                                            else "The delivery destination moved; rebuild and validate the combined candidate.")
             if manager.status_paths(delivery_checkout):
                 observed.append("The selected delivery checkout has uncommitted changes.")
             if manager._git(delivery_checkout, "symbolic-ref", "--short", "HEAD", allowed=(0, 1)) != source_branch:
@@ -70,19 +84,24 @@ def guidance(run_dir: Path, reasons=()) -> dict | None:
             if manager._operation_in_progress(delivery_checkout):
                 observed.append("The selected delivery checkout has an unfinished Git operation.")
     except (OSError, ValueError, RuntimeError, KeyError, TypeError):
-        stage = "recovery_pending"
+        stage = "promotion_uncertain"
         observed.append("Delivery evidence needs verification or recovery.")
     command = None if stage == "complete" else continuation(run["owner"], row["logical_project_root"])
     messages = {
-        "promotion_pending": f"Implementation is complete in the retained outer worktree. Changes have not yet been delivered to {source_branch}.",
-        "finalization_pending": f"Changes have been promoted to {source_branch}; delivery finalization or cleanup remains pending.",
-        "recovery_pending": f"Delivery to {source_branch} needs verification or recovery; promotion is not yet confirmed.",
+        "pending_delivery": f"Implementation is complete in the retained outer worktree. Changes have not yet been delivered to {source_branch}.",
+        "reconciliation_required": "The retained work requires reconciliation and fresh validation before delivery.",
+        "delivered_cleanup_pending": f"Changes have been promoted to {source_branch}; delivery finalization or cleanup remains pending.",
+        "promotion_uncertain": f"Delivery to {source_branch} needs verification or recovery; promotion is not yet confirmed.",
         "complete": f"Changes have been delivered to {source_branch} and owned cleanup is complete.",
     }
     message = messages[stage]
     if stage != "complete":
         message += " " + " ".join(dict.fromkeys(observed))
-        message += " Resolve the reported blocker and ensure the selected delivery checkout is clean, then resume from the original project with:\n" + command
+        message += (" Reconcile the uncertain Git effect before retrying promotion." if stage == "promotion_uncertain" else
+                    " Complete the retained candidate reconciliation and validation." if stage == "reconciliation_required" else
+                    " Finish the recorded delivery verification and owned cleanup." if stage == "delivered_cleanup_pending" else
+                    " Resolve the reported blocker and ensure the selected delivery checkout is clean.")
+        message += " Continue from the original project with:\n" + command
     from workflow_uat import outcome
     uat = outcome(run_dir)
     message += " UAT: " + uat["status"] + ". " + uat["reason"]

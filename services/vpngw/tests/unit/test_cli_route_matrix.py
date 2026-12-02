@@ -727,6 +727,7 @@ def test_public_command_parameter_and_alias_manifest_is_exact() -> None:
             ("--mode",),
             ("--profile-a",),
             ("--profile-b",),
+            ("--interactive", "--no-interactive"),
         ),
         ("pair", "apply"): (
             ("manifest",),

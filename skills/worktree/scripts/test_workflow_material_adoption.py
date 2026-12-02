@@ -54,6 +54,11 @@ class MaterialAdoptionTests(unittest.TestCase):
         self.run = Path(temporary.name).resolve() / "run-test"
         self.intent = {"schema": owner.SCHEMA, "run_dir": str(self.run), "cohort": "fixture-only"}
         self.operation = owner._Operation(self.run, self.intent, Adapter())
+        # This predicate/custody fixture has no Git workspace. The integration
+        # fixture exercises the real registered workspace authorization.
+        guard = mock.patch("workflow_workspace.guard_paths")
+        guard.start()
+        self.addCleanup(guard.stop)
 
     def test_invalid_proposal_has_no_effect(self):
         with self.assertRaisesRegex(WorkflowError, "artifact reference"):
@@ -257,9 +262,20 @@ class MaterialAdoptionTests(unittest.TestCase):
         self.operation.stage("admitted", inspect)
         rows = self.operation.children()
         self.assertEqual(len(rows), 1)
-        self.assertEqual(rows[0]["commands"][0]["argv_sha256"], digest(["git", "--version"]))
+        self.assertEqual(rows[0]["commands"][0]["argv_sha256"], digest(["git", "-C", str(self.run), "--version"]))
         self.assertTrue(rows[0]["commands"][0]["result"]["local_group_quiescent"])
         self.assertEqual(self.operation.unresolved_children(), [])
+
+    def test_inspection_bridge_rejects_material_write_even_if_recorder_admits_it(self):
+        self.operation.begin()
+        import workflow_process
+        original_spawn = workflow_process.subprocess.Popen
+        with mock.patch.object(workflow_process.subprocess, "Popen", wraps=original_spawn) as spawn:
+            with self.assertRaisesRegex(workflow_process.ProcessCleanupError, "non-inspection"):
+                self.operation.stage("admitted", lambda op: workflow_process._git_completed(
+                    ["git", "update-ref", "refs/heads/escape", "a" * 40], cwd=self.run, timeout=10))
+        self.assertFalse(any(call.args[0][0] == "git" for call in spawn.call_args_list))
+        self.assertEqual(owner.selection(self.run)[1]["status"], "interrupted")
 
     def test_callback_cannot_swallow_failed_child(self):
         self.operation.begin()
@@ -281,6 +297,7 @@ class MaterialAdoptionTests(unittest.TestCase):
         producer = (
             "import os,sys;from pathlib import Path;import workflow_material_adoption as o;"
             "from test_workflow_material_adoption import Adapter;"
+            "from unittest.mock import patch;patch('workflow_workspace.guard_paths').start();"
             "r=Path(sys.argv[1]);op=o._Operation(r,{'schema':o.SCHEMA,'run_dir':str(r),'cohort':'fixture-only'},Adapter());"
             "op.begin();op.stage('admitted',lambda x:x.child([sys.executable,'-B','-c',sys.argv[2],sys.argv[3]],cwd=r,env=dict(os.environ)))")
         process = subprocess.Popen([sys.executable, "-B", "-c", producer, str(self.run), child, str(marker)],

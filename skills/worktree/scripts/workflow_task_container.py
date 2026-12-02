@@ -123,7 +123,7 @@ def _source(root, tree, destination):
             path.chmod(0o755)
 
 
-def _phase(check, source, scope, directory, operation, phase, inputs, inventory=None, *, client=None):
+def _phase(check, source, scope, directory, operation, phase, inputs, inventory=None, *, client=None, run_dir=None):
     docker = partial(_docker, client=client)
     name = "sdlc-acceptance-" + operation + "-" + phase
     argv = check["collect_argv" if phase == "collect" else "run_argv"]
@@ -161,7 +161,7 @@ def _phase(check, source, scope, directory, operation, phase, inputs, inventory=
         # workers that cannot probe the host. Keep process and container cleanup
         # here; a second sandbox-local memory probe cannot replace that owner.
         process = _run_check({"id": phase, "argv": [*(client or ["docker"]), "start", "--attach", cid],
-                              "execution_policy": check["execution_policy"], "environment_keys": ["PATH"]}, directory)
+                              "execution_policy": check["execution_policy"], "environment_keys": ["PATH"]}, directory, run_dir=run_dir)
         after = json.loads(docker("inspect", cid))[0]
         state = after["State"]
         require(not state["Running"] and not state.get("OOMKilled") and not state.get("Error"),
@@ -210,7 +210,7 @@ def assess(check, inventory, receipt, inputs, operation):
     return assess_receipt(suite, receipt, "container", inputs, case_id=operation, plan_sha256=digest(check))
 
 
-def run(check, cwd, tree, operation, *, assignment=None, session=None):
+def run(check, cwd, tree, operation, *, assignment=None, session=None, run_dir=None):
     validate_check(check)
     from workflow_resources import acquire, consume, release
     lease = None
@@ -228,7 +228,16 @@ def run(check, cwd, tree, operation, *, assignment=None, session=None):
             root = Path(subprocess.check_output(["git", "-C", str(cwd), "rev-parse", "--show-toplevel"], text=True).strip())
             scope = str(cwd.relative_to(root))
             inputs = digest({"tree": tree, "check": check, "scope": scope})
-            with tempfile.TemporaryDirectory(prefix="sdlc-acceptance-") as temporary:
+            if run_dir is not None:
+                from workflow_workspace import guard_paths
+                from workflow_state import directory as private_directory
+                storage = run_dir / "runtime/container-trials"
+                guard_paths(run_dir, cwd, [storage])
+                with private_directory(storage, create=True):
+                    pass
+            else:
+                storage = None
+            with tempfile.TemporaryDirectory(prefix="sdlc-acceptance-", dir=storage) as temporary:
                 directory = Path(temporary)
                 source = directory / "source"
                 source.mkdir()
@@ -238,13 +247,13 @@ def run(check, cwd, tree, operation, *, assignment=None, session=None):
                     require(path.is_file() and not path.is_symlink()
                             and hashlib.sha256(path.read_bytes()).hexdigest() == sha, "reviewed harness changed")
                 cleanup_proven = False
-                inventory, collection = _phase(check, source, scope, directory, operation, "collect", inputs, client=client)
+                inventory, collection = _phase(check, source, scope, directory, operation, "collect", inputs, client=client, run_dir=run_dir)
                 cleanup_proven = True
                 require(collection["exit_code"] == 0 and collection["process"]["outcome"] == "passed",
                         "independent inventory collection failed")
                 support()[0](inventory)
                 cleanup_proven = False
-                receipt, execution = _phase(check, source, scope, directory, operation, "run", inputs, inventory, client=client)
+                receipt, execution = _phase(check, source, scope, directory, operation, "run", inputs, inventory, client=client, run_dir=run_dir)
                 cleanup_proven = True
                 require(collection["container_id"] != execution["container_id"], "collection reused writable state")
                 receipt.update(process_completed=True, process_exit_code=execution["exit_code"],

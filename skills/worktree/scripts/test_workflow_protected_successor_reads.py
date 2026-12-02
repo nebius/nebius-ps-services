@@ -60,14 +60,15 @@ class SuccessorReadTests(design_fixture.RevisionFixture):
     def test_codec_busy_mapping_requires_the_typed_error(self):
         message = "protected archive attempt still has an active owner"
         for error, code in ((codec.ArchiveBusy(message), "WORKFLOW_BUSY"),
-                            (codec.ArchiveError(message), "RETIREMENT_REQUIRED"),
-                            (codec.PartialAttempt(message), "RETIREMENT_REQUIRED")):
+                            (codec.ArchiveError(message), "PROTECTED_ARCHIVE_INCOMPLETE"),
+                            (codec.PartialAttempt(message), "PROTECTED_ARCHIVE_PARTIAL")):
             with self.subTest(error=type(error).__name__), \
                     mock.patch.object(codec, "verify_capture", side_effect=error), \
                     self.assertRaises(engine.ExecutionError) as raised:
                 owner._successor_codec("verify_capture")
             self.assertEqual(raised.exception.code, code)
-            self.assertEqual(str(raised.exception), "protected successor codec proof is unavailable")
+            self.assertEqual(str(raised.exception), "protected successor codec proof is unavailable"
+                             if isinstance(error, codec.ArchiveBusy) else message)
 
     def test_completed_read_verifies_each_proof_once_and_rejects_fresh_drift(self):
         self.retain()
@@ -101,7 +102,8 @@ class SuccessorReadTests(design_fixture.RevisionFixture):
                 else:
                     path.write_bytes(b"changed synthetic archive")
                 try:
-                    self.assert_denied(arguments)
+                    self.assert_denied(arguments, "RETIREMENT_REQUIRED" if path.suffix == ".json"
+                                       else "PROTECTED_ARCHIVE_INCOMPLETE")
                 finally:
                     path.write_bytes(raw)
                 self.assertEqual(owner._successor_state(*arguments, complete=True), first)
@@ -112,7 +114,7 @@ class SuccessorReadTests(design_fixture.RevisionFixture):
             raw = candidate.read_bytes()
             candidate.write_bytes(b"changed recovered bytes\n")
             try:
-                self.assert_denied(arguments)
+                self.assert_denied(arguments, "PROTECTED_ARCHIVE_INCOMPLETE")
             finally:
                 candidate.write_bytes(raw)
             lock = root / "activity.lock"
@@ -125,7 +127,7 @@ class SuccessorReadTests(design_fixture.RevisionFixture):
             lock.write_bytes(b"")
             lock.chmod(0o600)
             try:
-                self.assert_denied(arguments)
+                self.assert_denied(arguments, "PROTECTED_ARCHIVE_INCOMPLETE")
             finally:
                 lock.unlink()
                 saved.rename(lock)
@@ -139,7 +141,7 @@ class SuccessorReadTests(design_fixture.RevisionFixture):
 
         try:
             with mock.patch.object(owner, "_successor_release_verified", side_effect=drift_during_read):
-                self.assert_denied(arguments)
+                self.assert_denied(arguments, "PROTECTED_ARCHIVE_INCOMPLETE")
         finally:
             payload.write_bytes(raw)
         verify = codec.verify_recovery
@@ -231,7 +233,7 @@ class SuccessorReadTests(design_fixture.RevisionFixture):
         try:
             with self.assertRaises(engine.ExecutionError) as raised:
                 owner._successor_state(*arguments, complete=False)
-            self.assertEqual(raised.exception.code, "RETIREMENT_REQUIRED")
+            self.assertEqual(raised.exception.code, "PROTECTED_ARCHIVE_INCOMPLETE")
         finally:
             payload.write_bytes(raw)
         self.complete()
@@ -254,7 +256,7 @@ class SuccessorReadTests(design_fixture.RevisionFixture):
         with mock.patch.object(owner, "_successor_publish", side_effect=corrupt_after_removal), \
                 self.assertRaises(engine.ExecutionError) as raised:
             self.retire()
-        self.assertEqual(raised.exception.code, "RETIREMENT_REQUIRED")
+        self.assertEqual(raised.exception.code, "PROTECTED_ARCHIVE_INCOMPLETE")
         self.assertTrue(changed)
         self.assertFalse(self.worker.exists())
         self.assertFalse((self.successor / "release-ready.json").exists())

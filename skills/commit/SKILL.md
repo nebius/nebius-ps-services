@@ -341,9 +341,9 @@ commit authority or permit raw Git fallback.
 - In delegated worktree mode, stop if the observed branch or head differs from
   preflight. Never commit a nested/coordinated child or any dirty checkout after
   an integration reservation exists.
-- When Implement integration finds dirty primary-source state, require a
-  separate fresh explicit `$commit`, then repeat integration. Never auto-commit
-  that dirt.
+- When automatic workflow delivery finds a dirty human destination, preserve
+  the validated candidate and report pending delivery with its continuation
+  command. Never commit human dirt as part of that handoff.
 
 ## Completion Criteria
 

@@ -32,6 +32,7 @@ class AutomaticTests(unittest.TestCase):
         (self.repo / "README.md").write_text("baseline\n")
         self.git(self.repo, "add", "-A")
         self.git(self.repo, "commit", "-m", "baseline")
+        self.git(self.root, "clone", "--bare", str(self.repo), str(self.root / "origin.git"))
         self.git(self.repo, "remote", "add", "origin", str(self.root / "origin.git"))
         self.git(self.repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
         self.git(self.repo, "checkout", "-b", "feature/parallel-projects")
@@ -89,7 +90,7 @@ class AutomaticTests(unittest.TestCase):
         self.assertEqual(candidate["status"], "validation-required")
         return candidate
 
-    def record_gates(self, *, outcome="passed"):
+    def record_gates(self, *, outcome="passed", session="automatic-test"):
         import workflow_aggregation_gates as gates
         identity = automatic._candidate(self.run)[0]
         value = {"target": identity, "inner": {}, "aggregate": {}, "qualifications": []}
@@ -101,7 +102,7 @@ class AutomaticTests(unittest.TestCase):
                           "source_read_only": True, "evidence": ["synthetic offline review fixture"]}
                 write(self.run / relative, report)
                 value[stage][gate] = {"path": relative, "sha256": digest(report)}
-        return gates.record(self.run, "automatic-test", value)
+        return gates.record(self.run, session, value)
 
     def validate_final(self):
         value = automatic.validate_aggregation(self.run, "automatic-test")
@@ -343,11 +344,11 @@ class AutomaticTests(unittest.TestCase):
         errors = []
         check = validation._run_check
         integrate = manager.integrate_worktree
-        def blocked(*args):
+        def blocked(*args, **kwargs):
             evaluating.set()
             if not release.wait(15):
                 raise RuntimeError("test evaluator was not released")
-            return check(*args)
+            return check(*args, **kwargs)
         def observed(**kwargs):
             transition.set()
             return integrate(**kwargs)
@@ -370,7 +371,9 @@ class AutomaticTests(unittest.TestCase):
                 evaluator.join(20)
             restart.join(20)
         self.assertFalse(evaluator.is_alive() or restart.is_alive())
-        self.assertEqual(errors, [])
+        self.assertEqual(len(errors), 1)
+        self.assertIsInstance(errors[0], WorkflowError)
+        self.assertIn("destination moved during validation", str(errors[0]))
         self.assertTrue(transition.is_set())
 
     def test_resume_after_source_promotion_before_delivery_checkpoint(self):

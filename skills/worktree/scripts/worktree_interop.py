@@ -1590,7 +1590,7 @@ def begin_integration(
                 _delete_preparation(primary, name)
             return {**existing, "status": "resumed"}
         for reservation in active_reservations(primary):
-            if reservation["source_ref"] == source_ref:
+            if automatic_run is None and reservation["source_ref"] == source_ref:
                 raise InteropError(
                     "another managed child has an active integration into this source branch"
                 )

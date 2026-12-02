@@ -54,6 +54,7 @@ class SdlcStartContractTests(unittest.TestCase):
         options = ' [--max-parallel-workers N] [--min-available-memory-gib GiB]'
         self.assertEqual(lines, ['$sdlc-start' + options, '$sdlc-start <objective>' + options,
                                 '$sdlc-start continue [project-folder]' + options,
+                                '$sdlc-start --continue [project-folder]' + options,
                                 '$sdlc-start status [project-folder]', '$sdlc-start -h', '$sdlc-start --help'])
 
     def test_post_uat_documents_preserve_promotion_boundary(self):

@@ -91,7 +91,7 @@ class HandoffTests(unittest.TestCase):
             self.resume("session-a")
         self.assertEqual(len(list((self.run / "session-handoffs").iterdir())), 1)
 
-    def test_standalone_cli_processes_transfer_an_existing_run(self):
+    def test_public_hq_intake_preserves_pending_cooperative_handoff(self):
         candidate = self.root / "candidate.json"
         write(candidate, self.candidate)
         cli = Path(__file__).with_name("workflow_intake.py")
@@ -104,7 +104,11 @@ class HandoffTests(unittest.TestCase):
             env = {**os.environ, "CODEX_THREAD_ID": "session-b" if action[0] == "continue" else "session-a"}
             result = subprocess.run([sys.executable, "-B", str(cli), "--owner", "agentic-sdlc", *action],
                                     env=env, text=True, capture_output=True)
-            self.assertEqual(result.returncode, 0, result.stderr)
+            if action[0] == 'continue':
+                self.assertNotEqual(result.returncode, 0)
+            else:
+                self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.resume()["status"], "CONTINUE")
         self.assertEqual(handoff.status(self.run)["status"], "CLAIMED")
 
     def test_successor_preserves_checkpoint_objective_lease_and_counters(self):
