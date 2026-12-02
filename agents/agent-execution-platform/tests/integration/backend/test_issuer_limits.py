@@ -2,14 +2,17 @@
 
 import asyncio
 import hashlib
+import importlib.util
 import time
-from contextlib import nullcontext
+from contextlib import asynccontextmanager, nullcontext
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from threading import Event
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, Mock
 from urllib.parse import urlsplit
 
+import certifi
 import httpx
 import pytest
 from fastapi import HTTPException
@@ -18,6 +21,14 @@ from starlette.datastructures import QueryParams
 from ai_support import api, auth, security
 from ai_support.issuer_resolver import ResolverPool
 from ai_support.security import IssuerHTTP
+
+PROJECT = Path(__file__).resolve().parents[3]
+SPEC = importlib.util.spec_from_file_location(
+    "aep_issuer_limits_foundation", PROJECT / "tests/fixtures/foundation.py"
+)
+assert SPEC and SPEC.loader
+foundation = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(foundation)
 
 pytestmark = pytest.mark.local_network
 URL = "https://issuer.example.invalid/metadata"
@@ -345,7 +356,7 @@ def test_resolver_error_uses_safe_dependency_exception():
     asyncio.run(trial())
 
 
-def test_application_closes_resolver_and_maps_timeout_and_saturation(monkeypatch, caplog):
+def test_application_closes_resolver_and_maps_timeout_and_saturation(monkeypatch, caplog, tmp_path):
     pools = {}
 
     def pool_factory(binding, name, **_options):
@@ -383,6 +394,11 @@ def test_application_closes_resolver_and_maps_timeout_and_saturation(monkeypatch
                 "migration_database_access": ["application_db"],
             },
             "session_secret": bytes(range(32)),
+            **foundation.login_runtime_settings(
+                tmp_path / "login-runtime",
+                ca_file=Path(certifi.where()),
+                api_origin="https://127.0.0.1:9",
+            ),
         }
     )
 
@@ -405,15 +421,69 @@ def test_application_closes_resolver_and_maps_timeout_and_saturation(monkeypatch
 
 @pytest.mark.parametrize("count", [32, 33])
 def test_callback_key_cardinality_precedes_key_decode_and_identity_effects(monkeypatch, count):
+    from ai_support.login_freshness import PinnedRecoveryGeneration
+
     domain = SimpleNamespace(pool=MagicMock(), secret=object())
     db = domain.pool.connection.return_value.__enter__.return_value
     profile = approved_profile_mapping()
-    configuration = (
-        {"provider_kind": "oidc"},
-        profile,
-        "credential",
+    now = datetime.now(UTC)
+    connection = {
+        "tenant_id": "tenant",
+        "identity_provider_id": "provider",
+        "display_name": "Isolated key-cardinality predicate",
+        "entra_directory_id": None,
+        "client_id": "client",
+        "issuer": profile["issuer"],
+        "redirect_uri": "https://application.example.invalid/auth/callback/provider",
+        "scopes": ["openid", "profile", "email"],
+        "revision": 1,
+        "draft_digest": "0" * 64,
+        "active_revision": 1,
+        "state": "active",
+        "credential": {
+            "credential_generation": 1,
+            "status": "verified",
+            "method": "client_secret",
+            "expires_at": (now + timedelta(hours=1)).isoformat(),
+            "expires_at_source": "administrator",
+            "certificate_sha256": None,
+        },
+        "test_receipt_id": "predicate-precondition-not-qualification",
+        "provider_kind": "oidc",
+        "provider_profile_id": profile["profile_id"],
+        "metadata_digest": profile["metadata_digest"],
+        "first_activated_at": now.isoformat(),
+    }
+    location = {
+        "namespace": "oidc-fixture",
+        "name": "client",
+        "uid": "predicate-uid",
+        "credential_generation": 1,
+        "data_keys": {"client_secret": "client-secret"},
+    }
+    recovery = PinnedRecoveryGeneration(recovery_generation="predicate-generation")
+
+    @asynccontextmanager
+    async def borrow(binding, *, profile, now):
+        # Only this existing pre-decode predicate substitutes custody. No HTTP,
+        # DB identity, session or proof result is supplied or claimed here.
+        assert binding.tenant_id == connection["tenant_id"]
+        assert binding.identity_provider_id == connection["identity_provider_id"]
+        assert binding.secret.uid == location["uid"]
+        yield SimpleNamespace(client_secret="material")
+
+    domain.login_context = SimpleNamespace(
+        credential_resolver=SimpleNamespace(borrow=borrow, close=AsyncMock()), recovery=recovery
     )
-    configuration[0].update(client_id="client", redirect_uri="redirect")
+    transaction = foundation.ordinary_login_payload(
+        connection,
+        nonce="nonce",
+        verifier="v" * 43,
+        recovery_generation=recovery.recovery_generation,
+        started_at=now,
+        expires_at=now + timedelta(minutes=5),
+    )
+    configuration = (connection, profile, location)
     db.execute.side_effect = [
         Mock(fetchone=Mock(return_value=("transaction", 1))),
         Mock(fetchone=Mock(return_value=configuration)),
@@ -428,7 +498,7 @@ def test_callback_key_cardinality_precedes_key_decode_and_identity_effects(monke
     monkeypatch.setattr(
         auth,
         "unseal",
-        Mock(side_effect=[{"tenant_id": "tenant"}, {"verifier": "verifier"}, "material"]),
+        Mock(side_effect=[{"tenant_id": "tenant", "random": "fixture-state"}, transaction]),
     )
     monkeypatch.setattr(
         auth.jwt, "get_unverified_header", Mock(return_value={"alg": "RS256", "kid": "selected"})

@@ -1189,6 +1189,7 @@ class World:
         self.subject = "subject-" + uuid.uuid4().hex
         self.issuer = "https://" + case + ".issuer.example.invalid"
         self.server = self.thread = self.client = self.listener = None
+        self.custody = None
         self.restorations = []
         self.lifecycle = []
         self.active_fetches = set()
@@ -1343,6 +1344,16 @@ class World:
             fixture["issuer"] = self.issuer
         write_json(self.directory / "fixture.json", fixture)
         protected(self.directory / "client-secret", secrets.token_urlsafe(32).encode())
+        self.custody = foundation.FixtureSecretCustody(
+            self.directory / "custody",
+            ca_file=RUNTIME_ROOT / "ca.pem",
+            cert_file=RUNTIME_ROOT / "api.pem",
+            key_file=RUNTIME_ROOT / "api-key.pem",
+        )
+        credential_location = self.custody.add_secret(
+            "client", (self.directory / "client-secret").read_text()
+        )
+        self.custody.start()
         session_secret = secrets.token_bytes(32)
         now = datetime.now(UTC)
         connection = {
@@ -1386,7 +1397,7 @@ class World:
                 {
                     "connection": connection,
                     "profile": self.profile,
-                    "credential_file": str(self.directory / "client-secret"),
+                    "credential_location": credential_location,
                 }
             ],
             "principals": [
@@ -1411,7 +1422,6 @@ class World:
         seed_identity_fixture(
             self.database.migration_urls,
             records,
-            session_secret=session_secret,
             bindings=self.database.bindings,
         )
         assert self.sessions() == [] and self.transactions() == 0
@@ -1424,6 +1434,7 @@ class World:
                 "database_urls": {"application_db": self.database.runtime_urls["application_db"]},
                 "database_binding": self.database.bindings["application"],
                 "session_secret": session_secret,
+                **self.custody.runtime_settings(),
             },
             oidc_http=None,
             resolve_host=None,
@@ -1581,6 +1592,10 @@ class World:
             assert not self.thread.is_alive(), "owned API shutdown did not reconcile work"
         if self.listener is not None:
             self.listener.close()
+        # Close fixture custody only after the exact product app has stopped.
+        if self.custody is not None:
+            self.custody.close()
+            self.custody = None
         # Restore observations only after the exact app has fully stopped.
         for cls, name, original in reversed(self.restorations):
             setattr(cls, name, original)

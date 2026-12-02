@@ -1,0 +1,27 @@
+{
+  "environment_inputs": {
+    "pyproject.toml": "215024fb5db9c988adc9a6bc4c60848f5ed358efa6425372acde3e99b567bd44",
+    "uv.lock": "c5377604525bea02d5bb779e9230dc15097d95404715a0767be96c1914cc7f26"
+  },
+  "files": {
+    "deployment/src/aep_deployment/__init__.py": "6e27f01f3dfdd874d7a478d90f8680199db4c45cee9d7f83bfd475da41867647",
+    "deployment/src/aep_deployment/data/domain.schema.json": "90717f791e68442596ef11a245863093806ceb292d82f04acbfbd1870a99d7b0",
+    "deployment/src/aep_deployment/domain_storage.py": "9e31a2149f2c4bc2bccc2c30fdccd93a919ff6be5ae85100e85783d3180cb9e5",
+    "deployment/src/aep_deployment/foundation.py": "d83abf9d9629b72e32f8eb1d33656d2e8918d17acc7e2c0d9b27b0bde8203810",
+    "src/ai_support/__init__.py": "35f2d577eb7fb28108104c26e6bdeca67f982b5ef70e4ea330cb3e3a917f638c",
+    "src/ai_support/access/__init__.py": "ef9c7f87c46319f9aa878a598db34ef797cf3a8a5ac37813fa18b324a6135e02",
+    "src/ai_support/access/migration.py": "b9a2a64bf17043c05c9da1b29ac732ac6104e3e4b3a2f5f4dcc6f6cf9865e819",
+    "src/ai_support/contracts.py": "6b4c32d8f6e4268d6e7cd03444a19d27aee7e0f1789ec76c11edb9ac21294b79",
+    "src/ai_support/data/schemas/domain.schema.json": "90717f791e68442596ef11a245863093806ceb292d82f04acbfbd1870a99d7b0",
+    "src/ai_support/db/__init__.py": "47d7a8d3b0158964cfb9024ec9742f0dea8de86892ef7e5a2029bbe210ca93fc",
+    "src/ai_support/db/binding.py": "54124130a26a0ca2e01ace2e907f7448de98ad5776ea3937dd4f572f16d83bd1",
+    "src/ai_support/db/migrate.py": "48cbaddea315bb5482a72713fc9f37612155b2de128aa8446c4ef456c8244007",
+    "src/ai_support/task_permissions/__init__.py": "3382d410affff2f19e259dcf1678b9f49c3235e531eddf4a21845e011d0b5cf8",
+    "src/ai_support/task_permissions/migration.py": "3698555cb1a78d84e00203ca2acd495e3ce81cde97a9de9c00b18b5113a9fed0",
+    "src/ai_support/task_permissions/records.py": "dbfae4d3d25f9bd704c442af4c20bdfbcd812507c2a3b188ccaae6ae8f69a6a8"
+  },
+  "purpose": "Declared version1-3 prerequisite only. Retained product producer, not an accepted candidate or compatibility path. Caller must hold exact runtime admission.",
+  "schema": "private/oidc-login-historical-producer-v1",
+  "source_head": "1e75db7ef8c1263d194195dd43d1c1bdc9d59f1b",
+  "source_head_proof": "Interface-declared lineage; Git object resolution not performed in this draft. Root must bind every exact retained hash to the approved historical source before materialization."
+}

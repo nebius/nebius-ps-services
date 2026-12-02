@@ -23,9 +23,11 @@ import stat
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import uuid
 from datetime import UTC, datetime, timedelta
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
@@ -61,6 +63,376 @@ def protected_file(path: Path, data: bytes) -> None:
     descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(descriptor, "wb") as output:
         output.write(data)
+
+
+def login_runtime_settings(
+    directory: Path, *, ca_file: Path, api_origin: str, namespace: str = "oidc-fixture"
+) -> dict:
+    """Deployment-owned protected inputs; no connection, principal or session grant.
+
+    A no-fetch unit trial may use an unserved origin. Runtime trials supply their
+    real controlled HTTPS custody origin. Neither is Kubernetes RBAC qualification.
+    """
+    directory.mkdir(mode=0o700)
+    token = directory / "service-account-token"
+    recovery = directory / "recovery-generation.json"
+    protected_file(token, secrets.token_urlsafe(32).encode())
+    protected_file(recovery, json.dumps({"recovery_generation": uuid.uuid4().hex}).encode())
+    return {
+        "kubernetes_runtime": {
+            "api_origin": api_origin,
+            "namespace": namespace,
+            "ca_file": str(ca_file.resolve(strict=True)),
+            "token_file": str(token.resolve(strict=True)),
+        },
+        "recovery_generation_file": str(recovery.resolve(strict=True)),
+    }
+
+
+def ordinary_login_payload(
+    connection: dict,
+    *,
+    nonce: str,
+    verifier: str,
+    recovery_generation: str,
+    started_at: datetime,
+    expires_at: datetime,
+) -> dict:
+    """Current sealed shape for isolated pre-verification predicates only.
+
+    This helper creates no DB transaction and grants no authority. Full-login
+    trials must obtain their transaction exclusively through the product route.
+    A principal revision is unknown before ordinary verified identity resolution.
+    """
+    assert started_at.tzinfo is UTC and expires_at.tzinfo is UTC
+    return {
+        "purpose": "login",
+        "tenant_id": connection["tenant_id"],
+        "provider_id": connection["identity_provider_id"],
+        "provider_revision": connection["active_revision"],
+        "authorization_revision": None,
+        "credential_generation": connection["credential"]["credential_generation"],
+        "recovery_generation": recovery_generation,
+        "client_id": connection["client_id"],
+        "redirect_uri": connection["redirect_uri"],
+        "nonce": nonce,
+        "verifier": verifier,
+        "transaction_started_at": started_at.isoformat().replace("+00:00", "Z"),
+        "expires_at": expires_at.isoformat().replace("+00:00", "Z"),
+        "predecessor": None,
+    }
+
+
+class FixtureSecretCustody:
+    """Controlled HTTPS Secret custody, outside the graded product workflow.
+
+    Only protected files contain bearer/material values. The seeded location is
+    metadata only; the product must make its own authenticated namespaced GET.
+    This fixture grants no principal/session/proof and proves no production RBAC.
+    Its safe observations are detached and cannot alter request processing.
+    """
+
+    def __init__(
+        self,
+        directory: Path,
+        *,
+        ca_file: Path,
+        cert_file: Path,
+        key_file: Path,
+        namespace: str = "oidc-fixture",
+    ):
+        if not re.fullmatch(r"[a-z0-9](?:[-a-z0-9]*[a-z0-9])?", namespace):
+            raise ValueError("Invalid fixture namespace")
+        self.directory = directory
+        self.namespace = namespace
+        self.ca_file, self.cert_file, self.key_file = ca_file, cert_file, key_file
+        self.server = self.thread = None
+        self._settings = None
+        self._cleanup_outcome = None
+        self._serving_start_failed = False
+        self._secrets = {}
+        self._paths = []
+        self._events = []
+        self._events_lock = threading.Lock()
+        directory.mkdir(mode=0o700)
+
+    def add_secret(self, name: str, material: str, *, credential_generation: int = 1) -> dict:
+        if self.server is not None or not re.fullmatch(
+            r"[a-z0-9](?:[-a-z0-9]*[a-z0-9])?", name
+        ):
+            raise ValueError("Invalid or frozen fixture Secret")
+        if (
+            type(credential_generation) is not int
+            or credential_generation < 0
+            or not isinstance(material, str)
+            or not 1 <= len(material.encode()) <= 4096
+        ):
+            raise ValueError("Invalid fixture credential")
+        path = "/api/v1/namespaces/" + self.namespace + "/secrets/" + name
+        if path in self._secrets:
+            raise ValueError("Duplicate fixture Secret")
+        material_file = self.directory / (name + ".material")
+        protected_file(material_file, material.encode())
+        uid = str(uuid.uuid4())
+        self._secrets[path] = (name, uid, material_file)
+        self._paths.append(material_file)
+        return {
+            "namespace": self.namespace,
+            "name": name,
+            "uid": uid,
+            "credential_generation": credential_generation,
+            "data_keys": {"client_secret": "client-secret"},
+        }
+
+    def start(self):
+        if self.server is not None:
+            raise RuntimeError("Fixture custody already started")
+        custody = self
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.load_cert_chain(str(self.cert_file), str(self.key_file))
+
+        class Server(HTTPServer):
+            # Explicit ownership replaces ThreadingMixIn's unbounded close join.
+            # All workers remain non-daemon and must be joined and proved stopped.
+            def __init__(self, *args, **kwargs):
+                self.ownership_lock = threading.RLock()
+                self.stop_requested = threading.Event()
+                self.owned_sockets = set()
+                self.handler_threads = set()
+                self.serving_failed = False
+                self.handler_start_failed = False
+                super().__init__(*args, **kwargs)
+                self.timeout = 0.1
+
+            def get_request(self):
+                connection, address = super().get_request()
+                connection.settimeout(3)
+                # close() and TLS ownership transfer are serialized. Wrapping
+                # performs no handshake/I/O while this lock is held. The raw
+                # socket cannot disappear between detach and TLS registration.
+                with self.ownership_lock:
+                    if self.stop_requested.is_set():
+                        connection.close()
+                        raise OSError("Fixture custody is stopping")
+                    self.owned_sockets.add(connection)
+                    try:
+                        secured = context.wrap_socket(
+                            connection, server_side=True, do_handshake_on_connect=False
+                        )
+                    except BaseException:
+                        self.owned_sockets.discard(connection)
+                        connection.close()
+                        raise
+                    self.owned_sockets.discard(connection)
+                    self.owned_sockets.add(secured)
+                try:
+                    secured.do_handshake()
+                    return secured, address
+                except BaseException:
+                    self.shutdown_request(secured)
+                    raise
+
+            def process_request(self, request, client_address):
+                with self.ownership_lock:
+                    if self.stop_requested.is_set():
+                        self.shutdown_request(request)
+                        return
+                    worker = threading.Thread(
+                        target=self.run_owned_request,
+                        args=(request, client_address),
+                        daemon=False,
+                    )
+                    self.handler_threads.add(worker)
+                    # Starting while locked means close() never sees an unstarted
+                    # worker and no worker can be admitted after the stop snapshot.
+                    try:
+                        worker.start()
+                    except BaseException:
+                        # A start interruption can be ambiguous about native
+                        # launch. Retain the exact object and fail cleanup closed;
+                        # never discard a possibly live worker or join an object
+                        # whose start has not been observed.
+                        self.handler_start_failed = True
+                        self.shutdown_request(request)
+                        raise
+
+            def run_owned_request(self, request, client_address):
+                try:
+                    self.finish_request(request, client_address)
+                except Exception:
+                    self.handle_error(request, client_address)
+                finally:
+                    self.shutdown_request(request)
+                # Retain the thread object until close() has joined it. Dropping
+                # it in this finally block would precede actual thread termination.
+
+            def shutdown_request(self, request):
+                try:
+                    super().shutdown_request(request)
+                finally:
+                    with self.ownership_lock:
+                        self.owned_sockets.discard(request)
+
+            def serve_owned(self):
+                try:
+                    while not self.stop_requested.is_set():
+                        try:
+                            self.handle_request()
+                        except (OSError, ValueError):
+                            if not self.stop_requested.is_set():
+                                raise
+                except BaseException:
+                    # Retain only safe outcome metadata; never print request data.
+                    self.serving_failed = True
+
+            def stop_and_cancel_owned(self):
+                with self.ownership_lock:
+                    self.stop_requested.set()
+                    accepted = tuple(self.owned_sockets)
+                    workers = tuple(self.handler_threads)
+                # HTTPServer closes only the exact listening socket here; there
+                # is no ThreadingMixIn/server_close implicit worker join.
+                self.server_close()
+                for connection in accepted:
+                    try:
+                        connection.shutdown(socket.SHUT_RDWR)
+                    except OSError:
+                        pass
+                    finally:
+                        connection.close()
+                return workers
+
+            def handle_error(self, request, client_address):
+                # No request/header/body diagnostic may expose bearer material.
+                pass
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *_args):
+                pass
+
+            def respond(self):
+                declared = self.path if self.path in custody._secrets else "undeclared"
+                supplied = self.headers.get("Authorization", "").encode()
+                if not secrets.compare_digest(supplied, b"Bearer " + custody._token):
+                    status, body = 403, b"{}"
+                elif self.command != "GET":
+                    status, body = 405, b"{}"
+                elif declared == "undeclared":
+                    status, body = 404, b"{}"
+                else:
+                    name, uid, material_file = custody._secrets[self.path]
+                    status = 200
+                    body = json.dumps(
+                        {
+                            "apiVersion": "v1",
+                            "kind": "Secret",
+                            "type": "Opaque",
+                            "metadata": {"name": name, "namespace": custody.namespace, "uid": uid},
+                            "immutable": True,
+                            "data": {
+                                "client-secret": base64.b64encode(material_file.read_bytes()).decode()
+                            },
+                        }
+                    ).encode()
+                # Count authorization refusals too. No token, body or arbitrary
+                # untrusted target enters this observation surface.
+                with custody._events_lock:
+                    custody._events.append((self.command, declared, status))
+                self.send_response(status)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Connection", "close")
+                self.end_headers()
+                if self.command != "HEAD":
+                    self.wfile.write(body)
+
+            do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = do_HEAD = respond
+
+        self.server = Server(("127.0.0.1", 0), Handler)
+        try:
+            origin = "https://127.0.0.1:" + str(self.server.server_address[1])
+            self._settings = login_runtime_settings(
+                self.directory / "runtime",
+                ca_file=self.ca_file,
+                api_origin=origin,
+                namespace=self.namespace,
+            )
+            self._token = Path(self._settings["kubernetes_runtime"]["token_file"]).read_bytes()
+            self.thread = threading.Thread(target=self.server.serve_owned, daemon=False)
+            self.thread.start()
+            return self
+        except BaseException:
+            if self.thread is not None and self.thread.ident is None:
+                self._serving_start_failed = True
+            self.close()
+            raise
+
+    def runtime_settings(self) -> dict:
+        if self._settings is None:
+            raise RuntimeError("Fixture custody is not started")
+        return json.loads(json.dumps(self._settings))
+
+    def observations(self) -> tuple:
+        with self._events_lock:
+            return tuple(self._events)
+
+    def redaction_files(self) -> tuple[Path, ...]:
+        paths = list(self._paths)
+        if self._settings is not None:
+            paths.append(Path(self._settings["kubernetes_runtime"]["token_file"]))
+        return tuple(paths)
+
+    def cleanup_observation(self) -> dict | None:
+        """Detached safe outcome; it never substitutes for native qualification."""
+        return None if self._cleanup_outcome is None else dict(self._cleanup_outcome)
+
+    def close(self):
+        if self.server is None:
+            return self.cleanup_observation()
+        deadline = time.monotonic() + 5
+        server, serving_thread = self.server, self.thread
+        workers = server.stop_and_cancel_owned()
+        serving_start_unobserved = serving_thread is not None and serving_thread.ident is None
+        if serving_thread is not None and not serving_start_unobserved:
+            serving_thread.join(timeout=max(0, deadline - time.monotonic()))
+        unobserved_starts = 0
+        for worker in workers:
+            if worker.ident is None:
+                unobserved_starts += 1
+            else:
+                worker.join(timeout=max(0, deadline - time.monotonic()))
+        with server.ownership_lock:
+            remaining = len(server.owned_sockets)
+        serving_alive = serving_thread is not None and serving_thread.is_alive()
+        handler_alive = sum(worker.is_alive() for worker in workers)
+        quiescent = (
+            not serving_alive
+            and handler_alive == 0
+            and remaining == 0
+            and unobserved_starts == 0
+            and not server.handler_start_failed
+            and not serving_start_unobserved
+            and not self._serving_start_failed
+        )
+        self._cleanup_outcome = {
+            "quiescent": quiescent,
+            "serving_thread_alive": serving_alive,
+            "serving_start_unobserved": serving_start_unobserved,
+            "serving_start_failed": self._serving_start_failed,
+            "handler_threads_alive": handler_alive,
+            "handler_threads_joined": len(workers) - handler_alive - unobserved_starts,
+            "handler_starts_unobserved": unobserved_starts,
+            "handler_start_failed": server.handler_start_failed,
+            "owned_sockets_remaining": remaining,
+            "serving_failed": server.serving_failed,
+            "deadline_exhausted": time.monotonic() >= deadline,
+        }
+        if not quiescent or server.serving_failed:
+            # Keep exact server/thread ownership for the caller's failure cleanup;
+            # an elapsed deadline never grants success or abandons a daemon worker.
+            raise RuntimeError("Owned fixture custody cleanup failed")
+        self.server = self.thread = None
+        return self.cleanup_observation()
 
 
 def observe_token_request(directory: Path) -> None:
@@ -392,6 +764,7 @@ class ProtocolFixture:
         self.database = database
         self.resolved_address = resolved_address
         self.server = self.listener = self.client = None
+        self.custody = None
         self.directory = database.directory / ("protocol-" + uuid.uuid4().hex)
         self.directory.mkdir(mode=0o700)
         self.tenant = "tenant-" + uuid.uuid4().hex
@@ -451,6 +824,14 @@ class ProtocolFixture:
         )
         credential = secrets.token_urlsafe(32)
         protected_file(self.directory / "issuer-client-secret", credential.encode())
+        self.custody = FixtureSecretCustody(
+            self.directory / "custody",
+            ca_file=self.directory / "tls.pem",
+            cert_file=self.directory / "tls.pem",
+            key_file=self.directory / "tls-key.pem",
+        )
+        credential_location = self.custody.add_secret("client", credential)
+        self.custody.start()
         session_secret = secrets.token_bytes(32)
         self.listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self.listener.bind(("127.0.0.1", 0))
@@ -522,7 +903,7 @@ class ProtocolFixture:
                 {
                     "connection": connection,
                     "profile": profile,
-                    "credential_file": str(self.directory / "issuer-client-secret"),
+                    "credential_location": credential_location,
                 }
             ],
             "principals": [
@@ -566,12 +947,11 @@ class ProtocolFixture:
                 }
             ],
         }
-        # The seed adapter persists only encrypted material or protected
-        # references. It never copies plaintext into ordinary records.
+        # The seed adapter persists only metadata; material stays in controlled
+        # Secret custody and is obtained by the product through authenticated HTTPS.
         seed(
             self.database.migration_urls,
             records,
-            session_secret=session_secret,
             bindings=self.database.bindings,
         )
         for table in (
@@ -601,6 +981,7 @@ class ProtocolFixture:
                 "database_urls": {"application_db": self.database.runtime_urls["application_db"]},
                 "database_binding": self.database.bindings["application"],
                 "session_secret": base64.b64encode(session_secret).decode(),
+                **self.custody.runtime_settings(),
             },
             "profile": profile,
             "jwk": jwk,
@@ -751,6 +1132,9 @@ class ProtocolFixture:
             else:
                 raise RuntimeError("Owned API process group did not become quiescent")
             self.server = None
+        if self.custody is not None:
+            self.custody.close()
+            self.custody = None
 
     def __exit__(self, *_):
         self.close()
