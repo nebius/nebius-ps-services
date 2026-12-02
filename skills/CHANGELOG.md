@@ -10,6 +10,8 @@ All notable changes to the reusable Agent Skills are tracked here.
   recovery in the verification catalog. Keep shared HQ fixtures out of unittest
   discovery so Worktree shards collect each test once. Align recovery fixtures
   with current resource sampling, acceptance receipts and frozen final checks.
+  Preserve the installer's state-reader dependency in protected repair fixtures
+  and keep the SDLC command contract aligned with explicit continuation.
 
 - Allow explicitly requested new PR branches in private execution repositories
   while preserving a dirty caller. Freeze the remote base and absent target,

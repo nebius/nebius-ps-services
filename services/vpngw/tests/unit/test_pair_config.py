@@ -17,6 +17,9 @@ def seed(side, ha):
     config["gateway"]["local_prefixes"] = [f"10.{10 if side == 'a' else 20}.0.0/16"]
     config["gateway_group"]["instance_count"] = 2 if ha else 1
     config["gateway_group"]["vm_ha"] = {"enabled": ha}
+    vm_spec = config["gateway_group"]["vm_spec"]
+    vm_spec.pop("ssh_public_key_path", None)
+    vm_spec["ssh_public_key"] = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAITestPairFixture"
     return config
 
 

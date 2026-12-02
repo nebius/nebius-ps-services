@@ -11,6 +11,8 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
+- Make pair unit fixtures independent of operator SSH keys and terminal colors.
+
 - Report exhausted HA health checks as failed. When initial verification fails
   before deployment effects, omit the warning that changes may have started;
   retain that warning after an effect owner has begun work.

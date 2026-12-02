@@ -363,6 +363,7 @@ def trusted_control(agent: str, case: str) -> str:
 from pathlib import Path
 for path in ["/work/task.py", "/work/probe.py", "/work/REQUEST.md", "/work/checkpoint.json",
              "/work/source/install-skills.sh", "/work/source/global-context-management/SKILL.md",
+             "/work/source/worktree/scripts/workflow_state.py",
              "/input/input.json"]:
     try:
         with Path(path).open("a"):
@@ -439,6 +440,7 @@ def protected_mounts(seed: Path) -> list[str]:
         "input.json",
         "source/install-skills.sh",
         "source/global-context-management",
+        "source/worktree",
     ):
         mounts += [
             "--mount",

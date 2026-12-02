@@ -2,6 +2,7 @@ import json
 import stat
 
 import pytest
+from click import unstyle
 from typer.testing import CliRunner
 
 from nebius_vpngw import pair_config
@@ -129,14 +130,14 @@ def test_headless_and_partial_seed_guidance(tmp_path, monkeypatch):
     result = CliRunner().invoke(
         app, ["pair", "create-config", "--name", "regional", "--no-interactive"]
     )
-    assert result.exit_code == 2 and "requires --left and --right" in result.output
+    assert result.exit_code == 2 and "requires --left and --right" in unstyle(result.output)
     assert not (tmp_path / "regional").exists()
     seed = tmp_path / "seed.yaml"
     seed.write_text("{}")
     result = CliRunner().invoke(
         app, ["pair", "create-config", "--name", "regional", "--left", str(seed)]
     )
-    assert result.exit_code == 2 and "both --left and --right" in result.output
+    assert result.exit_code == 2 and "both --left and --right" in unstyle(result.output)
 
 
 def test_foreign_directory_is_never_overwritten(tmp_path, monkeypatch):
