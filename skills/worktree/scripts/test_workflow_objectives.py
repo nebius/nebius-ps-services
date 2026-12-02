@@ -20,6 +20,9 @@ class ObjectiveTests(unittest.TestCase):
         self.project.mkdir()
         self.home = self.root / "agent"
         self.home.mkdir(mode=0o700)
+        env = mock.patch.dict(os.environ, {"CODEX_HOME": str(self.home), "CODEX_THREAD_ID": "session-a"})
+        env.start()
+        self.addCleanup(env.stop)
         for args in (("init", "-b", "main"), ("config", "user.email", "fixture@example.com"),
                      ("config", "user.name", "Fixture")):
             self.git(*args)
@@ -113,7 +116,10 @@ class ObjectiveTests(unittest.TestCase):
         self.git("remote", "add", "origin", str(self.root / "origin.git"))
         self.git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
         with mock.patch.dict(os.environ, {"CODEX_HOME": str(self.home), "CODEX_THREAD_ID": "session-a"}):
-            first = self.accept()
+            # This test isolates admission after metadata cancellation, before
+            # the execution lease is acquired. The owner removes its clean outer.
+            with mock.patch.object(objectives, "_acquire_intake_lease"):
+                first = self.accept()
             run = Path(first["run_dir"])
             self.git("checkout", "-b", "feature/manual-source")
             outer = manager.add_worktree(cwd=self.project, project=None, task_slug="manual-after-terminal")
@@ -123,14 +129,18 @@ class ObjectiveTests(unittest.TestCase):
             self.assertEqual(blocked.exception.code, "CONTINUE_REQUIRED")
             objectives.fence(run, "session-a", "cancelled")
             self.assertEqual(reconcile.cancel_complete(run, "session-a")["status"], "CANCELLED")
+            import workflow_projects as projects
+            manager.remove_worktree(cwd=self.project, name=projects.get(run)["outer"]["name"])
+            reconcile.cancel_complete(run, "session-a")
             before = {str(p.relative_to(run)): p.read_bytes() for p in run.rglob("*") if p.is_file()}
-            accepted = objectives.accept(project, self.home, "implement", "session-b", self.value)
+            with mock.patch.dict(os.environ, {"CODEX_THREAD_ID": "session-b"}):
+                accepted = objectives.accept(project, self.home, "implement", "session-b", self.value)
             current, _ = objectives.validate_run(Path(accepted["run_dir"]))
             previous, _ = objectives.validate_run(run)
             self.assertEqual(current["project_id"], previous["project_id"])
             self.assertNotEqual(current["project_root"], previous["project_root"])
             self.assertEqual(current["logical_project_root"], str(project))
-            self.assertFalse(current["automatic_outer"])
+            self.assertTrue(current["automatic_outer"])
             self.assertEqual(before, {str(p.relative_to(run)): p.read_bytes()
                                       for p in run.rglob("*") if p.is_file()})
 
@@ -229,8 +239,9 @@ class ObjectiveTests(unittest.TestCase):
         self.git("commit", "-m", "siblings")
         runs = []
         for index in range(6):
-            accepted = objectives.accept(self.project / f"project-{index}", self.home,
-                                         "implement", f"session-{index}", self.value)
+            with mock.patch.dict(os.environ, {"CODEX_THREAD_ID": f"session-{index}"}), mock.patch.object(objectives, "_acquire_intake_lease"):
+                accepted = objectives.accept(self.project / f"project-{index}", self.home,
+                                             "implement", f"session-{index}", self.value)
             runs.append(Path(accepted["run_dir"]))
         self.assertEqual(projects.get(runs[4])["state"], "requested")
         objectives.fence(runs[4], "session-4", "cancelled")
@@ -239,10 +250,15 @@ class ObjectiveTests(unittest.TestCase):
         self.assertEqual(projects.get(runs[4])["state"], "cancelled")
         objectives.fence(runs[0], "session-0", "cancelled")
         reconcile.cancel_complete(runs[0], "session-0")
-        objectives.continue_run(self.project / "project-5", self.home, "implement", "session-5")
+        import worktree_manager as manager
+        manager.remove_worktree(cwd=self.project, name=projects.get(runs[0])["outer"]["name"])
+        reconcile.cancel_complete(runs[0], "session-0")
+        with mock.patch.dict(os.environ, {"CODEX_THREAD_ID": "session-5"}):
+            objectives.continue_run(self.project / "project-5", self.home, "implement", "session-5")
         self.assertEqual(projects.get(runs[5])["state"], "allocated")
         self.assertNotIn(str(runs[4]), read(self.home / "workflow-capacity/reservations.json")["runs"])
-        replacement = objectives.accept(self.project / "project-4", self.home, "implement", "replacement", self.value)
+        with mock.patch.dict(os.environ, {"CODEX_THREAD_ID": "replacement"}):
+            replacement = objectives.accept(self.project / "project-4", self.home, "implement", "replacement", self.value)
         self.assertNotEqual(replacement["run_dir"], str(runs[4]))
 
     def test_cancelled_unleased_outer_reconciles_only_after_owner_cleanup(self):

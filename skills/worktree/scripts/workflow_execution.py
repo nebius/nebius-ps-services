@@ -465,7 +465,12 @@ def _git_process(argv, cwd, *, data=None, on_stdout=None):
 
     with observed("tools") as sample:
         try:
-            result = run_owned(argv, cwd=cwd, env=git_environment(cwd), stdin=data,
+            from workflow_process import _author_custody, _is_git_inspection, _inspection_launch
+            selected, location, inspection = argv, cwd, None
+            if _author_custody.get() is not None and _is_git_inspection(argv) and data is None:
+                selected, location, inspection = _inspection_launch(argv, cwd)
+            result = run_owned(selected, cwd=location, env=git_environment(cwd), stdin=data,
+                               _inspection=inspection,
                                policy={"observation_interval_seconds": 30, "deadline": None},
                                stdout_capture=Capture() if on_stdout else Capture(4 * 1024 * 1024),
                                stderr_capture=Capture(4 * 1024 * 1024),
@@ -498,11 +503,23 @@ def _git_process(argv, cwd, *, data=None, on_stdout=None):
 
 def _git_contains_sensitive(cwd: Path, args: list[str]) -> bool:
     """Require complete successful Git output before accepting its screening."""
-    from workflow_security import SensitiveTextStream
+    from workflow_security import GitSensitiveTextStream
 
-    screen = SensitiveTextStream()
+    def load_blob(oid):
+        size = _git_process(["git", "cat-file", "-s", oid], cwd)
+        if size.returncode != 0 or not size.stdout.strip().isdigit():
+            raise ValueError("Git screening postimage is unavailable")
+        if int(size.stdout) > 1024 * 1024:
+            return None
+        result = _git_process(["git", "cat-file", "blob", oid], cwd)
+        if result.returncode != 0 or len(result.stdout) != int(size.stdout):
+            raise ValueError("Git screening postimage is incomplete")
+        return result.stdout
+
+    screen = GitSensitiveTextStream(load_blob)
     try:
-        result = _git_process(["git", *args], cwd, on_stdout=screen.feed)
+        result = _git_process(["git", args[0], "--full-index", "--no-textconv", *args[1:]],
+                              cwd, on_stdout=screen.feed)
         if result.returncode != 0:
             raise ExecutionError("GIT_OPERATION_FAILED", "Git content screening failed")
         return screen.finish()
@@ -1223,6 +1240,8 @@ def _prepare_execution(
     plan_path: Path | None,
     capacity: int | None,
 ) -> dict[str, Any]:
+    from workflow_hq import require_execution_ready
+    require_execution_ready(run_dir)
     from workflow_author_operations import guard_mutation
     guard_mutation(run_dir, "admission", execution_id)
     bootstrap = plan_path is None
@@ -1729,6 +1748,8 @@ def replan_future(
     capacity: int,
 ) -> dict[str, Any]:
     with _execution_transition_lock(run_dir, execution_id):
+        from workflow_hq import require_execution_ready
+        require_execution_ready(run_dir)
         return _replan_future_locked(
             run_dir,
             execution_id,
@@ -2250,7 +2271,8 @@ def _validate_assignment_record(assignment: dict[str, Any]) -> None:
     assignment_policy(assignment)
     from workflow_candidate_preservation import assignment_binding
     assignment_binding(assignment)
-    helper = Path(str(assignment.get("execution_helper") or ""))
+    from workflow_runtime import assignment_helper
+    helper = assignment_helper(assignment)
     bound_run_dir = Path(str(assignment.get("run_dir") or ""))
     dependencies = assignment.get("dependencies")
     features = assignment.get("feature_ids")
@@ -2271,12 +2293,10 @@ def _validate_assignment_record(assignment: dict[str, Any]) -> None:
         )
     expected_profile = worker_liveness_profile(dependencies)
     expected_liveness = {**expected_profile, "worker_phases": list(WORKER_PHASES)}
-    expected_helper = Path(__file__).with_name("workflow_transition.py").resolve()
     project_spec_receipt = assignment.get("project_spec_receipt")
     if (
         not helper.is_absolute()
         or helper.is_symlink()
-        or helper.resolve() != expected_helper
         or not helper.is_file()
         or not bound_run_dir.is_absolute()
         or bound_run_dir.is_symlink()
@@ -2649,6 +2669,8 @@ def _defer_fresh_allocation(run_dir, execution_id, wave_id, coordinator, *, refi
 
 
 def prepare_wave(run_dir: Path, execution_id: str, wave_id: str) -> list[dict[str, Any]]:
+    from workflow_hq import require_execution_ready
+    require_execution_ready(run_dir)
     coordinator = _load_coordinator(run_dir, execution_id)
     if _defer_fresh_allocation(run_dir, execution_id, wave_id, coordinator):
         return _ResourceDeferral()
@@ -3064,6 +3086,8 @@ def _prepare_wave(run_dir, execution_id, wave_id, coordinator):
 
 def refill_wave(run_dir: Path, execution_id: str, wave_id: str) -> list[dict[str, Any]]:
     with _execution_transition_lock(run_dir, execution_id):
+        from workflow_hq import require_execution_ready
+        require_execution_ready(run_dir)
         coordinator = _load_coordinator(run_dir, execution_id)
         prerequisite = _prerequisite_work("require_action", run_dir, execution_id, "allocate", wave_id=wave_id)
         if _defer_fresh_allocation(run_dir, execution_id, wave_id, coordinator, refill=True):
@@ -3092,9 +3116,12 @@ def refill_wave(run_dir: Path, execution_id: str, wave_id: str) -> list[dict[str
 
 
 def admit_task(run_dir: Path, execution_id: str, wave_id: str, task_id: str,
-               termination_path: Path) -> dict[str, Any]:
+               termination_path: Path, *, recovery=None) -> dict[str, Any]:
     """Validate result and independently observed native exit before freeing a slot."""
     with _execution_transition_lock(run_dir, execution_id):
+        if recovery is not None:
+            from workflow_recovery_drain import check
+            check(recovery, run_dir, execution_id, wave_id, task_id)
         coordinator = _load_coordinator(run_dir, execution_id)
         current_basis = _verify_execution_objective_impact(run_dir, execution_id, coordinator)
         wave_file = wave_path(run_dir, execution_id, wave_id)
@@ -3118,7 +3145,9 @@ def admit_task(run_dir: Path, execution_id: str, wave_id: str, task_id: str,
                 or termination.get("status") != "terminated"
                 or not termination.get("native_handle")
                 or not termination.get("observation")
-                or termination.get("observer_session_hash") != validate_run(run_dir)[0]["coordinator_session_sha256"]):
+                or not (termination.get("observer_session_hash") == validate_run(run_dir)[0]["coordinator_session_sha256"]
+                        or recovery is not None and recovery.observer(run_dir, execution_id, wave_id, task_id,
+                                                                       termination.get("observer_session_hash")))):
             raise ExecutionError("WRITER_NOT_QUIESCENT", "a coordinator-observed native termination is required")
         worker = Path(assignment["worktree"])
         parents = git(worker, ["rev-list", "--parents", "-n", "1", result["head"]], "validate worker ancestry").split()
@@ -3168,6 +3197,8 @@ def arm_task(
     clock: Callable[[], datetime] = _system_clock,
 ) -> dict[str, Any]:
     with _execution_transition_lock(run_dir, execution_id):
+        from workflow_hq import require_execution_ready
+        require_execution_ready(run_dir)
         coordinator = _load_coordinator(run_dir, execution_id)
         _factory_admission(run_dir, coordinator)
         basis = _verify_execution_objective_impact(run_dir, execution_id, coordinator)
@@ -3411,7 +3442,9 @@ def _start_task_locked(
         verify_started(assignment, task_record)
         _claim_worker_session(run_dir, execution_id, wave_id, task_id, session_hash)
         return assignment
-    _require_steering(run_dir, execution_id)
+    from workflow_recovery_drain import issued_readiness
+    if issued_readiness(run_dir, execution_id, wave_id, task_id) is None:
+        _require_steering(run_dir, execution_id)
     from workflow_worker_results import require_dispatchable
     _impact("worker dispatch is fenced", require_dispatchable, run_dir, execution_id)
     dispatched_at = task_record.get("dispatched_at")
@@ -4000,6 +4033,8 @@ def recover_task(
     clock: Callable[[], datetime] = _system_clock,
 ) -> dict[str, Any]:
     with _execution_transition_lock(run_dir, execution_id):
+        from workflow_hq import require_execution_ready
+        require_execution_ready(run_dir)
         return _recover_task_locked(
             run_dir,
             execution_id,
@@ -4205,12 +4240,13 @@ def finish_task(
     receipt: Path, message: str, *, termination: Path, session_identity: str,
     regression_oracle_evidence: dict[str, Any] | None = None,
     clock: Callable[[], datetime] = _system_clock,
+    recovery=None,
 ) -> dict[str, Any]:
     with _execution_transition_lock(run_dir, execution_id):
         return _finish_task_locked(
             run_dir, execution_id, wave_id, task_id, receipt, message,
             termination=termination, session_identity=session_identity,
-            regression_oracle_evidence=regression_oracle_evidence, clock=clock,
+            regression_oracle_evidence=regression_oracle_evidence, clock=clock, recovery=recovery,
         )
 
 
@@ -4251,10 +4287,11 @@ def _finish_task_locked(
     receipt: Path, message: str, *, termination: Path, session_identity: str,
     regression_oracle_evidence: dict[str, Any] | None,
     clock: Callable[[], datetime],
+    recovery=None,
 ) -> dict[str, Any]:
     from workflow_reconcile import termination as observe_termination
     _impact("worker termination is required", observe_termination,
-            run_dir, execution_id, wave_id, task_id, termination, session_identity)
+            run_dir, execution_id, wave_id, task_id, termination, session_identity, recovery=recovery)
     coordinator = _load_coordinator(run_dir, execution_id)
     assignment = read_json(assignment_path(run_dir, execution_id, wave_id, task_id))
     _validate_assignment_record(assignment)
@@ -4554,6 +4591,8 @@ def _split_nul(value: str) -> list[str]:
 
 
 def integrate_wave(run_dir: Path, execution_id: str, wave_id: str) -> dict[str, Any]:
+    from workflow_hq import require_execution_ready
+    require_execution_ready(run_dir)
     coordinator = _load_coordinator(run_dir, execution_id)
     # Merge recovery adopts a journaled merge completed before the state
     # write; wave integration below owns the exact HEAD reconciliation.
@@ -4719,6 +4758,8 @@ def complete_wave(
     The wave's existing done/active-coordinator cut is the recovery boundary.
     No authority or content verdict survives this call, contention or an effect.
     """
+    from workflow_hq import require_execution_ready
+    require_execution_ready(run_dir)
     from contextlib import ExitStack
     from agent_runtime import native_session_id
     from workflow_state import lock, try_lock, WorkflowError, _held_locks
@@ -5324,6 +5365,8 @@ def _seal_feature_locked(
 
 
 def promote_feature(run_dir: Path, execution_id: str, evidence: str) -> dict[str, Any]:
+    from workflow_hq import require_execution_ready
+    require_execution_ready(run_dir)
     if not evidence.strip():
         raise ExecutionError("PROMOTION_BLOCKED", "final evidence is empty")
     coordinator = _load_coordinator(run_dir, execution_id)

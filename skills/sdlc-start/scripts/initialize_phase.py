@@ -176,13 +176,39 @@ def _admit_initial_inputs(run_dir, run, entries):
 def _admit_registration_only(run_dir, run, objective):
     allowed = {"run.json", "objective.json", "objectives", "git-promotion.json",
                "history", "checkpoints", "current-state.json", "execution", "statistics",
-               "input-dependencies.json", "input-declarations", "execution-policy.json", "policies"}
+               "input-dependencies.json", "input-declarations", "execution-policy.json", "policies",
+               "runtime", "workspace", "continuation"}
     entries = _entries(run_dir)
     if set(entries) - allowed:
         _blocked()
+    if run.get("automatic_outer") and not {"runtime", "workspace"} <= set(entries):
+        _blocked()
     for name, metadata in entries.items():
-        if name not in {"objectives", "history", "checkpoints", "execution", "statistics", "input-declarations", "policies"}:
+        if name not in {"objectives", "history", "checkpoints", "execution", "statistics", "input-declarations", "policies",
+                        "runtime", "workspace", "continuation"}:
             _regular(metadata)
+    if "runtime" in entries:
+        from workflow_runtime import binding
+        from workflow_state import digest
+        selected = binding(run_dir)
+        if selected["generation"] != 1 or selected["previous"] is not None:
+            _blocked()
+        if (set(_entries(run_dir / "runtime")) != {"current.json", "provenance.json", "versions"}
+                or set(_entries(run_dir / "runtime/versions")) != {digest(read(run_dir / "runtime/current.json")) + ".json"}):
+            _blocked()
+    if "workspace" in entries:
+        from workflow_workspace import guard_paths
+        from workflow_projects import get
+        from workflow_state import digest
+        source = guard_paths(run_dir, Path(run["project_root"]))
+        if read(run_dir / "workspace/execution.json") != {
+                "schema": "workflow/execution-workspace-v1", "input_sha256": digest(source), "outer": get(run_dir)["outer"]}:
+            _blocked()
+        if set(_entries(run_dir / "workspace")) != {"input.json", "execution.json"}:
+            _blocked()
+    if "continuation" in entries:
+        from workflow_hq import admit_initial_storage
+        admit_initial_storage(run_dir)
     if "execution-policy.json" in entries or "policies" in entries:
         from workflow_capacity import policy, digest as policy_digest
         selected = policy(run_dir)

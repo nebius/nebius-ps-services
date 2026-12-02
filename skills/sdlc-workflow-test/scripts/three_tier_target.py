@@ -258,7 +258,27 @@ def _owned_registration(state: dict, agent: str, *, coordinator_session: str | N
             or binding.get('objective_id') != objective['objective_id']
             or current is not None and (current.get('run_id') != run_dir.name or current.get('project_id') != workspace['project_id'])):
         raise TargetError('Hook ownership record does not bind the active workflow.')
+    if not cleanup:
+        recovery_roles(run_dir, boundary, session_sha)
     return manifest, workspace, active, lock, run_dir, current or {}, env
+
+
+def recovery_roles(run_dir, boundary, coordinator_hash):
+    """Observe the actual claimed child, never treat public HQ as execution."""
+    roles = _private_json(run_dir / "continuation/current.json", boundary)
+    nonce = roles.get("last_claim")
+    if (roles.get("schema") != "workflow/hq-continuation-v1" or roles.get("run_id") != run_dir.name
+            or roles.get("mode") != "ready" or roles.get("continue_requested") is not True
+            or roles.get("coordinator_session_sha256") != coordinator_hash
+            or roles.get("hq_session_sha256") == coordinator_hash
+            or re.fullmatch(r"[0-9a-f]{32}", str(nonce)) is None):
+        raise TargetError("Native qualification requires an execution-ready claimed child coordinator.")
+    claim = _private_json(run_dir / "continuation/claims" / (nonce + ".json"), boundary)
+    if (claim.get("generation") != roles["coordinator_generation"]
+            or claim.get("nonce") != nonce
+            or claim["after"] != {**claim["before"], "coordinator_session_sha256": coordinator_hash}):
+        raise TargetError("Coordinator role claim differs from the observed generation.")
+    return {key: roles[key] for key in ("hq_session_sha256", "hq_generation", "coordinator_generation", "last_claim")}
 
 
 def current_objective(state: dict, *, agent: str, coordinator_session: str | None = None) -> str:

@@ -87,9 +87,9 @@ class CommitContractTest(unittest.TestCase):
             self.assertIn(required, task_skill)
         self.assertNotIn("invokes `$commit` exactly once", task_skill)
         loop = " ".join(self.text("implement/references/implementation-loop.md").split())
-        self.assertIn("Dirty source content remains untouched.", loop)
+        self.assertIn("Preserve source HEAD and source dirt.", loop)
         self.assertIn(
-            "A source drift blocker retains the exact verified integration for later reconciliation.",
+            "preserve dirty human files and defer final promotion when necessary.",
             loop,
         )
 

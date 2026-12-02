@@ -5,6 +5,10 @@ from pathlib import Path
 import re
 import sys
 
+if __name__ == "__main__":
+    from workflow_runtime import dispatch
+    dispatch(__file__)
+
 from workflow_security import contains_sensitive
 from workflow_state import WorkflowError, digest, lock, read, stable, write
 
@@ -298,9 +302,19 @@ def main():
     selection = parser.add_mutually_exclusive_group(required=True)
     selection.add_argument("--execution")
     selection.add_argument("--inventory", action="store_true")
+    parser.add_argument("--prerequisite", action="store_true")
     args = parser.parse_args()
     try:
-        result = inventory(args.run_dir) if args.inventory else current(args.run_dir, args.execution)
+        if args.prerequisite:
+            scripts = Path(__file__).resolve().parents[2] / "sdlc-classify-failure/scripts"
+            sys.path.insert(0, str(scripts))
+            from repair_prerequisite_work import observe
+            from workflow_dispatch_status import Snapshot
+            snapshot = Snapshot()
+            result = observe(args.run_dir, args.execution, read_record=snapshot.get)
+            snapshot.verify()
+        else:
+            result = inventory(args.run_dir) if args.inventory else current(args.run_dir, args.execution)
         print(json.dumps(result, sort_keys=True))
         return 0
     except (WorkflowError, OSError, ValueError, KeyError, TypeError):

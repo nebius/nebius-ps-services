@@ -1986,7 +1986,7 @@ No independent verification evidence was recorded before migration.
 <!-- /FEATURE: TI-DES-005 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: TI-DES-006 reqs=TI-REQ-001,TI-REQ-002,TI-REQ-003,TI-REQ-004,TI-REQ-005,TI-REQ-006 status=ready delivery=implemented priority=P1 version=2 -->
+<!-- FEATURE: TI-DES-006 reqs=TI-REQ-001,TI-REQ-002,TI-REQ-003,TI-REQ-004,TI-REQ-005,TI-REQ-006 status=ready delivery=implemented priority=P1 version=3 -->
 ### TI-DES-006: Passive-first apply and operator integration
 
 #### Requirements Covered
@@ -2006,7 +2006,28 @@ Migrated from a validated Task Implementer design record.
 
 Select a cluster-aware apply path only for explicit VM-HA configuration. First classify topology and render an exact desired/current-state mutation and rollback document; ordinary-to-HA conversion requires interactive confirmation or its exact `--approve-vm-ha-migration DIGEST`, interrupted recovery requires a non-interchangeable `--recover-vm-ha-migration DIGEST`, and `--dry-run` is read-only. Reobserve immediately before mutation, persist and reread `PROVISIONING`, retain the active and its immutable addresses, create the passive with its own primary plus one shared secondary alias, and validate each Compute create against the submitted disk, single NIC, project, subnet, primary/public allocations, and pre-existing aliases. If that newly created passive cannot pass the SSH/bootstrap gate before staging begins, render one domain-separated replacement digest over the lifecycle predecessor, original migration approval, desired generation, exact active/passive resource observations, preserved allocations, shared-alias owner, routes, and passive-only action list. The explicitly approved replacement appends intent and accepted-operation receipts, retires only the exact failed passive Compute and task-created disk, keeps historical bindings immutable, appends replacement bindings, and then resumes normal provisioning with the same allocations and corrected enrollment cloud-init. An interrupted `ACTIVATING` transaction that was externally restored to the exact configured-active owner uses a separate approval document binding the lifecycle predecessor and normalized current cloud observation; only an exact identity-preserving, host-effects-only case may append a replacement `PROVISIONING` successor and re-enter the canonical passive-first workflow. Stage passive then active, install and verify the current agent package on both members in that order before any lock-time private command can run, install both exact-generation apply locks, install one current-owner adoption declaration bound to the owner lock and authoritative runtime binding, and activate both behind the guard. When a same-observation retry inherits a later host-only activation effect from a pre-adoption apply, durably rewind only that incomplete host effect, preserve every cloud binding, lock, and completed effect, journal adoption, and then replay the interrupted verification; never rewind a cloud effect or accepted cloud operation. The agent combines that declaration with an independent exact cloud-owner read to discard only a redundant current-generation takeover lineage, establish controller ownership continuity while forwarding remains fenced, and later write an `apply-owner-adoption` terminal promotion receipt after current-generation route and forwarding proof. Before replacing a prior receipt, apply-owner adoption durably retires only an exact completed or blocked standby-restoration authorization proven against that prior receipt; an active, unreadable, or mismatched authorization fails closed and leaves the old receipt intact. The declaration cannot move the allocation, reconcile routes, or enable forwarding by itself. Keep `ACTIVATING` while releasing and proving the active's exact alias ownership and route receipt, then release and prove the passive unlocked and non-forwarding; write `ACTIVE` last. If that final write reports failure, accept only the exact `ACTIVE` successor after fresh node proof, or the exact `ACTIVATING` predecessor after passive-first then active relocking and verification; the passive must be non-forwarding while an already-active exact owner may continue forwarding only with the exact current route receipt. Unknown state is unsafe. Route timeouts resolve by exact reread and stable-key replay, and compensation restores the original only after terminal desired-create failure plus proof that the desired route is absent. Before reconciliation, the route runtime may retire a local ledger entry only when target-reverified, identical consecutive cloud listings prove the exact route identity absent; this changes local authority state only and never deletes a cloud route.
 
-**Pre-fence owner re-check:** Activation resolves the shared-alias owner once, from the owner binding frozen by the final provisioning proof, and staging and package planning run before the first fencing effect. `deploy/vm_ha_apply_owner.py` therefore re-reads the stable cloud observation on the coordinated stopped-pair path before `prepare-heartbeat-upgrade` and the first `install-apply-lock-*` effect, mirroring the rolling legs' refusal to fence a member that is no longer passive under the expected owner. A moved owner raises `ApplyOwnerChanged` (`apply-owner-changed`). When the transaction has completed no host effect other than `stage-*` and the journal-only upgrade intent, has no pending or accepted effect, and carries no rolling, standby-replacement, or enforced-table authority, the refusal first writes one `activation-owner-refreshed` successor: it rebinds `shared-allocation-owner-*`, replaces the trusted observation, updates member aliases and advanced Compute revisions, and appends an `activation-owner-refreshed-<n>` audit of the displaced owner. The lifecycle validator re-derives that successor exactly from the predecessor and its persisted observation, rejects drift outside ownership, alias placement, and revisions, and refuses refresh audit keys written by any other successor. The audit key is not a cloud identity, so the rerun's checkpoint comparison matches the current owner and the canonical workflow resumes non-owner-first. Once fencing started, the check refuses without rebinding. Promotion authority is unchanged: the refresh records cloud truth and never moves the allocation.
+**Pre-fence owner re-check:** Activation resolves the shared-alias owner once, from the owner
+binding frozen by the final provisioning proof, and staging and package planning run before the
+first fencing effect. `deploy/vm_ha_apply_owner.py` therefore re-reads the stable cloud observation
+on the coordinated stopped-pair path before `prepare-heartbeat-upgrade` and the first
+`install-apply-lock-*` effect, mirroring the rolling legs' refusal to fence a member that is no
+longer passive under the expected owner. A moved owner raises `ApplyOwnerChanged`
+(`apply-owner-changed`). When the transaction has completed no host effect other than `stage-*` and
+the journal-only upgrade intent, has no pending or accepted effect, and carries no rolling,
+standby-replacement, or enforced-table authority, the refusal first writes one
+`activation-owner-refreshed` successor: it rebinds `shared-allocation-owner-*`, replaces the trusted
+observation, updates member aliases and advanced Compute revisions, and appends an
+`activation-owner-refreshed-<n>` audit of the displaced owner. The lifecycle validator re-derives
+that successor exactly from the predecessor and its persisted observation, admits only ownership,
+alias placement, advancing revisions, and the exact displaced owner's running-to-stopped transition,
+requires a running current owner and a running or stopped displaced owner, rejects every other
+member-state transition and unrelated drift, and refuses refresh audit keys written by any other
+successor. The audit key is not a cloud identity, so the rerun's checkpoint comparison matches the
+current owner and the canonical workflow resumes non-owner-first. Once fencing started, the check
+refuses without rebinding. Promotion authority is unchanged: the refresh records cloud truth and
+never moves the allocation. Offline regression tests exercise a stopped former owner, persist that
+observation on refusal, and retry after independently simulated controller rearm; they do not
+qualify live promotion or rearm.
 
 **Migration checkpoint refinement:** A `PROVISIONING` checkpoint is not passive-failure evidence. Only a cycle-specific completed bootstrap-timeout effect, written after final health reads prove the active ready and only the passive unready, unlocks the replacement preview. The route backend may also defer HA label synchronization only for the exact approval-bound ordinary predecessor whose current next hop is the recorded ordinary allocation. Planning durably adopts that predecessor, and reconciliation rereads the resulting ledger before its mutation closure so the first clean controller cycle has the same authority that produced the plan. After the verified reconciliation plan creates the shared-allocation successor, the runtime synchronizes the full authority labels before committing route state. Any other next-hop or identity mismatch remains blocking.
 
@@ -6558,7 +6579,7 @@ or uninterrupted-traffic claim is made.
 
 <!-- /FEATURE: FEAT-022 -->
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-023 reqs=REQ-025,REQ-012 status=ready delivery=implemented priority=P0 version=38 -->
+<!-- FEATURE: FEAT-023 reqs=REQ-025,REQ-012 status=ready delivery=implemented priority=P0 version=40 -->
 ### FEAT-023: Controller-owned connection tunnel policy
 
 #### Requirements Covered
@@ -6720,6 +6741,12 @@ the declared artifact-bound campaign before full release readiness.
 
 #### Implementation Evidence
 
+Ordinary tunnel status and request admission use the bounded process runner's
+native capture contract. Status alone may wait up to five seconds for the shared
+routing lock within its existing ten-second SSH budget, then reads fresh config,
+boot and selection authority. Periodic writers stay nonblocking; deadline,
+permission, active-operation and authority failures remain unavailable evidence.
+
 The shared probe and dynamic-withdrawal amendment is implemented in source.
 Both topologies accept gateway.tunnel_probes, validate selectors, project only
 local-member probes and use the same bounded native observer. The old pre-adoption
@@ -6792,6 +6819,18 @@ probing without changing backup workload routes remains a required gate.
   probes, operational persistence, upgrades and remaining qualification.
 
 #### Verification Evidence
+
+A live Single/Single BGP pair exposed ordinary tunnel-status unavailability while
+independent encrypted-route and workload-route observers passed. The process
+runner rejected a subprocess.run-only argument; real-runner controls reproduced
+that failure. Bounded live observations also confirmed immediate lock contention.
+Six focused regressions failed before correction; all eight new tests and the
+39-test related group pass after repair. Normal pair apply deployed the repaired
+artifact to both Single-VM BGP gateways. Public pair status and three repeated
+native status reads per region passed, alongside fresh encrypted-route and
+cloud-route observations. An unchanged reapply completed without deployment
+effects. This verifies the status repair for that path; it does not qualify the
+full topology, workload-traffic or failover campaign.
 
 - Subsequent code review corrected three bounded defects: tunnel status now
   compares the complete typed owner authority, including cluster and incarnation;
@@ -10654,7 +10693,7 @@ failed trials remain retained, and no release-qualified claim follows.
 
 <!-- /FEATURE: FEAT-035 -->
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-036 reqs=REQ-036 status=ready delivery=implemented priority=P1 version=14 -->
+<!-- FEATURE: FEAT-036 reqs=REQ-036 status=ready delivery=implemented priority=P1 version=20 -->
 ### FEAT-036: Paired regional configuration and resumable deployment
 
 #### Requirements Covered
@@ -10690,11 +10729,128 @@ HA-HA in both modes and every configured owner combination.
 FRR owns route selection; LOCAL_PREF controls local egress, MED influences peer ingress
 subject to its comparison rules. Provider-specific priorities never imply symmetry.
 
+#### Two-command automation
+
+The pair group help presents the complete `create-config`, `apply` and `status`
+sequence using one example directory. Each subcommand retains its own example.
+Installed-wheel smoke checks verify all four help pages.
+
+Help distinguishes the two ordinary regional YAML files (`a.config.yaml` and
+`b.config.yaml`) from the JSON coordination manifest (`pair.json`) in `./NAME/`
+or the explicitly selected directory. Private assignment, generation and lock
+files remain part of the retained directory. Creation is offline; peer endpoint
+placeholders are resolved by pair network preparation before ordinary admission.
+
+After successful pair deployment, ordinary `apply`, `apply --repair` and `status`
+accept either saved regional YAML through the existing loader and command owners.
+Single selects one VM; HA selects both members in that region. Standalone commands
+use ordinary authentication and require no pair metadata. They do not administer
+resources in the other region or update its config/journals. Repair can interrupt
+traffic and peer runtime can react. Preserve direct repair's one default-No
+confirmation, retained VM/disk identities, regional retirement and recovery,
+fencing and fresh readiness; peer unavailability must not become false success.
+Use pair apply for initial deployment and interrupted pair recovery, especially
+when HA/BGP requires coordinated origination. Pair admission continues validating
+both YAMLs against original intent, normalizing only allocated addresses and
+reciprocal endpoint binding. Intent edits are not part of this maintenance contract.
+
+Network execution and settlement validate the inherited pair-directory lock and
+acquire the canonical project/gateway `VMHAApplyLock`. Reload config and rebuild
+all derived inputs under that lock, recheck lock identity and reviewed intent,
+then retain exclusion through receipts, verification and external-IP publication.
+Only typed flock contention maps to `deployment-writer-active`; filesystem and
+security failures retain their own diagnosis. Read-only inspection and prompts
+stay outside regional writer locks.
+
+The coordinator acquires both regional locks in sorted project/gateway order
+before reciprocal binding loads or writes either YAML. Exception-safe cleanup
+releases the first if the second is busy. Release both before deployment children
+acquire their own canonical locks. Lock order is pair directory, regional writer,
+then provisioning journal. This is exclusion in the same local user/runtime lock
+domain, not a distributed guarantee; no new public flags, wrappers or formats.
+
+The full maintenance qualification target is a successful sequence using saved
+pair configs with native regional apply, repair and status owners, then pair
+reapply, backed by stateful external-boundary fakes. It must cover all four
+topology orientations, both routing modes and selected sides, retained identities,
+unchanged peer administrative state, pair intent/PSKs and fresh readiness,
+including unavailable-peer controls. This full successful sequence remains
+unqualified; admission and interrupted-repair tests do not establish it.
+Targeted coverage includes declined/interrupted repair, missing pair metadata,
+observational status, bidirectional contention, drift during acquisition, partial
+binding recovery, exception cleanup and lock release before child deployment.
+Local source evidence does not establish live cloud or workload traffic behavior.
+
+The accepted wizard uses shared prompt, validation and navigation components.
+It collects common defaults once, applies explicit regional overrides, validates
+all four topology orientations in both routing modes and reviews destinations
+and total VM count without displaying secrets. Generation uses the existing
+secure token owner (one token_urlsafe(48) PSK per path, mirrored inline).
+An owner-only generation record stores the complete validated intent and exact
+outputs after confirmation. Publication is exclusive, refuses foreign files,
+resumes exact bytes and writes pair.json last. A private staging directory is bound
+by device/inode in the durable generation record; interrupted temporary writes
+remain contained there without weakening foreign-output checks. Completed pairs are validated
+and reused, including after endpoint binding.
+
+The coordinator owns one writer lock spanning network inspection, combined
+review, sequential native preparation and verification, endpoint binding,
+structured deployment inspection, combined review, concurrent native execution
+and independent readiness. Network and deployment reviews default to No.
+Durable approval records identify planner and approval type and bind exact
+configuration/profile/artifact/effects. HA approvals enter the HA owner; ordinary
+approvals enter the ordinary owner. Neither digest implies authority for the
+other. Changed observations require a new review within the same invocation;
+unknown outcomes are inspected before retry, never blindly duplicated.
+
+Recovery preserves generation secrets, network completion and partial bindings,
+reviewed plans and native child journals. Dry-run/status remain observational.
+The normal invocation requires no manual digest copying; explicit preparation
+and per-side digest flags remain supported. Render A/B progress and a final
+readiness/recovery summary. Workload traffic is reported as not tested.
+No new deployment engine, cloud discovery, login or traffic-probe interface is
+introduced. Full release qualification remains separate from the scoped live
+command evidence below and does not block local delivery.
+
+#### Scoped live command evidence
+
+The 2026-11-30 campaign exercised interactive `pair create-config`, plain
+`pair apply` and public `pair status` for both Static and BGP with symmetric
+Single/Single and HA/HA deployments. Independent observations verified exact
+configuration, native encrypted routes and required cloud-route coverage; HA
+also required healthy owner/standby identity and allocation authority.
+
+Single/Single BGP cold apply completed, but public status exposed the ordinary
+selection defects recorded in FEAT-023. A repaired normal apply, public status,
+independent readiness and unchanged reapply passed with the frozen repair wheel
+`cf5edfeef20fa0ff1df9394a17e1546190bff5c4d3676bb014d5265bcd7ea413`.
+The subsequent wheel added only the pair-group help examples, with SHA-256
+`a8c17cf84f6f3870544220156ca293f4fa55164a214a0db7baa707a5ceb452f1`;
+it passed Static Single/Single, BGP HA/HA and Static HA/HA command checks.
+Both wheels identify as `0.7.3.dev0`; these are exact-artifact results, not a
+published-release qualification.
+
+The BGP HA/HA first invocation stopped on `compute-read-timeout` during managed
+mTLS commit, and the coordinator interrupted the other regional child. After
+fresh Compute reads succeeded and prior local writers were quiescent, normal
+`pair apply` resumed the retained configurations, artifact and journals. Both
+regions completed with healthy status and independently verified readiness.
+No out-of-band guest or credential mutation was used. The underlying timeout
+cause was not proven; this establishes native recovery, not a product repair
+for that timeout. Both Static cases completed their first apply invocation.
+Static HA verified its selected path with cold standby/responder alternatives;
+absence of SAs on those unselected paths did not imply failed readiness.
+
+Workload traffic, induced failover, mixed Single/HA topologies, every owner
+combination and the complete release matrix were not tested by this campaign.
+The failed initial evidence remains distinct from the successful repaired or
+resumed runs; source tests and installed-help smoke checks remain separate.
+
 #### Selected Option
 
 Small coordinator over resumable child phases with ordinary deployment files.
-The CLI accepts two regional seeds and publishes private configurations plus a
-reference-only manifest. Network preparation runs both existing network owners,
+The CLI guides shared defaults and both regions interactively, or accepts two
+regional seeds, then publishes private configurations plus a reference-only manifest. Network preparation runs both existing network owners,
 then binds reciprocal endpoints before deployment preview. Two isolated child
 processes execute normal apply with independent project context; phase barriers
 only delay their existing owners and never grant mutation or forwarding authority.
@@ -10770,6 +10926,110 @@ SingleVM, mixed-topology and migration qualification are required in this campai
 
 #### Implementation Evidence
 
+The pair group and subcommands distinguish regional YAML inputs from the JSON
+manifest and explain retained private files, endpoint binding, separately selected
+regional authentication and unchanged pair intent. Help and README show ordinary
+apply, direct confirmed repair and status against one selected regional YAML after
+a completed pair deployment. Existing ordinary command and repair owners remain
+the implementation; no pair-aware wrapper or persisted-format change was added.
+
+Live regional maintenance exposed an unchanged pair reapply failure after repair
+retired the prior command transaction. Ordinary commands with no effects publish
+no new command journal. After their normal guest verification and final regional
+checks succeed, the coordinator uses the fresh unchanged result to release pair
+barriers. Commands with effects retain their exact journal-backed barriers;
+failed verification cannot release a waiting peer. The fix neither restores old
+authority nor fabricates a transaction for an observational command. Native CLI
+regressions reproduce the failure before the fix in both routing modes and retain
+failed-verification controls. The broader 738 pair/CLI checks passed. Subsequent
+live pair reapply passed after both regions were independently repaired, as scoped
+below.
+
+A BGP peer-repair trial also exposed a runtime route settlement deadlock: an
+uncertain withdrawal intent remained after its exact route became absent,
+but renewed BGP eligibility blocked replay of the original request to retrieve
+its receipt.
+Runtime admission now permits that replay only when the retained intent proves a
+prior submission, its request digest matches, and fresh complete route discovery
+proves the exact old route absent. The existing cloud owner retains the original
+idempotency key and verifies its receipt; a later tick selects current learned
+routes for recreation. Present routes and unsubmitted requests still require
+three complete absence observations. The native route planner/journal regression
+reproduced the lost-response failure in ordinary and mixed-policy fixtures;
+98 surrounding route checks pass, including present-route and unsubmitted-intent
+controls. The corrected artifact passed BGP regional maintenance, including
+independently observed automatic withdrawal and recreation during peer repair.
+Those operations received normal cloud receipts: they do not live-qualify the
+uncertain-response replay branch. The original uncertain request later ended in
+a rejected not-found result; native repair restored route coverage. A direct
+package activation without matching routing admission was an invalid fixture,
+excluded from product proof. An earlier intermittent standalone guest predecessor
+failure remains unlocalized and must not be attributed to either proven repair.
+
+The November 30–December 1, 2026 regional-maintenance campaign ran four separate,
+sequential symmetric deployments in two regions. Each used public two-seed
+`pair create-config --no-interactive`, pair apply and pair status, followed by
+ordinary apply, status and confirmed repair on each regional YAML while pair
+metadata was hidden. Default-No repair and writer-contention controls also ran;
+status remained available under the held writer lock. Pair metadata was restored
+before pair reapply and final status.
+
+| Routing | Topology | Regional maintenance and pair reapply | Cleanup |
+| --- | --- | --- | --- |
+| Static | Single/Single | Passed on corrected artifact r1 | 46 exact owned resources absent |
+| BGP | Single/Single | Passed on corrected artifact r2 | 46 exact owned resources absent |
+| Static | HA/HA | Passed across declared checkpoint replays; earlier failures retained | 52 exact owned resources absent |
+| BGP | HA/HA | Passed on corrected artifact r2 | 52 exact owned resources absent |
+
+Independent checks required the exact installed package, tunnel selectors and
+selected SAs, encrypted kernel routes, workload route coverage and BGP state where
+applicable. HA additionally required two members, exactly one forwarder, the sole
+shared alias on that forwarder's NIC, matching allocation assignment and native
+readiness. Checks after each repair retained VM/disk identities, full retained
+cloud specifications, saved YAML and desired guest configuration; the opposite
+region's full VM specifications and raw guest configuration remained unchanged.
+HA repair intentionally refreshes route-adoption records. The corrected oracle
+excludes only those records from desired-config comparison and independently
+validates each binding plus current route coverage. The earlier raw-hash oracle
+failure remains a harness failure, not a product regression or a passing trial.
+
+Static/HA replays retained an initial revalidation failure and a later
+`health-observations-did-not-agree` failure before deployment effects. Subsequent
+native commands and independent checks passed, but their historical causes remain
+unlocalized. Later status and destroy calls visibly retried provider read
+deadlines; those observations do not prove the causes of the earlier failures.
+Static/HA destroy failed terminal verification after route-list deadlines;
+BGP/HA destroy stopped at its Compute fence after instance-read deadlines.
+Each same native destroy resumed from its retained checkpoint and proved absence.
+Final cloud cleanup independently proved every recorded owned resource absent
+and preserved baseline cloud and IAM resources. Exact task-owned local journals, credentials, SSH material and locks
+were removed. Failed trials were not relabeled by later successful checkpoints.
+
+The live candidates were version `0.7.3.dev0`: r1 wheel SHA-256
+`92c4d1e47e34432fe6dae5387894f0d58bb59a2fa00a57862d25a35b00c7267a`,
+and r2 `4db0a86094784e4dde6650b1ec66d3dc6f8f9735dbccd731207d7e00c38e1ca4`.
+The latter adds the ordinary BGP settlement repair. A subsequent source-only
+reporting correction makes exhausted HA confirmation emit failed progress and
+omits the effects-started warning before any effect owner begins work. It keeps
+that warning after actual owner entry and changes neither health criteria nor
+deadlines. Two failing-before regressions now pass; all 227 HA command checks and
+114 adjacent apply/pair checks passed, with scoped lint and type validation. This
+reporting correction was not deployed into the frozen live candidates.
+
+This campaign qualifies the requested symmetric regional maintenance workflows,
+with the Static/HA replay limits above. It does not qualify the interactive wizard,
+workload traffic, induced failover, mixed topologies, migration, the uncertain
+delete-response runtime branch or a published release. The broader feature's
+delivery status and remaining live acceptance are unchanged.
+
+Pair network execution/settlement now takes the canonical regional writer lock,
+reloads and rebuilds execution inputs under exclusion, and retains it through
+receipt verification and external-IP YAML publication. Reciprocal binding takes
+both regional locks in sorted order and releases them before deployment children.
+Only actual flock contention raises the typed busy exception, mapped to existing
+regional recovery guidance. This repairs the previously documented P2 writer gap
+within the same local user/runtime lock domain.
+
 Pair seed projection drops probes tied to original tunnel identities, just as it
 replaces the original connections. The shared probe-field move exposed this
 integration edge: four failing-before cases now pass across ordinary/HA and both
@@ -10817,6 +11077,76 @@ This restores the existing prepare-before-converge contract; live paired startup
 and qualification of the changed artifact remain open.
 
 #### Verification Evidence
+
+The regional writer repair passes local contention regressions in both directions
+for Single/HA apply and repair, execution/settlement, read-only inspection, fresh
+inputs after acquisition, filesystem-error classification, ordered second-lock
+failure, partial binding recovery, exception cleanup, regional diagnostics and
+release before deployment children. The 16-case generated-config matrix spans
+all topology orientations, Static/BGP and either selected side. It uses the real
+CLI loader, apply dispatch, repair inspection, confirmation, coordinator and
+journals with fake cloud/SSH boundaries. Decline creates no repair journal;
+confirmed repair interrupted at its first Compute read retains exact VM/disk
+scope and resumes the same journal. Unrelated pair metadata is absent throughout
+those commands. The other region's fixture resources/journal and both YAMLs stay
+unchanged; status remains observational under the writer lock and unavailable
+observations remain unknown/failed. Restoring pair metadata passes pair admission.
+This does not prove completed reconstruction, unavailable-peer convergence or
+subsequent ordinary/pair reapply. Existing repair/activation/ordinary engine tests
+remain separate evidence, not a substitute for that successful composed sequence.
+
+A 966-test focused regression run covering pair/CLI routing, canonical locking,
+repair, HA dispatch, ordinary apply and provisioning passed. Scoped Python lint,
+Markdown lint, four source help pages and type checks also passed. These results
+qualify local source only; no new installed-package, live cloud or traffic result
+is claimed.
+
+The 2026-11-30 help/independence review passed 308 focused pair and CLI route
+regressions. Eight new cases cover all Single/HA orientations with Static/BGP:
+unresolved peer placeholders fail ordinary admission; bound YAMLs pass the real
+ordinary loader and CLI admission without reading the pair manifest; admission
+preserves files; a schema-valid intent edit invalidates pair admission. The
+regional deployment engine is stubbed, so these cases do not prove deployment
+or live readiness. All four source CLI help pages, scoped Ruff checks, Markdown
+lint and independent changed-scope code/security review passed. No new installed
+binary or live cloud/workload qualification was performed. At that earlier
+checkpoint the writer gap was uncorrected; the regional writer repair and its
+separate verification evidence are recorded above.
+
+Pair inspection and network-preparation failures retain their regional owner's
+allowlisted reason/cause codes through the existing RegionalFailure and recovery
+advice projection. This preserves the exact prerequisite and paired resume action
+without forwarding raw provider exceptions or trusting unrecognized codes.
+Six diagnostic/redaction regressions failed before this correction and pass after;
+ordinary approval, mutation and exit-code behavior is unchanged.
+
+The subsequent alignment review reproduced a secondary-observation regression:
+a regional deployment failure was replaced by an error from post-failure
+reinspection. The coordinator now preserves the original regional failure when
+fresh inspection is unavailable, retains pending recovery state and does not
+start another apply. Five regressions cover a different region's failure, malformed observations,
+inspection timeout and incomplete returned reviews. The three exception cases
+reproduced loss of public diagnostics; the incomplete reviews replaced the
+internal failure with KeyError even when outer recovery could recover the
+original context. All five now preserve the original failure object and public
+diagnostic, including redaction and exactly one apply attempt. Successful
+changed-plan inspection still follows the existing explicit review path. This is
+local regression evidence after the live campaign, not renewed live qualification
+of the amended artifact.
+
+The two-command wizard/apply implementation has local coverage for all four
+topology orientations in BGP and Static, shared prompts and regional overrides,
+private publication and real process-death recovery, exact typed approval resume,
+one-sided network failure, profile isolation, writer exclusion and native receipt
+settlement. Regional subprocess coordination runs against simulated cloud boundaries.
+The stable full unit run passed 9,101 cases and identified one test snapshot that
+assumed every generated entry was a file. After accounting for the private staging
+directory, all 76 pair-coordinator and CLI integration checks passed on recheck.
+The final source passes Ruff, the 269-file native type check and Markdown lint.
+A wheel built from the frozen source and a PyInstaller standalone binary both pass
+pair help, interactive generation, unchanged headless reuse, observational dry-run
+and private control-entry checks. These are local source/package checks; live cold
+deployment, interruption/resume and bidirectional workload traffic remain deferred.
 
 Local generation, coordinator, readiness, publication and replacement checks passed
 56 focused tests. Integrated pair/runtime/CLI checks previously passed 586 tests,

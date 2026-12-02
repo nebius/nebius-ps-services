@@ -7,9 +7,10 @@ or ask the user to invoke Worktree for ordinary workflow execution.
 
 ## Intake and discovery
 
-On a named non-default primary branch with committed history, acceptance
-automatically admits a clean logical project and creates one outer worktree.
-Unrelated sibling folders may be dirty under the scoped admission contract below. Keep the session's launch
+On every supported named branch with committed history, including default
+branches and linked checkouts, acceptance allocates an owned execution worktree
+before repository writes, including initial specifications and planning artifacts.
+Human staged, unstaged and untracked files remain untouched and are never copied. Keep the session's launch
 directory in the original folder. Use the returned execution project for all
 product work and the original folder for later continuation. Native permissions
 must include the owned checkout parent, common Git directory and private home.
@@ -42,49 +43,39 @@ rotates that superseded wave's turn. Its retained checkouts still consume
 physical capacity until the shared [archive owner](revision-retirement.md)
 verifies their removal before a replacement wave.
 
-Default/unknown-default branches retain their existing delivery policy. A
-manually created Worktree is an explicit external owner: do not adopt it as an
-automatic outer. Unsupported active schemas require a quiescent upgrade; preserve
+The human checkout, immutable input commit, owned execution checkout and
+delivery destination are distinct identities. A manually created linked
+checkout remains its own owner; execution gets a new registered worktree.
+Git worktrees share refs and objects, while working files, HEAD and indexes
+are separate. Retain input through an owned ref even if its branch is deleted. Unsupported active schemas require a quiescent upgrade; preserve
 their records, worktrees and proof. There is no legacy execution path.
 
 ## Scoped automatic admission
 
-Before automatic allocation, inspect the selected project, effective instructions,
-canonical specs and every shared input used by its build, tests or tooling. If the
-original has unrelated dirt, provide a complete committed dependency declaration
-through private intake `accept --input-dependencies <private-json>` (or `continue`
-when a queued run needs a refreshed declaration). This is a coordinator input,
-not a public skill flag or a user-maintained file.
+Allocation uses the immutable committed input recorded at acceptance. Human
+working files, indexes and ignored outputs do not supply execution inputs. A
+queued run retains that commit even if the human changes branches, commits or
+deletes the starting branch. The input ref preserves reachability.
 
+Coordinators may declare shared committed reads through private intake
+`accept --input-dependencies <private-json>` or a quiescent input revision.
 The declaration has exactly `schema: "workflow/input-dependencies-v1"`,
-`base_head` (the captured original commit), `complete: true` and `claims`:
-repository-relative `{kind: "exact" | "prefix", path: "..."}` objects. Include
-shared root configuration, lockfiles, packages and tools actually read; if the
-input set is unknown, block rather than asserting completeness. Selected-project
-dirt and effective ancestor instruction/spec dirt are protected implicitly. A
-whole-repository project has no unrelated sibling dirt. Both sides of a rename
-count, as do staged, unstaged and untracked changes. Explicit ignored inputs
-cannot bypass the check. Ignored generated files are not automatically inputs.
-Git reports dirty submodule content at the gitlink path; that dirty parent also
-blocks declared inputs nested beneath it. This does not broaden write ownership.
-Scoped input checks explicitly include submodule dirt even when local Git
-configuration normally hides it.
-Declared reads crossing a gitlink in the committed snapshot or current index
-fail with `UNSUPPORTED_SUBMODULE_INPUT`, consistent with the existing write
-boundary. Parent-repository checks cannot certify submodule contents, including
-ignored files; automatic intake does not initialize or validate submodules.
+`base_head`, `complete: true`, and repository-relative `claims` objects with
+`kind: "exact" | "prefix"` and `path`. Supplied declarations must match the
+retained commit. Declared input paths crossing committed gitlinks are unsupported;
+allocation never initializes submodules. Missing committed inputs require an
+explicit input revision, never a copy of human working files.
 
-The Worktree owner checks the bound coordinator, project registry, declaration,
-branch and exact base before allocation and again under its lifecycle lock.
-The outer starts from that committed base; it never imports uncommitted files.
-A queued source advance needs a newly source-bound declaration. New shared read
-or external write claims must be checked before use; changes after basis freeze
-require accepted, fenced replanning with quiescent writers. Each execution keeps
-an immutable declaration archive so later revisions cannot invalidate history.
+The Worktree owner rechecks coordinator, registry, input and declarations under
+its creation lock. Write claims still serialize overlapping workflow authors.
+Changes after basis freeze require accepted, fenced replanning with quiescent
+writers; immutable declaration archives preserve earlier evidence. Claim expansion
+uses the execution snapshot and does not reserve human working files.
 
-Manual `$worktree add` and final original-branch promotion still require the
-**entire original checkout** to be clean. Ordinary original-checkout work may
-continue after admission; the owned execution stays bound to its committed base.
+Manual `$worktree add` retains its clean-primary contract. Automatic final
+promotion requires only the selected destination checkout to be clean. When the
+human is on default, the owned delivery checkout can be clean while human dirt
+remains untouched.
 
 ## Execution and automatic aggregation
 
@@ -95,10 +86,10 @@ continue after admission; the owned execution stays bound to its committed base.
 2. For `run.automatic_outer=true`, do **not** release the outer lease or emit a
    manual Worktree handoff. Call private intake `aggregate-prepare --run-dir <run>`.
    This fences new writers and retains the lease as aggregation-ready.
-3. Without an admitted delivery-target handoff, wait if the source is dirty, switched, reserved by another delivery, or in a
-   Git operation. Never commit, stash, discard, switch or import its dirty files.
-   A descendant source tip is valid. Deletion, rename or rewritten history
-   requires an explicit ownership decision.
+3. Select the current human non-default branch, or an owned branch from the
+   freshly resolved remote default. Detached or uncertain ownership remains
+   pending. Starting-branch retirement never requires restoring that branch.
+   A dirty selected human destination defers promotion without touching its files.
 4. The helper freezes current aggregate plus child in a separate candidate.
    Resolve a merge conflict only in that exact candidate and through the existing
    Worktree candidate owner; preserve its journal. Never edit the aggregate.
@@ -116,6 +107,8 @@ continue after admission; the owned execution stays bound to its committed base.
    protect promotion. The helper persists delivery proof, releases the same
    lease, removes the exact clean outer/candidate resources and releases capacity.
    Then use ordinary intake `complete`; completion independently verifies proof.
+   Issue handoffs and UAT eligibility use that verified combined commit, while
+   the sealed issue criteria remain bound to their original execution evidence.
 7. If source advancement invalidates a candidate, repeat prepare/validate/finish.
    Persist factual drift rebuilds and revalidate each candidate. Source advancement
    is reconciliation, not a repair attempt or an independent retry ceiling.
@@ -150,42 +143,93 @@ consumer mismatch.
 
 ## Delivery-target handoff
 
-Automatic runs may keep original-source delivery or use a root-authorized
-fresh-default destination. Record the latter through private intake
-`delivery-target --run-dir <run> --candidate <private-json>`, with exactly
-`{"mode":"fresh-default","remote":"origin"}`. This records policy only;
-it does not fetch, create a branch, switch the human checkout or publish.
-The coordinator may admit it while inner work continues, before the first
-aggregate candidate. Keep the original outer, source/base, objective, locked
-plans, execution evidence and repair budgets unchanged.
+Both workflows select the human checkout's current non-default branch at delivery.
+If it is on default, create a separate owned delivery branch and worktree from the
+fresh remote default. Do not switch the human checkout. Detached HEAD or uncertain
+ownership leaves delivery pending with the original-folder continuation command.
+Observe the remote's current default before selecting or promoting a human
+branch; a stale local `origin/HEAD` cannot authorize promotion to that default.
+An unavailable or ambiguous remote observation leaves the candidate pending.
+Creation branch and commit remain immutable provenance, never a run-long freeze.
 
-At final `aggregate-prepare`, the owner resolves and fetches the symbolic remote
-default and creates a fresh `delivery/<outer-name>` branch in its own checkout.
-The existing merge candidate combines that exact default and complete outer
-history. Reuse the original aggregate checks and final reviews on its exact
-commit/tree. Original-source waits apply only when no handoff was admitted;
-the human checkout may be switched, dirty, or have retired its old branch.
-No uncommitted human files enter the destination. No cherry-pick, reset, rebase,
-branch overwrite or default-branch mutation is permitted.
+Each destination generation retains its own producer intent. Reconcile the
+workflow delta against the declared input and current destination using Git's
+three-way merge, including squash-equivalent history and destination renames.
+Resolve ordinary conflicts only in the candidate; contradictory requirements
+need a precise decision. Combined acceptance, review, alignment, specifications
+and optional-UAT disposition bind exact commit/tree, destination and runtime.
 
-Normal remote-default advancement before promotion requires a new candidate
-and fresh aggregate validation. Preserve prior receipts and record the factual
-rebuild through the existing owner; failed acceptance still requires its
-corrective route. Remote identity change, rewritten ancestry, destination drift,
-foreign resources or uncertain effects stop for exact recovery. Re-entry uses
-the same recorded destination and observed resources, never a guessed replacement.
+Human commits, pushes, branch switches and retirement may continue while a
+candidate is prepared and tested. Reobserve before promotion; branch or HEAD
+movement invalidates acceptance and rebuilds the candidate without consuming a
+product repair attempt or erasing failed checks. The final ff-only checkout/index
+update briefly holds the shared commit and promotion locks. Arbitrary terminal
+Git operations and editor writes cannot safely race that handoff. Dirty human
+work is preserved and delivery waits; never stash, reset or commit it.
 
-After aggregate promotion, verified outer cleanup releases the destination
-checkout for ordinary publication. Pending destinations cannot accept direct
-commits or publication. The final receipt names the actual branch, checkout and
-validated merge; the original source remains creation provenance. Complete the
-local run before a separately authorized ordinary commit/create-pr/review-pr/
-merge-pr flow. Ordinary publication uses its selected branch and repository-root
-`git add -A`; it does not stage files from other worktrees. No remote authority
-comes from the handoff. Skill-source maintenance may remain in the caller's
-checkout when authorized, with normal validation and scoped installation.
+Promotion intent precedes effects. Recover an interrupted effect from its exact
+validated commit, destination ref and ancestry, including a later human checkout
+switch or descendant commit. Resolve a completed promotion before preparing a
+new candidate. Preserve uncertainty rather than repeating an effect whose outcome is
+unknown. Keep every destination generation owned until exact cleanup proves its
+retired checkout and ref absent. Retain the delivered default branch for review.
+
+## Runtime versions and source repair
+
+Admission pins an immutable catalog bundle containing helpers, instructions,
+references and hook dependencies. Entrypoints resolve the registered native run
+before owner execution; workers retain authenticated assignment helper bindings.
+A bundle does not install or activate global native hooks.
+
+Allocate repairs through the support-workspace owner in the owning source
+repository. Claims, source provenance, exact reviewed tree and coordinator
+identity bind sealing and installation. Use the supported installer:
+
+```text
+install-skills.sh --build-runtime-bundle --run-dir <private-run> --operation <repair-id>
+```
+
+The installer enumerates the sealed commit's files and modes and checks source
+bytes against that inventory under the repair transaction. Ignored files cannot
+enter the bundle; interrupted copies restore the expected executable modes.
+Allocation rechecks coordinator and authoring authority under the repair lock.
+Workspace inspection children retain the original author or material-adoption
+custody; the private inspection bridge accepts only read operations, while
+ordinary child launches require registered workspace and output paths.
+
+This packages a reviewed run bundle; it never overwrites global helpers. Ordinary
+setup still owns bootstrap installation, hook reload and trust. Explicit
+quiescent adoption journals its old/new versions and compatibility review while
+preserving pause, locked plans, evidence and budgets. Helper-byte changes still
+require the existing helper-revision qualification before affected execution;
+version adoption cannot convert historical checks into current acceptance.
+The private `adopt-runtime --run-dir <run> --candidate <json>` intake action
+accepts `version`, `previous` (the current binding digest), and `review` (a
+run-relative `workflow/runtime-review-v1` receipt naming the exact versions,
+passed tests and compatibility). It returns `ADOPTED_REQUALIFICATION_REQUIRED`
+with each retained frozen basis and its next qualification owner when needed.
+When a registered owned run has no runtime binding, Implement continuation may
+transfer coordinator metadata through its existing quiescent owner. SDLC public
+continuation binds HQ; its [recovery owner](session-renewal.md) observes, reserves
+and claims a separate coordinator before custody reconciliation and explicit
+reviewed adoption. Both preserve pause, plans, budgets, inputs and policy before
+allocation, lease acquisition or ordinary execution. Invalid bindings and pending
+historical cooperative handoffs require their retained owner; no silent conversion.
+Stopped blocked writers require canonical termination, result, candidate and
+released-resource proofs; observing them never admits or defers their tasks.
+Unmanaged retained executions are unsupported by this adoption action and are
+rejected before publication. Workspace migration is not implemented; no migration
+command is available. No old checkpoint is moved or silently rewritten to make
+it eligible.
+There is no silent retained-run conversion. Qualify disposable installs and fresh
+native workflows separately; never resume a paused application to test rollout.
 
 ## Required final delivery message
+
+Delivery reporting distinguishes `pending_delivery`, `reconciliation_required`,
+`promotion_uncertain`, `delivered_cleanup_pending`, and `complete`. Conflict or
+destination movement requires candidate reconciliation and fresh validation;
+uncertain promotion requires observed Git recovery before any retry.
 
 When local implementation finishes but automatic delivery remains pending,
 include the shared response's `user_message` in the final user response. Preserve

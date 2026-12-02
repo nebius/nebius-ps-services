@@ -3166,6 +3166,10 @@ def _validate_provisioning_identity_advance(
                 raise ValueError("VM-HA lifecycle member compute revision cannot be rebound")
 
 
+class VMHAApplyLockBusy(RuntimeError):
+    """The canonical regional writer lock is held by another invocation."""
+
+
 class VMHAApplyLock:
     """Exclusive local apply-writer lock keyed by canonical project and gateway."""
 
@@ -3211,7 +3215,7 @@ class VMHAApplyLock:
             try:
                 fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError as error:
-                raise RuntimeError(
+                raise VMHAApplyLockBusy(
                     "another gateway apply owns the project and gateway lock"
                 ) from error
             payload = _canonical_json(self._identity) + b"\n"

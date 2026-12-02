@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from types import SimpleNamespace
 import unittest
 from unittest import mock
 import zlib
@@ -318,6 +319,82 @@ class ProtectedArchiveTests(unittest.TestCase):
         with self.assertRaises(codec.ArchiveError):
             codec.verify_capture(run_root=other, archive_id=self.identifier, expected_proof=proof)
         self.assertEqual((self.repo / "tracked").read_bytes(), b"original\n")
+
+    @contextlib.contextmanager
+    def changed_device_number(self):
+        """Same files and contents, a new numeric device observation everywhere."""
+        original_stat, original_fstat = os.stat, os.fstat
+
+        def changed(result):
+            values = {key: getattr(result, key) for key in dir(result) if key.startswith("st_")}
+            values["st_dev"] += 1
+            return SimpleNamespace(**values)
+
+        with mock.patch.object(os, "stat", side_effect=lambda *a, **k: changed(original_stat(*a, **k))), \
+                mock.patch.object(os, "fstat", side_effect=lambda *a, **k: changed(original_fstat(*a, **k))):
+            yield
+
+    def test_device_number_change_preserves_proofs_and_allows_fresh_recovery(self):
+        proof = self.capture()
+        recovered, _ = self.recover(proof)
+        before = {str(p.relative_to(self.run)): p.read_bytes()
+                  for p in self.run.rglob("*") if p.is_file()}
+        with self.changed_device_number():
+            self.assertEqual(codec.verify_capture(run_root=self.run, archive_id=self.identifier,
+                                                 expected_proof=proof), proof)
+            self.assertEqual(codec.observe_attempt(
+                run_root=self.run, expected_intent=self.intents[("capture", self.identifier)])["proof"], proof)
+            self.assertEqual(self.capture(), proof)
+            self.assertEqual(codec.verify_recovery(
+                run_root=self.run, archive_id=self.identifier, recovery_id=recovered["recovery_id"],
+                expected_capture_proof=proof, expected_recovery_proof=recovered), recovered)
+            fresh, _ = self.recover(proof)
+            self.assertEqual(codec.verify_recovery(
+                run_root=self.run, archive_id=self.identifier, recovery_id=fresh["recovery_id"],
+                expected_capture_proof=proof, expected_recovery_proof=fresh), fresh)
+        self.assertEqual(before, {name: (self.run / name).read_bytes() for name in before})
+
+    def test_device_number_change_does_not_accept_corruption_or_replaced_lock(self):
+        proof = self.capture()
+        payload = self.archive() / "tree.bin"
+        saved = payload.read_bytes()
+        with self.changed_device_number():
+            payload.write_bytes(saved + b"corruption")
+            with self.assertRaises(codec.ArchiveError):
+                codec.verify_capture(run_root=self.run, archive_id=self.identifier, expected_proof=proof)
+            payload.write_bytes(saved)
+            lock = self.archive() / "activity.lock"
+            lock.rename(self.root / "retained-original-lock")
+            lock.write_bytes(b"")
+            lock.chmod(0o600)
+            with self.assertRaisesRegex(codec.ArchiveError, "replaced"):
+                codec.verify_capture(run_root=self.run, archive_id=self.identifier, expected_proof=proof)
+
+    def test_capture_preparation_and_publication_can_span_device_observations(self):
+        source = {"worktree": str(self.repo), "expected_head": self.head}
+        self.intents[("capture", self.identifier)] = codec.prepare_attempt(
+            run_root=self.run, kind="capture", archive_id=self.identifier, source=source)
+        with self.changed_device_number():
+            proof = self.capture()
+            self.assertEqual(self.capture(), proof)
+        self.assertEqual(self.capture(), proof)
+        # A terminal publication cut retains the data; reconciliation may
+        # derive its original identity after another device-number observation.
+        self.next_capture()
+        write = codec._write
+
+        def cut(fd, name, data):
+            if name == "capture.json":
+                raise OSError("publication cut")
+            return write(fd, name, data)
+
+        with mock.patch.object(codec, "_write", side_effect=cut):
+            with self.assertRaises(codec.ArchiveError):
+                self.capture()
+        with self.changed_device_number(), \
+                mock.patch.object(codec, "_capture_new", side_effect=AssertionError("data replay")):
+            proof = self.capture()
+        self.assertEqual(self.capture(), proof)
 
     def test_capture_and_recovery_never_overwrite_prior_output(self):
         proof = self.capture()

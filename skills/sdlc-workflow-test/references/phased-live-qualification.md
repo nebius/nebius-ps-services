@@ -42,18 +42,19 @@ After at least one slice completes and future slices remain:
 2. The tester records `record-program-checkpoint --stage interrupted`. It proves
    all registered native launchers are absent and records actual completed and
    future slices. It creates no workflow state.
-3. Launch a fresh native coordinator through the existing owned launcher and use
-   public `$sdlc-start continue <project-folder>`. Before new work or revisions,
-   record `record-program-checkpoint --stage continued`. The owner binding must
-   change while run, accepted inputs and completed-slice evidence remain exact.
-   The native coordinator executes the installed intake owner's direct command:
-   `python3 -B <installed-skills>/worktree/scripts/workflow_intake.py --owner
-   agentic-sdlc continue --project-root <logical-project-root>`, followed by an
-   ordinary workflow status call. Do not wrap continuation in compound shell
-   commands. Its successful native command event and a later naturally emitted
-   same-run hook must correlate with the new coordinator. The checkpoint retains
-   bounded source references and event identities, never prompts or commands.
-   A new launcher PID or changed owner hash alone is insufficient.
+3. Launch fresh HQ through the owned launcher and invoke public
+   `$sdlc-start continue <project-folder>`. HQ observes the original coordinator's
+   exit, reserves one child, binds the native creation and waits for its exact
+   private claim/recovery. Before new work or revisions, record
+   `record-program-checkpoint --stage continued`. The verifier requires both
+   increased role generations, unchanged run/program evidence, HQ's direct public
+   intake trace and the child's direct `coordinator-resume --run-dir <run>` trace,
+   followed by naturally emitted execution-coordinator hooks. Do not wrap those
+   commands in compound shells. The checkpoint retains bounded source references
+   and event identities; a new launcher PID, HQ reconnect or changed hash alone
+   cannot certify coordinator replacement. Unsupported child native event formats
+   remain unqualified until their real host shape is observed and admitted.
+
 4. Submit the declared test steering: split or otherwise refine remaining work
    into a changed accepted program while preserving completed slice definitions.
    Use normal intake, spec reconciliation, admission and objective settlement.

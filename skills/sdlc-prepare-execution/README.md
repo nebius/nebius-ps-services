@@ -29,7 +29,7 @@ after all preceding waves are done; it preserves the existing TDD and integratio
 lineage. Sealed, promoted, or completed execution cannot be reopened.
 
 The execution-owned canonical-spec resolver selects the registered integration
-scope during execution and the exact primary checkout after promotion. Delivery
+scope during execution and the exact delivered destination after promotion. Delivery
 evidence published by the canonical owner is settled through refinement
 verification and unchanged-plan replanning before sealing. Material changes still
 require a new plan. Refinement checks the recorded integration HEAD; execution

@@ -46,12 +46,21 @@ def _final_producer_mocks(root, identity, plan):
                 "target": target, "checks_sha256": "e" * 64, "plan_sha256": validation.digest(plan),
                 "commands": []}
 
+    real_process = validation.run_owned
+
+    def unbound_fixture_process(*args, **options):
+        # These contention cases use a synthetic root, not a registered run.
+        # Keep the real process owner and every observation/control callback.
+        assert options["workspace_run"] == root and options["cwd"] == root
+        return real_process(*args, **{**options, "workspace_run": None})
+
     return (mock.patch.object(validation_isolation, "producer_target", return_value=(identity, root)),
             mock.patch.object(validation_isolation, "reserve", side_effect=reserve),
             mock.patch.object(validation_isolation, "validation_subject", side_effect=subject),
             mock.patch.object(validation_isolation, "effect_binding", return_value=None),
             mock.patch.object(validation_isolation, "verify_operation", return_value=None),
-            mock.patch.object(validation_isolation, "release", return_value=None))
+            mock.patch.object(validation_isolation, "release", return_value=None),
+            mock.patch.object(validation, "run_owned", side_effect=unbound_fixture_process))
 
 
 class ValidationInvocationTests(unittest.TestCase):
@@ -485,8 +494,12 @@ class WaveContractTests(unittest.TestCase):
             producing = pool.submit(validation.produce, self.run, "FEAT-001", "WAVE-001", session="deterministic-coordinator")
             try:
                 self.assertTrue(entered.wait(5))
+                # Runtime registration has separate coverage; this synthetic
+                # run isolates fencing while the combined evaluator is active.
                 with mock.patch.object(objectives, "project_context", return_value=(self.run.parent, None, None, None)), \
                         mock.patch.object(objectives, "_bind"), \
+                        mock.patch("workflow_runtime.adoption_pending", return_value=False), \
+                        mock.patch("workflow_runtime.binding", return_value={}), \
                         mock.patch("workflow_reconcile.validate_takeover", return_value="fixture-proof"):
                     for takeover in (None, self.run / "takeovers/fixture.json"):
                         with self.subTest(takeover=takeover), self.assertRaisesRegex(Exception, "validation.*quiescent"):

@@ -224,10 +224,13 @@ class NativeContinuationTests(unittest.TestCase):
         self.resumed_session = "resumed-native-session"
         owner = hashlib.sha256(self.resumed_session.encode()).hexdigest()
         self.enterContext(mock.patch.object(native.target, "_registration",
-                          return_value=(None, None, None, {"owner_session_hash": owner})))
+                          return_value=(None, None, None, {"owner_session_hash": owner}, self.run / "product-run")))
+        self.roles = {"hq_session_sha256": hashlib.sha256(b"hq-native-session").hexdigest(),
+                      "hq_generation": 2, "coordinator_generation": 2, "last_claim": "a" * 32}
+        self.enterContext(mock.patch.object(native.target, "recovery_roles", return_value=self.roles))
         self.command = ["python3", "-B", str(ROOT / "worktree/scripts/workflow_intake.py"),
-                        "--owner", "agentic-sdlc", "continue", "--project-root",
-                        self.state["selected_project_root"]]
+                        "--owner", "agentic-sdlc", "coordinator-resume", "--run-dir",
+                        str(self.run / "product-run")]
         self.records = [{"type": "session_meta", "payload": {
             "id": self.resumed_session, "source": "cli", "cli_version": "0.170.0"}}]
         for identity, command in (("continue-call", self.command), ("status-call", ["python3", "-V"])):
@@ -235,6 +238,16 @@ class NativeContinuationTests(unittest.TestCase):
                 "type": "item_completed", "thread_id": self.resumed_session, "turn_id": "resume-turn",
                 "item": {"type": "CommandExecution", "id": identity, "status": "completed",
                          "source": "unified_exec_startup", "exit_code": 0, "command": command}}})
+        hq_records = [{"type": "session_meta", "payload": {
+            "id": "hq-native-session", "source": "cli", "cli_version": "0.170.0"}},
+            {"type": "event_msg", "payload": {"type": "item_completed", "thread_id": "hq-native-session",
+             "turn_id": "hq-turn", "item": {"type": "CommandExecution", "id": "hq-continue",
+             "status": "completed", "source": "unified_exec_startup", "exit_code": 0,
+             "command": ["python3", "-B", str(ROOT / "worktree/scripts/workflow_intake.py"),
+                         "--owner", "agentic-sdlc", "continue", "--project-root", self.state["selected_project_root"]]}}}]
+        self.hq_trace = self.trace.parent / "rollout-hq.jsonl"
+        self.hq_trace.write_text("".join(json.dumps(r) + "\n" for r in hq_records))
+        self.hq_trace.chmod(0o600)
         self.resumed_trace = self.trace.parent / "rollout-resumed.jsonl"
         self.write_trace()
         with self.hooks.open("a") as stream:
@@ -253,6 +266,11 @@ class NativeContinuationTests(unittest.TestCase):
         self.assertEqual(value["operation"]["followup"]["tool_use_id"], "status-call")
         self.assertNotIn("command", json.dumps(value))
         native.validate(self.state, skills_root=ROOT)
+
+    def test_hq_trace_cannot_be_replaced_by_coordinator_trace(self):
+        self.hq_trace.unlink()
+        with self.assertRaises(native.NativeEvidenceError):
+            native.observe_continuation(self.state, skills_root=ROOT, agent="codex")
 
     def test_failed_unrelated_or_compound_continue_cannot_qualify(self):
         import copy

@@ -2,6 +2,7 @@
 """Real-Git direct workflow contracts; native observations are explicit test stubs."""
 
 from pathlib import Path
+from types import SimpleNamespace
 import contextlib
 import io
 import json
@@ -114,12 +115,11 @@ class DirectExecutionTests(WorkerResultContractCases, unittest.TestCase):
         native.start()
         self.addCleanup(native.stop)
         self.workflow_owner = getattr(self, 'workflow_owner', 'implement')
-        if self.workflow_owner == 'agentic-sdlc':
-            origin = self.root / 'origin.git'
-            git(self.root, 'clone', '--bare', str(self.project), str(origin))
-            git(origin, 'update-ref', 'refs/heads/main', self.base)
-            git(origin, 'symbolic-ref', 'HEAD', 'refs/heads/main')
-            git(self.project, 'remote', 'add', 'origin', str(origin))
+        origin = self.root / 'origin.git'
+        git(self.root, 'clone', '--bare', str(self.project), str(origin))
+        git(origin, 'update-ref', 'refs/heads/main', self.base)
+        git(origin, 'symbolic-ref', 'HEAD', 'refs/heads/main')
+        git(self.project, 'remote', 'add', 'origin', str(origin))
         self.objective = {
             "outcome": "Apply a bounded housekeeping change",
             "scope": ["a.txt, b.txt and c.txt"],
@@ -412,6 +412,8 @@ class DirectExecutionTests(WorkerResultContractCases, unittest.TestCase):
         self.publication(self.project)
         git(self.project, "add", "-A")
         self.settle()
+        index = git(self.project, "diff", "--cached")
+        resources_before = git(self.project, "worktree", "list", "--porcelain")
         write(self.run_dir / "input-dependencies.json", {
             "schema": "workflow/input-dependencies-v1",
             "base_head": self.base, "complete": True,
@@ -419,8 +421,10 @@ class DirectExecutionTests(WorkerResultContractCases, unittest.TestCase):
         })
         with self.assertRaisesRegex(engine.ExecutionError, "canonical spec"):
             self.prepare()
-        self.assertFalse((self.run_dir / "execution").exists())
-        self.assertFalse((self.run_dir / "worktrees").exists())
+        self.assertFalse(engine.coordinator_path(self.run_dir, "FEAT-001").exists())
+        self.assertFalse(list((self.run_dir / "execution").glob("*/assignments/*/*.json")))
+        self.assertEqual(git(self.project, "worktree", "list", "--porcelain"), resources_before)
+        self.assertEqual(git(self.project, "diff", "--cached"), index)
         self.assertEqual(git(self.project, "rev-parse", "HEAD"), self.base)
 
     def test_frozen_inputs_survive_current_pointer_refresh_and_guard_delivery(self):
@@ -460,18 +464,16 @@ class DirectExecutionTests(WorkerResultContractCases, unittest.TestCase):
         return integration
 
     def test_initial_specs_are_committed_in_integration_before_dispatch(self):
-        (self.project / "unrelated.txt").write_text("preserve source dirt\n")
-        write(self.run_dir / "input-dependencies.json", {
-            "schema": "workflow/input-dependencies-v1", "base_head": self.base,
-            "complete": True, "claims": [{"kind": "exact", "path": "README.md"}],
-        })
+        (self.source_project / "unrelated.txt").write_text("preserve source dirt\n")
         integration = self.bootstrap_publication()
         coordinator = self.prepare()
         initial = coordinator["integration_head"]
         self.assertNotEqual(initial, self.base)
         self.assertEqual(git(integration, "rev-list", "--parents", "-n", "1", initial).split(), [initial, self.base])
         self.assertEqual(git(self.project, "rev-parse", "HEAD"), self.base)
-        self.assertEqual((self.project / "unrelated.txt").read_text(), "preserve source dirt\n")
+        self.assertEqual(git(self.source_project, "rev-parse", "HEAD"), self.base)
+        self.assertEqual((self.source_project / "unrelated.txt").read_text(), "preserve source dirt\n")
+        self.assertFalse((self.project / "unrelated.txt").exists())
         self.assertFalse((self.project / "docs").exists())
         for assignment in engine.prepare_wave(self.run_dir, "FEAT-001", "WAVE-001"):
             self.assertEqual(assignment["base_head"], initial)
@@ -563,7 +565,8 @@ class DirectExecutionTests(WorkerResultContractCases, unittest.TestCase):
 
     def test_ignored_canonical_specs_cannot_look_like_an_unchanged_base(self):
         from workflow_spec_bootstrap import seal_specifications, verify_source_specs
-        (self.project / ".git/info/exclude").write_text("docs/*.md\n")
+        exclude = Path(git(self.project, "rev-parse", "--path-format=absolute", "--git-path", "info/exclude"))
+        exclude.write_text("docs/*.md\n")
         coordinator = engine.prepare_specifications(self.run_dir, self.project, "FEAT-001")
         integration = Path(coordinator["integration_worktree"])
         objective = objectives.validate_run(self.run_dir)[1]["revisions"][-1]["sha256"]
@@ -690,6 +693,15 @@ class DirectExecutionTests(WorkerResultContractCases, unittest.TestCase):
             self.run_dir, "FEAT-001", "exact delivered files checked"
         )
 
+    def deliver_outer(self):
+        import workflow_automatic as automatic
+        from test_workflow_automatic import AutomaticTests
+        self.assertEqual(automatic.prepare_aggregation(self.run_dir, self.session)["status"], "validation-required")
+        automatic.validate_aggregation(self.run_dir, self.session)
+        # Review receipts are explicit offline fixtures; Git and validation run.
+        AutomaticTests.record_gates(SimpleNamespace(run=self.run_dir), session=self.session)
+        return automatic.finish_aggregation(self.run_dir, self.session)
+
     def test_issue_evidence_cli_seal_promote_and_completion(self):
         import workflow_transition as transition
         import workflow_issue_resolution as issue_owner
@@ -731,10 +743,14 @@ class DirectExecutionTests(WorkerResultContractCases, unittest.TestCase):
                 "promote", "--run-dir", str(self.run_dir), "--execution", "FEAT-001",
                 "--evidence", "delivered files independently checked",
             ]))
+        delivered = self.deliver_outer()
+        objectives.complete_run(self.run_dir, self.session)
         receipt = issue_owner.read_handoff(self.run_dir)
-        self.assertEqual(receipt["delivered_head"], git(self.project, "rev-parse", "HEAD"))
-        self.assertEqual(receipt["delivered_head"], promoted["promoted_head"])
-        self.assertEqual(receipt["delivered_head"], sealed["integration_head"])
+        self.assertEqual(receipt["delivered_head"], git(self.source_project, "rev-parse", "HEAD"))
+        self.assertEqual(receipt["delivered_head"], delivered["delivered_head"])
+        self.assertNotEqual(receipt["delivered_head"], promoted["promoted_head"])
+        self.assertEqual(promoted["promoted_head"], sealed["integration_head"])
+        git(self.source_project, "merge-base", "--is-ancestor", promoted["promoted_head"], receipt["delivered_head"])
         self.assertTrue(receipt["issues"][0]["eligible"])
         self.assertEqual(receipt["merge_status"], "pending")
         receipt_path = self.run_dir / "issue-resolution.json"
@@ -742,6 +758,14 @@ class DirectExecutionTests(WorkerResultContractCases, unittest.TestCase):
         objectives.complete_run(self.run_dir, self.session)
         self.assertEqual(receipt_path.read_bytes(), before)
         self.assertEqual(receipt_path.stat().st_mode & 0o777, 0o600)
+        git(self.source_project, "commit", "--allow-empty", "-m", "later human work")
+        self.assertEqual(issue_owner.read_handoff(self.run_dir), receipt)
+        delivery_path = self.run_dir / "aggregation/delivery.json"
+        final_delivery = read(delivery_path)
+        write(delivery_path, {**final_delivery, "head": promoted["promoted_head"]})
+        with self.assertRaisesRegex(WorkflowError, "automatic delivery and cleanup are incomplete"):
+            issue_owner.read_handoff(self.run_dir)
+        write(delivery_path, final_delivery)
 
     def publication(self, checkout, *, native=None, objective=None, basis=None):
         from project_specs_lib.transaction import publish_spec_pair
@@ -802,6 +826,10 @@ class DirectExecutionTests(WorkerResultContractCases, unittest.TestCase):
     def test_completion_requires_authoritative_outer_lease_release(self):
         self.deliver()
         import workflow_interop
+        # Focus this case on the explicit manual completion adapter. Automatic
+        # completion separately requires actual aggregate delivery and cleanup.
+        run = read(self.run_dir / "run.json")
+        write(self.run_dir / "run.json", {**run, "automatic_outer": False})
         with mock.patch.object(workflow_interop, "load", return_value={"mode": "managed", "released": True}):
             with mock.patch.object(workflow_interop, "_reconcile", return_value={"state": "active"}):
                 with self.assertRaisesRegex(WorkflowError, "outer lease"):
@@ -815,9 +843,7 @@ class DirectExecutionTests(WorkerResultContractCases, unittest.TestCase):
         self.publication(self.project, native="another-root")
         self.assertTrue((self.project / "docs/design.md").is_file())
 
-    def test_delivered_feature_retains_canonical_publication_ownership(self):
-        from project_specs_lib.contracts import ProjectSpecError
-
+    def test_changed_remote_hint_preserves_owned_publication_location(self):
         git(
             self.project,
             "symbolic-ref",
@@ -825,11 +851,10 @@ class DirectExecutionTests(WorkerResultContractCases, unittest.TestCase):
             "refs/remotes/origin/feature/source",
         )
         coordinator = self.deliver()
-        with self.assertRaisesRegex(ProjectSpecError, "delivered checkout"):
-            self.publication(self.project, native="another-root")
-        self.publication(
-            Path(coordinator["integration_worktree"]), native="another-root"
-        )
+        self.assertFalse(Path(coordinator["integration_worktree"]).exists())
+        self.assertEqual(impact.spec_checkout(self.run_dir, self.project), self.project)
+        self.publication(self.project, native="another-root")
+        self.assertFalse((self.source_project / "docs").exists())
 
     def test_no_impact_needs_no_spec_documents(self):
         self.prepare()
@@ -1017,6 +1042,9 @@ class DirectExecutionTests(WorkerResultContractCases, unittest.TestCase):
             git(self.project, "rev-parse", "HEAD"), result["promoted_head"]
         )
         self.assertFalse(Path(result["integration_worktree"]).exists())
+        with self.assertRaisesRegex(WorkflowError, "automatic delivery and cleanup"):
+            objectives.complete_run(self.run_dir, self.session)
+        self.deliver_outer()
         objectives.complete_run(self.run_dir, self.session)
         self.assertEqual(
             objectives.observe_binding(self.home, "implement", self.session)[1][
@@ -1025,7 +1053,7 @@ class DirectExecutionTests(WorkerResultContractCases, unittest.TestCase):
             "done",
         )
 
-    def test_steered_unknown_default_run_delivers_with_retained_history(self):
+    def test_steered_run_without_local_default_hint_preserves_retained_history(self):
         git(self.project, "symbolic-ref", "--delete", "refs/remotes/origin/HEAD")
         original_plan = self.plan.read_text().split("### TASK-002")[0]
         self.plan.write_text(original_plan)
@@ -1055,22 +1083,23 @@ class DirectExecutionTests(WorkerResultContractCases, unittest.TestCase):
         fixture_complete_wave(self.run_dir, "FEAT-001", "WAVE-002", "revised identifier checked", session=self.session)
         engine.seal_feature(self.run_dir, "FEAT-001", "combined validation and alignment", "final")
         result = engine.promote_feature(self.run_dir, "FEAT-001", "delivered identifier checked")
-        self.assertEqual(result["delivery_result"], "feature-checkout")
+        self.assertEqual(result["status"], "done")
         self.assertEqual(len(result["cleanup_retained"]), 1)
         self.assertEqual(result["cleanup_retained"][0]["kind"], "worker")
-        self.assertEqual(git(self.project, "rev-parse", "HEAD"), self.base)
-        self.assertEqual((Path(result["delivered_checkout"]) / "a.txt").read_text(), "TASK-002\n")
+        self.assertEqual(git(self.project, "rev-parse", "HEAD"), result["promoted_head"])
+        self.assertEqual(git(self.source_project, "rev-parse", "HEAD"), self.base)
+        self.assertEqual((self.project / "a.txt").read_text(), "TASK-002\n")
         self.assertEqual(read(engine.wave_path(self.run_dir, "FEAT-001", "WAVE-001"))["status"], "superseded")
 
-    def test_unknown_default_delivers_feature_checkout(self):
+    def test_missing_local_default_hint_does_not_redirect_inner_delivery(self):
         git(self.project, "symbolic-ref", "--delete", "refs/remotes/origin/HEAD")
         result = self.deliver()
-        self.assertEqual(result["delivery_result"], "feature-checkout")
-        self.assertEqual(git(self.project, "rev-parse", "HEAD"), self.base)
-        self.assertTrue(Path(result["delivered_checkout"]).is_dir())
+        self.assertEqual(result["status"], "done")
+        self.assertEqual(git(self.project, "rev-parse", "HEAD"), result["promoted_head"])
+        self.assertEqual(git(self.source_project, "rev-parse", "HEAD"), self.base)
         self.assertEqual(
             impact.spec_checkout(self.run_dir, self.project),
-            Path(result["delivered_checkout"]),
+            self.project,
         )
         self.assertEqual(
             engine.promote_feature(
@@ -1079,12 +1108,21 @@ class DirectExecutionTests(WorkerResultContractCases, unittest.TestCase):
             result["promoted_head"],
         )
 
-    def test_dirty_source_requires_dependencies_and_preserves_unrelated_content(self):
+    def test_human_dirt_needs_no_declaration_and_is_never_imported(self):
+        stray = self.source_project / "unrelated file.txt"
+        stray.write_text("preserve\n")
+        self.prepare()
+        self.assertEqual(stray.read_text(), "preserve\n")
+        self.assertFalse((self.project / stray.name).exists())
+        integration = Path(read(engine.coordinator_path(self.run_dir, "FEAT-001"))["integration_worktree"])
+        self.assertFalse((integration / stray.name).exists())
+
+    def test_owned_outer_dirt_cannot_be_waived_by_input_declaration(self):
         stray = self.project / "unrelated file.txt"
         stray.write_text("preserve\n")
         with self.assertRaises(engine.ExecutionError) as raised:
             self.prepare()
-        self.assertEqual(raised.exception.code, "UNCOMMITTED_INPUT")
+        self.assertEqual(raised.exception.code, "WORKTREE_CONFLICT")
         write(
             self.run_dir / "input-dependencies.json",
             {
@@ -1094,18 +1132,17 @@ class DirectExecutionTests(WorkerResultContractCases, unittest.TestCase):
                 "claims": [{"kind": "exact", "path": "README.md"}],
             },
         )
-        self.prepare()
+        with self.assertRaises(engine.ExecutionError) as raised:
+            # Resume the retained bootstrap intent through its owning operation.
+            engine.prepare_specifications(self.run_dir, self.project, "FEAT-001")
+        self.assertEqual(raised.exception.code, "WORKTREE_CONFLICT")
         self.assertEqual(stray.read_text(), "preserve\n")
-        self.assertFalse(
-            (
-                Path(
-                    read(engine.coordinator_path(self.run_dir, "FEAT-001"))[
-                        "integration_worktree"
-                    ]
-                )
-                / stray.name
-            ).exists()
-        )
+        coordinator = read(engine.coordinator_path(self.run_dir, "FEAT-001"))
+        self.assertEqual(coordinator["status"], "preparing")
+        self.assertIsNone(coordinator["plan_digest"])
+        self.assertFalse(Path(coordinator["integration_worktree"]).exists())
+        self.assertFalse(list((self.run_dir / "assignments").glob("*.json")))
+        self.assertEqual(git(self.project, "rev-parse", "HEAD"), self.base)
 
     def test_retired_wave_keeps_exact_native_reconciliation_evidence(self):
         self.prepare()
@@ -1287,20 +1324,17 @@ class ManagedSdlcCompletionTests(unittest.TestCase):
             "test_completion_requires_authoritative_outer_lease_release"
         )
         f.workflow_owner = owner
-        # These cases exercise explicit/manual completion. A default-branch
-        # intake selects the existing direct promotion policy, not an automatic
-        # outer whose separate delivery receipt is covered by automatic tests.
-        f.initial_branch = "feature/source" if owner == "implement" else "main"
-        # Exercise manual source delivery before introducing the synthetic outer lease.
-        with mock.patch("workflow_automatic.eligible", return_value=False):
-            f.setUp()
+        # Intake is always isolated. These focused cases select the explicit
+        # manual completion adapter after inner delivery; automatic outer
+        # delivery and its receipts are covered by the automatic suites.
+        f.initial_branch = "main"
+        f.setUp()
         self.addCleanup(f.doCleanups)
         self.addCleanup(f.tearDown)
-        self.assertFalse(read(f.run_dir / "run.json")["automatic_outer"])
-        delivered = f.deliver()
-        if owner == "implement":
-            self.assertEqual(delivered["delivery_mode"], "source")
-            self.assertFalse(Path(delivered["integration_worktree"]).exists())
+        self.assertTrue(read(f.run_dir / "run.json")["automatic_outer"])
+        f.deliver()
+        run = read(f.run_dir / "run.json")
+        write(f.run_dir / "run.json", {**run, "automatic_outer": False})
         return f
 
     def state(self, integrated=False):
@@ -1448,9 +1482,10 @@ class ManagedSdlcCompletionTests(unittest.TestCase):
 
     def test_unmanaged_sdlc_still_completes(self):
         f = self.fixture()
-        self.assertEqual(
-            objectives.complete_run(f.run_dir, f.session)["status"], "COMPLETE"
-        )
+        with mock.patch.object(interop, "load", return_value={"mode": "unmanaged"}):
+            self.assertEqual(
+                objectives.complete_run(f.run_dir, f.session)["status"], "COMPLETE"
+            )
 
     def test_cli_reports_pending_as_structured_block(self):
         f = self.fixture()

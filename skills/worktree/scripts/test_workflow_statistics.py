@@ -286,6 +286,48 @@ class StorageTests(unittest.TestCase):
 import test_workflow_execution as fixture  # noqa: E402
 
 
+class StandaloneCliTests(unittest.TestCase):
+    from test_workflow_contracts import DirectExecutionTests as _Fixture
+    workflow_owner = "agentic-sdlc"
+    tearDown = _Fixture.tearDown
+    settle = _Fixture.settle
+
+    def setUp(self):
+        self._Fixture.setUp(self)
+        self.plan.chmod(0o600)
+        self.plan.with_suffix(".md.lock").chmod(0o600)
+
+    def test_standalone_cli_loads_runtime_and_records_objective_inventory(self):
+        revision = read(self.run_dir / "objective.json")["revisions"][-1]
+        reference = {"kind": "objective", "path": revision["snapshot"],
+                     "sha256": revision["sha256"], "anchor": "accepted objective"}
+        candidate = {"schema": "workflow/architecture-inventory-v1", "layers": [
+            {"id": "LAYER-service", "name": "Service", "origin": "declared", "sources": [reference]}],
+            "components": [{"id": "COMP-api", "name": "API", "origin": "declared", "layer": "LAYER-service",
+                            "features": [], "sources": [reference]}], "gaps": []}
+        path = self.root / "architecture.json"
+        write(path, candidate)
+        environment = {key: value for key, value in os.environ.items() if key != "PYTHONPATH"}
+        environment.update(SKILLS_AGENT="codex", CODEX_HOME=str(self.home), CODEX_THREAD_ID=self.session)
+        script = Path(__file__).with_name("workflow_statistics.py").resolve()
+        owners = {p: p.read_bytes() for p in (self.run_dir / "run.json", self.run_dir / "objective.json")}
+        for action in ("inventory", "checkpoint"):
+            arguments = [sys.executable, "-E", "-B", str(script), action, "--run-dir", str(self.run_dir)]
+            if action == "inventory":
+                arguments += ["--candidate", str(path)]
+            result = subprocess.run(arguments, cwd=self.root, env=environment, capture_output=True, text=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertNotIn("Traceback", result.stderr)
+            outcome = json.loads(result.stdout)
+            self.assertIn(outcome["status"], {"RECORDED", "UNCHANGED"})
+        stored = read(self.run_dir / "statistics/inventory.json")
+        self.assertEqual({key: stored[key] for key in candidate}, candidate)
+        self.assertRegex(stored["source_sha256"], r"^[0-9a-f]{64}$")
+        self.assertEqual(read(self.run_dir / "statistics/current.json")["architecture"]["component_count"], 1)
+        self.assertEqual(owners, {p: p.read_bytes() for p in owners})
+
+
+
 class OwnerTests(unittest.TestCase):
     tearDown = fixture.GitLifecycleTests.tearDown
     prepare = fixture.GitLifecycleTests.prepare
@@ -320,34 +362,6 @@ class OwnerTests(unittest.TestCase):
             self.assertEqual(after["scope_changes"][key], [])
         self.assertEqual(baseline_path.read_bytes(), baseline_bytes)
 
-    def test_standalone_cli_loads_runtime_and_records_objective_inventory(self):
-        revision = read(self.run_dir / "objective.json")["revisions"][-1]
-        reference = {"kind": "objective", "path": revision["snapshot"],
-                     "sha256": revision["sha256"], "anchor": "accepted objective"}
-        candidate = {"schema": "workflow/architecture-inventory-v1", "layers": [
-            {"id": "LAYER-service", "name": "Service", "origin": "declared", "sources": [reference]}],
-            "components": [{"id": "COMP-api", "name": "API", "origin": "declared", "layer": "LAYER-service",
-                            "features": [], "sources": [reference]}], "gaps": []}
-        path = self.root / "architecture.json"
-        write(path, candidate)
-        environment = {key: value for key, value in os.environ.items() if key != "PYTHONPATH"}
-        environment.update(SKILLS_AGENT="codex", CODEX_THREAD_ID="deterministic-coordinator")
-        script = Path(__file__).with_name("workflow_statistics.py").resolve()
-        owners = {p: p.read_bytes() for p in (self.run_dir / "run.json", self.run_dir / "objective.json")}
-        for action in ("inventory", "checkpoint"):
-            arguments = [sys.executable, "-E", "-B", str(script), action, "--run-dir", str(self.run_dir)]
-            if action == "inventory":
-                arguments += ["--candidate", str(path)]
-            result = subprocess.run(arguments, cwd=self.root, env=environment, capture_output=True, text=True, timeout=30)
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertNotIn("Traceback", result.stderr)
-            outcome = json.loads(result.stdout)
-            self.assertIn(outcome["status"], {"RECORDED", "UNCHANGED"})
-        stored = read(self.run_dir / "statistics/inventory.json")
-        self.assertEqual({key: stored[key] for key in candidate}, candidate)
-        self.assertRegex(stored["source_sha256"], r"^[0-9a-f]{64}$")
-        self.assertEqual(read(self.run_dir / "statistics/current.json")["architecture"]["component_count"], 1)
-        self.assertEqual(owners, {p: p.read_bytes() for p in owners})
 
     def test_owner_overlap_acceptance_and_serial_barrier(self):
         self.prepare()

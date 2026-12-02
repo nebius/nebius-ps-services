@@ -16,7 +16,7 @@ from .deploy.operator_keys import PrivateFileChanged, read_private_file
 from .deploy.replacement import metadata_only
 
 ENV = "VPNGW_PAIR_CHILD_REQUEST"
-SCHEMA = "nebius-vpngw.pair-child.v2"
+SCHEMA = "nebius-vpngw.pair-child.v3"
 
 
 class Child:
@@ -66,6 +66,11 @@ class Child:
             or "NEBIUS_IAM_TOKEN" in os.environ
         ):
             raise RuntimeError("Pair child operator profile differs from its request")
+        if request["approval"] is not None:
+            approval_arguments(request["approval"])
+            expected_owner = "ha-convergence" if record["members"] == 2 else "ordinary-command"
+            if request["approval"]["planner"] != expected_owner:
+                raise ValueError("Pair approval owner differs from the regional topology")
         self.config = Path(request["manifest"]).parent / record["config"]
         self.status = path.with_name(request["side"] + ".status.json")
         self.deadline = time.monotonic() + request["timeout"]
@@ -133,6 +138,27 @@ class Child:
         self.save()
 
 
+def approval_arguments(approval: dict) -> list[str]:
+    """Planner identities are authority domains, never interchangeable digests."""
+    import re
+
+    if (
+        not isinstance(approval, dict)
+        or set(approval) != {"planner", "kind", "digest"}
+        or not isinstance(approval["digest"], str)
+        or re.fullmatch(r"[a-f0-9]{64}", approval["digest"]) is None
+    ):
+        raise ValueError("Invalid typed pair approval")
+    if approval["planner"] == "ha-convergence" and approval["kind"] not in {"", "unchanged"}:
+        return ["--approve", approval["digest"]]
+    if approval["planner"] == "ordinary-command" and approval["kind"] in {
+        "disruption",
+        "settlement",
+    }:
+        return ["--approve-disruption", approval["digest"]]
+    raise ValueError("Unknown regional approval owner or type")
+
+
 def main(path: Path) -> None:
     import typer
     from typer.main import get_command
@@ -148,7 +174,7 @@ def main(path: Path) -> None:
         if child.request["repair"]:
             arguments.append("--repair")
         if child.request["approval"]:
-            arguments += ["--approve-disruption", child.request["approval"]]
+            arguments += approval_arguments(child.request["approval"])
         try:
             returned = get_command(app).main(arguments, standalone_mode=False)
             code = returned if isinstance(returned, int) else 0
@@ -194,7 +220,8 @@ def main(path: Path) -> None:
             code = raw_code if isinstance(raw_code, int) and raw_code != 0 else 1
         verification_failed = "first_readiness_failure" in child.record
         recovery = advice(
-            Invocation("apply", child.config, repair=child.request["repair"]), error,
+            Invocation("apply", child.config, repair=child.request["repair"]),
+            error,
             codes=("verification-failed",) if verification_failed else (),
         )
         result = child.record.get("result") or {}
@@ -202,8 +229,12 @@ def main(path: Path) -> None:
         # after the independent verifier fails. Retain completed effect receipts.
         if verification_failed:
             result.update(
-                outcome="failed", configuration="unknown", local_runtime="unknown",
-                authority="unknown", connectivity="unknown", inhibition_retained=None,
+                outcome="failed",
+                configuration="unknown",
+                local_runtime="unknown",
+                authority="unknown",
+                connectivity="unknown",
+                inhibition_retained=None,
                 failure=child.record["first_readiness_failure"],
                 latest_failure=child.record["readiness"]["latest_failure"],
                 next_command=recovery.resume_command,

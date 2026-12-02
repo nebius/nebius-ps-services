@@ -24,7 +24,8 @@ set -euo pipefail
 #     non-meaningful timestamp noise is ignored; reruns converge to "Unchanged".
 #   - Source safety: each installed skill writes .install-source-id; existing folders
 #     owned by another source (or unmanaged) are skipped, never overwritten.
-#     Local single-skill and catalog selections match by physical skill directory.
+#     Ordinary sources match their physical scope; registered repair worktrees
+#     additionally authenticate repository, claims, owner and sealed revision.
 #   - Scoped cleanup: per-source manifests remove stale skills only when the recorded
 #     owner matches the current SOURCE_ID.
 #   - Drift visibility: destination skills missing from the selected source are
@@ -40,6 +41,12 @@ set -euo pipefail
 #     registrations.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# Run repairs publish immutable catalogs through this installer; they never
+# overwrite shared global helpers. Bootstrap installation retains its own mode.
+if [[ "${1:-}" == "--build-runtime-bundle" ]]; then
+  shift
+  exec python3 -B "${SCRIPT_DIR}/worktree/scripts/workflow_runtime_install.py" "$@"
+fi
 DEFAULT_SRC_DIR="${SCRIPT_DIR}"
 export SKILLS_INSTALL_PROJECTOR="${SCRIPT_DIR}/global-context-management/scripts"
 HOOK_SUPPORT_FILES=(agent_runtime.py hook_runtime.py trusted_runtime.py task_state_permissions.py git_environment.py)
@@ -99,6 +106,7 @@ require_command() {
 
 show_usage() {
   printf '%s\n' 'Default: install skills, all selected-source hooks, and register hooks for Codex.'
+  printf '%s\n' 'Run repair: --build-runtime-bundle --run-dir <private-run> --operation <reviewed-repair-id> (no global activation).'
   printf '%s\n' 'Combined installation refreshes exact managed registrations automatically; unchanged reruns add no backups.'
   printf '%s\n' '  --agent codex|claude  Select the agent (default: codex).'
   # shellcheck disable=SC2016
@@ -179,7 +187,8 @@ show_usage() {
   printf '%b\n' "    never overwritten."
   printf '%b\n' "    Unmanaged means ${S_CYAN}.install-source-id${S_RESET} is missing or empty; copy installers can discard it."
   printf '%b\n' "  - Local single-skill and catalog sources share ownership only when they"
-  printf '%b\n' "    resolve to the same physical skill directory."
+  printf '%b\n' "    resolve to the same skill scope. Registered repairs additionally authenticate"
+  printf '%b\n' "    repository, owner, file claims and exact reviewed revision for run bundles."
   printf '%b\n' "  - Source-owned skills missing from the selected source are removed, so"
   printf '%b\n' "    source-owned renames converge on reinstall."
   printf '%b\n' "  - Other extra destination skills are listed at the end with a"
@@ -303,7 +312,16 @@ source_owns_skill() {
   [[ -f "${recorded_dir}/SKILL.md" ]] || return 1
   recorded_skill="$(cd -- "${recorded_dir}" 2>/dev/null && pwd -P)" || return 1
   selected_skill="$(cd -- "${skill_dir}" 2>/dev/null && pwd -P)" || return 1
-  [[ "${recorded_skill}" == "${selected_skill}" ]]
+  [[ "${recorded_skill}" == "${selected_skill}" ]] && return 0
+  python3 -B - "${SCRIPT_DIR}/worktree/scripts" "${recorded_skill}" "${selected_skill}" <<'PY_OWNER'
+import sys
+sys.path.insert(0, sys.argv[1])
+from workflow_support_workspace import authenticates
+try:
+    authenticates(sys.argv[2], sys.argv[3])
+except (RuntimeError, OSError, ValueError, KeyError):
+    raise SystemExit(1)
+PY_OWNER
 }
 
 read_skill_declared_name() {
@@ -2686,6 +2704,24 @@ else
 
   SRC_DIR="$(cd "${SOURCE_SPEC}" && pwd -P)"
   SOURCE_ID="local:${SRC_DIR}"
+  # A registered run repair may only produce its immutable bundle. Installing
+  # it globally would change helpers underneath unrelated active sessions.
+  if ! python3 -B - "${SCRIPT_DIR}/worktree/scripts" "${SRC_DIR}" <<'PY_REPAIR'
+import pathlib, subprocess, sys
+sys.path.insert(0, sys.argv[1])
+from workflow_state import read
+source = pathlib.Path(sys.argv[2])
+probe = subprocess.run(["git", "-C", str(source), "rev-parse", "--show-toplevel", "--path-format=absolute", "--git-common-dir"], capture_output=True, text=True)
+if probe.returncode == 0:
+    root, common = probe.stdout.splitlines()
+    for path in (pathlib.Path(common) / "workflow-repairs").glob("*.json"):
+        if read(path).get("checkout") == root:
+            raise SystemExit(1)
+PY_REPAIR
+  then
+    log_error "Registered run repairs must use --build-runtime-bundle; global activation belongs to setup."
+    exit 1
+  fi
 fi
 
 require_command "python3" "for installation preflight"

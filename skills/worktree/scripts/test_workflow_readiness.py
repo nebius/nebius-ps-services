@@ -178,25 +178,42 @@ class ReadinessTests(unittest.TestCase):
     def test_plan_bound_receipt_is_shared_by_hook_and_first_preparation(self):
         import subprocess
         import os
-        seed_readiness(self.run_dir, 'FEAT-001')
-        self.assertEqual(require(self.run_dir, 'FEAT-001')['status'], 'ready')
-        seed_validation(self.plan)
-        seed_readiness(self.run_dir, 'FEAT-001', self.plan)
+        from test_workflow_contracts import DirectExecutionTests
+        runtime_fixture = DirectExecutionTests()
+        runtime_fixture.workflow_owner = 'agentic-sdlc'
+        runtime_fixture.setUp()
+        self.addCleanup(runtime_fixture.doCleanups)
+        self.addCleanup(runtime_fixture.tearDown)
+        run_dir, plan = runtime_fixture.run_dir, runtime_fixture.plan
+        seed_readiness(run_dir, 'FEAT-001', session=runtime_fixture.session)
+        self.assertEqual(require(run_dir, 'FEAT-001')['status'], 'ready')
+        seed_validation(plan)
+        seed_readiness(run_dir, 'FEAT-001', plan, session=runtime_fixture.session)
         checked = subprocess.run([sys.executable, '-B', str(Path(__file__).with_name('workflow_readiness.py')),
-                                  '--run-dir', str(self.run_dir), '--execution', 'FEAT-001'],
+                                  '--run-dir', str(run_dir), '--execution', 'FEAT-001'],
                                  capture_output=True, text=True)
-        self.assertEqual(checked.returncode, 0, checked.stdout)
-        self.assertEqual(require(self.run_dir, 'FEAT-001'), require(self.run_dir, 'FEAT-001', self.plan))
+        self.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)
+        self.assertEqual(require(run_dir, 'FEAT-001'), require(run_dir, 'FEAT-001', plan))
         helper = Path(__file__).with_name('workflow_transition.py')
         returned = subprocess.run([sys.executable, '-B', str(helper), 'steering-inputs', '--run-dir',
-                                   str(self.run_dir), '--execution', 'FEAT-001', '--plan', str(self.plan)],
-                                  env={**os.environ, 'CODEX_THREAD_ID': 'deterministic-coordinator'},
+                                   str(run_dir), '--execution', 'FEAT-001', '--plan', str(plan)],
+                                  env={**os.environ, 'CODEX_THREAD_ID': runtime_fixture.session},
                                   capture_output=True, text=True)
         self.assertEqual(returned.returncode, 0, returned.stdout + returned.stderr)
         response = json.loads(returned.stdout)['result']
         self.assertIn('ready_command', response)
         self.assertTrue(Path(response['working_directory']).is_dir())
-        engine.prepare_execution(self.run_dir, self.project, 'FEAT-001', self.plan, 2)
+        clean_env = {**os.environ, 'CODEX_THREAD_ID': runtime_fixture.session}
+        clean_env.pop('PYTHONDONTWRITEBYTECODE', None)
+        ready = subprocess.run(response['ready_command'], cwd=response['working_directory'],
+                               env=clean_env, capture_output=True, text=True)
+        self.assertEqual(ready.returncode, 0, ready.stdout + ready.stderr)
+        from workflow_runtime import binding, verify
+        bound = binding(run_dir)
+        catalog = Path(bound['catalog'])
+        self.assertEqual(list(catalog.rglob('*.pyc')), [])
+        verify(catalog.parent, bound['version'])
+        engine.prepare_execution(run_dir, runtime_fixture.project, 'FEAT-001', plan, 4)
 
     def test_corrupt_observational_timing_cannot_change_transition_outcome(self):
         from workflow_timing import measure

@@ -82,6 +82,9 @@ class HelperPeerTests(unittest.TestCase):
             "assignment_digest", "basis_sha256", "execution_id", "wave_id", "task_id")}, "attempt": 2, "key": key}
         value = {"schema": acceptance.RECEIPT, "operation": operation, "target": target, "observations": [], "outcome": "failed"}
         root = acceptance._root(self.run)
+        write(root / "operations" / (operation + ".json"), {
+            "status": "running", "target": target, "indices": ["tasks/" + key + ".json"],
+        })
         path = acceptance._publish(root, operation, value)
         write(root / "tasks" / (key + ".json"), {"path": str(path), "sha256": acceptance.digest(value)})
         assigned = engine.execution_dir(self.run, "FEAT-002") / "assignments/WAVE-001/TASK-002.json"
@@ -93,6 +96,7 @@ class HelperPeerTests(unittest.TestCase):
         self.assertEqual(result["qualification_outcome"], "intake_succeeded")
         self.assertEqual(result["acceptance_outcome"], "failed")
         self.assertEqual(read(path), value)
+        self.assertEqual(read(root / "operations" / (operation + ".json"))["status"], "verified")
 
     def test_peer_classification_is_canonical_without_control_or_dispatch_writes(self):
         with mock.patch.object(owner, "_load_control", side_effect=AssertionError("pure classifier read mutable control")):

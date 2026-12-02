@@ -163,6 +163,59 @@ def derive_merge(repo, outer, candidate):
             "tree": merge.stdout.splitlines()[0] if merge.returncode == 0 else None}
 
 
+def derive_driver_projection(repo, outer, candidate):
+    """Expose clean driver blobs without claiming a conflicted aggregate passed.
+
+    The merge policy is identical to derive_merge. Structured output is needed
+    because conflict markers alone cannot identify every unresolved path. Only
+    regular-file content conflicts are usable for this partial projection.
+    """
+    import workflow_execution as engine
+    merge = engine._run(["git", "merge-tree", "--write-tree", "--messages", "-z", outer, candidate],
+                        repo, "derive selected driver merge", check=False)
+    require(merge.returncode in {0, 1} and len(merge.stdout.encode()) <= 1024 * 1024,
+            "driver merge observation failed or exceeded its bound")
+    fields = merge.stdout.split("\0")
+    require(fields[-1] == "" and re.fullmatch(r"[0-9a-f]{40}", fields[0]) is not None,
+            "driver merge framing is invalid")
+    tree, index, stages = fields[0], 1, {}
+    def safe_path(name):
+        path = Path(name)
+        return (bool(name) and not path.is_absolute() and path.as_posix() == name
+                and not {"..", ".git"}.intersection(path.parts)
+                and not any(ord(char) < 32 for char in name))
+    while index < len(fields) and fields[index]:
+        match = re.fullmatch(r"(100644|100755) [0-9a-f]{40} ([123])\t(.+)", fields[index])
+        require(match is not None and safe_path(match[3]), "unsupported driver merge conflict entry")
+        name, stage = match[3], int(match[2])
+        require(stage not in stages.setdefault(name, set()), "duplicate driver merge conflict stage")
+        stages[name].add(stage)
+        index += 1
+    require(index < len(fields), "driver merge section separator is absent")
+    index += 1
+    conflicts = set()
+    while index < len(fields) - 1:
+        require(fields[index].isdigit() and 1 <= int(fields[index]) <= 64,
+                "driver merge informational paths are malformed")
+        count = int(fields[index])
+        require(index + count + 2 < len(fields) - 1, "driver merge informational record is incomplete")
+        paths = fields[index + 1:index + 1 + count]
+        kind = fields[index + 1 + count]
+        require(all(safe_path(name) for name in paths), "driver merge informational path is unsafe")
+        if kind != "Auto-merging":
+            require(kind == "CONFLICT (contents)" and count == 1,
+                    "driver projection requires ordinary content conflicts")
+            conflicts.update(paths)
+        index += count + 3
+    require(index == len(fields) - 1 and set(stages) == conflicts
+            and all(value == {1, 2, 3} for value in stages.values())
+            and (merge.returncode == 1) == bool(conflicts) and len(conflicts) <= 64,
+            "driver merge conflict closure is incomplete")
+    return {"merge_exit_code": merge.returncode,
+            "merge_output_sha256": hashlib.sha256(merge.stdout.encode()).hexdigest(),
+            "tree": tree, "unresolved_paths": sorted(conflicts)}
+
+
 def prepare(run_dir, execution_id, *, expected_outer_head, session):
     import workflow_execution as engine
     from workflow_objectives import authorize_coordinator, check_dispatch
@@ -352,7 +405,7 @@ def validate(run_dir, execution_id, *, session):
             while authority() != "continue":
                 time.sleep(check["execution_policy"]["observation_interval_seconds"])
             quiet = False
-            result = _run_check(check, checkout, control=authority)
+            result = _run_check(check, checkout, control=authority, run_dir=run_dir)
             quiet = result.get("local_group_quiescent") is True
             outcomes.append({"execution_id": record["execution_id"], "plan_sha256": record["plan_sha256"], "result": result})
             if result["outcome"] != "passed":

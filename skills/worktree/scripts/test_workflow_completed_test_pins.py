@@ -219,6 +219,42 @@ class CompletedPinTests(unittest.TestCase):
     def seal(self):
         return owner.seal_completed_test_revision(self.run, self.execution, self.dispatch, self.f.review_path, "test: reconcile literal pin", "fixture")
 
+    def test_historical_prefix_survives_later_seal_without_qualifying_it(self):
+        historical = self.f.coordinator()
+        prepared = self.prepare()
+        self.edit(prepared)
+        self.seal()
+        current = self.f.coordinator()
+        history = current[owner.HISTORY]
+        self.assertEqual(len(history), 2)
+        paths = [engine.coordinator_path(self.run, self.execution),
+                 *owner._directory(self.run, self.execution, self.dispatch).glob("*.json")]
+        before = {path: path.read_bytes() for path in paths}
+        with mock.patch.object(owner, "_verify_archive", wraps=owner._verify_archive) as archive:
+            self.assertEqual(owner._completed(self.run, self.execution, historical, historical=True), [self.prior])
+            self.assertEqual([call.args[2]["revision_id"] for call in archive.call_args_list],
+                             [self.prior[0]["revision_id"]])
+        self.assertEqual(before, {path: path.read_bytes() for path in paths})
+        # Current continuation still refuses the very same truncated list.
+        with self.assertRaisesRegex(WorkflowError, "omits or invents"):
+            owner._completed(self.run, self.execution, historical)
+        for rows in ([], history[1:], list(reversed(history)), history[:1] * 2,
+                     [{**history[0], "sha256": "0" * 64}]):
+            with self.subTest(rows=rows), self.assertRaises(WorkflowError):
+                owner._completed(self.run, self.execution, {**historical, owner.HISTORY: rows}, historical=True)
+        # A pending later seal cannot prevent recovery of earlier authority.
+        pending = {**current, owner.HISTORY: history[:1], owner.MARKER: self.dispatch,
+                   "status": "test_revision_pending"}
+        write(engine.coordinator_path(self.run, self.execution), pending)
+        self.assertEqual(owner._completed(self.run, self.execution, historical, historical=True), [self.prior])
+        write(engine.coordinator_path(self.run, self.execution), current)
+        directory = owner._directory(self.run, self.execution, self.prior[0]["revision_id"])
+        seal_path = directory / "sealed.json"
+        sealed = read(seal_path)
+        write(seal_path, {**sealed, "head": "0" * 40})
+        with self.assertRaisesRegex(WorkflowError, "receipt changed"):
+            owner._completed(self.run, self.execution, historical, historical=True)
+
     def test_real_union_exact_final_and_projected_driver_drift_control(self):
         self.assertFalse(owner.completed_test_pin_completion_selected(self.run, self.execution,
             self.prior[0]["revision_id"], self.prior[0]["authority"]["classification_id"]))
@@ -249,7 +285,7 @@ class CompletedPinTests(unittest.TestCase):
         self.edit(prepared)
         save = owner._save
         def cut(path, value):
-            if path.name == "projection-after.json":
+            if path.name == "result.json":
                 raise RuntimeError("projection publication cut")
             return save(path, value)
         with mock.patch.object(owner, "_save", side_effect=cut), self.assertRaisesRegex(RuntimeError, "publication cut"):
@@ -312,8 +348,9 @@ class CompletedPinTests(unittest.TestCase):
     def test_projection_archive_missing_after_seal_denies_historical_reader(self):
         prepared = self.prepare()
         self.edit(prepared)
-        self.seal()
-        path = owner._directory(self.run, self.execution, self.dispatch) / "projection-after-intent.json"
+        sealed = self.seal()
+        path = (owner._directory(self.run, self.execution, self.dispatch) / "projections"
+                / sealed["projection_after"]["intent"]["sha256"] / "intent.json")
         path.unlink()
         with self.assertRaises((WorkflowError, OSError)):
             owner._completed(self.run, self.execution, self.f.coordinator())
@@ -353,18 +390,20 @@ class CompletedPinTests(unittest.TestCase):
         with self.assertRaisesRegex(WorkflowError, "hidden flags"):
             self.prepare()
         git(self.repo, "update-index", "--no-assume-unchanged", self.incoming)
-        with mock.patch.object(composition, "derive_merge", return_value={"merge_exit_code": 1, "merge_output_sha256": "f" * 64, "tree": None}), self.assertRaisesRegex(WorkflowError, "merge conflict"):
+        with mock.patch.object(composition, "derive_driver_projection", return_value={"merge_exit_code": 1,
+                "merge_output_sha256": "f" * 64, "tree": None, "unresolved_paths": [self.driver]}), \
+                self.assertRaisesRegex(WorkflowError, "merge conflict"):
             self.prepare()
         self.assertEqual(git(self.repo, "rev-parse", "HEAD"), self.head)
         self.assertNotIn(owner.MARKER, self.f.coordinator())
 
     def test_prepare_derivation_intent_cut_resumes_same_identity(self):
-        original = composition.derive_merge
-        with mock.patch.object(composition, "derive_merge", side_effect=RuntimeError("object derivation cut")), self.assertRaisesRegex(RuntimeError, "derivation cut"):
+        original = composition.derive_driver_projection
+        with mock.patch.object(composition, "derive_driver_projection", side_effect=RuntimeError("object derivation cut")), self.assertRaisesRegex(RuntimeError, "derivation cut"):
             self.prepare()
-        path = owner._directory(self.run, self.execution, self.dispatch) / "projection-before-intent.json"
+        path, = (owner._directory(self.run, self.execution, self.dispatch) / "projections").glob("*/intent.json")
         intent = path.read_bytes()
-        with mock.patch.object(composition, "derive_merge", wraps=original) as derive:
+        with mock.patch.object(composition, "derive_driver_projection", wraps=original) as derive:
             prepared = self.prepare()
             derive.assert_called_once()
         self.assertEqual(path.read_bytes(), intent)
@@ -376,7 +415,7 @@ class CompletedPinTests(unittest.TestCase):
         self.assertTrue(engine.clean(self.repo))
         with self.assertRaisesRegex(WorkflowError, "candidate index contains hidden"):
             self.prepare()
-        self.assertFalse((owner._directory(self.run, self.execution, self.dispatch) / "projection-before-intent.json").exists())
+        self.assertFalse((owner._directory(self.run, self.execution, self.dispatch) / "projections").exists())
         self.assertEqual(git(self.repo, "rev-parse", "HEAD"), self.head)
 
     def test_genuine_unrelated_earlier_failure_cannot_authorize_static_stale_pins(self):
@@ -392,7 +431,7 @@ class CompletedPinTests(unittest.TestCase):
             with self.assertRaisesRegex(WorkflowError, "actual failed check"):
                 self.prepare()
             derive.assert_not_called()
-        self.assertFalse((owner._directory(self.run, self.execution, self.dispatch) / "projection-before-intent.json").exists())
+        self.assertFalse((owner._directory(self.run, self.execution, self.dispatch) / "projections").exists())
 
     def test_independent_receipt_reader_rejects_wrong_outcome_identity(self):
         malformed = copy.deepcopy(self.failure)
@@ -421,7 +460,7 @@ class CompletedPinTests(unittest.TestCase):
                 with self.assertRaisesRegex(WorkflowError, "causal"):
                     self.prepare()
                 derive.assert_not_called()
-        self.assertFalse((owner._directory(self.run, self.execution, self.dispatch) / "projection-before-intent.json").exists())
+        self.assertFalse((owner._directory(self.run, self.execution, self.dispatch) / "projections").exists())
 
     def test_omitted_actual_direct_mismatch_denies_with_genuine_failed_receipt(self):
         (self.repo / self.stable_input).write_text("# additional independent drift\n")
@@ -449,7 +488,7 @@ class CompletedPinTests(unittest.TestCase):
         self.assertEqual(git(self.repo, "rev-parse", "HEAD"), before)
         self.assertTrue(engine.clean(self.repo))
         directory = owner._directory(self.run, self.execution, self.dispatch)
-        self.assertTrue((directory / "projection-before.json").exists())
+        self.assertEqual(len(list((directory / "projections").glob("*/result.json"))), 1)
         self.assertFalse((directory / "prepare.json").exists())
 
     def test_exact_raw_causal_copy_preserves_distinct_semantic_identity(self):
@@ -473,7 +512,7 @@ class CompletedPinTests(unittest.TestCase):
                 with self.assertRaisesRegex(WorkflowError, "raw byte identity"):
                     self.prepare()
                 derive.assert_not_called()
-        self.assertFalse((owner._directory(self.run, self.execution, self.dispatch) / "projection-before-intent.json").exists())
+        self.assertFalse((owner._directory(self.run, self.execution, self.dispatch) / "projections").exists())
 
     def test_semantically_equal_whitespace_drift_denies_prepare_and_historical_read(self):
         path = self.run / self.cause_reference["path"]

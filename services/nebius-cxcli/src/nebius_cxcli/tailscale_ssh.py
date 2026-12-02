@@ -8,14 +8,24 @@ import json
 import re
 import shlex
 import subprocess
+import time
 from pathlib import Path
 from typing import Any
 
 from .nat_gateway_ssh import ssh_identity_options
 from .ssh_host_enrollment import _binding, prepare_ssh_host_trust
-from .ssh_trust import ssh_host_trust_options
+from .ssh_trust import ssh_failure_detail, ssh_host_trust_options
 
 MAX_ASSET = 128 * 1024
+SSH_READY_SECONDS = 300
+
+
+class _SSHNotReady(RuntimeError):
+    """A transient SSH transport failure; only a read-only probe may retry."""
+
+
+class _SSHTimeout(RuntimeError):
+    """The remote outcome is unknown; only a read-only probe may retry."""
 
 
 def freeze_assets(sources: Any) -> dict[str, Any]:
@@ -76,7 +86,14 @@ class Guest:
         self.binding = _binding(sdk, output)
         self.known_hosts = prepare_ssh_host_trust(sdk, output, paths, None)
 
-    def execute(self, command: str, value: Any = None, *, timeout: int = 360) -> dict[str, Any]:
+    def execute(
+        self,
+        command: str,
+        value: Any = None,
+        *,
+        timeout: int = 360,
+        phase: str = "guest operation",
+    ) -> dict[str, Any]:
         if _binding(self.sdk, self.output) != self.binding:
             raise RuntimeError("Gateway Compute identity changed before SSH")
         user = self.inputs["ssh_user_name"]
@@ -92,7 +109,7 @@ class Guest:
                 "-o",
                 "BatchMode=yes",
                 "-o",
-                "ConnectTimeout=15",
+                f"ConnectTimeout={min(15, timeout)}",
                 *ssh_host_trust_options(self.known_hosts, address),
                 f"{user}@{address}",
                 command,
@@ -106,14 +123,54 @@ class Guest:
                     timeout=timeout,
                     check=False,
                 )
-            except (OSError, subprocess.TimeoutExpired):
-                raise RuntimeError(
-                    "Tailscale SSH outcome unknown; inspect status before retrying"
+            except subprocess.TimeoutExpired:
+                raise _SSHTimeout(
+                    f"Tailscale {phase} SSH outcome unknown; inspect status before retrying"
                 ) from None
-        if result.returncode or len(result.stdout) > 1024 * 1024:
-            raise RuntimeError(
-                "Tailscale trusted SSH operation failed; inspect management reachability and guest state"
+            except OSError:
+                raise RuntimeError(
+                    "Tailscale SSH could not be executed; check the local SSH client"
+                ) from None
+        if result.returncode == 255:
+            detail = ssh_failure_detail(
+                subprocess.CalledProcessError(result.returncode, "ssh", stderr=result.stderr)
             )
+            if any(
+                marker in result.stderr
+                for marker in (
+                    "REMOTE HOST IDENTIFICATION HAS CHANGED",
+                    "Host key verification failed",
+                    "Permission denied",
+                )
+            ):
+                raise RuntimeError(f"Tailscale {phase}: {detail}")
+            # Never replay a helper operation after an ambiguous transport failure.
+            # These categories only admit retries in the fixed read-only readiness probe.
+            if any(
+                marker in result.stderr
+                for marker in (
+                    "Connection refused",
+                    "Connection timed out",
+                    "Connection reset",
+                    "Connection closed",
+                )
+            ):
+                raise _SSHNotReady(
+                    f"Tailscale {phase} SSH connection unavailable; outcome unknown. "
+                    "Check management_cidrs and guest SSH readiness; inspect status before retrying"
+                )
+            raise RuntimeError(f"Tailscale {phase}: {detail}")
+        if result.returncode:
+            next_step = (
+                "Inspect /var/log/cloud-init-output.log on the gateway before resuming deploy"
+                if phase == "cloud-init bootstrap"
+                else "Inspect guest state before retrying; remote output was withheld"
+            )
+            raise RuntimeError(
+                f"Tailscale {phase} failed with exit status {result.returncode}. {next_step}"
+            )
+        if len(result.stdout) > 1024 * 1024:
+            raise RuntimeError("Tailscale guest report exceeded the safe size limit")
         try:
             report = json.loads(result.stdout or "{}")
             if not isinstance(report, dict):
@@ -128,6 +185,12 @@ class Guest:
         )
 
     def install(self, item: dict[str, str]) -> None:
+        self._wait_for_ssh()
+        self.execute(
+            "timeout 300 cloud-init status --wait >/dev/null && printf '{}'",
+            timeout=330,
+            phase="cloud-init bootstrap",
+        )
         # Fixed code, not configuration-selected shell. Auth material never shares this request.
         installer = """import hashlib,json,os,sys,tempfile
 from pathlib import Path
@@ -141,7 +204,22 @@ if not p.exists() or p.read_bytes()!=b:
 print('{}')
 """
         self.execute(
-            "timeout 300 cloud-init status --wait >/dev/null && sudo -n python3 -c "
-            + shlex.quote(installer),
+            "sudo -n python3 -c " + shlex.quote(installer),
             item,
+            phase="helper installation",
         )
+
+    def _wait_for_ssh(self) -> None:
+        deadline = time.monotonic() + SSH_READY_SECONDS
+        while (remaining := int(deadline - time.monotonic())) > 0:
+            try:
+                self.execute(
+                    "printf '{}'", timeout=min(15, remaining), phase="management readiness"
+                )
+                return
+            except (_SSHNotReady, _SSHTimeout):
+                time.sleep(min(2, max(0, deadline - time.monotonic())))
+        raise RuntimeError(
+            f"Tailscale management SSH was not ready within {SSH_READY_SECONDS} seconds; "
+            "check management_cidrs, the operator network path and guest SSH service"
+        ) from None

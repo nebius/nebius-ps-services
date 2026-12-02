@@ -29,8 +29,8 @@ or invocation policy. Unknown causes use the existing troubleshooting owner.
    uncertain effects, continuation point, active owner and remaining budget.
    Keep raw logs, secrets and copied inputs outside that summary. Preserve any
    active remediation marker exactly; this procedure creates no new budget.
-3. Capture current working bytes in task-owned private storage, including
-   accepted uncommitted changes. Establish a failing reproducer or concrete
+3. Preserve accepted working bytes in their owned execution or repair checkout
+   and private storage. Automatic workflows never import uncommitted human files. Establish a failing reproducer or concrete
    invariant before editing. Keep the original oracle independent of the fix.
 4. Repair the causal canonical source. Preserve unrelated edits. If this skill
    or the installer is defective, repair its existing owner; do not recursively
@@ -43,12 +43,14 @@ or invocation policy. Unknown causes use the existing troubleshooting owner.
 ## Installation and Activation
 
 Inspect the existing installer's exact effects. A selected skill can carry hooks
-or cause shared-runtime updates. In-place copying is not an atomic version swap.
-Quiesce affected owned consumers and coordinate any other affected consumers;
-defer the installation when that boundary cannot be established. Frozen workflow
+or cause shared-runtime updates. Workflow repairs use registered source checkouts
+and immutable per-run bundles, then explicitly adopt the reviewed version at
+quiescence. Other runs retain their pinned bundles. Setup-owned global installation
+remains separate: in-place copying is not atomic, so quiesce its affected consumers
+and defer when their boundary cannot be established. Frozen workflow
 revisions and worker/coordinator ownership retain their existing rules.
 
-Use the repository's supported scoped installer. Verify physical source ownership,
+Use the repository's supported scoped installer. Verify authenticated repository identity, skill scope and registered repair ownership,
 destination provenance, bytes and executable modes. Do not adopt unmanaged
 destinations, edit only installed copies, refresh the whole catalog, or silently
 replace a native plugin cache. Global instruction patches remain setup-owned.
@@ -108,3 +110,13 @@ Retain these unverified gates before making full-workflow or rollout claims.
 Sources: [Codex skills](https://learn.chatgpt.com/docs/build-skills),
 [Claude Code skills](https://code.claude.com/docs/en/skills),
 [Agent Skills evaluation guidance](https://agentskills.io/skill-creation/evaluating-skills).
+
+## Workflow-owned source and runtime versions
+
+Within Implement or SDLC, allocate a registered support repair checkout before
+editing source. Seal only exact reviewed file claims at its retained revision.
+The supported installer builds an immutable run bundle; ordinary repairs cannot
+overwrite global helpers used by other sessions. Adopt at quiescence after tests
+and compatibility review, retaining previous versions, pause and all evidence.
+Bootstrap hook installation and native reload/trust remain setup-owned and need
+separate activation proof. See the shared Worktree automatic-projects contract.

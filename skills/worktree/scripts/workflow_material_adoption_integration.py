@@ -3,6 +3,10 @@
 Only this source-owned driver selects stages. No command callback, stopped flag,
 legacy author ABI or accepted-result carry is exposed to coordinator JSON.
 """
+
+if __name__ == "__main__":
+    from workflow_runtime import dispatch
+    dispatch(__file__)
 from contextlib import contextmanager
 from dataclasses import dataclass
 import hashlib
@@ -525,7 +529,7 @@ class _Adapter:
             if argv[position] in {"-C", "-c"}:
                 require(position + 1 < len(argv), "truncated canonical Git option")
                 if argv[position] == "-C":
-                    location = Path(argv[position + 1])
+                    location = (location / argv[position + 1]).absolute()
                 position += 2
             elif argv[position] in {"--no-pager", "--no-replace-objects", "--no-optional-locks"}:
                 position += 1
@@ -916,16 +920,29 @@ def _publish_source(operation):
         expected_basis_sha256=None)
 
 
+def _stage_git(operation, checkout):
+    """Stage effects use original material custody and full workspace guards."""
+    from workflow_author_operations import _git_reader
+    from workflow_process import _is_git_inspection
+    from workflow_state import git_environment
+    inspect = _git_reader(checkout)
+    def command(arguments):
+        if _is_git_inspection(["git", *arguments]):
+            return inspect(arguments)
+        return operation.child(["git", *arguments], cwd=checkout,
+                               env=git_environment(checkout))
+    return command
+
+
 def _commit_source(operation):
     import workflow_execution as e
     from workflow_factory import immutable
     from workflow_revision import _changed_paths
     from workflow_source_revision import _index_flags, _reviewed_git_files
     from workflow_interop import load, validate_contract_lease, record_promotion
-    from workflow_author_operations import _git_reader
     run, intent = operation.run, operation.intent
     repo, project = Path(intent["aggregate"]), Path(intent["project"])
-    command = _git_reader(repo)
+    command = _stage_git(operation, repo)
     require(e.head(repo) == intent["aggregate_head"] and e.branch(repo) == intent["coordinator"]["base_branch"],
             "aggregate source predecessor changed before commit")
     _index_flags(repo)
@@ -952,12 +969,11 @@ def _commit_source(operation):
 def _adopt_candidate(operation):
     import workflow_execution as e
     import workflow_factory as factory
-    from workflow_author_operations import _git_reader
     from workflow_material_adoption_git import prepare_merge, apply_merge
     run, intent = operation.run, operation.intent
     coordinator = e._load_coordinator(run, intent["execution_id"])
     checkout = Path(coordinator["integration_worktree"])
-    command = _git_reader(checkout)
+    command = _stage_git(operation, checkout)
     incoming = _verify_commit(run, intent)["head"]
     paths = sorted(intent["candidate"]["files"])
     prepared = prepare_merge(checkout, incoming, paths, intent["claims"], command)

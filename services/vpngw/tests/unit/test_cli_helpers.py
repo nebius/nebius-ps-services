@@ -5132,6 +5132,7 @@ def test_vm_ha_apply_delivers_nebius_credentials_passive_first_and_never_activat
     reversed_owner = False
     owner_node_id = "node-a"
     owner_compute_id = "compute-0"
+    compute_states = {"compute-0": "running", "compute-1": "running"}
     deployment_roles = ["passive", "active"]
     config_path = tmp_path / "vm-ha.config.yaml"
     config_path.write_text("version: 1\n", encoding="utf-8")
@@ -5313,6 +5314,7 @@ def test_vm_ha_apply_delivers_nebius_credentials_passive_first_and_never_activat
                         "instance_name": f"gateway-{index}",
                         "present": True,
                         "compute_id": f"compute-{index}",
+                        "state": compute_states[f"compute-{index}"],
                         "boot_disk_id": f"disk-{index}",
                         "compute_revision": str(11 + index),
                         "network_interface_name": "eth0",
@@ -5443,6 +5445,8 @@ def test_vm_ha_apply_delivers_nebius_credentials_passive_first_and_never_activat
             nebius_credentials_path,
         ):
             nonlocal reversed_owner, owner_node_id, owner_compute_id, deployment_roles
+            if final_transition_fault == "owner-failover-before-lock":
+                assert compute_states[f"compute-{inst_cfg.instance_index}"] == "running"
             observed.append(("stage", inst_cfg.vm_ha_node.role.value, runtime_binding))
             source_bundles.append(nebius_credentials_path)
             if inst_cfg.vm_ha_node.role.value == failing_stage_role:
@@ -5457,6 +5461,7 @@ def test_vm_ha_apply_delivers_nebius_credentials_passive_first_and_never_activat
                 reversed_owner = True
                 owner_node_id = "node-b"
                 owner_compute_id = "compute-1"
+                compute_states["compute-0"] = "stopped"
                 deployment_roles = ["active", "passive"]
             return SimpleNamespace(
                 node_id=inst_cfg.vm_ha_node.node_id,
@@ -6700,11 +6705,18 @@ def test_vm_ha_apply_delivers_nebius_credentials_passive_first_and_never_activat
 
             bindings = dict(persisted.transaction.resource_bindings)
             assert bindings["shared-allocation-owner-compute"] == "compute-1"
+            leaves = dict(persisted.transaction.observation)
+            assert json.loads(leaves["/members/0/state"]) == "stopped"
+            assert json.loads(leaves["/members/1/state"]) == "running"
             audit = json.loads(bindings[REFRESHED_PREFIX + "1"])
             assert audit["displaced_owner"] == {
                 "compute_id": "compute-0",
                 "network_interface_name": "eth0",
             }
+            # Model independent controller rearm between CLI invocations. This
+            # changes only fake cloud state and does not qualify rearm itself.
+            assert compute_states["compute-0"] == "stopped"
+            compute_states["compute-0"] = "running"
             # A plain rerun re-plans against the current owner instead of
             # refusing with checkpoint-binding-changed.
             invocation[0] = 3
@@ -17595,6 +17607,99 @@ def test_replay_window_rejects_unusable_wheel_before_ordinary_provisioning(
     assert "VPNGW_AGENT_WHEEL" in result.stdout
     assert "Traceback" not in result.output
     assert effects == []
+
+
+@pytest.mark.parametrize("mode", ["static", "bgp"])
+@pytest.mark.parametrize("fail_verification", [False, True])
+def test_pair_unchanged_apply_without_retired_command_authority(
+    ordinary_deployment_boundary, monkeypatch, tmp_path, mode, fail_verification
+):
+    """Repair retires command authority; unchanged verification must not need it."""
+    from nebius_vpngw import pair_apply
+    from nebius_vpngw.deploy import ordinary_apply, pair_phases
+    from nebius_vpngw.deploy.apply_command import CommandJournal
+    from nebius_vpngw.deploy.recovery import RegionalFailure
+
+    config = tmp_path / "ordinary.yaml"
+    config.write_text("version: 1\n")
+    local = {
+        "tenant_id": "tenant-test",
+        "project_id": "project-test",
+        "region_id": "eu-west1",
+        "gateway_group": {"vm_spec": {}},
+        "gateway": {"local_prefixes": ["10.0.0.0/16"]},
+        "defaults": {"routing": {"mode": mode}},
+    }
+    plan = _static_route_plan()
+    phases, reports, verified = [], [], []
+
+    class Manager(_ContextManagedFake):
+        def __init__(self, **kwargs):
+            pass
+
+        def discover_former_vm_ha_candidate_members(self, *args, **kwargs):
+            return {}
+
+        def check_changes(self, spec):
+            return [(plan.per_instance[0].hostname, VMDiff(ChangeType.NO_CHANGE, [], []))]
+
+        def ensure_group(self, *args, **kwargs):
+            return {item.hostname: item.external_ip for item in plan.iter_instance_configs()}
+
+    def execute(ssh, prepared, local, **kwargs):
+        verified.append(prepared.instance.hostname)
+        if fail_verification:
+            raise RuntimeError("fixture local verification failed")
+        return {"status": "unchanged", "receipt": {"verified": True}}
+
+    monkeypatch.setattr(
+        ordinary_apply,
+        "inspect_plan",
+        lambda ssh, target, instance, local, **kwargs: SimpleNamespace(
+            target=target,
+            instance=instance,
+            target_identity=kwargs["target_identity"],
+            observation={"config_sha256": "c" * 64},
+            noop=True,
+            close=lambda: None,
+        ),
+    )
+    monkeypatch.setattr(ordinary_apply, "execute_plan", execute)
+    token = pair_phases.CURRENT.set(
+        SimpleNamespace(reached=lambda *args: phases.append(args), report=reports.append)
+    )
+    try:
+        with (
+            patch("nebius_vpngw.cli.load_local_config", return_value=local),
+            patch("nebius_vpngw.cli.merge_with_peer_configs", return_value=plan),
+            patch("nebius_vpngw.cli._ensure_authentication", return_value="test-token"),
+            patch("nebius_vpngw.cli.VMManager", Manager),
+            patch("nebius_vpngw.cli.SSHPush", return_value=SimpleNamespace()),
+        ):
+            result = CliRunner().invoke(app, ["apply", "-c", str(config)])
+    finally:
+        pair_phases.CURRENT.reset(token)
+    assert result.exit_code == int(fail_verification), (result.output, result.exception)
+    assert verified == [plan.per_instance[0].hostname]
+    assert phases == []
+    assert CommandJournal("project-test", plan.gateway_group.name).snapshot() is None
+    assert reports[-1]["outcome"] == ("blocked" if fail_verification else "unchanged")
+    for phase in ("prepared", "originating"):
+        observations = {
+            "a": {
+                "run": "fixture",
+                "side": "a",
+                "phase": "failed" if fail_verification else "verifying",
+                "result": reports[-1],
+                "receipts": {},
+            },
+            "b": {"run": "fixture", "side": "b", "phase": phase, "receipts": {phase: {}}},
+        }
+        if fail_verification:
+            with pytest.raises(RegionalFailure):
+                pair_apply.release_for("fixture", phase, observations)
+        else:
+            assert pair_apply.release_for("fixture", phase, observations) is not None
 
 
 @pytest.mark.parametrize("fail_second_stage", [False, True])

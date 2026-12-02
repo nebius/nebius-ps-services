@@ -301,6 +301,24 @@ steering, fresh planning and worker admission retain their own gates.
   Immutable dispatch receipts preserve historical authority after repair
   control advances. Do not call the failed wave completed or reopen its tasks.
 - Increment remediation counts only through a helper-authorized dispatch.
+- A prepared `sdlc-tdd` environment failure uses `initial_tdd_setup_retry`.
+  Reclassify the same recorded failure after an owner repair; append the newly
+  supported route while preserving its blocked classification and counters.
+  Supply the original failed command observation as dispatch evidence. The owner
+  binds its bytes to the failure, freezes retained draft hashes/modes and checks
+  the original head, fingerprints and absence of workers. Prepared checkpoints
+  use their selected basis, locked plan and retained canonical pair; preserve
+  additional context fingerprints without requiring later-phase fields. Hash all
+  retained inputs in bounded streaming buffers, including large reports; the
+  complete inventory remains bounded. Run the private
+  `retry-initial-tdd-setup` helper with that dispatch. Its producer executes the
+  exact original command once and records complete output and process closure.
+  Complete using that dispatch's `initial-setup/<dispatch>.result.json` receipt.
+  An authenticated failed receipt completes as `failed_verification`, retaining
+  the charged attempt and requiring diagnosis without asserting the same cause.
+  Re-reading a terminal receipt never executes the command again.
+  A missing terminal result requires diagnosis, never replay. Successful setup
+  clears only this issue; ordinary initial TDD qualification and sealing remain.
 - For a coordinator `wave-prepare` failure, or the exact
   `sdlc-prepare-execution` / `prepare-project-selection` / `WORKTREE_CONFLICT`
   caller failure, after historical waves and before replacement allocation,

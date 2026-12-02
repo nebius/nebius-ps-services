@@ -516,6 +516,10 @@ class FixtureTests(unittest.TestCase):
                 (original / "install-skills.sh").read_bytes(),
                 (frozen / "install-skills.sh").read_bytes(),
             )
+            self.assertEqual(
+                (root / "trial/source/worktree/scripts/workflow_state.py").read_bytes(),
+                (frozen / "worktree/scripts/workflow_state.py").read_bytes(),
+            )
 
     def test_protected_inputs_are_readonly_mounts(self):
         mounts = runner.protected_mounts(Path("/seed"))
@@ -526,6 +530,7 @@ class FixtureTests(unittest.TestCase):
             "checkpoint.json",
             "source/install-skills.sh",
             "source/global-context-management",
+            "source/worktree",
         ):
             self.assertIn(
                 f"type=bind,src=/seed/{name},dst=/work/{name},readonly", mounts

@@ -123,7 +123,7 @@ def observe_implementation_source(cwd: Path) -> dict[str, object]:
     }
 
 
-def resolve_remote_default(cwd: Path, *, remote: str = "origin") -> dict[str, str]:
+def observe_remote_default(cwd: Path, *, remote: str = "origin") -> dict[str, str]:
     root = repository_root(cwd)
     _git(root, "remote", "get-url", remote)
     output = _git(root, "ls-remote", "--symref", "--exit-code", remote, "HEAD")
@@ -143,6 +143,14 @@ def resolve_remote_default(cwd: Path, *, remote: str = "origin") -> dict[str, st
         raise GitPromotionError("origin HEAD is missing or ambiguous")
     branch = symbolic[0]
     _git(root, "check-ref-format", "--branch", branch)
+    return {"remote": remote, "default_branch": branch,
+            "default_ref": f"{remote}/{branch}", "default_head": heads[0]}
+
+
+def resolve_remote_default(cwd: Path, *, remote: str = "origin") -> dict[str, str]:
+    root = repository_root(cwd)
+    observed = observe_remote_default(root, remote=remote)
+    branch = observed["default_branch"]
     remote_ref = f"refs/remotes/{remote}/{branch}"
     _git(
         root,
@@ -152,7 +160,7 @@ def resolve_remote_default(cwd: Path, *, remote: str = "origin") -> dict[str, st
         f"+refs/heads/{branch}:{remote_ref}",
     )
     fetched = _git(root, "rev-parse", "--verify", remote_ref)
-    if fetched != heads[0]:
+    if fetched != observed["default_head"]:
         raise GitPromotionError("fetched default branch does not match origin HEAD")
     return {
         "remote": remote,
@@ -318,6 +326,7 @@ def promote_ff_only(
     expected_branch: str,
     expected_base: str,
     target: str,
+    before_promotion=None,
 ) -> dict[str, str]:
     root = repository_root(cwd)
     common = common_git_dir(root)
@@ -336,6 +345,8 @@ def promote_ff_only(
         if observed == target_head:
             status = "already-promoted"
         elif observed == expected_base:
+            if before_promotion is not None:
+                before_promotion()
             if (
                 _run(
                     root,

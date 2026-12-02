@@ -68,9 +68,12 @@ def reserve(run_dir: Path, context: dict, home: Path, session_digest: str) -> di
     common = Path(context["git_common_dir"])
     relative = Path(context["project_root"]).relative_to(Path(context["git_root"])).as_posix()
     root = registry(common)
+    import worktree_manager as manager
+    primary, human = manager.discover_repository(Path(context["git_root"]))
     identity = {"run_id": run_dir.name, "run_dir": str(run_dir), "owner": context["owner"],
                 "home": str(home), "scope": relative,
-                "logical_project_root": context["project_root"], "source_root": context["git_root"],
+                "logical_project_root": context["project_root"], "source_root": str(primary),
+                "human_checkout": str(human),
                 "source_branch": context.get("source_branch"), "creation_head": context.get("source_head"),
                 "git_common_dir": str(common)}
     with lock(root):

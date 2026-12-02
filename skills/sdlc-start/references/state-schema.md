@@ -31,11 +31,14 @@ sdlc-runs/
       steering/auto-steering.json
       checkpoints/checkpoint-0001.json
       checkpoints/latest.json
-      session-handoffs/handoff-<sha256>/
-        request.json
-        launch.json
-        target.json
-        completion.json
+      continuation/current.json
+      continuation/claims/<nonce>.json
+      continuation/verifiers/<sha256>.json
+      continuation/author/<sha256>.json
+      continuation/producers/<original-helper>
+      continuation/completed/<nonce>.json
+      continuation/replaced/<nonce>.json
+      continuation/retired-launches/<nonce>.json
       context/FEAT-001.context.md
       plans/FEAT-001.plan.v1.md
       plans/FEAT-001.plan.v1.md.lock
@@ -75,15 +78,26 @@ No prompt workspace, raw-turn archive or unrelated-objective queue exists.
 The active pointer selects only a project run. It grants no session ownership.
 `active.lock` uses `workflow/coordinator-ownership-v1` and must agree with the
 run, project, native coordinator hash and `workflow/session-binding-v1` record.
-Only the coordinator can create or replace that binding. Session observation is
-read-only and never starts work. A new session uses explicit `continue` after
-writer quiescence. Obsolete schemas fail without conversion or deletion.
-An authorized [fresh-session handoff](../../worktree/references/session-renewal.md)
-temporarily sets the `session-handoff` fence and releases the coordinator hash.
-Immutable request, launch, observed-target and completion receipts bind the exact
-successor to unchanged checkpoint/control/source facts. A completion receipt alone
-does not prove ownership publication; the run, active lock and native binding must
-agree. Renewal preserves the existing phase state and budget history.
+Public start and `continue [project-folder]` bind HQ; the folder defaults to the
+current project. A separate native coordinator claims through the private owner.
+HQ and coordinator generations are independent. A healthy coordinator and its
+workers retain their grants when HQ changes. The
+private index retains provider-tagged native routing handles for both roles and
+retired HQ generations, checked against their identity hashes. Private role
+status exposes routing; public status omits it. The
+[continuation owner](../../worktree/references/session-renewal.md) records observed
+incapacity, a single launch reservation, target binding and exact claim before
+replacement. Recovery-only authority reconciles original effects before ordinary
+execution. An observed failed, bound child with no claim journal may be retired
+through an immutable launch receipt; it never becomes a historical coordinator
+or an authorized worker observer. Unknown launches and partial claims remain
+pending. Claim receipts alone do not establish
+publication: the run, active lock and native binding must agree. History, source
+identities, budgets and later pause/cancel requests remain binding.
+Initial phase admission authenticates the initial runtime version, owned workspace
+and completed fresh-start role ancestry, including pre-phase replacement and
+unclaimed launch retirement. It rejects unrelated author, verifier and adoption
+records instead of treating a new directory name as sufficient authority.
 
 Execution coordinators use `workflow/execution-coordinator-v3`, state version 1.
 Waves use ready, active and admitted task IDs with one frozen base and a full-wave
@@ -93,8 +107,9 @@ observation and result admission; a result file alone is insufficient.
 
 ## Initial Phase State
 
-Objective intake registers `run.json`, objective revisions, the active pointer
-and the native ownership binding. It does not create SDLC phase state. The bound
+Public objective intake registers `run.json`, objective revisions, the active
+pointer and HQ metadata. The separate coordinator claim publishes its native
+ownership binding. It does not create SDLC phase state. The bound
 coordinator distinguishes first initialization from resume before reading a
 checkpoint or dispatching any phase:
 
@@ -401,12 +416,19 @@ resources. This applies to completed records; there is no legacy read path.
 
 ## Resume Rules
 
-1. Observe the same session binding, or use explicit cross-session `continue`.
+1. Public `continue [project-folder]` discovers the active run and binds HQ.
+   Reconnect the healthy coordinator or claim one observed replacement through
+   the continuation owner; the user supplies no session identifier.
 2. Validate accepted objective ancestry, the current checkpoint, exact source and
    registered execution resources. Read phase state only from that selected run.
 3. Reconcile current state, checkpoint, feature queue and evidence; preserve
    repair budgets and prior attempts. Resume the newest complete checkpoint whose
-   evidence identities still match.
+   evidence identities still match. Private `coordinator-resume` publishes an
+   accepted paused global checkpoint as running only after ordinary continuation
+   succeeds. Its `continuation/resumes/` journal retains the immutable predecessor,
+   latest pointer and exact target; replay completes interrupted checkpoint,
+   pointer, current-state and history writes without resetting counters. Later
+   pause/cancel, changed predecessors and unresolved human gates remain binding.
 4. Material steering first fences progress. Observe termination and reconcile
    affected writers, then publish current spec impact and a distinct plan where
    required. Resume only after every active execution basis is current.
@@ -585,9 +607,11 @@ same-script registration with the same handlers, allowing only `statusMessage`
 metadata to differ while preserving unrelated entries in
 `$CODEX_HOME/hooks.json`.
 
-The Stop hook continuation prompt must route through explicit `$sdlc-start continue [project-folder]` invocation and emit canonical `sdlc-*` skill names. It
-does not select or continue a run without a valid native-session/objective binding;
-explicit intake rejects unsupported state. It may normalize short
+The Stop hook continues only its already bound coordinator and emits canonical
+`sdlc-*` skill names. It never invokes public HQ intake recursively. A recovering
+or retired coordinator receives no ordinary phase continuation. The hook does
+not select a run without a valid native-session/objective binding; explicit intake
+rejects unsupported state. It may normalize short
 phase values when reading local state, but those aliases must not appear as
 emitted next-skill names. Steering text that pauses work or controls PR
 creation, including `Pause after the current feature. Do not create a PR.`,

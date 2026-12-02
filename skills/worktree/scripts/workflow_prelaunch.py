@@ -1,4 +1,4 @@
-"""Counted helper adoption before the first native task launch; never recovery."""
+"""Prove untouched allocations and own counted prelaunch helper adoption."""
 from pathlib import Path
 
 from workflow_state import WorkflowError, digest, read, write
@@ -23,6 +23,50 @@ def unarmed(state):
                 "worker_started_at", "worker_started_clock", "last_heartbeat_at", "last_heartbeat_clock",
                 "heartbeat_phase", "finish_intent", "result_digest", "commit")),
             "helper adoption requires an untouched, never-dispatched assignment")
+
+
+def require_unissued(run, key, task, state, coordinator):
+    """Read-only proof for recovery readiness; caller holds project/execution locks.
+
+    The task-claims owner must authenticate inventory before this check. Keep
+    allocation, assignment, capacity and attempt records intact for ordinary arm.
+    """
+    import workflow_execution as e
+    from workflow_continuation import _candidate
+    execution, wave, task_id = key
+    unarmed(state)
+    assignment = read(e.assignment_path(run, *key))
+    e._validate_assignment_handoff(run, execution, coordinator, assignment, task)
+    root = e.execution_dir(run, execution)
+    materialized = root / "candidate-preservation/materializations" / assignment["assignment_digest"]
+    require(not materialized.exists() and not materialized.is_symlink(),
+            "unissued allocation has candidate materialization")
+    # A crash can publish a native reservation or result before task-state
+    # projection. Never infer absence of effects from that projection alone.
+    folders = [root / name for name in ("results", "worker-results", "admissions", "sessions",
+                                        "recoveries", "terminations")]
+    folders += [run / "factory/native-launches", run / "factory/sessions",
+                run / "task-acceptance/operations", run / "task-acceptance/receipts",
+                root / "validation/operations", root / "validation/receipts"]
+    for folder in folders:
+        for path in folder.rglob("*.json"):
+            value = read(path)
+            for identity in (value, value.get("target", {})):
+                require(identity.get("assignment_digest") != assignment["assignment_digest"]
+                        and not (identity.get("execution_id") == execution and identity.get("task_id") == task_id),
+                        "unissued allocation has worker effects or a native reservation")
+    for checkout, expected_head, expected_branch, common in (
+        (Path(assignment["worktree"]), assignment["base_head"], assignment["branch"], assignment["git_common_dir"]),
+        (Path(coordinator["integration_worktree"]), coordinator["integration_head"],
+         coordinator["integration_branch"], coordinator["git_common_dir"]),
+    ):
+        registration = e.worktrees(checkout).get(checkout)
+        require(registration is not None and registration.get("HEAD") == expected_head
+                and registration.get("branch") == "refs/heads/" + expected_branch
+                and str(e.git_common_dir(checkout)) == common
+                and e.head(checkout) == expected_head and e.branch(checkout) == expected_branch
+                and e.clean(checkout), "unissued allocation checkout changed")
+        _candidate(checkout)  # Also rejects hidden tracked changes/index flags.
 
 
 def context(run, execution, wave, task, session, *, resuming=None):

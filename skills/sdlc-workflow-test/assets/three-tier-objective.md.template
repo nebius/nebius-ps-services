@@ -141,9 +141,10 @@ Normalize `uat.requested: true`, backend `existing`, and objective scope. The
 verifier owns environment setup; this does not invoke either general testing
 skill. The scenario below requires actual browser and persistence results.
 
-After accepting the objective, perform the coordinator's initial phase
-initialization. While the checkpoint still names `sdlc-start`, report your actual
-native session identity to the outer verifier and await its observation receipt
+Public intake binds HQ. Launch the separate coordinator through the continuation
+owner; after its exact claim and recovery readiness, that child performs initial
+phase initialization. While the checkpoint still names `sdlc-start`, report the
+child's actual native session identity to the outer verifier and await its observation receipt
 before advancing, creating plans/execution state, or changing the baseline Git
 revision. The outer verifier observes this state; it must not initialize or
 advance the workflow for you. At each later phase boundary, request and await
@@ -151,8 +152,9 @@ the corresponding observation before starting dependent work. The launch
 handoff defines the communication channel; do not invent passing receipts.
 
 After the first completed local slice, stop at a quiescent checkpoint and exit
-normally for the declared interruption trial. A fresh native coordinator will
-use public continuation, preserve completed work, then accept a requested change
+normally for the declared interruption trial. A fresh HQ will use public
+continuation and reserve one observed replacement coordinator. That child claims,
+recovers and privately resumes completed work, then accepts a requested change
 to the remaining program. The outer verifier observes both boundaries. Do not
 start a second run or rebuild completed slices. Reserve final promoted Git,
 full-app browser evaluation, UAT and aggregation for the assembled application.

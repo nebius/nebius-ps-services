@@ -84,6 +84,21 @@ class DeployOptions:
         }
 
 
+def deployment_controls(config: Any, options: DeployOptions) -> dict[str, Any]:
+    """Project serialized options onto controls applicable to the frozen deployment."""
+    controls = options.controls()
+    if soperator_target(to_plain_data(config)) is None:
+        for key in (
+            "jobPolicy",
+            "cancelJobIds",
+            "requeueJobIds",
+            "jobWaitTimeout",
+            "jobRefreshInterval",
+        ):
+            del controls[key]
+    return controls
+
+
 def _execution_paths(original: ProjectPaths, directory: Path) -> ProjectPaths:
     # Temporary roots can have OS aliases; all derived paths must use the same
     # canonical root as Terraform's saved-plan containment checks.
@@ -194,7 +209,10 @@ def _deploy_validated_bundle(
         from .deployment_workflow import _semantic_controls
 
         attempt = digest(
-            {"generation": generation.identity, "controls": _semantic_controls(options.controls())}
+            {
+                "generation": generation.identity,
+                "controls": _semantic_controls(deployment_controls(config, options)),
+            }
         )[7:]
         state = DeploymentState(
             store,
@@ -394,7 +412,7 @@ def _deploy_validated_bundle(
                     state=state,
                     executor=executor,
                     dry_run=options.dry_run,
-                    controls=options.controls(),
+                    controls=deployment_controls(config, options),
                 )
             if result.preview:
                 cli.console.print(
