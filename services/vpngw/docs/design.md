@@ -15518,6 +15518,41 @@ gets a new name, while the dry run, the approved apply and any replay share one.
 Names confer no authority and the frozen intent holds no request, so a plan
 approved before this change keeps the name it recorded.
 
+A gateway already stopped by that rejection cannot resume it, because its frozen
+plan keeps the old name. Rerunning `apply` with a new release changes the artifact
+and reaches the apply-level replan (`ordinary_replan.inspect`). Before, that also
+refused: route settlement keeps a partial private-table conversion with its
+infrastructure owner (`require_original`), and `require_child_settled` accepts
+settled receipts only. The replan now archives, after review, a route child the
+cloud refused outright, through the same `archive-settled-ordinary-predecessor`
+retirement:
+
+- `ordinary_route_settlement.refused`: the transaction is pending with a selected
+  plan, nothing is verified, and every receipt is a request-kind rejection of its
+  first and only submission (the count is persisted before transport). The code
+  must prove the request changed nothing: `INVALID_ARGUMENT`, `PERMISSION_DENIED`,
+  `UNAUTHENTICATED`, `UNIMPLEMENTED` or `OUT_OF_RANGE`. `ALREADY_EXISTS`,
+  `NOT_FOUND`, `FAILED_PRECONDITION` and `ABORTED` do not count, because an
+  earlier hidden success of the same request leaves exactly those, as the lost
+  route creation above did.
+- The one exception is a private-table creation refused `ALREADY_EXISTS`.
+  `name_held_before` reads the table by the refused name
+  (`nebius.vpc.get_route_table_by_name`) and requires a table the plan observed
+  before its first submission (an active table, an infrastructure table or a
+  conversion source). Names are unique per project, so the creation never made a
+  table. A free name, or a table the plan never saw, proves nothing and keeps the
+  refusal.
+- `require_child_settled(..., refused=True)` and `RouteJournal.retire_settled`
+  accept such a child only while the parent's `ordinary-routes` effect is bound to
+  its intent. The proof runs on review and again on the fresh inspection, and
+  `Settlement.retire` refuses if the two differ. A resumed retirement trusts its
+  approved record, which was written only after the proof.
+- The receipts move to the route journal's history and are never deleted. No
+  persisted format changes: the retirement record keeps its action and keys.
+
+The same release with unchanged desired state still resumes the frozen plan and
+stays refused: the replan runs only for a changed configuration or artifact.
+
 Every managed workload subnet gets its own non-default route table in all modes. One
 isolation predicate serves ordinary, VM-HA and enforced routing, reusing the
 existing ordinary conversion and the HA table plan. Existing deployments convert

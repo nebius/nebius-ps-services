@@ -90,7 +90,10 @@ All notable changes to this project are tracked here. This changelog follows
   and route table names are unique per project. Each private copy is now named
   from its source table and the subnet's revision, which also covers
   `--swap-route-table` and a subnet moved back to its original table. Existing
-  tables keep their names.
+  tables keep their names. A gateway whose `apply` already failed this way
+  recovers on its next `apply` with this release: after you review the
+  predecessor retirement, the refused plan is archived (the cloud created
+  nothing for it) and the fresh plan names the copy anew.
 
 - Re-check the VM-HA shared-allocation cloud owner before the first apply lock,
   writer stop, or owner-adoption declaration of a coordinated stopped-pair

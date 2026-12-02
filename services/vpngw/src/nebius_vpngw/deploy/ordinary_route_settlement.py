@@ -20,6 +20,73 @@ from .ordinary_route_ownership import snapshot
 from .recovery import ReplanRejected
 from .replacement_cloud import Cloud
 
+# Codes with which the cloud refused a request itself. ALREADY_EXISTS,
+# NOT_FOUND, FAILED_PRECONDITION and ABORTED are not here: an earlier hidden
+# success of the same request would leave exactly those.
+REFUSED = frozenset(
+    {"INVALID_ARGUMENT", "PERMISSION_DENIED", "UNAUTHENTICATED", "UNIMPLEMENTED", "OUT_OF_RANGE"}
+)
+
+
+def refused(transaction: dict | None) -> bool:
+    """Whether a pending route plan's only receipts are refused first submissions.
+
+    Nothing is verified, and each receipt is a typed rejection of its request's
+    first and only submission (the count is persisted before transport), so the
+    cloud never accepted any of the plan's requests. The code proves the
+    request changed nothing, except a private-table creation refused for its
+    name: ``name_held_before`` must prove that one.
+    """
+    if (
+        transaction is None
+        or transaction["phase"] != "pending"
+        or transaction["plan"] is None
+        or not transaction["operations"]
+        or transaction["verified"]
+    ):
+        return False
+    for record in transaction["operations"].values():
+        failure = record.get("failure") or {}
+        if not (
+            record["status"] == "rejected"
+            and failure.get("kind") == "request"
+            and record.get("submission_count") == 1
+            and (
+                failure.get("code") in REFUSED
+                or failure.get("code") == "ALREADY_EXISTS"
+                and record["request_type"] == "CreateRouteTableRequest"
+            )
+        ):
+            return False
+    return True
+
+
+def name_held_before(sdk: Any, transaction: dict) -> bool:
+    """Each refused private-table name belongs to a table the plan observed.
+
+    The plan observed that table before its first submission and table names
+    are unique per project, so the refused creation never created a table.
+    Anything else, including a name nobody holds now, proves nothing.
+    """
+    from ..nebius.vpc import get_route_table_by_name
+
+    plan = transaction["plan"]
+    observed = (
+        set(plan["active_tables"])
+        | set(plan["infrastructure"].get("table_ids", ()))
+        | {conversion["source"] for conversion in plan.get("conversions", {}).values()}
+    )
+    for record in transaction["operations"].values():
+        if record["failure"]["code"] != "ALREADY_EXISTS":
+            continue
+        metadata = record["request_metadata"]["metadata"]
+        table = get_route_table_by_name(
+            sdk, project_id=metadata["parent_id"], name=metadata["name"]
+        )
+        if table is None or table.metadata.id not in observed:
+            return False
+    return True
+
 
 def require_original(parent: dict, original: dict, current: dict) -> None:
     """Only the original operation set may advance through its own receipts."""

@@ -353,6 +353,27 @@ def get_subnet_by_name(
     )
 
 
+def get_route_table_by_name(
+    sdk: Any,
+    *,
+    project_id: str,
+    name: str,
+    policy: ReadPolicy = WORKSTATION_READ,
+) -> Any | None:
+    """Read one project route table by name; ``None`` when it does not exist."""
+
+    from nebius.api.nebius.vpc.v1 import GetRouteTableByNameRequest, RouteTableServiceClient
+
+    return get_by_name_or_none(
+        RouteTableServiceClient(sdk),
+        GetRouteTableByNameRequest(parent_id=project_id, name=name),
+        kind="Route table",
+        project_id=project_id,
+        name=name,
+        policy=policy,
+    )
+
+
 def list_subnets_on(
     sdk: Any,
     *,

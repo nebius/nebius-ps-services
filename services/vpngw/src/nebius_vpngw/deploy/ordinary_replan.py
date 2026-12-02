@@ -77,8 +77,14 @@ def changed(snapshot: dict | None, local: dict, targets: dict, artifact: str) ->
     )
 
 
-def require_child_settled(kind: str, snapshot: dict | None, parent: dict) -> None:
-    """Owner-specific proof, including hidden child effects before parent updates."""
+def require_child_settled(
+    kind: str, snapshot: dict | None, parent: dict, *, refused: bool = False
+) -> None:
+    """Owner-specific proof, including hidden child effects before parent updates.
+
+    ``refused`` means the caller proved every route receipt a refused first
+    submission (``ordinary_route_settlement.name_held_before``).
+    """
     child = snapshot["transaction"] if snapshot else None
     if child is None:
         return
@@ -95,14 +101,21 @@ def require_child_settled(kind: str, snapshot: dict | None, parent: dict) -> Non
             and child["receipt"] is None
         )
     elif kind == "routes":
-        # A settled prefix is sufficient. Remaining approved requests are
-        # obsolete and must never be submitted just to finish this journal.
         records = tuple(child["operations"].values())
-        safe = (
-            all(record.get("status") == "settled" for record in records)
-            and len({record["label"] for record in records}) == len(records)
-            and {record["label"] for record in records} == set(child["verified"])
-        )
+        if refused:
+            # The cloud refused every request the plan submitted: nothing was
+            # created or changed, so no receipt has infrastructure to keep.
+            from .ordinary_route_settlement import refused as only_refused
+
+            safe = only_refused(child)
+        else:
+            # A settled prefix is sufficient. Remaining approved requests are
+            # obsolete and must never be submitted just to finish this journal.
+            safe = (
+                all(record.get("status") == "settled" for record in records)
+                and len({record["label"] for record in records}) == len(records)
+                and {record["label"] for record in records} == set(child["verified"])
+            )
         if safe and records:
             effects = CommandPlan.parse(parent["plan"]).effects
             safe = any(
@@ -110,7 +123,7 @@ def require_child_settled(kind: str, snapshot: dict | None, parent: dict) -> Non
                 and effect.request_sha256 == apply_approval.digest(child["intent"])
                 for effect in effects
             )
-        for record in records:
+        for record in () if refused else records:
             if safe:
                 wanted = child["plan"]["requests"][record["label"]]
                 if retires_emptied_source(wanted) or not (
@@ -149,6 +162,7 @@ class Settlement:
     resumed: bool = False
     pending_routes: Any = None
     pending_attachments: Any = None
+    refused_routes: bool = False
 
     def mapping(self) -> dict:
         return json.loads(
@@ -176,7 +190,7 @@ class Settlement:
         return apply_approval.digest(self.mapping())
 
     def retire(self, fresh: Settlement) -> None:
-        if fresh.approval != self.approval:
+        if fresh.approval != self.approval or fresh.refused_routes != self.refused_routes:
             raise PreparationBlocked("approval-state-changed")
         # Take every participating local owner's lock before the first archive.
         # A failed lock or changed snapshot leaves every original owner intact.
@@ -233,7 +247,13 @@ class Settlement:
                         raise PreparationBlocked("durable-intent-changed")
             for name, owner in self.owners.items():
                 if self.snapshots[name] is not None and owner.state["transaction"] is not None:
-                    if name in {"credentials", "routes", "attachments"}:
+                    if name == "routes":
+                        owner.retire_settled(
+                            self.snapshots[name],
+                            self.predecessor["transaction"],
+                            refused=self.refused_routes,
+                        )
+                    elif name in {"credentials", "attachments"}:
                         owner.retire_settled(self.snapshots[name], self.predecessor["transaction"])
                     else:
                         # Completed provisioning/trust/replacement receipts are
@@ -354,6 +374,13 @@ def inspect(
         snapshots = saved["children"]
     pending_routes = None
     pending_attachments = None
+    refused_routes = False
+    if saved and snapshots["routes"] is not None:
+        from . import ordinary_route_settlement
+
+        # The approved retirement was written only after its proof below. Its
+        # routes child is the bound original, even once already archived.
+        refused_routes = ordinary_route_settlement.refused(snapshots["routes"]["transaction"])
     if not saved and attachment_factory is not None:
         from . import attachment_settlement
 
@@ -369,9 +396,15 @@ def inspect(
         child = snapshots["routes"]["transaction"]
         if child and child["phase"] == "pending" and child["operations"]:
             sdk, observe = route_factory(owners["routes"])
-            pending_routes = ordinary_route_settlement.inspect(
-                journal, owners["routes"], parent, snapshots["routes"], sdk=sdk, observe=observe,
-            )
+            # A plan the cloud refused outright changed nothing: archive it
+            # with its receipts instead of settling them.
+            refused_routes = ordinary_route_settlement.refused(
+                child
+            ) and ordinary_route_settlement.name_held_before(sdk, child)
+            if not refused_routes:
+                pending_routes = ordinary_route_settlement.inspect(
+                    journal, owners["routes"], parent, snapshots["routes"], sdk=sdk, observe=observe,
+                )
             if pending_routes is not None:
                 if any(
                     value["authority"] is None
@@ -385,7 +418,9 @@ def inspect(
             continue
         if name == "attachments" and pending_attachments is not None:
             continue
-        require_child_settled(name, child_snapshot, parent)
+        require_child_settled(
+            name, child_snapshot, parent, refused=name == "routes" and refused_routes
+        )
     if pending_routes is not None and pending_attachments is not None:
         raise PreparationBlocked("durable-intent-changed")
     proposal = Settlement(
@@ -401,6 +436,7 @@ def inspect(
         saved is not None or bool(pending_routes and pending_routes.saved) or bool(pending_attachments and pending_attachments.saved),
         pending_routes,
         pending_attachments,
+        refused_routes,
     )
     if saved:
         # Finish only the already approved archival workflow if desired input

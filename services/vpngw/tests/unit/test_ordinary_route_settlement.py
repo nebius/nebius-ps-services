@@ -2,7 +2,9 @@ from copy import deepcopy
 from types import SimpleNamespace as NS
 
 import pytest
+from tests.unit import test_ordinary_route_conversion as conversion_tests
 from tests.unit import test_ordinary_route_plan as route_tests
+from tests.unit.test_ordinary_route_emptied_source import as_selected_by_e0ddd8ba
 
 from nebius_vpngw.apply_approval import digest
 from nebius_vpngw.deploy import ordinary_replan
@@ -10,6 +12,7 @@ from nebius_vpngw.deploy.apply_command import CommandJournal, ReplanReady
 from nebius_vpngw.deploy.apply_plan import CommandPlan, Effect
 from nebius_vpngw.deploy.ordinary_route_execute import execute
 from nebius_vpngw.deploy.ordinary_route_plan import intent
+from nebius_vpngw.deploy.replacement_cloud import CloudOperationRejected
 
 world = route_tests.world
 
@@ -301,3 +304,223 @@ def test_settlement_recovers_a_lost_creation_the_platform_will_not_replay(interr
     assert record["status"] == "settled"
     assert record["submission_count"] == 1
     assert record["cloud_operation_id"] == operation.id
+
+
+copying = conversion_tests.copying
+
+
+@pytest.fixture
+def refused_copy(copying, tmp_path, monkeypatch):
+    """lz-ord as found live, before the copy-name fix.
+
+    The subnet already used its private copy, which holds the copied default
+    egress, so enabling enforced 0.0.0.0/0 copied that copy again. The second
+    copy's table had the first copy's name, so the cloud refused its creation
+    (ALREADY_EXISTS) on the first submission and the apply stopped there.
+    """
+    state, routes, _original, observe = copying
+    monkeypatch.setenv("HOME", str(tmp_path))
+    first = conversion_tests._convert_selected(
+        state, routes, observe, conversion_tests.STATIC, "a" * 64, frozen=as_selected_by_e0ddd8ba
+    )
+    approved, observation = conversion_tests._selected_conversion(
+        state, routes, observe, conversion_tests.ENFORCED
+    )
+    approved = as_selected_by_e0ddd8ba(approved)
+    frozen = intent(approved)
+    command = CommandJournal("project", "gateway", root=tmp_path / "command")
+    effect = Effect("routes", "ordinary-routes", "apply", ("node",), digest(frozen), "a" * 64, True)
+    plan = CommandPlan("project", "gateway", "b" * 64, "c" * 64, (effect,))
+    with command:
+        command.begin(plan, intents={"routes": frozen})
+        command.started("routes")
+    effects = len(state.effects)
+    with pytest.raises(CloudOperationRejected):
+        execute(object(), routes, approved, approval=plan.approval, observe=observation)
+    (record,) = routes.transaction()["operations"].values()
+    assert record["failure"] == {"kind": "request", "code": "ALREADY_EXISTS"}
+    assert record["submission_count"] == 1 and len(state.effects) == effects
+    holder = digest([command.project, command.gateway, command.pending()["execution_id"]])
+    authority = {
+        "authority": {"writer": "workstation", "holder": holder, "binding": None},
+        "journal": None,
+    }
+
+    def supersede(previous, next_holder, observed):
+        assert previous == holder
+        authority["authority"].update(
+            holder=next_holder,
+            receipt={
+                "holder": next_holder,
+                "request": digest(["supersede", previous, next_holder, digest(observed)]),
+            },
+        )
+        return deepcopy(authority)
+
+    handoff = NS(inspect=lambda: deepcopy(authority), supersede_reservation=supersede)
+    monkeypatch.setattr(ordinary_replan, "Handoff", lambda *_: handoff)
+    monkeypatch.setattr(ordinary_replan, "RouteJournal", lambda *_: routes)
+    inputs = dict(
+        ssh=object(),
+        instances=(NS(hostname="node"),),
+        local={"generation": 2},
+        targets={"node": ("compute", "transport")},
+        artifact="d" * 64,
+        route_factory=lambda _: (object(), observation),
+    )
+    return NS(
+        state=state,
+        routes=routes,
+        command=command,
+        inputs=inputs,
+        first=first,
+        observe=observe,
+        effects=effects,
+    )
+
+
+@pytest.mark.parametrize("copying", ["default-egress"], indirect=True)
+def test_a_copy_refused_for_its_name_is_archived_and_the_successor_converts(refused_copy):
+    world = refused_copy
+    original = world.routes.path.read_bytes()
+    parent = world.command.path.read_bytes()
+    proposal = ordinary_replan.inspect(world.command, **world.inputs)
+    assert proposal.refused_routes and proposal.pending_routes is None
+    assert proposal.mapping()["action"] == "archive-settled-ordinary-predecessor"
+    # Review reads the cloud and changes nothing.
+    assert world.routes.path.read_bytes() == original
+    assert world.command.path.read_bytes() == parent
+    proposal.retire(ordinary_replan.inspect(world.command, **world.inputs))
+    assert world.command.pending() is None
+    assert world.routes.transaction() is None
+    # The refusal is archived, never discarded, and nothing was submitted.
+    assert original in [p.read_bytes() for p in (world.routes.root / "history").glob("*.json")]
+    assert len(world.state.effects) == world.effects
+    second = conversion_tests._convert_selected(
+        world.state, world.routes, world.observe, conversion_tests.ENFORCED, "e" * 64
+    )
+    assert second not in {world.first, "source"}
+    assert world.state.tables[second].metadata.name != world.state.tables[world.first].metadata.name
+    assert world.routes.transaction()["phase"] == "complete"
+
+
+@pytest.mark.parametrize("copying", ["default-egress"], indirect=True)
+def test_an_interrupted_refused_copy_retirement_resumes_its_approval(refused_copy, monkeypatch):
+    world = refused_copy
+    proposal = ordinary_replan.inspect(world.command, **world.inputs)
+    retire = world.command.retire_settled
+    with monkeypatch.context() as patch:
+
+        def interrupted(*_a, **_kw):
+            raise OSError("injected before parent retirement")
+
+        patch.setattr(world.command, "retire_settled", interrupted)
+        with pytest.raises(OSError, match="injected"):
+            proposal.retire(ordinary_replan.inspect(world.command, **world.inputs))
+    assert world.command.retire_settled == retire
+    assert world.routes.transaction() is None
+    resumed = ordinary_replan.inspect(world.command, **world.inputs)
+    assert resumed.resumed and resumed.refused_routes
+    assert resumed.approval == proposal.approval
+    resumed.retire(ordinary_replan.inspect(world.command, **world.inputs))
+    assert world.command.pending() is None
+    assert len(world.state.effects) == world.effects
+
+
+@pytest.mark.parametrize("copying", ["default-egress"], indirect=True)
+@pytest.mark.parametrize("holder", ["unobserved", "nobody", "replayed"])
+def test_a_refused_copy_without_proof_keeps_its_infrastructure_owner(refused_copy, holder):
+    from nebius_vpngw.deploy.recovery import ReplanRejected
+
+    world = refused_copy
+    (record,) = world.routes.transaction()["operations"].values()
+    name = record["request_metadata"]["metadata"]["name"]
+    first = world.state.tables[world.first]
+    if holder == "replayed":
+        # A replay cannot prove the original submission had no effect.
+        with world.routes:
+            (record,) = world.routes.state["transaction"]["operations"].values()
+            record["submission_count"] = 2
+            world.routes.save()
+    else:
+        first.metadata.name = "renamed-" + world.first
+        if holder == "unobserved":
+            # Another table the plan never observed now holds the name.
+            world.state.tables["later"] = conversion_tests.vpc.RouteTable(
+                metadata=conversion_tests.common.ResourceMetadata(
+                    id="later", parent_id="project", name=name, resource_version=1
+                ),
+                spec=conversion_tests.vpc.RouteTableSpec(network_id="network"),
+            )
+    original = world.routes.path.read_bytes()
+    parent = world.command.path.read_bytes()
+    with pytest.raises(ReplanRejected, match="infrastructure owner"):
+        ordinary_replan.inspect(world.command, **world.inputs)
+    assert world.routes.path.read_bytes() == original
+    assert world.command.path.read_bytes() == parent
+
+
+def _refused_transaction(**changes):
+    record = {
+        "status": "rejected",
+        "failure": {"kind": "request", "code": "ALREADY_EXISTS"},
+        "submission_count": 1,
+        "request_type": "CreateRouteTableRequest",
+    }
+    transaction = {"phase": "pending", "plan": {}, "operations": {"key": record}, "verified": []}
+    for key, value in changes.items():
+        (transaction if key in transaction else record)[key] = value
+    return transaction
+
+
+@pytest.mark.parametrize(
+    "changes,expected",
+    [
+        ({}, True),
+        ({"failure": {"kind": "request", "code": "PERMISSION_DENIED"}}, True),
+        (
+            {
+                "failure": {"kind": "request", "code": "INVALID_ARGUMENT"},
+                "request_type": "UpdateSubnetRequest",
+            },
+            True,
+        ),
+        ({"request_type": "CreateRouteRequest"}, False),
+        ({"failure": {"kind": "request", "code": "NOT_FOUND"}}, False),
+        ({"failure": {"kind": "request", "code": "ABORTED"}}, False),
+        ({"failure": {"kind": "operation", "code": "INVALID_ARGUMENT"}}, False),
+        ({"status": "failed"}, False),
+        ({"status": "intent", "failure": None}, False),
+        ({"submission_count": 2}, False),
+        ({"submission_count": None}, False),
+        ({"verified": ["key"]}, False),
+        ({"plan": None}, False),
+        ({"phase": "complete"}, False),
+        ({"operations": {}}, False),
+    ],
+)
+def test_only_first_submissions_the_cloud_refused_are_effect_free(changes, expected):
+    from nebius_vpngw.deploy.ordinary_route_settlement import refused
+
+    assert refused(_refused_transaction(**changes)) is expected
+
+
+def test_a_refused_route_child_still_needs_its_parent_effect():
+    from nebius_vpngw.deploy.apply_diagnostics import PreparationBlocked
+
+    child = {**_refused_transaction(), "approval": "a", "intent": {"bound": True}}
+    effect = Effect(
+        "routes", "ordinary-routes", "apply", ("node",), digest(child["intent"]), "a" * 64, True
+    )
+    parent = {
+        "approval": "a",
+        "plan": CommandPlan("project", "gateway", "b" * 64, "c" * 64, (effect,)).mapping(),
+    }
+    ordinary_replan.require_child_settled("routes", {"transaction": child}, parent, refused=True)
+    with pytest.raises(PreparationBlocked, match="durable-intent-changed"):
+        ordinary_replan.require_child_settled("routes", {"transaction": child}, parent)
+    for other in ({"intent": {"bound": False}}, {"verified": ["key"]}):
+        with pytest.raises(PreparationBlocked, match="durable-intent-changed"):
+            ordinary_replan.require_child_settled(
+                "routes", {"transaction": {**child, **other}}, parent, refused=True
+            )

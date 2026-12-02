@@ -239,6 +239,19 @@ def copying(tmp_path, monkeypatch, request):
         )
         return NS(wait=lambda: table)
 
+    def get_table_by_name(request, **kwargs):
+        for table in state.tables.values():
+            if (
+                table.metadata.parent_id == request.parent_id
+                and table.metadata.name == request.name
+            ):
+                return NS(wait=lambda table=table: clone(table))
+
+        def missing():
+            raise RequestError(NS(code=StatusCode.NOT_FOUND))  # type: ignore[arg-type]
+
+        return NS(wait=missing)
+
     def get_subnet(request, **kwargs):
         subnet = clone(state.subnets[request.id])
         subnet.status.route_table.id = subnet.spec.route_table_id
@@ -247,7 +260,12 @@ def copying(tmp_path, monkeypatch, request):
     monkeypatch.setattr(
         vpc,
         "RouteTableServiceClient",
-        lambda sdk: NS(create=mutate, get=get_table, operation_service=operation_service),
+        lambda sdk: NS(
+            create=mutate,
+            get=get_table,
+            get_by_name=get_table_by_name,
+            operation_service=operation_service,
+        ),
     )
     monkeypatch.setattr(
         vpc,
@@ -430,8 +448,15 @@ ENFORCED = Policy(
 )
 
 
-def _convert_selected(state, journal, observe, policy, approval):
+def _convert_selected(state, journal, observe, policy, approval, *, frozen=lambda plan: plan):
     """Copy the selected subnet's current table as ordinary discovery freezes it."""
+    plan, observation = _selected_conversion(state, journal, observe, policy)
+    execute(object(), journal, frozen(plan), approval=approval, observe=observation)
+    return state.subnets["selected"].spec.route_table_id
+
+
+def _selected_conversion(state, journal, observe, policy):
+    """The plan, and its observation, that copies the selected subnet's table."""
     from nebius_vpngw.deploy.enforced_predecessors import augment
 
     enforced = policy is ENFORCED
@@ -473,8 +498,7 @@ def _convert_selected(state, journal, observe, policy, approval):
         private_copies=("selected",),
     )
     plan = augment(convert(plan, conversions), observed, journal.enforced_predecessors())
-    execute(object(), journal, plan, approval=approval, observe=observation)
-    return state.subnets["selected"].spec.route_table_id
+    return plan, observation
 
 
 @pytest.mark.parametrize("copying", ["default-egress"], indirect=True)
