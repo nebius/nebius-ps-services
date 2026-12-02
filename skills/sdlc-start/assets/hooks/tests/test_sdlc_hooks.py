@@ -261,6 +261,7 @@ class HookTestCase(unittest.TestCase):
 
     def authorize(self, run_dir: Path, name: str, **overrides: object) -> None:
         if name == "pr-authorization.json":
+            self.register_runtime(run_dir)
             # Synthetic completed execution for authorization-unit tests. This
             # is fixture setup, not product runtime or live qualification proof.
             from workflow_task_acceptance import digest
@@ -495,17 +496,20 @@ class HookTestCase(unittest.TestCase):
         )
         return run_dir, integration
 
-    def register_phase(self, run_dir, execution):
-        from workflow_phase import register
+    def register_runtime(self, run_dir):
         import workflow_projects as projects
         import workflow_runtime as runtime
-        # Indexed hook reads execute the registered run's immutable runtime.
+        # Hook owner reads execute the registered run's immutable runtime.
         # Build that real fixture ownership instead of bypassing its dispatcher.
         with mock.patch.dict(os.environ, {"CODEX_HOME": str(self.codex_home)}):
             if projects.get(run_dir) is None:
                 record = json.loads((run_dir / "run.json").read_text())
                 projects.reserve(run_dir, record, self.codex_home, record["coordinator_session_sha256"])
             runtime.pin(run_dir)
+
+    def register_phase(self, run_dir, execution):
+        from workflow_phase import register
+        self.register_runtime(run_dir)
         objective = json.loads((run_dir / "objective.json").read_text())
         return register(run_dir, execution, objective_sha256=objective["revisions"][-1]["sha256"],
                         session="hook-test-session")
@@ -2676,8 +2680,14 @@ class HookTestCase(unittest.TestCase):
         self.assertEqual(before, {p: p.read_bytes() for p in run_dir.rglob("*.json")})
         pointer.unlink()
         write_json(pointer.parent / "prepare.json", {"schema": "incomplete"})
-        with mock.patch.object(subprocess, "run", side_effect=AssertionError("partial proof must not execute Git")):
+        with mock.patch.object(module.subprocess, "run", return_value=SimpleNamespace(
+                returncode=1, stdout=b"")) as project:
             self.assertIn("prerequisite work proof", module._repair_stop_reason(active, state))
+            project.assert_called_once_with(
+                [sys.executable, "-B", str(HOOK_DIR.parents[2] / "worktree/scripts/workflow_phase.py"),
+                 "--run-dir", str(run_dir), "--execution", "FEAT-001", "--prerequisite"],
+                capture_output=True, timeout=30,
+            )
         control_path = run_dir / "repairs/FEAT-001/repair-control.json"
         control = json.loads(control_path.read_text())
         control["revalidation"]["cursor_id"] = "f" * 64
@@ -2737,8 +2747,11 @@ class HookTestCase(unittest.TestCase):
         self.active_run()
         result = run_hook(STOP, self.stop_payload(), self.codex_home)
         self.assertEqual(result.get('decision'), 'block')
-        self.assertIn('$sdlc-start continue', result.get('reason', ''))
-        self.assertIn(str(self.project), result.get('reason', ''))
+        reason = result.get('reason', '')
+        self.assertIn('Continue the bound coordinator process in $sdlc-start', reason)
+        self.assertIn('remain in the existing private coordinator role', reason)
+        self.assertNotIn('$sdlc-start continue', reason)
+        self.assertIn(str(self.project), reason)
 
     def test_stop_does_not_continue_merge_pr(self) -> None:
         self.active_run(next_skill="sdlc-merge-pr")

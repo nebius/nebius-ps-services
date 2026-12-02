@@ -6,6 +6,9 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
+- Normalize terminal styling in create-help assertions while preserving their
+  directory and canonical-config contract checks.
+
 - Prepend plain-language steps and a copyable administrator message to Tailscale
   onboarding requests and Markdown exports. Explain credential delivery and tag
   ownership using the selected configuration; retain full JSON and JSON-only output.

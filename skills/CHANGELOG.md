@@ -14,6 +14,12 @@ All notable changes to the reusable Agent Skills are tracked here.
   and keep the SDLC command contract aligned with explicit continuation.
   Reuse the automatic outer lease in initialization fixtures and preserve
   preexisting execution evidence while cleaning injected test files.
+  Register real runtime ownership for hook authorization fixtures and keep
+  prerequisite projection and coordinator-continuation assertions current.
+  Keep admission-basis reconciliation tests on their explicit manual completion
+  adapter instead of claiming automatic aggregate delivery.
+  Align deterministic verifier fixtures with the current suite inventory,
+  native session binding, and private-coordinator continuation contract.
 
 - Allow explicitly requested new PR branches in private execution repositories
   while preserving a dirty caller. Freeze the remote base and absent target,

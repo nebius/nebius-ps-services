@@ -2095,7 +2095,7 @@ def test_create_target_path_help_mentions_directory_and_config_inputs() -> None:
     result = runner.invoke(app, ["create", "--help"], terminal_width=160)
     assert result.exit_code == 0
     assert "DEPLOYMENTS_ROOT" in result.output
-    rendered = " ".join(re.sub(r"[\u2500-\u257f]", " ", result.output).split())
+    rendered = " ".join(re.sub(r"[\u2500-\u257f]", " ", unstyle(result.output)).split())
     assert "Deployments root directory" in rendered
     assert "for a new project" in rendered
     assert "existing canonical config.yaml" in rendered
