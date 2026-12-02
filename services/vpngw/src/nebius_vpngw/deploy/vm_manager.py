@@ -66,6 +66,7 @@ from .vm_diff import VMDiffAnalyzer, VMSpec
 from .vm_ha_cloud import (
     AllocationOwner,
     instance_cloud_state,
+    nebius_listing_error_code_is,
     nebius_request_error_code_is,
     operation_status_lookup_unsupported,
     vm_ha_request_kwargs,
@@ -241,6 +242,7 @@ def _vm_ha_retained_route_rows(
     can see; a retained table whose subnet left local_prefixes is exactly the
     table the current targets never enumerate. A table the cloud no longer
     knows has nothing left to linger; every other failure stays fail-closed.
+    The route listing is paged, so its typed NOT_FOUND arrives wrapped.
     """
 
     rows: list[dict[str, object]] = []
@@ -248,7 +250,7 @@ def _vm_ha_retained_route_rows(
         try:
             routes = backend._raw_routes(table)
         except Exception as error:
-            if nebius_request_error_code_is(error, "NOT_FOUND"):
+            if nebius_listing_error_code_is(error, "NOT_FOUND"):
                 continue
             raise
         rows.extend(build_row(route, table) for route in routes)
