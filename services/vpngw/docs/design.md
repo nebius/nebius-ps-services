@@ -13518,7 +13518,7 @@ to verified; no unresolved customer cause is claimed fixed.
 
 <!-- /FEATURE: FEAT-042 -->
 
-<!-- FEATURE: FEAT-043 reqs=REQ-043,REQ-013,REQ-035 status=ready delivery=implemented priority=P1 version=9 -->
+<!-- FEATURE: FEAT-043 reqs=REQ-043,REQ-013,REQ-035 status=ready delivery=implemented priority=P1 version=10 -->
 ### FEAT-043: Automatic release convergence with immutable operation history
 
 #### Requirements Covered
@@ -13672,8 +13672,9 @@ probes consume the parent deadline and reject late responses. Earlier
 provisioning does not acquire an eager reachability requirement. Regression
 coverage includes stale revisions on fresh transfer and resume, prepared-policy
 cache reuse, replacement identity refusal, journal updates and deadline expiry.
-The source repair follows a live restoration failure; recovery alone does not
-qualify a clean rolling upgrade with the repaired source.
+The source repair follows a live restoration failure. A subsequent clean
+retained BGP VM-HA rolling upgrade passed restoration and completed through
+ordinary apply; recovery trials remain separate evidence.
 
 **Planned former-owner reboot before package admission (2026-12-02):**
 After recorded transfer and restoration, the former-owner leg installs its
@@ -13688,7 +13689,14 @@ reservations and worker records retain their immutable admission and existing
 resume path. Subsequent controller and guest checks still reject intervening
 drift. Regression coverage reproduces the old former-owner leg failure and
 checks all non-boot fields, inventory, pending work, missing restoration and
-existing admissions. Clean live replay remains pending.
+existing admissions. A clean retained BGP VM-HA rolling upgrade completed in
+713 seconds through normal apply, including both repaired boundaries. Independent
+readback matched the frozen artifact on both members, confirmed healthy HA and
+four IPsec/BGP sessions, and verified all four peer-cloud BGP sessions. A separate
+500-packet workload probe in each direction met the below-one-percent steady-loss
+criterion. Compute, disk, allocation and route identities remained intact. This
+qualifies the tested retained BGP VM-HA upgrade; it does not extend coverage to
+other topologies or turn earlier failed/recovery trials into passing trials.
 
 #### Selected Option
 
