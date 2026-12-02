@@ -15413,12 +15413,12 @@ unstarted pre-4b intent the same way. Selection carves only the candidates'
 explicit CIDRs out of an inheriting candidate: an unselected subnet's explicit
 CIDRs never overlap the local prefixes, so the workstation (admitting all) and the
 agent (admitting the selected ones) agree, and an unadmitted subnet attached later
-never changes a frozen selection. These ordinary rules (carve-outs by identity,
-since projects may share subnet names, and a subnet named like the gateway subnet
-skipped only when it is not provably in another project) apply only when the
-caller passes `carve_outs`; VM-HA selection is unchanged. Address exclusions and enforced sources come from the gateway
-project's subnets, as before, plus the selected subnets of other projects, so an
-unselected one never changes the persisted infrastructure or policy. A selected
+never changes a frozen selection. Selection carves by identity, since projects
+may share subnet names, and skips a subnet named like the gateway subnet only when
+it is not provably in another project; on a single-project VPC this is the rule
+selection always had. Address exclusions and enforced sources come from the
+gateway project's subnets, as before, plus the selected subnets of other projects,
+so an unselected one never changes the persisted infrastructure or policy. A selected
 subnet whose route table belongs to another project is `ForeignRouteTable`
 (`foreign-route-table`) before any read of that table's routes. The conversion's
 `UpdateSubnetRequest` keeps the subnet's own metadata, so the attachment runs in
@@ -15436,6 +15436,33 @@ so its gates pass; `add-routes-local` against an older gateway on such a VPC is
 refused until `apply` runs. The support bundle
 still exports only gateway-project subnets (REQ-041).
 
+Delivered in the sixth step (4b-ii, VM-HA with and without enforced routing):
+`NebiusSDKRouteBackend.verify_target`, which the controller runs before every route
+write, makes one fresh read of the target's route table and never reads the
+workload subnet, whose project the gateway's identity cannot read. The table must
+belong to the target's (gateway) project, be on the target network and list the
+subnet in `status.assignment.subnets`; the VPC default table (`status.default`,
+which the platform always sets; a reply without it is held to this stricter rule)
+must list exactly that subnet, and one network read proves it is the VPC default. The same rule serves every subnet, so a target costs one read
+(two on the default table) instead of two (three). VM-HA target resolution and the
+HA table inventory (`ha_enforced_inventory.observe`) select over every subnet on
+the VPC with the shared selection rule; the target's `project_id` stays the gateway
+project. The inventory no longer refuses a VPC with subnets of other projects,
+plans a private copy in the gateway project for a selected subnet of any project,
+and refuses a selected subnet on another project's table as `ForeignRouteTable`.
+Enforced sources (`observe`, `VMManager._vm_ha_enforced_source_bindings`) are the
+gateway project's subnets plus the targeted subnets of other projects, and the
+gateway subnet is the gateway project's. The HA plan's `UpdateSubnetRequest`
+keeps the subnet's own `parent_id` (`validate_plan` binds only its id), and enforced
+destroy restoration accepts a source subnet of another project whose table is the
+gateway project's (this also covers ordinary enforced sources from 4b-i). VM-HA
+needs no capability gate: a changed target set is a generation change, which
+`apply` installs only together with the selected release on both members. The
+support bundle proves each recorded VM-HA target from the same table subnet list,
+so it exports the workload routes of a target whose subnet is in another project;
+that subnet itself stays `unavailable`, as the bundle exports only gateway-project
+objects (REQ-041).
+
 Every managed workload subnet gets its own non-default route table in all modes. One
 isolation predicate serves ordinary, VM-HA and enforced routing, reusing the
 existing ordinary conversion and the HA table plan. Existing deployments convert
@@ -15443,10 +15470,11 @@ through the reviewed `apply`, with owned routes retired from a source table left
 with no consumers and typed pre-effect refusals. Workload subnets may belong to
 any project when they are attached to the VPC. `project_id` still
 names the gateway and network owner, so the VM-HA route target, ordinary journal,
-route labels and `route_runtime_id` do not change. Target verification drops only
-the subnet-project equality. A release-capability gate, in the REQ-043 pattern,
+route labels and `route_runtime_id` do not change. Target verification proves a
+workload subnet from its gateway-owned route table's subnet list and never reads
+the subnet. In ordinary mode a release-capability gate, in the REQ-043 pattern,
 refuses route effects on a VPC with subnets of other projects while any gateway
-runs an older agent.
+runs an older agent; VM-HA installs changed targets only with the selected release.
 
 #### Selected Option
 

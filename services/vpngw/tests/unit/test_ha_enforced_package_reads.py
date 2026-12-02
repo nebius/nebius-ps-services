@@ -5,7 +5,8 @@ list the gateway VPC's subnets with ``nebius.vpc.list_subnets_on`` (bounded
 VM-HA request options on every page), and ``observe`` reads each target route
 table with ``nebius.vpc.get_route_table`` as one exact read. These pin what
 their callers see: the same messages and exception types as the direct SDK
-reads, and a VPC that holds another project's subnet still failing closed.
+reads, and (REQ-048 stage 4b) workload subnets of other projects admitted on
+the VPC while their route tables must stay in the gateway project.
 Fakes only (real SDK messages, fake service clients).
 """
 
@@ -252,20 +253,43 @@ def test_inventory_reads_each_target_table_once_exactly_with_bounded_options(clo
 
 
 @pytest.mark.parametrize("table", ["table-foreign", "table-1", ""])
-def test_inventory_fails_closed_on_a_foreign_project_subnet_on_the_vpc(
-    cloud, frozen, table
-) -> None:
-    # Stage 3 keeps every subnet on the VPC in the gateway project, whatever
-    # table the foreign subnet uses (cross-project VPCs are stage 4b).
+def test_inventory_admits_an_unselected_subnet_of_another_project(cloud, frozen, table) -> None:
+    """Another project's subnet on the VPC is a table consumer, never a refusal."""
     cloud.subnets.append(_subnet("foreign", "10.0.7.0/24", table=table, parent=FOREIGN))
+    if table == "table-1":
+        cloud.tables["table-1"] = _table("table-1", ["wl-1", "foreign"])
 
-    with pytest.raises(RuntimeError) as raised:
-        _observe()
+    observed = _observe()
 
-    assert type(raised.value) is RuntimeError
-    assert str(raised.value) == INVENTORY_CROSSED
-    assert raised.value.__cause__ is None and raised.value.__context__ is None
-    assert cloud.methods("get_table") == [] and cloud.methods("list_routes") == []
+    assert [t.workload_subnet_id for t in observed["targets"]] == ["wl-1", "wl-3"]
+    assert observed["sources"] == {"remote": ("wl-1",)}
+    expected = {"wl-1", "foreign"} if table == "table-1" else {"wl-1"}
+    assert frozen[0]["consumers"]["table-1"] == expected
+
+
+def test_inventory_targets_a_selected_subnet_of_another_project(cloud, frozen) -> None:
+    cloud.subnets.append(_subnet("foreign", "10.0.7.0/24", table="table-7", parent=FOREIGN))
+    cloud.tables["table-7"] = _table("table-7", ["foreign"])
+
+    observed = _observe(("10.0.1.0/24", "10.0.3.0/24", "10.0.7.0/24"))
+
+    assert [(t.project_id, t.workload_subnet_id) for t in observed["targets"]] == [
+        (PROJECT, "foreign"),
+        (PROJECT, "wl-1"),
+        (PROJECT, "wl-3"),
+    ]
+    assert "foreign" in frozen[0]["subnets"]
+
+
+def test_inventory_refuses_a_selected_subnet_on_another_projects_table(cloud, frozen) -> None:
+    from nebius_vpngw.deploy.recovery import ForeignRouteTable
+
+    cloud.subnets.append(_subnet("foreign", "10.0.7.0/24", table="table-7", parent=FOREIGN))
+    cloud.tables["table-7"] = _table("table-7", ["foreign"], parent=FOREIGN)
+
+    with pytest.raises(ForeignRouteTable):
+        _observe(("10.0.1.0/24", "10.0.3.0/24", "10.0.7.0/24"))
+
     assert frozen == []
 
 
@@ -298,12 +322,11 @@ def test_inventory_subnet_page_failure_keeps_its_pagination_context(cloud, froze
     [
         _table("table-other", ["wl-1"]),
         _table("", ["wl-1"]),
-        _table("table-1", ["wl-1"], parent=FOREIGN),
         _table("table-1", ["wl-1"], network=OTHER_NETWORK),
         _table("table-1", ["wl-1", "ghost"]),
         _table("table-1", []),
     ],
-    ids=["other-id", "no-id", "foreign-project", "other-network", "extra", "missing"],
+    ids=["other-id", "no-id", "other-network", "extra", "missing"],
 )
 def test_inventory_route_table_mismatch_is_not_authoritative(cloud, frozen, returned) -> None:
     cloud.tables["table-1"] = returned
@@ -360,8 +383,15 @@ def test_inventory_membership_is_the_attached_table_without_default_fallback(clo
 # --- VMManager._vm_ha_enforced_source_bindings ------------------------------------
 
 
-def _sources() -> dict[str, tuple[str, ...]]:
-    return VMManager._vm_ha_enforced_source_bindings(_manager(), object(), _spec())  # type: ignore[arg-type]
+def _sources(
+    sources: tuple[str, ...] = ("10.0.1.0/24",), targeted: tuple[str, ...] = ()
+) -> dict[str, tuple[str, ...]]:
+    targets = [
+        SimpleNamespace(workload_subnet_id=subnet) for subnet in targeted
+    ]  # only the subnet ids are read
+    return VMManager._vm_ha_enforced_source_bindings(  # type: ignore[arg-type]
+        _manager(), object(), _spec(sources), targets
+    )
 
 
 def test_enforced_sources_list_every_page_by_network_with_bounded_options(cloud) -> None:
@@ -378,12 +408,10 @@ def test_enforced_sources_list_every_page_by_network_with_bounded_options(cloud)
 @pytest.mark.parametrize(
     "extra",
     [
-        _subnet("foreign", "10.0.7.0/24", table="table-foreign", parent=FOREIGN),
-        _subnet("foreign", "10.0.7.0/24", parent=FOREIGN),
         _subnet("stray", "10.5.0.0/24", network=OTHER_NETWORK),
         _subnet("gw-2", "10.0.9.0/24", name="vpngw-subnet"),
     ],
-    ids=["foreign-project", "foreign-unattached", "other-network", "ambiguous-gateway"],
+    ids=["other-network", "ambiguous-gateway"],
 )
 def test_enforced_sources_fail_closed_with_the_same_message(cloud, extra) -> None:
     cloud.subnets.append(extra)
@@ -394,6 +422,29 @@ def test_enforced_sources_fail_closed_with_the_same_message(cloud, extra) -> Non
     assert type(raised.value) is RuntimeError
     assert str(raised.value) == SOURCES_INEXACT
     assert raised.value.__cause__ is None and raised.value.__context__ is None
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        _subnet("foreign", "10.0.7.0/24", table="table-foreign", parent=FOREIGN),
+        _subnet("foreign", "10.0.7.0/24", parent=FOREIGN),
+        _subnet("foreign", "10.0.7.0/24", name="vpngw-subnet", parent=FOREIGN),
+    ],
+    ids=["foreign-project", "foreign-unattached", "foreign-named-like-the-gateway-subnet"],
+)
+def test_enforced_sources_admit_subnets_of_other_projects_on_the_vpc(cloud, extra) -> None:
+    cloud.subnets.append(extra)
+
+    assert _sources() == {"remote": ("wl-1",)}
+
+
+def test_an_enforced_source_of_another_project_must_be_a_route_target(cloud) -> None:
+    cloud.subnets.append(_subnet("foreign", "10.0.7.0/24", table="table-7", parent=FOREIGN))
+
+    assert _sources(("10.0.7.0/24",), targeted=("foreign",)) == {"remote": ("foreign",)}
+    with pytest.raises(ValueError, match="must match actual whole workload subnet CIDRs"):
+        _sources(("10.0.7.0/24",))
 
 
 def test_enforced_sources_without_gateway_subnet_fail_closed(cloud) -> None:

@@ -884,6 +884,109 @@ def test_cloud_vpc_reads_do_not_repeat_a_subnet_already_seen(monkeypatch, capsys
     ]
 
 
+@pytest.mark.parametrize(
+    ("case", "expected"),
+    [
+        ("foreign", ("unavailable", "ok", {})),
+        ("owned", ("ok", "ok", {})),
+        ("foreign-unassigned", ("unavailable", "changed", {"route_table_id": "table-one"})),
+        (
+            "owned-moved",
+            (
+                "ok",
+                "changed",
+                {"route_table_id": "table-one", "observed_route_table_id": "table-two"},
+            ),
+        ),
+        ("foreign-other-network", ("unavailable", "invalid-data", {})),
+    ],
+)
+def test_cloud_workload_routes_are_proven_from_the_route_tables_subnet_list(
+    monkeypatch, capsys, case, expected
+):
+    """REQ-048: a VM-HA target whose subnet is in another project keeps its route evidence.
+
+    The bundle exports only gateway-project objects, so that subnet stays
+    ``unavailable``; the gateway-owned table's ``status.assignment.subnets``
+    proves the target, as the controller's ``verify_target`` does.
+    """
+    import nebius.api.nebius.vpc.v1 as v
+    from google.protobuf.json_format import ParseDict
+
+    def wire(cls, data):
+        value = cls()
+        ParseDict(data, value.__pb2_message__)
+        return value
+
+    foreign = case.startswith("foreign")
+    subnet = wire(
+        v.Subnet,
+        {
+            "metadata": {
+                "id": "subnet-one",
+                "parent_id": "project-other" if foreign else "project-example",
+            },
+            "spec": {"network_id": "network-one"},
+            "status": {
+                "route_table": {"id": "table-two" if case == "owned-moved" else "table-one"}
+            },
+        },
+    )
+    assigned = [] if case in {"foreign-unassigned", "owned-moved"} else ["subnet-one"]
+    table = wire(
+        v.RouteTable,
+        {
+            "metadata": {"id": "table-one", "parent_id": "project-example"},
+            "spec": {
+                "network_id": "network-two" if case == "foreign-other-network" else "network-one"
+            },
+            "status": {"assignment": {"subnets": assigned}, "default": False},
+        },
+    )
+    routes = wire(v.ListRoutesResponse, {"items": [{"metadata": {"id": "route-one"}}]})
+    listed = []
+
+    def list_routes(request, **kwargs):
+        listed.append(request.parent_id)
+        return SimpleNamespace(wait=lambda: routes)
+
+    monkeypatch.setattr(v, "RouteServiceClient", lambda sdk: SimpleNamespace(list=list_routes))
+    records = _vpc_cloud_run(
+        monkeypatch,
+        capsys,
+        replies={
+            "subnet": lambda request, **kwargs: SimpleNamespace(wait=lambda: subnet),
+            "route-table": lambda request, **kwargs: SimpleNamespace(wait=lambda: table),
+            "network": lambda request, **kwargs: pytest.fail("no network read"),
+        },
+        instance_count=0,
+        recorded={
+            "route_targets": [
+                {
+                    "workload_subnet_id": "subnet-one",
+                    "route_table_id": "table-one",
+                    "network_id": "network-one",
+                }
+            ]
+        },
+    )
+
+    subnet_outcome, routes_outcome, changed = expected
+    assert [(row["probe"], row["outcome"]) for row in records] == [
+        ("cloud/subnet/1", subnet_outcome),
+        ("cloud/route-table/2", "ok"),
+        ("cloud/workload-routes/0", routes_outcome),
+    ]
+    evidence = records[-1]["data"]
+    if routes_outcome == "ok":
+        assert listed == ["table-one"]
+        assert evidence["items"][0]["metadata"]["id"] == "route-one"
+    else:
+        assert listed == [] and evidence == changed
+    if foreign:
+        assert records[0]["data"] == {}
+
+
 def test_changed_configuration_and_boot_are_reported(config, tmp_path):
     def run(request, timeout):
         if request["action"] == "artifact":

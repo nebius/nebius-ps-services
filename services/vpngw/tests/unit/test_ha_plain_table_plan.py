@@ -1137,16 +1137,19 @@ def _observe(prefixes=("10.0.1.0/24", "10.0.2.0/24"), *, enforced=False):
     )
 
 
-def test_inventory_tolerates_another_projects_subnet_for_plain_only(world, journals):
+@pytest.mark.parametrize("enforced", [False, True], ids=["plain", "enforced"])
+def test_an_unselected_subnet_of_another_project_changes_no_inventory(world, journals, enforced):
+    """REQ-048 stage 4b: another project's subnet on the VPC is no refusal."""
     world.subnet("a", "10.0.1.0/24", table="a-table")
     world.subnet("b", "10.0.2.0/24", table="b-table")
     world.subnet("foreign", "10.5.0.0/24", table="foreign-table", parent=FOREIGN)
 
-    observed = _observe()
+    observed = _observe(enforced=enforced)
 
-    assert observed is not None and observed["plan"] is None and observed["audit"] is None
-    with pytest.raises(RuntimeError, match=f"^{INVENTORY_CROSSED}$"):
-        _observe(enforced=True)
+    assert [t.workload_subnet_id for t in observed["targets"]] == ["a", "b"]
+    assert observed["sources"] == ({"remote": ("a",)} if enforced else {})
+    if not enforced:
+        assert observed["plan"] is None and observed["audit"] is None
 
 
 def test_inventory_counts_another_projects_consumer_of_a_target_table(world, journals):
@@ -1181,14 +1184,121 @@ def test_inventory_marks_the_vpc_default_table_and_plans_it(world, journals):
     assert observed["plan"]["sources"]["a"]["table"] == DEFAULT
 
 
-def test_inventory_defers_a_selected_foreign_subnet_to_plain_target_verification(world, journals):
-    world.subnet("a", "10.0.1.0/24", table="shared")
-    world.subnet("b", "10.0.2.0/24", table="shared")
+@pytest.mark.parametrize("enforced", [False, True], ids=["plain", "enforced"])
+def test_a_selected_subnet_of_another_project_converts_onto_a_gateway_project_copy(
+    world, journals, tmp_path, enforced
+):
+    """REQ-048 stage 4b: the copy is the gateway project's; only the attach is not."""
+    world.subnet("a", "10.0.1.0/24", table="a-table")
+    world.subnet("foreign", "10.0.3.0/24", parent=FOREIGN)  # on the VPC default table
+    world.static("customer", DEFAULT, "172.16.0.0/16")
+
+    observed = _observe(("10.0.1.0/24", "10.0.3.0/24"), enforced=enforced)
+
+    assert [
+        (t.project_id, t.workload_subnet_id, t.route_table_id) for t in observed["targets"]
+    ] == [
+        (PROJECT, "a", "a-table"),
+        (PROJECT, "foreign", DEFAULT),
+    ]
+    plan = observed["plan"]
+    # Enforced routing also prepares a's table for its source; plain leaves it.
+    assert list(plan["sources"]) == (["a", "foreign"] if enforced else ["foreign"])
+    table = plan["requests"]["table-foreign"]["request"]["metadata"]
+    attach = plan["requests"]["attach-foreign"]["request"]["metadata"]
+    assert table["parent_id"] == PROJECT and attach["parent_id"] == FOREIGN
+    bound = _convert(_owner(world, tmp_path, plan))
+    copy = {t["workload_subnet_id"]: t["route_table_id"] for t in bound["targets"]}["foreign"]
+    assert world.effective("foreign") == copy
+    assert world.tables[copy].metadata.parent_id == PROJECT
+    # Each planned source moves once; the foreign subnet keeps its own project.
+    assert sorted(i for kind, i in world.effects if kind == "UpdateSubnetRequest") == sorted(
+        plan["sources"]
+    )
+    assert world.subnets["foreign"].metadata.parent_id == FOREIGN
+    # The controller proves the new target from the copy's assignment alone.
+    NebiusSDKRouteBackend(object()).verify_target(
+        next(
+            VMHARouteTarget.model_validate(t)
+            for t in bound["targets"]
+            if t["route_table_id"] == copy
+        )
+    )
+
+
+def _reparent(record: dict, parent: str) -> dict:
+    """The same approved request record with only its metadata parent changed."""
+    from nebius_vpngw.deploy.ordinary_route_conversion import resolve
+    from nebius_vpngw.deploy.ordinary_route_plan import request_record
+
+    request = resolve(record, {}, {})
+    request.metadata.parent_id = parent
+    scope = {k: v for k, v in record.items() if k not in {"type", "sha256", "protobuf", "request"}}
+    return request_record(request, **scope)
+
+
+def test_an_attachment_must_name_the_subnets_own_project(world, journals, tmp_path):
+    """REQ-048: ``validate_plan`` binds only the attachment's subnet id, not its parent.
+
+    An attachment without a parent fails the plan check. One naming another
+    project than the subnet's own passes it, and prepare's exact readback of
+    the subnet refuses it before any effect.
+    """
+    from nebius_vpngw.deploy.ha_enforced_tables import validate_plan
+
+    world.subnet("a", "10.0.1.0/24", table="a-table")
+    world.subnet("foreign", "10.0.3.0/24", parent=FOREIGN)  # on the VPC default table
+    plan = _observe(("10.0.1.0/24", "10.0.3.0/24"))["plan"]
+    approved = plan["requests"]["attach-foreign"]
+    validate_plan(plan)
+
+    plan["requests"]["attach-foreign"] = _reparent(approved, "")
+    with pytest.raises(ValueError, match="exact source-subnet authority"):
+        validate_plan(plan)
+
+    plan["requests"]["attach-foreign"] = _reparent(approved, PROJECT)
+    validate_plan(plan)
+    with pytest.raises(RuntimeError, match="changed outside its approved CAS"):
+        _owner(world, tmp_path, plan).prepare(admit=lambda: None)
+    assert world.effects == []
+    assert world.effective("foreign") == DEFAULT
+
+
+@pytest.mark.parametrize("enforced", [False, True], ids=["plain", "enforced"])
+def test_a_selected_subnet_on_another_projects_route_table_is_refused(world, journals, enforced):
+    from nebius_vpngw.deploy.apply_diagnostics import Failure, first_failure
+    from nebius_vpngw.deploy.recovery import ForeignRouteTable
+
+    world.subnet("a", "10.0.1.0/24", table="a-table")
     world.subnet("foreign", "10.0.3.0/24", table="foreign-table", parent=FOREIGN)
 
-    observed = _observe(("10.0.0.0/16",))
+    with pytest.raises(ForeignRouteTable) as raised:
+        _observe(("10.0.1.0/24", "10.0.3.0/24"), enforced=enforced)
+    assert first_failure(raised.value) == Failure("planning", "foreign-route-table")
+    assert world.effects == []
 
-    assert observed == {"targets": (), "plan": None, "audit": None, "sources": {}}
+
+def test_an_enforced_source_may_be_a_selected_subnet_of_another_project(world, journals):
+    world.subnet("a", "10.0.1.0/24", table="a-table")
+    world.subnet("foreign", "10.0.3.0/24", table="f-table", parent=FOREIGN)
+    world.table("f-table")  # the gateway project's table, used by the foreign subnet only
+    spec = _spec(enforced=True)
+    rows = json.loads(spec.vm_ha.generation.logical_manifests.static_routes_json)
+    rows[0]["enforced_routing"]["source_subnets"] = ["10.0.3.0/24"]
+    spec.vm_ha.generation.logical_manifests.static_routes_json = json.dumps(rows)
+    manager = NS(
+        project_id=PROJECT,
+        _vm_ha_journal=None,
+        _resolve_gateway_network=_gateway_network,
+        _gateway_subnet_settings=lambda _spec: {"name": "vpngw-subnet"},
+    )
+
+    observed = inventory.observe(
+        manager, object(), spec, ["10.0.1.0/24", "10.0.3.0/24"], allocation=ALLOCATION
+    )
+
+    assert observed["sources"] == {"remote": ("foreign",)}
+    assert observed["plan"]["desired"] == {"foreign": ["10.9.0.0/16"]}
 
 
 def test_isolated_plain_observation_is_unchanged(world, journals, monkeypatch):

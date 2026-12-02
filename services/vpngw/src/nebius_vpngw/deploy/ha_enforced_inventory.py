@@ -286,12 +286,15 @@ def declarations(spec) -> tuple[Policy, ...]:
 def observe(manager, client, spec, local_prefixes, *, allocation: str) -> dict | None:
     """Plan each managed workload subnet onto its own route table (REQ-048).
 
-    Enforced routing (a declaration, enforced history or a pending or retained
-    enforced plan) keeps the strict rule that every subnet on the VPC is in the
-    gateway project. Plain VM-HA tolerates other projects' subnets on the VPC:
-    its targets are gateway-project subnets, and every listed subnet counts as
-    a table consumer. A plain deployment whose tables are already isolated gets
-    no plan and no audit, so its observation is unchanged.
+    A workload subnet of any project attached to the VPC qualifies (stage 4b),
+    with or without enforced routing; every listed subnet counts as a table
+    consumer. Enforced sources come from the gateway project's subnets and the
+    selected subnets of other projects, as in ordinary mode. A selected subnet
+    on a route table of another project is ``ForeignRouteTable``. A private
+    copy is always created in the gateway project; attaching a subnet to it is
+    the only write in the subnet's own project. A plain deployment whose tables
+    are already isolated gets no plan and no audit, so its observation is
+    unchanged.
     """
     from nebius.api.nebius.vpc.v1 import Subnet
 
@@ -356,16 +359,26 @@ def observe(manager, client, spec, local_prefixes, *, allocation: str) -> dict |
     except NebiusIdentityError:
         # A subnet listed on another network.
         raw_subnets = None
-    # Enforced routing: every subnet on the VPC must be in the gateway project
-    # (D-a), so a VPC shared with another project still fails closed here.
-    if raw_subnets is None or enforced and not all(scope.owns(s) for s in raw_subnets):
+    if raw_subnets is None:
         raise RuntimeError("HA table inventory crossed exact project and network authority")
     subnets = cast(tuple[Subnet, ...], raw_subnets)
     route_manager = RouteManager(project_id=manager.project_id)
     gateway_name = str(manager._gateway_subnet_settings(spec)["name"])
+    # Selection sees every subnet on the VPC, of any project, as plain VM-HA
+    # target resolution does (inherited pools are sanitized against all
+    # explicit CIDRs).
+    selected, _ = route_manager._select_local_prefix_subnets(
+        subnets,
+        [ipaddress.IPv4Network(p) for p in local_prefixes],
+        target_network_id=network,
+        gateway_subnet_name=gateway_name,
+    )
+    selected_ids = {str(s.metadata.id) for s, _ in selected}
     sources: dict[str, tuple[str, ...]] = {}
     if enforced:
-        gateways = [str(s.metadata.id) for s in subnets if s.metadata.name == gateway_name]
+        gateways = [
+            str(s.metadata.id) for s in subnets if scope.owns(s) and s.metadata.name == gateway_name
+        ]
         if len(gateways) > 1:
             raise RuntimeError("HA enforced gateway subnet identity is ambiguous")
         sources = resolve_sources(
@@ -373,7 +386,8 @@ def observe(manager, client, spec, local_prefixes, *, allocation: str) -> dict |
             {
                 str(s.metadata.id): tuple(str(p) for p in route_manager._effective_subnet_cidrs(s))
                 for s in subnets
-                if not s.spec.ipv4_private_pools.use_network_pools
+                if (scope.owns(s) or str(s.metadata.id) in selected_ids)
+                and not s.spec.ipv4_private_pools.use_network_pools
             },
             gateway_subnet_id=next(iter(gateways), ""),
         )
@@ -381,21 +395,9 @@ def observe(manager, client, spec, local_prefixes, *, allocation: str) -> dict |
     for policy in policies:
         for subnet in sources[policy.connection]:
             desired[subnet] = sorted(set(desired.get(subnet, [])) | set(policy.destinations))
-    # Selection sees every subnet on the VPC, as plain VM-HA target resolution
-    # does (inherited pools are sanitized against all explicit CIDRs).
-    selected, _ = route_manager._select_local_prefix_subnets(
-        subnets,
-        [ipaddress.IPv4Network(p) for p in local_prefixes],
-        target_network_id=network,
-        gateway_subnet_name=gateway_name,
-    )
-    if not enforced and any(
-        not scope.owns(s) or not str(s.status.route_table.id) for s, _ in selected
-    ):
-        # Plain VM-HA plans nothing here: its own target resolution and
-        # verification refuse a selected subnet of another project (until
-        # cross-project selection is admitted) or without an attached table,
-        # exactly as before.
+    if not enforced and any(not str(s.status.route_table.id) for s, _ in selected):
+        # Plain VM-HA plans nothing here: its own target resolution refuses a
+        # selected subnet without an attached table, exactly as before.
         audit = transaction["plan"] if transaction else None
         return {"targets": (), "plan": None, "audit": audit, "sources": sources}
     targets = tuple(
@@ -425,9 +427,14 @@ def observe(manager, client, spec, local_prefixes, *, allocation: str) -> dict |
         # the VPC counts, whatever its project: a table is shared if any
         # subnet uses it.
         assigned = {str(s.metadata.id) for s in subnets if str(s.status.route_table.id) == table}
+        if actual is not None and not scope.owns(actual):
+            from .recovery import ForeignRouteTable
+
+            raise ForeignRouteTable(
+                "A selected workload subnet uses a route table of another project"
+            )
         if (
             actual is None
-            or not scope.owns(actual)
             or actual.spec.network_id != network
             or set(actual.status.assignment.subnets) != assigned
             or any(

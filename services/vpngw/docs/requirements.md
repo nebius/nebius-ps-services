@@ -5386,14 +5386,22 @@ the approved route-table rule below.
   is refused before any effect (`foreign-route-table`). Only subnet attachment
   updates may run in a workload subnet's project. A route owner re-observing a
   frozen binding or intent selects only the subnets of other projects it names,
-  so state frozen before this change keeps matching.
+  so state frozen before this change keeps matching. Enforced routing may use a
+  selected subnet of another project as a source, in every mode.
+- VM-HA target verification, before every route write, reads only the
+  gateway-owned route table: it must be on the VPC and list the workload subnet in
+  `status.assignment.subnets`, and the VPC default table must list exactly that
+  subnet and be the network's default. The workload subnet is never read, so the
+  gateway's identity needs no access in workload projects.
 - `project_id` keeps its meaning (gateway and network owner). Journal paths,
   runtime bindings, `route_runtime_id` and route labels are unchanged for
   single-project deployments. Workload-subnet projects are never persisted.
-- A release-capability gate refuses route commands on a VPC that has subnets of
-  other projects (`cross-project-agent-required`), before any route or runtime
-  binding effect, while any gateway runs an older agent. `apply` upgrades the
-  gateways before its route step, so it passes.
+- In ordinary mode a release-capability gate refuses route commands on a VPC
+  that has subnets of other projects (`cross-project-agent-required`), before any
+  route or runtime binding effect, while any gateway runs an older agent. `apply`
+  upgrades the gateways before its route step, so it passes. VM-HA installs a
+  changed route target set only with the selected release on both members, so it
+  needs no separate gate.
 
 #### Negative Criteria
 

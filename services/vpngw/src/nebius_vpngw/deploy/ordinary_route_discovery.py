@@ -339,6 +339,12 @@ class Discovery:
                 raise RuntimeError("VPC private pool observation is incomplete")
             prefixes.update(prefix(cidr.cidr) for cidr in pool.spec.cidrs)
         gateway_subnet_name = self.routes._gateway_subnet_name(self.local)
+        # Only candidates carve their explicit CIDRs out of an inheriting
+        # candidate. An unadmitted subnet of another project never changes the
+        # selection: a binding frozen before stage 4b (admitting none) selects
+        # as it did then, and one admitting the subnets it names selects as the
+        # workstation did, since an unselected subnet's explicit CIDRs never
+        # overlap the local prefixes.
         selected_raw, _diagnostics = self.routes._select_local_prefix_subnets(
             candidates,
             [
@@ -347,13 +353,6 @@ class Discovery:
             ],
             target_network_id=network_id,
             gateway_subnet_name=gateway_subnet_name,
-            # Only candidates carve their explicit CIDRs out of an inheriting
-            # candidate. An unadmitted subnet of another project never changes
-            # the selection: a binding frozen before stage 4b (admitting none)
-            # selects as it did then, and one admitting the subnets it names
-            # selects as the workstation did, since an unselected subnet's
-            # explicit CIDRs never overlap the local prefixes.
-            carve_outs=candidates,
         )
         selected = cast(list[tuple[Any, list[ipaddress.IPv4Network]]], selected_raw)
         if not selected:

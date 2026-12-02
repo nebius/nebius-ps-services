@@ -1793,7 +1793,7 @@ class VMManager:
             shared_allocation_id=allocation_id,
             nodes=t.cast(tuple[VMHARuntimeNodeBinding, VMHARuntimeNodeBinding], tuple(nodes)),
             route_targets=route_targets,
-            enforced_sources=self._vm_ha_enforced_source_bindings(client, spec),
+            enforced_sources=self._vm_ha_enforced_source_bindings(client, spec, route_targets),
             migration_routes=self._vm_ha_migration_route_bindings(
                 spec, route_targets, allocation_id
             ),
@@ -2080,8 +2080,13 @@ class VMManager:
         return members
 
     def _vm_ha_enforced_source_bindings(
-        self, client: t.Any, spec: GatewayGroupSpec
+        self,
+        client: t.Any,
+        spec: GatewayGroupSpec,
+        route_targets: t.Iterable[VMHARouteTarget],
     ) -> dict[str, tuple[str, ...]]:
+        """Bind enforced sources to subnets: the gateway project's, and the
+        targeted (selected) workload subnets of other projects (REQ-048)."""
         from nebius.api.nebius.vpc.v1 import Subnet
 
         from ..enforced_routing import Policy, prefixes, resolve_sources
@@ -2119,20 +2124,22 @@ class VMManager:
             raw_subnets = None
         subnets = t.cast(tuple[Subnet, ...], raw_subnets or ())
         gateway_name = str(self._gateway_subnet_settings(spec)["name"])
-        gateway_ids = [str(s.metadata.id) for s in subnets if s.metadata.name == gateway_name]
-        # Every subnet on the VPC must be in the gateway project (D-a): a VPC
-        # shared with another project still fails closed here.
-        if raw_subnets is None or len(gateway_ids) != 1 or not all(scope.owns(s) for s in subnets):
+        gateway_ids = [
+            str(s.metadata.id) for s in subnets if scope.owns(s) and s.metadata.name == gateway_name
+        ]
+        if raw_subnets is None or len(gateway_ids) != 1:
             raise RuntimeError(
                 "Enforced routing subnet inventory lacks exact project and gateway identity"
             )
+        targeted = {target.workload_subnet_id for target in route_targets}
         manager = RouteManager(project_id=self.project_id)
         return resolve_sources(
             policies,
             {
                 str(s.metadata.id): tuple(str(p) for p in manager._effective_subnet_cidrs(s))
                 for s in subnets
-                if not s.spec.ipv4_private_pools.use_network_pools
+                if (scope.owns(s) or str(s.metadata.id) in targeted)
+                and not s.spec.ipv4_private_pools.use_network_pools
             },
             gateway_subnet_id=gateway_ids[0],
         )
@@ -2154,9 +2161,10 @@ class VMManager:
         policy = ReadPolicy(request_kwargs=vm_ha_request_kwargs)
 
         def observe() -> tuple[VMHARouteTarget, ...]:
-            # Every subnet on the VPC, from any project, as before: selection
-            # stamps the gateway project on each target, and verify_target
-            # then rejects one whose subnet is in another project (fail closed).
+            # Every subnet on the VPC, from any project (REQ-048): selection
+            # stamps the gateway project on each target as the owner of its
+            # route table, and verify_target proves the subnet from that
+            # table's subnet list without reading the subnet.
             try:
                 subnets = list_subnets_on(
                     client,

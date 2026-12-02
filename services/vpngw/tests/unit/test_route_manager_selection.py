@@ -2476,15 +2476,12 @@ def _other_project(subnet: SimpleNamespace) -> SimpleNamespace:
     return subnet
 
 
-@pytest.mark.parametrize("ordinary", [False, True], ids=["vm-ha", "ordinary"])
-def test_only_ordinary_selection_admits_other_projects_names(ordinary: bool) -> None:
-    """REQ-048 stage 4b-i changes ordinary selection only; VM-HA keeps its rules.
+def test_selection_admits_names_another_project_shares() -> None:
+    """REQ-048: subnets of other projects may share the gateway subnet's name or
+    a workload subnet's name.
 
-    Another project's subnet may share the gateway subnet's name, and two
-    projects may each have a subnet of the same name. VM-HA selection (no
-    ``carve_outs``) still skips every gateway-named subnet and carves by name;
-    ordinary selection skips only the gateway project's gateway subnet and
-    carves by identity.
+    Only the gateway project's gateway subnet is skipped, and carve-outs are by
+    identity, so another project's same-named subnet carves the inheriting one.
     """
     route_manager = RouteManager(project_id="project-test")
     subnets = [
@@ -2507,22 +2504,114 @@ def test_only_ordinary_selection_admits_other_projects_names(ordinary: bool) -> 
 
     selected, _ = route_manager._select_local_prefix_subnets(
         subnets,
-        [ipaddress.IPv4Network("172.16.30.0/24"), ipaddress.IPv4Network("10.48.1.0/24")],
+        [
+            ipaddress.IPv4Network("172.16.0.0/24"),
+            ipaddress.IPv4Network("172.16.30.0/24"),
+            ipaddress.IPv4Network("10.48.1.0/24"),
+        ],
         target_network_id="net-1",
         gateway_subnet_name="gateway-subnet",
-        **({"carve_outs": subnets} if ordinary else {}),
     )
 
     chosen = [(_metadata_id(subnet), [str(c) for c in cidrs]) for subnet, cidrs in selected]
-    if ordinary:
-        assert chosen == [
-            ("id-gateway-subnet-other", ["172.16.30.0/24"]),
-            ("id-workload-other", ["10.48.1.0/24"]),
+    assert chosen == [
+        ("id-gateway-subnet-other", ["172.16.30.0/24"]),
+        ("id-workload-other", ["10.48.1.0/24"]),
+    ]
+
+
+def test_same_named_subnets_of_two_projects_both_carve_an_inheriting_subnet() -> None:
+    """REQ-048: carve-outs are by identity, so a shared name hides no CIDR.
+
+    The rule before 4b-ii keyed carve-outs by name, so whichever of two
+    same-named subnets came last hid the other's CIDR and an inheriting subnet
+    was selected for a prefix another subnet owns.
+    """
+    route_manager = RouteManager(project_id="project-test")
+    subnets = [
+        _fake_subnet(
+            name="inheriting",
+            network_id="net-1",
+            status_cidrs=["10.48.0.0/16"],
+            use_network_pools=True,
+        ),
+        _fake_subnet(name="shared", network_id="net-1", explicit_cidrs=["10.48.1.0/24"]),
+        _other_project(
+            _fake_subnet(name="shared", network_id="net-1", explicit_cidrs=["10.48.2.0/24"])
+        ),
+    ]
+
+    selected, _ = route_manager._select_local_prefix_subnets(
+        subnets,
+        [ipaddress.IPv4Network("10.48.1.0/24")],
+        target_network_id="net-1",
+        gateway_subnet_name="gateway-subnet",
+    )
+
+    assert [_metadata_id(subnet) for subnet, _ in selected] == ["id-shared"]
+
+
+def _name_keyed_selection(
+    manager: RouteManager,
+    subnets: list[SimpleNamespace],
+    prefixes: list[ipaddress.IPv4Network],
+    *,
+    gateway_subnet_name: str,
+) -> list[tuple[str, list[str]]]:
+    """The VM-HA rule before REQ-048 4b-ii: carve by name, skip every gateway-named subnet."""
+    by_name = {
+        subnet.metadata.name: manager._extract_explicit_subnet_cidrs(subnet)
+        for subnet in subnets
+        if subnet.spec.network_id == "net-1"
+    }
+    chosen = []
+    for subnet in subnets:
+        if subnet.spec.network_id != "net-1" or subnet.metadata.name == gateway_subnet_name:
+            continue
+        others = [
+            c for name, cidrs in by_name.items() if name != subnet.metadata.name for c in cidrs
         ]
-    else:
-        # The same-named subnet of the other project carves nothing from the
-        # inheriting one, which stays selected, as before stage 4b.
-        assert chosen == [
-            ("id-workload", ["10.48.0.0/16"]),
-            ("id-workload-other", ["10.48.1.0/24"]),
-        ]
+        cidrs, _ = manager._selection_cidrs_for_subnet(subnet, other_explicit_cidrs=others)
+        if any(cidr.overlaps(prefix) for cidr in cidrs for prefix in prefixes):
+            chosen.append((_metadata_id(subnet), [str(c) for c in cidrs]))
+    return chosen
+
+
+@pytest.mark.parametrize("seed", range(200))
+def test_single_project_selection_is_the_rule_it_always_was(seed: int) -> None:
+    """On a single-project VPC names are unique, so the identity rule selects as before."""
+    import random
+
+    rng = random.Random(seed)
+    blocks = [f"10.48.{octet}.0/24" for octet in range(16)]
+    rng.shuffle(blocks)
+    names = rng.sample(["gateway-subnet", "a", "b", "c", "d", "e"], rng.randint(1, 6))
+    subnets = []
+    for name in names:
+        network = "net-2" if rng.random() < 0.15 else "net-1"
+        if rng.random() < 0.4:
+            status = ["10.48.0.0/16"] if rng.random() < 0.7 else [blocks.pop(), blocks.pop()]
+            subnets.append(
+                _fake_subnet(
+                    name=name, network_id=network, status_cidrs=status, use_network_pools=True
+                )
+            )
+        else:
+            explicit = [blocks.pop() for _ in range(rng.randint(1, 2))]
+            subnets.append(_fake_subnet(name=name, network_id=network, explicit_cidrs=explicit))
+    candidates = ["10.48.0.0/16", "10.48.0.0/20", *(f"10.48.{octet}.0/24" for octet in range(8))]
+    prefixes = [ipaddress.IPv4Network(p) for p in rng.sample(candidates, rng.randint(1, 3))]
+    route_manager = RouteManager(project_id="project-test")
+
+    selected, _ = route_manager._select_local_prefix_subnets(
+        subnets,
+        prefixes,
+        target_network_id="net-1",
+        gateway_subnet_name="gateway-subnet",
+    )
+
+    assert [
+        (_metadata_id(subnet), [str(c) for c in cidrs]) for subnet, cidrs in selected
+    ] == _name_keyed_selection(
+        route_manager, subnets, prefixes, gateway_subnet_name="gateway-subnet"
+    )

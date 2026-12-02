@@ -1352,8 +1352,9 @@ def _assert_prepared_ha_host_resume(owner, cloud, lifecycle):
 
 @pytest.mark.parametrize("copying", ["default-egress"], indirect=True)
 @pytest.mark.parametrize("lost", [False, True])
+@pytest.mark.parametrize("workload_project", ["project", "project-other"])
 def test_enforced_destroy_restores_original_after_fencing_with_receipt_replay(
-    copying, tmp_path, monkeypatch, lost
+    copying, tmp_path, monkeypatch, lost, workload_project
 ):
     from nebius_vpngw.deploy import enforced_destroy as cleanup
     from nebius_vpngw.deploy.destroy import DestroyRoute
@@ -1362,6 +1363,9 @@ def test_enforced_destroy_restores_original_after_fencing_with_receipt_replay(
     from nebius_vpngw.schema import VMHARouteTarget
 
     cloud, _, _, _ = copying
+    # REQ-048: the enforced source subnet may belong to another project; its
+    # tables (source and copy) stay in the gateway project.
+    cloud.subnets["selected"].metadata.parent_id = workload_project
     monkeypatch.setattr(
         NebiusSDKRouteBackend,
         "_raw_routes",

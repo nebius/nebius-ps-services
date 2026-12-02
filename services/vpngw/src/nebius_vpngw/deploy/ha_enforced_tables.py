@@ -197,10 +197,12 @@ def validate_plan(plan: dict) -> None:
             ):
                 raise ValueError("HA candidate table crossed project or network authority")
         elif row["type"] == "UpdateSubnetRequest":
+            # The attachment updates the subnet in its own project, which may
+            # be another than the plan's (REQ-048): only its id is bound here.
             if (
                 label != "attach-" + row["subnet"]
                 or request.metadata.id != row["subnet"]
-                or request.metadata.parent_id != plan["project"]
+                or not request.metadata.parent_id
                 or request.spec.network_id != target.network_id
                 or request.spec.route_table_id not in {"", target.route_table_id}
                 or request.metadata.resource_version <= 0

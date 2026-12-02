@@ -24,7 +24,6 @@ from ..nebius.vpc import (
     exact_or_none,
     get_network,
     get_route_table,
-    get_subnet,
     list_routes_in,
     observe_vpc_subnets,
     resolve_gateway_network,
@@ -377,7 +376,17 @@ class NebiusSDKRouteBackend:
                 raise NebiusPaginationError("VM HA route inventory is unavailable") from error
 
     def verify_target(self, target: VMHARouteTarget) -> None:
-        """Freshly prove the full declared parent chain before route authority is used.
+        """Freshly prove the target's route table still serves its workload subnet.
+
+        REQ-048: one fresh read of the gateway-owned route table. It must belong
+        to ``target.project_id``, be on ``target.network_id`` and list the
+        workload subnet in ``status.assignment.subnets``; the VPC default table
+        must list exactly that subnet and be the network's default (one network
+        read). The workload subnet itself is never read: it may belong to
+        another project, which the gateway's identity cannot read, and the same
+        rule applies to every subnet. The platform keeps the assignment in step
+        with each subnet's effective table and only attaches a subnet to a
+        table of its own network.
 
         Every mismatch, including a read that returns another object's id, is
         ``RuntimeError("VM-HA route target membership changed")``. A failed
@@ -386,44 +395,31 @@ class NebiusSDKRouteBackend:
 
         scope = Scope(target.project_id)
         with vm_ha_observation_budget():
-            # Both reads happen before any comparison, so a failed route-table
-            # read still surfaces when the subnet came back as another object.
-            subnet = exact_or_none(
-                get_subnet,
-                self.sdk,
-                policy=_VM_HA_ROUTE_READ,
-                subnet_id=target.workload_subnet_id,
-            )
             route_table = exact_or_none(
                 get_route_table,
                 self.sdk,
                 policy=_VM_HA_ROUTE_READ,
                 route_table_id=target.route_table_id,
             )
-            if subnet is None or route_table is None:
+            if route_table is None:
                 raise RuntimeError("VM-HA route target membership changed")
-            subnet_spec = getattr(subnet, "spec", None)
             table_spec = getattr(route_table, "spec", None)
-            effective = getattr(getattr(subnet, "status", None), "route_table", None)
-            explicit_table = str(getattr(subnet_spec, "route_table_id", "") or "")
+            status = getattr(route_table, "status", None)
+            assigned = set(getattr(getattr(status, "assignment", None), "subnets", ()) or ())
             if (
-                not scope.owns(subnet)
-                or str(getattr(subnet_spec, "network_id", "") or "") != target.network_id
-                or str(getattr(effective, "id", "") or "") != target.route_table_id
-                or (explicit_table and explicit_table != target.route_table_id)
-                or not scope.owns(route_table)
+                not scope.owns(route_table)
                 or str(getattr(table_spec, "network_id", "") or "") != target.network_id
+                or target.workload_subnet_id not in assigned
             ):
                 raise RuntimeError("VM-HA route target membership changed")
 
-            if not explicit_table:
-                # An inherited attachment has no spec.route_table_id. Prove its
-                # effective table against the owning network instead of treating
-                # an empty specification as drift or trusting status alone.
-                assignment = getattr(getattr(route_table, "status", None), "assignment", None)
-                if getattr(effective, "default", None) is not True or set(
-                    getattr(assignment, "subnets", ()) or ()
-                ) != {target.workload_subnet_id}:
+            if getattr(status, "default", None) is not False:
+                # The VPC default table serves every subnet without its own
+                # table: it may route effects only while the target's subnet is
+                # its sole consumer, proven against the owning network. The
+                # platform always sets ``status.default``; a reply without it is
+                # held to this stricter rule rather than trusted as private.
+                if assigned != {target.workload_subnet_id}:
                     raise RuntimeError("VM-HA route target membership changed")
                 network = exact_or_none(
                     get_network,
@@ -431,11 +427,13 @@ class NebiusSDKRouteBackend:
                     policy=_VM_HA_ROUTE_READ,
                     network_id=target.network_id,
                 )
-                status = getattr(network, "status", None)
                 if (
                     network is None
                     or not scope.owns(network)
-                    or str(getattr(status, "default_route_table_id", "") or "")
+                    or str(
+                        getattr(getattr(network, "status", None), "default_route_table_id", "")
+                        or ""
+                    )
                     != target.route_table_id
                 ):
                     raise RuntimeError("VM-HA route target membership changed")
@@ -3927,35 +3925,25 @@ class RouteManager:
         *,
         target_network_id: str,
         gateway_subnet_name: str,
-        carve_outs=None,
     ) -> tuple[list[tuple[Subnet, list[ipaddress.IPv4Network]]], list[str]]:
         """Select the candidate ``subnets`` whose CIDRs overlap ``gateway_prefixes``.
 
         A subnet that inherits the network pools is matched on its status CIDRs
-        less the explicit CIDRs of other subnets.
-
-        Without ``carve_outs`` (VM-HA and enforced inventory, unchanged by
-        REQ-048 stage 4b-i): other subnets are the candidates, keyed by name,
-        and every subnet named ``gateway_subnet_name`` is skipped.
-
-        With ``carve_outs`` (ordinary routes and route listing, which select
-        workload subnets of other projects): other subnets are the
-        ``carve_outs`` by identity, since subnets of different projects may
-        share a name, and a subnet named ``gateway_subnet_name`` is skipped
-        unless it is provably in another project than ``self.project_id``.
+        less the explicit CIDRs of the other candidates, by identity, since
+        subnets of different projects may share a name (REQ-048). The gateway
+        subnet is never a candidate: a subnet named ``gateway_subnet_name`` is
+        skipped unless it is provably in another project than
+        ``self.project_id`` (a workload subnet of another project may share the
+        name). On a single-project VPC names are unique, so this is the rule
+        selection always had.
         """
         selected: list[tuple[Subnet, list[ipaddress.IPv4Network]]] = []
         diagnostics: list[str] = []
-        cross_project = carve_outs is not None
-        explicit_cidrs: list[tuple[object, list[ipaddress.IPv4Network]]] = []
-        explicit_cidrs_by_subnet_name: dict[str, list[ipaddress.IPv4Network]] = {}
-        for subnet_obj in subnets if carve_outs is None else carve_outs:
-            if getattr(getattr(subnet_obj, "spec", None), "network_id", None) != target_network_id:
-                continue
-            cidrs = self._extract_explicit_subnet_cidrs(subnet_obj)
-            explicit_cidrs.append((subnet_obj, cidrs))
-            subnet_name = getattr(getattr(subnet_obj, "metadata", None), "name", None) or ""
-            explicit_cidrs_by_subnet_name[subnet_name] = cidrs
+        explicit_cidrs: list[tuple[object, list[ipaddress.IPv4Network]]] = [
+            (subnet_obj, self._extract_explicit_subnet_cidrs(subnet_obj))
+            for subnet_obj in subnets
+            if getattr(getattr(subnet_obj, "spec", None), "network_id", None) == target_network_id
+        ]
 
         for subnet_obj in subnets:
             subnet_spec = getattr(subnet_obj, "spec", None)
@@ -3964,25 +3952,12 @@ class RouteManager:
                 continue
 
             subnet_name = getattr(getattr(subnet_obj, "metadata", None), "name", None) or ""
-            if subnet_name == gateway_subnet_name and not (
-                cross_project and self._in_other_project(subnet_obj)
-            ):
+            if subnet_name == gateway_subnet_name and not self._in_other_project(subnet_obj):
                 continue
 
-            if cross_project:
-                other_explicit_cidrs = [
-                    cidr
-                    for other, cidrs in explicit_cidrs
-                    if other is not subnet_obj
-                    for cidr in cidrs
-                ]
-            else:
-                other_explicit_cidrs = [
-                    cidr
-                    for other_subnet_name, cidrs in explicit_cidrs_by_subnet_name.items()
-                    if other_subnet_name != subnet_name
-                    for cidr in cidrs
-                ]
+            other_explicit_cidrs = [
+                cidr for other, cidrs in explicit_cidrs if other is not subnet_obj for cidr in cidrs
+            ]
             effective_cidrs, sanitized_inherited_status = self._selection_cidrs_for_subnet(
                 subnet_obj,
                 other_explicit_cidrs=other_explicit_cidrs,
@@ -4043,6 +4018,8 @@ class RouteManager:
         ]
         if not project_id or not target_network_id or not prefixes:
             raise ValueError("VM-HA route target selection requires project, network, and prefixes")
+        # REQ-048: a workload subnet of any project on the VPC qualifies; the
+        # target's project stays the gateway project, which owns its table.
         selected, _ = self._select_local_prefix_subnets(
             tuple(subnets),
             prefixes,
@@ -4141,8 +4118,6 @@ class RouteManager:
                 gateway_prefixes,
                 target_network_id=target_network_id,
                 gateway_subnet_name=gateway_subnet_name,
-                # Ordinary selection over every subnet on the VPC (REQ-048).
-                carve_outs=subnets,
             )
 
             route_inventories: list[

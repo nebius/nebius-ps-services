@@ -299,27 +299,28 @@ def cloud(
             GetAllocationRequest,
         )
         for index, target in enumerate(recorded.get("route_targets", [])[:32]):
+            # REQ-048: the gateway-owned table's subnet list proves the target,
+            # as the VM-HA controller's verify_target does. A workload subnet
+            # of another project is not exported (``unavailable``), but the
+            # routes of its table still are.
             subnet = related_vpc("subnet", target["workload_subnet_id"])
             table = related_vpc("route-table", target["route_table_id"])
-            if table is None or subnet is None:
+            if table is None:
                 continue
             if (
                 table.metadata.parent_id != config["project_id"]
                 or table.spec.network_id != target["network_id"]
-                or subnet.spec.network_id != target["network_id"]
+                or (subnet is not None and subnet.spec.network_id != target["network_id"])
             ):
                 emit(f"cloud/workload-routes/{index}", {}, "invalid-data")
                 continue
-            effective_table = subnet.status.route_table.id or subnet.spec.route_table_id
-            if effective_table != target["route_table_id"]:
-                emit(
-                    f"cloud/workload-routes/{index}",
-                    {
-                        "route_table_id": target["route_table_id"],
-                        "observed_route_table_id": effective_table,
-                    },
-                    "changed",
-                )
+            if target["workload_subnet_id"] not in table.status.assignment.subnets:
+                changed = {"route_table_id": target["route_table_id"]}
+                if subnet is not None:
+                    changed["observed_route_table_id"] = (
+                        subnet.status.route_table.id or subnet.spec.route_table_id
+                    )
+                emit(f"cloud/workload-routes/{index}", changed, "changed")
                 continue
             try:
                 page = read(
