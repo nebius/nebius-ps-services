@@ -63,6 +63,58 @@ def rejection_code(error: BaseException) -> str | None:
     return None
 
 
+# A private-table conversion (ordinary or VM-HA) creates tables and routes the
+# cloud may refuse for quota and attaches subnets the identity may not be
+# allowed to update. The cloud rejects each of these before it changes
+# anything, so the rejection is terminal for that submission but safe to retry
+# once the cause is corrected. (request type, status code) -> typed cause.
+CONVERSION_REJECTIONS = {
+    ("CreateRouteTableRequest", "RESOURCE_EXHAUSTED"): "route-table-quota",
+    ("CreateRouteRequest", "RESOURCE_EXHAUSTED"): "route-quota",
+    ("UpdateSubnetRequest", "PERMISSION_DENIED"): "subnet-update-permission",
+}
+# The ``Cloud.terminal_rejections`` a conversion opts in to: PERMISSION_DENIED
+# is already a terminal rejection everywhere, RESOURCE_EXHAUSTED is uncertain
+# elsewhere.
+CONVERSION_TERMINAL = {
+    "CreateRouteTableRequest": frozenset({"RESOURCE_EXHAUSTED"}),
+    "CreateRouteRequest": frozenset({"RESOURCE_EXHAUSTED"}),
+}
+
+
+def typed_conversion_rejection(journal: CloudReceiptJournal, key: str) -> None:
+    """Turn a conversion effect's retryable rejection into its typed cause.
+
+    The effect's first and only submission was rejected for quota or permission
+    (a request-kind rejection): nothing was created or attached, so its receipt
+    ``key`` is dropped (never settled) and the next apply, which resumes the
+    same plan from ``journal``, submits it again. Every effect already settled
+    stays journaled, the private tables created so far stay unused, and subnet
+    routing is unchanged. Anything else, or a rejection that followed an
+    earlier uncertain submission of the same effect, is left as the terminal
+    rejection it is: this returns and the caller re-raises it.
+    """
+    operations = journal.state["transaction"]["operations"]
+    record = operations.get(key)
+    failure = record.get("failure") if record else None
+    cause = (
+        CONVERSION_REJECTIONS.get((record["request_type"], failure["code"]))
+        if record
+        and failure
+        and record["status"] == "rejected"
+        and failure["kind"] == "request"
+        and record.get("submission_count") == 1
+        else None
+    )
+    if cause is None:
+        return
+    del operations[key]
+    journal.save()
+    from .recovery import RouteConversionBlocked
+
+    raise RouteConversionBlocked(cause, executing=True) from None
+
+
 def message_digest(message: Any) -> str:
     protobuf = getattr(message, "__pb2_message__", None)
     if protobuf is None:

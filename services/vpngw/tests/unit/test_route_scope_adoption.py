@@ -294,23 +294,34 @@ def test_destroyed_lifecycle_table_journal_is_history_not_authority(monkeypatch)
     )
     manifests = SimpleNamespace(static_routes_json="[]", bgp_policy_json="[]")
     spec = SimpleNamespace(
-        name="gw", vm_ha=SimpleNamespace(generation=SimpleNamespace(logical_manifests=manifests))
+        name="gw",
+        vm_ha=SimpleNamespace(
+            cluster_id="cluster",
+            generation=SimpleNamespace(logical_manifests=manifests),
+        ),
+    )
+    monkeypatch.setattr(inventory, "list_subnets_on", lambda *_a, **_k: ())
+    import nebius_vpngw.deploy.vm_ha_routes as vm_ha_routes
+
+    monkeypatch.setattr(
+        vm_ha_routes,
+        "LogicalStaticRouteManifest",
+        SimpleNamespace(from_generation=lambda _g: SimpleNamespace(prefixes=frozenset())),
     )
     manager = SimpleNamespace(
         project_id="project-test",
         _vm_ha_journal=SimpleNamespace(
             state=SimpleNamespace(status=VMHALifecycleStatus.DESTROYED, transaction=None)
         ),
+        _resolve_gateway_network=lambda *_a, **_k: (None, "network", "network", None),
+        _gateway_subnet_settings=lambda _spec: {"name": "gateway-subnet"},
     )
-    # The destroyed gate must ignore the saved journal entirely: with no
-    # declared policies the observation is absent, and no cloud client is
-    # touched (the fake manager has no resolver and client is None).
-    assert (
-        inventory.observe(
-            manager, None, spec, ["10.0.0.0/8"], allocation="vpcallocation-retained"
-        )
-        is None
-    )
+    # The destroyed gate must ignore the saved journal entirely. Plain VM-HA
+    # still observes its tables (REQ-048), but the old enforced history
+    # neither audits, nor demands its retained subnet, nor resumes.
+    assert inventory.observe(
+        manager, None, spec, ["10.0.0.0/8"], allocation="vpcallocation-retained"
+    ) == {"targets": (), "plan": None, "audit": None, "sources": {}}
 
 
 def test_nebius_route_next_hop_admits_only_allocation_variants():

@@ -669,6 +669,70 @@ def test_vm_ha_enforced_table_creation_is_visible_in_apply_impact() -> None:
     assert "switches the corresponding subnet attachments" in impact.summary
 
 
+def test_vm_ha_table_conversion_review_is_shown_but_not_approved_by_digest() -> None:
+    review = (
+        "subnet a: route table t is not isolated (the VPC default); "
+        "create a private copy with 1 route copied",
+        "routes: +1 (tenant quota vpc.route.count in r: 4 of 9 used)",
+    )
+    impact = _vm_ha_apply_plan_impact(
+        "apply-convergence",
+        has_destructive_changes=False,
+        private_route_tables=1,
+        table_review=review,
+    )
+    plain = _vm_ha_apply_plan_impact(
+        "apply-convergence", has_destructive_changes=False, private_route_tables=1
+    )
+
+    assert impact.review == review and impact.approval_required is True
+    # A quota reading may change between review and execution: neither the
+    # approval digest input nor the plan comparison includes the review.
+    assert impact.to_dict() == plain.to_dict() and impact == plain
+    # No conversion pending: no review, whatever was passed.
+    assert (
+        _vm_ha_apply_plan_impact(
+            "apply-convergence", has_destructive_changes=False, table_review=review
+        ).review
+        == ()
+    )
+    text = VMHACommandResult(
+        outcome=VMHACommandOutcome.PLANNED,
+        classification=VMHACommandClassification.VM_HA_REQUIRED,
+        health=VMHACommandHealth.HEALTHY,
+        effective_config_file=Path("gateway.yaml"),
+        impact=impact,
+    ).to_text()
+    impact_line = next(i for i, line in enumerate(text.splitlines()) if line.startswith("Impact:"))
+    assert text.splitlines()[impact_line + 1 : impact_line + 3] == [f"  - {r}" for r in review]
+
+
+def test_vm_ha_destructive_apply_that_converts_still_shows_its_review() -> None:
+    review = (
+        "subnet a: route table t is not isolated (the VPC default); "
+        "create a private copy with 1 route copied",
+        "routes: +1 (tenant quota vpc.route.count in r: 4 of 9 used)",
+    )
+    impact = _vm_ha_apply_plan_impact(
+        "apply-convergence",
+        has_destructive_changes=True,
+        private_route_tables=1,
+        table_review=review,
+    )
+
+    assert impact.destructive is True and impact.review == review
+    # Still outside the approval digest input and the plan comparison.
+    plain = _vm_ha_apply_plan_impact("apply-convergence", has_destructive_changes=True)
+    assert impact.to_dict() == plain.to_dict() and impact == plain
+    # No conversion pending: no review, whatever was passed.
+    assert (
+        _vm_ha_apply_plan_impact(
+            "apply-convergence", has_destructive_changes=True, table_review=review
+        ).review
+        == ()
+    )
+
+
 def test_vm_ha_destructive_apply_impact_overrides_plan_kind() -> None:
     impact = _vm_ha_apply_plan_impact(
         "apply-convergence",

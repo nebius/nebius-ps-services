@@ -12,7 +12,7 @@ All notable changes to this project are tracked here. This changelog follows
 ## [Unreleased]
 
 - Require one non-default route table per managed workload subnet when `apply`
-  plans ordinary (non-HA) routing (VM-HA and enforced routing follow). An
+  plans ordinary (non-HA) routing (VM-HA and enforced routing: see below). An
   already isolated table is used in place; otherwise a private copy is made, now
   also for a custom table shared only by selected subnets and for static
   deployments with no route changes, which need interactive approval. Running
@@ -28,6 +28,23 @@ All notable changes to this project are tracked here. This changelog follows
   without the source's redistributed routes is not attached yet); created copies
   stay unused and the next `apply` resumes. Document `ignore_changes` on workload
   `route_table_id` for Terraform.
+- Apply the same one-table-per-subnet rule to VM-HA, plain and with enforced
+  routing: a target on the VPC default or on a table another subnet uses gets a
+  private copy, made while traffic flows and attached inside the existing
+  coordinated stopped-pair window together with the new route binding. A subnet
+  is attached only once its copy holds the source's redistributed routes,
+  checked before any writer stops. After ACTIVE, vpngw's routes are retired from
+  a source table no subnet uses any more (`source-retirement-incomplete` if that
+  cannot finish; forwarding is unchanged). Dry-run and approval list each
+  conversion, each source table, the subnets the conversion needs permission to
+  update and the quota lines, and a short quota refuses before approval. A quota
+  rejection while the copies are created and a denied subnet attachment are typed
+  (`route-table-quota`, `route-quota`, `subnet-update-permission`) and the next
+  `apply` resumes; a denied attachment leaves the pair stopped until then, so grant
+  subnet update permission in the gateway project first. The owner's BGP route
+  changes while traffic flows (and the allocation revision they advance) do not
+  refuse the conversion. A later activating `apply` (with a configuration or
+  release change), not an unchanged one, retries a failed retirement.
 - Fix Single-VM BGP route reconciliation that could stop making progress. When
   the agent resumed a route plan, it re-observed the whole route inventory twice
   for every request already verified, so each resumed tick cost more than the

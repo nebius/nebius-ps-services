@@ -1060,9 +1060,9 @@ the same gateway and verifies summary coverage before retiring working specifics
 
 #### One route table per managed subnet
 
-In ordinary (non-HA) mode, `apply` requires every selected workload subnet to use
-a route table that is not the VPC default and that no other subnet uses; VM-HA and
-enforced routing follow in a later release. A table that already meets this rule,
+In ordinary, VM-HA and enforced routing modes, `apply` requires every selected
+workload subnet to use a route table that is not the VPC default and that no other
+subnet uses. A table that already meets this rule,
 including one pre-created in Terraform, is used in place whatever its name.
 Otherwise `apply` creates a private copy per subnet, even for a custom table shared
 only by selected subnets or a static deployment with no route changes; the plan is
@@ -1075,11 +1075,51 @@ If workload subnets are managed by Terraform, set
 `lifecycle { ignore_changes = [route_table_id] }` on them. A reverted attachment
 cannot be detected beforehand and fails closed as a changed attachment.
 
+With VM-HA (plain or with enforced routing), the conversion runs inside a reviewed
+`apply` that activates the pair, including fresh provisioning. The private copies
+are created and populated while traffic still flows. The subnet switch and the
+gateway's new route binding land together inside the coordinated stopped-pair
+window: the same brief interruption any VM-HA apply that changes route targets
+already has. Until a conversion completes, `apply` does not take the rolling
+upgrade path. Redistributed routes are never copied: a subnet is switched only
+once its copy holds the source's redistributed routes, checked before either
+member is stopped. The owner's own BGP routes may change in the source table while
+traffic flows, advancing the shared allocation's revision; `apply` accepts that
+and a rerun compares against what it last accepted. Any other change to a source,
+the allocation or a member refuses the conversion. `--dry-run` and the approval
+prompt show one line per converted subnet (its table, why that table is not
+isolated, and how many routes are copied), one line per source table, and one
+line naming the subnets the conversion needs permission to update. After the
+gateway reaches ACTIVE, `apply` retires vpngw's routes from each source table
+that no subnet uses any more and keeps the table; a source that other
+subnets still use is left as it is, and `destroy` still removes the routes the
+conversion recorded. A retirement that cannot finish reports
+`source-retirement-incomplete`; forwarding is unchanged.
+
+Grant the identity running `apply` permission to update the workload subnets in
+the gateway project before the first VM-HA `apply` that converts. vpngw cannot
+read that permission beforehand, and the subnet switch runs inside the
+stopped-pair window: if the cloud denies it, `apply` stops with
+`subnet-update-permission` while both members are stopped, so VPN traffic stays
+interrupted until the permission is granted and `apply` is rerun. The denied
+subnet still uses its original table, and the rerun resumes the same conversion.
+
+Known limitations with VM-HA:
+
+- If the shared allocation owner changes while the private copies exist but are
+  not yet attached, `apply` refuses, as it already does for enforced routing.
+- Only a later `apply` that activates the gateway (one with a configuration or
+  release change) retries a failed retirement; an `apply` with nothing to change
+  does not. Once a newer conversion completes, an older conversion's source
+  tables are no longer retried; `destroy` still removes the routes every
+  conversion recorded.
+
 Before approval, `apply` reads the tenant's `vpc.routetable.count` and
 `vpc.route.count` allowances for the region (and the project's, when one is set)
 and shows what the plan needs; if usage plus need exceeds a limit it stops before
 any effect. An unreadable quota never blocks; the review says "quota not readable".
-Fresh provisioning runs the same check before approval and before any VM is created.
+Fresh provisioning runs the same check before approval and before any VM is created,
+and VM-HA counts only the tables and routes its conversion has not created yet.
 Typed causes and the action for each:
 
 - `route-table-quota`: raise the tenant's route table quota, pre-create one
@@ -1092,12 +1132,20 @@ Typed causes and the action for each:
   either cause above; it can also be a rate limit: if the quota allows the plan,
   wait and rerun `apply`.
 - `subnet-update-permission`: grant the identity running `apply` permission to
-  update the workload subnets in the gateway project, then rerun `apply`.
+  update the workload subnets in the gateway project, then rerun `apply`. With
+  VM-HA the pair stays stopped until that rerun (see above).
 - `private-copy-incomplete`: the platform has not yet added the source's
   redistributed routes to the copy; rerun `apply`.
 
 Tables already created stay unused, forwarding is unchanged, and the rerun resumes
 from them.
+
+- `source-retirement-incomplete` (VM-HA): the conversion completed and the gateway
+  is ACTIVE, but vpngw could not finish retiring its routes from a source table no
+  subnet uses. Correct the cause (for example, route delete access in the gateway
+  project). An `apply` with nothing to change does not retry it: the next `apply`
+  that activates the gateway (one with a configuration or release change) does,
+  and `destroy` removes the routes the conversion recorded.
 
 VM replacement also requires the route ledger. It recreates exact owned routes
 through the candidate allocation because VPC route next hops are immutable.

@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import ipaddress
 import json
-from typing import cast
+from collections.abc import Collection
+from typing import Any, cast
 
 from ..enforced_routing import Policy, prefixes, resolve_sources
 from ..nebius.errors import NebiusIdentityError
@@ -21,24 +22,198 @@ from .vm_ha_lifecycle import VMHALifecycleStatus
 _SUBNET_READS = ReadPolicy(request_kwargs=vm_ha_request_kwargs)
 
 
-def private_table_creations(observation) -> int:
-    """Describe pending table creation without treating historical audit as new work."""
+def _pending(observation) -> tuple[dict | None, tuple[str, ...]]:
+    """The observed table plan and the subnets it still has to move, in order.
+
+    A subnet is pending while its current lifecycle target still names the
+    plan's source table; a completed (historical audit) plan has none.
+    """
     from .ha_enforced_tables import validate_plan
 
     raw = observation.get("enforced_table_plan")
     if raw is None:
-        return 0
+        return None, ()
     plan = json.loads(raw)
     validate_plan(plan)
     current = {
         t.workload_subnet_id: t.route_table_id
         for t in (VMHARouteTarget.model_validate(row) for row in observation["route_targets"])
     }
+    return plan, tuple(
+        sorted(
+            subnet
+            for subnet, source in plan["sources"].items()
+            if current.get(subnet) == source["table"]
+        )
+    )
+
+
+def private_table_creations(observation) -> int:
+    """Describe pending table creation without treating historical audit as new work."""
+    plan, pending = _pending(observation)
+    if plan is None:
+        return 0
     return sum(
-        row["type"] == "CreateRouteTableRequest"
-        and current.get(row["subnet"]) == plan["sources"][row["subnet"]]["table"]
+        row["type"] == "CreateRouteTableRequest" and row["subnet"] in pending
         for row in plan["requests"].values()
     )
+
+
+def pending_table_plan(observation) -> dict | None:
+    """The observed table plan when it still moves a subnet, else ``None``."""
+    plan, pending = _pending(observation)
+    return plan if pending else None
+
+
+def _plural(count: int, noun: str) -> str:
+    return f"{count} {noun}{'' if count == 1 else 's'}"
+
+
+def _vpngw_routes(plan: dict, table: str) -> int:
+    """vpngw's routes in source ``table`` at approval, as ``Transition.commit`` records them.
+
+    The VM-HA authority routes of a target bound to ``table`` and the ordinary
+    routes the plan supersedes. Retirement after ACTIVE also removes the old
+    owner's later BGP routes, which no plan can count.
+    """
+    from .route_manager import NebiusSDKRouteBackend
+    from .vm_ha_routes import ManagedRouteKind
+
+    authority = [
+        NebiusSDKRouteBackend._authority_labels(
+            cluster_id=plan["cluster"],
+            allocation_id=plan["allocation"],
+            route_target=target,
+            route_kind=kind,
+        )
+        for target in (VMHARouteTarget.model_validate(row) for row in plan["targets"])
+        if target.route_table_id == table
+        for kind in ManagedRouteKind
+    ]
+    rows: dict[str, dict] = {}
+    for source in plan["sources"].values():
+        if source["table"] == table:
+            rows.update(source["routes"])
+    owned = {
+        identifier
+        for identifier, row in rows.items()
+        if plan["allocation"] and row["labels"] in authority
+    }
+    owned |= {
+        identifier
+        for identifier, row in plan["ordinary_sources"].items()
+        if row["parent_id"] == table
+    }
+    return len(owned)
+
+
+def source_defaults(client: Any, plan: dict) -> frozenset[str]:
+    """The plan's source tables that are the VPC default now (``status.default``).
+
+    Read-only, with the exact reads ``observe`` used to plan them; the plan
+    itself does not record which table is the default. A table that comes back
+    with another id is not reported as the default.
+    """
+    defaults = set()
+    for table in sorted({source["table"] for source in plan["sources"].values()}):
+        actual = exact_or_none(
+            get_route_table, client, policy=VM_HA_EXACT_READ, route_table_id=table
+        )
+        if actual is not None and actual.status.default:
+            defaults.add(table)
+    return frozenset(defaults)
+
+
+def conversion_review(
+    observation, *, default_tables: Collection[str] | None = None
+) -> tuple[str, ...]:
+    """Review lines for the pending private-table conversion (read-only).
+
+    One line per subnet still to move: its current table, why that table is
+    not isolated, and the routes its private copy receives. Then one line per
+    source table: vpngw's routes are retired after activation when no subnet
+    uses it after the move, else left in place. Last, the subnet update
+    permission the attachments need. Empty when nothing is pending.
+
+    The plan does not record ``status.default``: ``default_tables`` are the
+    source tables the caller read as the VPC default (``source_defaults``). A
+    source subnet whose spec names no route table follows the VPC default.
+    Without ``default_tables``, a plain (non-enforced) plan's target whose
+    table has no other consumer converts only because that table is the VPC
+    default, so it is described as the default too.
+    """
+    plan, pending = _pending(observation)
+    if plan is None or not pending:
+        return ()
+    # A plain plan converts an isolated-looking table only for ``status.default``;
+    # an enforced one also converts any table whose enforced intent changes.
+    enforced_plan = bool(
+        plan["desired"]
+        or plan["predecessors"]
+        or plan["ordinary_predecessors"]
+        or plan["ordinary_sources"]
+    )
+
+    def is_default(table: str, others: int) -> bool:
+        if default_tables is not None:
+            return table in default_tables
+        return not others and not enforced_plan
+
+    lines = []
+    for subnet in pending:
+        source = plan["sources"][subnet]
+        table = source["table"]
+        others = len(set(source["consumers"]) - {subnet})
+        spec = plan["requests"]["attach-" + subnet]["request"].get("spec", {})
+        # ``freeze`` labels: copy- (an existing route), restore- (a predecessor
+        # an enforced destination had replaced) and enforce- (a new enforced route).
+        labels = [label for label, row in plan["requests"].items() if row["subnet"] == subnet]
+        copied = sum(label.startswith(("copy-", "restore-")) for label in labels)
+        enforced = sum(label.startswith("enforce-") for label in labels)
+        reasons = []
+        if not spec.get("route_table_id") or is_default(table, others):
+            reasons.append("the VPC default")
+        if others:
+            reasons.append("shared with " + _plural(others, "other subnet"))
+        why = (
+            f"is not isolated ({', '.join(reasons)})"
+            if reasons
+            else "changes under the enforced routing plan"
+        )
+        line = (
+            f"subnet {subnet}: route table {table} {why}; create a private copy with "
+            f"{_plural(copied, 'route')} copied"
+        )
+        if enforced:
+            line += " and " + _plural(enforced, "enforced route") + " added"
+        lines.append(line)
+    # Every plan source of a table moves off it; its other frozen consumers stay.
+    tables: dict[str, set[str]] = {}
+    moved: dict[str, set[str]] = {}
+    for subnet, source in plan["sources"].items():
+        tables.setdefault(source["table"], set()).update(source["consumers"])
+        moved.setdefault(source["table"], set()).add(subnet)
+    for table in sorted({plan["sources"][subnet]["table"] for subnet in pending}):
+        remaining = len(tables[table] - moved[table])
+        if remaining:
+            lines.append(
+                f"route table {table} keeps {_plural(remaining, 'other subnet')}; "
+                "vpngw routes there are left in place"
+            )
+        else:
+            lines.append(
+                f"retire {_plural(_vpngw_routes(plan, table), 'vpngw-owned route')} from "
+                f"route table {table} after activation; no subnet uses it after the move"
+            )
+    # The attachments run inside the stopped-pair window: a denied one leaves
+    # the pair stopped until the permission is granted and apply is rerun.
+    lines.append(
+        f"the conversion needs permission to update {_plural(len(pending), 'subnet')} "
+        f"({', '.join(pending)}) in the gateway project; grant it before apply, since a "
+        "denied update (subnet-update-permission) leaves the gateway pair stopped until "
+        "apply is rerun"
+    )
+    return tuple(lines)
 
 
 def committed_by_table(state) -> dict[str, frozenset[str]]:
@@ -109,6 +284,15 @@ def declarations(spec) -> tuple[Policy, ...]:
 
 
 def observe(manager, client, spec, local_prefixes, *, allocation: str) -> dict | None:
+    """Plan each managed workload subnet onto its own route table (REQ-048).
+
+    Enforced routing (a declaration, enforced history or a pending or retained
+    enforced plan) keeps the strict rule that every subnet on the VPC is in the
+    gateway project. Plain VM-HA tolerates other projects' subnets on the VPC:
+    its targets are gateway-project subnets, and every listed subnet counts as
+    a table consumer. A plain deployment whose tables are already isolated gets
+    no plan and no audit, so its observation is unchanged.
+    """
     from nebius.api.nebius.vpc.v1 import Subnet
 
     journal = TableJournal(manager.project_id, spec.name)
@@ -150,15 +334,16 @@ def observe(manager, client, spec, local_prefixes, *, allocation: str) -> dict |
         in {VMHALifecycleStatus.PROVISIONING, VMHALifecycleStatus.ACTIVATING}
         else None
     )
-    if (
-        not policies
-        and not previous.get("desired")
-        and pending is None
-        and retained is None
-        and transaction is None
-        and not (ordinary or {}).get("enforced_predecessors")
-    ):
-        return None
+    retained_plan = json.loads(retained) if retained is not None else None
+    enforced = bool(
+        policies
+        or previous.get("desired")
+        or previous.get("predecessors")
+        or (ordinary or {}).get("enforced_predecessors")
+        # A plain conversion reuses the same plan with empty ``desired``.
+        or (transaction is not None and transaction["plan"].get("desired"))
+        or (retained_plan is not None and retained_plan.get("desired"))
+    )
     _, network, _, _ = manager._resolve_gateway_network(client, spec)
     scope = Scope(manager.project_id)
     try:
@@ -171,35 +356,48 @@ def observe(manager, client, spec, local_prefixes, *, allocation: str) -> dict |
     except NebiusIdentityError:
         # A subnet listed on another network.
         raw_subnets = None
-    # Every subnet on the VPC must be in the gateway project (D-a): a VPC
-    # shared with another project still fails closed here.
-    if raw_subnets is None or not all(scope.owns(s) for s in raw_subnets):
+    # Enforced routing: every subnet on the VPC must be in the gateway project
+    # (D-a), so a VPC shared with another project still fails closed here.
+    if raw_subnets is None or enforced and not all(scope.owns(s) for s in raw_subnets):
         raise RuntimeError("HA table inventory crossed exact project and network authority")
     subnets = cast(tuple[Subnet, ...], raw_subnets)
     route_manager = RouteManager(project_id=manager.project_id)
     gateway_name = str(manager._gateway_subnet_settings(spec)["name"])
-    gateways = [str(s.metadata.id) for s in subnets if s.metadata.name == gateway_name]
-    if len(gateways) > 1:
-        raise RuntimeError("HA enforced gateway subnet identity is ambiguous")
-    sources = resolve_sources(
-        policies,
-        {
-            str(s.metadata.id): tuple(str(p) for p in route_manager._effective_subnet_cidrs(s))
-            for s in subnets
-            if not s.spec.ipv4_private_pools.use_network_pools
-        },
-        gateway_subnet_id=next(iter(gateways), ""),
-    )
+    sources: dict[str, tuple[str, ...]] = {}
+    if enforced:
+        gateways = [str(s.metadata.id) for s in subnets if s.metadata.name == gateway_name]
+        if len(gateways) > 1:
+            raise RuntimeError("HA enforced gateway subnet identity is ambiguous")
+        sources = resolve_sources(
+            policies,
+            {
+                str(s.metadata.id): tuple(str(p) for p in route_manager._effective_subnet_cidrs(s))
+                for s in subnets
+                if not s.spec.ipv4_private_pools.use_network_pools
+            },
+            gateway_subnet_id=next(iter(gateways), ""),
+        )
     desired: dict[str, list[str]] = {}
     for policy in policies:
         for subnet in sources[policy.connection]:
             desired[subnet] = sorted(set(desired.get(subnet, [])) | set(policy.destinations))
+    # Selection sees every subnet on the VPC, as plain VM-HA target resolution
+    # does (inherited pools are sanitized against all explicit CIDRs).
     selected, _ = route_manager._select_local_prefix_subnets(
         subnets,
         [ipaddress.IPv4Network(p) for p in local_prefixes],
         target_network_id=network,
         gateway_subnet_name=gateway_name,
     )
+    if not enforced and any(
+        not scope.owns(s) or not str(s.status.route_table.id) for s, _ in selected
+    ):
+        # Plain VM-HA plans nothing here: its own target resolution and
+        # verification refuse a selected subnet of another project (until
+        # cross-project selection is admitted) or without an attached table,
+        # exactly as before.
+        audit = transaction["plan"] if transaction else None
+        return {"targets": (), "plan": None, "audit": audit, "sources": sources}
     targets = tuple(
         sorted(
             (
@@ -215,6 +413,7 @@ def observe(manager, client, spec, local_prefixes, *, allocation: str) -> dict |
         )
     )
     consumers, routes = {}, {}
+    default_tables: set[str] = set()
     backend = NebiusSDKRouteBackend(client)
     for table in sorted({t.route_table_id for t in targets}):
         # None: the table came back with another (or no) id.
@@ -222,7 +421,9 @@ def observe(manager, client, spec, local_prefixes, *, allocation: str) -> dict |
             get_route_table, client, policy=VM_HA_EXACT_READ, route_table_id=table
         )
         # Membership is the attached table as reported (status), with no
-        # default-table fallback, as the targets above.
+        # default-table fallback, as the targets above. Every subnet listed on
+        # the VPC counts, whatever its project: a table is shared if any
+        # subnet uses it.
         assigned = {str(s.metadata.id) for s in subnets if str(s.status.route_table.id) == table}
         if (
             actual is None
@@ -237,14 +438,16 @@ def observe(manager, client, spec, local_prefixes, *, allocation: str) -> dict |
         ):
             raise RuntimeError("HA source table membership is not authoritative")
         consumers[table] = assigned
+        if actual.status.default:
+            default_tables.add(table)
         routes[table] = tuple(backend._raw_routes(table))
     plan = None
-    if pending is not None or retained is not None:
+    if pending is not None or retained_plan is not None:
         if pending is not None:
             saved = pending["plan"]
         else:
-            assert retained is not None
-            saved = json.loads(retained)
+            assert retained_plan is not None
+            saved = retained_plan
         targets_drifted = {t["workload_subnet_id"] for t in saved["targets"]} != {
             t.workload_subnet_id for t in targets
         }
@@ -277,6 +480,7 @@ def observe(manager, client, spec, local_prefixes, *, allocation: str) -> dict |
             static_prefixes=LogicalStaticRouteManifest.from_generation(
                 spec.vm_ha.generation
             ).prefixes,
+            default_tables=frozenset(default_tables),
         )
     audit = plan if plan is not None else transaction["plan"] if transaction else None
     return {"targets": targets, "plan": plan, "audit": audit, "sources": sources}

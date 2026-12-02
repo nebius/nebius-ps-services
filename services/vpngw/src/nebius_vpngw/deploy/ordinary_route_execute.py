@@ -16,7 +16,13 @@ from .ordinary_route_conversion import (
     table_label,
 )
 from .ordinary_route_ownership import RouteJournal, allocation_id, snapshot
-from .replacement_cloud import Cloud, CloudOperationRejected, message_digest
+from .replacement_cloud import (
+    CONVERSION_TERMINAL,
+    Cloud,
+    CloudOperationRejected,
+    message_digest,
+    typed_conversion_rejection,
+)
 
 # Submission order. A route deletion that frees a destination for its
 # replacement runs at 1. Retirements from a conversion source that no subnet
@@ -119,57 +125,6 @@ def _require_copy_populated(plan: dict, request: Any, observe: Callable[[], dict
         from .recovery import RouteConversionBlocked
 
         raise RouteConversionBlocked("private-copy-incomplete", executing=True)
-
-
-# A private-table conversion creates tables and routes the cloud may refuse for
-# quota and attaches subnets the identity may not be allowed to update. The
-# cloud rejects each of these before it changes anything, so the rejection is
-# terminal for that submission but safe to retry once the cause is corrected.
-# request type -> (status code, typed cause)
-_CONVERSION_REJECTIONS = {
-    ("CreateRouteTableRequest", "RESOURCE_EXHAUSTED"): "route-table-quota",
-    ("CreateRouteRequest", "RESOURCE_EXHAUSTED"): "route-quota",
-    ("UpdateSubnetRequest", "PERMISSION_DENIED"): "subnet-update-permission",
-}
-# Only these two effects need the owner to opt in: PERMISSION_DENIED is already
-# a terminal rejection everywhere, RESOURCE_EXHAUSTED is uncertain elsewhere.
-_CONVERSION_TERMINAL = {
-    "CreateRouteTableRequest": frozenset({"RESOURCE_EXHAUSTED"}),
-    "CreateRouteRequest": frozenset({"RESOURCE_EXHAUSTED"}),
-}
-
-
-def _typed_conversion_rejection(journal: RouteJournal, key: str) -> None:
-    """Turn a conversion effect's retryable rejection into its typed cause.
-
-    The effect's first and only submission was rejected for quota or permission:
-    nothing was created or attached, so its receipt is dropped (never settled)
-    and the next apply, which resumes this exact plan from the journal, submits
-    it again. Every effect already settled stays journaled, the private tables
-    created so far stay unused, and forwarding is unchanged. Anything else, or
-    a rejection that followed an earlier uncertain submission of the same
-    effect, is left as the terminal rejection it is: this returns and the
-    caller re-raises it.
-    """
-    from .recovery import RouteConversionBlocked
-
-    operations = journal.state["transaction"]["operations"]
-    record = operations.get(key)
-    failure = record.get("failure") if record else None
-    cause = (
-        _CONVERSION_REJECTIONS.get((record["request_type"], failure["code"]))
-        if record
-        and failure
-        and record["status"] == "rejected"
-        and failure["kind"] == "request"
-        and record.get("submission_count") == 1
-        else None
-    )
-    if cause is None:
-        return
-    del operations[key]
-    journal.save()
-    raise RouteConversionBlocked(cause, executing=True) from None
 
 
 def request_from_record(record: dict) -> Any:
@@ -389,7 +344,7 @@ def execute(
             sdk,
             journal,
             admit_request=admit,
-            terminal_rejections=_CONVERSION_TERMINAL if conversion else None,
+            terminal_rejections=CONVERSION_TERMINAL if conversion else None,
         )
         # JSON operation summaries omit unknown protobuf fields. Reconstruct
         # uncertain requests from the full approved template and exact receipts;
@@ -469,7 +424,7 @@ def execute(
                     cloud.mutate(label, request, submit)
                 except CloudOperationRejected:
                     if conversion:
-                        _typed_conversion_rejection(journal, key)
+                        typed_conversion_rejection(journal, key)
                     raise
             actual = _admit(cloud, plan, observe)
             if wanted["type"] == "CreateRouteRequest" and "instance_index" in wanted:

@@ -60,11 +60,21 @@ class RouteConversionBlocked(DiagnosticFailure):
     vpngw held an attachment back because the private copy did not yet hold the
     platform's redistributed routes (phase ``ordinary-route-execute``). In the
     second case the private tables already created stay journaled and unused,
-    forwarding is unchanged, and the next apply resumes from the journal.
+    forwarding is unchanged, and the next apply resumes from the journal (a
+    VM-HA attachment is denied inside the stopped-pair window, so the pair stays
+    stopped until that rerun). A VM-HA conversion that committed and reached ACTIVE but could not finish
+    retiring vpngw's routes from a source table left with no consumer reports
+    ``source-retirement-incomplete`` (same phase); the conversion stays as it is.
     """
 
     CODES = frozenset(
-        {"route-table-quota", "route-quota", "subnet-update-permission", "private-copy-incomplete"}
+        {
+            "route-table-quota",
+            "route-quota",
+            "subnet-update-permission",
+            "private-copy-incomplete",
+            "source-retirement-incomplete",
+        }
     )
 
     def __init__(self, code: str, detail: str | None = None, *, executing: bool = False):
@@ -928,7 +938,9 @@ CAUSES = {
         "Grant the identity running apply permission to update the workload subnets in the "
         "gateway project (or run apply as an identity that has it), then rerun apply. The "
         "private route tables already created stay unused and forwarding is unchanged; the "
-        "rerun resumes from them.",
+        "rerun resumes from them. With VM-HA the attachment runs inside the stopped-pair "
+        "window: both gateway members stay stopped, so VPN traffic through the gateway "
+        "stays interrupted, until the permission is granted and apply is rerun.",
         "Subnet update permission must be granted before the private tables can be attached.",
     ),
     "private-copy-incomplete": (
@@ -938,6 +950,19 @@ CAUSES = {
         "Rerun apply; it resumes and attaches once the copy holds them. Nothing was "
         "attached and forwarding is unchanged.",
         "The private copy must hold the source's redistributed routes before attachment.",
+    ),
+    "source-retirement-incomplete": (
+        "The route table conversion committed and the gateway is ACTIVE, but vpngw could "
+        "not finish retiring its own routes from a source route table that no subnet uses "
+        "any more.",
+        "Forwarding is unchanged: no subnet uses that table, and its other routes and the "
+        "table itself are kept. Correct the cause (for example permission to delete routes "
+        "in the gateway project). An apply with nothing to change does not retry it: the "
+        "next apply that activates the gateway (one with a configuration or release change) "
+        "retries the retirement from the committed conversion, and destroy removes the "
+        "routes the conversion recorded. Once a newer conversion completes, this "
+        "conversion's source tables are no longer retried.",
+        "Route delete access in the gateway project is required to retire the routes.",
     ),
     "no-covered-workload-subnets": (
         "No existing workload subnets are covered by gateway.local_prefixes.",

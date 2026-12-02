@@ -14958,8 +14958,8 @@ reads (allocations, security groups, compute, IAM, operations), and SDK
 construction, operation settling and write submission. Each step moves calls
 only; journals and receipts keep their formats.
 
-Delivered in the fourth step (4a-i, ordinary non-HA mode only; VM-HA and enforced
-routing follow): workstation `apply` planning applies one rule,
+Delivered in the fourth step (4a-i, ordinary non-HA mode; VM-HA and enforced
+routing are the second part, 4a-ii, below): workstation `apply` planning applies one rule,
 `nebius.vpc.route_table_isolated`: every selected workload subnet must use a table
 that is not the VPC default and that no other subnet uses
 (`Discovery.isolate_tables=True`). An already isolated table is used in place,
@@ -14995,6 +14995,74 @@ that run before them. During execution a denied attach fails with
 `route-quota`; a replay after an uncertain submission stays uncertain. Created
 copies stay journaled and unused, forwarding is unchanged, and the next `apply`
 resumes.
+
+Delivered in the fourth step, second part (4a-ii, VM-HA and enforced routing):
+plain VM-HA reuses the HA enforced table plan with empty `desired`. The HA
+inventory reads each target table's `status.default` and its consumers on the VPC,
+every listed subnet counting whatever its project, and `freeze` keeps a target's
+table only when its enforced intent is unchanged and `route_table_isolated` holds:
+not the VPC default and used by no other subnet. Every other target, including
+selected subnets that share one table, gets its own private copy; a plain
+deployment whose tables are already isolated gets no plan and an unchanged
+observation. Enforced routing keeps the rule that every subnet on the VPC is in the
+gateway project; plain VM-HA tolerates other projects' subnets and defers a
+selected foreign subnet to its own target verification. Copies are created and
+populated at activation entry while traffic flows. The subnet compare-and-swap
+switch and the binding install happen inside the existing coordinated stopped-pair
+window, the same interruption any VM-HA apply that changes route targets already
+has, and a pending plan makes the impact `resource_creation`, so the plan needs
+interactive approval and never takes automatic or rolling admission. As in 4a-i, a
+table or route create's first submission rejected with `RESOURCE_EXHAUSTED`
+during preparation fails with `route-table-quota` or `route-quota`, and an
+attachment's first submission denied with `PERMISSION_DENIED` fails with
+`subnet-update-permission` (`replacement_cloud.typed_conversion_rejection`, shared
+with ordinary execution): the receipt is dropped, never settled, and the next
+`apply` resubmits it from the same plan; any other rejection, or one after an
+uncertain submission, stays terminal. The denied attachment happens inside the
+stopped-pair window, so the pair stays stopped until the permission is granted and
+`apply` is rerun; the README advises granting subnet update permission in the
+gateway project before the first VM-HA `apply` that converts, and the review names
+the subnets that need it.
+Redistributed routes are never copied, snapshotted or compared. Before any lock or
+writer stop, activation checks that each unattached copy holds the source's
+redistributed routes (else `private-copy-incomplete`, nothing fenced or journaled,
+rerun); the cutover repeats the check as its guard. Until both writers stop, the
+live owner may add and remove its own BGP-kind routes (its authority labels and the
+shared allocation) in the source table; the transition's source verification and the
+resume admission ignore those, the copy keeps the approval-time ones relabelled
+for its target, and every other source route still compares exactly. Those changes
+advance the shared allocation's revision, which the resume admission accepts (never
+a decrease); while the plan is preparing or prepared, the admission before each
+effect records the churn as the existing preparation successor
+(`enforced-route-allocation-revision`, same checkpoint and proof keys), so a rerun
+compares against it. Any other non-route difference (owner, aliases, members) still
+refuses. A redistributed route is recognized from observation rows only when it
+equals one the trusted observation held in every field but its id, table,
+revision and id-bound snapshot digest. The binding barrier is installed only after the copies are checked again.
+After the lifecycle commits ACTIVE,
+`retire_after_active` retires vpngw's routes from each plan source that is no
+current target and that a fresh read shows no subnet uses: the routes `commit`
+recorded, only while each still equals its snapshot, and the old target's later
+VM-HA authority routes with the shared allocation as next hop. It is driven by
+observation of the completed transaction only, with no new journal key, phase or
+receipt, so no persisted format changes; each delete is admitted by fresh reads
+and proved by a typed NOT_FOUND. A source with a consumer is released untouched,
+the table is kept, `destroy` still removes recorded routes, and a failure is the
+typed `source-retirement-incomplete` after ACTIVE without reopening the
+conversion. Review, dry-run and approval list each pending subnet (its table, why
+the table is not isolated, routes copied) and each source table (vpngw routes to
+retire after activation, or left in place while other subnets use it), and the
+4a-i quota check runs on the plan's remaining creations before approval, with the
+same typed refusals; the review also names the subnets the attachments need
+permission to update, reads each source table's `status.default` to explain a
+table that is the VPC default, and a destructive apply that also converts shows it
+too. Review lines stay out of the approval digest. Limitations: if allocation
+ownership changes while copies exist but are unattached, the apply refuses as
+enforced routing already does; only a later apply that activates the gateway (one
+with a configuration or release change) retries a failed retirement, never an
+unchanged apply, which has no effects without approval; and once a newer
+conversion completes, an older plan's sources are no longer retried (`destroy`
+still removes every recorded route).
 
 Every managed workload subnet gets its own non-default route table in all modes. One
 isolation predicate serves ordinary, VM-HA and enforced routing, reusing the

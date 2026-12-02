@@ -947,11 +947,19 @@ class VMManager:
         partial_tables = False
         if transaction.pending_effect is None:
             if transaction.observation and normalized != transaction.observation:
+                from .ha_enforced_preparation import churn as preparation_churn
                 from .ha_enforced_preparation import reconcile as reconcile_preparation
                 from .ha_enforced_resume import admit
 
                 changed = vm_ha_observation_changed_paths(transaction.observation, normalized)
-                if changed == frozenset({"/shared_allocation/resource_revision"}):
+                # The allocation revision that receipt-owned preparation
+                # advances, or (preparing or prepared) the live owner's BGP
+                # route churn with it: record the exact successor observation
+                # so the next admission, a rerun's included, compares against
+                # it. Any other drift is left to the unchanged checks below.
+                if changed == frozenset(
+                    {"/shared_allocation/resource_revision"}
+                ) or preparation_churn(journal.state, observation):
                     partial_tables = reconcile_preparation(self, observation)
                     transaction = journal.state.transaction
                     assert transaction is not None
@@ -1159,11 +1167,15 @@ class VMManager:
             current_without_revisions = self._without_route_revisions(normalized)
             trusted_without_revisions = self._without_route_revisions(transaction.observation)
             if current_without_revisions != trusted_without_revisions:
+                from .ha_enforced_preparation import churn as preparation_churn
                 from .ha_enforced_preparation import reconcile as reconcile_preparation
                 from .ha_enforced_resume import admit
 
                 changed = vm_ha_observation_changed_paths(transaction.observation, normalized)
-                if changed == frozenset({"/shared_allocation/resource_revision"}):
+                # As in ``_verify_vm_ha_transaction_preconditions``.
+                if changed == frozenset(
+                    {"/shared_allocation/resource_revision"}
+                ) or preparation_churn(state, before):
                     partial_tables = reconcile_preparation(self, before)
                     state = journal.state
                     transaction = t.cast(VMHAMigrationTransaction, state.transaction)
