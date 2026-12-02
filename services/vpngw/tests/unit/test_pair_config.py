@@ -6,6 +6,7 @@ import pytest
 import yaml
 
 from nebius_vpngw import pair_config as pair
+from nebius_vpngw.config_loader import MissingEnvironmentVariablesError, load_local_config
 from nebius_vpngw.config_template import DEFAULT_CONFIG_TEMPLATE
 from nebius_vpngw.schema import VPNGatewayConfig
 
@@ -16,6 +17,9 @@ def seed(side, ha):
     config["gateway"]["local_prefixes"] = [f"10.{10 if side == 'a' else 20}.0.0/16"]
     config["gateway_group"]["instance_count"] = 2 if ha else 1
     config["gateway_group"]["vm_ha"] = {"enabled": ha}
+    vm_spec = config["gateway_group"]["vm_spec"]
+    vm_spec.pop("ssh_public_key_path", None)
+    vm_spec["ssh_public_key"] = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAITestPairFixture"
     return config
 
 
@@ -54,8 +58,68 @@ def test_every_owner_combination_is_reciprocal_and_schema_valid(tmp_path, a, b, 
             tunnel["remote_public_ip"] = "192.0.2.1"
         VPNGatewayConfig.model_validate(config)
     for path in manifest_path.parent.iterdir():
-        assert stat.S_IMODE(path.stat().st_mode) == 0o600
+        assert stat.S_IMODE(path.stat().st_mode) == (0o700 if path.is_dir() else 0o600)
     assert stat.S_IMODE(manifest_path.parent.stat().st_mode) == 0o700
+
+
+@pytest.mark.parametrize("a,b", [(False, False), (False, True), (True, False), (True, True)])
+@pytest.mark.parametrize("mode", ["static", "bgp"])
+def test_generated_yaml_admission_is_independent_after_endpoint_binding(
+    tmp_path, monkeypatch, a, b, mode
+):
+    from typer.testing import CliRunner
+
+    from nebius_vpngw import cli
+    from nebius_vpngw.deploy import pair_phases
+
+    for side in pair.SIDES:
+        for index in range(2):
+            monkeypatch.delenv(f"VPNGW_PAIR_{side.upper()}_{index}_PUBLIC_IP", raising=False)
+    manifest = pair.create(tmp_path / "private", "regional", seed("a", a), seed("b", b), mode=mode)
+    paths = {side: manifest.parent / f"{side}.config.yaml" for side in pair.SIDES}
+    calls = []
+
+    def regional_engine(report, **options):
+        assert pair_phases.CURRENT.get() is None
+        config = load_local_config(options["local_config_file"])
+        calls.append((config["project_id"], config["gateway_group"]["name"]))
+
+    monkeypatch.setattr(cli, "_run_apply_reported", regional_engine)
+    for path in paths.values():
+        with pytest.raises(MissingEnvironmentVariablesError):
+            load_local_config(path)
+        result = CliRunner().invoke(cli.app, ["apply", "-c", str(path), "--dry-run"])
+        assert result.exit_code != 0
+    assert not calls
+
+    _, configs = pair.load(manifest)
+    for side, prefix in (("a", "192.0.2."), ("b", "198.51.100.")):
+        config = configs[side]
+        config["gateway_group"]["external_ips"] = [
+            [prefix + str(10 + index)] for index in range(config["gateway_group"]["instance_count"])
+        ]
+        paths[side].write_text(yaml.safe_dump(config))
+    pair.bind_endpoints(manifest)
+    before = {path: path.read_bytes() for path in (manifest, *paths.values())}
+
+    def unexpected_pair_admission(*args, **kwargs):
+        raise AssertionError("Standalone apply must not read the pair manifest")
+
+    with monkeypatch.context() as isolated:
+        isolated.setattr(pair, "load", unexpected_pair_admission)
+        for path in paths.values():
+            result = CliRunner().invoke(cli.app, ["apply", "-c", str(path), "--dry-run"])
+            assert result.exit_code == 0, result.output
+    assert calls == [("project-a", "regional-a"), ("project-b", "regional-b")]
+    assert all(path.read_bytes() == content for path, content in before.items())
+    pair.load(manifest, resolved=True)
+
+    changed = yaml.safe_load(paths["a"].read_text())
+    changed["connections"][0]["name"] = "independent-connection"
+    paths["a"].write_text(yaml.safe_dump(changed))
+    assert load_local_config(paths["a"])["connections"][0]["name"] == "independent-connection"
+    with pytest.raises(ValueError, match="differs from its saved assignments"):
+        pair.load(manifest, resolved=True)
 
 
 def test_creation_resumes_without_regenerating_secrets(tmp_path, monkeypatch):
@@ -78,9 +142,17 @@ def test_creation_resumes_without_regenerating_secrets(tmp_path, monkeypatch):
     pair.create(directory, "regional", left, right, mode="bgp")
     assert (directory / pair.ASSIGNMENTS).read_bytes() == saved
     assert (directory / "a.config.yaml").read_bytes() == first
-    before = {p.name: (p.stat().st_mtime_ns, p.read_bytes()) for p in directory.iterdir()}
+    before = {
+        p.name: (p.stat().st_mtime_ns, (p.read_bytes() if p.is_file() else None))
+        for p in directory.iterdir()
+        if p.is_file()
+    }
     pair.create(directory, "regional", left, right, mode="bgp")
-    assert {p.name: (p.stat().st_mtime_ns, p.read_bytes()) for p in directory.iterdir()} == before
+    assert {
+        p.name: (p.stat().st_mtime_ns, (p.read_bytes() if p.is_file() else None))
+        for p in directory.iterdir()
+        if p.is_file()
+    } == before
 
 
 def test_changed_intent_or_output_is_not_overwritten(tmp_path):
@@ -156,9 +228,15 @@ def test_status_admission_is_read_only_and_rejects_redirected_config(tmp_path):
     path = pair.create(
         tmp_path / "private", "regional", seed("a", False), seed("b", False), mode="static"
     )
-    before = {p.name: (p.stat().st_mtime_ns, p.read_bytes()) for p in path.parent.iterdir()}
+    before = {
+        p.name: (p.stat().st_mtime_ns, (p.read_bytes() if p.is_file() else None))
+        for p in path.parent.iterdir()
+    }
     pair.load(path)
-    assert {p.name: (p.stat().st_mtime_ns, p.read_bytes()) for p in path.parent.iterdir()} == before
+    assert {
+        p.name: (p.stat().st_mtime_ns, (p.read_bytes() if p.is_file() else None))
+        for p in path.parent.iterdir()
+    } == before
     manifest = json.loads(path.read_bytes())
     manifest["deployments"]["a"]["config"] = "../outside.yaml"
     path.write_text(json.dumps(manifest))
@@ -182,7 +260,9 @@ def test_pair_seed_does_not_reuse_probes_for_replaced_tunnel_identities(tmp_path
     path = pair.create(tmp_path / "pair", "regional", left, right, mode=mode)
     manifest, generated = pair.load(path)
     assert all(not config["gateway"].get("tunnel_probes") for config in generated.values())
-    before = {p.name: p.read_bytes() for p in path.parent.iterdir()}
+    before = {p.name: (p.read_bytes() if p.is_file() else None) for p in path.parent.iterdir()}
     assert pair.create(path.parent, "regional", left, right, mode=mode) == path
-    assert {p.name: p.read_bytes() for p in path.parent.iterdir()} == before
+    assert {
+        p.name: (p.read_bytes() if p.is_file() else None) for p in path.parent.iterdir()
+    } == before
     assert (left, right) == original

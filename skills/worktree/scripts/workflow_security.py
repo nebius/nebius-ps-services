@@ -35,14 +35,17 @@ PLACEHOLDERS = (
 )
 
 
-def contains_sensitive(value: str) -> bool:
+def contains_sensitive(value: str, *, reference_spans=frozenset()) -> bool:
     """Return whether non-placeholder text resembles sensitive material."""
 
-    for line in value.splitlines() or [value]:
+    for number, line in enumerate(value.splitlines() or [value], 1):
         if any(pattern.search(line) for pattern in SENSITIVE_PATTERNS):
             return True
         for match in GENERIC_ASSIGNMENT.finditer(line):
             if match.group("value").lower() in PLACEHOLDERS:
+                continue
+            if (match.group("separator") == "=" and not match.group("quote")
+                    and (number, match.start("value"), match.end("value")) in reference_spans):
                 continue
             # RFC 6749 names this exact field. A colon-labeled prose list of
             # that field plus another snake_case field is not its value.
@@ -77,6 +80,32 @@ def contains_sensitive(value: str) -> bool:
     return False
 
 
+def python_keyword_references(source):
+    """Exact Name spans in complete Python call syntax, never bare assignments."""
+    if len(source.encode()) > 1024 * 1024 or any(char in source for char in
+            ("\v", "\f", "\x1c", "\x1d", "\x1e", "\x85", "\u2028", "\u2029")):
+        return set()
+    try:
+        tree = ast.parse(source)
+    except (SyntaxError, ValueError, RecursionError):
+        return set()
+    lines, spans = source.split("\n"), set()
+    for call in ast.walk(tree):
+        if not isinstance(call, ast.Call):
+            continue
+        for keyword in call.keywords:
+            value = keyword.value
+            if (keyword.arg not in {"password", "secret", "token"} or not isinstance(value, ast.Name)
+                    or value.lineno != value.end_lineno or not value.id.isascii()):
+                continue
+            raw = lines[value.lineno - 1].encode()
+            start = len(raw[:value.col_offset].decode())
+            end = len(raw[:value.end_col_offset].decode())
+            if lines[value.lineno - 1][start:end] == value.id:
+                spans.add((value.lineno, start, end))
+    return spans
+
+
 class SensitiveTextStream:
     """Screen every UTF-8 line without retaining an aggregate Git diff.
 
@@ -93,10 +122,13 @@ class SensitiveTextStream:
 
     def _line(self):
         try:
-            self.sensitive |= contains_sensitive(self.pending.decode("utf-8"))
+            self.sensitive |= self._inspect(self.pending.decode("utf-8"))
         except UnicodeDecodeError:
             self.invalid = True
         self.pending.clear()
+
+    def _inspect(self, line):
+        return contains_sensitive(line)
 
     def feed(self, chunk: bytes):
         # The process owner keeps draining and hashing even after rejection.
@@ -120,3 +152,56 @@ class SensitiveTextStream:
         if self.invalid:
             raise ValueError("content screening requires bounded valid UTF-8 lines")
         return self.sensitive
+
+
+class GitSensitiveTextStream(SensitiveTextStream):
+    """Bind each permitted reference to the exact full-index Git postimage blob.
+
+    A hunk fragment cannot prove syntax: it may be inside an unchanged string.
+    Unknown framing, paths, large files or incomplete syntax get no exemption.
+    Raw source is held only for the current bounded file and is never persisted.
+    """
+
+    def __init__(self, load_blob):
+        super().__init__()
+        self.load_blob = load_blob
+        self._reset()
+
+    def _reset(self):
+        self.oid = self.path = self.line = None
+        self.remaining = 0
+        self.source = None
+        self.spans = set()
+        self.loaded = False
+
+    def _inspect(self, line):
+        spans = set()
+        if line.startswith("diff --git "):
+            self._reset()
+        elif match := re.fullmatch(r"index [0-9a-f]{40}\.\.([0-9a-f]{40})(?: [0-7]{6})?", line):
+            self.oid = match[1]
+        elif line.startswith("+++ ") and not self.remaining:
+            self.path = line[6:] if line.startswith("+++ b/") else None
+        elif match := re.fullmatch(r"@@ -[0-9]+(?:,[0-9]+)? \+([0-9]+)(?:,([0-9]+))? @@(?: .*)?", line):
+            self.line, self.remaining = int(match[1]), int(match[2] or "1")
+        elif self.line is not None and self.remaining and line.startswith(("+", " ")):
+            if (line.startswith("+") and self.oid and self.path and self.path.endswith(".py")
+                    and GENERIC_ASSIGNMENT.search(line)):
+                if not self.loaded:
+                    self.loaded = True
+                    raw = self.load_blob(self.oid)
+                    if raw is not None:
+                        try:
+                            source = raw.decode("utf-8")
+                        except UnicodeDecodeError:
+                            source = ""
+                        self.source = source.split("\n")
+                        self.spans = python_keyword_references(source)
+                if (self.source is not None and 1 <= self.line <= len(self.source)
+                        and self.source[self.line - 1] == line[1:]):
+                    spans = {(1, start + 1, end + 1) for row, start, end in self.spans if row == self.line}
+            self.line += 1
+            self.remaining -= 1
+        elif self.line is not None and not line.startswith(("-", "\\ No newline")):
+            self.line = None
+        return contains_sensitive(line, reference_spans=spans)

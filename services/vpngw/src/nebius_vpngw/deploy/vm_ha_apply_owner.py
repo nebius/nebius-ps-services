@@ -49,8 +49,8 @@ _FOREIGN_AUTHORITY_PREFIXES = (
     "enforced-route-preparation",
     "enforced-route-lock:",
 )
-# The controller-owned surface one automatic failover changes; any other cloud
-# drift keeps the strict checkpoint comparison.
+# The controller-owned ownership surface. The exact displaced Compute state
+# transition is admitted separately after member identity and alias checks.
 _OWNER_SURFACE = re.compile(
     r"/shared_allocation/(?:owner(?:/compute_id|/network_interface_name)?|resource_revision)"
     r"|/members/[0-9]+/(?:aliases(?:/[0-9]+)?|compute_revision)"
@@ -161,16 +161,6 @@ def refresh_owner(previous: VMHALifecycleState, *, observation: object) -> VMHAL
         raise ValueError("VM-HA activation owner refresh requires a changed exact cloud owner")
     if _leaf(leaves, "/shared_allocation/allocation_id") != previous.allocation_id:
         raise ValueError("VM-HA activation owner refresh shared allocation changed")
-    unexpected = sorted(
-        path
-        for path in vm_ha_observation_changed_paths(tx.observation, normalized)
-        if not _OWNER_SURFACE.fullmatch(path)
-    )
-    if unexpected:
-        raise ValueError(
-            "VM-HA activation owner refresh observed cloud drift beyond ownership at: "
-            + ", ".join(unexpected)
-        )
     indexes = {
         _leaf(leaves, path): path.split("/")[2]
         for path in leaves
@@ -178,6 +168,8 @@ def refresh_owner(previous: VMHALifecycleState, *, observation: object) -> VMHAL
     }
     members = []
     owners = 0
+    prior_leaves = dict(tx.observation)
+    stopped_owner_paths: set[str] = set()
     for member in previous.members:
         found = indexes.get(member.instance_name)
         if found is None or _leaf(leaves, f"/members/{found}/present") is not True:
@@ -203,6 +195,17 @@ def refresh_owner(previous: VMHALifecycleState, *, observation: object) -> VMHAL
         owners += owner
         if aliases != ((previous.allocation_id,) if owner else ()):
             raise ValueError("VM-HA activation owner refresh alias placement is not exact")
+        state_path = f"/members/{index}/state"
+        compute_state = _leaf(leaves, state_path)
+        if owner and compute_state != "running":
+            raise ValueError("VM-HA activation owner refresh requires the current owner running")
+        if (member.compute_id, member.network_interface_name) == displaced:
+            if compute_state not in ("running", "stopped"):
+                raise ValueError(
+                    "VM-HA activation owner refresh requires the displaced owner running or stopped"
+                )
+            if _leaf(prior_leaves, state_path) == "running" and compute_state == "stopped":
+                stopped_owner_paths.add(state_path)
         revision = observed("compute_revision")
         if revision != member.compute_revision:
             try:
@@ -214,6 +217,16 @@ def refresh_owner(previous: VMHALifecycleState, *, observation: object) -> VMHAL
         members.append(replace(member, alias_allocation_ids=aliases, compute_revision=revision))
     if owners != 1:
         raise ValueError("VM-HA activation owner refresh owner is not an exact member NIC")
+    unexpected = sorted(
+        path
+        for path in vm_ha_observation_changed_paths(tx.observation, normalized)
+        if not _OWNER_SURFACE.fullmatch(path) and path not in stopped_owner_paths
+    )
+    if unexpected:
+        raise ValueError(
+            "VM-HA activation owner refresh observed cloud drift beyond ownership at: "
+            + ", ".join(unexpected)
+        )
     bindings = dict(tx.resource_bindings)
     sequence = 1 + sum(1 for key in bindings if key.startswith(REFRESHED_PREFIX))
     bindings["shared-allocation-owner-compute"], bindings["shared-allocation-owner-nic"] = current
@@ -275,9 +288,8 @@ def require_unchanged(journal: Any, observation: object, *, node_ids: dict[Owner
     current = observed_owner(observation)
     if current == displaced:
         return
-    moved = (
-        f"from {node_ids.get(displaced, displaced[0])} to "
-        + (node_ids.get(current, current[0]) if current is not None else "no member")
+    moved = f"from {node_ids.get(displaced, displaced[0])} to " + (
+        node_ids.get(current, current[0]) if current is not None else "no member"
     )
     blocker = refresh_blocker(journal.state)
     if blocker is None and current is None:

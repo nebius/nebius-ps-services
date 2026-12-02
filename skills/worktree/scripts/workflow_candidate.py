@@ -172,7 +172,7 @@ def _checkpoint(run_dir: Path, execution: str, operation_id: str, message: str, 
             history.append(sealed["sha256"])
         coordinator["integration_head"] = current
         engine._save_coordinator(run_dir, execution, coordinator)
-        return {**sealed, "validation_command": [sys.executable,
+        return {**sealed, "validation_command": [sys.executable, "-B",
                 str(Path(__file__).with_name("workflow_transition.py")), "validate-candidate",
                 "--run-dir", str(run_dir), "--execution", execution],
                 "working_directory": str(integration)}

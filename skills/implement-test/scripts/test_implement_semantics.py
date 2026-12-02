@@ -103,7 +103,17 @@ class SemanticsTests(unittest.TestCase):
         self.assertNotEqual(first["basis_sha256"], impact.canonical_digest(basis))
         execution.seal_feature(fixture.run_dir, "FEAT-001", "validation and alignment passed", "test: final specs")
         execution.promote_feature(fixture.run_dir, "FEAT-001", "delivery checked")
-        objectives.complete_run(fixture.run_dir, fixture.session)
+        # This admission-basis case uses the manual completion adapter;
+        # automatic aggregate delivery and cleanup have separate regressions.
+        run = state.read(fixture.run_dir / "run.json")
+        self.assertTrue(run["automatic_outer"])
+        self.assertEqual(run["owner"], "implement")
+        state.write(fixture.run_dir / "run.json", {**run, "automatic_outer": False})
+        # Lease release is a neighboring fixture boundary; retain the real
+        # completion and admission-basis checks for this completed assignment.
+        import workflow_interop as interop
+        with patch.object(interop, "_reconcile", return_value={"state": "released"}):
+            objectives.complete_run(fixture.run_dir, fixture.session)
         basis = impact.verify_execution(fixture.run_dir, "FEAT-001", coordinator["plan_digest"], fixture.project)
         admission = state.read(fixture.run_dir / "execution/FEAT-001/admissions" / (first["task_id"] + ".json"))
         semantics._validate_admission_basis(fixture.run_dir, first, admission, basis, impact, state)

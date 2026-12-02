@@ -40,6 +40,189 @@ def test_request_is_exact_pure_and_credential_independent(monkeypatch):
     onboarding.assert_accepted(value)
 
 
+def test_handoff_explains_oauth_custody_and_admin_managed_tags(monkeypatch):
+    monkeypatch.setattr(secretstash, "sdk_context", lambda *a, **k: pytest.fail("credential read"))
+    value = linked()["infra"]["components"][0]
+    value["tailscale"]["auth"]["client_secret_ref"] = "env:PRIVATE_REFERENCE"
+    request = onboarding.request(value)
+    before = copy.deepcopy(request)
+    summary = onboarding.handoff(request)
+    assert "Receive an OAuth client_id and client_secret securely" in summary
+    assert "single-use gateway enrollment keys and manage devices" in summary
+    assert "SecretStash: oauth" in summary
+    assert "storage destination, not a credential" in summary
+    assert "Leave cxcli's tag_owners empty" in summary
+    assert "issue the OAuth credential for those exact tags" in summary
+    assert "auth_keys, devices:core, devices:routes:read" in summary
+    assert "PRIVATE_REFERENCE" not in summary
+    assert request == before
+    assert request["intent_sha256"] == onboarding.fingerprint(value)
+
+
+def test_handoff_preserves_explicit_owners_and_individual_grants():
+    value = row()
+    value["tailscale"]["policy"]["tag_owners"] = ["group:network-admins"]
+    value["tailscale"]["policy"]["rules"].extend(
+        [
+            {
+                "sources": ["group:ops"],
+                "destinations": ["10.20.0.5/32"],
+                "protocol": "all",
+                "ports": [],
+            },
+            {
+                "sources": ["group:monitoring"],
+                "destinations": ["10.20.0.6/32"],
+                "protocol": "icmp",
+                "ports": [],
+            },
+        ]
+    )
+    summary = onboarding.handoff(onboarding.request(value))
+    assert "Tag owners to approve: group:network-admins" in summary
+    assert "Leave cxcli's tag_owners empty" not in summary
+    assert "group:users -> 10.20.0.0/24: tcp:443" in summary
+    assert "group:ops -> 10.20.0.5/32: all protocols and ports" in summary
+    assert "group:monitoring -> 10.20.0.6/32: icmp:*" in summary
+    assert "protected env:NAME or file:PATH reference" in summary
+    assert "SecretStash" not in summary
+
+
+@pytest.mark.parametrize(
+    "approval,automatic", [("external", True), ("external", False), ("api", False)]
+)
+def test_handoff_distinguishes_route_approval_choices(approval, automatic):
+    value = row()
+    value["tailscale"]["approval"] = approval
+    value["tailscale"]["policy"]["auto_approve"] = automatic
+    summary = onboarding.handoff(onboarding.request(value))
+    if approval == "api":
+        assert "delegate approval of the requested routes to cxcli (devices:routes)" in summary
+        assert "devices:routes:read" not in summary
+    elif automatic:
+        assert "configure these autoApprovers" in summary
+        assert "10.20.0.0/24: tag:router" in summary
+    else:
+        assert "manually approve the requested routes on each enrolled gateway" in summary
+
+
+def test_auth_key_handoff_does_not_request_oauth_or_secretstash():
+    value = row()
+    value["tailscale"]["auth"] = {"mode": "auth-key"}
+    value["inputs"]["replicas"] = 1
+    summary = onboarding.handoff(onboarding.request(value))
+    assert "Gateways: 1" in summary
+    assert (
+        "one single-use, non-ephemeral, tagged auth key and its API key ID per gateway" in summary
+    )
+    assert (
+        "OAuth" not in summary and "client_secret" not in summary and "SecretStash" not in summary
+    )
+    assert "API credentials are still required for retirement" in summary
+
+
+def test_auth_key_api_approval_requests_separate_management_credentials():
+    value = linked()["infra"]["components"][0]
+    value["tailscale"]["auth"]["mode"] = "auth-key"
+    value["tailscale"]["approval"] = "api"
+    summary = onboarding.handoff(onboarding.request(value))
+    assert "one single-use, non-ephemeral, tagged auth key" in summary
+    assert "Also obtain OAuth client_id and client_secret" in summary
+    assert "SecretStash: oauth" in summary
+    assert "OAuth scopes: auth_keys, devices:core, devices:routes" in summary
+    assert "create single-use gateway enrollment keys" not in summary
+
+
+def test_draft_handoff_identifies_missing_fields():
+    value = row()
+    value["tailscale"] = {"stage": "infrastructure", "routes": ["10.20.0.0/24"]}
+    summary = onboarding.handoff(onboarding.request(value))
+    assert "DRAFT: complete these fields before sending: tailnet, tags, onboarding.owner" in summary
+    assert "policy.rules" in summary
+    assert "Draft for review; missing fields must be completed before approval" in summary
+    assert "Please approve this" not in summary
+
+
+def test_handoff_escapes_nonprinting_unicode_but_preserves_international_text():
+    value = row()
+    value["tailscale"]["stage"] = "infrastructure"
+    value["tailscale"]["onboarding"]["purpose"] = "Accès privé 日本語 \u009b31m \u202e"
+    validate(value)
+    summary = onboarding.handoff(onboarding.request(value))
+    assert "Accès privé 日本語" in summary
+    assert "\u009b" not in summary and "\u202e" not in summary
+    assert "\\x9b31m" in summary and "\\u202e" in summary
+
+
+def test_markdown_handoff_renders_literal_text_and_separate_access_rules():
+    from markdown_it import MarkdownIt
+
+    value = row()
+    value["tailscale"]["stage"] = "infrastructure"
+    value["tailscale"]["onboarding"]["purpose"] = "Use <developers> and `cluster-a` only; ```"
+    value["tailscale"]["policy"]["rules"].append(
+        {
+            "sources": ["group:ops"],
+            "destinations": ["10.20.0.5/32"],
+            "protocol": "tcp",
+            "ports": ["22"],
+        }
+    )
+    validate(value)
+    request = onboarding.request(value)
+    tokens = MarkdownIt().parse(onboarding.markdown(request))
+    literal_blocks = [token.content for token in tokens if token.type == "code_block"]
+    assert literal_blocks == [onboarding.handoff(request) + "\n"]
+    assert "<developers>" in literal_blocks[0]
+    assert (
+        "group:users -> 10.20.0.0/24: tcp:443\n  group:ops -> 10.20.0.5/32: tcp:22"
+        in literal_blocks[0]
+    )
+    json_blocks = [
+        token.content for token in tokens if token.type == "fence" and token.info == "json"
+    ]
+    assert len(json_blocks) == 1 and json.loads(json_blocks[0]) == request
+
+
+@pytest.mark.parametrize("json_output", [False, True])
+def test_request_cli_and_exports_preserve_complete_json(tmp_path, monkeypatch, json_output):
+    from typer.testing import CliRunner
+
+    from nebius_cxcli import cli
+    from nebius_cxcli.tailscale_cli_io import emit
+
+    commands, value, path, writes = handoff_fixture(tmp_path, monkeypatch)
+    monkeypatch.setattr(commands, "emit", emit)
+    # Avoid terminal wrapping when comparing the JSON after the human handoff.
+    monkeypatch.setattr(cli.console, "width", 1000)
+    value["tailscale"]["onboarding"]["purpose"] = "[bold]literal[/bold]\n\x1b[31m"
+    expected = onboarding.request(value)
+    out = tmp_path / "handoff"
+    args = ["request", str(path), "--out", str(out)] + (["--json"] if json_output else [])
+    result = CliRunner().invoke(commands.app, args)
+    assert result.exit_code == 0, result.output
+    if json_output:
+        assert json.loads(result.output) == expected
+        assert "What to do" not in result.output
+    else:
+        summary, structured = result.output.split("\nComplete request JSON\n", 1)
+        assert summary.startswith("What to do")
+        assert "--- Copy for the Tailscale administrator ---" in summary
+        assert "[bold]literal[/bold]\\n\\u001b[31m" in summary
+        assert "\x1b" not in summary
+        assert json.loads(structured) == expected
+    assert not writes and path.read_text() == "initial"
+    exported = out / "tailscale-admin-request.json"
+    markdown = out / "tailscale-admin-request.md"
+    assert json.loads(exported.read_text()) == expected
+    contents = markdown.read_text()
+    assert "    " + onboarding.handoff(expected).splitlines()[0] in contents
+    assert json.loads(contents.split("```json\n", 1)[1].rsplit("\n```", 1)[0]) == expected
+    assert exported.stat().st_mode & 0o777 == 0o600
+    assert markdown.stat().st_mode & 0o777 == 0o600
+    assert out.stat().st_mode & 0o777 == 0o700
+
+
 def test_rules_preserve_separate_source_destination_ports():
     value = row()
     value["tailscale"]["policy"]["rules"].append(

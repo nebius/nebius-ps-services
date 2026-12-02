@@ -484,6 +484,7 @@ jobs:
           python -B implement/scripts/test_implement_contract.py
           python -B sdlc-start/scripts/test_validate_project_specs.py
           python -B sdlc-start/scripts/test_sdlc_start_contract.py
+          python -B sdlc-start/scripts/test_initialize_phase.py
           python -B -m unittest discover \
             -s sdlc-start/assets/hooks/tests -p 'test_*.py'
           python -B -m unittest discover -s implement-test/scripts -p 'test_*.py'
@@ -492,6 +493,7 @@ jobs:
           python -B agent-nebius-auth-setup/scripts/test_install_hook_registration.py
           python -B agent-nebius-auth-setup/scripts/test_pre_tool_use_nebius_auth.py
           python -B sdlc-classify-failure/scripts/test_repair_control.py
+          python -B sdlc-classify-failure/scripts/test_repair_initial_setup.py
           python -B sdlc-classify-failure/scripts/test_repair_source.py
           python -B sdlc-classify-failure/scripts/test_repair_helper_cursor.py
           python -B sdlc-classify-failure/scripts/test_repair_helper_continuation.py

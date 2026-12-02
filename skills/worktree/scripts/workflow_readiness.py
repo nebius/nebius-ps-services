@@ -1,6 +1,10 @@
 """Coordinator-issued, convergent SDLC steering readiness; never a phase runner."""
 from __future__ import annotations
 
+if __name__ == "__main__":
+    from workflow_runtime import dispatch
+    dispatch(__file__)
+
 import hashlib
 import json
 import os

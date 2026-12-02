@@ -66,7 +66,6 @@ from .config_loader import (
 from .config_template import DEFAULT_CONFIG_TEMPLATE
 from .config_wizard import (
     WizardCancelled,
-    WizardInterrupted,
     WizardValidationError,
     run_config_wizard,
 )
@@ -201,6 +200,7 @@ from .vm_ha_managed_credentials import (
     ensure_managed_vm_ha_credentials,
     inspect_managed_vm_ha_credentials,
 )
+from .wizard_shared import WizardInterrupted
 
 DEFAULT_CONFIG_FILENAME = "nebius-vpngw.config.yaml"
 _NEBIUS_REGION_HELP = "Nebius region; precedence is --region, gateway_group.region, then region_id"
@@ -7311,6 +7311,12 @@ def _prepare_ordinary_apply(
             )
             if result_report is not None:
                 result_report.plan(("settle-predecessor",), approval=settlement.approval)
+                result_report.review = {
+                    "planner": "ordinary-command",
+                    "kind": "settlement",
+                    "digest": settlement.approval,
+                    "plan": settlement.mapping(),
+                }
             if settlement.resumed and not dry_run:
                 if supplied not in {None, settlement.approval}:
                     raise PreparationBlocked("approval-state-changed")
@@ -7449,6 +7455,13 @@ def _prepare_ordinary_apply(
             routes=routes,
             publication=publication,
         )
+    if result_report is not None:
+        result_report.review = {
+            "planner": "ordinary-command",
+            "kind": "disruption",
+            "digest": command.approval if command.plan.effects else None,
+            "plan": command.plan.mapping(),
+        }
     approved = False
     if publication is not None and publication.required and not fresh_names:
         print(
@@ -12470,8 +12483,12 @@ def _apply_impl(
                 raise
         from .deploy import pair_phases
 
-        pair_phases.reached("prepared", command_journal)
-        pair_phases.reached("originating", command_journal)
+        if ordinary_command is None or ordinary_command.plan.effects:
+            pair_phases.reached("prepared", command_journal)
+            pair_phases.reached("originating", command_journal)
+        # An unchanged command has no transaction after repair retirement. Its
+        # verified result below satisfies pair barriers through release_for;
+        # never reuse an old transaction or publish new mutation authority.
     else:
         if _activate_bound_vm_ha(
             vm_manager=vm_mgr,
@@ -26280,17 +26297,17 @@ def _confirm_vm_ha_healthy(
             ):
                 return current
             previous = current
-    from .deploy.apply_diagnostics import VerificationFailure
+        from .deploy.apply_diagnostics import VerificationFailure
 
-    failure = Failure("verify-ha", "health-observations-did-not-agree")
-    raise _VMHAApplyConvergenceFailed(
-        "Consecutive fresh observations did not confirm healthy HA",
-        reason="health-observations-did-not-agree",
-        next_action=(
-            "run status to inspect the remaining health predicates, resolve their "
-            "prerequisites, then rerun apply with the same configuration"
-        ),
-    ) from VerificationFailure(failure, failure)
+        failure = Failure("verify-ha", "health-observations-did-not-agree")
+        raise _VMHAApplyConvergenceFailed(
+            "Consecutive fresh observations did not confirm healthy HA",
+            reason="health-observations-did-not-agree",
+            next_action=(
+                "run status to inspect the remaining health predicates, resolve their "
+                "prerequisites, then rerun apply with the same configuration"
+            ),
+        ) from VerificationFailure(failure, failure)
 
 
 def _observe_vm_ha_auto_healing_projection(

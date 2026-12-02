@@ -96,29 +96,37 @@ reconciliation never grants acceptance, delivery or a renewed repair allowance.
 ## Support-Source Repair Commits
 
 When existing user authority covers necessary support-source repairs and their
-local commits, the bound coordinator may use private `seal-support-repair`
-between executions. First establish that authority from the accepted objective
+local commits, the bound Implement coordinator may use private `seal-support-repair`
+after affected writers are quiescent. First establish that authority from the accepted objective
 and conversation; a matching constraint digest binds evidence but never creates
 permission. Do not fabricate a root-turn receipt or reuse a closed root grant.
 This is Worktree's local transaction owner within GCM's existing source-first
 repair procedure, not a new repair, permission or budget workflow.
+For SDLC, the coordinator sends `coordinator-request-support`; HQ allocates and
+seals the source repair through `hq-allocate-support-repair` and
+`hq-seal-support-repair`. Bundle packaging binds that HQ generation, while the
+coordinator retains runtime adoption and product repair accounting.
 
 Pass a `workflow/support-repair-candidate-v1` with operation ID, current objective
-digest, accepted constraint index/digest, exact original source branch/head,
+digest, accepted constraint index/digest, exact registered repair branch/head,
 reviewed file hashes/modes, a private `context/` review path/digest and commit
 message. The `workflow/support-repair-review-v1` binds the same head and file map,
 passed code/security reviews and a nonempty list of executed validation checks.
 Review scope includes every changed file. Unobserved qualification stays explicit
 in the checks; it cannot be represented as passing evidence.
 
-The installed local-source marker constrains paths to the physical skill
-catalog in the allocated workflow's original repository. Product paths,
-default branches, symlinks, deletes, unrelated dirt, stale evidence, foreign
-coordinators, active/frozen executions, resource leases and competing claims
-block the operation. Reserve exact catalog paths in the project registry and
-use the shared repository lock and normal Git hooks. Stage with root `git add -A`
-only after exact reviewed bytes and executable modes match. Journal the candidate
-tree, stage and recheck the index, then commit through the transaction owner.
+The run's source provenance identifies the owning skills repository. Allocate a
+registered repair checkout there before edits, with explicit file claims. It may
+be a different repository from the product. Product paths, symlinks, deletes,
+unrelated dirt, stale evidence, foreign coordinators, active author/worker
+operations, resource leases and competing claims block sealing. Quiescent
+unfinished executions may repair their helpers without changing frozen history.
+Use the shared repository lock and normal Git hooks; stage root `git add -A`
+only after reviewed bytes and executable modes match. Preserve index timestamps
+when previewing its tree. Journal the candidate tree and verify the real index.
+Package the sealed repair through the supported installer's runtime-bundle mode;
+ordinary run repairs never overwrite global installations. Explicit adoption
+requires tests, compatibility review and quiescence, and never resumes pause.
 
 Interrupted operations recover only the journaled clean direct child, with the
 exact parent, tree, message and committed file hashes/modes; replay never creates
@@ -314,7 +322,11 @@ before fresh recovery can run. Ordinary assignment verification is unchanged.
 
 Canonical public entry is `$implement [request]` or `$sdlc-start [objective]`.
 Bare invocation consumes the current unambiguous plan or this session's recorded
-active binding. Cross-session continuation requires `continue [project-folder]`.
+active binding. SDLC public intake always binds HQ separately from its native
+coordinator. `continue [project-folder]` defaults to the current project and
+requires no session identifier. Its [continuation owner](session-renewal.md)
+reconnects healthy execution or admits a recovery-only successor. Implement keeps
+its existing coordinator intake and quiescent cross-session continuation.
 Help is read-only. Old workspace/file/integrate/remove commands have no aliases.
 Resolve ambiguity with readable project/objective descriptions.
 
@@ -322,7 +334,9 @@ Private `workflow_intake.py --owner implement|agentic-sdlc` provides `accept`,
 `observe`, `continue`, `fence`, `refinement-ready`, `settle-objective`, `complete`,
 `retire-fenced-waves`, `resume-replanned` and `cancel-complete`. These are internal
 transitions, not additional public skill commands. `accept` takes the exact project
-and an owner-private normalized candidate. Material steering uses `--revise`.
+and an owner-private normalized candidate. Implement material steering uses
+`--revise`; the bound SDLC coordinator uses private `coordinator-revise`. HQ
+relays steering and never impersonates the execution coordinator.
 
 The normalized objective has exactly outcome (text), scope, constraints,
 acceptance_criteria, clarifications (lists of text), and provenance (kind
@@ -336,13 +350,12 @@ State lives under `<agent-home>/implement/` or `<agent-home>/sdlc-runs/`, outsid
 one exact run. `active-run.json` selects a project run but never grants ownership.
 `active.lock` is the coordinator ownership projection. Session-start observation
 may restore a recorded binding; it cannot select a sole active run or dispatch work.
-A different native session takes ownership only through explicit continuation after
-writer quiescence. Native session identity is never a caller-authored token.
-For user-authorized fresh coordinator sessions, follow
-[session renewal](session-renewal.md): freeze the checkpoint, release the old
-coordinator, record one native launch, bind its observed successor and admit only
-that session. Retired predecessors cannot reclaim the run. This private protocol
-preserves the objective, outer lease, execution history and repair budgets.
+Implement transfers coordinator ownership only through explicit quiescent
+continuation. SDLC uses [HQ continuation](session-renewal.md): rebind HQ without
+changing a healthy coordinator or its workers; replace only observed incapable
+execution through one reserved launch, observed target and private recovery claim.
+Native identity is never a caller-authored token. Recovery preserves accepted
+intent, original effects, outer ownership and lifetime repair accounting.
 
 ## Immutable execution basis
 
@@ -436,14 +449,13 @@ validation requirements. An atomic pointer selects the current immutable basis.
 Assignments/results include its digest. Dispatch, admission, integration and
 promotion reject stale bases. Historical evidence remains bound to its old basis.
 
-Execute committed history. Detached/unborn states fail before execution. On dirty
-source, the root must declare complete committed input dependencies in private
-`workflow/input-dependencies-v1` (`base_head`, `complete: true`, `claims`) before
-excluding unrelated dirt. A dirty read dependency or write claim blocks; uncommitted
-content is never copied. Preserve unrelated files and the original checkout.
-Automatic outer intake applies this check before allocation as described in
-[automatic projects](automatic-projects.md). Private accept/continue admit the
-source-bound declaration; there is no public allow-dirty option.
+Execute the retained committed input in an owned checkout allocated before
+repository writes. Detached/unborn starts fail. Human working files and indexes
+remain independent. Optional private `workflow/input-dependencies-v1`
+declarations bind shared reads to the retained commit; supplied stale or
+incomplete declarations fail. Never copy uncommitted human content. See
+[automatic projects](automatic-projects.md) for supported starts, claim expansion
+and the unchanged public invocation surface.
 
 Declarations are archived immutably at `input-declarations/<sha256>.json`.
 `input-dependencies.json` selects the current declaration; each frozen execution
@@ -699,18 +711,16 @@ ownership markers and obsolete state are unsupported and remain untouched.
 
 ## Delivery
 
-On an eligible non-default primary branch, both coordinators automatically create
-an outer per objective. Inner execution fast-forwards that stable outer; combined
-acceptance then validates the latest descendant aggregate plus the child before
-source promotion and cleanup. Ordinary aggregate work may continue between those
-short reservations. Dirty or switched source waits; rewritten source blocks.
-See [automatic projects](automatic-projects.md) for shared claims, capacity,
-correction and original-folder status/continuation.
-
-Direct Implement execution on default or an unknown default retains its verified
-feature checkout as local delivery. An explicitly supplied manual outer remains
-externally owned and requires its separate integration handoff. Retain recovery
-artifacts whenever safe cleanup cannot be proven.
+Both coordinators allocate an execution outer on supported default, feature and
+linked-checkout starts. Inner execution fast-forwards that stable outer. Final
+aggregation chooses the current human non-default branch, or creates an owned
+delivery checkout from the fresh remote default. Reconcile the workflow delta
+against that destination using the original input, then validate the exact
+combined tree and runtime version. Destination movement requires new validation;
+human commits and publication remain free until the brief guarded promotion.
+Dirty final destinations remain pending. An existing manual parent remains its
+own lifecycle. See [automatic projects](automatic-projects.md) for generations,
+crash recovery and exact original-folder continuation.
 
 SDLC retains remote Git prerequisites, phase gates, remediation budgets, managed
 outer-worktree leases, UAT and exact-commit remote-action authorization. Post-promotion

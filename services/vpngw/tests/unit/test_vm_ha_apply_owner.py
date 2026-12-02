@@ -27,7 +27,7 @@ STAGED = ("stage-node-0", "stage-node-1")
 NODE_IDS = {("vm-0", "eth0"): "node-0", ("vm-1", "eth0"): "node-1"}
 
 
-def observation(owner: int, *, revisions=(7, 8), routes=()) -> dict:
+def observation(owner: int, *, revisions=(7, 8), routes=(), states=("running", "running")) -> dict:
     return {
         "members": [
             {
@@ -38,6 +38,7 @@ def observation(owner: int, *, revisions=(7, 8), routes=()) -> dict:
                 "instance_name": f"gateway-{index}",
                 "network_interface_name": "eth0",
                 "present": True,
+                "state": states[index],
             }
             for index in range(2)
         ],
@@ -51,7 +52,7 @@ def observation(owner: int, *, revisions=(7, 8), routes=()) -> dict:
     }
 
 
-def activating(*, completed=STAGED, pending=None, bindings=None):
+def activating(*, completed=STAGED, pending=None, bindings=None, states=("running", "running")):
     active = _missing_standby_state(start_replacement=False)
     merged = dict(active.transaction.resource_bindings)
     merged.update(bindings or {})
@@ -63,7 +64,7 @@ def activating(*, completed=STAGED, pending=None, bindings=None):
             pending_effect=pending,
             completed_effects=tuple(sorted(completed)),
             resource_bindings=tuple(sorted(merged.items())),
-            observation=normalize_vm_ha_observation(observation(0)),
+            observation=normalize_vm_ha_observation(observation(0, states=states)),
         ),
     )
 
@@ -179,3 +180,51 @@ def test_require_unchanged_is_silent_for_the_bound_owner():
     journal = Journal(activating())
     require_unchanged(journal, observation(0), node_ids=NODE_IDS)
     assert journal.written == []
+
+
+def test_normal_failover_persists_stopped_former_owner_before_retry():
+    journal = Journal(activating())
+    moved = observation(1, revisions=(8, 9), states=("stopped", "running"))
+    with pytest.raises(ApplyOwnerChanged):
+        require_unchanged(journal, moved, node_ids=NODE_IDS)
+    assert len(journal.written) == 1
+    assert bound_owner(journal.state) == ("vm-1", "eth0")
+    leaves = dict(journal.state.transaction.observation)
+    assert json.loads(leaves["/members/0/state"]) == "stopped"
+    assert json.loads(leaves["/members/1/state"]) == "running"
+    require_unchanged(journal, moved, node_ids=NODE_IDS)
+    assert len(journal.written) == 1
+
+
+@pytest.mark.parametrize("state", ["stopped", "stopping", "error", "unknown", None])
+def test_refresh_refuses_non_running_new_owner(state):
+    with pytest.raises(ValueError, match="current owner running"):
+        refresh_owner(activating(), observation=observation(1, states=("stopped", state)))
+
+
+@pytest.mark.parametrize("state", ["stopping", "error", "unknown", None])
+def test_refresh_refuses_unhealthy_displaced_owner(state):
+    with pytest.raises(ValueError, match="displaced owner running or stopped"):
+        refresh_owner(activating(), observation=observation(1, states=(state, "running")))
+
+
+def test_refresh_accepts_unchanged_stopped_former_owner():
+    successor = refresh_owner(
+        activating(states=("stopped", "running")),
+        observation=observation(1, states=("stopped", "running")),
+    )
+    assert bound_owner(successor) == ("vm-1", "eth0")
+
+
+@pytest.mark.parametrize("before", [("stopped", "running"), ("running", "stopped")])
+def test_refresh_refuses_other_member_state_transitions(before):
+    with pytest.raises(ValueError, match="beyond ownership at: /members/"):
+        refresh_owner(activating(states=before), observation=observation(1))
+
+
+@pytest.mark.parametrize("index", [0, 1])
+def test_refresh_refuses_missing_member_state(index):
+    moved = observation(1, states=("stopped", "running"))
+    del moved["members"][index]["state"]
+    with pytest.raises(ValueError, match="owner running"):
+        refresh_owner(activating(), observation=moved)

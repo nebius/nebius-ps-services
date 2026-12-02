@@ -954,6 +954,15 @@ class GitLifecycleTests(WorkerResultContractCases, unittest.TestCase):
 
     def setUp(self) -> None:
         import workflow_capacity
+        # Core execution fixtures construct synthetic run state rather than an
+        # automatic registered runtime. Runtime dispatch is qualified separately.
+        helper = mock.patch("workflow_runtime.assignment_helper",
+                            side_effect=lambda assignment: Path(assignment["execution_helper"]))
+        helper.start()
+        self.addCleanup(helper.stop)
+        workspace = mock.patch("workflow_workspace.guard_paths")
+        workspace.start()
+        self.addCleanup(workspace.stop)
         memory = mock.patch.object(workflow_capacity, "_memory_sample", side_effect=lambda: {
             "status": "normal", "available_bytes": 16 * 2**30,
             "observed_at": datetime.now(timezone.utc).isoformat(), "method": "linux_memavailable"})
@@ -3422,8 +3431,10 @@ class ManagedOuterLifecycleTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary).resolve() / "workspace with spaces"
             root.mkdir()
+            session = "deterministic-coordinator"
             environment = mock.patch.dict(os.environ, {"CODEX_HOME": str(root / "codex-home"),
-                                                       "CLAUDE_CONFIG_DIR": str(root / "claude-home")})
+                                                       "CLAUDE_CONFIG_DIR": str(root / "claude-home"),
+                                                       "SKILLS_AGENT": "codex", "CODEX_THREAD_ID": session})
             environment.start()
             self.addCleanup(environment.stop)
             origin = root / "origin.git"
@@ -3467,26 +3478,23 @@ class ManagedOuterLifecycleTests(unittest.TestCase):
             manager = importlib.util.module_from_spec(spec)
             sys.modules[spec.name] = manager
             spec.loader.exec_module(manager)
-            with mock.patch.object(manager.secrets, "token_hex", return_value="a7c2f9"):
-                outer = manager.add_worktree(
-                    cwd=selected, project=None, task_slug="agentic-sdlc-composed"
-                )
-            outer_root = Path(str(outer["worktree"]))
-            outer_selected = Path(str(outer["scope_cwd"]))
             import workflow_objectives as objectives
+            import workflow_projects as projects
             from workflow_refinement import refinement, settle
             from workflow_impact import CLAIM_SCHEMA
             from workflow_state import WorkflowError, read
             from project_specs_lib.impact import statement_inventory
 
-            session = "deterministic-coordinator"
             home = root / "codex-home"
-            run_dir = Path(objectives.accept(outer_selected, home, "agentic-sdlc", session, {
+            run_dir = Path(objectives.accept(selected, home, "agentic-sdlc", session, {
                 "outcome": "Implement selected behavior", "scope": ["selected project"],
                 "constraints": [], "acceptance_criteria": ["all declared tests pass"],
                 "clarifications": [],
                 "provenance": {"kind": "direct_request", "source_sha256": "a" * 64},
             }, max_parallel_workers=1)["run_dir"])
+            outer = projects.get(run_dir)["outer"]
+            outer_root = Path(outer["worktree"])
+            outer_selected = Path(outer["scope_cwd"])
             refined = refinement(run_dir)
             claim = {key: refined[key] for key in ("objective_id", "revision", "intent_sha256")}
             claim.update(schema=CLAIM_SCHEMA, declared_effects=["execution"],
@@ -3762,6 +3770,11 @@ class ManagedOuterLifecycleTests(unittest.TestCase):
             )
             self.assertEqual(reconciled_lease["promotion_heads"][-1], promoted_head)
 
+            # Intake stays isolated; this fixture now selects the manual
+            # completion adapter to exercise real lease/source integration.
+            run = read(run_dir / "run.json")
+            self.assertTrue(run["automatic_outer"])
+            write_private(run_dir / "run.json", {**run, "automatic_outer": False})
             complete_evidence = {
                 "final_alignment": "passed",
                 "uat": "passed",

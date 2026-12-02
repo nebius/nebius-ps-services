@@ -467,16 +467,33 @@ def seal_completed_test_revision(run, execution, revision_id, review_path, messa
         return sealed
 
 
-def _completed(run, execution, coordinator):
-    require(not coordinator.get(MARKER), "complete the selected test revision before continuing")
+def _history_rows(coordinator):
     history = coordinator.get(HISTORY, [])
     require(isinstance(history, list) and len(history) <= 32, "invalid completed test revision history")
+    require(all(isinstance(row, dict) and set(row) == {"revision_id", "sha256"}
+                and all(isinstance(value, str) and HASH.fullmatch(value) for value in row.values()) for row in history),
+            "invalid completed test revision history row")
+    require(len({row["revision_id"] for row in history}) == len(history), "duplicate completed revision")
+    return history
+
+
+def _completed(run, execution, coordinator, *, historical=False):
+    require(not coordinator.get(MARKER), "complete the selected test revision before continuing")
+    history = _history_rows(coordinator)
+    if historical:
+        # A retained event authenticates its old coordinator snapshot. Later
+        # seals cannot rewrite that snapshot, nor may it select an arbitrary
+        # subset of today's history. Do not recursively qualify later repairs
+        # while replaying the event that authorized them.
+        current = engine._load_coordinator(run, execution)
+        require(history and _history_rows(current)[:len(history)] == history
+                and current["integration_worktree"] == coordinator["integration_worktree"],
+                "historical completed revisions are not the selected prefix")
     directory = engine.execution_dir(run, execution) / "completed-test-revisions"
     published = list(directory.glob("*/sealed.json"))
     require(len(published) <= 32, "completed revision archive exceeds its bound")
-    require(all(isinstance(row, dict) and set(row) == {"revision_id", "sha256"}
-                and all(isinstance(value, str) and HASH.fullmatch(value) for value in row.values()) for row in history)
-            and {path.parent.name for path in published} == {row["revision_id"] for row in history},
+    selected_ids, published_ids = {row["revision_id"] for row in history}, {path.parent.name for path in published}
+    require(selected_ids <= published_ids if historical else selected_ids == published_ids,
             "selected completed history omits or invents a sealed revision")
     records = []
     for index, row in enumerate(history):
@@ -505,12 +522,9 @@ def _completed(run, execution, coordinator):
             engine.sha256_bytes(revision._raw_git(integration, "show", sealed["head"] + ":" + name)) == row["sha256"]
             for name, row in sealed["after"].items()), "sealed driver bytes changed")
         if _is_pin(prepared):
-            require(_record(directory / "projection-after-intent.json", "projection-intent") == sealed["projection_after"]["intent"]
-                    and _record(directory / "projection-after.json", "projection") == sealed["projection_after"]["result"],
-                    "completed projection archive changed")
+            _pin_projection_records(directory, sealed["projection_after"], "projection-after")
             _verify_pin_projection(integration, prepared, sealed["projection_after"], sealed["head"])
         records.append((prepared, sealed))
-    require(len({row["revision_id"] for row in history}) == len(history), "duplicate completed revision")
     return records
 
 
@@ -918,15 +932,14 @@ def _verify_pin_archive(run, execution, prepared, *, active):
                _repair_owner()._load_event(run, execution, authority["event_id"]))
     directory = _directory(run, execution, prepared["revision_id"])
     projection = prepared["projection"]
-    require(_record(directory / "projection-before-intent.json", "projection-intent") == projection["intent"]
-            and _record(directory / "projection-before.json", "projection") == projection["result"]
-            and projection["intent"]["schema"] == PIN_PREFIX + "projection-intent-v1"
+    _pin_projection_records(directory, projection, "projection-before")
+    require(projection["intent"]["schema"] == PIN_PREFIX + "projection-intent-v1"
             and projection["result"]["schema"] == PIN_PREFIX + "projection-v1"
             and projection["intent"]["execution_id"] == execution
             and projection["intent"]["revision_id"] == prepared["revision_id"]
             and projection["intent"]["classification_id"] == prepared["authority"]["classification_id"]
             and projection["result"]["intent_sha256"] == projection["intent"]["sha256"]
-            and projection["result"]["merge_exit_code"] == 0 and projection["tree"] == projection["result"]["tree"]
+            and projection["intent"]["selected_paths"] == sorted(prepared["test_files"])
             and projection["intent"]["candidate_head"] == prepared["parent"]
             and projection["intent"]["outer_head"] == prepared["aggregate"]["head"]
             and projection["intent"]["declaration_sha256"] == digest(prepared["declaration"]),
@@ -962,21 +975,49 @@ def _pin_declaration(value):
         require(isinstance(row, dict) and set(row) == {"check_sha256", "before"}, "exact incoming driver identity required")
 
 
-def _pin_projection(run, execution, directory, label, binding, repo):
-    """Publish exact input authority before the bounded object-writing derivation."""
-    from workflow_composition import derive_merge
-    intent = _save(directory / (label + "-intent.json"), {"schema": PIN_PREFIX + "projection-intent-v1",
-        "execution_id": execution, **binding})
-    output = directory / (label + ".json")
+def _pin_projection_records(directory, projected, label):
+    intent, result = projected["intent"], projected["result"]
+    require(HASH.fullmatch(str(intent.get("sha256"))) and intent.get("label") == label,
+            "projection storage identity changed")
+    root = directory / "projections" / intent["sha256"]
+    engine._reject_symlink_components(root, "pin projection archive")
+    require(_record(root / "intent.json", "projection-intent") == intent
+            and _record(root / "result.json", "projection") == result
+            and result["intent_sha256"] == intent["sha256"]
+            and projected["tree"] == result["tree"], "projection archive changed")
+    unresolved, selected = result["unresolved_paths"], intent["selected_paths"]
+    require(isinstance(unresolved, list) and unresolved == sorted(set(unresolved))
+            and len(unresolved) <= 64 and isinstance(selected, list) and selected == sorted(set(selected))
+            and 1 <= len(selected) <= 8 and result["merge_exit_code"] in {0, 1}
+            and (result["merge_exit_code"] == 1) == bool(unresolved)
+            and not any(Path(a) == Path(b) or Path(a) in Path(b).parents or Path(b) in Path(a).parents
+                        for a in unresolved for b in selected), "selected pin paths have a merge conflict")
+
+
+def _pin_projection(run, execution, directory, label, binding, repo, selected):
+    """Derive selected driver blobs; retain unrelated aggregate conflict failure."""
+    from workflow_composition import derive_driver_projection
+    value = {"schema": PIN_PREFIX + "projection-intent-v1", "execution_id": execution,
+             "label": label, "selected_paths": sorted(selected), **binding}
+    # Each authenticated binding has its own immutable journal. A prior failed
+    # full-tree derivation remains in place and cannot become a passing proof.
+    root = directory / "projections" / digest(value)
+    engine._reject_symlink_components(root, "pin projection journal")
+    require(root.exists() or len(list((directory / "projections").glob("*/intent.json"))) < 64,
+            "projection intent history exceeds its bound")
+    intent = _save(root / "intent.json", value)
+    output = root / "result.json"
     if output.exists():
         result = _record(output, "projection")
         require(result["intent_sha256"] == intent["sha256"], "projection replay changed")
     else:
         result = _save(output, {"schema": PIN_PREFIX + "projection-v1", "intent_sha256": intent["sha256"],
-            **derive_merge(repo, binding["outer_head"], binding["candidate_head"])})
-    require(result["merge_exit_code"] == 0 and result["tree"]
+            **derive_driver_projection(repo, binding["outer_head"], binding["candidate_head"])})
+    projected = {"intent": intent, "result": result, "tree": result["tree"]}
+    _pin_projection_records(directory, projected, label)
+    require(result["tree"]
             and revision._git(repo, "cat-file", "-t", result["tree"]) == "tree", "pin projection has a merge conflict")
-    return {"intent": intent, "result": result, "tree": result["tree"]}
+    return projected
 
 
 def prepare_completed_test_pin_revision(run, execution, classification_id, dispatch_id, declaration_path, session):
@@ -1064,7 +1105,7 @@ def prepare_completed_test_pin_revision(run, execution, classification_id, dispa
             require(before[name] == selection["candidate_before"], "dependency preimage changed")
         binding = {"revision_id": dispatch_id, "classification_id": classification_id, "declaration_sha256": digest(declaration),
                    "outer_head": aggregate["head"], "candidate_head": coordinator["integration_head"], "basis_sha256": fingerprint}
-        projection = _pin_projection(run, execution, directory, "projection-before", binding, outer)
+        projection = _pin_projection(run, execution, directory, "projection-before", binding, outer, names)
         value = {"schema": PIN_PREFIX + "prepare-v1", "execution_id": execution, "revision_id": dispatch_id,
             "authority": authority, "original_checks": checks, "parent": coordinator["integration_head"],
             "basis_sha256": fingerprint, "objective_sha256": objective["revisions"][-1]["sha256"],
@@ -1088,15 +1129,21 @@ def _verify_pin_projection(repo, prepared, projected, head):
     intent, result = projected["intent"], projected["result"]
     require(intent["candidate_head"] == head and intent["outer_head"] == prepared["aggregate"]["head"]
             and intent["prepare_sha256"] == prepared["sha256"]
-            and result["intent_sha256"] == intent["sha256"] and result["merge_exit_code"] == 0
-            and projected["tree"] == result["tree"], "sealed projection binding changed")
+            and result["intent_sha256"] == intent["sha256"]
+            and projected["tree"] == result["tree"]
+            and intent["selected_paths"] == sorted(prepared["test_files"])
+            and result["unresolved_paths"] == prepared["projection"]["result"]["unresolved_paths"],
+            "sealed projection binding changed")
     for value, kind in ((intent, "projection-intent"), (result, "projection")):
         require(value["schema"] == PIN_PREFIX + kind + "-v1"
                 and value["sha256"] == digest({k: v for k, v in value.items() if k != "sha256"}),
                 "sealed projection identity changed")
     changed = set(filter(None, revision._raw_git(repo, "diff-tree", "--no-commit-id", "--no-renames", "--name-only",
                         "-r", "-z", prepared["projection"]["tree"], projected["tree"]).decode().split("\0")))
-    require(changed == set(prepared["declaration"]["incoming_drivers"]), "projection changed beyond exact pin spans")
+    # Unresolved marker labels can change with the new candidate SHA. They are
+    # excluded from this driver-only proof and still block ordinary composition.
+    require(changed - set(result["unresolved_paths"]) == set(prepared["declaration"]["incoming_drivers"]),
+            "projection changed beyond exact pin spans")
     for name, expected in prepared["expected_files"].items():
         require(_pin_identity(_pin_blob(repo, projected["tree"], name)[0]) == expected,
                 "projection lost an authorized correction or pin")
@@ -1108,7 +1155,8 @@ def _pin_post_projection(run, prepared, head):
     directory = _directory(run, execution, prepared["revision_id"])
     projected = _pin_projection(run, execution, directory, "projection-after",
         {"revision_id": prepared["revision_id"], "prepare_sha256": prepared["sha256"],
-         "outer_head": prepared["aggregate"]["head"], "candidate_head": head}, Path(coordinator["project_root"]))
+         "outer_head": prepared["aggregate"]["head"], "candidate_head": head},
+        Path(coordinator["project_root"]), prepared["test_files"])
     _verify_pin_projection(Path(coordinator["integration_worktree"]), prepared, projected, head)
     return projected
 
@@ -1119,7 +1167,11 @@ def require_pin_projection(run, execution, coordinator, outer_head, tree):
         if not _is_pin(prepared):
             continue
         if outer_head == prepared["aggregate"]["head"]:
-            require(tree == sealed["projection_after"]["tree"], "same aggregate pin projection changed")
+            differences = set(filter(None, revision._raw_git(Path(coordinator["project_root"]),
+                "diff-tree", "--no-commit-id", "--no-renames", "--name-only", "-r", "-z",
+                sealed["projection_after"]["tree"], tree).decode().split("\0")))
+            require(differences <= set(sealed["projection_after"]["result"]["unresolved_paths"]),
+                    "same aggregate pin projection changed")
         repo = Path(coordinator["project_root"])
         for name in prepared["declaration"]["dependencies"]:
             require(_pin_blob(repo, tree, name)[0] == _pin_blob(repo, sealed["projection_after"]["tree"], name)[0],
@@ -1151,12 +1203,22 @@ def completed_test_pin_completion_selected(run, execution, dispatch, classificat
     prepared = _record(directory / "prepare.json", "prepare") if present(directory / "prepare.json") else None
     projected = (_record(directory / "projection-before-intent.json", "projection-intent")
                  if present(directory / "projection-before-intent.json") else None)
+    projection_paths = list((directory / "projections").glob("*/intent.json"))
+    require(len(projection_paths) <= 64, "projection intent history exceeds its bound")
+    projections = [projected] if projected is not None else []
+    for path in projection_paths:
+        value = _record(path, "projection-intent")
+        require(path.parent.name == value["sha256"] and value.get("label") in {"projection-before", "projection-after"}
+                and value["execution_id"] == execution and value["revision_id"] == dispatch,
+                "projection intent storage changed")
+        if value.get("label") == "projection-before":
+            projections.append(value)
     sealed = _record(directory / "sealed.json", "sealed") if present(directory / "sealed.json") else None
     if prepared is not None:
         require(prepared["execution_id"] == execution and prepared["revision_id"] == dispatch
                 and prepared["authority"]["classification_id"] == classification,
                 "completed owner preparation belongs to another dispatch")
-    if projected is not None:
+    for projected in projections:
         require(projected["schema"] == PIN_PREFIX + "projection-intent-v1"
                 and projected["execution_id"] == execution and projected["revision_id"] == dispatch
                 and projected["classification_id"] == classification,
@@ -1170,7 +1232,7 @@ def completed_test_pin_completion_selected(run, execution, dispatch, classificat
     require(not (pending or selected) or prepared is not None, "selected completed owner preparation is missing")
     require(not selected or sealed is not None and selected[0]["sha256"] == sealed["sha256"],
             "selected completed owner seal is missing or changed")
-    return projected is not None or prepared is not None and _is_pin(prepared)
+    return bool(projections) or prepared is not None and _is_pin(prepared)
 
 
 def verify_completed_test_pin_completion(run, execution, dispatch, reference, *, admitted=None, historical=False):

@@ -23,6 +23,7 @@ from ..deploy.ordinary_route_discovery import Discovery
 from ..deploy.ordinary_route_execute import execute
 from ..deploy.ordinary_route_plan import inspect
 from ..deploy.ordinary_route_policy import AbsenceObservations, Policy
+from ..deploy.replacement_cloud import message_digest
 from ..deploy.route_manager import RouteManager
 from ..deploy.vm_ha_cloud import vm_ha_observation_budget, vm_ha_request_kwargs
 from ..ha_tunnel_policy import connection_policies
@@ -434,16 +435,37 @@ class OrdinaryCloudRoutes:
             raise RuntimeError("Runtime route effects exceed generated destination authority")
 
         def admit_request(request):
-            observe()
+            observed = observe()
             if type(request).__name__ == "DeleteRouteRequest":
-                destination = next(
-                    item["before"]["destination"]
-                    for item in plan["requests"].values()
+                label, wanted = next(
+                    (label, item)
+                    for label, item in plan["requests"].items()
                     if item["type"] == "DeleteRouteRequest" and item["request"]["id"] == request.id
                 )
+                # A lost response can leave an already deleted route at intent.
+                # Settle only its exact previously submitted idempotent request;
+                # renewed BGP eligibility must not strand the old receipt. The
+                # next tick can then publish the newly learned destination.
+                if (
+                    pending
+                    and any(
+                        operation["label"] == label
+                        and operation["status"] == "intent"
+                        and operation.get("request_type") == "DeleteRouteRequest"
+                        and operation.get("submission_count", 0) > 0
+                        and operation["request_sha256"] == message_digest(request)
+                        for operation in pending["operations"].values()
+                    )
+                    and not any(
+                        route.metadata.id == request.id
+                        for rows in observed["routes"].values()
+                        for route in rows
+                    )
+                ):
+                    return
                 try:
                     current = discovery.learned(policy)
-                    if not absence.admits(policy, current, destination):
+                    if not absence.admits(policy, current, wanted["before"]["destination"]):
                         raise RuntimeError(
                             "Runtime withdrawal no longer has three complete absence observations"
                         )

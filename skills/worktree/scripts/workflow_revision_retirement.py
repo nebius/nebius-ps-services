@@ -363,8 +363,10 @@ def _successor_codec(name, **arguments):
         return getattr(codec, name)(**arguments)
     except codec.ArchiveBusy:
         raise engine.ExecutionError("WORKFLOW_BUSY", "protected successor codec proof is unavailable") from None
-    except codec.ArchiveError:
-        raise engine.ExecutionError("RETIREMENT_REQUIRED", "protected successor codec proof is unavailable") from None
+    except codec.ArchiveError as error:
+        # A verification failure does not establish a need to retire anything.
+        # Codec diagnostics are deliberately fixed and contain no source data.
+        raise engine.ExecutionError(error.code, str(error)) from None
 
 
 def _successor_retained(archive, binding):

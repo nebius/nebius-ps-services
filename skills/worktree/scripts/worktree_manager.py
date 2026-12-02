@@ -263,6 +263,7 @@ def _run_bytes(
     *,
     cwd: Path,
     allowed: Iterable[int] = (0,),
+    input: bytes | None = None,
 ) -> subprocess.CompletedProcess[bytes]:
     try:
         from worktree_operation import run
@@ -273,6 +274,7 @@ def _run_bytes(
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             check=False,
+            input=input,
         )
     except OSError as error:
         raise WorktreeError(f"could not run {arguments[0]}: {error}") from error
@@ -749,37 +751,33 @@ def _preflight_add(
     if task_slug is not None:
         _validate_task_slug(task_slug)
     primary, current_root = discover_repository(cwd)
-    if current_root != primary:
-        raise WorktreeError("add must be invoked from the primary checkout")
-    source_branch = _git(
-        primary, "symbolic-ref", "-q", "--short", "HEAD", allowed=(0, 1)
-    )
-    if source_branch == "":
-        raise WorktreeError("cannot add a worktree from detached HEAD")
-    operation = _operation_in_progress(primary)
-    if operation:
-        raise WorktreeError(f"repository operation is in progress: {operation}")
-    default_branch = _configured_default_branch(primary)
-    if source_branch == default_branch:
-        raise WorktreeError(
-            "worktree creation requires a non-default source branch; create or "
-            "switch to a feature branch and rerun $worktree"
-        )
-    base = _git(primary, "rev-parse", "HEAD")
-    scope, project_path = resolve_scope(primary, cwd, project)
-    if expected_base is not None and base != expected_base:
-        raise WorktreeError("source commit changed during creation preflight; retry admission")
     input_digest = None
     if automatic_run is not None:
+        from workflow_workspace import load as workspace_input
         from workflow_inputs import admit
-        input_digest = admit(automatic_run, primary, scope, source_branch, base)
-        if expected_base is not None and input_digest != expected_inputs:
-            raise WorktreeError("input declaration changed during creation preflight; retry admission")
-    elif dirty_primary := status_paths(primary):
-        raise WorktreeError(
-            "the primary source worktree must be completely clean: "
-            + ", ".join(dirty_primary)
-        )
+        source = workspace_input(automatic_run)
+        if source["primary"] != str(primary) or source["human_checkout"] != str(current_root):
+            raise WorktreeError("automatic allocation checkout differs from registered owner")
+        source_branch, base, scope = source["input_branch"], source["input_head"], source["scope"]
+        project_path = current_root / scope
+        input_digest = admit(automatic_run, current_root, scope, source_branch, base)
+        if expected_base is not None and (base != expected_base or input_digest != expected_inputs):
+            raise WorktreeError("execution input changed during allocation")
+    else:
+        if current_root != primary:
+            raise WorktreeError("add must be invoked from the primary checkout")
+        source_branch = _git(primary, "symbolic-ref", "-q", "--short", "HEAD", allowed=(0, 1))
+        if not source_branch:
+            raise WorktreeError("cannot add a worktree from detached HEAD")
+        operation = _operation_in_progress(primary)
+        if operation:
+            raise WorktreeError(f"repository operation is in progress: {operation}")
+        if source_branch == _configured_default_branch(primary):
+            raise WorktreeError("worktree creation requires a non-default source branch; create or switch to a feature branch and rerun $worktree")
+        base = _git(primary, "rev-parse", "HEAD")
+        scope, project_path = resolve_scope(primary, cwd, project)
+        if dirty_primary := status_paths(primary):
+            raise WorktreeError("the primary source worktree must be completely clean: " + ", ".join(dirty_primary))
     source_ref = f"refs/heads/{source_branch}"
     resolved_task_slug = _resolve_task_slug(project_path, task_slug)
     try:
@@ -813,7 +811,6 @@ def _add_worktree_unlocked(
                                automatic_run=automatic_run, expected_base=expected_base,
                                expected_inputs=expected_inputs)
     primary = preflight.primary
-    current_root = preflight.current_root
     source_branch = preflight.source_branch
     source_ref = preflight.source_ref
     base = preflight.base
@@ -842,7 +839,7 @@ def _add_worktree_unlocked(
             )
         record = _find_record(
             primary,
-            current_root,
+            primary,
             name=reuse,
             current_cwd=cwd,
         )
@@ -850,7 +847,7 @@ def _add_worktree_unlocked(
         if not managed.scope_cwd.is_dir():
             raise WorktreeError("reused project scope is not a directory")
         dirty = status_paths(managed.path)
-        source_head = _git(primary, "rev-parse", source_ref)
+        source_head = base if automatic_run is not None else _git(primary, "rev-parse", source_ref)
         return {
             "action": "add",
             "status": "reused",
@@ -1285,7 +1282,7 @@ def publication_guard(*, cwd: Path, action: str) -> dict[str, Any]:
                 )
         for reservation in active_reservations(primary):
             claims = (
-                (str(_delivery_source(primary, load_manifest(primary, str(reservation["name"])))["checkout"]), str(reservation["source_branch"]), "integration source reservation"),
+                (str(primary), str(reservation["source_branch"]), "integration source reservation"),
                 (
                     str(reservation["worktree"]),
                     str(reservation["branch"]),
@@ -1297,6 +1294,9 @@ def publication_guard(*, cwd: Path, action: str) -> dict[str, Any]:
                     "integration candidate reservation",
                 ),
             )
+            from workflow_delivery_target import candidate_only
+            if candidate_only(primary, str(reservation["name"])):
+                claims = claims[1:]
             for claim_path, claim_branch, label in claims:
                 if classify_claim(claim_path, claim_branch, label):
                     raise WorktreeError(
@@ -1890,12 +1890,27 @@ def _delivery_checkout(primary: Path, current: Path) -> dict | None:
 
 def _source_snapshot(primary: Path, manifest: Manifest) -> str:
     head = _source_identity_snapshot(primary, manifest)
-    if status_paths(Path(_delivery_source(primary, manifest)["checkout"])):
+    from workflow_delivery_target import recovered_head
+    if recovered_head(primary, manifest.name) is None and status_paths(Path(_delivery_source(primary, manifest)["checkout"])):
         raise WorktreeError("the primary source worktree must be completely clean")
     return head
 
 
+def _integration_was_promoted(primary, name, reservation, source_head, automatic_run):
+    if reservation.get("state") != "ready":
+        return False
+    if source_head == reservation.get("integration_head"):
+        return True
+    from workflow_delivery_target import recovered_head
+    recovered = recovered_head(primary, name) if automatic_run is not None else None
+    return recovered is not None and source_head == recovered
+
+
 def _source_identity_snapshot(primary: Path, manifest: Manifest) -> str:
+    from workflow_delivery_target import recovered_head
+    recovered = recovered_head(primary, manifest.name)
+    if recovered is not None:
+        return recovered
     selected = _delivery_source(primary, manifest)
     checkout = Path(selected["checkout"])
     operation = _operation_in_progress(checkout)
@@ -1906,7 +1921,9 @@ def _source_identity_snapshot(primary: Path, manifest: Manifest) -> str:
         raise WorktreeError(
             "the primary checkout is no longer on the recorded source branch"
         )
-    if branch == _configured_default_branch(primary):
+    # Automatic delivery authenticates its destination against the fresh remote
+    # default; only manual integration uses the configured source-branch guard.
+    if selected["binding"] is None and branch == _configured_default_branch(primary):
         raise WorktreeError(
             "integration requires the recorded non-default source branch"
         )
@@ -2008,7 +2025,7 @@ def integration_preflight(
     other_source_attempts = [
         item
         for item in active_reservations(primary)
-        if item["name"] != name and item["source_ref"] == _delivery_source(primary, manifest)["ref"]
+        if automatic_run is None and item["name"] != name and item["source_ref"] == _delivery_source(primary, manifest)["ref"]
     ]
     if other_source_attempts:
         blockers.append(
@@ -2045,9 +2062,7 @@ def integration_preflight(
             blockers.append("source is dirty during an active integration attempt")
         if child_dirty:
             blockers.append("child is dirty during an active integration attempt")
-        source_already_promoted = reservation.get(
-            "state"
-        ) == "ready" and source_head == reservation.get("integration_head")
+        source_already_promoted = _integration_was_promoted(primary, name, reservation, source_head, automatic_run)
         if restart and source_already_promoted:
             blockers.append(
                 "the ready candidate is already source HEAD and must be reconciled"
@@ -2557,7 +2572,10 @@ def _seal_candidate(primary: Path, reservation: dict[str, object]) -> dict[str, 
     digest = hashlib.sha256(message.encode()).hexdigest()
     operation = _operation_in_progress(path)
     head = _git(path, "rev-parse", "HEAD")
-    if reservation["state"] == "present" and operation is None:
+    from workflow_reconciliation import materialize
+    automatic_merge = materialize(primary, reservation) if reservation["state"] == "present" else False
+    operation = _operation_in_progress(path)
+    if reservation["state"] == "present" and operation is None and not automatic_merge:
         if head != source_head or status_paths(path):
             raise WorktreeError("integration candidate changed before merge")
         _run(["git", "merge", "--no-ff", "--no-commit", child_head], cwd=path, allowed=(0, 1))
@@ -2785,9 +2803,7 @@ def _integrate_worktree_unlocked(
     if restart:
         if reservation is None:
             raise WorktreeError("there is no active integration attempt to restart")
-        if reservation.get("state") == "ready" and source_head == reservation.get(
-            "integration_head"
-        ):
+        if _integration_was_promoted(primary, name, reservation, source_head, automatic_run):
             raise WorktreeError(
                 "the integration candidate is already the source HEAD and must be reconciled, not restarted"
             )
@@ -2811,9 +2827,7 @@ def _integrate_worktree_unlocked(
             automatic_run=automatic_run,
         )
     if reservation is not None:
-        source_already_promoted = reservation.get(
-            "state"
-        ) == "ready" and source_head == reservation.get("integration_head")
+        source_already_promoted = _integration_was_promoted(primary, name, reservation, source_head, automatic_run)
         if source_head != reservation["source_head"] and not source_already_promoted:
             raise WorktreeError(
                 "source moved during integration; rerun with --restart after reviewing the retained recovery attempt"
@@ -2894,20 +2908,28 @@ def _integrate_worktree_unlocked(
             "validated head does not match the exact integration candidate"
         )
     observed_source = _source_snapshot(primary, manifest)
+    from workflow_delivery_target import recovered_head
+    recovered = recovered_head(primary, name) if automatic_run is not None else None
     if observed_source not in {
         reservation["source_head"],
         reservation["integration_head"],
-    }:
+    } and (recovered is None or observed_source != recovered):
         raise WorktreeError("source moved after candidate validation")
     if _git(managed.path, "rev-parse", "HEAD") != reservation["child_head"]:
         raise WorktreeError("child moved after candidate validation")
     try:
-        promotion = promote_ff_only(
-            Path(_delivery_source(primary, manifest)["checkout"]),
-            expected_branch=_delivery_source(primary, manifest)["branch"],
-            expected_base=str(reservation["source_head"]),
-            target=candidate,
-        )
+        from workflow_delivery_target import verify_current, recovered_head
+        from worktree_interop import commit_repository_lock
+        with commit_repository_lock(primary):
+            recovered = recovered_head(primary, name)
+            if recovered is not None:
+                promotion = {"status": "already-promoted", "head": recovered}
+            else:
+                promotion = promote_ff_only(
+                    Path(_delivery_source(primary, manifest)["checkout"]),
+                    before_promotion=(lambda: verify_current(primary, name)) if automatic_run is not None else None,
+                    expected_branch=_delivery_source(primary, manifest)["branch"],
+                    expected_base=str(reservation["source_head"]), target=candidate)
     except GitPromotionError as error:
         raise WorktreeError(str(error)) from error
     try:
@@ -3397,6 +3419,7 @@ def _parser() -> argparse.ArgumentParser:
     subparsers.add_parser(
         "anchor-inspect", help="internal: inspect a managed outer checkout"
     )
+    subparsers.add_parser("candidate-ownership", help="internal: authenticate automatic candidate claim").add_argument("--name", required=True)
     subparsers.add_parser("delivery-checkout", help="internal: inspect automatic delivery ownership")
     publication_guard_parser = subparsers.add_parser(
         "publication-guard", help="internal: block direct managed-child publication"
@@ -3523,6 +3546,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         elif arguments.action == "remove":
             result = remove_worktree(cwd=Path.cwd(), name=arguments.name)
+        elif arguments.action == "candidate-ownership":
+            from workflow_delivery_target import candidate_only
+            primary, _ = discover_repository(Path.cwd())
+            result = {"candidate_only": candidate_only(primary, arguments.name)}
         elif arguments.action == "delivery-checkout":
             primary, current = discover_repository(Path.cwd())
             result = _delivery_checkout(primary, current) or {"status": "unclaimed"}

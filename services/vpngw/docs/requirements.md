@@ -1310,7 +1310,19 @@ Expose generation parity, observed owner, promotion readiness, fencing progress,
 - Current managed HA state is selected by one secret-free v4 lifecycle transaction whose whole-record digest binds schema, monotonic revision, predecessor, status, project, gateway, approval and operation identities, effect checkpoints, path-level observation guards, accepted cloud-operation identity, route runtime, allocation, and both complete member identities. Writes are fsynced, reread, and compare-and-swapped under a canonical project-and-gateway apply lock. V2 and v3 records remain readable without rewrite on read or no-op; a quiescent approved transaction gains a v4 successor only before a new mutation, while a pending legacy effect blocks until its exact outcome is resolved. Activation persists `ACTIVATING` after exact provisioning and advances to `ACTIVE` only after active ownership/routes and passive unlocked non-forwarding are independently proven; removal advances `ACTIVE` or `ACTIVATING` to `REMOVAL_IN_PROGRESS`. A verified `REMOVED` tombstone makes later ordinary applies teardown-free and idempotent.
 - An unchanged v4 `ACTIVATING` retry validates stable authoritative cloud and runtime identities and resumes only the host activation workflow. It does not re-enter VM provisioning, finalize provisioning again, or write a second `ACTIVATING` transition.
 - If recovery outside the product workflow has returned an interrupted v4 `ACTIVATING` transaction to the exact configured-active cloud owner, ordinary retry remains blocked until the operator accepts a separate `--recover-vm-ha-migration DIGEST` preview. That approval may append one replacement `PROVISIONING` successor only when the desired generation and every project, gateway, cluster, allocation, member, disk, NIC, subnet, primary/public address, role, runtime, and route-target identity remain exact; Compute revisions have only advanced; the configured active alone owns the exact shared alias; no cloud effect or accepted operation is pending; and only host activation effects remain incomplete. The successor then resumes the canonical passive-first ensure, stage, lock, and activation workflow. An ordinary same-observation retry may durably rewind an incomplete later host-only activation effect solely to insert the newly required exact-lock-bound owner-adoption declaration; it never marks the interrupted effect complete, changes cloud bindings, clears a remote lock, or supersedes a cloud effect, and it replays that host verification after adoption. Any other drift or pending cloud work remains blocked.
-- Before the first apply lock, writer stop, or owner-adoption declaration of a coordinated stopped-pair activation, apply re-reads the shared-allocation cloud owner. When it no longer matches the transaction's bound owner, apply refuses with the typed `apply-owner-changed` cause before any of those effects. While only staging (and the journal-only upgrade intent) has completed and no effect, rolling, replacement, or route-table authority is pending, the refusal first appends one validated owner-refresh successor that rebinds the observed exact member owner and its trusted cloud proof, admits drift only in shared-allocation ownership, member alias placement, and advancing Compute revisions, and keeps the displaced owner in an append-only audit record, so a plain rerun re-plans against the current owner. Otherwise the saved activation is unchanged and a rerun reports `checkpoint-binding-changed` until the bound owner is restored. The refresh never moves the allocation, reconciles routes, or enables forwarding.
+- Before the first apply lock, writer stop, or owner-adoption declaration of a coordinated
+  stopped-pair activation, apply re-reads the shared-allocation cloud owner. When it no longer
+  matches the transaction's bound owner, apply refuses with the typed `apply-owner-changed` cause
+  before any of those effects. While only staging (and the journal-only upgrade intent) has
+  completed and no effect, rolling, replacement, or route-table authority is pending, the refusal
+  first appends one validated owner-refresh successor that rebinds the observed exact member owner
+  and its trusted cloud proof, admits drift only in shared-allocation ownership, member alias
+  placement, advancing Compute revisions, and the exact displaced owner changing from running to
+  stopped, requires the current owner running and the displaced owner running or stopped, rejects
+  every other member-state transition, and keeps the displaced owner in an append-only audit record,
+  so a plain rerun re-plans against the current owner. Otherwise the saved activation is unchanged
+  and a rerun reports `checkpoint-binding-changed` until the bound owner is restored. The refresh
+  never moves the allocation, reconciles routes, or enables forwarding.
 - A v4 `PROVISIONING` transaction whose newly created passive cannot pass the SSH/bootstrap gate may expose one explicit passive-replacement preview and a domain-separated `--replace-failed-vm-ha-passive DIGEST` approval. The replacement must append exact intent, accepted-operation, retirement, and replacement receipts to the existing transaction; retain the active Compute, disk, NIC, revision, forwarding state, both members' primary/public allocations, the shared allocation and owner, route targets, desired generation, and original migration approval; delete only the receipt-bound passive Compute and task-created boot disk; and resume the ordinary passive-first provisioning path with the replacement identity. A stale or foreign digest, completed staging or activation effect, non-passive target, ambiguous resource, active/shared-allocation drift, or unrelated cloud change stops before mutation. Generic `--recreate-gw` is never this recovery path.
 - The failed-passive replacement preview additionally requires a cycle-specific completed bootstrap-timeout effect written only after final health reads prove the active ready and only the passive unready. A resumed `PROVISIONING` checkpoint without that evidence must reuse the exact existing passive and continue the normal readiness wait.
 - During ordinary route cutover, initial HA label synchronization may be deferred only for the exact migration-approval-bound predecessor whose identity, target, prefix, revision, and old ordinary-allocation next hop all match the lifecycle record. The mutation closure must reread and consume the ledger persisted by same-cycle migration adoption. The verified route plan must create the shared-allocation successor and then synchronize its complete authority labels before committing route state; every unrelated or partial mismatch fails closed.
@@ -4191,9 +4203,59 @@ configurations and existing deployment owners, without a new runtime daemon.
 #### Acceptance Criteria
 
 - Add pair create-config, pair apply and observational pair status. Generate two
-  ordinary deployment files plus a pair manifest for Single-Single, Single-HA and
-  HA-HA. Validate reciprocal prefixes, distinct private regional ASNs, mirrored
+  ordinary deployment files plus a pair manifest for Single-Single, Single-HA,
+  HA-Single and HA-HA. Validate reciprocal prefixes, distinct private regional ASNs, mirrored
   inside addresses, matching crypto and every configured owner combination.
+- The normal journey is `pair create-config --name NAME`, then
+  `pair apply NAME/pair.json`. Default output is the private `./NAME/` directory.
+  No seeds in a terminal starts the shared offline wizard; explicit interactive
+  mode forces it. Two seeds retain deterministic generation; one seed, seeds
+  with interactive mode, or headless generation without seeds fails clearly.
+- The `pair --help` examples show `create-config`, `apply` and `status`
+  as a complete creation, deployment and inspection sequence. Help identifies
+  `a.config.yaml` and `b.config.yaml` as ordinary regional configurations and
+  `pair.json` as their JSON coordination manifest, all under the private output
+  directory alongside required recovery files.
+- After successful pair deployment, support ordinary apply, confirmed apply
+  --repair and observational status against either saved regional YAML, with
+  separately selected regional authentication and no dependency on pair metadata.
+  Limit administrative effects to the selected region (both local members for
+  VM-HA); preserve retained VM/disk identity, pair intent and peer configuration.
+  A repair may interrupt traffic and peer runtime may react. Preserve truthful
+  readiness when the peer is unavailable, repair recovery and later pair reapply.
+  Use pair apply for initial deployment and interrupted pair recovery. Standalone
+  commands do not select manifest profiles or update saved pair intent; edits to
+  that intent remain unsupported by pair admission.
+- Exclude overlapping pair network preparation/settlement and standalone regional
+  apply/repair through the same local project/gateway writer lock. Bind reciprocal
+  endpoints only while holding both regional locks in deterministic order, before
+  either YAML write. Fail fast on contention with the affected region and retry
+  guidance; preserve filesystem/security failures as distinct failures. Reload and
+  validate reviewed inputs after acquisition. Keep status observational and release
+  regional locks before launching deployment children. This is local writer
+  exclusion within the same user/runtime directory, not distributed locking.
+- Ask shared routing/deployment defaults once and collect each side's project,
+  region, profile, network/subnet, prefixes and explicit Single-VM/VM-HA choice.
+  Derive names, members, ASNs, tunnel identities, reciprocal values and inline
+  PSKs automatically. Preserve the ordinary configuration wizard.
+- Confirm a combined redacted review before persisting a complete validated
+  generation record. Publish the manifest last; interrupted publication resumes
+  without new secrets or questions. Directory mode is 0700, private files 0600;
+  a generated .gitignore excludes all contents. Reject foreign or changed output.
+- Plain pair apply validates both sides, reviews and prepares networking,
+  binds endpoints, reviews both structured deployment plans, deploys concurrently
+  and verifies forwarding, encrypted routes and workload route coverage.
+  Separate default-No confirmations approve exact networking and deployment
+  effects. Planner/type-tagged approvals dispatch through their native owners.
+  Headless use never silently approves new effects; advanced preparation,
+  dry-run and per-side approval controls remain available.
+- Hold one writer lock across orchestration; bind durable phase/approval recovery
+  to configurations, profiles, artifact and reviewed effects. Reconcile ambiguous
+  outcomes and partial endpoint publication before retries. Changed effects get
+  a new review; preserve successful regional resources after partial failure.
+  Show A/B progress, topology, regions, paths, readiness and exact recovery action.
+  Report workload traffic as "not tested". Local delivery is independent of
+  deferred live deployment and workload qualification.
 - Persist stable path/assignment identities and protected shared credentials;
   repeats reuse them without regeneration or exposing secrets. Preserve supplied
   configurations and unrelated infrastructure.

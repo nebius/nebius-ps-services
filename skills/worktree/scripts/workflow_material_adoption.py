@@ -192,6 +192,10 @@ class _ChildRecorder:
         # This capability check is pure: it must never recursively launch Git.
         op.adapter.custody_check(op.run, op.intent, self.state)
 
+    def workspace_run(self):
+        self._check()
+        return self.operation.run
+
     def _path(self, identity):
         require(SHA.fullmatch(str(identity)), "invalid material child identity")
         return self.operation.directory / "children" / (identity + ".json")

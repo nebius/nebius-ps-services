@@ -6,16 +6,23 @@ from workflow_objectives import authorize_coordinator, _writers_quiescent, valid
 from workflow_state import WorkflowError, read, write, lock, digest
 
 
-def termination(run_dir: Path, feature: str, wave: str, task: str, evidence: Path, session: str):
+def termination(run_dir: Path, feature: str, wave: str, task: str, evidence: Path, session: str, *, recovery=None):
     """Validate an immutable owner observation; it is never itself proof of a test pass."""
-    authorize_coordinator(run_dir, session)
-    return observe_termination(run_dir, feature, wave, task, evidence)
+    if recovery is None:
+        authorize_coordinator(run_dir, session)
+    else:
+        from workflow_recovery_drain import check
+        check(recovery, run_dir, feature, wave, task)
+    return observe_termination(run_dir, feature, wave, task, evidence, recovery=recovery)
 
 
-def observe_termination(run_dir: Path, feature: str, wave: str, task: str, evidence: Path):
+def observe_termination(run_dir: Path, feature: str, wave: str, task: str, evidence: Path, *, recovery=None):
     """Read exact retained native proof without acquiring coordinator authority."""
     from workflow_execution import assignment_path, task_path, _validate_assignment_record
     run, _ = validate_run(run_dir)
+    if recovery is not None:
+        from workflow_recovery_drain import check
+        check(recovery, run_dir, feature, wave, task)
     assignment = read(assignment_path(run_dir, feature, wave, task))
     _validate_assignment_record(assignment)
     state = read(task_path(run_dir, feature, wave, task))
@@ -26,23 +33,28 @@ def observe_termination(run_dir: Path, feature: str, wave: str, task: str, evide
     if (value.get("schema") != "workflow/worker-termination-v1"
             or value.get("assignment_digest") != assignment["assignment_digest"]
             or value.get("worker_session_hash") != state.get("worker_session_hash")
-            or value.get("observer_session_hash") != run["coordinator_session_sha256"]
+            or not (value.get("observer_session_hash") == run["coordinator_session_sha256"]
+                    or recovery is not None and recovery.observer(run_dir, feature, wave, task, value.get("observer_session_hash")))
             or value.get("status") != "terminated"
             or not value.get("native_handle") or not value.get("observation")):
         raise WorkflowError("WRITER_NOT_QUIESCENT", "exact coordinator-observed native termination is required")
     return assignment, state, value
 
 
-def reconcile_worker(run_dir: Path, feature: str, wave: str, task: str, evidence: Path, session: str):
+def reconcile_worker(run_dir: Path, feature: str, wave: str, task: str, evidence: Path, session: str, *, recovery=None):
     """Fence-safe reconciliation retains work and evidence without result admission."""
     from workflow_execution import wave_path, task_path, _execution_transition_lock
     with _execution_transition_lock(run_dir, feature):
         from workflow_validation import require_quiescent
         require_quiescent(run_dir, feature, wave_id=wave, task_id=task)
-        run, _ = authorize_coordinator(run_dir, session)
+        if recovery is None:
+            run, _ = authorize_coordinator(run_dir, session)
+        else:
+            from workflow_recovery_drain import check
+            run, _ = check(recovery, run_dir, feature, wave, task)
         if not run.get("fence"):
             raise WorkflowError("RECONCILIATION_INVALID", "normal results must use validated admission")
-        assignment, state, observation = termination(run_dir, feature, wave, task, evidence, session)
+        assignment, state, observation = termination(run_dir, feature, wave, task, evidence, session, recovery=recovery)
         receipt = {"schema": "workflow/writer-reconciliation-v1", "execution_id": feature,
                    "wave_id": wave, "task_id": task, "assignment_digest": assignment["assignment_digest"],
                    "basis_sha256": assignment["basis_sha256"], "termination_sha256": digest(observation),
@@ -84,11 +96,11 @@ def _verified_deferred_executions(run_dir: Path):
     return verified
 
 
-def retire_fenced_waves(run_dir: Path, session: str):
+def retire_fenced_waves(run_dir: Path, session: str, *, hq_control=None):
     """Record incomplete waves as historical; delivered commits are never rolled back."""
     from workflow_author_operations import guard_mutation
     guard_mutation(run_dir, "admission")
-    run, _ = authorize_coordinator(run_dir, session)
+    run, _ = authorize_coordinator(run_dir, session, hq_control=hq_control)
     if not run.get("fence"):
         raise WorkflowError("RECONCILIATION_INVALID", "execution is not fenced")
     _writers_quiescent(run_dir)
@@ -150,15 +162,15 @@ def retire_fenced_waves(run_dir: Path, session: str):
     return retained + resource_inventory(run_dir)
 
 
-def cancel_complete(run_dir: Path, session: str):
+def cancel_complete(run_dir: Path, session: str, *, hq_control=None):
     with lock(run_dir.parent):
-        run, _ = authorize_coordinator(run_dir, session)
+        run, _ = authorize_coordinator(run_dir, session, hq_control=hq_control)
         if run["status"] == "cancelled":
             _release_resource_free_cancellation(run_dir, run)
             return {"status": "CANCELLED", "retained_effects": run.get("retained_effects", [])}
         if run.get("fence") != "cancelled":
             raise WorkflowError("RECONCILIATION_INVALID", "cancellation must be accepted before reconciliation")
-        retained = retire_fenced_waves(run_dir, session)
+        retained = retire_fenced_waves(run_dir, session, hq_control=hq_control)
         # A retained branch/worktree is an explicit recovery artifact, not a rollback.
         run.update(status="cancelled", retained_effects=retained, updated_at=now())
         write(run_dir / "run.json", run)

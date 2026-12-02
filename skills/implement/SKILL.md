@@ -59,6 +59,17 @@ Neither hooks nor another coordinator implicitly starts this workflow.
 - Do not start implicitly, nest inside Agentic SDLC, or use for remote publication.
 - Use `implement-test` when the user requests verification of this workflow.
 
+## Isolation and runtime ownership
+
+Before any repository write, intake allocates a registered execution checkout
+from the immutable committed input and pins its helper/instruction/hook bundle.
+This includes default, feature and supported linked-checkout starts. Use owned
+paths for specifications, plans, code, tests, caches, outputs and source repairs.
+The human checkout remains free for normal Git work. At delivery select its
+current non-default branch, or an owned fresh-default branch/worktree without
+switching the human checkout. Follow the shared automatic-projects contract for
+candidate reconciliation, brief promotion, recovery and explicit runtime adoption.
+
 ## Inputs
 
 - The current unambiguous plan, an inline implementation request, or a validated
@@ -131,10 +142,11 @@ in the original project so automatic cleanup can remove owned checkouts.
    on uncommitted product/spec content. A saved issue plan may be snapshotted
    once as normalized objective input under the issue-resolution contract; it
    must not remain a live worker dependency or write target. Never copy source
-   dirt into a worker. Automatic outer admission may exclude unrelated sibling
-   dirt only after a complete committed input declaration is supplied to private
-   intake, following `automatic-projects.md`. Protect selected-project files,
-   ancestor instructions, canonical specs and shared build/test inputs.
+   dirt into a worker. Automatic intake allocates from committed history even
+   when the human checkout has edits, following `automatic-projects.md`.
+   Declared dependencies must exist in that committed input; selected-project
+   files, ancestor instructions, canonical specs and shared build/test inputs
+   are read from the owned checkout.
 2. Normalize accepted outcome, scope, constraints, acceptance criteria,
    clarifications and provenance. Use the shared private `workflow_intake.py`
    owner `implement` to accept, observe or explicitly continue. Do not invent
@@ -260,13 +272,13 @@ in the original project so automatic cleanup can remove owned checkouts.
     Promote the completed inner execution to its clean target checkout. For an
     automatic outer, that target is the objective checkout; step 11 validates
     delivery against the current aggregate, including supported source advances.
-    Direct unmanaged execution requires its original non-default branch to match
-    the frozen source. Default/unknown-default starts deliver the verified feature
-    branch and checkout; this is local completion.
+    Every new run owns an execution checkout before authoring. Delivery selects
+    the current human non-default branch, or creates an owned branch from the
+    fresh remote default without changing the human default checkout.
 11. Automatic outers aggregate and clean through the private intake lifecycle
     in `automatic-projects.md`, then complete. Keep the lease until validated
-    source promotion. A manually managed outer retains its explicit Worktree
-    handoff and external cleanup owner.
+    destination promotion. An existing manual Worktree remains its own parent;
+    the workflow owns its nested execution and final delivery transaction.
 12. Refresh architecture through intake/specification/planning after relevant
     changes; checkpoint accepted plans, revisions, recovery and terminal outcomes.
     Show each new IMPLEMENT_STATISTICS summary once and retain private reports.

@@ -59,7 +59,8 @@ class ImplementStatisticsTests(unittest.TestCase):
         report = statistics.status(self.run_dir)
         self.assertEqual(report["task_counts"]["known"], 3)
         self.assertFalse(any("application decomposition" in gap for gap in report["measurement_gaps"]))
-        self.assertEqual(report["delivery"]["aggregation"], "not_applicable")
+        self.assertTrue(read(self.run_dir / "run.json")["automatic_outer"])
+        self.assertEqual(report["delivery"]["aggregation"], "pending")
 
     def test_late_inventory_cannot_backdate_initial_report(self):
         engine.prepare_specifications(self.run_dir, self.project, "FEAT-001")

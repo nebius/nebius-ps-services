@@ -333,7 +333,12 @@ def _exercise_adapter(
         from nebius_cxcli.deployment_workflow import _semantic_controls
 
         attempt = digest(
-            {"generation": frozen.identity, "controls": _semantic_controls(options.controls())}
+            {
+                "generation": frozen.identity,
+                "controls": _semantic_controls(
+                    deployment_cli.deployment_controls(frozen.manifest["runtime_config"], options)
+                ),
+            }
         )[7:]
         return DeploymentState(store, settings(), assert_held=lambda: None, attempt=attempt)
 

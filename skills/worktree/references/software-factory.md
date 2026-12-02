@@ -48,9 +48,10 @@ or messaging service is required.
 Headquarters (HQ) owns repairs to shared SDLC skills, hooks and workflow helpers,
 including source review, scoped installation and post-install observation. The
 run coordinator owns failure capture, classification, repair accounting,
-checkpoints and all live run transitions. These are responsibilities, not a
-requirement to create two agents: one session may perform both while preserving
-the owner boundaries. Routine authorized worker tests need no HQ approval.
+checkpoints and all live run transitions. HQ and coordinator are separate native
+sessions with independent generations. Public continuation binds HQ; only the
+observed private successor claim binds a coordinator. Routine authorized worker
+tests need no HQ approval. See [session recovery](session-renewal.md).
 
 For an installed workflow failure:
 
@@ -80,8 +81,13 @@ operations, expected outcomes and completion checkpoints. HQ watches those
 observations and uses `troubleshoot` for failures, then hands ongoing monitoring
 back to the coordinator. Keep unexecuted paths explicit. Later shared-workflow
 failures return to HQ; product defects stay with their assigned product owners.
-If a separate HQ is unavailable, preserve the pending handoff and existing
-allowances rather than creating another coordinator or silently editing helpers.
+If HQ is unavailable, a new user session discovers and binds that role through
+public continuation. Preserve its indexed repair/install/watch obligations and
+existing allowances. A healthy coordinator and its workers retain their roles.
+A coordinator-admitted support request references its existing repair dispatch;
+HQ allocation and sealing are restricted to that request's files and generation.
+These source-only effects do not adopt helpers into a run. Runtime adoption and
+product retry remain coordinator-owned and require their existing checks.
 
 ## In-place skill updates
 
@@ -233,6 +239,13 @@ the sole canonical publisher at the managed aggregate after all affected writers
 and runtime/evaluators are quiescent. Unknown impact fences the whole epoch.
 `factory-advance-epoch` records the actual canonical owner's result, not an
 approval to edit arbitrary files. Old inputs, assignments and receipts remain.
+
+Accepted material corrections without an initiating execution use the
+[material publication step](factory-material-inputs.md): exact queued source and
+paired-specification publication plus one journaled managed aggregate commit.
+Continue through ordinary material steering, program/impact settlement, epoch
+advance and candidate replanning. The publication receipt carries no old PASS
+and leaves the queue fenced until those owners complete.
 
 Counted source corrections reuse source preparation, exact source declarations,
 Git mode/blob checks and inherited verification carry. The factory source

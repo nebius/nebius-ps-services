@@ -62,7 +62,12 @@ def run(arguments, *, cwd=None, env=None, text=False, **options):
             result = subprocess.run(arguments, cwd=cwd, env=env, text=text, **options)
             sample["failed"] = result.returncode != 0
             return result
-        result = run_owned(arguments, cwd=cwd, env=env, group=value.group,
+        from workflow_process import _author_custody, _is_git_inspection, _inspection_launch
+        selected, location, inspection = arguments, cwd, None
+        if _author_custody.get() is not None and _is_git_inspection(arguments) and options.get("input") is None:
+            selected, location, inspection = _inspection_launch(arguments, cwd)
+        result = run_owned(selected, cwd=location, env=env, group=value.group, stdin=options.get("input"),
+                           _inspection=inspection,
                            stdout_capture=Capture(4 * 1024 * 1024), stderr_capture=Capture(4 * 1024 * 1024),
                            on_observation=value.observe)
         sample["failed"] = result["exit_code"] != 0

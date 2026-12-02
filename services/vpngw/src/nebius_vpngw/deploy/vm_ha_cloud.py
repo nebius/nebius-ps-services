@@ -94,6 +94,19 @@ def _cloud_error_code(error: Exception) -> str:
         return ""
 
 
+def nebius_listing_error_code_is(error: BaseException, code_name: str) -> bool:
+    """Match one typed Nebius SDK request status raised by a paged listing.
+
+    collect_nebius_pages wraps every page failure in NebiusPaginationError with
+    the SDK error as its cause. Look through that wrapping only; the status
+    must still be the SDK's typed RequestError, never parsed text.
+    """
+
+    return isinstance(error, Exception) and nebius_request_error_code_is(
+        _cloud_error_cause(error), code_name
+    )
+
+
 _ReadResult = t.TypeVar("_ReadResult")
 
 

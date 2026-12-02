@@ -234,7 +234,10 @@ def test_route_operation_wait_obeys_remaining_tick_budget():
 
 
 @pytest.mark.parametrize("mixed_summary", [False, True])
-@pytest.mark.parametrize("withdrawal_returns", [False, True])
+@pytest.mark.parametrize(
+    "withdrawal_returns",
+    [False, True, "lost-response", "route-present", "not-submitted", "not-submitted-absent"],
+)
 def test_periodic_runtime_adds_and_withdraws_through_existing_receipt_owner(
     request, tmp_path, monkeypatch, mixed_summary, withdrawal_returns
 ):
@@ -331,6 +334,59 @@ def test_periodic_runtime_adds_and_withdraws_through_existing_receipt_owner(
     runtime.step()
     runtime.step()
     assert len(cloud.routes) == (3 if mixed_summary else 2)
+    if isinstance(withdrawal_returns, str):
+        from nebius_vpngw.deploy.replacement_cloud import Cloud
+
+        before = deepcopy(cloud.routes)
+        with monkeypatch.context() as patch:
+            if withdrawal_returns.startswith("not-submitted"):
+                patch.setattr(
+                    Cloud,
+                    "_submit",
+                    lambda *a, **kw: (_ for _ in ()).throw(TimeoutError("before submission")),
+                )
+            else:
+                cloud.lost = True
+            with pytest.raises(TimeoutError):
+                runtime.step()
+        pending = owner.journal(value).snapshot()
+        operation = next(iter(pending["transaction"]["operations"].values()))
+        assert operation["status"] == "intent"
+        assert operation["submission_count"] == (
+            0 if withdrawal_returns.startswith("not-submitted") else 1
+        )
+        withdrawn = operation["request_metadata"]["id"]
+        learned["peer"] = (dynamic_prefix,)
+        if withdrawal_returns == "route-present":
+            cloud.routes[withdrawn] = before[withdrawn]
+        elif withdrawal_returns == "not-submitted-absent":
+            del cloud.routes[withdrawn]
+        effects = list(cloud.effects)
+        if withdrawal_returns != "lost-response":
+            with pytest.raises(RuntimeError, match="three complete absence observations"):
+                runtime.step()
+            assert cloud.effects == effects
+            assert owner.journal(value).snapshot() == pending
+            if withdrawal_returns == "not-submitted-absent":
+                assert withdrawn not in cloud.routes
+            else:
+                assert cloud.routes[withdrawn].__pb2_message__ == before[withdrawn].__pb2_message__
+        else:
+            assert withdrawn not in cloud.routes
+            assert runtime.step()["cloud_routes"] == "verified"
+            assert cloud.effects == effects  # Replay retrieves the same delete receipt.
+            settled = owner.journal(value).transaction()
+            assert settled["phase"] == "complete"
+            assert all(op["status"] == "settled" for op in settled["operations"].values())
+            assert runtime.step()["cloud_routes"] == "verified"
+            restored = [
+                route for route in cloud.routes.values()
+                if route.spec.destination.cidr == before[withdrawn].spec.destination.cidr
+            ]
+            assert len(restored) == 1 and restored[0].metadata.id != withdrawn
+            assert cloud.routes["external"].__pb2_message__ == before["external"].__pb2_message__
+        runtime.close()
+        return
     if withdrawal_returns:
         from nebius_vpngw.deploy import ordinary_route_execute
 

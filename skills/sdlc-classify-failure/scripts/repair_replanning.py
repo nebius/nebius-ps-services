@@ -282,7 +282,7 @@ def _draft_history(owner, run, event, proof):
     require(owner, _helper_review(owner, run, event["execution_id"], run / review["reference"] if review else None,
             basis_sha, context["sealed_sha256"], context["helper_delta"]) == review,
             "retained draft helper review changed")
-    records = completed._completed(run, event["execution_id"], context["coordinator"])
+    records = completed._completed(run, event["execution_id"], context["coordinator"], historical=True)
     prepared, sealed = records[-1]
     require(owner, prepared["revision_id"] == context["revision_id"]
             and prepared["sha256"] == context["prepare_sha256"] and prepared["authority"] == context["authority"]

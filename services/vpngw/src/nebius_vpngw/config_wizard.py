@@ -8,7 +8,6 @@ import re
 import typing as t
 from pathlib import Path
 
-import typer
 import yaml
 from pydantic import ValidationError
 from rich.console import Console
@@ -18,132 +17,22 @@ from rich.table import Table
 from .config_template import DEFAULT_CONFIG_TEMPLATE
 from .schema import DefaultsConfig, GatewayConfig, GatewayGroup, VPNGatewayConfig
 from .vm_ha_credentials import display_vm_ha_credential_path
+from .wizard_shared import (
+    CONTROL_HELP as _CONTROL_HELP,
+)
+from .wizard_shared import (
+    Back as _Back,
+)
+from .wizard_shared import (
+    Prompter as _Prompter,
+)
+from .wizard_shared import (
+    WizardCancelled,
+    WizardValidationError,
+)
 
 _NAME_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$")
 _ENV_NAME_RE = re.compile(r"^[A-Z_][A-Z0-9_]{4,}$")
-_CONTROL_HELP = "Enter ? for help, b to restart the previous section, or q to quit."
-
-
-class WizardCancelled(Exception):
-    """The user deliberately cancelled without publishing a file."""
-
-
-class WizardInterrupted(Exception):
-    """Input ended unexpectedly; the caller must preserve the destination."""
-
-
-class WizardValidationError(Exception):
-    """The completed candidate did not satisfy the existing configuration schema."""
-
-
-class _Back(Exception):
-    pass
-
-
-class _Prompter:
-    def __init__(self, console: Console) -> None:
-        self.console = console
-
-    def ask(
-        self,
-        label: str,
-        *,
-        default: str | None = None,
-        help_text: str,
-        allow_empty: bool = False,
-        validator: t.Callable[[str], str] | None = None,
-        hide_input: bool = False,
-    ) -> str:
-        self.console.print(f"[dim]{help_text}[/dim]")
-        while True:
-            try:
-                value = typer.prompt(
-                    label,
-                    default=default,
-                    show_default=default is not None and not hide_input,
-                    hide_input=hide_input,
-                )
-            except (typer.Abort, EOFError, KeyboardInterrupt) as error:
-                raise WizardInterrupted from error
-            normalized = str(value).strip()
-            token = normalized.casefold()
-            if token == "?":
-                self.console.print(f"[cyan]{help_text}[/cyan]")
-                continue
-            if token in {"b", "back", ":back"}:
-                raise _Back
-            if token in {"q", "quit", ":quit"}:
-                raise WizardCancelled
-            if not normalized and not allow_empty:
-                self.console.print("[red]A value is required.[/red]")
-                continue
-            if validator is None:
-                return normalized
-            try:
-                return validator(normalized)
-            except ValueError as error:
-                self.console.print(f"[red]{error}[/red]")
-
-    def ask_bool(self, label: str, *, default: bool, help_text: str) -> bool:
-        default_text = "yes" if default else "no"
-        while True:
-            value = self.ask(
-                f"{label} [yes/no]",
-                default=default_text,
-                help_text=help_text,
-            ).casefold()
-            if value in {"y", "yes"}:
-                return True
-            if value in {"n", "no"}:
-                return False
-            self.console.print("[red]Enter yes or no.[/red]")
-
-    def ask_choice(
-        self,
-        label: str,
-        choices: t.Sequence[str],
-        *,
-        default: str,
-        help_text: str,
-    ) -> str:
-        allowed = {choice.casefold(): choice for choice in choices}
-        choice_text = "/".join(choices)
-        while True:
-            value = self.ask(
-                f"{label} [{choice_text}]",
-                default=default,
-                help_text=help_text,
-            ).casefold()
-            if value in allowed:
-                return allowed[value]
-            self.console.print(f"[red]Choose one of: {', '.join(choices)}.[/red]")
-
-    def ask_int(
-        self,
-        label: str,
-        *,
-        default: int,
-        minimum: int,
-        maximum: int,
-        help_text: str,
-    ) -> int:
-        def validate(value: str) -> str:
-            try:
-                parsed = int(value)
-            except ValueError as error:
-                raise ValueError("Enter a whole number.") from error
-            if not minimum <= parsed <= maximum:
-                raise ValueError(f"Enter a value from {minimum} through {maximum}.")
-            return str(parsed)
-
-        return int(
-            self.ask(
-                label,
-                default=str(default),
-                help_text=help_text,
-                validator=validate,
-            )
-        )
 
 
 def _validate_replay_window(value: str) -> str:
@@ -377,119 +266,43 @@ def _vm_ha_config(prompt: _Prompter, group: dict[str, t.Any]) -> None:
     group["vm_ha"] = {"enabled": True, "cluster_id": cluster_id, "members": members}
 
 
-def _gateway_phase(candidate: dict[str, t.Any], prompt: _Prompter) -> None:
-    prompt.console.rule("[bold cyan]2. Gateway and networking[/bold cyan]")
-    group = t.cast(dict[str, t.Any], candidate["gateway_group"])
-    gateway = t.cast(dict[str, t.Any], candidate["gateway"])
-    group["name"] = prompt.ask(
-        "Gateway group name",
-        default=str(group.get("name") or "nebius-vpn-gw"),
-        help_text="Lowercase resource-name prefix used for gateway VMs and allocations.",
-        validator=_validate_name,
+def _vm_settings(candidate: dict[str, t.Any], prompt: _Prompter) -> None:
+    group = candidate["gateway_group"]
+    vm_spec = t.cast(dict[str, t.Any], group["vm_spec"])
+    vm_spec["platform"] = prompt.ask_choice(
+        "Compute platform",
+        ("cpu-d3", "cpu-e2"),
+        default=str(vm_spec.get("platform") or "cpu-d3"),
+        help_text="cpu-d3 is the current template default; choose a platform available in the selected region.",
     )
-    group["instance_count"] = prompt.ask_int(
-        "Gateway VM count",
-        default=int(group.get("instance_count") or 1),
-        minimum=1,
-        maximum=10,
-        help_text="Ordinary gateways may use 1-10 VMs. VM-HA, if explicitly enabled below, uses exactly 2.",
+    vm_spec["preset"] = prompt.ask(
+        "VM preset",
+        default=str(vm_spec.get("preset") or "4vcpu-16gb"),
+        help_text="Preset in the form <vcpu>vcpu-<gb>gb, such as 4vcpu-16gb.",
+        validator=_validate_preset,
     )
-    group["region"] = str(candidate["region_id"])
+    vm_spec["disk_gb"] = prompt.ask_int(
+        "Boot disk size (GB)",
+        default=int(vm_spec.get("disk_gb") or 100),
+        minimum=20,
+        maximum=2000,
+        help_text="Size of each gateway VM boot disk.",
+    )
+    vm_spec["ssh_public_key_path"] = prompt.ask(
+        "SSH public key path",
+        default=str(vm_spec.get("ssh_public_key_path") or "~/.ssh/id_ed25519.pub"),
+        help_text="Local public key path used when provisioning gateway VMs.",
+    )
+    vm_spec["ssh_private_key_path"] = prompt.ask(
+        "SSH private key path",
+        default=str(vm_spec.get("ssh_private_key_path") or "~/.ssh/id_ed25519"),
+        help_text="Local private key path used by deployment and status commands; key bytes are not copied.",
+    )
 
-    template = _base_candidate()
-    template_group = t.cast(dict[str, t.Any], template["gateway_group"])
-    template_gateway = t.cast(dict[str, t.Any], template["gateway"])
-    template_defaults = t.cast(dict[str, t.Any], template["defaults"])
-    advanced_default = bool((group.get("vm_ha") or {}).get("enabled")) or any(
-        (
-            group.get("vm_spec") != template_group.get("vm_spec"),
-            gateway.get("quotas") != template_gateway.get("quotas"),
-            candidate["defaults"].get("dpd") != template_defaults.get("dpd"),
-        )
-    )
-    advanced = prompt.ask_bool(
-        "Configure advanced VM and HA settings",
-        default=advanced_default,
-        help_text="Choose yes to customize VM sizing, SSH paths, Security Groups, quotas, timers, or explicit VM-level HA.",
-    )
-    if advanced:
-        vm_spec = t.cast(dict[str, t.Any], group["vm_spec"])
-        vm_spec["platform"] = prompt.ask_choice(
-            "Compute platform",
-            ("cpu-d3", "cpu-e2"),
-            default=str(vm_spec.get("platform") or "cpu-d3"),
-            help_text="cpu-d3 is the current template default; choose a platform available in the selected region.",
-        )
-        vm_spec["preset"] = prompt.ask(
-            "VM preset",
-            default=str(vm_spec.get("preset") or "4vcpu-16gb"),
-            help_text="Preset in the form <vcpu>vcpu-<gb>gb, such as 4vcpu-16gb.",
-            validator=_validate_preset,
-        )
-        vm_spec["disk_gb"] = prompt.ask_int(
-            "Boot disk size (GB)",
-            default=int(vm_spec.get("disk_gb") or 100),
-            minimum=20,
-            maximum=2000,
-            help_text="Size of each gateway VM boot disk.",
-        )
-        vm_spec["ssh_public_key_path"] = prompt.ask(
-            "SSH public key path",
-            default=str(vm_spec.get("ssh_public_key_path") or "~/.ssh/id_ed25519.pub"),
-            help_text="Local public key path used when provisioning gateway VMs.",
-        )
-        vm_spec["ssh_private_key_path"] = prompt.ask(
-            "SSH private key path",
-            default=str(vm_spec.get("ssh_private_key_path") or "~/.ssh/id_ed25519"),
-            help_text="Local private key path used by deployment and status commands; key bytes are not copied.",
-        )
-        quotas = t.cast(dict[str, t.Any], gateway["quotas"])
-        quotas["max_connections"] = prompt.ask_int(
-            "Maximum connections",
-            default=int(quotas.get("max_connections") or 16),
-            minimum=1,
-            maximum=100,
-            help_text="Safety quota for configured peer connections.",
-        )
-        quotas["max_tunnels"] = prompt.ask_int(
-            "Maximum tunnels",
-            default=int(quotas.get("max_tunnels") or 32),
-            minimum=1,
-            maximum=200,
-            help_text="Safety quota across all connections and gateway instances.",
-        )
-        defaults = t.cast(dict[str, t.Any], candidate["defaults"])
-        dpd = t.cast(dict[str, t.Any], defaults["dpd"])
-        dpd["interval_seconds"] = prompt.ask_int(
-            "DPD interval (seconds)",
-            default=int(dpd.get("interval_seconds") or 5),
-            minimum=5,
-            maximum=300,
-            help_text="How often to probe tunnel liveness.",
-        )
-        dpd["timeout_seconds"] = prompt.ask_int(
-            "DPD timeout (seconds)",
-            default=max(int(dpd.get("timeout_seconds") or 15), dpd["interval_seconds"] + 1),
-            minimum=max(15, dpd["interval_seconds"] + 1),
-            maximum=600,
-            help_text="Must be greater than the DPD interval.",
-        )
-        group["security_group_ids"] = _csv_values(
-            prompt,
-            "Customer Security Group IDs (comma-separated, optional)",
-            default=group.get("security_group_ids", []),
-            validator=_validate_name,
-            help_text=(
-                "Use up to eight existing groups from the gateway VPC. Apply reconciles this list "
-                "on every gateway, including replacements. Empty uses the permissive network default. "
-                "vpngw never manages group rules."
-            ),
-            required=False,
-        )
-        _vm_ha_config(prompt, group)
-    else:
-        group["vm_ha"] = {"enabled": False}
 
+def _network_settings(candidate: dict[str, t.Any], prompt: _Prompter) -> None:
+    group = candidate["gateway_group"]
+    gateway = candidate["gateway"]
     network_id = prompt.ask(
         "Existing VPC network ID (optional)",
         default=str(group.get("network_id") or ""),
@@ -543,6 +356,93 @@ def _gateway_phase(candidate: dict[str, t.Any], prompt: _Prompter) -> None:
         required=True,
         validator=_validate_cidr,
     )
+
+
+def _gateway_phase(candidate: dict[str, t.Any], prompt: _Prompter) -> None:
+    prompt.console.rule("[bold cyan]2. Gateway and networking[/bold cyan]")
+    group = t.cast(dict[str, t.Any], candidate["gateway_group"])
+    gateway = t.cast(dict[str, t.Any], candidate["gateway"])
+    group["name"] = prompt.ask(
+        "Gateway group name",
+        default=str(group.get("name") or "nebius-vpn-gw"),
+        help_text="Lowercase resource-name prefix used for gateway VMs and allocations.",
+        validator=_validate_name,
+    )
+    group["instance_count"] = prompt.ask_int(
+        "Gateway VM count",
+        default=int(group.get("instance_count") or 1),
+        minimum=1,
+        maximum=10,
+        help_text="Ordinary gateways may use 1-10 VMs. VM-HA, if explicitly enabled below, uses exactly 2.",
+    )
+    group["region"] = str(candidate["region_id"])
+
+    template = _base_candidate()
+    template_group = t.cast(dict[str, t.Any], template["gateway_group"])
+    template_gateway = t.cast(dict[str, t.Any], template["gateway"])
+    template_defaults = t.cast(dict[str, t.Any], template["defaults"])
+    advanced_default = bool((group.get("vm_ha") or {}).get("enabled")) or any(
+        (
+            group.get("vm_spec") != template_group.get("vm_spec"),
+            gateway.get("quotas") != template_gateway.get("quotas"),
+            candidate["defaults"].get("dpd") != template_defaults.get("dpd"),
+        )
+    )
+    advanced = prompt.ask_bool(
+        "Configure advanced VM and HA settings",
+        default=advanced_default,
+        help_text="Choose yes to customize VM sizing, SSH paths, Security Groups, quotas, timers, or explicit VM-level HA.",
+    )
+    if advanced:
+        _vm_settings(candidate, prompt)
+        quotas = t.cast(dict[str, t.Any], gateway["quotas"])
+        quotas["max_connections"] = prompt.ask_int(
+            "Maximum connections",
+            default=int(quotas.get("max_connections") or 16),
+            minimum=1,
+            maximum=100,
+            help_text="Safety quota for configured peer connections.",
+        )
+        quotas["max_tunnels"] = prompt.ask_int(
+            "Maximum tunnels",
+            default=int(quotas.get("max_tunnels") or 32),
+            minimum=1,
+            maximum=200,
+            help_text="Safety quota across all connections and gateway instances.",
+        )
+        defaults = t.cast(dict[str, t.Any], candidate["defaults"])
+        dpd = t.cast(dict[str, t.Any], defaults["dpd"])
+        dpd["interval_seconds"] = prompt.ask_int(
+            "DPD interval (seconds)",
+            default=int(dpd.get("interval_seconds") or 5),
+            minimum=5,
+            maximum=300,
+            help_text="How often to probe tunnel liveness.",
+        )
+        dpd["timeout_seconds"] = prompt.ask_int(
+            "DPD timeout (seconds)",
+            default=max(int(dpd.get("timeout_seconds") or 15), dpd["interval_seconds"] + 1),
+            minimum=max(15, dpd["interval_seconds"] + 1),
+            maximum=600,
+            help_text="Must be greater than the DPD interval.",
+        )
+        group["security_group_ids"] = _csv_values(
+            prompt,
+            "Customer Security Group IDs (comma-separated, optional)",
+            default=group.get("security_group_ids", []),
+            validator=_validate_name,
+            help_text=(
+                "Use up to eight existing groups from the gateway VPC. Apply reconciles this list "
+                "on every gateway, including replacements. Empty uses the permissive network default. "
+                "vpngw never manages group rules."
+            ),
+            required=False,
+        )
+        _vm_ha_config(prompt, group)
+    else:
+        group["vm_ha"] = {"enabled": False}
+
+    _network_settings(candidate, prompt)
     try:
         GatewayGroup.model_validate(group)
         GatewayConfig.model_validate(gateway)

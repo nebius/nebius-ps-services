@@ -155,7 +155,8 @@ def _sources(owner, run, review, old, new):
             == {key: value for key, value in new.items() if key != "identities"},
             "helper continuation changed a non-helper basis input")
     before, after = old["identities"], new["identities"]
-    catalog = Path(__file__).resolve().parents[2]
+    from workflow_runtime import identity_catalog
+    catalog = identity_catalog(Path(__file__).resolve().parents[2])
     allowed = {str(catalog / relative): contract for relative, contract in _CONTRACTS.items()}
     actual = {path: (before.get(path), after.get(path)) for path in before.keys() | after.keys()
               if before.get(path) != after.get(path)}

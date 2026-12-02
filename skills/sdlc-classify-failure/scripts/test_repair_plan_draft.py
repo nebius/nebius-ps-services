@@ -176,6 +176,17 @@ class DraftFormatTests(unittest.TestCase):
         self.assertFalse(self.capture()["created"])
         self.assertEqual(completed_fixture.git(self.f.repo, "rev-parse", "HEAD"), self.sealed["head"])
 
+    def test_historical_replay_uses_retained_prefix_reader(self):
+        import workflow_completed_test_revision as completed
+        event, charged = self.charge()
+        control.complete_remediation(self.run, self.execution, charged["attempt"]["dispatch_id"],
+                                     "succeeded", self.verification())
+        with mock.patch.object(completed, "_completed", wraps=completed._completed) as reader:
+            self.assertEqual(owner.historical(control, self.run, event)["kind"], "draft-format")
+            self.assertTrue(reader.call_args_list)
+            self.assertTrue(all(call.kwargs == {"historical": True} for call in reader.call_args_list))
+        self.assertEqual(control._load_control(self.run, self.execution)["feature_dispatches"], 2)
+
     def test_locked_task_sidecar_preimage_and_other_lint_changes_deny_before_effects(self):
         before = control._control_path(self.run, self.execution).read_bytes()
         targets = [(Path(str(self.draft) + ".lock"), b"locked\n"),

@@ -1051,6 +1051,18 @@ def _active_worktree_claims(root: Path, source_ref: str) -> list[str]:
         for path in sorted(candidate.glob("*.json")):
             value = _load_json(path, "Worktree coordination record")
             observed_ref = _worktree_coordination_ref(value, directory, path.stem)
+            if observed_ref == source_ref and directory == "reservations":
+                helper = Path(__file__).resolve().parents[2] / "worktree/scripts/worktree_manager.py"
+                result = subprocess.run([sys.executable, "-B", str(helper), "candidate-ownership", "--name", path.stem],
+                                        cwd=root, capture_output=True, text=True)
+                if result.returncode:
+                    raise TransactionError("automatic candidate ownership could not be authenticated")
+                try:
+                    candidate_only = json.loads(result.stdout)["candidate_only"]
+                except (ValueError, KeyError) as error:
+                    raise TransactionError("automatic candidate ownership response is invalid") from error
+                if candidate_only is True:
+                    continue
             if observed_ref == source_ref:
                 conflicts.append(f"{directory}/{path.name}")
     return conflicts

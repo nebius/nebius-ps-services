@@ -828,6 +828,13 @@ class WorktreeManagerTest(unittest.TestCase):
         )
         self.assertEqual(git("status", "--porcelain", cwd=self.repo), "")
 
+    def test_manual_integration_still_rejects_configured_default_source(self) -> None:
+        result = self.add()
+        git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/abc-feature", cwd=self.repo)
+        with self.assertRaisesRegex(wm.WorktreeError, "recorded non-default source branch"):
+            wm.integration_preflight(cwd=self.repo, name=str(result["name"]))
+        self.assertEqual(git("rev-parse", "HEAD", cwd=self.repo), self.source)
+
     def test_integration_preflight_classifies_child_then_source_commits(self) -> None:
         result = self.add()
         worktree = Path(str(result["worktree"]))

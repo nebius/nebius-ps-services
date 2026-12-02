@@ -33,7 +33,7 @@ class DeliveryGuidanceTests(unittest.TestCase):
         result = automatic.prepare_aggregation(self.run, "automatic-test")
         self.assertEqual(result["status"], "AGGREGATION_WAIT")
         self.assertEqual(result["next_action"], self.expected_command())
-        self.assertEqual(result["delivery"]["delivery_stage"], "promotion_pending")
+        self.assertEqual(result["delivery"]["delivery_stage"], "pending_delivery")
         self.assertIn("not yet been delivered", result["user_message"])
         self.assertIn("uncommitted", result["user_message"])
         self.assertEqual(self.git(self.repo, "rev-parse", "HEAD"), head)
@@ -66,7 +66,7 @@ class DeliveryGuidanceTests(unittest.TestCase):
         with mock.patch.object(projects, "update", side_effect=crash), self.assertRaises(RuntimeError):
             automatic.finish_aggregation(self.run, "automatic-test")
         result = messages.guidance(self.run)
-        self.assertEqual(result["delivery_stage"], "finalization_pending")
+        self.assertEqual(result["delivery_stage"], "delivered_cleanup_pending")
         self.assertNotIn("not yet been delivered", result["user_message"])
         self.assertEqual(result["next_action"], self.expected_command())
         completed = automatic.finish_aggregation(self.run, "automatic-test")
@@ -88,7 +88,7 @@ class DeliveryGuidanceTests(unittest.TestCase):
         self.prepare()
         with mock.patch.object(manager, "_git", side_effect=RuntimeError("unavailable")):
             result = messages.guidance(self.run)
-        self.assertEqual(result["delivery_stage"], "recovery_pending")
+        self.assertEqual(result["delivery_stage"], "promotion_uncertain")
         self.assertNotIn("not yet been delivered", result["user_message"])
 
 

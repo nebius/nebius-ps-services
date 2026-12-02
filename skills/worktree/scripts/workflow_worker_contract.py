@@ -186,7 +186,8 @@ def load_assignment(path: Path) -> dict[str, object]:
     scope_cwd = Path(str(value.get("scope_cwd") or ""))
     if not scope_cwd.is_absolute() or scope_cwd.is_symlink() or not scope_cwd.is_dir():
         raise WorkerContractError("WORKTREE_CONFLICT", "worker scope cwd is invalid")
-    helper = Path(str(value.get("execution_helper") or ""))
+    from workflow_runtime import assignment_helper
+    helper = assignment_helper(value)
     expected_helper = canonical_execution_helper()
     run_dir = Path(str(value.get("run_dir") or ""))
     profile = value.get("worker_profile")
@@ -257,9 +258,10 @@ def claim_command(assignment: dict[str, object], *, recovery_attempt: int | None
     if recovery_attempt is not None and (type(recovery_attempt) is not int or recovery_attempt < 1):
         raise WorkerContractError("EXECUTION_STATE_INVALID", "recovery attempt is invalid")
     run_dir = Path(str(assignment["run_dir"]))
-    helper = Path(str(assignment["execution_helper"]))
+    from workflow_runtime import assignment_helper
+    helper = assignment_helper(assignment)
     start = [
-        sys.executable,
+        sys.executable, "-B",
         str(helper),
         "task-start",
         "--run-dir",
@@ -276,7 +278,7 @@ def claim_command(assignment: dict[str, object], *, recovery_attempt: int | None
         str(assignment["scope_cwd"]),
     ]
     if recovery_attempt is not None:
-        start[2] = "task-recover"
+        start[3] = "task-recover"
         position = start.index("--assignment-digest")
         del start[position:position + 2]
         start.extend(["--expected-attempt", str(recovery_attempt), "--confirmed-stopped"])
@@ -296,7 +298,8 @@ def worker_prompt(
     if normalize_uat(assignment.get("uat_policy")) != assignment.get("uat_policy"):
         raise WorkerContractError("BASIS_INVALID", "frozen UAT policy is missing")
     run_dir = Path(str(assignment["run_dir"]))
-    helper = Path(str(assignment["execution_helper"]))
+    from workflow_runtime import assignment_helper
+    helper = assignment_helper(assignment)
     start = claim_command(assignment, recovery_attempt=recovery_attempt)
     instructions = [
         "Implement exactly one immutable workflow worker assignment.",
@@ -318,7 +321,7 @@ def worker_prompt(
         "the assignment's worker_phases and this JSON argv prefix:",
         json.dumps(
             [
-                sys.executable,
+                sys.executable, "-B",
                 str(helper),
                 "task-heartbeat",
                 "--run-dir",
@@ -358,7 +361,7 @@ def worker_prompt(
         "An unsafe path or unproven ownership blocks the handoff. A rejected check still requires the blocked handoff "
         "and coordinator recovery; permission preparation does not authorize a check retry, product repair or changed outcome.",
         "Check a result before returning it using this read-only JSON argv (replace only <result-json>):",
-        json.dumps([sys.executable, str(helper), "check-result", "--assignment",
+        json.dumps([sys.executable, "-B", str(helper), "check-result", "--assignment",
                     str(assignment_path.resolve()), "--result", "<result-json>"]),
         "Use the canonical schema at " + str(Path(__file__).resolve().parents[1] / "assets/worker-result.schema.json")
         + "; never import private modules with runpy. This check does not ingest or accept a result.",
@@ -397,7 +400,7 @@ def worker_prompt(
         "Report any requirement, design, or traceability discovery through the "
         "typed spec_gaps result field for root-coordinator reconciliation.",
         ("Before reporting success, run the owner-supervised SDLC task checks with this argv: "
-         + json.dumps([sys.executable, str(helper), "task-accept", "--assignment", str(assignment_path.resolve())])
+         + json.dumps([sys.executable, "-B", str(helper), "task-accept", "--assignment", str(assignment_path.resolve())])
          + ". On failure report blocked through the native result; preserve evidence and use coordinator recovery. "
          "Deferred criteria remain open obligations and do not replace final UAT.")
         if assignment["owner"] == "agentic-sdlc" else "Follow the frozen task validation instructions.",
@@ -462,11 +465,12 @@ def worker_prompt(
 
 
 def runtime_commands(assignment_path: Path, assignment: dict[str, object]) -> list[dict]:
-    helper = str(assignment["execution_helper"])
+    from workflow_runtime import assignment_helper
+    helper = str(assignment_helper(assignment))
     return [
         {
             "resource": domain.removeprefix("runtime:"),
-            **{action: [sys.executable, helper, "runtime-" + action,
+            **{action: [sys.executable, "-B", helper, "runtime-" + action,
                         "--assignment", str(assignment_path.resolve()),
                         "--resource", domain.removeprefix("runtime:")]
                for action in ("acquire", "verify", "release")},
@@ -533,6 +537,7 @@ def launch_contract(
     """Build the same envelope for every host adapter after assignment validation."""
     if recovery_attempt is not None and (type(recovery_attempt) is not int or recovery_attempt < 1):
         raise WorkerContractError("EXECUTION_STATE_INVALID", "recovery attempt is invalid")
+    from workflow_runtime import assignment_helper
     schema = Path(__file__).resolve().parents[1] / "assets/worker-result.schema.json"
     if schema.is_symlink() or not schema.is_file():
         raise WorkerContractError("EXECUTION_STATE_INVALID", "canonical worker output schema is unavailable")
@@ -550,7 +555,7 @@ def launch_contract(
         "worker_phases": assignment["worker_phases"],
         "health_policy": assignment["health_policy"],
         "runtime_commands": runtime_commands(assignment_path, assignment),
-        "result_check_command": [sys.executable, str(assignment["execution_helper"]),
+        "result_check_command": [sys.executable, "-B", str(assignment_helper(assignment)),
                                  "check-result", "--assignment", str(assignment_path.resolve()),
                                  "--result", "<result-json>"],
         "output_schema_path": str(schema),

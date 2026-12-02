@@ -601,6 +601,25 @@ class CompletedTestHelperBridgeTests(unittest.TestCase):
         self.assertEqual(observed["reviews"][0]["review"]["files"],
                          {name: {"before": "a" * 64, "after": "b" * 64}})
 
+    def test_retained_workflow_instruction_chain_requires_exact_review(self):
+        from workflow_support_revision import _helper_delta
+        catalog = Path(owner.__file__).resolve().parents[2]
+        paths = [str(catalog / relative) for relative in (
+            "implement/SKILL.md", "implement/references/implementation-loop.md",
+            "sdlc-start/references/state-schema.md")]
+        before = copy.deepcopy(self.values[0])
+        before["identities"].update({name: "a" * 64 for name in paths})
+        after = {**before, "identities": {**before["identities"], **{name: "b" * 64 for name in paths}}}
+        observed = self.observed_bridge(before, after)
+        self.assertEqual(set(observed["reviews"][0]["review"]["files"]), set(paths))
+        with self.assertRaises(WorkflowError):
+            _helper_delta(before, after)
+        for name in paths:
+            with self.subTest(omitted=name), self.assertRaises(WorkflowError):
+                self.observed_bridge(before, after, omitted=name)
+        with self.assertRaises(WorkflowError):
+            self.observed_bridge(before, {**after, "plan_digest": "changed"})
+
     def test_coordinator_skill_preserves_ordinary_and_unresolved_modes(self):
         from workflow_support_revision import _helper_delta
         before, after, name = self.coordinator_values()

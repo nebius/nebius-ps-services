@@ -19,6 +19,7 @@ Nebius Security Groups attached to the gateway VMs. See [SSH access](#ssh-access
   - [Enforced Routing](#enforced-routing)
     - [Configure enforced routing in an existing YAML](#configure-enforced-routing-in-an-existing-yaml)
 - [Commands](#commands)
+  - [Paired regional deployments](#paired-regional-deployments)
 - [Routing Modes](#routing-modes)
 - [BGP Configuration](#bgp-configuration)
 - [Static Routing Configuration](#static-routing-configuration)
@@ -38,6 +39,9 @@ Nebius Security Groups attached to the gateway VMs. See [SSH access](#ssh-access
 ## Quick Start Guide
 
 Use this sequence for first-time deployment. It is optimized for end users and keeps advanced topics in later sections.
+
+For a reciprocal deployment across two regions, use the
+[two-command paired workflow](#paired-regional-deployments).
 
 ### Prerequisites
 
@@ -3837,26 +3841,108 @@ Missing variables are reported before deployment.
 
 ### Paired regional deployments
 
-Generate a reciprocal pair from two regional infrastructure and workload-prefix
-seeds. Each seed selects Single-VM or VM-HA; the original files remain unchanged.
-The pair receives new gateway names, distinct private ASNs, matching crypto from
-side A, mirrored tunnel addresses, and a path for every owner combination.
+Create and deploy both ends in two commands:
 
 ```bash
-nebius-vpngw pair create-config ./regional --left a.config.yaml --right b.config.yaml --name regional --mode bgp --profile-a region-a --profile-b region-b
+nebius-vpngw pair create-config --name regional
+nebius-vpngw pair apply regional/pair.json
+```
+
+The offline wizard asks shared routing and VM defaults once, then each region's
+project, optional CLI profile, network/subnet, workload prefixes and explicit
+Single-VM or VM-HA choice. All four Single/HA orientations work with BGP or Static
+routing. Per-region defaults can be overridden. Names, HA members, distinct ASNs,
+reciprocal prefixes, tunnel addresses and inline PSKs are generated automatically.
+The combined review shows both destinations and the total VM count before writing.
+Use `?` for help, `b` to return to the previous section and `q` to cancel.
+
+Output defaults to `./regional/`; an optional positional directory overrides it.
+After confirmation, creation writes:
+
+```text
+regional/
+  a.config.yaml            # Ordinary configuration for regional-a
+  b.config.yaml            # Ordinary configuration for regional-b
+  pair.json                # JSON manifest referencing both regional YAMLs
+```
+
+The directory also contains private assignment, generation, lock and staging
+files plus a `.gitignore`. Retain these alongside the three visible files.
+`pair apply` and `pair status` take the JSON manifest; ordinary regional commands
+take the corresponding YAML. Creation is offline and does not deploy gateways.
+
+`--interactive` forces the wizard. Headless creation requires both existing seeds:
+
+```bash
+nebius-vpngw pair create-config ./regional --name regional --left a.config.yaml --right b.config.yaml --mode bgp --profile-a region-a --profile-b region-b --no-interactive
+```
+
+A single seed or seeds combined with `--interactive` is rejected. Original seed
+files remain unchanged. Seed generation uses side A's crypto settings.
+
+Plain `pair apply` inspects both networks and presents one combined, default-No
+review when networking changes are needed. It prepares the regions sequentially
+through their native resource receipt owners, verifies the allocations, and binds
+reciprocal public endpoints. It then presents both structured deployment plans,
+including resources, credential/IAM effects and routing changes. One default-No
+confirmation authorizes both exact plans, and their existing regional owners run
+concurrently. The coordinator dispatches ordinary and HA approvals to their
+respective owners; manual digest copying is unnecessary. Headless execution does
+not silently approve new effects.
+
+Advanced operations remain available:
+
+```bash
 nebius-vpngw pair apply regional/pair.json --prepare-network
 nebius-vpngw pair apply regional/pair.json --dry-run
 nebius-vpngw pair apply regional/pair.json --approve-a SIDE_A_DIGEST --approve-b SIDE_B_DIGEST
 nebius-vpngw pair status regional/pair.json
 ```
 
-Use `--mode static` for Static routing. Network preparation uses the existing
-network owners for both regions, binds reciprocal public endpoints, then stops
-so the complete child deployment plans can be previewed. Supply a disruption
-digest where the regional preview requires it, including first credential
-enrollment. The approved credential effect needs no second interactive prompt.
-Public endpoint preparation
-does not deploy the gateways or prove connectivity.
+`--prepare-network` stops after reviewed preparation and endpoint binding.
+`--dry-run` and `status` remain observational; unresolved endpoints are reported
+without preparing them. Explicit digests must match the current regional plans;
+omit the approval for an unchanged region. Public endpoint preparation does not
+deploy gateways or prove connectivity.
+
+The generated YAMLs use the ordinary gateway schema. Immediately after creation,
+their peer public endpoints are placeholders; pair network preparation resolves
+these before ordinary configuration loading can succeed. Use `pair apply` for
+initial deployment and interrupted pair recovery so both sides are coordinated.
+After a completed pair deployment, per-region inspection and maintenance can use:
+
+```bash
+nebius-vpngw apply -c regional/a.config.yaml
+nebius-vpngw apply --repair -c regional/a.config.yaml
+nebius-vpngw status -c regional/a.config.yaml
+```
+
+These commands administer region A only: one VM for Single, or both local members
+for VM-HA. Use `b.config.yaml` for region B. Select the chosen region's authentication
+separately; ordinary commands do not read profiles or require metadata from
+`pair.json`. Normal apply is recommended first, but direct `apply --repair` is
+supported with its own default-No confirmation. Repair rebuilds software on the
+retained VMs/disks and can interrupt VPN traffic; the peer's runtime may react.
+VM-HA repair recreates managed node certificates and runtime state while keeping
+the saved regional YAML unchanged.
+Readiness still depends on actual observations and, where required, peer availability.
+HA progress and recovery output distinguish initial health-check failures from
+failures after deployment effects may have started.
+An interrupted regional repair resumes with the same `apply --repair -c ...` command.
+After repair completes, `pair apply regional/pair.json` can verify the unchanged
+pair again; retired regional command receipts are not required for this check.
+BGP route recovery also settles an already submitted withdrawal when its exact
+old route is absent, then recreates coverage from fresh learned routes. A lost
+delete response must not leave the peer's route controller permanently pending.
+
+Pair network writes, endpoint binding and ordinary apply/repair share the local
+project/gateway writer locks. A competing writer fails fast with retry guidance;
+let the active invocation finish, then retry. Status remains observational. This
+exclusion applies within the same user/runtime lock directory, not across machines.
+Standalone commands do not update pair metadata. Changing generated intent (for example VM
+settings, prefixes or credentials) can make both `pair apply` and `pair status`
+reject the files against their saved assignments. Retain unchanged intent when
+alternating between pair commands and per-region maintenance.
 
 For BGP cold startup, each HA owner reports `origination.required=true` and
 `origination.ready=true` while forwarding remains fenced. The pair releases
@@ -3871,15 +3957,25 @@ preparation, preview, apply, resume and status. Explicit selection removes an
 inherited `NEBIUS_IAM_TOKEN` from that child's environment so it cannot override
 the profile. Omit either option to retain ordinary inherited authentication for
 that region. Profiles must already exist and have access to their respective
-projects; pair commands do not add IAM grants. Profile names use up to 128 ASCII
+projects. Profile selection does not create profiles or expand operator access;
+deployment credential and IAM effects are included in the reviewed plans.
+Profile names use up to 128 ASCII
 letters, digits, dots, underscores or hyphens, starting with a letter or digit.
 See [Nebius CLI profile selection](https://docs.nebius.com/cli/reference/profile/current).
 
 The generated directory is private (0700); configurations and saved credentials
-are private files (0600). Keep the directory, including its hidden assignment,
+are private files (0600). Its `.gitignore` excludes all directory contents. Each
+tunnel path has one automatically generated PSK stored literally in both YAMLs;
+reviews and the manifest never display it. A complete validated private generation
+record is saved after confirmation, and `pair.json` is published last. Rerun the
+same create command to finish interrupted publication without repeating the wizard
+or regenerating secrets. Existing foreign or changed outputs are rejected. Keep the directory, including its hidden assignment,
 artifact and journal files, for resume. The manifest contains credential references
 and hashes. Repeating creation with unchanged seeds reuses assignments and
 secrets; changed seed or profile intent requires a different output directory.
+
+`nebius-vpngw pair --help` includes examples for creating, applying and inspecting
+a pair with `create-config`, `apply` and `status`.
 
 Pair apply coordinates existing regional apply owners. Both regions reach their
 prepared phase before owner unlock, and both unlock before remote-route convergence
@@ -3887,14 +3983,38 @@ waits. Each child retains its own credential, package, lifecycle and route recei
 A surviving child retains the pair writer lock after a coordinator disconnect.
 Repeat the same command after prior children have stopped to resume the original
 child journals; interrupted work requires the original configuration and artifact.
+Successful regional resources are preserved after partial failure. Submitted cloud
+operations are reconciled through their original receipts and idempotency keys.
+Partial endpoint publication is completed on retry. Exact pending approvals are
+reused; changed effects require a new review in that invocation. The final A/B
+summary includes names, regions, topology, readiness and configuration paths, with
+an exact resume command when work remains.
+Inspection and network-preparation failures preserve the regional owner's safe
+diagnostic code and corrective guidance; raw provider exception text is hidden.
 Child reports persist outcome and readiness as plain JSON values, including
 failed and pending results, so reporting cannot hide the regional failure or
 prevent its original journal from being resumed.
+If inspection after a deployment failure is unavailable, the original failed
+region and diagnostic remain primary. The command retains pending recovery state
+and does not start another deployment without a successful fresh review.
 
 Completion independently checks current ownership, forwarding, exact encrypted
-routes and required workload route coverage. Workload connectivity remains unknown
-until traffic is measured. Readiness retries preserve the first failing phase and
-predicate alongside the latest observation. Pair status only observes the regional deployments.
+routes and required workload route coverage. Workload traffic is reported as
+**not tested**. Scoped live command validation covered interactive `create-config`,
+plain `apply` and public `status` for Static and BGP with symmetric Single/Single
+and HA/HA deployments. Single/Single BGP exposed ordinary status failures; its
+repaired deployment and unchanged reapply passed. HA/HA BGP completed
+through normal `pair apply` resume after a Compute-read timeout. Both Static cases
+completed on their first apply invocation. Independent checks verified exact
+configuration, encrypted routes, cloud-route coverage and HA owner/standby readiness
+where applicable. Workload traffic, induced failover, mixed topologies and every
+owner combination remain untested by this campaign. Local simulated-cloud tests
+remain a separate evidence boundary. Readiness retries preserve the first failing phase and
+predicate alongside the latest observation. Pair status only observes the regional
+deployments. Ordinary tunnel-selection status waits up to five seconds for brief
+routing-lock contention, then reads fresh configuration, boot and selection
+authority. An expired wait, conflicting operation, changed authority or inactive
+agent remains unavailable evidence.
 Pair seeds contribute infrastructure and workload prefixes. Probes attached to
 original tunnel names are not copied to the newly generated path identities.
 Single/Single, Single/HA and HA/HA are supported by the coordinator; this release

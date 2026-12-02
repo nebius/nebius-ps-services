@@ -10,6 +10,7 @@ from types import SimpleNamespace
 from typing import Annotated, Any
 
 import typer
+from typer.core import TyperGroup
 
 from .ssh_host_identity import ComputeHostIdentityClient
 from .tailscale_api import TailscaleAPI
@@ -19,9 +20,58 @@ from .tailscale_deploy import TailscaleDeployment, outputs, readiness
 from .tailscale_onboarding import assert_activation
 from .tailscale_onboarding_cli import app as onboarding_app
 
+_COMMAND_ORDER = (
+    "onboarding",
+    "auth",
+    "policy",
+    "routes",
+    "verify",
+    "status",
+    "doctor",
+    "recover",
+)
+
+
+class _TailscaleGroup(TyperGroup):
+    """Keep nested groups and leaf commands in the same operator workflow order."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        if set(self.commands) != set(_COMMAND_ORDER):
+            raise RuntimeError("Tailscale command registry differs from its canonical contract")
+        self.commands = {name: self.commands[name] for name in _COMMAND_ORDER}
+
+
 app = typer.Typer(
+    cls=_TailscaleGroup,
     help="Manage customer tailnet enrollment, policy, routes and verification.",
     no_args_is_help=True,
+    epilog=(
+        "Examples: Create a project (select tailscale-gw): nebius-cxcli create ./deployments | "
+        "Existing project only: nebius-cxcli create CONFIG_YAML --infra tailscale-gw | "
+        "Prepare infrastructure: nebius-cxcli validate CONFIG_YAML | "
+        "nebius-cxcli render CONFIG_YAML | nebius-cxcli deploy CONFIG_YAML | "
+        "Request administrator approval: nebius-cxcli tailscale onboarding request CONFIG_YAML | "
+        "After administrator approval: nebius-cxcli tailscale onboarding configure CONFIG_YAML | "
+        "Change credentials only if needed: nebius-cxcli tailscale auth configure CONFIG_YAML "
+        "--client-id CLIENT --client-secret-ref env:TAILSCALE_CLIENT_SECRET | "
+        "Check configured access: nebius-cxcli tailscale auth check CONFIG_YAML | "
+        "Delegated policy only, review before applying: "
+        "nebius-cxcli tailscale policy plan CONFIG_YAML --out POLICY_PLAN | "
+        "nebius-cxcli tailscale policy apply CONFIG_YAML --plan POLICY_PLAN "
+        "--sha256 REVIEWED_DIGEST | "
+        "Activate approved gateways: nebius-cxcli render CONFIG_YAML | "
+        "nebius-cxcli deploy CONFIG_YAML | "
+        "If route approval is pending: nebius-cxcli tailscale routes approve CONFIG_YAML | "
+        "Verify client access: nebius-cxcli tailscale verify CONFIG_YAML | "
+        "Inspect status: nebius-cxcli tailscale status CONFIG_YAML | "
+        "Diagnose problems: nebius-cxcli tailscale doctor CONFIG_YAML | "
+        "Recover only after previous writers stop: nebius-cxcli tailscale recover CONFIG_YAML "
+        "--lock-owner EXACT_OWNER --writer-stopped. "
+        "CONFIG_YAML is the file printed by create; POLICY_PLAN is a private file outside Git. "
+        "Each deploy applies all pending project changes. "
+        "If approvals leave deployment pending, complete them and rerun deploy."
+    ),
 )
 auth_app = typer.Typer(
     help="Configure credential references and check delegated access.", no_args_is_help=True
