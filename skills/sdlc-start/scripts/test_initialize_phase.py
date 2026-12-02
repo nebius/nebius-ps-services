@@ -345,16 +345,19 @@ class InitializePhaseTests(unittest.TestCase):
         for name in ("history/iteration-0007.md", "history/unknown.json", "plans/plan.md",
                      "execution/FEAT-001/coordinator.json", "evidence/result.json", "unknown.json"):
             path = self.run / name
+            created = []
+            parent = path.parent
+            while parent != self.run and not parent.exists():
+                created.append(parent)
+                parent = parent.parent
             path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
             path.write_text("retained evidence\n")
             path.chmod(0o600)
             with self.subTest(name=name):
                 self.assert_blocked_unchanged()
             path.unlink()
-            if path.parent != self.run:
-                path.parent.rmdir()
-            if path.parent.parent.name == "execution":
-                path.parent.parent.rmdir()
+            for directory in created:
+                directory.rmdir()
 
     def test_progressed_state_is_never_reset(self):
         self.initialize()
@@ -440,16 +443,10 @@ class InitializePhaseTests(unittest.TestCase):
 
     def managed_intake(self):
         import worktree_manager as manager
-        import workflow_reconcile as reconcile
-        value = read(self.run / "objectives/r0001.json")
-        objectives.fence(self.run, "startup-root", "cancelled")
-        reconcile.cancel_complete(self.run, "startup-root")
-        self.git("checkout", "-b", "feature/startup-managed")
-        outer = manager.add_worktree(cwd=self.project, project=None, task_slug="startup-test")
-        self.project = Path(outer["scope_cwd"])
-        self.enterContext(mock.patch.dict(os.environ, {"CODEX_THREAD_ID": "startup-managed"}))
-        accepted = objectives.accept(self.project, self.home, "agentic-sdlc", "startup-managed", value)
-        self.run = Path(accepted["run_dir"])
+        self.assertTrue(read(self.run / "run.json")["automatic_outer"])
+        lease = read(self.run / "execution/interop.json")
+        self.assertEqual(lease["mode"], "managed")
+        self.assertFalse(lease["released"])
         return manager
 
     def test_managed_intake_requires_exact_active_outer_lease(self):
@@ -472,9 +469,26 @@ class InitializePhaseTests(unittest.TestCase):
         manager.task_lease_promote(cwd=self.project, owner_kind="agentic-sdlc",
                                    name=lease["name"], lease_id=lease["lease_id"],
                                    expected_head=lease["initial_head"], promoted_head=lease["initial_head"])
-        manager.task_lease_release(cwd=self.project, owner_kind="agentic-sdlc",
-                                   name=lease["name"], lease_id=lease["lease_id"],
-                                   promoted_head=lease["initial_head"])
+        with self.assertRaisesRegex(manager.WorktreeError, "automatic outer lease stays owned"):
+            manager.task_lease_release(cwd=self.project, owner_kind="agentic-sdlc",
+                                      name=lease["name"], lease_id=lease["lease_id"],
+                                      promoted_head=lease["initial_head"])
+        # Inject an external lease-owner transition after proving the public guard.
+        import worktree_interop as lease_owner
+        primary, _ = manager.discover_repository(self.project)
+        released = lease_owner.release_task_lease(
+            primary, name=lease["name"], token=lease["lease_id"], owner_kind="agentic-sdlc",
+            observed_outer_head=lease["initial_head"],
+            registered_worktrees={Path(row.path).resolve() for row in manager.list_worktrees(primary)},
+            existing_branches=set(manager._git(
+                primary, "for-each-ref", "--format=%(refname:short)", "refs/heads/",
+            ).splitlines()),
+        )
+        self.assertEqual(released["state"], "released")
+        manager._record_manifest_lease(
+            primary, name=lease["name"], owner_kind="agentic-sdlc",
+            token=lease["lease_id"], state="released",
+        )
         self.assert_blocked_unchanged()
 
 

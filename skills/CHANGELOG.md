@@ -12,6 +12,8 @@ All notable changes to the reusable Agent Skills are tracked here.
   with current resource sampling, acceptance receipts and frozen final checks.
   Preserve the installer's state-reader dependency in protected repair fixtures
   and keep the SDLC command contract aligned with explicit continuation.
+  Reuse the automatic outer lease in initialization fixtures and preserve
+  preexisting execution evidence while cleaning injected test files.
 
 - Allow explicitly requested new PR branches in private execution repositories
   while preserving a dirty caller. Freeze the remote base and absent target,
