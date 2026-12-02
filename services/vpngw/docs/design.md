@@ -1986,7 +1986,7 @@ No independent verification evidence was recorded before migration.
 <!-- /FEATURE: TI-DES-005 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: TI-DES-006 reqs=TI-REQ-001,TI-REQ-002,TI-REQ-003,TI-REQ-004,TI-REQ-005,TI-REQ-006 status=ready delivery=implemented priority=P1 version=2 -->
+<!-- FEATURE: TI-DES-006 reqs=TI-REQ-001,TI-REQ-002,TI-REQ-003,TI-REQ-004,TI-REQ-005,TI-REQ-006 status=ready delivery=implemented priority=P1 version=3 -->
 ### TI-DES-006: Passive-first apply and operator integration
 
 #### Requirements Covered
@@ -2005,6 +2005,29 @@ Migrated from a validated Task Implementer design record.
 #### Design Details
 
 Select a cluster-aware apply path only for explicit VM-HA configuration. First classify topology and render an exact desired/current-state mutation and rollback document; ordinary-to-HA conversion requires interactive confirmation or its exact `--approve-vm-ha-migration DIGEST`, interrupted recovery requires a non-interchangeable `--recover-vm-ha-migration DIGEST`, and `--dry-run` is read-only. Reobserve immediately before mutation, persist and reread `PROVISIONING`, retain the active and its immutable addresses, create the passive with its own primary plus one shared secondary alias, and validate each Compute create against the submitted disk, single NIC, project, subnet, primary/public allocations, and pre-existing aliases. If that newly created passive cannot pass the SSH/bootstrap gate before staging begins, render one domain-separated replacement digest over the lifecycle predecessor, original migration approval, desired generation, exact active/passive resource observations, preserved allocations, shared-alias owner, routes, and passive-only action list. The explicitly approved replacement appends intent and accepted-operation receipts, retires only the exact failed passive Compute and task-created disk, keeps historical bindings immutable, appends replacement bindings, and then resumes normal provisioning with the same allocations and corrected enrollment cloud-init. An interrupted `ACTIVATING` transaction that was externally restored to the exact configured-active owner uses a separate approval document binding the lifecycle predecessor and normalized current cloud observation; only an exact identity-preserving, host-effects-only case may append a replacement `PROVISIONING` successor and re-enter the canonical passive-first workflow. Stage passive then active, install and verify the current agent package on both members in that order before any lock-time private command can run, install both exact-generation apply locks, install one current-owner adoption declaration bound to the owner lock and authoritative runtime binding, and activate both behind the guard. When a same-observation retry inherits a later host-only activation effect from a pre-adoption apply, durably rewind only that incomplete host effect, preserve every cloud binding, lock, and completed effect, journal adoption, and then replay the interrupted verification; never rewind a cloud effect or accepted cloud operation. The agent combines that declaration with an independent exact cloud-owner read to discard only a redundant current-generation takeover lineage, establish controller ownership continuity while forwarding remains fenced, and later write an `apply-owner-adoption` terminal promotion receipt after current-generation route and forwarding proof. Before replacing a prior receipt, apply-owner adoption durably retires only an exact completed or blocked standby-restoration authorization proven against that prior receipt; an active, unreadable, or mismatched authorization fails closed and leaves the old receipt intact. The declaration cannot move the allocation, reconcile routes, or enable forwarding by itself. Keep `ACTIVATING` while releasing and proving the active's exact alias ownership and route receipt, then release and prove the passive unlocked and non-forwarding; write `ACTIVE` last. If that final write reports failure, accept only the exact `ACTIVE` successor after fresh node proof, or the exact `ACTIVATING` predecessor after passive-first then active relocking and verification; the passive must be non-forwarding while an already-active exact owner may continue forwarding only with the exact current route receipt. Unknown state is unsafe. Route timeouts resolve by exact reread and stable-key replay, and compensation restores the original only after terminal desired-create failure plus proof that the desired route is absent. Before reconciliation, the route runtime may retire a local ledger entry only when target-reverified, identical consecutive cloud listings prove the exact route identity absent; this changes local authority state only and never deletes a cloud route.
+
+**Pre-fence owner re-check:** Activation resolves the shared-alias owner once, from the owner
+binding frozen by the final provisioning proof, and staging and package planning run before the
+first fencing effect. `deploy/vm_ha_apply_owner.py` therefore re-reads the stable cloud observation
+on the coordinated stopped-pair path before `prepare-heartbeat-upgrade` and the first
+`install-apply-lock-*` effect, mirroring the rolling legs' refusal to fence a member that is no
+longer passive under the expected owner. A moved owner raises `ApplyOwnerChanged`
+(`apply-owner-changed`). When the transaction has completed no host effect other than `stage-*` and
+the journal-only upgrade intent, has no pending or accepted effect, and carries no rolling,
+standby-replacement, or enforced-table authority, the refusal first writes one
+`activation-owner-refreshed` successor: it rebinds `shared-allocation-owner-*`, replaces the trusted
+observation, updates member aliases and advanced Compute revisions, and appends an
+`activation-owner-refreshed-<n>` audit of the displaced owner. The lifecycle validator re-derives
+that successor exactly from the predecessor and its persisted observation, admits only ownership,
+alias placement, advancing revisions, and the exact displaced owner's running-to-stopped transition,
+requires a running current owner and a running or stopped displaced owner, rejects every other
+member-state transition and unrelated drift, and refuses refresh audit keys written by any other
+successor. The audit key is not a cloud identity, so the rerun's checkpoint comparison matches the
+current owner and the canonical workflow resumes non-owner-first. Once fencing started, the check
+refuses without rebinding. Promotion authority is unchanged: the refresh records cloud truth and
+never moves the allocation. Offline regression tests exercise a stopped former owner, persist that
+observation on refusal, and retry after independently simulated controller rearm; they do not
+qualify live promotion or rearm.
 
 **Migration checkpoint refinement:** A `PROVISIONING` checkpoint is not passive-failure evidence. Only a cycle-specific completed bootstrap-timeout effect, written after final health reads prove the active ready and only the passive unready, unlocks the replacement preview. The route backend may also defer HA label synchronization only for the exact approval-bound ordinary predecessor whose current next hop is the recorded ordinary allocation. Planning durably adopts that predecessor, and reconciliation rereads the resulting ledger before its mutation closure so the first clean controller cycle has the same authority that produced the plan. After the verified reconciliation plan creates the shared-allocation successor, the runtime synchronizes the full authority labels before committing route state. Any other next-hop or identity mismatch remains blocking.
 

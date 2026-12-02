@@ -11,6 +11,15 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
+- Re-check the VM-HA shared-allocation cloud owner before the first apply lock,
+  writer stop, or owner-adoption declaration of a coordinated stopped-pair
+  `apply`. A failover that lands after the activation proof now refuses with
+  the typed `apply-owner-changed` cause before any fencing effect, instead of
+  locking both members and declaring the former owner. While only staging has
+  completed, the refusal records a validated owner refresh so a plain rerun
+  re-plans against the current owner rather than stopping at
+  `checkpoint-binding-changed`.
+
 - Fix VM-HA `apply` failing with "VM HA route inventory is unavailable" when a
   route table retained from an earlier `local_prefixes` scope has since been
   deleted. The paged route listing wraps the SDK's typed `NOT_FOUND`, so the
