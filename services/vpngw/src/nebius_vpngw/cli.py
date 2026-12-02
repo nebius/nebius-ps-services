@@ -3430,7 +3430,7 @@ def _vm_ha_convergence_diagnostics(
 def _vm_ha_package_failure_reason(error: Exception) -> str | None:
     from .deploy.apply_diagnostics import unavailable_observation
     from .deploy.ordinary_handoff import PackageUnresolved
-    from .deploy.recovery import error_chain
+    from .deploy.recovery import UnmappedGuestFailure, error_chain
 
     for cause in error_chain(error):
         # Closed worker predicate plus bounded worker-sanitized guest evidence.
@@ -3460,6 +3460,10 @@ def _vm_ha_package_failure_reason(error: Exception) -> str | None:
         return "SSH package preparation connection closed unexpectedly"
     if isinstance(error, OSError):
         return "SSH or local artifact I/O failed during package preparation"
+    for cause in error_chain(error):
+        # Product-composed from a shape-checked closed guest code; no raw text.
+        if isinstance(cause, UnmappedGuestFailure):
+            return str(cause)
     return None
 
 

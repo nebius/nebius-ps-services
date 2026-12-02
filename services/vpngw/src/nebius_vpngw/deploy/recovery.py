@@ -155,6 +155,24 @@ class GuestFailure(DiagnosticFailure):
         super().__init__(detail)
 
 
+_GUEST_CODE = re.compile(r"[a-z][a-z0-9_-]{0,63}\Z")
+
+
+class UnmappedGuestFailure(RuntimeError):
+    """An authenticated guest failure whose closed code has no specific advice.
+
+    Guest codes come from closed product sets; the shape check keeps anything
+    else (raw output, identities) out of the message. Not a DiagnosticFailure:
+    without allowlisted advice it carries no recovery predicate.
+    """
+
+    def __init__(self, display: str, stage: str, code: object) -> None:
+        self.stage = stage
+        self.code = code if isinstance(code, str) and _GUEST_CODE.fullmatch(code) else None
+        reported = f" with guest code {self.code}" if self.code else ""
+        super().__init__(f"{display} failed at {stage}{reported}; no success is confirmed")
+
+
 class SSHAccessFailure(DiagnosticFailure):
     """A sanitized SSH prerequisite; never include stderr or key material."""
 
@@ -546,6 +564,15 @@ GUEST_FAILURES = {
         "The bounded package control request was interrupted.",
         "Resume the same command after the interruption is resolved.",
         "Existing durable package workers retain their original lifecycle and authority.",
+    ),
+    "package_work_in_progress": (
+        "Another package manager is running on the gateway, or left incomplete dpkg work "
+        "(for example an automatic agent or Ubuntu update).",
+        "Retry the same apply command after that package manager finishes. If `dpkg --audit` "
+        "still lists packages while no apt or dpkg process runs, complete that interrupted "
+        "package work first.",
+        "vpngw never plans over package work it does not own; the gateway's package manager "
+        "must be idle first.",
     ),
     "apt_repository_dns": (
         "APT reported a repository or proxy DNS resolution failure.",
@@ -1452,6 +1479,10 @@ def advice(
             ]
             reason = "Missing environment variables for placeholders: " + ", ".join(names)
             action = "Set the required variables in the current shell without printing their values, then retry."
+            break
+        if isinstance(item, UnmappedGuestFailure) and code == "unknown-failure" and item.code:
+            # A closed guest code without specific advice stays visible.
+            reason += f" The gateway reported guest code {item.code} at {item.stage}."
             break
     if code == "configuration-invalid":
         from pydantic import ValidationError

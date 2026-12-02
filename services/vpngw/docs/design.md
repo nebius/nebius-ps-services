@@ -9611,7 +9611,7 @@ Sources: [Debian maintainer-script retry contract](https://www.debian.org/doc/de
 <!-- /FEATURE: FEAT-034 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-035 reqs=REQ-035 status=ready delivery=implemented priority=P0 version=62 -->
+<!-- FEATURE: FEAT-035 reqs=REQ-035 status=ready delivery=implemented priority=P0 version=63 -->
 ### FEAT-035: Composed apply planning, authority and results
 
 #### Requirements Covered
@@ -9661,6 +9661,11 @@ import failures and other exceptions into closed handoff predicates without
 exception text or stderr. An empty response is classified as unavailable;
 include only an already-ready bounded process exit status, never block waiting
 for it or infer that the submitted operation had no effect.
+A failed ordinary-envelope reply whose code is not in `GUEST_FAILURES` raises
+`UnmappedGuestFailure`. It is not a diagnostic predicate, so the cause stays
+`unknown-failure`, but the fallback message, VM-HA member preparation reason and
+recovery reason name the guest code when it matches the closed code shape
+(`[a-z][a-z0-9_-]{0,63}`). Any other value is omitted.
 
 The activation owner also emits a typed exhaustion predicate when its three
 corrective attempts are consumed. Preserve that settled guard and the existing
@@ -9729,6 +9734,22 @@ identified transient jobs. Retry only the transient category, at most120 seconds
 and never beyond the existing request deadline. Repeat the complete inspection
 after waiting; no fixture or observer may stop services to pre-satisfy admission.
 Persistent work remains an explicit pending condition.
+
+Foreign package-manager work is the same short-lived category. The Nebius
+observability-agent updater, for example, upgrades its package about 15 minutes
+after boot, so a freshly created gateway's inspection can sample `dpkg --audit`
+between that update's unpack and configure steps. `runtime_migration.settled_packages`
+re-reads the package view and audit every two seconds for at most 30 seconds.
+The wait ends early enough to leave the 180-second APT allowance inside the scoped
+observation budget, so a short budget refuses at once instead of trading the
+diagnosis for `package_observation_deadline`. It plans only from a view read
+after a clean audit. Persisting output raises `PackageWorkInProgress`
+(`package_work_in_progress`), a closed observation code. It crosses the ordinary
+envelope, the handoff reply and package-worker receipts
+(`guest-package-work-in-progress`), and `GUEST_FAILURES` maps it to advice to
+retry after that work finishes. VM-HA member wrappers prefix the member label. The refusal is
+fail-closed: no lock probe, takeover or `dpkg --configure`. Repair reinstall keeps
+its existing audit contract.
 
 For a healthy VM-HA no-op, accept a surplus approval token only after the existing
 independent healthy confirmation establishes zero effects. Conversion needing
@@ -10690,6 +10711,18 @@ full traffic capture were still running when this observation was recorded.
 Both materialization receipts appeared before the next five-second check; the
 new deadline-based polling requires fresh frozen-artifact qualification. Earlier
 failed trials remain retained, and no release-qualified claim follows.
+
+On 2026-12-02 the first apply of a live VM-HA upgrade test (0.8.0.dev13 to
+0.8.0.dev26) failed as an unexplained `unknown-failure` before any durable effect,
+and an immediate rerun with the same approval succeeded. The standby's dpkg/apt
+logs placed guest `inspect-package` inside the observability-agent updater's
+unpack-to-configure window, so the untyped audit refusal had projected only
+`ordinary_transaction_failed` and a code-less fallback. Unit tests now cover the
+bounded re-audit and its budget reservation, the typed code across the guest
+envelope, handoff and worker receipts, member-scoped advice, and the shape-checked
+fallback code. The exact streamed runtime module runs against fake dpkg tools in a
+real subprocess, with and without qualification tracing, and invokes no APT
+command over foreign work. No live re-run of the race has been recorded.
 
 <!-- /FEATURE: FEAT-035 -->
 <!-- markdownlint-disable-next-line MD013 -->
