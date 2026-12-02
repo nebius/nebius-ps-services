@@ -1,0 +1,4121 @@
+{
+  "schema_version": 2,
+  "status": "specification-not-deployed",
+  "owner": "api",
+  "behavior": "behavior/identity-and-access-management.md",
+  "agent_role_catalog_is_separate": "support-agent-skills/catalog.json",
+  "permissions": [
+    {
+      "key": "platform.tenants.manage",
+      "scope": "platform",
+      "custom_assignable": false
+    },
+    {
+      "key": "platform.recovery.manage",
+      "scope": "platform",
+      "custom_assignable": false
+    },
+    {
+      "key": "platform.environment.manage",
+      "scope": "platform",
+      "custom_assignable": false
+    },
+    {
+      "key": "tenant.access.manage",
+      "scope": "tenant",
+      "custom_assignable": false
+    },
+    {
+      "key": "tenant.federation.manage",
+      "scope": "tenant",
+      "custom_assignable": false
+    },
+    {
+      "key": "tenant.agent.manage",
+      "scope": "tenant",
+      "custom_assignable": true
+    },
+    {
+      "key": "tenant.audit.read",
+      "scope": "tenant",
+      "custom_assignable": true
+    },
+    {
+      "key": "chat.use",
+      "scope": "project",
+      "custom_assignable": true
+    },
+    {
+      "key": "task.start",
+      "scope": "project",
+      "custom_assignable": true
+    },
+    {
+      "key": "case.read",
+      "scope": "project",
+      "custom_assignable": true
+    },
+    {
+      "key": "case.contribute",
+      "scope": "project",
+      "custom_assignable": true
+    },
+    {
+      "key": "task.cancel",
+      "scope": "project",
+      "custom_assignable": true
+    },
+    {
+      "key": "approval.decide",
+      "scope": "project",
+      "custom_assignable": true
+    },
+    {
+      "key": "tenant.projects.create",
+      "scope": "tenant",
+      "custom_assignable": false
+    },
+    {
+      "key": "tenant.projects.manage",
+      "scope": "tenant",
+      "custom_assignable": false
+    },
+    {
+      "key": "project.access.manage",
+      "scope": "project",
+      "custom_assignable": false
+    },
+    {
+      "key": "project.lifecycle.manage",
+      "scope": "project",
+      "custom_assignable": false
+    },
+    {
+      "key": "project.agents.read",
+      "scope": "project",
+      "custom_assignable": true
+    },
+    {
+      "key": "project.agents.manage",
+      "scope": "project",
+      "custom_assignable": true
+    },
+    {
+      "key": "project.models.read",
+      "scope": "project",
+      "custom_assignable": true
+    },
+    {
+      "key": "project.models.manage",
+      "scope": "project",
+      "custom_assignable": true
+    },
+    {
+      "key": "project.integrations.read",
+      "scope": "project",
+      "custom_assignable": true
+    },
+    {
+      "key": "project.integrations.manage",
+      "scope": "project",
+      "custom_assignable": true
+    },
+    {
+      "key": "project.credentials.manage",
+      "scope": "project",
+      "custom_assignable": true
+    },
+    {
+      "key": "project.audit.read",
+      "scope": "project",
+      "custom_assignable": true
+    },
+    {
+      "key": "project.view",
+      "scope": "project",
+      "custom_assignable": true
+    },
+    {
+      "key": "project.tools.install",
+      "scope": "project",
+      "custom_assignable": true,
+      "description": "Install tools"
+    },
+    {
+      "key": "project.tools.manage",
+      "scope": "project",
+      "custom_assignable": true,
+      "description": "Disable or remove project tools"
+    },
+    {
+      "key": "tenant.tools.manage",
+      "scope": "tenant",
+      "custom_assignable": true,
+      "description": "Manage tenant foundation"
+    },
+    {
+      "key": "project.runs.read",
+      "scope": "project",
+      "custom_assignable": true,
+      "description": "View project runs"
+    },
+    {
+      "key": "project.runs.create",
+      "scope": "project",
+      "custom_assignable": true
+    },
+    {
+      "key": "project.runs.steer",
+      "scope": "project",
+      "custom_assignable": true
+    },
+    {
+      "key": "project.runs.cancel",
+      "scope": "project",
+      "custom_assignable": true
+    },
+    {
+      "key": "project.tools.read",
+      "scope": "project",
+      "custom_assignable": true
+    },
+    {
+      "key": "project.models.use",
+      "scope": "project",
+      "custom_assignable": true
+    },
+    {
+      "key": "tenant.models.manage",
+      "scope": "tenant",
+      "custom_assignable": true
+    },
+    {
+      "key": "tenant.credentials.manage",
+      "scope": "tenant",
+      "custom_assignable": true
+    },
+    {
+      "key": "project.repositories.read",
+      "scope": "project",
+      "custom_assignable": true
+    },
+    {
+      "key": "project.repositories.write",
+      "scope": "project",
+      "custom_assignable": true
+    },
+    {
+      "key": "project.repositories.merge",
+      "scope": "project",
+      "custom_assignable": true
+    },
+    {
+      "key": "project.builds.execute",
+      "scope": "project",
+      "custom_assignable": true
+    },
+    {
+      "key": "project.artifacts.read",
+      "scope": "project",
+      "custom_assignable": true
+    },
+    {
+      "key": "project.artifacts.publish",
+      "scope": "project",
+      "custom_assignable": true
+    },
+    {
+      "key": "project.releases.publish",
+      "scope": "project",
+      "custom_assignable": true
+    },
+    {
+      "key": "project.workspaces.read",
+      "scope": "project",
+      "custom_assignable": true
+    },
+    {
+      "key": "project.workspaces.create",
+      "scope": "project",
+      "custom_assignable": true
+    },
+    {
+      "key": "project.workspaces.write",
+      "scope": "project",
+      "custom_assignable": true
+    },
+    {
+      "key": "project.workspaces.tools.configure",
+      "scope": "project",
+      "custom_assignable": true
+    },
+    {
+      "key": "project.workspaces.agents.configure",
+      "scope": "project",
+      "custom_assignable": true
+    },
+    {
+      "key": "project.workspaces.authorize",
+      "scope": "project",
+      "custom_assignable": true
+    },
+    {
+      "key": "project.specifications.read",
+      "scope": "project",
+      "custom_assignable": true
+    },
+    {
+      "key": "project.specifications.write",
+      "scope": "project",
+      "custom_assignable": true
+    },
+    {
+      "key": "project.specifications.accept",
+      "scope": "project",
+      "custom_assignable": true
+    },
+    {
+      "key": "project.workspaces.share",
+      "scope": "project",
+      "custom_assignable": true
+    },
+    {
+      "key": "project.workspaces.manage",
+      "scope": "project",
+      "custom_assignable": true
+    },
+    {
+      "key": "project.workspaces.export",
+      "scope": "project",
+      "custom_assignable": true
+    },
+    {
+      "key": "project.automations.read",
+      "scope": "project",
+      "custom_assignable": true
+    },
+    {
+      "key": "project.automations.manage",
+      "scope": "project",
+      "custom_assignable": true
+    },
+    {
+      "key": "project.runs.pause",
+      "scope": "project",
+      "custom_assignable": true
+    },
+    {
+      "key": "project.runs.resume",
+      "scope": "project",
+      "custom_assignable": true
+    }
+  ],
+  "builtin_roles": [
+    {
+      "role_id": "platform-administrator",
+      "name": "Platform Administrator",
+      "scope": "platform",
+      "permissions": [
+        "platform.tenants.manage",
+        "platform.recovery.manage",
+        "platform.environment.manage"
+      ],
+      "assignable_scopes": []
+    },
+    {
+      "role_id": "tenant-administrator",
+      "name": "Tenant Administrator",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.access.manage",
+        "tenant.federation.manage",
+        "tenant.audit.read",
+        "tenant.projects.create",
+        "tenant.projects.manage",
+        "tenant.tools.manage"
+      ],
+      "assignable_scopes": [
+        "tenant"
+      ]
+    },
+    {
+      "role_id": "agent-administrator",
+      "name": "Agent Administrator",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.agent.manage"
+      ],
+      "assignable_scopes": [
+        "tenant"
+      ]
+    },
+    {
+      "role_id": "user",
+      "name": "User",
+      "scope": "project",
+      "permissions": [
+        "chat.use",
+        "task.start",
+        "case.read",
+        "case.contribute",
+        "task.cancel",
+        "project.view",
+        "project.runs.read",
+        "project.runs.create",
+        "project.runs.steer",
+        "project.runs.cancel",
+        "project.agents.read",
+        "project.models.read",
+        "project.models.use",
+        "project.workspaces.read",
+        "project.workspaces.create",
+        "project.workspaces.write",
+        "project.workspaces.tools.configure",
+        "project.workspaces.agents.configure",
+        "project.workspaces.authorize",
+        "project.specifications.read",
+        "project.specifications.write",
+        "project.specifications.accept"
+      ],
+      "assignable_scopes": [
+        "project"
+      ]
+    },
+    {
+      "role_id": "approver",
+      "name": "Approver",
+      "scope": "project",
+      "permissions": [
+        "approval.decide",
+        "project.view"
+      ],
+      "assignable_scopes": [
+        "project"
+      ]
+    },
+    {
+      "role_id": "auditor",
+      "name": "Auditor",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.audit.read"
+      ],
+      "assignable_scopes": [
+        "tenant"
+      ]
+    },
+    {
+      "role_id": "project-creator",
+      "name": "Project Creator",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.projects.create"
+      ],
+      "assignable_scopes": [
+        "tenant"
+      ]
+    },
+    {
+      "role_id": "project-administrator",
+      "name": "Project Administrator",
+      "scope": "project",
+      "permissions": [
+        "project.view",
+        "project.access.manage",
+        "project.lifecycle.manage",
+        "project.audit.read",
+        "project.tools.install",
+        "project.tools.manage",
+        "project.tools.read",
+        "project.workspaces.read",
+        "project.workspaces.create",
+        "project.workspaces.write",
+        "project.workspaces.tools.configure",
+        "project.workspaces.agents.configure",
+        "project.workspaces.authorize",
+        "project.specifications.read",
+        "project.specifications.write",
+        "project.specifications.accept"
+      ],
+      "assignable_scopes": [
+        "project"
+      ]
+    },
+    {
+      "role_id": "project-viewer",
+      "name": "Project Viewer",
+      "scope": "project",
+      "permissions": [
+        "project.view",
+        "case.read",
+        "project.runs.read"
+      ],
+      "assignable_scopes": [
+        "project"
+      ]
+    },
+    {
+      "role_id": "run-operator",
+      "name": "Run Operator",
+      "scope": "project",
+      "permissions": [
+        "project.view",
+        "project.runs.read",
+        "project.runs.create",
+        "project.runs.steer",
+        "project.runs.cancel",
+        "project.agents.read",
+        "project.models.read",
+        "project.models.use",
+        "project.workspaces.read",
+        "project.workspaces.create",
+        "project.workspaces.write",
+        "project.workspaces.tools.configure",
+        "project.workspaces.agents.configure",
+        "project.workspaces.authorize",
+        "project.specifications.read",
+        "project.specifications.write",
+        "project.specifications.accept"
+      ],
+      "assignable_scopes": [
+        "project"
+      ]
+    },
+    {
+      "role_id": "project-agent-administrator",
+      "name": "Project Agent Administrator",
+      "scope": "project",
+      "permissions": [
+        "project.view",
+        "project.agents.read",
+        "project.agents.manage"
+      ],
+      "assignable_scopes": [
+        "project"
+      ]
+    },
+    {
+      "role_id": "model-administrator",
+      "name": "Model Administrator",
+      "scope": "project",
+      "permissions": [
+        "project.view",
+        "project.models.read",
+        "project.models.manage"
+      ],
+      "assignable_scopes": [
+        "project"
+      ]
+    },
+    {
+      "role_id": "integration-administrator",
+      "name": "Integration Administrator",
+      "scope": "project",
+      "permissions": [
+        "project.view",
+        "project.integrations.read",
+        "project.integrations.manage"
+      ],
+      "assignable_scopes": [
+        "project"
+      ]
+    },
+    {
+      "role_id": "credential-administrator",
+      "name": "Credential Administrator",
+      "scope": "project",
+      "permissions": [
+        "project.view",
+        "project.credentials.manage",
+        "project.models.read",
+        "project.integrations.read"
+      ],
+      "assignable_scopes": [
+        "project"
+      ]
+    },
+    {
+      "role_id": "tool-administrator",
+      "name": "Tool Administrator",
+      "scope": "project",
+      "permissions": [
+        "project.view",
+        "project.tools.read",
+        "project.tools.install",
+        "project.tools.manage"
+      ],
+      "assignable_scopes": [
+        "project"
+      ]
+    },
+    {
+      "role_id": "project-auditor",
+      "name": "Project Auditor",
+      "scope": "project",
+      "permissions": [
+        "project.view",
+        "project.audit.read"
+      ],
+      "assignable_scopes": [
+        "project"
+      ]
+    },
+    {
+      "role_id": "tenant-model-administrator",
+      "name": "Tenant Model Administrator",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.models.manage"
+      ],
+      "assignable_scopes": [
+        "tenant"
+      ]
+    },
+    {
+      "role_id": "tenant-credential-administrator",
+      "name": "Tenant Credential Administrator",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.credentials.manage"
+      ],
+      "assignable_scopes": [
+        "tenant"
+      ]
+    }
+  ],
+  "defaults": {
+    "identity_max_age_seconds": 3600,
+    "browser_idle_seconds": 1800,
+    "local_admin_idle_seconds": 900,
+    "sensitive_reauthentication_seconds": 300,
+    "login_transaction_seconds": 300,
+    "federation_test_seconds": 300,
+    "sensitive_authentication_clock_skew_seconds": 60,
+    "federation_connection_cardinality": "multiple-connections-one-active-revision-each",
+    "max_active_connections_per_tenant": 10
+  },
+  "constraints": [
+    "No role inheritance, nesting, wildcards or ordinary direct user-role assignments.",
+    "Tenant/group/user/role foreign keys carry application tenant identity.",
+    "Built-in administrative grants cannot be minted by custom roles.",
+    "All resource/source/policy/approval boundaries remain mandatory.",
+    "SensitiveAuthenticationProof is server-owned, bound to the current session/principal/authority and recovery revisions; a new identity-validation lease or federation-test callback is not fresh user authentication.",
+    "Group role_ids are replaced by explicit AccessRoleAssignment. Assignment scope and group ownership are independent checks.",
+    "Tenant governance never implies project content access. Project-owned group mutations cannot change tenant-group membership or role definitions.",
+    "Many active OIDC connections per tenant; one active revision per connection. External key is tenant+connection+issuer+subject; no email linking.",
+    "ProjectCreator admits bounded creation; separate ProjectAdministrator and User bootstrap assignments commit once, never reseeded on retry.",
+    "Hierarchical resource scopes do not imply role inheritance or automatic tenant-wide project content grants.",
+    "Project administration delegates assignable roles explicitly, including sensitive roles; an audited grant is not implicit content inheritance.",
+    "Read/manage permission pairs are independent keys. No credential-read permission exists; credential values are write-only.",
+    "IAM-ADMINISTRATION computes all required grants from the trusted typed diff and immutable operation origin, never caller-provided permission/category claims.",
+    "Case-linked Run access intersects corresponding case rights; standalone Run permissions cannot bypass case policy.",
+    "Case and Run resume share one semantic claim per canonical Run/authorization-block revision; preserve entry-point permission and immutable receipt origin. Recheck identity and current authority at application; no lease, budget or deadline reset.",
+    "Workspace, automation and Run-control permissions are explicit custom-role grants. No credential administrator, tenant administrator or platform operator gets private content, sharing, automation execution or email disclosure authority by implication."
+  ],
+  "api_operations": [
+    {
+      "path": "/v1/platform/tenants",
+      "method": "get",
+      "operation_id": "list_access_tenants",
+      "scope": "platform",
+      "permissions": [
+        "platform.tenants.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/platform/tenants",
+      "method": "post",
+      "operation_id": "create_access_tenant",
+      "scope": "platform",
+      "permissions": [
+        "platform.tenants.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/platform/tenants/{tenant_id}",
+      "method": "post",
+      "operation_id": "update_access_tenant",
+      "scope": "platform",
+      "permissions": [
+        "platform.tenants.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/platform/tenants/{tenant_id}/administrator",
+      "method": "post",
+      "operation_id": "bootstrap_tenant_administrator",
+      "scope": "platform",
+      "permissions": [
+        "platform.recovery.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/access/users",
+      "method": "get",
+      "operation_id": "list_access_users",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.access.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/access/groups",
+      "method": "get",
+      "operation_id": "list_access_groups",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.access.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/access/roles",
+      "method": "get",
+      "operation_id": "list_access_roles",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.access.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/access/audit",
+      "method": "get",
+      "operation_id": "list_access_audit",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.audit.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/access/groups",
+      "method": "post",
+      "operation_id": "create_accessgroup",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.access.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/access/groups/{id}",
+      "method": "post",
+      "operation_id": "update_accessgroup",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.access.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/access/groups/{id}/delete",
+      "method": "post",
+      "operation_id": "delete_accessgroup",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.access.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/access/roles",
+      "method": "post",
+      "operation_id": "create_accessrole",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.access.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/access/roles/{id}",
+      "method": "post",
+      "operation_id": "update_accessrole",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.access.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/access/roles/{id}/delete",
+      "method": "post",
+      "operation_id": "delete_accessrole",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.access.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/access/groups/{id}/members",
+      "method": "get",
+      "operation_id": "list_access_members",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.access.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/access/groups/{id}/members",
+      "method": "post",
+      "operation_id": "set_access_membership",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.access.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/access/users/{id}/status",
+      "method": "post",
+      "operation_id": "set_access_user_status",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.access.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/access/users/{id}/revoke-sessions",
+      "method": "post",
+      "operation_id": "revoke_access_user_sessions",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.access.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/access/identity-providers",
+      "method": "get",
+      "operation_id": "list_federation_connections",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.federation.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/access/identity-providers",
+      "method": "post",
+      "operation_id": "create_federation_draft",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.federation.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/access/identity-providers/{id}",
+      "method": "get",
+      "operation_id": "get_federation_connection",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.federation.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/access/identity-providers/{id}/draft",
+      "method": "post",
+      "operation_id": "revise_federation_draft",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.federation.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/access/identity-providers/{id}/credentials",
+      "method": "post",
+      "operation_id": "stage_federation_credential",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.federation.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/access/identity-providers/{id}/test",
+      "method": "post",
+      "operation_id": "start_federation_test",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.federation.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/access/identity-providers/{id}/activate",
+      "method": "post",
+      "operation_id": "activate_federation",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.federation.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/access/identity-providers/{id}/disable",
+      "method": "post",
+      "operation_id": "disable_federation",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.federation.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/agent-administration/inventory",
+      "method": "get",
+      "operation_id": "tenant_list_admin_inventory",
+      "scope": "project",
+      "permissions": [
+        "project.agents.read",
+        "project.integrations.read"
+      ],
+      "permission_match": "any"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/agent-administration/availability",
+      "method": "post",
+      "operation_id": "tenant_set_capability_availability",
+      "scope": "project",
+      "permissions": [
+        "project.agents.manage",
+        "project.integrations.manage",
+        "project.credentials.manage"
+      ],
+      "permission_match": "any"
+    },
+    {
+      "path": "/auth/local",
+      "method": "get",
+      "operation_id": "start_local_auth",
+      "scope": "preauthentication",
+      "permissions": [],
+      "permission_match": "all"
+    },
+    {
+      "path": "/auth/local/password",
+      "method": "post",
+      "operation_id": "local_password",
+      "scope": "preauthentication",
+      "permissions": [],
+      "permission_match": "all"
+    },
+    {
+      "path": "/auth/local/mfa",
+      "method": "post",
+      "operation_id": "local_mfa",
+      "scope": "preauthentication",
+      "permissions": [],
+      "permission_match": "all"
+    },
+    {
+      "path": "/auth/local/recovery",
+      "method": "post",
+      "operation_id": "local_recovery",
+      "scope": "preauthentication",
+      "permissions": [],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/agent-administration/capabilities",
+      "method": "get",
+      "operation_id": "tenant_list_capabilities",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.agent.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/agent-administration/capabilities/{id}",
+      "method": "get",
+      "operation_id": "tenant_get_capability",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.agent.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/agent-administration/configuration-changes",
+      "method": "get",
+      "operation_id": "tenant_list_configuration_changes",
+      "scope": "project",
+      "permissions": [
+        "project.agents.read",
+        "project.integrations.read"
+      ],
+      "permission_match": "any"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/agent-administration/configuration-changes",
+      "method": "post",
+      "operation_id": "tenant_create_configuration_change",
+      "scope": "project",
+      "permissions": [
+        "project.agents.manage",
+        "project.integrations.manage",
+        "project.credentials.manage"
+      ],
+      "permission_match": "any"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/agent-administration/configuration-changes/{id}",
+      "method": "get",
+      "operation_id": "tenant_get_configuration_change",
+      "scope": "project",
+      "permissions": [
+        "project.agents.read",
+        "project.integrations.read"
+      ],
+      "permission_match": "any"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/agent-administration/configuration-changes/{id}/revisions",
+      "method": "post",
+      "operation_id": "tenant_revise_configuration_change",
+      "scope": "project",
+      "permissions": [
+        "project.agents.manage",
+        "project.integrations.manage",
+        "project.credentials.manage"
+      ],
+      "permission_match": "any"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/agent-administration/configuration-changes/{id}/validate",
+      "method": "post",
+      "operation_id": "tenant_validate_configuration_change",
+      "scope": "project",
+      "permissions": [
+        "project.agents.manage",
+        "project.integrations.manage",
+        "project.credentials.manage"
+      ],
+      "permission_match": "any"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/agent-administration/configuration-changes/{id}/probe",
+      "method": "post",
+      "operation_id": "tenant_probe_configuration_change",
+      "scope": "project",
+      "permissions": [
+        "project.agents.manage",
+        "project.integrations.manage",
+        "project.credentials.manage"
+      ],
+      "permission_match": "any"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/agent-administration/configuration-changes/{id}/submit-review",
+      "method": "post",
+      "operation_id": "tenant_submit_review_configuration_change",
+      "scope": "project",
+      "permissions": [
+        "project.agents.manage",
+        "project.integrations.manage",
+        "project.credentials.manage"
+      ],
+      "permission_match": "any"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/agent-administration/capability-operations/{id}",
+      "method": "get",
+      "operation_id": "tenant_get_capability_operation",
+      "scope": "project",
+      "permissions": [],
+      "permission_match": "originating_operation"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/agent-administration/capability-revocations",
+      "method": "post",
+      "operation_id": "tenant_revoke_capability",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.agent.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/agent-administration/capability-revocations/{id}",
+      "method": "get",
+      "operation_id": "tenant_get_capability_revocation",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.agent.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/agent-administration/configuration-publications/{id}",
+      "method": "get",
+      "operation_id": "tenant_get_configuration_publication",
+      "scope": "project",
+      "permissions": [],
+      "permission_match": "originating_operation"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/agent-administration/capability-probes/{id}",
+      "method": "get",
+      "operation_id": "tenant_get_capability_probe",
+      "scope": "project",
+      "permissions": [],
+      "permission_match": "originating_operation"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/agent-administration/inventory/{id}",
+      "method": "get",
+      "operation_id": "tenant_get_admin_inventory_entry",
+      "scope": "project",
+      "permissions": [
+        "project.agents.read",
+        "project.integrations.read"
+      ],
+      "permission_match": "any"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/agent-administration/integration-identities",
+      "method": "get",
+      "operation_id": "tenant_list_integration_identities",
+      "scope": "project",
+      "permissions": [
+        "project.integrations.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/agent-administration/integration-identities",
+      "method": "post",
+      "operation_id": "tenant_create_integration_identity",
+      "scope": "project",
+      "permissions": [
+        "project.integrations.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/agent-administration/integration-identities/{id}",
+      "method": "get",
+      "operation_id": "tenant_get_integration_identity",
+      "scope": "project",
+      "permissions": [
+        "project.integrations.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/agent-administration/integration-identities/{id}/revisions",
+      "method": "post",
+      "operation_id": "tenant_revise_integration_identity",
+      "scope": "project",
+      "permissions": [
+        "project.integrations.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/agent-administration/connections",
+      "method": "get",
+      "operation_id": "tenant_list_connections",
+      "scope": "project",
+      "permissions": [
+        "project.integrations.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/agent-administration/connections",
+      "method": "post",
+      "operation_id": "tenant_create_connection",
+      "scope": "project",
+      "permissions": [
+        "project.integrations.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/agent-administration/connections/{id}",
+      "method": "get",
+      "operation_id": "tenant_get_connection",
+      "scope": "project",
+      "permissions": [
+        "project.integrations.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/agent-administration/connections/{id}/verify",
+      "method": "post",
+      "operation_id": "tenant_verify_connection",
+      "scope": "project",
+      "permissions": [
+        "project.credentials.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/agent-administration/connections/{id}/disconnect",
+      "method": "post",
+      "operation_id": "tenant_disconnect_connection",
+      "scope": "project",
+      "permissions": [
+        "project.credentials.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/agent-administration/connections/{id}/credentials",
+      "method": "post",
+      "operation_id": "tenant_submit_connection_credential",
+      "scope": "project",
+      "permissions": [
+        "project.credentials.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/agent-administration/connections/{id}/oauth/start",
+      "method": "post",
+      "operation_id": "tenant_start_connection_oauth",
+      "scope": "project",
+      "permissions": [
+        "project.credentials.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/agent-administration/integration-oauth/callback",
+      "method": "get",
+      "operation_id": "tenant_connection_oauth_callback",
+      "scope": "project",
+      "permissions": [
+        "project.credentials.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/agent-administration/administration-operations/{id}",
+      "method": "get",
+      "operation_id": "tenant_get_administration_operation",
+      "scope": "project",
+      "permissions": [],
+      "permission_match": "originating_operation"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/agent-administration/authentication-profiles",
+      "method": "get",
+      "operation_id": "tenant_list_authentication_profiles",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.agent.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/agent-administration/authentication-profiles/{id}",
+      "method": "get",
+      "operation_id": "tenant_get_authentication_profile",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.agent.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/agent-administration/inventory/{id}/preview",
+      "method": "get",
+      "operation_id": "tenant_get_capability_preview",
+      "scope": "project",
+      "permissions": [
+        "project.agents.read",
+        "project.integrations.read"
+      ],
+      "permission_match": "any"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/agent-administration/activity",
+      "method": "get",
+      "operation_id": "tenant_list_admin_activity",
+      "scope": "project",
+      "permissions": [
+        "project.audit.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/agent-administration/integration-oauth/{id}",
+      "method": "get",
+      "operation_id": "tenant_get_integration_oauth_attempt",
+      "scope": "project",
+      "permissions": [
+        "project.credentials.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/agent-administration/integration-oauth/{id}/cancel",
+      "method": "post",
+      "operation_id": "tenant_cancel_integration_oauth_attempt",
+      "scope": "project",
+      "permissions": [
+        "project.credentials.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/agent-administration/connections/{id}/enroll",
+      "method": "post",
+      "operation_id": "tenant_enroll_reviewed_connection",
+      "scope": "project",
+      "permissions": [
+        "project.credentials.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/platform/tenants/{tenant_id}/identity-providers",
+      "method": "get",
+      "operation_id": "platform_list_federation_connections",
+      "scope": "platform",
+      "permissions": [
+        "platform.recovery.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/platform/tenants/{tenant_id}/identity-providers",
+      "method": "post",
+      "operation_id": "platform_create_federation_draft",
+      "scope": "platform",
+      "permissions": [
+        "platform.recovery.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/platform/tenants/{tenant_id}/identity-providers/{id}",
+      "method": "get",
+      "operation_id": "platform_get_federation_connection",
+      "scope": "platform",
+      "permissions": [
+        "platform.recovery.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/platform/tenants/{tenant_id}/identity-providers/{id}/draft",
+      "method": "post",
+      "operation_id": "platform_revise_federation_draft",
+      "scope": "platform",
+      "permissions": [
+        "platform.recovery.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/platform/tenants/{tenant_id}/identity-providers/{id}/credentials",
+      "method": "post",
+      "operation_id": "platform_stage_federation_credential",
+      "scope": "platform",
+      "permissions": [
+        "platform.recovery.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/platform/tenants/{tenant_id}/identity-providers/{id}/test",
+      "method": "post",
+      "operation_id": "platform_start_federation_test",
+      "scope": "platform",
+      "permissions": [
+        "platform.recovery.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/platform/tenants/{tenant_id}/identity-providers/{id}/activate",
+      "method": "post",
+      "operation_id": "platform_activate_federation",
+      "scope": "platform",
+      "permissions": [
+        "platform.recovery.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/platform/tenants/{tenant_id}/identity-providers/{id}/disable",
+      "method": "post",
+      "operation_id": "platform_disable_federation",
+      "scope": "platform",
+      "permissions": [
+        "platform.recovery.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/cases",
+      "method": "post",
+      "operation_id": "create_case",
+      "scope": "project",
+      "permissions": [
+        "chat.use",
+        "task.start"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/cases/{id}",
+      "method": "get",
+      "operation_id": "get_case",
+      "scope": "project",
+      "permissions": [
+        "case.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/cases/{id}/messages",
+      "method": "post",
+      "operation_id": "messages_case",
+      "scope": "project",
+      "permissions": [
+        "chat.use",
+        "case.contribute",
+        "task.start"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/cases/{id}/messages",
+      "method": "get",
+      "operation_id": "list_case_messages",
+      "scope": "project",
+      "permissions": [
+        "case.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/cases/{id}/cancel",
+      "method": "post",
+      "operation_id": "cancel_case",
+      "scope": "project",
+      "permissions": [
+        "task.cancel"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/cases/{id}/reopen",
+      "method": "post",
+      "operation_id": "reopen_case",
+      "scope": "project",
+      "permissions": [
+        "case.contribute",
+        "task.start"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/commands/{id}",
+      "method": "get",
+      "operation_id": "get_command_receipt",
+      "scope": "tenant",
+      "permissions": [],
+      "permission_match": "originating_operation"
+    },
+    {
+      "path": "/v1/cases/{id}/evidence",
+      "method": "get",
+      "operation_id": "list_evidence",
+      "scope": "project",
+      "permissions": [
+        "case.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/cases/{id}/hypotheses",
+      "method": "get",
+      "operation_id": "list_hypotheses",
+      "scope": "project",
+      "permissions": [
+        "case.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/cases/{id}/related",
+      "method": "get",
+      "operation_id": "list_related",
+      "scope": "project",
+      "permissions": [
+        "case.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/cases/{id}/artifacts",
+      "method": "get",
+      "operation_id": "list_artifacts",
+      "scope": "project",
+      "permissions": [
+        "case.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/cases/{id}/actions",
+      "method": "get",
+      "operation_id": "list_actions",
+      "scope": "project",
+      "permissions": [
+        "case.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/approvals/{id}/approve",
+      "method": "post",
+      "operation_id": "approve_proposal",
+      "scope": "project",
+      "permissions": [
+        "approval.decide"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/approvals/{id}/deny",
+      "method": "post",
+      "operation_id": "deny_proposal",
+      "scope": "project",
+      "permissions": [
+        "approval.decide"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/agent-tasks/{id}",
+      "method": "get",
+      "operation_id": "get_task",
+      "scope": "project",
+      "permissions": [
+        "case.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/knowledge/search",
+      "method": "post",
+      "operation_id": "search_knowledge",
+      "scope": "project",
+      "permissions": [
+        "case.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/memory/{id}",
+      "method": "get",
+      "operation_id": "get_memory",
+      "scope": "project",
+      "permissions": [
+        "case.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/memory/{id}/corrections",
+      "method": "post",
+      "operation_id": "request_memory_corrections",
+      "scope": "project",
+      "permissions": [
+        "case.contribute"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/memory/{id}/deletion-requests",
+      "method": "post",
+      "operation_id": "request_memory_deletion_requests",
+      "scope": "project",
+      "permissions": [
+        "case.contribute"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/cases/{id}/events",
+      "method": "get",
+      "operation_id": "stream_case_events",
+      "scope": "project",
+      "permissions": [
+        "case.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/auth/logout",
+      "method": "post",
+      "operation_id": "auth_logout",
+      "scope": "self",
+      "permissions": [],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/actions/{id}",
+      "method": "get",
+      "operation_id": "get_action",
+      "scope": "project",
+      "permissions": [
+        "case.read",
+        "approval.decide",
+        "project.runs.read",
+        "project.integrations.manage"
+      ],
+      "permission_match": "any"
+    },
+    {
+      "path": "/v1/session",
+      "method": "get",
+      "operation_id": "get_session_bootstrap",
+      "scope": "self",
+      "permissions": [],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/memory-requests/{id}",
+      "method": "get",
+      "operation_id": "get_memory_request",
+      "scope": "project",
+      "permissions": [
+        "case.contribute"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/resources/{id}",
+      "method": "get",
+      "operation_id": "get_resource",
+      "scope": "project",
+      "permissions": [
+        "case.read",
+        "project.runs.read"
+      ],
+      "permission_match": "any"
+    },
+    {
+      "path": "/v1/artifacts/{id}/content",
+      "method": "get",
+      "operation_id": "download_artifact",
+      "scope": "project",
+      "permissions": [
+        "case.read",
+        "project.runs.read"
+      ],
+      "permission_match": "any"
+    },
+    {
+      "path": "/v1/cases/{id}/steer",
+      "method": "post",
+      "operation_id": "steer_case",
+      "scope": "project",
+      "permissions": [
+        "case.contribute",
+        "task.start"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/cases/{id}/resume-authorization",
+      "method": "post",
+      "operation_id": "resume_case_authorization",
+      "scope": "project",
+      "permissions": [
+        "case.contribute",
+        "task.start"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/session/channel-links",
+      "method": "get",
+      "operation_id": "list_own_channel_links",
+      "scope": "self",
+      "permissions": [],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/session/channel-links/{id}/confirm",
+      "method": "post",
+      "operation_id": "confirm_own_channel_link",
+      "scope": "self",
+      "permissions": [],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/session/channel-links/{id}/revoke",
+      "method": "post",
+      "operation_id": "revoke_own_channel_link",
+      "scope": "self",
+      "permissions": [],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/admin/capabilities",
+      "method": "get",
+      "operation_id": "list_capabilities",
+      "scope": "platform",
+      "permissions": [
+        "platform.environment.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/admin/capabilities/{id}",
+      "method": "get",
+      "operation_id": "get_capability",
+      "scope": "platform",
+      "permissions": [
+        "platform.environment.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/admin/configuration-changes",
+      "method": "get",
+      "operation_id": "list_configuration_changes",
+      "scope": "platform",
+      "permissions": [
+        "platform.environment.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/admin/configuration-changes",
+      "method": "post",
+      "operation_id": "create_configuration_change",
+      "scope": "platform",
+      "permissions": [
+        "platform.environment.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/admin/configuration-changes/{id}",
+      "method": "get",
+      "operation_id": "get_configuration_change",
+      "scope": "platform",
+      "permissions": [
+        "platform.environment.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/admin/configuration-changes/{id}/revisions",
+      "method": "post",
+      "operation_id": "revise_configuration_change",
+      "scope": "platform",
+      "permissions": [
+        "platform.environment.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/admin/configuration-changes/{id}/validate",
+      "method": "post",
+      "operation_id": "validate_configuration_change",
+      "scope": "platform",
+      "permissions": [
+        "platform.environment.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/admin/configuration-changes/{id}/probe",
+      "method": "post",
+      "operation_id": "probe_configuration_change",
+      "scope": "platform",
+      "permissions": [
+        "platform.environment.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/admin/configuration-changes/{id}/submit-review",
+      "method": "post",
+      "operation_id": "submit_review_configuration_change",
+      "scope": "platform",
+      "permissions": [
+        "platform.environment.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/admin/capability-operations/{id}",
+      "method": "get",
+      "operation_id": "get_capability_operation",
+      "scope": "platform",
+      "permissions": [
+        "platform.environment.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/admin/capability-revocations",
+      "method": "post",
+      "operation_id": "revoke_capability",
+      "scope": "platform",
+      "permissions": [
+        "platform.environment.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/admin/capability-revocations/{id}",
+      "method": "get",
+      "operation_id": "get_capability_revocation",
+      "scope": "platform",
+      "permissions": [
+        "platform.environment.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/admin/configuration-publications/{id}",
+      "method": "get",
+      "operation_id": "get_configuration_publication",
+      "scope": "platform",
+      "permissions": [
+        "platform.environment.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/admin/capability-probes/{id}",
+      "method": "get",
+      "operation_id": "get_capability_probe",
+      "scope": "platform",
+      "permissions": [
+        "platform.environment.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/admin/inventory",
+      "method": "get",
+      "operation_id": "list_admin_inventory",
+      "scope": "platform",
+      "permissions": [
+        "platform.environment.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/admin/inventory/{id}",
+      "method": "get",
+      "operation_id": "get_admin_inventory_entry",
+      "scope": "platform",
+      "permissions": [
+        "platform.environment.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/admin/integration-identities",
+      "method": "get",
+      "operation_id": "list_integration_identities",
+      "scope": "platform",
+      "permissions": [
+        "platform.environment.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/admin/integration-identities",
+      "method": "post",
+      "operation_id": "create_integration_identity",
+      "scope": "platform",
+      "permissions": [
+        "platform.environment.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/admin/integration-identities/{id}",
+      "method": "get",
+      "operation_id": "get_integration_identity",
+      "scope": "platform",
+      "permissions": [
+        "platform.environment.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/admin/integration-identities/{id}/revisions",
+      "method": "post",
+      "operation_id": "revise_integration_identity",
+      "scope": "platform",
+      "permissions": [
+        "platform.environment.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/admin/connections",
+      "method": "get",
+      "operation_id": "list_connections",
+      "scope": "platform",
+      "permissions": [
+        "platform.environment.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/admin/connections",
+      "method": "post",
+      "operation_id": "create_connection",
+      "scope": "platform",
+      "permissions": [
+        "platform.environment.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/admin/connections/{id}",
+      "method": "get",
+      "operation_id": "get_connection",
+      "scope": "platform",
+      "permissions": [
+        "platform.environment.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/admin/connections/{id}/verify",
+      "method": "post",
+      "operation_id": "verify_connection",
+      "scope": "platform",
+      "permissions": [
+        "platform.environment.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/admin/connections/{id}/disconnect",
+      "method": "post",
+      "operation_id": "disconnect_connection",
+      "scope": "platform",
+      "permissions": [
+        "platform.environment.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/admin/connections/{id}/credentials",
+      "method": "post",
+      "operation_id": "submit_connection_credential",
+      "scope": "platform",
+      "permissions": [
+        "platform.environment.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/admin/connections/{id}/oauth/start",
+      "method": "post",
+      "operation_id": "start_connection_oauth",
+      "scope": "platform",
+      "permissions": [
+        "platform.environment.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/admin/integration-oauth/callback",
+      "method": "get",
+      "operation_id": "connection_oauth_callback",
+      "scope": "platform",
+      "permissions": [
+        "platform.environment.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/admin/availability",
+      "method": "post",
+      "operation_id": "set_capability_availability",
+      "scope": "platform",
+      "permissions": [
+        "platform.environment.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/admin/administration-operations/{id}",
+      "method": "get",
+      "operation_id": "get_administration_operation",
+      "scope": "platform",
+      "permissions": [
+        "platform.environment.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/admin/capability-submissions",
+      "method": "get",
+      "operation_id": "list_capability_submissions",
+      "scope": "platform",
+      "permissions": [
+        "platform.environment.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/admin/capability-submissions",
+      "method": "post",
+      "operation_id": "create_capability_submission",
+      "scope": "platform",
+      "permissions": [
+        "platform.environment.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/admin/capability-submissions/{id}",
+      "method": "get",
+      "operation_id": "get_capability_submission",
+      "scope": "platform",
+      "permissions": [
+        "platform.environment.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/admin/capability-submissions/{id}/validate",
+      "method": "post",
+      "operation_id": "validate_capability_submission",
+      "scope": "platform",
+      "permissions": [
+        "platform.environment.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/admin/capability-submissions/{id}/submit-review",
+      "method": "post",
+      "operation_id": "review_capability_submission",
+      "scope": "platform",
+      "permissions": [
+        "platform.environment.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/admin/capability-uploads",
+      "method": "post",
+      "operation_id": "upload_capability_package",
+      "scope": "platform",
+      "permissions": [
+        "platform.environment.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/admin/authentication-profiles",
+      "method": "get",
+      "operation_id": "list_authentication_profiles",
+      "scope": "platform",
+      "permissions": [
+        "platform.environment.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/admin/authentication-profiles/{id}",
+      "method": "get",
+      "operation_id": "get_authentication_profile",
+      "scope": "platform",
+      "permissions": [
+        "platform.environment.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/admin/inventory/{id}/preview",
+      "method": "get",
+      "operation_id": "get_capability_preview",
+      "scope": "platform",
+      "permissions": [
+        "platform.environment.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/admin/activity",
+      "method": "get",
+      "operation_id": "list_admin_activity",
+      "scope": "platform",
+      "permissions": [
+        "platform.environment.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/admin/capability-submissions/{id}/revisions",
+      "method": "post",
+      "operation_id": "revise_capability_submission",
+      "scope": "platform",
+      "permissions": [
+        "platform.environment.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/admin/capability-submissions/{id}/withdraw",
+      "method": "post",
+      "operation_id": "withdraw_capability_submission",
+      "scope": "platform",
+      "permissions": [
+        "platform.environment.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/admin/integration-oauth/{id}",
+      "method": "get",
+      "operation_id": "get_integration_oauth_attempt",
+      "scope": "platform",
+      "permissions": [
+        "platform.environment.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/admin/integration-oauth/{id}/cancel",
+      "method": "post",
+      "operation_id": "cancel_integration_oauth_attempt",
+      "scope": "platform",
+      "permissions": [
+        "platform.environment.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/admin/connections/{id}/enroll",
+      "method": "post",
+      "operation_id": "enroll_reviewed_connection",
+      "scope": "platform",
+      "permissions": [
+        "platform.environment.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/agent-tasks/{id}/permissions",
+      "method": "get",
+      "operation_id": "get_task_permissions",
+      "scope": "project",
+      "permissions": [
+        "case.read",
+        "approval.decide"
+      ],
+      "permission_match": "any"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects",
+      "method": "get",
+      "operation_id": "list_access_projects",
+      "permissions": [
+        "tenant.projects.manage",
+        "tenant.projects.create",
+        "project.view"
+      ],
+      "permission_match": "any",
+      "scope": "tenant"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects",
+      "method": "post",
+      "operation_id": "create_access_project",
+      "permissions": [
+        "tenant.projects.create"
+      ],
+      "permission_match": "all",
+      "scope": "tenant"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}",
+      "method": "get",
+      "operation_id": "get_access_project",
+      "permissions": [
+        "project.view",
+        "tenant.projects.manage"
+      ],
+      "permission_match": "any",
+      "scope": "project"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}",
+      "method": "post",
+      "operation_id": "update_access_project",
+      "permissions": [
+        "project.lifecycle.manage",
+        "tenant.projects.manage"
+      ],
+      "permission_match": "any",
+      "scope": "project"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/lifecycle",
+      "method": "post",
+      "operation_id": "change_project_lifecycle",
+      "permissions": [
+        "project.lifecycle.manage",
+        "tenant.projects.manage"
+      ],
+      "permission_match": "any",
+      "scope": "project"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/provisioning/{id}",
+      "method": "get",
+      "operation_id": "get_project_provisioning_receipt",
+      "permissions": [
+        "project.view",
+        "tenant.projects.manage"
+      ],
+      "permission_match": "any",
+      "scope": "project"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/access/role-assignments",
+      "method": "get",
+      "operation_id": "list_tenant_role_assignments",
+      "permissions": [
+        "tenant.access.manage"
+      ],
+      "permission_match": "all",
+      "scope": "tenant"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/access/role-assignments",
+      "method": "post",
+      "operation_id": "create_tenant_role_assignment",
+      "permissions": [
+        "tenant.access.manage"
+      ],
+      "permission_match": "all",
+      "scope": "tenant"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/access/role-assignments/{id}/revoke",
+      "method": "post",
+      "operation_id": "revoke_tenant_role_assignment",
+      "permissions": [
+        "tenant.access.manage"
+      ],
+      "permission_match": "all",
+      "scope": "tenant"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/access/role-assignments",
+      "method": "get",
+      "operation_id": "list_project_role_assignments",
+      "permissions": [
+        "project.access.manage"
+      ],
+      "permission_match": "all",
+      "scope": "project"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/access/role-assignments",
+      "method": "post",
+      "operation_id": "create_project_role_assignment",
+      "permissions": [
+        "project.access.manage"
+      ],
+      "permission_match": "all",
+      "scope": "project"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/access/role-assignments/{id}/revoke",
+      "method": "post",
+      "operation_id": "revoke_project_role_assignment",
+      "permissions": [
+        "project.access.manage"
+      ],
+      "permission_match": "all",
+      "scope": "project"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/access/groups",
+      "method": "get",
+      "operation_id": "project_list_access_groups",
+      "permissions": [
+        "project.access.manage"
+      ],
+      "permission_match": "all",
+      "scope": "project"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/access/groups",
+      "method": "post",
+      "operation_id": "project_create_accessgroup",
+      "permissions": [
+        "project.access.manage"
+      ],
+      "permission_match": "all",
+      "scope": "project"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/access/groups/{id}",
+      "method": "post",
+      "operation_id": "project_update_accessgroup",
+      "permissions": [
+        "project.access.manage"
+      ],
+      "permission_match": "all",
+      "scope": "project"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/access/groups/{id}/delete",
+      "method": "post",
+      "operation_id": "project_delete_accessgroup",
+      "permissions": [
+        "project.access.manage"
+      ],
+      "permission_match": "all",
+      "scope": "project"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/access/groups/{id}/members",
+      "method": "get",
+      "operation_id": "project_list_access_members",
+      "permissions": [
+        "project.access.manage"
+      ],
+      "permission_match": "all",
+      "scope": "project"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/access/groups/{id}/members",
+      "method": "post",
+      "operation_id": "project_set_access_membership",
+      "permissions": [
+        "project.access.manage"
+      ],
+      "permission_match": "all",
+      "scope": "project"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/access/roles",
+      "method": "get",
+      "operation_id": "list_project_assignable_roles",
+      "scope": "project",
+      "permissions": [
+        "project.access.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/access/member-candidates",
+      "method": "get",
+      "operation_id": "list_project_member_candidates",
+      "scope": "project",
+      "permissions": [
+        "project.access.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/session/slack-project-selections/{id}",
+      "method": "get",
+      "operation_id": "get_slack_project_selection",
+      "scope": "self",
+      "permissions": [],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/session/slack-project-selections/{id}",
+      "method": "post",
+      "operation_id": "select_slack_project",
+      "scope": "project",
+      "permissions": [
+        "chat.use",
+        "task.start"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/runs",
+      "method": "get",
+      "operation_id": "list_project_runs",
+      "scope": "project",
+      "permissions": [
+        "project.runs.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/runs",
+      "method": "post",
+      "operation_id": "create_project_run",
+      "scope": "project",
+      "permissions": [
+        "project.runs.create",
+        "project.models.use",
+        "project.agents.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/runs/{id}",
+      "method": "get",
+      "operation_id": "get_project_run",
+      "scope": "project",
+      "permissions": [
+        "project.runs.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/runs/{id}/groups",
+      "method": "get",
+      "operation_id": "list_run_task_groups",
+      "scope": "project",
+      "permissions": [
+        "project.runs.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/runs/{id}/steer",
+      "method": "post",
+      "operation_id": "steer_project_run",
+      "scope": "project",
+      "permissions": [
+        "project.runs.steer"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/runs/{id}/cancel",
+      "method": "post",
+      "operation_id": "cancel_project_run",
+      "scope": "project",
+      "permissions": [
+        "project.runs.cancel"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/foundation",
+      "method": "get",
+      "operation_id": "list_tenant_extensions",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.tools.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/foundation",
+      "method": "post",
+      "operation_id": "install_tenant_extension",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.tools.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/foundation/{id}",
+      "method": "get",
+      "operation_id": "get_tenant_extension",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.tools.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/foundation/{id}/validate",
+      "method": "post",
+      "operation_id": "validate_tenant_extension",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.tools.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/foundation/{id}/test",
+      "method": "post",
+      "operation_id": "test_tenant_extension",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.tools.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/foundation/{id}/activate",
+      "method": "post",
+      "operation_id": "activate_tenant_extension",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.tools.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/foundation/{id}/disable",
+      "method": "post",
+      "operation_id": "disable_tenant_extension",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.tools.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/foundation/{id}/remove",
+      "method": "post",
+      "operation_id": "remove_tenant_extension",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.tools.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/foundation/{id}/revoke",
+      "method": "post",
+      "operation_id": "revoke_tenant_extension",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.tools.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/foundation/{id}/rollback",
+      "method": "post",
+      "operation_id": "rollback_tenant_extension",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.tools.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/foundation/uploads",
+      "method": "post",
+      "operation_id": "upload_tenant_extension",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.tools.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/tools",
+      "method": "get",
+      "operation_id": "list_project_extensions",
+      "scope": "project",
+      "permissions": [
+        "project.tools.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/tools",
+      "method": "post",
+      "operation_id": "install_project_extension",
+      "scope": "project",
+      "permissions": [
+        "project.tools.install"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/tools/{id}",
+      "method": "get",
+      "operation_id": "get_project_extension",
+      "scope": "project",
+      "permissions": [
+        "project.tools.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/tools/{id}/validate",
+      "method": "post",
+      "operation_id": "validate_project_extension",
+      "scope": "project",
+      "permissions": [
+        "project.tools.install"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/tools/{id}/test",
+      "method": "post",
+      "operation_id": "test_project_extension",
+      "scope": "project",
+      "permissions": [
+        "project.tools.install"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/tools/{id}/activate",
+      "method": "post",
+      "operation_id": "activate_project_extension",
+      "scope": "project",
+      "permissions": [
+        "project.tools.install"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/tools/{id}/disable",
+      "method": "post",
+      "operation_id": "disable_project_extension",
+      "scope": "project",
+      "permissions": [
+        "project.tools.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/tools/{id}/remove",
+      "method": "post",
+      "operation_id": "remove_project_extension",
+      "scope": "project",
+      "permissions": [
+        "project.tools.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/tools/{id}/revoke",
+      "method": "post",
+      "operation_id": "revoke_project_extension",
+      "scope": "project",
+      "permissions": [
+        "project.tools.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/tools/{id}/rollback",
+      "method": "post",
+      "operation_id": "rollback_project_extension",
+      "scope": "project",
+      "permissions": [
+        "project.tools.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/tools/uploads",
+      "method": "post",
+      "operation_id": "upload_project_extension",
+      "scope": "project",
+      "permissions": [
+        "project.tools.install"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/effective-tools",
+      "method": "get",
+      "operation_id": "get_effective_project_tools",
+      "scope": "project",
+      "permissions": [
+        "project.view"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/tools/{id}/revisions",
+      "method": "post",
+      "operation_id": "upgrade_project_extension",
+      "scope": "project",
+      "permissions": [
+        "project.tools.install"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/foundation/{id}/revisions",
+      "method": "post",
+      "operation_id": "upgrade_tenant_extension",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.tools.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/runs/{id}/groups/{group_id}/tasks",
+      "method": "get",
+      "operation_id": "list_run_group_tasks",
+      "scope": "project",
+      "permissions": [
+        "project.runs.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/model-configurations",
+      "method": "get",
+      "operation_id": "list_project_model_configurations",
+      "scope": "project",
+      "permissions": [
+        "project.models.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/model-configurations",
+      "method": "post",
+      "operation_id": "create_project_model_configuration",
+      "scope": "project",
+      "permissions": [
+        "project.models.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/model-configurations/{id}",
+      "method": "get",
+      "operation_id": "get_project_model_configuration",
+      "scope": "project",
+      "permissions": [
+        "project.models.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/model-configurations/{id}/revisions",
+      "method": "post",
+      "operation_id": "revise_project_model_configuration",
+      "scope": "project",
+      "permissions": [
+        "project.models.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/model-configurations/{id}/validate",
+      "method": "post",
+      "operation_id": "validate_project_model_configuration",
+      "scope": "project",
+      "permissions": [
+        "project.models.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/model-configurations/{id}/probe",
+      "method": "post",
+      "operation_id": "probe_project_model_configuration",
+      "scope": "project",
+      "permissions": [
+        "project.models.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/model-configurations/{id}/submit-review",
+      "method": "post",
+      "operation_id": "submit_review_project_model_configuration",
+      "scope": "project",
+      "permissions": [
+        "project.models.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/model-configurations/{id}/activate",
+      "method": "post",
+      "operation_id": "activate_project_model_configuration",
+      "scope": "project",
+      "permissions": [
+        "project.models.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/model-configurations/{id}/credentials",
+      "method": "post",
+      "operation_id": "credentials_project_model_configuration",
+      "scope": "project",
+      "permissions": [
+        "project.credentials.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/model-configurations/operations/{id}",
+      "method": "get",
+      "operation_id": "get_project_model_operation",
+      "scope": "project",
+      "permissions": [],
+      "permission_match": "originating_operation"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/model-configurations/{id}/disable",
+      "method": "post",
+      "operation_id": "disable_project_model_configuration",
+      "scope": "project",
+      "permissions": [
+        "project.models.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/model-configurations/{id}/disconnect",
+      "method": "post",
+      "operation_id": "disconnect_project_model_configuration",
+      "scope": "project",
+      "permissions": [
+        "project.credentials.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/agents",
+      "method": "get",
+      "operation_id": "list_project_agents",
+      "scope": "project",
+      "permissions": [
+        "project.agents.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/agents",
+      "method": "post",
+      "operation_id": "create_project_agent",
+      "scope": "project",
+      "permissions": [
+        "project.agents.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/agents/{id}",
+      "method": "get",
+      "operation_id": "get_project_agent",
+      "scope": "project",
+      "permissions": [
+        "project.agents.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/agents/{id}/revisions",
+      "method": "post",
+      "operation_id": "revise_project_agent",
+      "scope": "project",
+      "permissions": [
+        "project.agents.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/agents/{id}/validate",
+      "method": "post",
+      "operation_id": "validate_project_agent",
+      "scope": "project",
+      "permissions": [
+        "project.agents.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/agents/{id}/activate",
+      "method": "post",
+      "operation_id": "activate_project_agent",
+      "scope": "project",
+      "permissions": [
+        "project.agents.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/agents/{id}/disable",
+      "method": "post",
+      "operation_id": "disable_project_agent",
+      "scope": "project",
+      "permissions": [
+        "project.agents.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/agent-defaults",
+      "method": "get",
+      "operation_id": "get_project_agent_defaults",
+      "scope": "project",
+      "permissions": [
+        "project.models.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/agent-defaults",
+      "method": "post",
+      "operation_id": "set_project_agent_defaults",
+      "scope": "project",
+      "permissions": [
+        "project.models.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/model-connections",
+      "method": "get",
+      "operation_id": "list_project_model_connections",
+      "scope": "project",
+      "permissions": [
+        "project.models.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/model-connections",
+      "method": "post",
+      "operation_id": "create_project_model_connection",
+      "scope": "project",
+      "permissions": [
+        "project.models.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/model-connections/{id}",
+      "method": "get",
+      "operation_id": "get_project_model_connection",
+      "scope": "project",
+      "permissions": [
+        "project.models.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/model-connections/{id}/revisions",
+      "method": "post",
+      "operation_id": "revise_project_model_connection",
+      "scope": "project",
+      "permissions": [
+        "project.models.manage",
+        "project.credentials.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/model-connections/{id}/models",
+      "method": "get",
+      "operation_id": "list_project_connection_models",
+      "scope": "project",
+      "permissions": [
+        "project.models.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/model-connections/{id}/validate",
+      "method": "post",
+      "operation_id": "validate_project_model_connection",
+      "scope": "project",
+      "permissions": [
+        "project.models.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/model-connections/{id}/probe",
+      "method": "post",
+      "operation_id": "probe_project_model_connection",
+      "scope": "project",
+      "permissions": [
+        "project.models.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/model-connections/{id}/activate",
+      "method": "post",
+      "operation_id": "activate_project_model_connection",
+      "scope": "project",
+      "permissions": [
+        "project.models.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/model-connections/{id}/credentials",
+      "method": "post",
+      "operation_id": "credentials_project_model_connection",
+      "scope": "project",
+      "permissions": [
+        "project.credentials.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/model-connections/{id}/disable",
+      "method": "post",
+      "operation_id": "disable_project_model_connection",
+      "scope": "project",
+      "permissions": [
+        "project.models.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/model-connections/{id}/disconnect",
+      "method": "post",
+      "operation_id": "disconnect_project_model_connection",
+      "scope": "project",
+      "permissions": [
+        "project.credentials.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/model-connections/operations/{id}",
+      "method": "get",
+      "operation_id": "get_project_model_connection_operation",
+      "scope": "project",
+      "permissions": [],
+      "permission_match": "originating_operation"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/model-connections",
+      "method": "get",
+      "operation_id": "list_tenant_model_connections",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.models.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/model-connections",
+      "method": "post",
+      "operation_id": "create_tenant_model_connection",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.models.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/model-connections/{id}",
+      "method": "get",
+      "operation_id": "get_tenant_model_connection",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.models.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/model-connections/{id}/revisions",
+      "method": "post",
+      "operation_id": "revise_tenant_model_connection",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.models.manage",
+        "tenant.credentials.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/model-connections/{id}/models",
+      "method": "get",
+      "operation_id": "list_tenant_connection_models",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.models.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/model-connections/{id}/validate",
+      "method": "post",
+      "operation_id": "validate_tenant_model_connection",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.models.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/model-connections/{id}/probe",
+      "method": "post",
+      "operation_id": "probe_tenant_model_connection",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.models.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/model-connections/{id}/activate",
+      "method": "post",
+      "operation_id": "activate_tenant_model_connection",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.models.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/model-connections/{id}/credentials",
+      "method": "post",
+      "operation_id": "credentials_tenant_model_connection",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.credentials.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/model-connections/{id}/disable",
+      "method": "post",
+      "operation_id": "disable_tenant_model_connection",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.models.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/model-connections/{id}/disconnect",
+      "method": "post",
+      "operation_id": "disconnect_tenant_model_connection",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.credentials.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/model-connections/operations/{id}",
+      "method": "get",
+      "operation_id": "get_tenant_model_connection_operation",
+      "scope": "tenant",
+      "permissions": [],
+      "permission_match": "originating_operation"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/model-connections/{connection_id}/grants",
+      "method": "get",
+      "operation_id": "list_tenant_model_connection_grants",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.models.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/model-connections/{connection_id}/grants",
+      "method": "post",
+      "operation_id": "grant_tenant_model_connection",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.models.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/model-connections/{connection_id}/grants/{id}/revoke",
+      "method": "post",
+      "operation_id": "revoke_tenant_model_connection_grant",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.models.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/available-model-connections",
+      "method": "get",
+      "operation_id": "list_available_model_connections",
+      "scope": "project",
+      "permissions": [
+        "project.models.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/runs/{id}/execution-snapshot",
+      "method": "get",
+      "operation_id": "get_run_execution_snapshot",
+      "scope": "project",
+      "permissions": [
+        "project.runs.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/repositories",
+      "method": "get",
+      "operation_id": "list_repository",
+      "scope": "project",
+      "permissions": [
+        "project.repositories.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/repositories",
+      "method": "post",
+      "operation_id": "create_repository",
+      "scope": "project",
+      "permissions": [
+        "project.integrations.manage",
+        "project.credentials.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/repositories/{id}",
+      "method": "get",
+      "operation_id": "get_repository",
+      "scope": "project",
+      "permissions": [
+        "project.repositories.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/artifact-destinations",
+      "method": "get",
+      "operation_id": "list_artifact_destination",
+      "scope": "project",
+      "permissions": [
+        "project.artifacts.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/artifact-destinations",
+      "method": "post",
+      "operation_id": "create_artifact_destination",
+      "scope": "project",
+      "permissions": [
+        "project.integrations.manage",
+        "project.credentials.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/artifact-destinations/{id}",
+      "method": "get",
+      "operation_id": "get_artifact_destination",
+      "scope": "project",
+      "permissions": [
+        "project.artifacts.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/builds",
+      "method": "get",
+      "operation_id": "list_build",
+      "scope": "project",
+      "permissions": [
+        "project.runs.read",
+        "project.repositories.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/builds",
+      "method": "post",
+      "operation_id": "create_build",
+      "scope": "project",
+      "permissions": [
+        "project.builds.execute",
+        "project.repositories.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/builds/{id}",
+      "method": "get",
+      "operation_id": "get_build",
+      "scope": "project",
+      "permissions": [
+        "project.runs.read",
+        "project.repositories.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/artifact-publications",
+      "method": "get",
+      "operation_id": "list_artifact_publication",
+      "scope": "project",
+      "permissions": [
+        "project.artifacts.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/artifact-publications",
+      "method": "post",
+      "operation_id": "create_artifact_publication",
+      "scope": "project",
+      "permissions": [
+        "project.artifacts.publish"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/artifact-publications/{id}",
+      "method": "get",
+      "operation_id": "get_artifact_publication",
+      "scope": "project",
+      "permissions": [
+        "project.artifacts.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/builds/{id}/result",
+      "method": "get",
+      "operation_id": "get_build_result",
+      "scope": "project",
+      "permissions": [
+        "project.artifacts.read",
+        "project.runs.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/native-integration-profiles",
+      "method": "get",
+      "operation_id": "list_native_integration_profile",
+      "scope": "project",
+      "permissions": [
+        "project.integrations.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/native-integration-profiles",
+      "method": "post",
+      "operation_id": "create_native_integration_profile",
+      "scope": "project",
+      "permissions": [
+        "project.integrations.manage",
+        "project.credentials.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/native-integration-profiles/{id}",
+      "method": "get",
+      "operation_id": "get_native_integration_profile",
+      "scope": "project",
+      "permissions": [
+        "project.integrations.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/native-integration-profiles/{id}/revisions",
+      "method": "post",
+      "operation_id": "revise_nativeintegrationprofile",
+      "scope": "project",
+      "permissions": [
+        "project.integrations.manage",
+        "project.credentials.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/native-integration-profiles/{id}/verify",
+      "method": "post",
+      "operation_id": "verify_nativeintegrationprofile",
+      "scope": "project",
+      "permissions": [
+        "project.integrations.manage",
+        "project.credentials.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/native-integration-profiles/{id}/activate",
+      "method": "post",
+      "operation_id": "activate_nativeintegrationprofile",
+      "scope": "project",
+      "permissions": [
+        "project.integrations.manage",
+        "project.credentials.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/native-integration-profiles/{id}/disable",
+      "method": "post",
+      "operation_id": "disable_nativeintegrationprofile",
+      "scope": "project",
+      "permissions": [
+        "project.integrations.manage",
+        "project.credentials.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/native-integration-profiles/{id}/revoke",
+      "method": "post",
+      "operation_id": "revoke_nativeintegrationprofile",
+      "scope": "project",
+      "permissions": [
+        "project.integrations.manage",
+        "project.credentials.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/repositories/{id}/revisions",
+      "method": "post",
+      "operation_id": "revise_repositorybinding",
+      "scope": "project",
+      "permissions": [
+        "project.integrations.manage",
+        "project.credentials.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/repositories/{id}/verify",
+      "method": "post",
+      "operation_id": "verify_repositorybinding",
+      "scope": "project",
+      "permissions": [
+        "project.integrations.manage",
+        "project.credentials.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/repositories/{id}/activate",
+      "method": "post",
+      "operation_id": "activate_repositorybinding",
+      "scope": "project",
+      "permissions": [
+        "project.integrations.manage",
+        "project.credentials.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/repositories/{id}/disable",
+      "method": "post",
+      "operation_id": "disable_repositorybinding",
+      "scope": "project",
+      "permissions": [
+        "project.integrations.manage",
+        "project.credentials.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/repositories/{id}/revoke",
+      "method": "post",
+      "operation_id": "revoke_repositorybinding",
+      "scope": "project",
+      "permissions": [
+        "project.integrations.manage",
+        "project.credentials.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/artifact-destinations/{id}/revisions",
+      "method": "post",
+      "operation_id": "revise_artifactdestination",
+      "scope": "project",
+      "permissions": [
+        "project.integrations.manage",
+        "project.credentials.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/artifact-destinations/{id}/verify",
+      "method": "post",
+      "operation_id": "verify_artifactdestination",
+      "scope": "project",
+      "permissions": [
+        "project.integrations.manage",
+        "project.credentials.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/artifact-destinations/{id}/activate",
+      "method": "post",
+      "operation_id": "activate_artifactdestination",
+      "scope": "project",
+      "permissions": [
+        "project.integrations.manage",
+        "project.credentials.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/artifact-destinations/{id}/disable",
+      "method": "post",
+      "operation_id": "disable_artifactdestination",
+      "scope": "project",
+      "permissions": [
+        "project.integrations.manage",
+        "project.credentials.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/artifact-destinations/{id}/revoke",
+      "method": "post",
+      "operation_id": "revoke_artifactdestination",
+      "scope": "project",
+      "permissions": [
+        "project.integrations.manage",
+        "project.credentials.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/runs/{id}/messages",
+      "method": "get",
+      "operation_id": "list_run_messages",
+      "scope": "project",
+      "permissions": [
+        "project.runs.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/runs/{id}/messages",
+      "method": "post",
+      "operation_id": "submit_run_input",
+      "scope": "project",
+      "permissions": [
+        "project.runs.read",
+        "project.runs.steer"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/runs/{id}/actions",
+      "method": "get",
+      "operation_id": "list_run_actions",
+      "scope": "project",
+      "permissions": [
+        "project.runs.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/runs/{id}/resources",
+      "method": "get",
+      "operation_id": "list_run_resources",
+      "scope": "project",
+      "permissions": [
+        "project.runs.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/runs/{id}/events",
+      "method": "get",
+      "operation_id": "stream_run_events",
+      "scope": "project",
+      "permissions": [
+        "project.runs.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/runs/{id}/inputs/{input_id}",
+      "method": "get",
+      "operation_id": "get_run_input",
+      "scope": "project",
+      "permissions": [
+        "project.runs.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/attention",
+      "method": "get",
+      "operation_id": "list_project_attention",
+      "scope": "project",
+      "permissions": [
+        "project.runs.read",
+        "approval.decide"
+      ],
+      "permission_match": "any"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/runs/{id}/inputs",
+      "method": "get",
+      "operation_id": "list_run_inputs",
+      "scope": "project",
+      "permissions": [
+        "project.runs.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/actions/{id}/review-artifacts/{artifact_id}/content",
+      "method": "get",
+      "operation_id": "download_action_review_artifact",
+      "scope": "project",
+      "permissions": [
+        "approval.decide"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/runs/{id}/resume-authorization",
+      "method": "post",
+      "operation_id": "resume_project_run_authorization",
+      "scope": "project",
+      "permissions": [
+        "project.runs.read",
+        "project.runs.create",
+        "project.models.use",
+        "project.agents.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/agent-profiles",
+      "method": "get",
+      "operation_id": "list_agent_profiles",
+      "scope": "project",
+      "permissions": [
+        "project.agents.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/agents/{id}/effective-access",
+      "method": "get",
+      "operation_id": "get_agent_effective_access",
+      "scope": "project",
+      "permissions": [
+        "project.agents.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/agent-starts",
+      "method": "post",
+      "operation_id": "prepare_agent_start",
+      "scope": "project",
+      "permissions": [
+        "project.agents.read",
+        "project.runs.create"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/agent-starts/{id}",
+      "method": "get",
+      "operation_id": "get_agent_start",
+      "scope": "project",
+      "permissions": [
+        "project.runs.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/agent-starts/{id}/admit",
+      "method": "post",
+      "operation_id": "admit_agent_start",
+      "scope": "project",
+      "permissions": [
+        "project.runs.create",
+        "project.models.use",
+        "project.agents.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/workspaces",
+      "method": "get",
+      "operation_id": "list_cloud_workspaces",
+      "scope": "project",
+      "permissions": [
+        "project.workspaces.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/workspaces",
+      "method": "post",
+      "operation_id": "create_cloud_workspace",
+      "scope": "project",
+      "permissions": [
+        "project.workspaces.create"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/workspaces/{workspace_id}",
+      "method": "get",
+      "operation_id": "get_cloud_workspace",
+      "scope": "project",
+      "permissions": [
+        "project.workspaces.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/workspaces/{workspace_id}/revisions",
+      "method": "post",
+      "operation_id": "create_workspace_revision",
+      "scope": "project",
+      "permissions": [
+        "project.workspaces.write"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/workspaces/{workspace_id}/uploads",
+      "method": "post",
+      "operation_id": "admit_workspace_upload",
+      "scope": "project",
+      "permissions": [
+        "project.workspaces.write"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/workspaces/{workspace_id}/uploads/{id}",
+      "method": "get",
+      "operation_id": "get_workspace_upload",
+      "scope": "project",
+      "permissions": [
+        "project.workspaces.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/workspaces/{workspace_id}/uploads/{id}/complete",
+      "method": "post",
+      "operation_id": "complete_workspace_upload",
+      "scope": "project",
+      "permissions": [
+        "project.workspaces.write"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/workspaces/{workspace_id}/files",
+      "method": "get",
+      "operation_id": "list_workspace_files",
+      "scope": "project",
+      "permissions": [
+        "project.workspaces.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/workspaces/{workspace_id}/specifications",
+      "method": "get",
+      "operation_id": "list_workspace_specifications",
+      "scope": "project",
+      "permissions": [
+        "project.specifications.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/workspaces/{workspace_id}/specifications",
+      "method": "post",
+      "operation_id": "create_specification_revision",
+      "scope": "project",
+      "permissions": [
+        "project.specifications.write"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/workspaces/{workspace_id}/specifications/{id}/accept",
+      "method": "post",
+      "operation_id": "accept_specification_revision",
+      "scope": "project",
+      "permissions": [
+        "project.specifications.accept"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/workspaces/{workspace_id}/work-authorizations",
+      "method": "get",
+      "operation_id": "list_work_authorizations",
+      "scope": "project",
+      "permissions": [
+        "project.workspaces.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/workspaces/{workspace_id}/work-authorizations",
+      "method": "post",
+      "operation_id": "create_work_authorization",
+      "scope": "project",
+      "permissions": [
+        "project.workspaces.authorize"
+      ],
+      "permission_match": "all",
+      "conditional_permissions": {
+        "nonempty_email_grants": [
+          "approval.decide"
+        ]
+      }
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/workspaces/{workspace_id}/work-authorizations/{id}/revoke",
+      "method": "post",
+      "operation_id": "revoke_work_authorization",
+      "scope": "project",
+      "permissions": [
+        "project.workspaces.authorize"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/workspaces/{workspace_id}/capability-selection",
+      "method": "get",
+      "operation_id": "get_workspace_capability_selection",
+      "scope": "project",
+      "permissions": [
+        "project.workspaces.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/workspaces/{workspace_id}/capability-selection",
+      "method": "put",
+      "operation_id": "update_workspace_capability_selection",
+      "scope": "project",
+      "permissions": [
+        "project.workspaces.tools.configure"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/workspaces/{workspace_id}/agents",
+      "method": "get",
+      "operation_id": "list_workspace_agents",
+      "scope": "project",
+      "permissions": [
+        "project.workspaces.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/workspaces/{workspace_id}/agents",
+      "method": "post",
+      "operation_id": "attach_workspace_agent",
+      "scope": "project",
+      "permissions": [
+        "project.workspaces.agents.configure"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/workspaces/{workspace_id}/agents/{id}",
+      "method": "put",
+      "operation_id": "update_workspace_agent",
+      "scope": "project",
+      "permissions": [
+        "project.workspaces.agents.configure"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/workspaces/{workspace_id}/agents/{id}/detach",
+      "method": "post",
+      "operation_id": "detach_workspace_agent",
+      "scope": "project",
+      "permissions": [
+        "project.workspaces.agents.configure"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/workspaces/{workspace_id}/effective-tools",
+      "method": "get",
+      "operation_id": "get_workspace_effective_tools",
+      "scope": "project",
+      "permissions": [
+        "project.workspaces.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/workspaces/{workspace_id}/files/{id}/content",
+      "method": "get",
+      "operation_id": "get_workspace_file_content",
+      "scope": "project",
+      "permissions": [
+        "project.workspaces.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/workspaces/{workspace_id}/uploads/{id}/content",
+      "method": "put",
+      "operation_id": "upload_workspace_content",
+      "scope": "project",
+      "permissions": [
+        "project.workspaces.write"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/agents/{id}/tool-setup",
+      "method": "get",
+      "operation_id": "get_agent_tool_setup",
+      "scope": "project",
+      "permissions": [
+        "project.agents.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/agents/{id}/tool-setup",
+      "method": "put",
+      "operation_id": "save_agent_tool_setup",
+      "scope": "project",
+      "permissions": [
+        "project.agents.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/work-operations/{id}",
+      "method": "get",
+      "operation_id": "get_work_operation",
+      "scope": "project",
+      "permissions": [],
+      "permission_match": "originating_operation"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/workspaces/{workspace_id}/members",
+      "method": "get",
+      "operation_id": "get_workspace_members",
+      "scope": "project",
+      "permissions": [
+        "project.workspaces.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/workspaces/{workspace_id}/members",
+      "method": "post",
+      "operation_id": "change_workspace_member",
+      "scope": "project",
+      "permissions": [
+        "project.workspaces.share"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/workspaces/{workspace_id}/lifecycle",
+      "method": "post",
+      "operation_id": "change_workspace_lifecycle",
+      "scope": "project",
+      "permissions": [
+        "project.workspaces.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/workspaces/{workspace_id}/exports",
+      "method": "post",
+      "operation_id": "export_workspace",
+      "scope": "project",
+      "permissions": [
+        "project.workspaces.export"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/workspaces/{workspace_id}/checkpoints",
+      "method": "post",
+      "operation_id": "create_workspace_checkpoint",
+      "scope": "project",
+      "permissions": [
+        "project.workspaces.write"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/workspaces/{workspace_id}/restores",
+      "method": "post",
+      "operation_id": "restore_workspace_checkpoint",
+      "scope": "project",
+      "permissions": [
+        "project.workspaces.write"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/runs/{id}/pause",
+      "method": "post",
+      "operation_id": "pause_project_run",
+      "scope": "project",
+      "permissions": [
+        "project.runs.read",
+        "project.runs.pause"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/runs/{id}/resume",
+      "method": "post",
+      "operation_id": "resume_project_run",
+      "scope": "project",
+      "permissions": [
+        "project.runs.read",
+        "project.runs.resume",
+        "project.runs.create"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/runs/{id}/workspace-adoptions",
+      "method": "post",
+      "operation_id": "adopt_run_workspace_binding",
+      "scope": "project",
+      "permissions": [
+        "project.runs.read",
+        "project.runs.create",
+        "project.workspaces.write",
+        "project.runs.steer"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/automations",
+      "method": "get",
+      "operation_id": "list_automations",
+      "scope": "project",
+      "permissions": [
+        "project.automations.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/automations",
+      "method": "post",
+      "operation_id": "create_automation_revision",
+      "scope": "project",
+      "permissions": [
+        "project.automations.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/automations/{automation_id}",
+      "method": "get",
+      "operation_id": "get_automation",
+      "scope": "project",
+      "permissions": [
+        "project.automations.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/automations/{automation_id}/control",
+      "method": "post",
+      "operation_id": "control_automation",
+      "scope": "project",
+      "permissions": [
+        "project.automations.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/automations/{automation_id}/occurrences",
+      "method": "get",
+      "operation_id": "list_automation_occurrences",
+      "scope": "project",
+      "permissions": [
+        "project.automations.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/agent-administration/connections/{id}/test-email",
+      "method": "post",
+      "operation_id": "tenant_test_email_connection",
+      "scope": "project",
+      "permissions": [
+        "project.integrations.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/agent-administration/connections/{id}/test-email/proposals",
+      "method": "post",
+      "operation_id": "propose_smtp_test_email",
+      "scope": "project",
+      "permissions": [
+        "project.integrations.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/workspaces/{workspace_id}/work-authorizations/{id}",
+      "method": "get",
+      "operation_id": "get_work_authorization",
+      "scope": "project",
+      "permissions": [
+        "project.workspaces.authorize"
+      ],
+      "permission_match": "all"
+    }
+  ],
+  "originating_operation_receipts": [
+    "get_command_receipt",
+    "tenant_get_administration_operation",
+    "tenant_get_capability_operation",
+    "tenant_get_capability_probe",
+    "tenant_get_configuration_publication",
+    "get_project_model_operation",
+    "get_project_model_connection_operation",
+    "get_tenant_model_connection_operation",
+    "get_work_operation"
+  ]
+}

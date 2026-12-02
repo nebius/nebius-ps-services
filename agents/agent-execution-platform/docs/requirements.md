@@ -267,6 +267,13 @@ Expose strict scoped APIs and thin channels with durable actor-bound idempotency
 - AC-008-1: Preserve every item mapped to this requirement in the [item crosswalk](reports/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/traceability.csv), using the complete associated behavior and failure clauses in the [owning reference](contracts/behavior/channels-and-public-api.md). Other sections of that reference retain their separately mapped owners and gates.
 - AC-008-2: Execute X-21, X-22, X-23, X-24 with retained exact-candidate evidence before claiming the corresponding outcome.
 
+- AC-008-3: Every operation declaring X-AEP-Contract-Identity rejects a well-formed but
+  mismatched identity with HTTP 409 and code contract_mismatch before mutation effects.
+  Missing or malformed required identity uses the existing HTTP 422 invalid_input schema-
+  validation response. Current authentication, authorization and required Origin/CSRF checks
+  remain enforced; a matching identity never grants permission or bypasses receipt
+  authorization.
+
 #### Negative Criteria
 
 - NC-008: Admission is not completion; retries retain intent identity and stale browser state cannot overwrite current authority.
@@ -446,6 +453,11 @@ Authenticate humans with explicit tenant/project scope, current identity leases 
 
 - AC-014-1: Preserve every item mapped to this requirement in the [item crosswalk](reports/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/traceability.csv), using the complete associated behavior and failure clauses in the [owning reference](contracts/behavior/human-access-and-federation.md). Other sections of that reference retain their separately mapped owners and gates.
 - AC-014-2: Execute IAM-01, IAM-02, IAM-03, IAM-04, IAM-05, IAM-06, IAM-07, IAM-08, IAM-09, IAM-10, IAM-11, IAM-12 and remaining mapped criteria with retained exact-candidate evidence before claiming the corresponding outcome.
+
+- AC-014-3: Logout checks the current contract identity after its required authentication and
+  Origin/CSRF checks. Identity rejection leaves the presented session, its SSE streams and
+  cookie unchanged. A matching identity follows the existing logout behavior without adding an
+  Idempotency-Key requirement.
 
 #### Negative Criteria
 
@@ -865,6 +877,11 @@ Provide case-free Agent Execution and an optional first-party AI Support Agent o
 - AC-027-1: Preserve every item mapped to this requirement in the [item crosswalk](reports/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/traceability.csv), using the complete associated behavior and failure clauses in the [owning reference](contracts/behavior/platform-and-agents.md). Other sections of that reference retain their separately mapped owners and gates.
 - AC-027-2: Execute AEP-01, AEP-02, AEP-03, AEP-04, AEP-05, AEP-06, AEP-07, AEP-08, AEP-09, AEP-10, AEP-11, AEP-12 with retained exact-candidate evidence before claiming the corresponding outcome.
 
+- AC-027-3: The shared Error.code enum, OpenAPI x-error-codes status map and Problem409 schema
+  admit exactly the same contract_mismatch response. The error uses the existing sanitized
+  problem envelope and correlation identifier; no submitted identity or credential is
+  reflected.
+
 #### Negative Criteria
 
 - NC-027: General execution requires no support ticket or support bundle; saving agent configuration starts no workspace or Run.
@@ -1138,6 +1155,10 @@ Provide the selected React/TypeScript/Vite workspace with explicit project scope
 
 - AC-036-1: Preserve every item mapped to this requirement in the [item crosswalk](reports/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/traceability.csv), using the complete associated behavior and failure clauses in the [owning reference](contracts/behavior/web-ui.md). Other sections of that reference retain their separately mapped owners and gates.
 - AC-036-2: Execute UI-01, UI-02, UI-03, UI-04, UI-05, UI-06, UI-07, UI-08, UI-09, UI-10, UI-11, UI-12 with retained exact-candidate evidence before claiming the corresponding outcome.
+
+- AC-036-3: An authenticated mutation rejected as contract_mismatch displays a reload action
+  and obtains fresh session contract identity after reload. It does not automatically replay
+  the rejected mutation, invent a new mutation identity or bypass current authorization.
 
 #### Negative Criteria
 

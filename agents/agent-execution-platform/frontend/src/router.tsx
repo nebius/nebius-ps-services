@@ -1,10 +1,5 @@
 import { createBrowserRouter } from "react-router";
+import { FoundationPage } from "./FoundationPage";
 
-import { App } from "./App";
-
-export const router = createBrowserRouter([
-  {
-    path: "/",
-    element: <App />,
-  },
-]);
+export const routes = [{ path: "/", element: <FoundationPage /> }];
+export const router = createBrowserRouter(routes);

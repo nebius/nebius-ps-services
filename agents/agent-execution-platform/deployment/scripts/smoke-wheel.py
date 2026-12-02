@@ -41,12 +41,8 @@ def run(args: list[str], *, cwd: Path, env: dict[str, str]) -> None:
 
 
 def package_member(path: PurePosixPath) -> bool:
-    return not any(
-        part.startswith(".") or part == "__pycache__" for part in path.parts
-    ) and (
-        path.suffix in {".py", ".pyi"}
-        or path.name == "py.typed"
-        or path.as_posix() in RESOURCES
+    return not any(part.startswith(".") or part == "__pycache__" for part in path.parts) and (
+        path.suffix in {".py", ".pyi"} or path.name == "py.typed" or path.as_posix() in RESOURCES
     )
 
 
@@ -101,9 +97,7 @@ def main() -> None:
         temporary = Path(directory).resolve()
         dist = temporary / "dist"
         # Default build creates an sdist, then a wheel in fresh extracted staging.
-        run(
-            [sys.executable, "-m", "build", "--outdir", str(dist)], cwd=project, env=env
-        )
+        run([sys.executable, "-m", "build", "--outdir", str(dist)], cwd=project, env=env)
         sources = list(dist.glob("*.tar.gz"))
         if len(sources) != 1:
             raise RuntimeError("Expected exactly one freshly built source distribution")
@@ -112,11 +106,7 @@ def main() -> None:
         if len(wheels) != 1:
             raise RuntimeError("Expected exactly one freshly built wheel")
         with ZipFile(wheels[0]) as archive:
-            entries = [
-                name
-                for name in archive.namelist()
-                if name.endswith(".dist-info/METADATA")
-            ]
+            entries = [name for name in archive.namelist() if name.endswith(".dist-info/METADATA")]
             if len(entries) != 1:
                 raise RuntimeError("Expected one wheel METADATA file")
             metadata_root = entries[0].split("/")[0]

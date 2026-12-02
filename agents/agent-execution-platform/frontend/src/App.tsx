@@ -1,10 +1,13 @@
-export function App() {
-  const displayName = "Agent Execution Platform";
+import type { ReactNode } from "react";
 
+export function App({ children }: { children?: ReactNode }) {
   return (
     <main>
-      <h1>{displayName}</h1>
-      <p>Project scaffold is ready.</p>
+      <header>
+        <p className="eyebrow">Workspace</p>
+        <h1>Agent Execution Platform</h1>
+      </header>
+      {children}
     </main>
   );
 }
