@@ -463,15 +463,29 @@ def _run_vm_ha_rolling_leg(
     journal.complete(stop_effect)
     install_effect = rolling_upgrade.leg_effect(role, "install", node_id)
     journal.begin(install_effect)
+    package_checkpoint = checkpoint_context(
+        inst_cfg, ctx.operation_id, cluster_id=ctx.runtime_binding.cluster_id
+    )
+    if role == "owner":
+        from .vm_ha_package import refresh_unsubmitted_rolling_boot
+
+        completed = set(journal.state.transaction.completed_effects)
+        if not {
+            rolling_upgrade.transfer_effect(expected_owner),
+            rolling_upgrade.restore_effect(node_id),
+        }.issubset(completed):
+            raise RuntimeError("Rolling package reboot requires verified transfer and restoration")
+        package_plan = dict(ctx.artifact.dependency_plans)[inst_cfg.hostname]
+        refresh_unsubmitted_rolling_boot(
+            ctx.ssh, package_plan, ctx.local_cfg, checkpoint_conversion=package_checkpoint
+        )
     ctx.host._prepare_vm_ha_agent_package(
         ctx.ssh,
         target,
         inst_cfg,
         ctx.local_cfg,
         artifact=ctx.artifact,
-        checkpoint_conversion=checkpoint_context(
-            inst_cfg, ctx.operation_id, cluster_id=ctx.runtime_binding.cluster_id
-        ),
+        checkpoint_conversion=package_checkpoint,
     )
     journal.complete(install_effect)
     journal.begin(verify_effect)

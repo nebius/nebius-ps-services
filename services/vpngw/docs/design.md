@@ -13518,7 +13518,7 @@ to verified; no unresolved customer cause is claimed fixed.
 
 <!-- /FEATURE: FEAT-042 -->
 
-<!-- FEATURE: FEAT-043 reqs=REQ-043,REQ-013,REQ-035 status=ready delivery=implemented priority=P1 version=8 -->
+<!-- FEATURE: FEAT-043 reqs=REQ-043,REQ-013,REQ-035 status=ready delivery=implemented priority=P1 version=9 -->
 ### FEAT-043: Automatic release convergence with immutable operation history
 
 #### Requirements Covered
@@ -13674,6 +13674,21 @@ coverage includes stale revisions on fresh transfer and resume, prepared-policy
 cache reuse, replacement identity refusal, journal updates and deadline expiry.
 The source repair follows a live restoration failure; recovery alone does not
 qualify a clean rolling upgrade with the repaired source.
+
+**Planned former-owner reboot before package admission (2026-12-02):**
+After recorded transfer and restoration, the former-owner leg installs its
+apply lock, proves inhibition quiescent and stops guest writers. Only when no
+protected package reservation exists and the guest owner reports NOT_SUBMITTED
+does it inspect the selected package through refreshed SSH authority. Every
+non-boot predecessor field and the exact dependency inventory must still match,
+with no pending runtime operation. It refreshes only the in-memory boot identity
+and inspection closure and invalidates staged-payload reuse when the boot changed.
+Approved artifacts, dependency closure and effects remain unchanged. Existing
+reservations and worker records retain their immutable admission and existing
+resume path. Subsequent controller and guest checks still reject intervening
+drift. Regression coverage reproduces the old former-owner leg failure and
+checks all non-boot fields, inventory, pending work, missing restoration and
+existing admissions. Clean live replay remains pending.
 
 #### Selected Option
 

@@ -11,6 +11,11 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
+- Accept the former owner's planned reboot before its first rolling-upgrade
+  package submission. Recheck unchanged package and dependency evidence after
+  verified restoration and writer fencing; preserve previously admitted work
+  and continue to reject every other predecessor change.
+
 - Refresh strict SSH authority after a rolling upgrade's planned Compute
   transfer and standby restoration. Retain exact lifecycle identities and host
   keys, rebind prepared authority on resume, and share one restoration deadline

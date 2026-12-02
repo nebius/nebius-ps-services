@@ -241,6 +241,10 @@ verifies the exact retained Compute identities, allocation owner and restored
 standby before refreshing revision-bound SSH authority with the existing host
 keys. Cloud discovery, identity checks and guest readiness share the restoration
 deadline; an interrupted transfer resumes with the same checks.
+Before the restored member's first package submission, apply rechecks its
+installed packages and dependencies under the apply lock and accepts only the
+boot identity changed by the planned restart. Other predecessor changes remain
+blocked, and previously admitted package work retains its original record.
 
 Each rolling leg fences its target behind a protocol: an unlocked pre-lock
 probe proves the target is still passive under the expected owner, and a
