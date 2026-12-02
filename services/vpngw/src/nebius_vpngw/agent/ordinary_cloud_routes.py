@@ -19,7 +19,7 @@ from .. import ordinary_route_binding as binding
 from ..apply_approval import digest
 from ..deploy.operator_guest import read_file
 from ..deploy.operator_keys import protected_directory
-from ..deploy.ordinary_route_discovery import Discovery
+from ..deploy.ordinary_route_discovery import Discovery, bound_subnets
 from ..deploy.ordinary_route_execute import execute
 from ..deploy.ordinary_route_plan import inspect
 from ..deploy.ordinary_route_policy import AbsenceObservations, Policy
@@ -156,6 +156,10 @@ class RuntimeDiscovery(Discovery):
             # table must keep reconciling every tick (REQ-048). Only a reviewed
             # workstation apply plans a stage-4a private copy.
             isolate_tables=False,
+            # A workload subnet of another project is selected only when this
+            # binding names it (REQ-048): a binding published before stage 4b
+            # names none, so it keeps reconciling exactly as before.
+            admitted_foreign=bound_subnets(value["infrastructure"]),
         )
         self.value, self.cfg = value, cfg
 

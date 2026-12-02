@@ -122,6 +122,18 @@ def _ha_instance(context, state, instances, targets, local, owner):
     return rendered[owner]
 
 
+def _admitted_foreign(authority: dict | None, ledger) -> frozenset[str] | None:
+    """The subnets of other projects the deployed ordinary routes admit."""
+    from .deploy.ordinary_route_discovery import bound_subnets
+
+    if authority is not None:
+        return bound_subnets(authority["binding"]["infrastructure"])
+    transaction = ledger.transaction()
+    if transaction is None:
+        return None
+    return bound_subnets(transaction["intent"]["infrastructure"])
+
+
 def cloud_coverage(observed: dict, required: list[str]) -> None:
     from .deploy.ordinary_route_ownership import allocation_id
 
@@ -315,7 +327,15 @@ def _observe(path: Path) -> dict:
             else RouteJournal(project, plan.gateway_group.name)
         )
         discovery = Discovery(
-            manager, plan, local, ledger, RouteManager(project, auth_token=token, ssh_policy=policy)
+            manager,
+            plan,
+            local,
+            ledger,
+            RouteManager(project, auth_token=token, ssh_policy=policy),
+            # Workload subnets of other projects only as the deployed routes
+            # admit them (REQ-048): the runtime owner's binding, or with no
+            # runtime owner the last route intent; never-routed, every one.
+            admitted_foreign=_admitted_foreign(authority, ledger),
         )
         observed = checked("pair-cloud", "cloud-observation-unavailable", discovery.observe)
         if authority and observed["infrastructure"] != authority["binding"]["infrastructure"]:

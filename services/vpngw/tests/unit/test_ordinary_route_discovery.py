@@ -532,19 +532,31 @@ def _foreign_subnet(table, *, requested=None):
     )
 
 
-def test_a_foreign_project_subnet_on_a_shared_table_still_fails_the_assignment_check(scope):
-    """D-a: a table's expected consumers are the gateway project's subnets only."""
+def test_a_subnet_of_another_project_on_a_shared_table_is_one_of_its_consumers(scope):
+    """REQ-048: a table's expected consumers are every subnet on the VPC that uses it."""
 
     state, discovery = scope
     state.subnets.append(_foreign_subnet("workload-table"))
     state.table.status.assignment.subnets.append("foreign-subnet")
 
-    with pytest.raises(RuntimeError) as raised:
-        discovery.observe()
+    result = discovery.observe()
 
-    assert type(raised.value) is RuntimeError
-    assert str(raised.value) == "Route table assignment evidence is incomplete"
+    assert result["infrastructure"]["tables"]["workload-table"]["subnets"] == [
+        "foreign-subnet",
+        "workload-subnet",
+    ]
+    # Shared with a subnet it does not select: the runtime owner's rule converts.
+    assert [item["subnet_id"] for item in result["conversions"]] == ["workload-subnet"]
+    assert result["cross_project_subnets"] == ("foreign-subnet",)
     assert not discovery.journal.root.exists()
+
+
+def test_a_shared_table_whose_assignment_omits_a_consumer_still_fails_closed(scope):
+    state, discovery = scope
+    state.subnets.append(_foreign_subnet("workload-table"))
+
+    with pytest.raises(RuntimeError, match="^Route table assignment evidence is incomplete$"):
+        discovery.observe()
 
 
 @pytest.mark.parametrize(
@@ -552,7 +564,11 @@ def test_a_foreign_project_subnet_on_a_shared_table_still_fails_the_assignment_c
     [("foreign-table", None), ("foreign-table", "moving-table"), ("", "pending-table")],
     ids=["own-table", "disagreeing", "pending"],
 )
-def test_foreign_project_subnets_on_the_vpc_stay_outside_the_observation(scope, table, requested):
+def test_unadmitted_subnets_of_other_projects_never_change_the_infrastructure(
+    scope, table, requested
+):
+    """A caller that admits none (the default) observes exactly as before stage 4b."""
+
     state, discovery = scope
     before = discovery.observe()
     state.subnets.append(_foreign_subnet(table, requested=requested))
@@ -560,7 +576,10 @@ def test_foreign_project_subnets_on_the_vpc_stay_outside_the_observation(scope, 
     after = discovery.observe()
 
     assert after["infrastructure"] == before["infrastructure"]
+    assert after["policy"].mapping() == before["policy"].mapping()
     assert list(after["subnet_resources"]) == ["gateway-subnet", "workload-subnet"]
+    assert before["cross_project_subnets"] == ()
+    assert after["cross_project_subnets"] == ("foreign-subnet",)
 
 
 @pytest.mark.parametrize(
@@ -753,7 +772,9 @@ def _stage4a(monkeypatch, change=None):
     return cloud
 
 
-def _stage4a_discovery(cloud, prefixes, *, isolate_tables, journal=None):
+def _stage4a_discovery(
+    cloud, prefixes, *, isolate_tables, journal=None, admitted_foreign=frozenset()
+):
     from tests.unit.test_ordinary_route_infrastructure_identity import (
         PROJECT,
         _Journal,
@@ -776,6 +797,7 @@ def _stage4a_discovery(cloud, prefixes, *, isolate_tables, journal=None):
         journal or _Journal(),
         RouteManager(PROJECT),
         isolate_tables=isolate_tables,
+        admitted_foreign=admitted_foreign,
     )
 
 
@@ -950,3 +972,318 @@ def test_a_redistributed_route_is_never_part_of_the_copy_inventory(monkeypatch):
     # ... but never copied: the platform adds it to the new table on its own.
     for conversion in result["conversion_requests"].values():
         assert set(conversion["routes"]) == {"route-1", "route-egress-1"}
+
+
+# --- Stage 4b: workload subnets of other projects (REQ-048) ---------------------------
+
+
+FOREIGN_PROJECT = "project-b"
+
+
+def _foreign_workload(
+    cloud, *, table="", name="foreign-workload", cidr="10.0.7.0/24", identifier="foreign-1"
+):
+    """A subnet of another project attached to the gateway's VPC."""
+    from tests.unit.test_ordinary_route_infrastructure_identity import _subnet
+
+    cloud.subnets.append(_subnet(identifier, cidr, name, table=table, project=FOREIGN_PROJECT))
+    cloud.tables[table or "table-default"].status.assignment.subnets.append(identifier)
+
+
+def _targets(observation):
+    return {
+        item["subnet_id"]: item["table_id"] for item in observation["infrastructure"]["targets"]
+    }
+
+
+def test_an_admitted_subnet_of_another_project_is_selected_and_converted(monkeypatch):
+    cloud = _stage4a(monkeypatch, _foreign_workload)
+    prefixes = ("10.0.1.0/24", "10.0.7.0/25")
+
+    result = _stage4a_discovery(
+        cloud, prefixes, isolate_tables=True, admitted_foreign=None
+    ).observe()
+
+    assert _targets(result) == {"wl-1": "table-wl1", "foreign-1": "table-default"}
+    # The VPC default table is never a managed subnet's table: a private copy.
+    assert [item["subnet_id"] for item in result["conversions"]] == ["foreign-1"]
+    record = result["conversion_requests"]["foreign-1"]["subnets"]["foreign-1"]
+    # The attachment updates the subnet in its own project.
+    assert record["type"] == "UpdateSubnetRequest"
+    assert record["request"]["metadata"]["parent_id"] == FOREIGN_PROJECT
+    assert result["subnet_resources"]["foreign-1"].metadata.parent_id == FOREIGN_PROJECT
+    # A selected subnet's own CIDR is excluded like a gateway-project subnet's.
+    assert "10.0.7.0/24" in result["policy"].excluded_prefixes
+    assert result["cross_project_subnets"] == ("foreign-1",)
+
+
+def test_the_runtime_owner_selects_only_subnets_of_other_projects_its_binding_names(
+    monkeypatch,
+):
+    from nebius_vpngw.deploy.ordinary_route_discovery import bound_subnets
+
+    cloud = _stage4a(monkeypatch, _foreign_workload)
+    prefixes = ("10.0.1.0/24", "10.0.7.0/25")
+    # What a stage-4b workstation publishes: the runtime owner's rule.
+    published = _stage4a_discovery(
+        cloud, prefixes, isolate_tables=False, admitted_foreign=None
+    ).observe()
+
+    bound = _stage4a_discovery(
+        cloud,
+        prefixes,
+        isolate_tables=False,
+        admitted_foreign=bound_subnets(published["infrastructure"]),
+    ).observe()
+    before_4b = _stage4a_discovery(cloud, prefixes, isolate_tables=False).observe()
+
+    assert bound_subnets(published["infrastructure"]) == {"wl-1", "foreign-1"}
+    assert bound["infrastructure"] == published["infrastructure"]
+    assert bound["policy"].mapping() == published["policy"].mapping()
+    # A binding published before stage 4b names none: nothing of another
+    # project is selected, so it keeps matching.
+    assert _targets(before_4b) == {"wl-1": "table-wl1"}
+    assert "10.0.7.0/24" not in before_4b["policy"].excluded_prefixes
+
+
+@pytest.mark.parametrize("published", ["before-4b", "stage-4b"])
+def test_agent_runtime_discovery_reproduces_its_binding_on_a_shared_vpc(monkeypatch, published):
+    """The agent admits only what its binding names, so either binding keeps reconciling."""
+    from nebius.api.nebius.compute import v1 as compute
+    from tests.unit.test_ordinary_route_infrastructure_identity import PROJECT, _Journal, _local
+
+    from nebius_vpngw.agent.ordinary_cloud_routes import RuntimeDiscovery
+
+    def change(cloud):
+        # Another project's subnet on its own gateway-project table.
+        cloud.tables["table-foreign"] = _table_for([])
+        _foreign_workload(cloud, table="table-foreign")
+
+    cloud = _stage4a(monkeypatch, change)
+    prefixes = ("10.0.1.0/24", "10.0.7.0/25")
+    bound = _stage4a_discovery(
+        cloud,
+        prefixes,
+        isolate_tables=False,
+        admitted_foreign=None if published == "stage-4b" else frozenset(),
+    ).observe()
+    value = {
+        "project": PROJECT,
+        "node": "gateway-0",
+        "gateway_subnet_name": "vpngw-subnet",
+        "infrastructure": bound["infrastructure"],
+        "policy": bound["policy"].mapping(),
+    }
+    monkeypatch.setattr(
+        compute,
+        "InstanceServiceClient",
+        lambda _sdk: NS(get=lambda _request, **_kwargs: NS(wait=lambda: cloud.compute)),
+    )
+    discovery = RuntimeDiscovery(object(), value, _local(prefixes), _Journal())
+
+    observed = discovery.observe()  # Never "infrastructure or policy changed".
+
+    assert observed["infrastructure"] == value["infrastructure"]
+    expected = {"wl-1": "table-wl1"}
+    if published == "stage-4b":
+        expected["foreign-1"] = "table-foreign"
+    assert _targets(observed) == expected
+
+
+def _table_for(assigned):
+    from tests.unit.test_ordinary_route_infrastructure_identity import _table
+
+    return _table("table-foreign", assigned)
+
+
+def test_a_selected_subnet_on_a_route_table_of_another_project_is_refused(monkeypatch):
+    from tests.unit.test_ordinary_route_infrastructure_identity import _table
+
+    from nebius_vpngw.deploy.apply_diagnostics import Failure, first_failure
+    from nebius_vpngw.deploy.recovery import CAUSES, ForeignRouteTable
+
+    def change(cloud):
+        cloud.tables["table-foreign"] = _table("table-foreign", [])
+        cloud.tables["table-foreign"].metadata.parent_id = FOREIGN_PROJECT
+        _foreign_workload(cloud, table="table-foreign")
+
+    cloud = _stage4a(monkeypatch, change)
+    prefixes = ("10.0.1.0/24", "10.0.7.0/25")
+
+    with pytest.raises(ForeignRouteTable) as raised:
+        _stage4a_discovery(cloud, prefixes, isolate_tables=True, admitted_foreign=None).observe()
+
+    assert first_failure(raised.value) == Failure("planning", "foreign-route-table")
+    assert "foreign-route-table" in CAUSES
+    # Unselected, the table is never read: an unadmitted subnet changes nothing.
+    assert _targets(_stage4a_discovery(cloud, prefixes, isolate_tables=True).observe()) == {
+        "wl-1": "table-wl1"
+    }
+
+
+def test_a_subnet_of_another_project_named_like_the_gateway_subnet_is_a_workload(monkeypatch):
+    cloud = _stage4a(monkeypatch, lambda cloud: _foreign_workload(cloud, name="vpngw-subnet"))
+    # Both CIDRs are covered; only the gateway project's gateway subnet is skipped.
+    prefixes = ("10.0.0.0/24", "10.0.7.0/25")
+
+    result = _stage4a_discovery(
+        cloud, prefixes, isolate_tables=True, admitted_foreign=None
+    ).observe()
+
+    assert _targets(result) == {"foreign-1": "table-default"}
+
+
+def test_the_gateway_nic_on_a_subnet_of_another_project_is_refused(monkeypatch):
+    cloud = _stage4a(monkeypatch, _foreign_workload)
+    cloud.compute.spec.network_interfaces[0].subnet_id = "foreign-1"
+    prefixes = ("10.0.1.0/24", "10.0.7.0/25")
+
+    with pytest.raises(RuntimeError, match="^Ordinary route gateway NIC crossed the selected VPC$"):
+        _stage4a_discovery(cloud, prefixes, isolate_tables=True, admitted_foreign=None).observe()
+
+
+def test_only_admitted_subnets_carve_an_inheriting_candidate(monkeypatch):
+    """A binding reproduces whatever subnets of other projects are attached later.
+
+    wl-4 inherits the network pools; its status CIDR overlaps the configured
+    prefix only inside another project's explicit subnet. The workstation
+    admits that subnet, which carves wl-4 out; the runtime owner of the
+    resulting binding admits it too. A binding frozen before stage 4b admits
+    none, so wl-4 stays selected exactly as it was then.
+    """
+    cloud = _stage4a(monkeypatch, lambda cloud: _foreign_workload(cloud, cidr="10.0.4.0/25"))
+    prefixes = ("10.0.4.0/25",)
+
+    workstation = _stage4a_discovery(
+        cloud, prefixes, isolate_tables=False, admitted_foreign=None
+    ).observe()
+    runtime = _stage4a_discovery(
+        cloud, prefixes, isolate_tables=False, admitted_foreign=frozenset({"foreign-1"})
+    ).observe()
+    before_4b = _stage4a_discovery(cloud, prefixes, isolate_tables=False).observe()
+
+    assert _targets(workstation) == {"foreign-1": "table-default"}
+    assert runtime["infrastructure"] == workstation["infrastructure"]
+    assert set(_targets(before_4b)) == {"wl-4"}
+
+
+def test_a_later_subnet_of_another_project_never_carves_a_bound_candidate(monkeypatch):
+    """An unadmitted explicit subnet inside an inheriting candidate changes nothing."""
+    from nebius_vpngw.deploy.ordinary_route_discovery import bound_subnets
+
+    prefixes = ("10.0.4.0/25",)
+    bound = _stage4a_discovery(
+        _stage4a(monkeypatch), prefixes, isolate_tables=False, admitted_foreign=None
+    ).observe()
+    assert set(_targets(bound)) == {"wl-4"}
+
+    cloud = _stage4a(monkeypatch, lambda cloud: _foreign_workload(cloud, cidr="10.0.4.0/25"))
+    runtime = _stage4a_discovery(
+        cloud,
+        prefixes,
+        isolate_tables=False,
+        admitted_foreign=bound_subnets(bound["infrastructure"]),
+    ).observe()
+
+    assert runtime["infrastructure"] == bound["infrastructure"]
+
+
+def _capability_probe(monkeypatch, *, output=b"", code=0, features=None):
+    """Fake the SSH capability probe; return the commands it ran."""
+    import contextlib
+    import io
+    import json
+
+    from nebius_vpngw.deploy import ordinary_handoff
+
+    if features is not None:
+        output = json.dumps(
+            {"features": features, "schema": "nebius-vpngw.agent-capabilities.v1"}
+        ).encode()
+    commands = []
+
+    def execute(command, *, timeout):
+        assert timeout == 30
+        commands.append(command)
+        stdout = io.BytesIO(output)
+        stdout.channel = NS(recv_exit_status=lambda: code)
+        return None, stdout, None
+
+    monkeypatch.setattr(
+        ordinary_handoff,
+        "_connection",
+        lambda *args: contextlib.nullcontext(NS(exec_command=execute)),
+    )
+    return commands
+
+
+def test_the_cross_project_gate_contacts_no_gateway_without_subnets_of_other_projects(
+    monkeypatch,
+):
+    cloud = _stage4a(monkeypatch)
+    discovery = _stage4a_discovery(cloud, ("10.0.1.0/24",), isolate_tables=True)
+    commands = _capability_probe(monkeypatch, code=1)
+
+    discovery.require_cross_project_agents(())
+
+    assert commands == []
+
+
+def test_the_cross_project_gate_admits_capable_gateways_once_per_command(monkeypatch):
+    from nebius_vpngw.nebius.vpc import CROSS_PROJECT_WORKLOAD_SUBNETS_CAPABILITY
+
+    cloud = _stage4a(monkeypatch)
+    discovery = _stage4a_discovery(cloud, ("10.0.1.0/24",), isolate_tables=True)
+    commands = _capability_probe(
+        monkeypatch, features=["ordinary-apply-v1", CROSS_PROJECT_WORKLOAD_SUBNETS_CAPABILITY]
+    )
+
+    discovery.require_cross_project_agents(("foreign-1",))
+    discovery.require_cross_project_agents(("foreign-1",))
+
+    assert commands == [
+        "sudo -n /usr/bin/python3 -B -m nebius_vpngw.agent.main --agent-capabilities"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("probe"),
+    [
+        {"features": ["ordinary-apply-v1"]},
+        {"output": b"usage: nebius-vpngw-agent", "code": 2},
+        {"output": b"not json"},
+        {"output": b'{"features": "cross-project-workload-subnets-v1"}'},
+    ],
+    ids=["capability-missing", "exit-status", "malformed", "wrong-schema"],
+)
+def test_the_cross_project_gate_refuses_an_older_gateway_before_any_effect(monkeypatch, probe):
+    from nebius_vpngw.deploy.apply_diagnostics import Failure, first_failure
+    from nebius_vpngw.deploy.recovery import CAUSES, CrossProjectAgentRequired
+
+    cloud = _stage4a(monkeypatch)
+    discovery = _stage4a_discovery(cloud, ("10.0.1.0/24",), isolate_tables=True)
+    _capability_probe(monkeypatch, **probe)
+
+    with pytest.raises(CrossProjectAgentRequired) as raised:
+        discovery.require_cross_project_agents(("foreign-1",))
+
+    assert first_failure(raised.value) == Failure(
+        "ordinary-route-execute", "cross-project-agent-required"
+    )
+    assert "cross-project-agent-required" in CAUSES
+    assert not discovery.journal.transaction()
+
+
+def test_the_agent_advertises_the_cross_project_capability(monkeypatch, capsys):
+    import json
+    import sys
+
+    from nebius_vpngw.agent import main as agent_main
+    from nebius_vpngw.nebius.vpc import CROSS_PROJECT_WORKLOAD_SUBNETS_CAPABILITY
+
+    monkeypatch.setattr(sys, "argv", ["nebius-vpngw-agent", "--agent-capabilities"])
+    agent_main.main()
+
+    assert (
+        CROSS_PROJECT_WORKLOAD_SUBNETS_CAPABILITY in json.loads(capsys.readouterr().out)["features"]
+    )

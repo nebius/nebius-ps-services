@@ -1359,11 +1359,18 @@ def test_scope_owns_only_resources_of_its_project() -> None:
     assert not scope.owns(None)
 
 
-def test_scope_includes_exactly_the_subnets_it_owns_in_stage_two() -> None:
+def test_scope_includes_any_projects_subnet_attached_to_the_vpc() -> None:
+    """REQ-048: attachment to the VPC is the workload-subnet rule, not the project."""
     scope = vpc.Scope(PROJECT)
 
-    for candidate in (routed("s1"), routed("s2", parent="project-peer"), SimpleNamespace()):
-        assert scope.includes_subnet(candidate) is scope.owns(candidate)
+    assert scope.includes_subnet(routed("s1"), network_id="net-1")
+    assert scope.includes_subnet(routed("s2", parent="project-peer"), network_id="net-1")
+    assert scope.includes_subnet(routed("s3", parent=""), network_id="net-1")
+    assert not scope.includes_subnet(routed("s4", network_id="net-other"), network_id="net-1")
+    assert not scope.includes_subnet(SimpleNamespace(), network_id="net-1")
+    assert not scope.includes_subnet(routed("s1"), network_id="")
+    # Ownership is unchanged: only the gateway project's subnet is owned.
+    assert not scope.owns(routed("s2", parent="project-peer"))
 
 
 def test_an_empty_scope_owns_nothing_not_even_parentless_resources() -> None:
@@ -1371,7 +1378,8 @@ def test_an_empty_scope_owns_nothing_not_even_parentless_resources() -> None:
 
     assert not scope.owns(routed("s1", parent=""))
     assert not scope.owns(SimpleNamespace())
-    assert not scope.includes_subnet(routed("s1", parent=""))
+    # A workload subnet does not depend on the scope's project.
+    assert scope.includes_subnet(routed("s1", parent=""), network_id="net-1")
 
 
 # --- VpcObservation ----------------------------------------------------------------
@@ -1427,7 +1435,7 @@ def test_observation_is_frozen() -> None:
         observation.subnets = ()  # type: ignore[misc]
 
 
-def test_subnets_in_keeps_listed_order_and_filters_out_foreign_project_subnets() -> None:
+def test_subnets_in_keeps_listed_order_and_includes_other_projects_subnets() -> None:
     observation = _observed(
         routed("s3"),
         routed("peer-1", parent="project-peer"),
@@ -1438,10 +1446,23 @@ def test_subnets_in_keeps_listed_order_and_filters_out_foreign_project_subnets()
 
     selected = observation.subnets_in(vpc.Scope(PROJECT))
 
-    assert [vpc.nebius_resource_id(item) for item in selected] == ["s3", "s1", "s2"]
+    assert [vpc.nebius_resource_id(item) for item in selected] == [
+        "s3",
+        "peer-1",
+        "s1",
+        "peer-2",
+        "s2",
+    ]
     assert isinstance(selected, tuple)
-    assert len(observation.subnets) == 5  # the observation itself still holds every subnet
-    assert observation.subnets_in(vpc.Scope("project-none")) == ()
+    # The scope's project does not narrow workload subnets (REQ-048).
+    assert observation.subnets_in(vpc.Scope("project-none")) == selected
+    # Only subnets on the observed VPC qualify.
+    assert (
+        vpc.VpcObservation(network_id="", subnets=observation.subnets).subnets_in(
+            vpc.Scope(PROJECT)
+        )
+        == ()
+    )
 
 
 def test_effective_route_table_is_the_attached_table_else_the_vpc_default() -> None:
@@ -1662,11 +1683,11 @@ def test_route_table_isolated_consumes_a_one_shot_iterable() -> None:
         ((routed("s1", table="table-a"), routed("s2", table="table-a")), 1, False),
         ((routed("s1"), routed("s2", table="table-b")), 0, False),
         ((routed("s1", table="table-default"), routed("s2", table="table-b")), 0, False),
-        # D-a: another project's consumer is not counted here (stage 4b).
+        # REQ-048: another project's consumer shares the table too.
         (
             (routed("s1", table="table-a"), routed("p1", parent="project-peer", table="table-a")),
             0,
-            True,
+            False,
         ),
     ],
     ids=[
@@ -1675,7 +1696,7 @@ def test_route_table_isolated_consumes_a_one_shot_iterable() -> None:
         "shared-custom-second",
         "inherited-default",
         "attached-default",
-        "foreign-project-consumer-not-counted",
+        "foreign-project-consumer-shares",
     ],
 )
 def test_observation_route_table_isolated_for_derives_default_and_consumers(

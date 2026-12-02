@@ -1062,6 +1062,36 @@ rollback files bound to the verified subnet revision. A later subnet change
 invalidates those rollback requests. `--summarize` uses exact prefix unions through
 the same gateway and verifies summary coverage before retiring working specifics.
 
+#### Workload subnets in other projects (landing zones)
+
+In a landing zone the VPC, its route tables and the gateway live in one project
+(`project_id`) while workload subnets belong to other projects. With ordinary
+(non-HA) routing, a subnet of any project that is attached to the gateway's VPC is
+a workload subnet: when `gateway.local_prefixes` covers it, `apply` selects it like
+a subnet of `project_id`, and ordinary enforced routing may use it as a source.
+VM-HA, with or without enforced routing, selects only subnets of `project_id` for
+now. Everything else vpngw manages stays in `project_id`; set
+`gateway_group.network_id` explicitly.
+
+- Every route table of a selected subnet must belong to `project_id`. A subnet on
+  the VPC default table, or on a table another subnet uses, gets a private copy in
+  `project_id` (see the next section). A selected subnet attached to a route table
+  of another project stops `apply` before any change with `foreign-route-table`:
+  attach it to the VPC default table or to a table in `project_id`, or narrow
+  `gateway.local_prefixes` to exclude it.
+- The identity running `apply` needs permission to update each selected subnet in
+  its own project (attaching it to its private copy is the only change vpngw makes
+  there) and to use route tables in `project_id`. The gateway's own service
+  account needs nothing new: it keeps `editor` on `project_id` only.
+- On a VPC that has subnets of other projects, route changes wait until every
+  gateway runs a release that supports them. `apply` upgrades the gateways before
+  it changes routes; `add-routes-local` against an older gateway stops with
+  `cross-project-agent-required` before any change, so run `apply` first.
+- A gateway installed before this change keeps reconciling the subnets it already
+  routes until the reviewed `apply` adds subnets of other projects.
+- `list-routes-local` lists those subnets too; the support bundle still exports
+  only subnets of `project_id`.
+
 #### One route table per managed subnet
 
 In ordinary, VM-HA and enforced routing modes, `apply` requires every selected
@@ -1136,7 +1166,7 @@ Typed causes and the action for each:
   either cause above; it can also be a rate limit: if the quota allows the plan,
   wait and rerun `apply`.
 - `subnet-update-permission`: grant the identity running `apply` permission to
-  update the workload subnets in the gateway project, then rerun `apply`. With
+  update the workload subnets (each in its own project), then rerun `apply`. With
   VM-HA the pair stays stopped until that rerun (see above).
 - `private-copy-incomplete`: the platform has not yet added the source's
   redistributed routes to the copy; rerun `apply`.

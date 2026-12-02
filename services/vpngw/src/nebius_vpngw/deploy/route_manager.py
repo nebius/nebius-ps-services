@@ -1769,6 +1769,12 @@ class RouteManager:
         unique_networks = {str(network): network for network in remaining}
         return self._sort_networks(list(unique_networks.values()))
 
+    def _in_other_project(self, subnet_obj) -> bool:
+        """True only when ``subnet_obj`` names a parent other than ``self.project_id``."""
+
+        parent = str(getattr(getattr(subnet_obj, "metadata", None), "parent_id", "") or "")
+        return bool(self.project_id) and bool(parent) and parent != self.project_id
+
     def _selection_cidrs_for_subnet(
         self,
         subnet_obj,
@@ -3921,10 +3927,35 @@ class RouteManager:
         *,
         target_network_id: str,
         gateway_subnet_name: str,
+        carve_outs=None,
     ) -> tuple[list[tuple[Subnet, list[ipaddress.IPv4Network]]], list[str]]:
+        """Select the candidate ``subnets`` whose CIDRs overlap ``gateway_prefixes``.
+
+        A subnet that inherits the network pools is matched on its status CIDRs
+        less the explicit CIDRs of other subnets.
+
+        Without ``carve_outs`` (VM-HA and enforced inventory, unchanged by
+        REQ-048 stage 4b-i): other subnets are the candidates, keyed by name,
+        and every subnet named ``gateway_subnet_name`` is skipped.
+
+        With ``carve_outs`` (ordinary routes and route listing, which select
+        workload subnets of other projects): other subnets are the
+        ``carve_outs`` by identity, since subnets of different projects may
+        share a name, and a subnet named ``gateway_subnet_name`` is skipped
+        unless it is provably in another project than ``self.project_id``.
+        """
         selected: list[tuple[Subnet, list[ipaddress.IPv4Network]]] = []
         diagnostics: list[str] = []
+        cross_project = carve_outs is not None
+        explicit_cidrs: list[tuple[object, list[ipaddress.IPv4Network]]] = []
         explicit_cidrs_by_subnet_name: dict[str, list[ipaddress.IPv4Network]] = {}
+        for subnet_obj in subnets if carve_outs is None else carve_outs:
+            if getattr(getattr(subnet_obj, "spec", None), "network_id", None) != target_network_id:
+                continue
+            cidrs = self._extract_explicit_subnet_cidrs(subnet_obj)
+            explicit_cidrs.append((subnet_obj, cidrs))
+            subnet_name = getattr(getattr(subnet_obj, "metadata", None), "name", None) or ""
+            explicit_cidrs_by_subnet_name[subnet_name] = cidrs
 
         for subnet_obj in subnets:
             subnet_spec = getattr(subnet_obj, "spec", None)
@@ -3933,26 +3964,25 @@ class RouteManager:
                 continue
 
             subnet_name = getattr(getattr(subnet_obj, "metadata", None), "name", None) or ""
-            explicit_cidrs_by_subnet_name[subnet_name] = self._extract_explicit_subnet_cidrs(
-                subnet_obj
-            )
-
-        for subnet_obj in subnets:
-            subnet_spec = getattr(subnet_obj, "spec", None)
-            subnet_network_id = getattr(subnet_spec, "network_id", None)
-            if subnet_network_id != target_network_id:
+            if subnet_name == gateway_subnet_name and not (
+                cross_project and self._in_other_project(subnet_obj)
+            ):
                 continue
 
-            subnet_name = getattr(getattr(subnet_obj, "metadata", None), "name", None) or ""
-            if subnet_name == gateway_subnet_name:
-                continue
-
-            other_explicit_cidrs = [
-                cidr
-                for other_subnet_name, cidrs in explicit_cidrs_by_subnet_name.items()
-                if other_subnet_name != subnet_name
-                for cidr in cidrs
-            ]
+            if cross_project:
+                other_explicit_cidrs = [
+                    cidr
+                    for other, cidrs in explicit_cidrs
+                    if other is not subnet_obj
+                    for cidr in cidrs
+                ]
+            else:
+                other_explicit_cidrs = [
+                    cidr
+                    for other_subnet_name, cidrs in explicit_cidrs_by_subnet_name.items()
+                    if other_subnet_name != subnet_name
+                    for cidr in cidrs
+                ]
             effective_cidrs, sanitized_inherited_status = self._selection_cidrs_for_subnet(
                 subnet_obj,
                 other_explicit_cidrs=other_explicit_cidrs,
@@ -4111,6 +4141,8 @@ class RouteManager:
                 gateway_prefixes,
                 target_network_id=target_network_id,
                 gateway_subnet_name=gateway_subnet_name,
+                # Ordinary selection over every subnet on the VPC (REQ-048).
+                carve_outs=subnets,
             )
 
             route_inventories: list[

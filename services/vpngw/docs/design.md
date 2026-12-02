@@ -15394,16 +15394,59 @@ unchanged apply, which has no effects without approval; and once a newer
 conversion completes, an older plan's sources are no longer retried (`destroy`
 still removes every recorded route).
 
+Delivered in the fifth step (4b-i, ordinary non-HA mode; VM-HA, enforced routing
+and `verify_target` are 4b-ii): a workload subnet of any project qualifies when it
+is attached to the gateway's VPC (`Scope.includes_subnet`); there is no tenant
+check. Ownership is unchanged: the network, pools, route tables, gateway subnet,
+gateway NIC subnet and allocations must belong to `project_id`. Ordinary discovery
+lists every subnet on the VPC; a table's expected consumers are all of them, any
+project, and must equal its `status.assignment`. Candidates for selection are the
+gateway project's subnets plus the subnets of other projects that
+`Discovery.admitted_foreign` admits: every one (`None`) for workstation planning of
+a new intent or binding; for re-observing a frozen binding or intent (the agent's
+`RuntimeDiscovery`, pair readiness, a pending transaction, predecessor and
+replacement routes, and a lost release reply's recheck) only those its targets
+name (`bound_subnets`); with no runtime owner, pair readiness admits those of the
+last route intent; none by default. A binding or intent frozen before 4b names
+none, so it re-observes exactly as it was frozen, and `_frozen_rule` resumes an
+unstarted pre-4b intent the same way. Selection carves only the candidates'
+explicit CIDRs out of an inheriting candidate: an unselected subnet's explicit
+CIDRs never overlap the local prefixes, so the workstation (admitting all) and the
+agent (admitting the selected ones) agree, and an unadmitted subnet attached later
+never changes a frozen selection. These ordinary rules (carve-outs by identity,
+since projects may share subnet names, and a subnet named like the gateway subnet
+skipped only when it is not provably in another project) apply only when the
+caller passes `carve_outs`; VM-HA selection is unchanged. Address exclusions and enforced sources come from the gateway
+project's subnets, as before, plus the selected subnets of other projects, so an
+unselected one never changes the persisted infrastructure or policy. A selected
+subnet whose route table belongs to another project is `ForeignRouteTable`
+(`foreign-route-table`) before any read of that table's routes. The conversion's
+`UpdateSubnetRequest` keeps the subnet's own metadata, so the attachment runs in
+its project; every other write stays in `project_id`. Version skew: an
+observation lists the VPC's subnets of other projects (`cross_project_subnets`,
+not persisted); when there are any, `Discovery.require_cross_project_agents` reads
+every gateway's `--agent-capabilities` over SSH and refuses with
+`CrossProjectAgentRequired` (`cross-project-agent-required`) unless each advertises
+`cross-project-workload-subnets-v1`. `add-routes-local`, which upgrades no
+gateway, gates before its command begins (no credential enrollment or writer
+reservation); `PreparedRoutes.finish` gates before any route effect and again on
+a post-activation observation, and `Publication.finish` gates on the binding's
+own observation before install. `apply` upgrades gateways before its route step,
+so its gates pass; `add-routes-local` against an older gateway on such a VPC is
+refused until `apply` runs. The support bundle
+still exports only gateway-project subnets (REQ-041).
+
 Every managed workload subnet gets its own non-default route table in all modes. One
 isolation predicate serves ordinary, VM-HA and enforced routing, reusing the
 existing ordinary conversion and the HA table plan. Existing deployments convert
 through the reviewed `apply`, with owned routes retired from a source table left
 with no consumers and typed pre-effect refusals. Workload subnets may belong to
-any project of the same tenant that is attached to the VPC. `project_id` still
+any project when they are attached to the VPC. `project_id` still
 names the gateway and network owner, so the VM-HA route target, ordinary journal,
 route labels and `route_runtime_id` do not change. Target verification drops only
 the subnet-project equality. A release-capability gate, in the REQ-043 pattern,
-refuses cross-project selection while any gateway runs an older agent.
+refuses route effects on a VPC with subnets of other projects while any gateway
+runs an older agent.
 
 #### Selected Option
 

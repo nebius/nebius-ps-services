@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import ipaddress
-from dataclasses import dataclass
+from collections.abc import Iterable
+from dataclasses import dataclass, field
 from typing import Any, cast
 
 from ..enforced_routing import compile_policies, resolve_sources
 from ..nebius.errors import NebiusIdentityError, NetworkResolutionError
 from ..nebius.policy import ReadPolicy
 from ..nebius.vpc import (
+    CROSS_PROJECT_WORKLOAD_SUBNETS_CAPABILITY,
     Scope,
     VpcObservation,
     exact_or_none,
@@ -26,7 +28,7 @@ from ..nebius_pagination import NebiusPaginationError
 from .ordinary_route_ownership import RouteJournal
 from .ordinary_route_policy import Policy, freeze, prefix
 from .replacement_cloud import message_digest, resource_id, single_nic_status
-from .route_manager import RouteManager
+from .route_manager import AGENT_CAPABILITIES_SCHEMA, RouteManager
 from .vm_ha_cloud import (
     VM_HA_EXACT_READ,
     InstanceCloudState,
@@ -40,6 +42,19 @@ _LIST_CONTEXT = "Ordinary route resource"
 
 def _get(service: Any, request: Any) -> Any:
     return service.get(request, **vm_ha_request_kwargs()).wait()
+
+
+def bound_subnets(infrastructure: dict) -> frozenset[str]:
+    """The workload subnet ids a frozen ``infrastructure`` names as route targets.
+
+    The admission rule for re-observing a reviewed binding or intent
+    (``Discovery.admitted_foreign``): a subnet of another project is a
+    candidate only when the frozen infrastructure already names it, so one
+    frozen before stage 4b, which names none, re-observes as it was frozen.
+    Infrastructure without targets admits none.
+    """
+
+    return frozenset(str(target["subnet_id"]) for target in infrastructure.get("targets", ()))
 
 
 def _ready(resource: Any) -> bool:
@@ -106,6 +121,17 @@ class Discovery:
     # Only workstation planning passes True; the default is the runtime owner's
     # rule, so an agent never changes rule by omission.
     isolate_tables: bool = False
+    # Which workload subnets of other projects on the VPC may be selected
+    # (REQ-048, stage 4b). None admits every one: workstation planning of a
+    # new intent or binding. A set admits only those ids: re-observing a
+    # frozen binding or intent passes ``bound_subnets`` of it. The default
+    # admits none, the rule before stage 4b, so no caller widens by omission.
+    admitted_foreign: frozenset[str] | None = frozenset()
+    # Gateways already proven to advertise the cross-project capability in
+    # this command (``require_cross_project_agents``); never copied by replace.
+    _cross_project_capable: set[str] = field(
+        default_factory=set, init=False, repr=False, compare=False
+    )
 
     def routing_admission(self) -> dict[str, str]:
         """Reprove installed guest protection before workstation cloud effects.
@@ -153,14 +179,80 @@ class Discovery:
             result[instance.hostname] = admission
         return result
 
+    def require_cross_project_agents(self, subnet_ids: Iterable[str]) -> None:
+        """Refuse route effects on a VPC shared with other projects on an older gateway.
+
+        ``subnet_ids`` is an observation's ``cross_project_subnets``: the
+        subnets of other projects attached to the VPC. A gateway's route owner
+        re-observes the VPC with its installed release, and a release before
+        stage 4b reads only gateway-project subnets, so it cannot reproduce
+        infrastructure that subnets of other projects shaped (REQ-048 version
+        skew). With any such subnet, every configured gateway must advertise
+        ``CROSS_PROJECT_WORKLOAD_SUBNETS_CAPABILITY``; otherwise
+        ``CrossProjectAgentRequired``. Call it before any route or runtime
+        binding effect. No gateway is contacted when ``subnet_ids`` is empty.
+        """
+        if not tuple(subnet_ids):
+            return
+        import json
+        import shlex
+
+        from .ordinary_handoff import _connection
+        from .recovery import CrossProjectAgentRequired
+        from .ssh_push import SSHPush
+
+        instances = tuple(self.deployment.iter_instance_configs())
+        pending = tuple(
+            item for item in instances if item.hostname not in self._cross_project_capable
+        )
+        if not pending:
+            return
+        targets = self.manager.inspect_ordinary_targets(item.hostname for item in pending)
+        if set(targets) != {item.hostname for item in pending}:
+            raise RuntimeError("Routing admission requires every configured gateway")
+        ssh = SSHPush(ssh_policy=self.routes._ssh_policy)
+        command = "sudo -n /usr/bin/python3 -B -m nebius_vpngw.agent.main " + shlex.quote(
+            "--agent-capabilities"
+        )
+        for instance in pending:
+            with _connection(ssh, targets[instance.hostname][1], instance, self.local) as client:
+                _, stdout, _ = client.exec_command(command, timeout=30)
+                raw = stdout.read(65537)
+                status = stdout.channel.recv_exit_status()
+            payload: Any = None
+            if status == 0 and len(raw) <= 65536:
+                try:
+                    payload = json.loads(raw)
+                except (ValueError, UnicodeError):
+                    payload = None
+            features = payload.get("features") if isinstance(payload, dict) else None
+            if (
+                not isinstance(payload, dict)
+                or payload.get("schema") != AGENT_CAPABILITIES_SCHEMA
+                or not isinstance(features, list)
+                or CROSS_PROJECT_WORKLOAD_SUBNETS_CAPABILITY not in features
+            ):
+                raise CrossProjectAgentRequired(
+                    f"Gateway {instance.hostname} does not support workload subnets of other "
+                    "projects on this VPC; run apply with this CLI version first"
+                )
+            self._cross_project_capable.add(instance.hostname)
+
     def observe_infrastructure(self, *, completed: bool = False) -> dict:
-        """Read the frozen VPC boundary: network, gateway-project subnets, tables, routes.
+        """Read the frozen VPC boundary: network, workload subnets, tables, routes.
 
         Every VPC read goes through ``nebius.vpc`` with bounded VM-HA request
-        options. The subnets are every subnet on the selected VPC narrowed to
-        the gateway project (``Scope``); a table's expected consumers are still
-        computed from those subnets only (D-a), so a table shared with another
-        project fails closed on its assignment check.
+        options. REQ-048 (stage 4b): a workload subnet of any project qualifies
+        when it is attached to the selected VPC; the network, pools, route
+        tables, gateway subnet and gateway NIC must belong to the gateway
+        project. ``self.admitted_foreign`` chooses which subnets of other
+        projects may be selected (None: all); the rest count only as route
+        table consumers, never as selection carve-outs, so a frozen binding
+        reproduces whatever is attached later. A selected subnet on a route
+        table of another project is ``ForeignRouteTable``. A table's expected
+        consumers are every subnet on the VPC that uses it, of any project, and
+        must equal its ``status.assignment``. ``cross_project_subnets`` (not persisted) lists
+        the VPC's subnets of other projects for ``require_cross_project_agents``.
 
         ``self.isolate_tables`` chooses which active tables need a private
         copy. True is the workstation planning rule (stage 4a): every active table
@@ -229,29 +321,39 @@ class Discovery:
             raise NebiusPaginationError(
                 "Ordinary route resource inventory is unavailable"
             ) from error
-        # Every subnet on the selected VPC in the gateway project, in listed
-        # order. Subnets of other projects on the VPC are not vpngw's (D-a).
-        subnets = observation.subnets_in(scope)
-        subnet_map = {resource_id(subnet): subnet for subnet in subnets}
+        # Every subnet attached to the selected VPC, of any project, in listed
+        # order (REQ-048). Candidates for selection are the gateway project's
+        # and the admitted subnets of other projects.
+        attached = observation.subnets_in(scope)
+        candidates = tuple(
+            subnet
+            for subnet in attached
+            if scope.owns(subnet)
+            or self.admitted_foreign is None
+            or resource_id(subnet) in self.admitted_foreign
+        )
         prefixes: set[str] = set()
         for reference in network.spec.ipv4_private_pools.pools:
             pool = exact_or_none(get_pool, sdk, policy=VM_HA_EXACT_READ, pool_id=reference.id)
             if pool is None or not pool.spec.cidrs:
                 raise RuntimeError("VPC private pool observation is incomplete")
             prefixes.update(prefix(cidr.cidr) for cidr in pool.spec.cidrs)
-        for subnet in subnets:
-            prefixes.update(str(cidr) for cidr in self.routes._effective_subnet_cidrs(subnet))
-        policy = freeze(
-            self.local, network_prefixes=tuple(sorted(prefixes)), summarize=self.summarize
-        )
+        gateway_subnet_name = self.routes._gateway_subnet_name(self.local)
         selected_raw, _diagnostics = self.routes._select_local_prefix_subnets(
-            subnets,
+            candidates,
             [
                 ipaddress.IPv4Network(p)
                 for p in self.local.get("gateway", {}).get("local_prefixes", [])
             ],
             target_network_id=network_id,
-            gateway_subnet_name=self.routes._gateway_subnet_name(self.local),
+            gateway_subnet_name=gateway_subnet_name,
+            # Only candidates carve their explicit CIDRs out of an inheriting
+            # candidate. An unadmitted subnet of another project never changes
+            # the selection: a binding frozen before stage 4b (admitting none)
+            # selects as it did then, and one admitting the subnets it names
+            # selects as the workstation did, since an unselected subnet's
+            # explicit CIDRs never overlap the local prefixes.
+            carve_outs=candidates,
         )
         selected = cast(list[tuple[Any, list[ipaddress.IPv4Network]]], selected_raw)
         if not selected:
@@ -260,11 +362,27 @@ class Discovery:
             raise WorkloadCoverageUnavailable(
                 "No workload subnets match the approved local-prefix intent"
             )
+        selected_ids = {resource_id(subnet) for subnet, _ in selected}
+        # The subnets whose addresses vpngw excludes and may enforce on: every
+        # gateway-project subnet, as before stage 4b, and the selected subnets
+        # of other projects. An unselected subnet of another project never
+        # changes the persisted infrastructure or policy.
+        subnets = tuple(
+            subnet
+            for subnet in attached
+            if scope.owns(subnet) or resource_id(subnet) in selected_ids
+        )
+        subnet_map = {resource_id(subnet): subnet for subnet in subnets}
+        for subnet in subnets:
+            prefixes.update(str(cidr) for cidr in self.routes._effective_subnet_cidrs(subnet))
+        policy = freeze(
+            self.local, network_prefixes=tuple(sorted(prefixes)), summarize=self.summarize
+        )
         enforcement = compile_policies(self.local)
         gateway_ids = {
             resource_id(s)
             for s in subnets
-            if s.metadata.name == self.routes._gateway_subnet_name(self.local)
+            if scope.owns(s) and s.metadata.name == gateway_subnet_name
         }
         if enforcement and len(gateway_ids) > 1:
             raise RuntimeError("Enforced routing gateway subnet identity is ambiguous")
@@ -282,7 +400,6 @@ class Discovery:
             else {}
         )
         targets = []
-        selected_ids = {resource_id(subnet) for subnet, _ in selected}
         for subnet, _ in selected:
             if not _ready(subnet):
                 raise RuntimeError("Workload subnet is not ready")
@@ -323,6 +440,12 @@ class Discovery:
             table = exact_or_none(
                 get_route_table, sdk, policy=VM_HA_EXACT_READ, route_table_id=identifier
             )
+            if table is not None and identifier in active_tables and not scope.owns(table):
+                from .recovery import ForeignRouteTable
+
+                raise ForeignRouteTable(
+                    "A selected workload subnet uses a route table of another project"
+                )
             if (
                 table is None
                 or not scope.owns(table)
@@ -330,11 +453,11 @@ class Discovery:
                 or not _ready(table)
             ):
                 raise RuntimeError("Route table inventory crossed approved project or VPC")
-            # D-a: the expected consumers are the gateway-project subnets only,
-            # so a table another project's subnet also uses fails closed here.
+            # The expected consumers are every subnet on the VPC that uses the
+            # table, of any project (REQ-048), as its status.assignment lists.
             assigned = {
                 resource_id(subnet)
-                for subnet in subnets
+                for subnet in attached
                 if _effective_table(observation, subnet, default_table, observed_tables)
                 == identifier
             }
@@ -452,6 +575,11 @@ class Discovery:
             "table_resources": table_resources,
             "subnet_resources": subnet_map,
             "policy": policy,
+            # Not persisted: the VPC's subnets of other projects, for the
+            # REQ-048 version-skew gate (``require_cross_project_agents``).
+            "cross_project_subnets": tuple(
+                sorted(resource_id(subnet) for subnet in attached if not scope.owns(subnet))
+            ),
             **({"ha_conversion": ha_conversion} if ha_conversion is not None else {}),
         }
 
@@ -471,6 +599,7 @@ class Discovery:
 
         sdk = self.manager._get_client()
         project = self.manager.project_id
+        scope = Scope(project or "")
         network_id = observation["infrastructure"]["network_id"]
         subnet_map = observation["subnet_resources"]
         found = self.manager.inspect_ordinary_targets(instance.hostname for instance in instances)
@@ -491,7 +620,9 @@ class Discovery:
                 item for item in compute.spec.network_interfaces if item.name == nic.name
             )
             subnet = subnet_map.get(str(spec_nic.subnet_id))
-            if subnet is None or subnet.spec.network_id != network_id:
+            # The gateway NIC is on a gateway-project subnet, never on a
+            # selected workload subnet of another project.
+            if subnet is None or not scope.owns(subnet) or subnet.spec.network_id != network_id:
                 raise RuntimeError("Ordinary route gateway NIC crossed the selected VPC")
             allocation_id = str(nic.ip_address.allocation_id)
             allocation = _get(

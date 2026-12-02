@@ -51,6 +51,28 @@ class WorkloadCoverageUnavailable(DiagnosticFailure):
     first = Failure("planning", "no-covered-workload-subnets")
 
 
+class ForeignRouteTable(DiagnosticFailure):
+    """A selected workload subnet uses a route table another project owns (REQ-048).
+
+    Workload subnets may belong to any project attached to the gateway's VPC,
+    but every route table vpngw reads routes from or writes to must belong to
+    the gateway project. Raised while observing, before any effect.
+    """
+
+    first = Failure("planning", "foreign-route-table")
+
+
+class CrossProjectAgentRequired(DiagnosticFailure):
+    """A gateway's installed release cannot observe other projects' workload subnets.
+
+    Raised before any route or runtime binding effect when the VPC has
+    subnets of other projects and a gateway does not advertise
+    ``CROSS_PROJECT_WORKLOAD_SUBNETS_CAPABILITY`` (REQ-048 version skew).
+    """
+
+    first = Failure("ordinary-route-execute", "cross-project-agent-required")
+
+
 class RouteConversionBlocked(DiagnosticFailure):
     """A private route table plan cannot proceed until a quota or permission is corrected.
 
@@ -935,8 +957,8 @@ CAUSES = {
     "subnet-update-permission": (
         "The operator identity is not permitted to update a workload subnet, so its private "
         "route table could not be attached.",
-        "Grant the identity running apply permission to update the workload subnets in the "
-        "gateway project (or run apply as an identity that has it), then rerun apply. The "
+        "Grant the identity running apply permission to update the workload subnets, each "
+        "in its own project (or run apply as an identity that has it), then rerun apply. The "
         "private route tables already created stay unused and forwarding is unchanged; the "
         "rerun resumes from them. With VM-HA the attachment runs inside the stopped-pair "
         "window: both gateway members stay stopped, so VPN traffic through the gateway "
@@ -963,6 +985,22 @@ CAUSES = {
         "routes the conversion recorded. Once a newer conversion completes, this "
         "conversion's source tables are no longer retried.",
         "Route delete access in the gateway project is required to retire the routes.",
+    ),
+    "foreign-route-table": (
+        "A workload subnet selected by gateway.local_prefixes uses a route table that "
+        "belongs to a project other than the gateway project.",
+        "Attach that subnet to the VPC default route table or to a route table in the "
+        "gateway project, or narrow gateway.local_prefixes to exclude it, then rerun the "
+        "same command. Nothing was changed.",
+        "Every route table vpngw manages must belong to the gateway project.",
+    ),
+    "cross-project-agent-required": (
+        "The VPC has subnets of other projects, and a gateway's installed release does "
+        "not support workload subnets of other projects.",
+        "Run apply with this CLI version to upgrade the gateways, then rerun the command. "
+        "Routes and the runtime route binding were not changed.",
+        "Every gateway must run a release that supports workload subnets of other "
+        "projects before routes on such a VPC change.",
     ),
     "no-covered-workload-subnets": (
         "No existing workload subnets are covered by gateway.local_prefixes.",

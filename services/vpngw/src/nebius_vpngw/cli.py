@@ -7267,7 +7267,7 @@ def _prepare_ordinary_apply(
     )
 
     def predecessor_routes(journal):
-        from .deploy.ordinary_route_discovery import Discovery
+        from .deploy.ordinary_route_discovery import Discovery, bound_subnets
         from .deploy.route_manager import RouteManager
 
         transaction = journal.transaction()
@@ -7281,6 +7281,7 @@ def _prepare_ordinary_apply(
             ),
             summarize=transaction["intent"]["policy"].get("summarize", False),
             force_copy=transaction["intent"]["options"]["force_copy"],
+            admitted_foreign=bound_subnets(transaction["intent"]["infrastructure"]),
         )
         return manager._get_client(), discovery.observe
 

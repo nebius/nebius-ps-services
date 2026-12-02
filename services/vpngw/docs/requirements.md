@@ -5348,7 +5348,7 @@ and customer deployment outcomes separately from implementation evidence.
 #### User Story
 
 Operators in landing-zone topologies keep the VPC, route tables and gateway in
-one project while workload subnets live in other projects of the same tenant.
+one project while workload subnets live in other projects.
 Every gateway mode must work there, and maintainers must be able to tell where
 vpngw calls Nebius. Single-project deployments keep their behavior except for
 the approved route-table rule below.
@@ -5379,14 +5379,21 @@ the approved route-table rule below.
   the README requires `ignore_changes` on the workload `route_table_id`, and a
   reverted attachment fails closed as a changed attachment. Running gateways keep
   reconciling.
-- A workload subnet may belong to any project in the same tenant when it is
-  attached to the VPC. Every other managed object stays in `project_id`. Only
-  subnet attachment updates may run in a workload subnet's project.
+- A workload subnet may belong to any project when it is attached to the VPC;
+  attachment is the boundary and there is no separate tenant check. Every other
+  managed object stays in `project_id`, including every route table vpngw reads
+  routes from or writes to: a selected subnet on another project's route table
+  is refused before any effect (`foreign-route-table`). Only subnet attachment
+  updates may run in a workload subnet's project. A route owner re-observing a
+  frozen binding or intent selects only the subnets of other projects it names,
+  so state frozen before this change keeps matching.
 - `project_id` keeps its meaning (gateway and network owner). Journal paths,
   runtime bindings, `route_runtime_id` and route labels are unchanged for
   single-project deployments. Workload-subnet projects are never persisted.
-- A release-capability gate makes `apply` refuse cross-project subnet selection,
-  before any effect, while any gateway runs an older agent.
+- A release-capability gate refuses route commands on a VPC that has subnets of
+  other projects (`cross-project-agent-required`), before any route or runtime
+  binding effect, while any gateway runs an older agent. `apply` upgrades the
+  gateways before its route step, so it passes.
 
 #### Negative Criteria
 

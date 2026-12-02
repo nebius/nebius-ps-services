@@ -450,8 +450,10 @@ def inspect(
         local,
         RouteJournal(journal.project, journal.gateway),
         RouteManager(manager.project_id, auth_token=manager.auth_token, ssh_policy=ssh_policy),
-        # Workstation planning: the stage-4a one-table-per-subnet rule.
+        # Workstation planning: the stage-4a one-table-per-subnet rule, and
+        # every workload subnet of another project on the VPC (REQ-048).
         isolate_tables=True,
+        admitted_foreign=None,
     )
     routes, selected = provisioning_routes.select(discovery, resources)
     intents = {"ssh": trust, "provisioning": resources, "routes": routes}

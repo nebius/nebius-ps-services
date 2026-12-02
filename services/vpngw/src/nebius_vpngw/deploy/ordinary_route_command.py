@@ -8,7 +8,7 @@ from typing import Any
 from ..apply_approval import digest
 from . import ordinary_route_plan
 from .ordinary_route_conversion import EMPTIED_SOURCES, convert, retires_emptied_source
-from .ordinary_route_discovery import Discovery
+from .ordinary_route_discovery import Discovery, bound_subnets
 from .ordinary_route_execute import _admit, execute
 from .ordinary_route_ownership import RouteJournal
 from .replacement_cloud import Cloud
@@ -115,27 +115,34 @@ def _options_match(options: dict, force_copy: bool) -> bool:
 def _frozen_rule(
     discovery: Discovery, frozen: dict, *, defer_bgp: bool
 ) -> tuple[Discovery, dict, dict, bool] | None:
-    """Select an unstarted intent under the conversion rule it was frozen with.
+    """Select an unstarted intent under the rules it was frozen with.
 
-    An intent frozen before stage 4a never copied a custom table that only
-    selected subnets share; the workstation rule now does, so such an intent
-    no longer matches a fresh observation. Only then, re-observe under the
-    earlier rule (``isolate_tables=False``, the runtime owner's) and return
-    that discovery, its observation and its selection when the selection's
-    intent is exactly the frozen one. Any other difference returns None, and
-    the caller keeps its existing refusal. The next apply after this intent
-    completes plans the private copies under the current rule.
+    Two earlier rules can explain a frozen intent that no longer matches a
+    fresh observation. Before stage 4b no workload subnet of another project
+    was selected, and one attached to the VPC since freezing is not named
+    either: re-observe admitting only the workload subnets the intent names
+    (``bound_subnets``). Before stage 4a a custom table that only selected
+    subnets share was never copied: re-observe under the runtime owner's
+    conversion rule (``isolate_tables=False``) as well. Return the first such
+    discovery, its observation and its selection whose intent is exactly the
+    frozen one. Any other difference returns None, and the caller keeps its
+    existing refusal. The next apply after this intent completes plans under
+    the current rules.
     """
     from dataclasses import replace
 
-    if not discovery.isolate_tables:
-        return None
-    earlier = replace(discovery, isolate_tables=False)
-    observation = earlier.observe()
-    selected, unknown = _observe_plan(earlier, observation, defer_bgp=defer_bgp)
-    if ordinary_route_plan.intent(selected) != frozen:
-        return None
-    return earlier, observation, selected, unknown
+    bound = bound_subnets(frozen["infrastructure"])
+    rules = []
+    if discovery.admitted_foreign != bound:
+        rules.append(replace(discovery, admitted_foreign=bound))
+    if discovery.isolate_tables:
+        rules.append(replace(discovery, isolate_tables=False, admitted_foreign=bound))
+    for earlier in rules:
+        observation = earlier.observe()
+        selected, unknown = _observe_plan(earlier, observation, defer_bgp=defer_bgp)
+        if ordinary_route_plan.intent(selected) == frozen:
+            return earlier, observation, selected, unknown
+    return None
 
 
 @dataclass
@@ -151,6 +158,9 @@ class PreparedRoutes:
     # The quota read for what the plan creates (``ordinary_route_quota``), set
     # by ``prepare(check_quota=True)``; None when not checked or nothing is created.
     quota: Any = None
+    # The planning observation's ``cross_project_subnets``: the VPC's subnets
+    # of other projects, which ``finish`` gates on before any effect (REQ-048).
+    cross_project: tuple[str, ...] = ()
 
     def adopt_frozen_rule(self, frozen: dict, *, defer_bgp: bool, check_quota: bool) -> bool:
         """Select ``frozen`` under the earlier conversion rule when only it reproduces it.
@@ -164,7 +174,8 @@ class PreparedRoutes:
         earlier = _frozen_rule(self.discovery, frozen, defer_bgp=defer_bgp)
         if earlier is None:
             return False
-        self.discovery, _, self.preview, self.connectivity_unknown = earlier
+        self.discovery, observation, self.preview, self.connectivity_unknown = earlier
+        self.cross_project = observation.get("cross_project_subnets", ())
         self.intent = frozen
         self.quota = (
             _quota_review(self.discovery.manager, self.discovery.local, self.preview)
@@ -279,6 +290,12 @@ class PreparedRoutes:
                 "selection": digest(transaction["plan"]),
                 "connectivity": "unknown" if self.connectivity_unknown else "observed",
             }
+        # REQ-048 version skew: before any route effect (and a first runtime
+        # writer reservation), every gateway must support the VPC's workload
+        # subnets of other projects. No gateway is contacted without one.
+        # ``run`` gates earlier still, since it upgrades no gateway.
+        if self.cross_project:
+            self.discovery.require_cross_project_agents(self.cross_project)
         if self.publication is not None:
             self.publication.before_routes(self)
             journal = self.discovery.journal
@@ -298,7 +315,11 @@ class PreparedRoutes:
                     earlier = _frozen_rule(self.discovery, self.intent, defer_bgp=False)
                     if earlier is None:
                         raise RuntimeError("Route scope changed before post-activation selection")
-                    self.discovery, _, selected, self.connectivity_unknown = earlier
+                    self.discovery, observation, selected, self.connectivity_unknown = earlier
+                if observation.get("cross_project_subnets"):
+                    self.discovery.require_cross_project_agents(
+                        observation["cross_project_subnets"]
+                    )
         else:
             selected = self.preview
         admissions: dict[str, str] | None = None
@@ -376,6 +397,9 @@ def prepare(
         # Workstation planning (this preview and the post-activation selection
         # in ``finish``): the stage-4a one-table-per-subnet rule.
         isolate_tables=True,
+        # Every workload subnet of another project on the VPC (REQ-048), but
+        # pending work resumes with exactly the ones its intent names.
+        admitted_foreign=bound_subnets(pending["intent"]["infrastructure"]) if pending else None,
     )
     observation = discovery.observe()
     if (
@@ -422,6 +446,7 @@ def prepare(
             _quota_review(manager, local, pending["plan"], pending["operations"])
             if check_quota
             else None,
+            cross_project=observation.get("cross_project_subnets", ()),
         )
     preview, unknown = _observe_plan(discovery, observation, defer_bgp=runtime_changes)
     current_intent = ordinary_route_plan.intent(preview)
@@ -471,6 +496,7 @@ def prepare(
         unknown,
         publication,
         _quota_review(manager, local, preview) if check_quota and required else None,
+        cross_project=observation.get("cross_project_subnets", ()),
     )
 
 
@@ -544,6 +570,10 @@ def run(
             approval = command.approval
             if prepared.pending and prepared.pending["approval"] != approval:
                 raise RouteManagementError("Resume routes through their original approved command")
+            # REQ-048 version skew, before the command journal begins and the
+            # runtime writer is reserved: this command upgrades no gateway.
+            if prepared.cross_project:
+                prepared.discovery.require_cross_project_agents(prepared.cross_project)
             if command.plan.effects:
                 with command_journal:
                     command.begin()

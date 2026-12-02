@@ -471,13 +471,23 @@ def _subnet_network_id(subnet: Any) -> str:
     return str(getattr(getattr(subnet, "spec", None), "network_id", "") or "")
 
 
+# The installed-agent capability a gateway advertises (``--agent-capabilities``)
+# when its route owner observes workload subnets of other projects under the
+# REQ-048 rule below. A workstation refuses to plan route effects that depend
+# on such subnets against a gateway without it (version skew).
+CROSS_PROJECT_WORKLOAD_SUBNETS_CAPABILITY = "cross-project-workload-subnets-v1"
+
+
 @dataclass(frozen=True)
 class Scope:
     """Which projects vpngw may act in.
 
-    Stage 2: the gateway project only; ``includes_subnet`` is the same test as
-    ``owns`` until cross-project subnets are admitted (stage 4b widens it).
-    An empty ``project_id`` owns nothing.
+    ``project_id`` is the gateway project: it must own the network, pools,
+    route tables, allocations, Compute and the gateway subnet (``owns``). A
+    workload subnet is different (REQ-048, stage 4b): a subnet of any project
+    qualifies when it is attached to the gateway's VPC (``includes_subnet``).
+    There is no tenant check: attachment to the VPC is the platform's own
+    boundary. An empty ``project_id`` owns nothing.
     """
 
     project_id: str
@@ -487,10 +497,13 @@ class Scope:
 
         return bool(self.project_id) and _metadata_text(resource, "parent_id") == self.project_id
 
-    def includes_subnet(self, subnet: Any) -> bool:
-        """True when vpngw may treat ``subnet`` as its own (stage 2: ``owns``)."""
+    def includes_subnet(self, subnet: Any, *, network_id: str) -> bool:
+        """True when ``subnet`` may be a workload subnet: attached to ``network_id``.
 
-        return self.owns(subnet)
+        Any project's subnet qualifies; an empty ``network_id`` admits none.
+        """
+
+        return bool(network_id) and _subnet_network_id(subnet) == network_id
 
 
 @dataclass(frozen=True)
@@ -507,9 +520,13 @@ class VpcObservation:
     subnets: tuple[Any, ...]
 
     def subnets_in(self, scope: Scope) -> tuple[Any, ...]:
-        """The subnets ``scope`` includes, in listed order."""
+        """The subnets ``scope`` includes on this VPC, any project, in listed order."""
 
-        return tuple(subnet for subnet in self.subnets if scope.includes_subnet(subnet))
+        return tuple(
+            subnet
+            for subnet in self.subnets
+            if scope.includes_subnet(subnet, network_id=self.network_id)
+        )
 
     def effective_route_table_id(self, subnet: Any, *, default_route_table_id: str) -> str:
         """The route table a subnet uses, or a ``NebiusIdentityError`` while that is unsettled.
@@ -549,8 +566,7 @@ class VpcObservation:
         answer fail closed, even when that subnet is in another project or
         would not have used this table. A consuming subnet without an id is a
         ``NebiusIdentityError("Subnet", "id-missing")``, never silently left
-        out. An empty ``route_table_id`` is a ``ValueError``. (Stage 4b will
-        require the consumers to equal the table's ``status.assignment.subnets``.)
+        out. An empty ``route_table_id`` is a ``ValueError``.
         """
 
         if not route_table_id:
@@ -575,10 +591,8 @@ class VpcObservation:
 
         ``table_is_default`` is whether that table is the VPC default
         (``default_route_table_id``). The consumers are the subnets ``scope``
-        includes whose effective table is the same one (stage-3 D-a: a
-        subnet of another project is not counted here; the caller's
-        assignment check against the table's ``status.assignment`` still
-        fails closed on it until stage 4b). An unsettled attachment of any
+        includes whose effective table is the same one: every subnet attached
+        to the VPC, of any project (REQ-048). An unsettled attachment of any
         in-scope subnet, or a consuming subnet without an id, raises
         ``NebiusIdentityError`` as ``effective_route_table_id`` and
         ``route_table_consumers`` do. No further reads.

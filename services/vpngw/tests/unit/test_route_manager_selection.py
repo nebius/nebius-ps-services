@@ -546,7 +546,7 @@ def test_list_routes_buffers_all_nebius_route_tables_before_rendering(
     sdk.sync_close.assert_called_once_with()
 
 
-def test_list_routes_ignores_a_foreign_project_subnet_on_the_same_vpc(
+def test_list_routes_lists_a_subnet_of_another_project_on_the_same_vpc(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -623,10 +623,12 @@ def test_list_routes_ignores_a_foreign_project_subnet_on_the_same_vpc(
     baseline_output, baseline_tables = run([own])
     output, tables = run([foreign, own])
 
+    # REQ-048: a subnet of any project attached to the VPC is a workload subnet.
     assert "Subnet: workload-one" in output
-    assert output == baseline_output
-    assert "workload-foreign" not in output
-    assert tables == baseline_tables == ["route-table-1"]
+    assert "Subnet: workload-foreign" in output
+    assert "workload-foreign" not in baseline_output
+    assert baseline_tables == ["route-table-1"]
+    assert sorted(tables) == ["route-table-1", "route-table-foreign"]
 
 
 class _ListRoutesRun(t.NamedTuple):
@@ -753,7 +755,7 @@ def test_list_routes_route_listed_from_another_table_is_an_inventory_failure(
     assert "route-table-other" not in str(raised.value)
 
 
-def test_list_routes_inherited_pools_ignore_a_foreign_project_subnet_on_the_same_vpc(
+def test_list_routes_carves_another_projects_explicit_cidr_from_inherited_pools(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -767,8 +769,8 @@ def test_list_routes_inherited_pools_ignore_a_foreign_project_subnet_on_the_same
     own = _fake_subnet(
         name="workload-one", network_id="network-1", explicit_cidrs=["172.16.10.0/24"]
     )
-    # Were it counted, this explicit CIDR would be sanitized out of the inherited
-    # subnet's status CIDRs and change what is selected and printed.
+    # REQ-048: this explicit CIDR belongs to another project's subnet on the
+    # VPC, so it is sanitized out of the inherited subnet's status CIDRs.
     foreign = _fake_subnet(
         name="workload-foreign", network_id="network-1", explicit_cidrs=["10.48.0.0/13"]
     )
@@ -784,10 +786,10 @@ def test_list_routes_inherited_pools_ignore_a_foreign_project_subnet_on_the_same
 
     assert "Subnet: default-subnet" in baseline.output
     assert "10.48.0.0/13" in baseline.output
-    assert "Ignoring inherited subnet" not in with_foreign.output
-    assert with_foreign.output == baseline.output
-    assert "workload-foreign" not in with_foreign.output
-    assert with_foreign.tables_read == baseline.tables_read == ["route-table-1"]
+    assert baseline.tables_read == ["route-table-1"]
+    assert "Subnet: workload-foreign" in with_foreign.output
+    assert "Subnet: default-subnet" not in with_foreign.output
+    assert with_foreign.tables_read == ["route-table-foreign"]
 
 
 def _metadata_name(resource: object) -> str:
@@ -2466,3 +2468,61 @@ def test_route_manager_does_not_remap_unexpected_resolver_failures(
         RouteManager(project_id="project-test")._resolve_target_network_id_with_sdk(object(), {})
 
     assert raised.value is error
+
+
+def _other_project(subnet: SimpleNamespace) -> SimpleNamespace:
+    subnet.metadata.parent_id = "project-other"
+    subnet.metadata.id = f"{subnet.metadata.id}-other"
+    return subnet
+
+
+@pytest.mark.parametrize("ordinary", [False, True], ids=["vm-ha", "ordinary"])
+def test_only_ordinary_selection_admits_other_projects_names(ordinary: bool) -> None:
+    """REQ-048 stage 4b-i changes ordinary selection only; VM-HA keeps its rules.
+
+    Another project's subnet may share the gateway subnet's name, and two
+    projects may each have a subnet of the same name. VM-HA selection (no
+    ``carve_outs``) still skips every gateway-named subnet and carves by name;
+    ordinary selection skips only the gateway project's gateway subnet and
+    carves by identity.
+    """
+    route_manager = RouteManager(project_id="project-test")
+    subnets = [
+        _fake_subnet(name="gateway-subnet", network_id="net-1", explicit_cidrs=["172.16.0.0/28"]),
+        _other_project(
+            _fake_subnet(
+                name="gateway-subnet", network_id="net-1", explicit_cidrs=["172.16.30.0/24"]
+            )
+        ),
+        _fake_subnet(
+            name="workload",
+            network_id="net-1",
+            status_cidrs=["10.48.0.0/16"],
+            use_network_pools=True,
+        ),
+        _other_project(
+            _fake_subnet(name="workload", network_id="net-1", explicit_cidrs=["10.48.1.0/24"])
+        ),
+    ]
+
+    selected, _ = route_manager._select_local_prefix_subnets(
+        subnets,
+        [ipaddress.IPv4Network("172.16.30.0/24"), ipaddress.IPv4Network("10.48.1.0/24")],
+        target_network_id="net-1",
+        gateway_subnet_name="gateway-subnet",
+        **({"carve_outs": subnets} if ordinary else {}),
+    )
+
+    chosen = [(_metadata_id(subnet), [str(c) for c in cidrs]) for subnet, cidrs in selected]
+    if ordinary:
+        assert chosen == [
+            ("id-gateway-subnet-other", ["172.16.30.0/24"]),
+            ("id-workload-other", ["10.48.1.0/24"]),
+        ]
+    else:
+        # The same-named subnet of the other project carves nothing from the
+        # inheriting one, which stays selected, as before stage 4b.
+        assert chosen == [
+            ("id-workload", ["10.48.0.0/16"]),
+            ("id-workload-other", ["10.48.1.0/24"]),
+        ]

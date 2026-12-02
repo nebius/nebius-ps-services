@@ -45,6 +45,17 @@ All notable changes to this project are tracked here. This changelog follows
   changes while traffic flows (and the allocation revision they advance) do not
   refuse the conversion. A later activating `apply` (with a configuration or
   release change), not an unchanged one, retries a failed retirement.
+- Select workload subnets of other projects for ordinary (non-HA) routing: a
+  subnet of any project attached to the gateway's VPC qualifies when
+  `gateway.local_prefixes` covers it (landing zones). Route tables, the gateway
+  subnet and every other managed object must still belong to `project_id`; a
+  selected subnet on another project's route table refuses before any change with
+  `foreign-route-table`. Attaching the subnet to its private copy is the only
+  change in its project. On a VPC with subnets of other projects, route changes
+  wait until every gateway runs this release (`cross-project-agent-required`);
+  `apply` upgrades the gateways first. Running gateways and pending commands from
+  before this change keep matching until the reviewed `apply`. `list-routes-local`
+  lists those subnets too.
 - Fix Single-VM BGP route reconciliation that could stop making progress. When
   the agent resumed a route plan, it re-observed the whole route inventory twice
   for every request already verified, so each resumed tick cost more than the

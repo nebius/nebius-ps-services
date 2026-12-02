@@ -294,6 +294,7 @@ class Publication:
         """Audit current runtime receipts without replaying the old parent plan."""
         from dataclasses import replace
 
+        from .ordinary_route_discovery import bound_subnets
         from .ordinary_route_ownership import owned
 
         current = self.transport.inspect()
@@ -304,13 +305,21 @@ class Publication:
             raise RuntimeError("Runtime route operation is settling; retry parent verification")
         value = current["authority"]["binding"]
         journal = ObservedJournal(self.journal.project, self.journal.gateway, state)
-        # The runtime owner's view: no forced copy, and its conversion rule.
+        # The runtime owner's view: no forced copy, its conversion rule, and
+        # only the subnets of other projects its binding names (REQ-048).
         observed = replace(
             discovery,
             journal=journal,
             force_copy=False,
             isolate_tables=False,
-            **({"summarize": value["policy"]["summarize"]} if self.runtime_enabled else {}),
+            **(
+                {
+                    "summarize": value["policy"]["summarize"],
+                    "admitted_foreign": bound_subnets(value["infrastructure"]),
+                }
+                if self.runtime_enabled
+                else {}
+            ),
         ).observe()
         if self.runtime_enabled and (
             observed["infrastructure"] != value["infrastructure"]
@@ -344,6 +353,12 @@ class Publication:
                 observation = replace(
                     routes.discovery, force_copy=False, isolate_tables=False
                 ).observe()
+                # REQ-048 version skew: the runtime owner must reproduce this
+                # binding, so it must support the VPC's subnets of other projects.
+                if observation.get("cross_project_subnets"):
+                    routes.discovery.require_cross_project_agents(
+                        observation["cross_project_subnets"]
+                    )
                 value = binding.build(
                     project=self.journal.project,
                     gateway=self.journal.gateway,

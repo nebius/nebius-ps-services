@@ -542,11 +542,9 @@ def test_a_new_consumer_of_the_source_blocks_every_retirement(upgrade, consumer)
             joined.append(joining)
         return discovery.observe()
 
-    message = (
-        "Approved route infrastructure or gateway authority changed"
-        if consumer == "gateway-project"
-        else "Route table assignment evidence is incomplete"
-    )
+    # REQ-048: a subnet of another project is a consumer like any other, so
+    # either way the source table's observed consumers changed.
+    message = "Approved route infrastructure or gateway authority changed"
     with pytest.raises(RuntimeError, match=message):
         execute(object(), upgrade.journal, plan, approval="2" * 64, observe=observe)
 
