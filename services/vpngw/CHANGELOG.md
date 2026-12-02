@@ -11,6 +11,14 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
+- Fix Single-VM BGP route reconciliation that could stop making progress. When
+  the agent resumed a route plan, it re-observed the whole route inventory twice
+  for every request already verified, so each resumed tick cost more than the
+  last. Once about two requests were verified, the tick's 4-second budget expired
+  before the next request, the plan stayed pending, and `apply` refused while it
+  waited. A resume now re-proves all verified effects once and continues with the
+  next request; every new request is still admitted against a fresh observation.
+
 - Re-check the VM-HA shared-allocation cloud owner before the first apply lock,
   writer stop, or owner-adoption declaration of a coordinated stopped-pair
   `apply`. A failover that lands after the activation proof now refuses with
