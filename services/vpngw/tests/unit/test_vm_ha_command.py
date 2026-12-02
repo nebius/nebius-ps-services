@@ -5537,6 +5537,13 @@ def test_vm_ha_dry_run_emits_domain_bound_apply_plan_without_prompting(
         effects=("reconcile-managed-routes-through-apply-owner",),
         has_destructive_changes=False,
         managed_ssh_action=None,
+        impact=VMHACommandImpact(
+            "Prepares 1 private workload route table",
+            False,
+            True,
+            True,
+            review=("Route table conversion: subnet-a", "Quota: route tables 1 needed"),
+        ),
     )
     monkeypatch.setattr(
         "nebius_vpngw.deploy.ha_convergence.resolve_conversion",
@@ -5577,8 +5584,16 @@ def test_vm_ha_dry_run_emits_domain_bound_apply_plan_without_prompting(
             "digest": "d" * 64,
             "effects": ["reconcile-managed-routes-through-apply-owner"],
         }
+        # Review detail is text only: the structured impact keeps its shape.
+        assert "review" not in payload["ha"]["impact"]
+        assert "Route table conversion" not in result.stdout
     else:
         assert "Apply plan." in result.stdout
+        assert (
+            "Impact: Prepares 1 private workload route table\n"
+            "  - Route table conversion: subnet-a\n"
+            "  - Quota: route tables 1 needed\n"
+        ) in result.stdout
     effect.assert_not_called()
 
 
