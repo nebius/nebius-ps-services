@@ -273,6 +273,127 @@ class TestRetainedRouteObservation:
                 observed_tables=(),
             )
 
+    @staticmethod
+    def _listing_backend(monkeypatch, pages_by_table):
+        """A real NebiusSDKRouteBackend over a fake SDK route service.
+
+        Only the SDK's route client and list request are replaced, so listing
+        errors reach _vm_ha_retained_route_rows the way production delivers
+        them: wrapped by collect_nebius_pages in NebiusPaginationError, with
+        the SDK error as the cause.
+        """
+        from types import SimpleNamespace
+
+        from nebius.api.nebius.vpc import v1
+
+        from nebius_vpngw.deploy import route_manager
+
+        class Request:
+            def __init__(self, **kwargs):
+                self.__dict__.update(kwargs)
+
+        class Client:
+            def __init__(self, _sdk):
+                pass
+
+            def list(self, request, **_kwargs):
+                def wait():
+                    outcome = pages_by_table[request.parent_id][request.page_token]
+                    if isinstance(outcome, BaseException):
+                        raise outcome
+                    return outcome
+
+                return SimpleNamespace(wait=wait)
+
+        monkeypatch.setattr(v1, "RouteServiceClient", Client)
+        monkeypatch.setattr(v1, "ListRoutesRequest", Request)
+        return route_manager.NebiusSDKRouteBackend(object())
+
+    @staticmethod
+    def _page(table, *route_ids, next_page_token=""):
+        from types import SimpleNamespace
+
+        return SimpleNamespace(
+            items=[
+                SimpleNamespace(metadata=SimpleNamespace(id=route, parent_id=table))
+                for route in route_ids
+            ],
+            next_page_token=next_page_token,
+        )
+
+    @staticmethod
+    def _sdk_error(code):
+        from types import SimpleNamespace
+
+        from nebius.aio.service_error import RequestError
+
+        return RequestError(SimpleNamespace(code=code, message=code.name, service_errors=[]))
+
+    @pytest.mark.parametrize("missing_on", ["first-page", "later-page"])
+    def test_deleted_retained_table_is_skipped_through_the_real_listing(
+        self, monkeypatch, missing_on
+    ):
+        from grpc import StatusCode
+
+        from nebius_vpngw.deploy.vm_manager import _vm_ha_retained_route_rows
+
+        gone = {"": self._sdk_error(StatusCode.NOT_FOUND)}
+        if missing_on == "later-page":
+            gone = {
+                "": self._page("table-gone", "route-stale", next_page_token="next"),
+                "next": self._sdk_error(StatusCode.NOT_FOUND),
+            }
+        backend = self._listing_backend(
+            monkeypatch,
+            {"table-gone": gone, "table-kept": {"": self._page("table-kept", "route-kept")}},
+        )
+
+        rows = _vm_ha_retained_route_rows(
+            backend,
+            lambda route, table: {"route": route.metadata.id, "route_table_id": table},
+            retained_route_tables=("table-gone", "table-kept"),
+            observed_tables=(),
+        )
+
+        assert rows == [{"route": "route-kept", "route_table_id": "table-kept"}]
+
+    @pytest.mark.parametrize(
+        "failure",
+        ["permission-denied", "failed-precondition", "untyped-text", "untyped-code", "malformed"],
+    )
+    def test_other_listing_failures_stay_fail_closed_through_the_real_listing(
+        self, monkeypatch, failure
+    ):
+        from types import SimpleNamespace
+
+        from grpc import StatusCode
+
+        from nebius_vpngw.deploy.vm_manager import _vm_ha_retained_route_rows
+        from nebius_vpngw.nebius_pagination import NebiusPaginationError
+
+        class UntypedRpcError(Exception):
+            """Looks like NOT_FOUND but is not the SDK's typed RequestError."""
+
+            def code(self):
+                return StatusCode.NOT_FOUND
+
+        outcome = {
+            "permission-denied": self._sdk_error(StatusCode.PERMISSION_DENIED),
+            "failed-precondition": self._sdk_error(StatusCode.FAILED_PRECONDITION),
+            "untyped-text": RuntimeError("NOT_FOUND: route table"),
+            "untyped-code": UntypedRpcError("route table"),
+            "malformed": SimpleNamespace(next_page_token=""),
+        }[failure]
+        backend = self._listing_backend(monkeypatch, {"table-b": {"": outcome}})
+
+        with pytest.raises(NebiusPaginationError):
+            _vm_ha_retained_route_rows(
+                backend,
+                lambda *_: {},
+                retained_route_tables=("table-b",),
+                observed_tables=(),
+            )
+
 
 def test_destroyed_lifecycle_table_journal_is_history_not_authority(monkeypatch):
     from types import SimpleNamespace
