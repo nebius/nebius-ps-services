@@ -341,21 +341,13 @@ def _prerequisite_observation(active, execution_id):
     from agent_runtime import installed_skills_dir
     source = Path(__file__).resolve().parents[3]
     catalog = source if (source / "worktree/scripts/workflow_phase.py").is_file() else installed_skills_dir()
-    for relative in ("worktree/scripts", "sdlc-classify-failure/scripts"):
-        scripts = catalog / relative
-        if str(scripts) not in sys.path:
-            sys.path.insert(0, str(scripts))
-    from repair_prerequisite_work import observe
-    from repair_control import RepairControlError
-    from workflow_dispatch_status import Snapshot
-    from workflow_state import WorkflowError
-    snapshot = Snapshot()
-    try:
-        result = observe(active.run_dir, execution_id, read_record=snapshot.get)
-        snapshot.verify()
-    except (RepairControlError, WorkflowError) as error:
-        raise ValueError("prerequisite work projection is invalid") from error
-    return result
+    helper = catalog / "worktree/scripts/workflow_phase.py"
+    result = subprocess.run([sys.executable, "-B", str(helper), "--run-dir", str(active.run_dir),
+                             "--execution", execution_id, "--prerequisite"],
+                            capture_output=True, timeout=30)
+    if result.returncode:
+        raise ValueError("prerequisite work projection is invalid")
+    return json.loads(result.stdout)
 
 
 def _repair_stop_reason(active, current_state: dict[str, Any]) -> str | None:
@@ -815,7 +807,8 @@ def _continuation_prompt(
 ) -> str:
     return "\n".join(
         [
-            f"Use ${COORDINATOR_SKILL} continue {shlex.quote(project_folder)}",
+            f"Continue the bound coordinator process in ${COORDINATOR_SKILL} for {shlex.quote(project_folder)}.",
+            "Public continue binds HQ; remain in the existing private coordinator role.",
             "Continue the active SDLC run from local state.",
             "",
             f"Current execution: {current_state.get('current_execution') or '<none>'}",
@@ -907,6 +900,9 @@ def evaluate(payload: dict[str, Any]) -> dict[str, Any]:
 
     try:
         run_state = load_json(active.run_json_path) or {}
+        roles = load_json(active.run_dir / "continuation/current.json")
+        if roles is not None and (roles.get("mode") != "ready" or roles.get("continue_requested") is not True):
+            return stop("Coordinator recovery is pending. Read continuation/current.json and use only its private recovery owners; report unresolved native effects to HQ.")
         current_state = phase_state(active)
         indexed = (active.run_dir / "phase/index.json").exists()
         global_state = current_state

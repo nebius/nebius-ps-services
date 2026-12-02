@@ -93,17 +93,17 @@ Use an exclusive assignment-bound resource lease before shared live-runtime
 operations. A resource owner must release after its operation and quiescence;
 no process-name matching, guessed ownership or implicit lease stealing.
 
-Source/default identity and final delivery are distinct. A clean unchanged
-non-default source fast-forwards through the existing promotion transaction.
-An unknown/default source receives a verified feature branch/checkout as the
-local deliverable. Dirty source content remains untouched. A source drift
-blocker retains the exact verified integration for later reconciliation.
+Input and destination identities are separate. The original committed input
+remains retained even if its branch disappears. Final delivery chooses the
+current human non-default branch or creates a separate branch/worktree from
+the fresh remote default. Reconcile and validate every changed candidate;
+preserve dirty human files and defer final promotion when necessary.
 
-For an automatic outer, follow [automatic aggregation](../../worktree/references/automatic-projects.md):
-prepare the current-source candidate, run its frozen acceptance, finish delivery
-and cleanup, then complete the run. Do not release the lease before aggregation.
-For a manually managed outer, release after final gates and retain the explicit
-Worktree integration handoff. These owners are distinguished by run.automatic_outer.
+Follow [automatic aggregation](../../worktree/references/automatic-projects.md):
+prepare the isolated candidate, run frozen acceptance, finish delivery and
+cleanup, then complete. Keep the outer lease through aggregation. An existing
+manual checkout is a parent with its own lifecycle; the new automatic outer
+owns workflow execution and delivery into the selected destination.
 
 Pending automatic delivery must finish with the shared evidence-backed message
 and `$implement continue "<original-project-folder>"`. Follow

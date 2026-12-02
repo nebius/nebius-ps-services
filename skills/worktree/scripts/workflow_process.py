@@ -10,6 +10,8 @@ import hashlib
 from concurrent.futures import ThreadPoolExecutor
 from contextvars import ContextVar
 from dataclasses import dataclass
+from pathlib import Path
+import re
 import selectors
 import signal
 import subprocess
@@ -21,13 +23,71 @@ import time
 # canonical calls. This attaches evidence to the existing process owner; it is
 # not a public command/cleanup API or a substitute for either owner's authority.
 _author_custody = ContextVar("initial_tdd_preflight_custody", default=None)
+_INSPECTION_SEAL = object()
+
+
+@dataclass(frozen=True)
+class _Inspection:
+    custody: object
+    run: Path
+    argv: tuple
+    seal: object
+
+
+def _custody_run(custody):
+    from workflow_author_operations import _PreflightRecorder
+    from workflow_material_adoption import _ChildRecorder
+    if type(custody) not in {_PreflightRecorder, _ChildRecorder}:
+        raise ProcessCleanupError("unknown process custody owner")
+    return custody.workspace_run()
+
+
+def _is_git_inspection(argv):
+    """Classify effects only; the original recorder still authorizes each call."""
+    if not argv or argv[0] != "git":
+        return False
+    position = 1
+    while position < len(argv):
+        if argv[position] in {"-C", "-c"}:
+            if position + 1 >= len(argv):
+                return False
+            position += 2
+        elif argv[position] in {"--no-pager", "--no-replace-objects", "--no-optional-locks"}:
+            position += 1
+        else:
+            break
+    if position == len(argv):
+        return False
+    command, options = argv[position], argv[position + 1:]
+    reads = {"rev-parse", "rev-list", "ls-tree", "ls-files", "diff", "status", "show", "cat-file",
+             "log", "for-each-ref", "check-ignore", "check-attr", "verify-pack", "fsck", "show-ref"}
+    safe = command in reads and not any(arg in {"--lost-found", "--output", "--batch-command"}
+                                       or arg.startswith("--output=") for arg in options)
+    safe |= command == "branch" and bool(options) and options[0] in {"--show-current", "--list"}
+    safe |= command == "worktree" and bool(options) and options[0] == "list"
+    safe |= command == "--version" and not options
+    safe |= command == "symbolic-ref" and options in [["HEAD"], ["--short", "HEAD"], ["refs/remotes/origin/HEAD"]]
+    safe |= command == "merge-base" and len(options) == 3 and options[0] == "--is-ancestor" \
+        and all(re.fullmatch(r"[0-9a-f]{40}", value) for value in options[1:])
+    safe |= command == "config" and (len(options) == 3 and options[:2] == ["--local", "--get"]
+                                     or len(options) == 7 and options[:6] == ["get", "--local", "--all", "--show-names", "--regexp", "--null"])
+    return safe
+
+
+def _inspection_launch(argv, cwd):
+    """Bind canonical owner reads without replacing their group or observation."""
+    custody = _author_custody.get()
+    run = _custody_run(custody)
+    location = Path.cwd() if cwd is None else Path(cwd).absolute()
+    selected = ["git", "-C", str(location), *argv[1:]]
+    return selected, run, _Inspection(custody, run, tuple(selected), _INSPECTION_SEAL)
 
 
 def _git_completed(argv, *, cwd=None, env=None, timeout, text=False, check=False):
     """Canonical Git inspection plumbing with the caller's existing bound.
 
     Only the inspected workflow/spec owners call this private bridge. It keeps
-    their argv, environment, deadline and CompletedProcess/error interpretation,
+    their effective Git location, environment, deadline and result interpretation,
     while the existing owned-group implementation supplies descendant cleanup.
     """
     if not argv or argv[0] != "git" or type(timeout) is not int or timeout <= 0:
@@ -38,7 +98,8 @@ def _git_completed(argv, *, cwd=None, env=None, timeout, text=False, check=False
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=text, check=check)
     deadline = {"seconds": timeout, "basis": "backend_constraint",
                 "reference": "canonical owner Git inspection time bound"}
-    result = run_owned(argv, cwd=cwd, env=env,
+    selected_argv, run, inspection = _inspection_launch(argv, cwd)
+    result = run_owned(selected_argv, cwd=run, env=env, _inspection=inspection,
                        policy={"observation_interval_seconds": min(timeout, 30), "deadline": deadline},
                        deadline_authority=deadline,
                        stdout_capture=Capture(16 * 1024 * 1024),
@@ -206,7 +267,7 @@ class ObservationProbe:
 def run_owned(argv, *, cwd=None, env=None, policy=None,
               stdout_capture=Capture(), stderr_capture=Capture(),
               control=None, on_observation=None, stdin=None, on_stdout=None, cancel_grace=5,
-              deadline_authority=None, group=None):
+              deadline_authority=None, group=None, workspace_run=None, output_paths=(), _inspection=None):
     """Run with bounded streaming and explicit, exact local cleanup evidence.
 
     Silence and output volume never terminate the command. Control callbacks
@@ -215,6 +276,15 @@ def run_owned(argv, *, cwd=None, env=None, policy=None,
     effects require their backend's independent reconciliation even after local
     process-group quiescence. No command output is persisted by this function.
     """
+    custody_context = _author_custody.get()
+    if workspace_run is None and custody_context is not None:
+        workspace_run = _custody_run(custody_context)
+    cwd = Path.cwd() if cwd is None else Path(cwd).absolute()
+    if _inspection is not None and (type(_inspection) is not _Inspection
+            or _inspection.seal is not _INSPECTION_SEAL or _inspection.custody is not custody_context
+            or _inspection.run != workspace_run or _inspection.argv != tuple(argv)
+            or cwd != workspace_run or output_paths or stdin is not None):
+        raise ProcessCleanupError("foreign canonical inspection capability")
     policy = admit_execution_policy(policy or {"observation_interval_seconds": 30, "deadline": None},
                                     deadline_authority=deadline_authority)
     started = time.monotonic()
@@ -268,6 +338,23 @@ def run_owned(argv, *, cwd=None, env=None, policy=None,
                 # Inspection never refreshes the candidate index. Material
                 # stages may perform their separately admitted explicit writes.
                 env = {**(os.environ if env is None else env), "GIT_OPTIONAL_LOCKS": "0"}
+            if workspace_run is not None:
+                from workflow_state import directory
+                private = workspace_run / "runtime/process-storage"
+                if _inspection is not None:
+                    if not _is_git_inspection(argv):
+                        raise ProcessCleanupError("canonical bridge rejects non-inspection Git effects")
+                    with directory(workspace_run):
+                        pass
+                else:
+                    from workflow_workspace import guard_paths
+                    guard_paths(workspace_run, cwd, [*output_paths, private])
+                with directory(private, create=True):
+                    pass
+                env = {**(os.environ if env is None else env), "PYTHONDONTWRITEBYTECODE": "1",
+                       "TMPDIR": str(private), "XDG_CACHE_HOME": str(private / "cache"),
+                       "UV_CACHE_DIR": str(private / "uv-cache"), "PIP_CACHE_DIR": str(private / "pip-cache"),
+                       "npm_config_cache": str(private / "npm-cache"), "GRADLE_USER_HOME": str(private / "gradle")}
             process = subprocess.Popen(argv, cwd=cwd, env=env,
                                        stdin=subprocess.PIPE if stdin is not None else subprocess.DEVNULL,
                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE,

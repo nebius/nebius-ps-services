@@ -21,7 +21,7 @@ class ProjectAdmissionTests(unittest.TestCase):
         self.home = self.base / "home"
         self.repo = self.base / "repo"
         self.common = self.repo / ".git"
-        self.common.mkdir(parents=True)
+        subprocess.run(["git", "init", "-q", "-b", "main", str(self.repo)], check=True, capture_output=True)
         import workflow_capacity
         probe = mock.patch.object(workflow_capacity, "_memory_sample", side_effect=lambda: {
             "status": "normal", "available_bytes": 16 * 2**30,

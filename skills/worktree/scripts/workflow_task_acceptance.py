@@ -5,6 +5,10 @@ or a security boundary against an actor able to rewrite the private owner state.
 """
 from __future__ import annotations
 
+if __name__ == "__main__":
+    from workflow_runtime import dispatch
+    dispatch(__file__)
+
 from contextlib import ExitStack, contextmanager
 import os
 import json
@@ -304,7 +308,7 @@ def require_quiescent(run_dir, execution_id=None, *, wave_id=None, task_id=None)
                 and row.get("termination_proven") is True), "acceptance trial cleanup is not proven")
 
 
-def _checks(criteria, cwd, tree, operation, *, assignment=None, session=None):
+def _checks(criteria, cwd, tree, operation, *, run_dir, assignment=None, session=None):
     results = []
     # Frozen command argv is repository-relative; container collection and
     # execution retain the declared project scope within that same snapshot.
@@ -313,7 +317,7 @@ def _checks(criteria, cwd, tree, operation, *, assignment=None, session=None):
         check = criterion["check"]
         if check["kind"] == "command":
             try:
-                result = _run_check(check["definition"], command_cwd)
+                result = _run_check(check["definition"], command_cwd, run_dir=run_dir)
             except WorkflowError as error:
                 if error.code != "ENVIRONMENT_BLOCKER":
                     raise
@@ -322,7 +326,7 @@ def _checks(criteria, cwd, tree, operation, *, assignment=None, session=None):
         else:
             from workflow_task_container import run
             result = run(check, cwd, tree, operation + "-" + str(len(results)),
-                         assignment=assignment, session=session)
+                         assignment=assignment, session=session, run_dir=run_dir)
         results.append({"criterion": criterion["id"], "check_sha256": digest(check), "observation": result})
         # Do not transform a failed assertion into a deferred prerequisite.
         if result["outcome"] != "passed":
@@ -508,7 +512,7 @@ def produce(assignment_path, session):
     criteria = [c for c in policy["criteria"] if c["disposition"] == "check" and c["purpose"] == "implementation"]
     observations = None
     try:
-        observations = _checks(criteria, Path(assignment["scope_cwd"]), tree, operation,
+        observations = _checks(criteria, Path(assignment["scope_cwd"]), tree, operation, run_dir=run_dir,
                                assignment=assignment_path, session=session)
         with _acceptance_lock(run_dir.parent):
             current = read(state_path)
@@ -788,7 +792,7 @@ def resolve(run_dir, cwd, session, criterion_ids=None, repair_dispatch=None):
     value = None
     observations = None
     try:
-        observations = _checks(list(debt.values()), cwd, tree, operation)
+        observations = _checks(list(debt.values()), cwd, tree, operation, run_dir=run_dir)
         with _acceptance_lock(run_dir.parent):
             authorize_coordinator(run_dir, session)
             require(not any(read(p).get("active_task_ids") for p in (run_dir / "execution").glob("*/waves/*.json")),
@@ -819,7 +823,7 @@ def resolve(run_dir, cwd, session, criterion_ids=None, repair_dispatch=None):
 
 if __name__ == "__main__":
     import argparse
-    parser = argparse.ArgumentParser(description="Private read-only SDLC acceptance gate")
+    parser = argparse.ArgumentParser(description="Private read-only SDLC acceptance gate", allow_abbrev=False)
     parser.add_argument("--run-dir", type=Path, required=True)
     parser.add_argument("--repository", type=Path, required=True)
     parser.add_argument("--head", required=True)

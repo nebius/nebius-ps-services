@@ -44,6 +44,19 @@ The VM pair is not a claim about Nebius availability-zone or physical-host sprea
 
 ## Validation
 
+Bootstrap creates `/run/sshd` before validating SSH configuration, including on
+images where SSH starts through socket activation. It loads only the module's
+forwarding sysctl file; the tailscaled service reapplies those settings before
+each start so image defaults cannot leave IPv4 forwarding disabled after reboot.
+It does not reload unrelated system sysctl files. SSH configuration errors still
+stop bootstrap before SSH is restarted.
+
+cxcli management SSH connects from the operator machine to each public gateway.
+It checks cloud-init before installing its helper. Existing gateways keep their
+original bootstrap: a module source update alone does not recover failed guests.
+Inspect the guest's `/var/log/cloud-init-output.log` and use scoped recovery
+before resuming deployment; preserve the original failure evidence and identities.
+
 ```bash
 terraform init -backend=false
 terraform validate

@@ -2,6 +2,7 @@
 """Real-Git SDLC initial contract admission and interrupted preparation."""
 
 from pathlib import Path
+from datetime import datetime, timezone
 import os
 import tempfile
 import unittest
@@ -12,7 +13,7 @@ import workflow_execution as engine
 import workflow_impact as impact
 import workflow_objectives as objectives
 from workflow_refinement import refinement, settle
-from workflow_state import WorkflowError, read
+from workflow_state import read
 from test_workflow_execution import git, capacity_fixture
 
 
@@ -34,6 +35,17 @@ class SdlcContractPreparationTests(unittest.TestCase):
         })
         environment.start()
         self.addCleanup(environment.stop)
+        # Capacity semantics are covered by their owner; this suite qualifies
+        # contract transactions independently of workstation CPU load.
+        memory = mock.patch("workflow_capacity._memory_sample", side_effect=lambda: {
+            "status": "normal", "available_bytes": 16 * 2**30,
+            "observed_at": datetime.now(timezone.utc).isoformat(), "method": "linux_memavailable"})
+        memory.start()
+        self.addCleanup(memory.stop)
+        from test_workflow_fixture import cpu_observation
+        cpu = mock.patch("workflow_capacity._cpu_sample", side_effect=lambda *args: cpu_observation())
+        cpu.start()
+        self.addCleanup(cpu.stop)
         self.repo = self.root / "repo"
         git(self.root, "init", "-q", "-b", "main", str(self.repo))
         git(self.repo, "config", "user.name", "Contract Test")
@@ -63,6 +75,9 @@ class SdlcContractPreparationTests(unittest.TestCase):
         self.run_dir = Path(objectives.accept(
             self.project, self.home, "agentic-sdlc", self.session, self.objective
         )["run_dir"])
+        self.human_repo, self.human_project = self.repo, self.project
+        selected = read(self.run_dir / "run.json")
+        self.repo, self.project = Path(selected["git_root"]), Path(selected["project_root"])
         if sibling is not None:
             from workflow_publication import register, registry_path
             with mock.patch.dict(os.environ, {"CODEX_THREAD_ID": "peer-coordinator"}):
@@ -234,7 +249,7 @@ class SdlcContractPreparationTests(unittest.TestCase):
             self.prepare()
         path.unlink()
         path.write_bytes(original)
-        (self.repo / ".git/info/exclude").write_text("docs/design.md\n")
+        Path(git(self.repo, "rev-parse", "--path-format=absolute", "--git-path", "info/exclude")).write_text("docs/design.md\n")
         with self.assertRaisesRegex(engine.ExecutionError, "must not be ignored"):
             self.prepare()
         self.assertEqual(git(self.repo, "rev-parse", "HEAD"), self.base)
@@ -258,11 +273,12 @@ class SdlcContractPreparationTests(unittest.TestCase):
         with self.assertRaisesRegex(engine.ExecutionError, "journaled clean direct child"):
             self.prepare()
 
-    def test_dirty_managed_intake_cannot_acquire_lease(self):
+    def test_dirty_managed_intake_isolates_committed_input(self):
         self.managed_project()
         (self.project / "unrelated.txt").write_text("unleased dirt\n")
-        with self.assertRaises(WorkflowError):
-            objectives.accept(self.project, self.home, "agentic-sdlc", self.session, self.objective)
+        accepted = objectives.accept(self.project, self.home, "agentic-sdlc", self.session, self.objective)
+        self.assertFalse((Path(accepted["project_root"]) / "unrelated.txt").exists())
+        self.assertEqual((self.project / "unrelated.txt").read_text(), "unleased dirt\n")
         self.assertEqual(git(self.repo, "rev-parse", "HEAD"), self.base)
 
 

@@ -142,7 +142,7 @@ def admit(run_dir, execution_id, checks=None):
                 time.sleep(check["execution_policy"]["observation_interval_seconds"])
             writer_quiescent = False
             try:
-                results.append(_run_check(check, command_cwd, control=authority))
+                results.append(_run_check(check, command_cwd, control=authority, run_dir=run_dir))
                 writer_quiescent = results[-1].get("local_group_quiescent") is True
             except BaseException as error:
                 writer_quiescent = getattr(error, "observation", {}).get("local_group_quiescent") is True

@@ -82,13 +82,12 @@ def declare(run_dir: Path, value: dict) -> None:
         guard_mutation(run_dir, "objective")
         from workflow_objectives import validate_run, _writers_quiescent, TERMINAL
         import workflow_projects as projects
-        import worktree_manager as manager
         run, _ = validate_run(run_dir)
         if run["status"] in TERMINAL:
             raise WorkflowError("UNCOMMITTED_INPUT", "completed runs cannot replace input declarations")
         row = projects.get(run_dir)
         outer = row.get("outer") if row else None
-        base = run["source_head"] if outer else manager._git(Path(run["git_root"]), "rev-parse", "HEAD")
+        base = run["source_head"] if outer else row["creation_head"] if row else run["source_head"]
         validate(value, base)
         path = run_dir / "input-dependencies.json"
         if path.exists() and read(path) == value:
@@ -97,8 +96,7 @@ def declare(run_dir: Path, value: dict) -> None:
         if outer:
             previous = read(path)["claims"] if path.exists() else []
             added = [claim for claim in value["claims"] if claim not in previous]
-            if any(overlaps_dirty(p, claim) for p in dirty_inputs(Path(row["source_root"]), added, base=base) for claim in added):
-                raise WorkflowError("UNCOMMITTED_INPUT", "new shared inputs overlap uncommitted original-source changes")
+            committed_claims(Path(row["source_root"]), base, added, require_present=True)
         if any((run_dir / "bases").glob("*/*.json")):
             if not run.get("fence"):
                 raise WorkflowError("REPLAN_REQUIRED", "frozen input changes require accepted steering and replanning")
@@ -127,6 +125,21 @@ def implicit_inputs(scope: str) -> list[str]:
             paths.add(str(parent / name))
     return sorted(paths)
 
+
+def committed_claims(repo, base, claims, *, require_present=False):
+    """The parent snapshot never imports or initializes submodule contents."""
+    import worktree_manager as manager
+    for entry in manager._git_bytes(repo, "ls-tree", "-r", "-z", base).split(b"\0"):
+        if entry.startswith(b"160000 "):
+            path = entry.split(b"\t", 1)[1].decode("utf-8", "surrogateescape")
+            if any(overlaps_dirty(path, claim) for claim in claims):
+                raise WorkflowError("UNSUPPORTED_SUBMODULE_INPUT", "declared inputs cross a gitlink without supported committed submodule snapshots")
+
+    if require_present:
+        for claim in claims:
+            selected = base + (":" + claim["path"] if claim["path"] != "." else "^{tree}")
+            if not manager._git(repo, "rev-parse", "--verify", selected, allowed=(0, 128)):
+                raise WorkflowError("UNCOMMITTED_INPUT", "declared input is absent from the committed snapshot")
 
 def dirty_inputs(repo: Path, explicit: list[dict], *, base: str | None = None) -> set[str]:
     """Include ignored untracked files only when they are explicit inputs."""
@@ -175,27 +188,27 @@ def admit(run_dir: Path, primary: Path, scope: str, branch: str, base: str) -> s
     run, _ = authorize_coordinator(run_dir, native_session_id())
     row = projects.get(run_dir)
     if (not run.get("automatic_outer") or row is None or row["state"] != "admitted"
-            or Path(row["source_root"]) != primary or row["scope"] != scope
+            or Path(row["human_checkout"]) != primary or row["scope"] != scope
             or Path(row["home"]) != agent_home()
             or row["source_branch"] != branch):
         raise WorkflowError("OWNERSHIP_INVALID", "automatic admission does not match its original project")
     path = run_dir / "input-dependencies.json"
     declaration = read(path) if path.exists() else None
-    check_source(primary, scope, declaration, base=base)
+    # The execution tree is created from the retained commit, never from this
+    # human working tree or index. Dirt cannot change its admitted bytes.
+    if declaration is not None:
+        validate(declaration, base)
+        committed_claims(primary, base, declaration["claims"], require_present=True)
+    committed_claims(primary, base, [{"kind": "prefix", "path": scope}] + (declaration["claims"] if declaration else []))
     return fingerprint(declaration) if declaration is not None else None
 
 
 def check_expansion(run_dir: Path, writes: list[dict]) -> None:
+    """Claim expansion stays in the owned snapshot; human dirt is independent."""
     import workflow_projects as projects
     row = projects.get(run_dir)
     if row is None or row.get("outer") is None:
         return
-    # Admission already protected the project. Only newly acquired external
-    # claims need another observation; ordinary original-checkout work may continue.
-    extra = [claim for claim in writes
-             if not any(matches(claim["path"], {"kind": "prefix", "path": owned})
-                        for owned in row["claims"])]
-    if extra:
-        base = read(run_dir / "run.json")["source_head"]
-        if any(overlaps_dirty(path, claim) for path in dirty_inputs(Path(row["source_root"]), extra, base=base) for claim in extra):
-            raise WorkflowError("UNCOMMITTED_INPUT", "expanded shared write claims overlap uncommitted original-source changes")
+    from workflow_workspace import guard_paths
+    guard_paths(run_dir, Path(read(run_dir / "run.json")["project_root"]))
+    committed_claims(Path(row["source_root"]), row["creation_head"], writes)

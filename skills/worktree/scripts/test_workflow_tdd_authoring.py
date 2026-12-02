@@ -10,10 +10,11 @@ from test_workflow_fixture import phase_checkpoint, prepare_execution, seed_read
 
 
 class InitialTDDAuthoringTests(unittest.TestCase):
-    def fixture(self, *, domain="runtime:independent", declaration=True, prefix=False):
+    def fixture(self, *, domain="runtime:independent", declaration=True, prefix=False, active_peer=True):
         fixture = candidates.CandidateAdmissionTests.fixture(self)
-        assigned = engine.prepare_wave(fixture.run_dir, "FEAT-001", "WAVE-001")
-        fixture.result_start(assigned[0])
+        if active_peer:
+            assigned = engine.prepare_wave(fixture.run_dir, "FEAT-001", "WAVE-001")
+            fixture.result_start(assigned[0])
         plan = candidates.CandidateAdmissionTests.next_plan(self, fixture)
         text = plan.read_text().replace("runtime:independent", domain)
         if declaration:

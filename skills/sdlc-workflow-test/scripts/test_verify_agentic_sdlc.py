@@ -292,7 +292,8 @@ class VerifierContractTests(unittest.TestCase):
 
     def test_healthy_aggregate_suites_use_observation_without_expiry(self) -> None:
         specs = verifier.suite_checks.suite_catalog(self.ctx.skills_root)
-        self.assertEqual(len(specs), 19)
+        self.assertEqual(len(specs), 20)
+        self.assertIn("repair-initial-setup", specs)
         self.assertTrue(all(spec.observation_interval_seconds == 30 for spec in specs.values()))
         self.assertTrue(all(not hasattr(spec, "timeout") for spec in specs.values()))
         with mock.patch.object(verifier.suite_checks, "execute_all", return_value=self.observed_suites([])) as runner:
@@ -818,15 +819,20 @@ class VerifierContractTests(unittest.TestCase):
         import workflow_objectives
         import collect_live_evidence
         verifier.owned_git_origin.initialize(self.project, self.verification_root, "lightweight")
-        accepted = workflow_objectives.accept(
-            self.selected, self.root.resolve() / "objective-home", "agentic-sdlc", "deterministic-fixture-session",
-            {
-                "outcome": "Validate the disposable resource name.",
-                "scope": ["Selected nested project"], "constraints": [],
-                "acceptance_criteria": ["Reject invalid resource names."], "clarifications": [],
-                "provenance": {"kind": "direct_request", "source_sha256": "a" * 64},
-            },
-        )
+        home = self.root.resolve() / "objective-home"
+        with mock.patch.dict(os.environ, {
+            "CODEX_HOME": str(home), "CODEX_THREAD_ID": "deterministic-fixture-session",
+            "SKILLS_AGENT": "codex",
+        }):
+            accepted = workflow_objectives.accept(
+                self.selected, home, "agentic-sdlc", "deterministic-fixture-session",
+                {
+                    "outcome": "Validate the disposable resource name.",
+                    "scope": ["Selected nested project"], "constraints": [],
+                    "acceptance_criteria": ["Reject invalid resource names."], "clarifications": [],
+                    "provenance": {"kind": "direct_request", "source_sha256": "a" * 64},
+                },
+            )
         self.commit_selected_change()
         self.write_manifest()
         source = Path(accepted["run_dir"]) / "objective.json"

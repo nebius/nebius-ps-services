@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest import mock
 
@@ -748,6 +749,74 @@ class RepairControlTests(unittest.TestCase):
                 self.assertEqual(classification["invalidates"], [
                     "validation", "tests", "evaluation", "documentation", "alignment", "commit",
                 ])
+
+    def test_prepared_tdd_environment_retry_preserves_classification_history(self) -> None:
+        payload = failure_payload(proposed="ENVIRONMENT_DEFECT", lifecycle="prepared")
+        payload["phase"] = "sdlc-tdd"
+        event = self.record_event(payload)
+        routed = repair_control._classification_from(event, None)
+        blocked = {**routed, "status": "blocked", "next_recommended_skill": None,
+                   "corrective_mode": None}
+        with mock.patch.object(repair_control, "_classification_from", return_value=blocked):
+            old = self.classify(event)
+        original = repair_control._classification_path(
+            self.run_dir, "FEAT-001", old["classification_id"]).read_bytes()
+        new = self.classify(event)
+        self.assertEqual(new["classification"], "ENVIRONMENT_DEFECT")
+        self.assertEqual(new["corrective_mode"], "initial_tdd_setup_retry")
+        self.assertEqual(new["next_recommended_skill"], "sdlc-tdd")
+        self.assertEqual(new["invalidates"], [])
+        self.assertNotEqual(new["classification_id"], old["classification_id"])
+        self.assertEqual(self.classify(event), new)
+        control = repair_control._load_control(self.run_dir, "FEAT-001")
+        self.assertEqual([row["classification_id"] for row in control["route_history"]],
+                         [old["classification_id"], new["classification_id"]])
+        self.assertEqual(control["active_blocker"]["total_attempts"], 0)
+        self.assertEqual(original, repair_control._classification_path(
+            self.run_dir, "FEAT-001", old["classification_id"]).read_bytes())
+
+    def test_prepared_tdd_environment_retry_is_counted_once_and_fenced(self) -> None:
+        payload = failure_payload(proposed="ENVIRONMENT_DEFECT", lifecycle="prepared")
+        payload["phase"] = "sdlc-tdd"
+        event = self.record_event(payload)
+        classification = self.classify(event)
+        coordinator = {"status": "prepared", "integration_head": event["integration_commit"],
+                       "integration_worktree": str(self.run_dir / "integration")}
+        engine = SimpleNamespace(_load_coordinator=lambda *_: coordinator,
+                                 head=lambda _: coordinator["integration_head"])
+        args = (self.run_dir, "FEAT-001", classification["classification_id"], "localized",
+                "Retry original setup and collection with retained drafts.", "evidence/setup-recovery.json")
+        with mock.patch.object(repair_control, "_workflow_engine", return_value=engine), \
+                mock.patch("workflow_objectives._writers_quiescent"), \
+                mock.patch.object(repair_control, "_initial_setup_call"), \
+                mock.patch.object(repair_control, "_current_fingerprints", return_value=event["fingerprints"]):
+            coordinator["integration_head"] = "b" * 40
+            with self.assertRaisesRegex(repair_control.RepairControlError, "original head"):
+                repair_control.begin_remediation(*args)
+            coordinator["integration_head"] = event["integration_commit"]
+            coordinator["status"] = "tdd_sealed"
+            with self.assertRaisesRegex(repair_control.RepairControlError, "prepared unsealed"):
+                repair_control.begin_remediation(*args)
+            coordinator["status"] = "prepared"
+            first = repair_control.begin_remediation(*args)
+            second = repair_control.begin_remediation(*args)
+        self.assertTrue(first["created"])
+        self.assertFalse(second["created"])
+        self.assertEqual(first["attempt"]["dispatch_id"], second["attempt"]["dispatch_id"])
+        self.assertEqual(second["control"]["active_blocker"]["total_attempts"], 1)
+
+        with mock.patch.object(repair_control, "_verify_failed_qualification", return_value={"proof": "synthetic"}):
+            failed = repair_control.complete_remediation(self.run_dir, "FEAT-001", first["attempt"]["dispatch_id"],
+                "failed_verification", "evidence/setup-result.json", 4)
+            replay = repair_control.complete_remediation(self.run_dir, "FEAT-001", first["attempt"]["dispatch_id"],
+                "failed_verification", "evidence/setup-result.json", 4)
+        self.assertEqual(failed["control"]["status"], "diagnosis_required")
+        self.assertEqual(failed["control"]["active_blocker"]["total_attempts"], 1)
+        self.assertEqual(failed["control"]["feature_dispatches"], 1)
+        self.assertEqual(failed["control"]["active_blocker"]["active_seconds"], 4)
+        self.assertEqual(failed["control"]["invalidations"], [])
+        self.assertIsNone(failed["resumed_dispatch_id"])
+        self.assertFalse(replay["updated"])
 
     def worker_recovery_fixture(self, *, proposed="IMPLEMENTATION_DEFECT", lifecycle="active_task",
                                 charged=True, prior_dispatches=0):

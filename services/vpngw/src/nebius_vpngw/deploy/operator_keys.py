@@ -129,7 +129,9 @@ class PrivateFileChanged(ValueError):
     """A protected read raced a writer; the captured bytes are not usable."""
 
 
-def read_private_file(path: Path, *, required: bool = True) -> bytes | None:
+def read_private_file(path: Path, *, required: bool = True, max_bytes: int = 65536) -> bytes | None:
+    if type(max_bytes) is not int or not 0 < max_bytes <= 16 * 1024 * 1024:
+        raise ValueError("Private read requires a bounded positive size limit")
     try:
         fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     except FileNotFoundError:
@@ -147,8 +149,8 @@ def read_private_file(path: Path, *, required: bool = True) -> bytes | None:
                 "Operator key file must be a regular private file owned by the operator"
             )
         with os.fdopen(fd, "rb", closefd=False) as handle:
-            content = handle.read(65537)
-        if len(content) > 65536:
+            content = handle.read(max_bytes + 1)
+        if len(content) > max_bytes:
             raise ValueError("Operator key file is too large")
 
         def signature(item):
@@ -171,10 +173,12 @@ def read_private_file(path: Path, *, required: bool = True) -> bytes | None:
         os.close(fd)
 
 
-def publish_new(path: Path, content: bytes) -> None:
+def publish_new(path: Path, content: bytes, *, staging_directory: Path | None = None) -> None:
     # The canonical file becomes visible only after all bytes are durable. A
     # process death cannot leave an empty/truncated private key at its final path.
-    fd, temporary_name = tempfile.mkstemp(prefix=".operator-key-", dir=path.parent)
+    fd, temporary_name = tempfile.mkstemp(
+        prefix=".operator-key-", dir=staging_directory or path.parent
+    )
     temporary = Path(temporary_name)
     try:
         with os.fdopen(fd, "wb") as handle:

@@ -166,7 +166,9 @@ def action(encoded: str | None) -> int:
     """A request persists intent only; the running ordinary agent owns effects."""
     try:
         if encoded is None:
-            with operations.mutation_lock():
+            # Fit lock admission plus the service probe inside the CLI's 10s
+            # observation timeout. Periodic writers remain nonblocking.
+            with operations.mutation_lock(deadline=time.monotonic() + 5):
                 cfg = yaml.safe_load(CONFIG.read_bytes())
                 current = authority(cfg, operations.BOOT.read_text().strip())
                 value = read_state(STATE_DIR / STATE_NAME)
@@ -183,8 +185,6 @@ def action(encoded: str | None) -> int:
             result = operations.bounded(
                 ["systemctl", "is-active", "nebius-vpngw-agent.service"],
                 timeout=3,
-                capture_output=True,
-                text=True,
             )
             if result.returncode or result.stdout.strip() != "active":
                 raise RuntimeError("agent unavailable")
@@ -196,8 +196,6 @@ def action(encoded: str | None) -> int:
             running = operations.bounded(
                 ["systemctl", "is-active", "nebius-vpngw-agent.service"],
                 timeout=3,
-                capture_output=True,
-                text=True,
             )
             if running.returncode or running.stdout.strip() != "active":
                 raise RuntimeError("ordinary agent unavailable")

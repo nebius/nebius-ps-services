@@ -242,7 +242,7 @@ class RealGitInitialPlanTests(unittest.TestCase):
         from workflow_state import read, write
         from workflow_execution import ExecutionError
         from workflow_task_acceptance import SCHEMA, policy_path
-        from workflow_validation import plan_path
+        from workflow_validation import SCHEMA as VALIDATION, plan_path
         helper = ProgramRevisionTests()
         self.addCleanup(helper.doCleanups)
         fixture, *_ = helper.fixture(queue=False)
@@ -255,6 +255,8 @@ class RealGitInitialPlanTests(unittest.TestCase):
         write(policy_path(old), {"schema": SCHEMA, "tasks": {"TASK-001": {"requires": [], "criteria": [{
             "id": "core-check", "purpose": "implementation", "disposition": "check", "reason": "Synthetic check",
             "prerequisite": None, "resolution_stage": None, "check": check}]}}})
+        write(plan_path(old), {"schema": VALIDATION, "wave_checks": [check["definition"]],
+            "final_checks": [check["definition"]], "task_checks": {"TASK-001": [check["definition"]]}})
         def charge(kind, component):
             payload = fixtures.failure_payload(proposed=kind, lifecycle="unprepared", component=component,
                 independent="The initial owner and task mapping are separate failures.")

@@ -91,12 +91,51 @@ class InitializePhaseTests(unittest.TestCase):
         self.git("remote", "add", "origin", str(origin))
         self.git("push", "origin", "main")
         self.git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
-        accepted = objectives.accept(self.project, self.home, "agentic-sdlc", "startup-root", {
+        accepted = objectives.accept(self.project, self.home, "agentic-sdlc", "startup-hq", {
             "outcome": "Implement a counter", "scope": ["counter"],
             "constraints": [], "acceptance_criteria": ["counter increments"],
             "clarifications": [], "provenance": {"kind": "direct_request", "source_sha256": "a" * 64},
-        })
+        }, hq_session="startup-hq")
         self.run = Path(accepted["run_dir"])
+        import workflow_hq as hq
+        nonce = hq.arm(self.run, "startup-hq", 1)["launch"]["nonce"]
+        hq.bind(self.run, "startup-hq", 1, nonce, "startup-root")
+        hq.claim(self.run, self.home, "startup-root", nonce)
+        hq.finish(self.run, "startup-root", 1)
+        accepted = hq.resume(self.run, self.home, "startup-root")
+        self.project = Path(accepted["project_root"])
+
+    def test_replaced_and_retired_prephase_coordinators_preserve_initialization(self):
+        import workflow_hq as hq
+        def observation(session):
+            return {"schema": hq.OBSERVATION, "session_sha256": objectives.session_hash(session),
+                    "native_session": session, "status": "crashed", "source": "codex-native",
+                    "evidence_sha256": "e" * 64}
+        hq.observe(self.run, "startup-hq", 1, observation("startup-root"))
+        nonce = hq.arm(self.run, "startup-hq", 1)["launch"]["nonce"]
+        hq.bind(self.run, "startup-hq", 1, nonce, "unclaimed-child")
+        hq.retire_launch(self.run, "startup-hq", 1, {"nonce": nonce, "observation": observation("unclaimed-child")})
+        nonce = hq.arm(self.run, "startup-hq", 1)["launch"]["nonce"]
+        hq.bind(self.run, "startup-hq", 1, nonce, "claimed-child")
+        hq.claim(self.run, self.home, "claimed-child", nonce)
+        hq.observe(self.run, "startup-hq", 1, observation("claimed-child"))
+        nonce = hq.arm(self.run, "startup-hq", 1)["launch"]["nonce"]
+        hq.bind(self.run, "startup-hq", 1, nonce, "final-child")
+        hq.claim(self.run, self.home, "final-child", nonce)
+        hq.finish(self.run, "final-child", 3)
+        hq.resume(self.run, self.home, "final-child")
+        with mock.patch.dict(os.environ, {"CODEX_THREAD_ID": "final-child"}):
+            self.assertEqual(self.initialize()["status"], "INITIALIZED")
+            self.assertEqual(self.initialize()["status"], "ALREADY_INITIALIZED")
+
+    def test_initialization_rejects_nonstartup_role_and_runtime_evidence(self):
+        for relative in ("continuation/author/extra.json", "continuation/verifiers/extra.json", "runtime/adoptions/extra.json"):
+            with self.subTest(relative=relative):
+                path = self.run / relative
+                write(path, {"unrelated": True})
+                self.assert_blocked_unchanged()
+                path.unlink()
+                path.parent.rmdir()
 
     def git(self, *args):
         return subprocess.check_output(
@@ -306,16 +345,19 @@ class InitializePhaseTests(unittest.TestCase):
         for name in ("history/iteration-0007.md", "history/unknown.json", "plans/plan.md",
                      "execution/FEAT-001/coordinator.json", "evidence/result.json", "unknown.json"):
             path = self.run / name
+            created = []
+            parent = path.parent
+            while parent != self.run and not parent.exists():
+                created.append(parent)
+                parent = parent.parent
             path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
             path.write_text("retained evidence\n")
             path.chmod(0o600)
             with self.subTest(name=name):
                 self.assert_blocked_unchanged()
             path.unlink()
-            if path.parent != self.run:
-                path.parent.rmdir()
-            if path.parent.parent.name == "execution":
-                path.parent.parent.rmdir()
+            for directory in created:
+                directory.rmdir()
 
     def test_progressed_state_is_never_reset(self):
         self.initialize()
@@ -401,16 +443,10 @@ class InitializePhaseTests(unittest.TestCase):
 
     def managed_intake(self):
         import worktree_manager as manager
-        import workflow_reconcile as reconcile
-        value = read(self.run / "objectives/r0001.json")
-        objectives.fence(self.run, "startup-root", "cancelled")
-        reconcile.cancel_complete(self.run, "startup-root")
-        self.git("checkout", "-b", "feature/startup-managed")
-        outer = manager.add_worktree(cwd=self.project, project=None, task_slug="startup-test")
-        self.project = Path(outer["scope_cwd"])
-        self.enterContext(mock.patch.dict(os.environ, {"CODEX_THREAD_ID": "startup-managed"}))
-        accepted = objectives.accept(self.project, self.home, "agentic-sdlc", "startup-managed", value)
-        self.run = Path(accepted["run_dir"])
+        self.assertTrue(read(self.run / "run.json")["automatic_outer"])
+        lease = read(self.run / "execution/interop.json")
+        self.assertEqual(lease["mode"], "managed")
+        self.assertFalse(lease["released"])
         return manager
 
     def test_managed_intake_requires_exact_active_outer_lease(self):
@@ -433,9 +469,26 @@ class InitializePhaseTests(unittest.TestCase):
         manager.task_lease_promote(cwd=self.project, owner_kind="agentic-sdlc",
                                    name=lease["name"], lease_id=lease["lease_id"],
                                    expected_head=lease["initial_head"], promoted_head=lease["initial_head"])
-        manager.task_lease_release(cwd=self.project, owner_kind="agentic-sdlc",
-                                   name=lease["name"], lease_id=lease["lease_id"],
-                                   promoted_head=lease["initial_head"])
+        with self.assertRaisesRegex(manager.WorktreeError, "automatic outer lease stays owned"):
+            manager.task_lease_release(cwd=self.project, owner_kind="agentic-sdlc",
+                                      name=lease["name"], lease_id=lease["lease_id"],
+                                      promoted_head=lease["initial_head"])
+        # Inject an external lease-owner transition after proving the public guard.
+        import worktree_interop as lease_owner
+        primary, _ = manager.discover_repository(self.project)
+        released = lease_owner.release_task_lease(
+            primary, name=lease["name"], token=lease["lease_id"], owner_kind="agentic-sdlc",
+            observed_outer_head=lease["initial_head"],
+            registered_worktrees={Path(row.path).resolve() for row in manager.list_worktrees(primary)},
+            existing_branches=set(manager._git(
+                primary, "for-each-ref", "--format=%(refname:short)", "refs/heads/",
+            ).splitlines()),
+        )
+        self.assertEqual(released["state"], "released")
+        manager._record_manifest_lease(
+            primary, name=lease["name"], owner_kind="agentic-sdlc",
+            token=lease["lease_id"], state="released",
+        )
         self.assert_blocked_unchanged()
 
 

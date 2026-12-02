@@ -89,9 +89,14 @@ def submit(run_dir: Path, operation: dict, candidate: dict, feedback: dict, *, c
         return result
 
 
-def pause(run_dir: Path, paused: bool, session: str, *, clock=time.time_ns) -> None:
+def pause(run_dir: Path, paused: bool, session: str, *, clock=time.time_ns, hq_control=None) -> None:
     from workflow_objectives import authorize_coordinator
-    authorize_coordinator(run_dir, session, owner="agentic-sdlc")
+    if hq_control is None:
+        authorize_coordinator(run_dir, session, owner="agentic-sdlc")
+    else:
+        from workflow_hq import authorize_control, require
+        require(paused is True, "HQ control cannot resume correction accounting")
+        authorize_control(run_dir, session, hq_control)
     root = run_dir / "input-corrections"
     if not root.exists():
         return

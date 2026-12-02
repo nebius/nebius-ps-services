@@ -150,7 +150,6 @@ def test_public_create_config_persists_regional_profiles(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path / "empty-home"))
     for side in pair_config.SIDES:
         config = seed(side, True)
-        config["gateway_group"]["vm_spec"].pop("ssh_public_key_path")
         config["gateway_group"]["vm_spec"]["ssh_public_key"] = public_key
         (tmp_path / f"{side}.yaml").write_text(yaml.safe_dump(config))
     result = CliRunner().invoke(

@@ -20,6 +20,7 @@ class OutputFormat(str, Enum):
 class ApplyReport:
     dry_run: bool = False
     ha: dict | None = None
+    review: dict | None = None
     journal: CommandJournal | None = None
     resumed: bool = False
     started: bool = False
@@ -100,7 +101,9 @@ class ApplyReport:
         self.pending_reason = (
             "repair-worker-pending"
             if pending and self.latest.predicate == "repair-worker-pending"
-            else "waiting-for-authority" if pending else None
+            else "waiting-for-authority"
+            if pending
+            else None
         )
         if self.journal is not None and self.started:
             try:
@@ -161,6 +164,7 @@ class ApplyReport:
         )
         return {
             **result.mapping(),
+            **({"review": self.review} if self.review is not None else {}),
             **({"ha": self.ha} if self.ha is not None else {}),
             "dry_run": self.dry_run,
             "approval": self.review_approval or self.approval,

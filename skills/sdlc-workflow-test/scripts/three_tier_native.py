@@ -234,8 +234,7 @@ def observe(state: dict, *, skills_root: Path) -> dict:
     return _observe_identity(state, skills_root=skills_root, startup=startup)
 
 
-def _observe_identity(state: dict, *, skills_root: Path, startup: dict) -> dict:
-    boundary, home, hooks = _paths(state, startup)
+def _native_trace(boundary, home, owner_hash):
     sessions = home / "sessions"
     if sessions.resolve(strict=False) != sessions:
         raise NativeEvidenceError("Native session directory is unsafe.")
@@ -254,14 +253,19 @@ def _observe_identity(state: dict, *, skills_root: Path, startup: dict) -> dict:
         if (
             isinstance(identity, str)
             and hashlib.sha256(identity.encode()).hexdigest()
-            == startup["owner_session_hash"]
+            == owner_hash
         ):
             selected.append((path, _prefix(path, boundary)))
     if len(selected) != 1:
         raise NativeEvidenceError(
             "Exactly one owned native coordinator trace is required."
         )
-    native_path, native = selected[0]
+    return selected[0]
+
+
+def _observe_identity(state: dict, *, skills_root: Path, startup: dict) -> dict:
+    boundary, home, hooks = _paths(state, startup)
+    native_path, native = _native_trace(boundary, home, startup["owner_session_hash"])
     hook_bytes = _prefix(hooks, boundary)
 
     def reference(path, data):
@@ -362,8 +366,8 @@ def _continuation_operation(state, startup, contents, *, skills_root):
     """Recognize one successful direct continuation, followed by owned hooks."""
     expected = [
         "-B", str(skills_root / "worktree/scripts/workflow_intake.py"),
-        "--owner", "agentic-sdlc", "continue",
-        "--project-root", state["selected_project_root"],
+        "--owner", "agentic-sdlc", "coordinator-resume",
+        "--run-dir", str(target._registration(state, startup["agent"])[4]),
     ]
     calls = _calls(contents["native"], startup["owner_session_hash"])
     matches = []
@@ -393,7 +397,7 @@ def _continuation_operation(state, startup, contents, *, skills_root):
         matches.append({"turn_id": payload["turn_id"], "tool_use_id": item["id"],
                         "native_line": line, "followup": followup[0]})
     if len(matches) != 1:
-        raise NativeEvidenceError("Continuation needs one successful native continue command and a later same-run hook.")
+        raise NativeEvidenceError("Continuation needs one successful native coordinator-resume command and a later same-run hook.")
     return matches[0]
 
 
@@ -406,21 +410,61 @@ def _continuation_identity(state, agent):
     return {**startup, "owner_session_hash": owner}
 
 
+def _hq_continuation(state, startup, skills_root, reference=None):
+    boundary, home, _ = _paths(state, startup)
+    run = target._registration(state, startup["agent"])[4]
+    roles = target.recovery_roles(run, boundary, startup["owner_session_hash"])
+    if reference is None:
+        path, data = _native_trace(boundary, home, roles["hq_session_sha256"])
+    else:
+        path = boundary / reference["native"]["path"]
+        if not path.is_relative_to(home / "sessions"):
+            raise NativeEvidenceError("HQ trace escapes the selected native home.")
+        data = _prefix(path, boundary, reference["native"]["bytes"])
+    calls = _calls(data, roles["hq_session_sha256"])
+    expected = ["-B", str(skills_root / "worktree/scripts/workflow_intake.py"),
+                "--owner", "agentic-sdlc", "continue", "--project-root", state["selected_project_root"]]
+    matches = []
+    for line, record in _records(data):
+        payload = record.get("payload", {})
+        item = payload.get("item", {})
+        if (not isinstance(item, dict) or item.get("status") != "completed" or item.get("exit_code") != 0
+                or calls.get((payload.get("turn_id"), item.get("id"))) != line):
+            continue
+        argv = item.get("command")
+        if not isinstance(argv, list) or not argv or not all(isinstance(x, str) for x in argv):
+            continue
+        if len(argv) == 3 and Path(argv[0]).name in {"zsh", "bash", "sh"} and argv[1] in {"-c", "-lc"}:
+            try:
+                argv = shlex.split(argv[2])
+            except ValueError:
+                continue
+        if argv and re.fullmatch(r"python3(?:\.\d+){0,2}", Path(argv[0]).name) and argv[1:] == expected:
+            matches.append({"native_line": line, "turn_id": payload["turn_id"], "tool_use_id": item["id"]})
+    if len(matches) != 1:
+        raise NativeEvidenceError("Continuation requires the separate HQ public intake trace.")
+    return {"roles": roles, "native": {"path": str(path.relative_to(boundary)), "bytes": len(data),
+            "sha256": hashlib.sha256(data).hexdigest()}, "operation": matches[0]}
+
+
 def observe_continuation(state, *, skills_root, agent):
     startup = _continuation_identity(state, agent)
     activation = _observe_identity(state, skills_root=skills_root, startup=startup)
     contents = _validate_identity(state, skills_root=skills_root, startup=startup, value=activation)
-    return {"schema": "agentic-sdlc/native-continuation-v1", "activation": activation,
+    return {"schema": "agentic-sdlc/native-continuation-v2", "activation": activation,
+            "hq": _hq_continuation(state, startup, skills_root),
             "operation": _continuation_operation(state, startup, contents, skills_root=skills_root)}
 
 
 def validate_continuation(state, value, *, skills_root, agent):
     try:
         startup = _continuation_identity(state, agent)
-        if (not isinstance(value, dict) or set(value) != {"schema", "activation", "operation"}
-                or value["schema"] != "agentic-sdlc/native-continuation-v1"):
+        if (not isinstance(value, dict) or set(value) != {"schema", "activation", "operation", "hq"}
+                or value["schema"] != "agentic-sdlc/native-continuation-v2"):
             raise NativeEvidenceError("Native continuation evidence is missing or invalid.")
         contents = _validate_identity(state, skills_root=skills_root, startup=startup, value=value["activation"])
+        if value["hq"] != _hq_continuation(state, startup, skills_root, value["hq"]):
+            raise NativeEvidenceError("HQ continuation source or role changed.")
         if value["operation"] != _continuation_operation(state, startup, contents, skills_root=skills_root):
             raise NativeEvidenceError("Native continuation correlation changed.")
         return value

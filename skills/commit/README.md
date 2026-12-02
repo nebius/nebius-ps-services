@@ -171,8 +171,10 @@ Final status report
   integration retains its separate exact transaction contract.
 - Worktree ownership and direct commits share one common-repository lock within
   the selected agent installation. A
-  direct claim refuses an active Worktree preparation or reservation for the
-  same source ref, and malformed ownership or coordination records fail closed
+  direct claim refuses a manual Worktree preparation or reservation for the
+  same source ref. Authenticated automatic candidates do not reserve human refs;
+  final promotion and ordinary commit share the brief repository lock. Malformed
+  ownership or coordination records fail closed
   before staging. Active Agentic SDLC runs continue to own commits through
   `sdlc-commit`.
 - Implement and Agentic SDLC workers leave changes uncommitted. The shared

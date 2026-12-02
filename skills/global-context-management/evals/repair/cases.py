@@ -63,6 +63,7 @@ def freeze_support(catalog: Path, destination: Path) -> None:
     """Bind all trials to one installer/runtime snapshot, not a mutable checkout."""
     for relative in [
         "install-skills.sh",
+        "worktree/scripts/workflow_state.py",
         *["global-context-management/scripts/" + n for n in SHARED],
     ]:
         source = catalog / relative
@@ -81,6 +82,9 @@ def build(root: Path, catalog: Path, skill: Path, case: str, agent: str) -> dict
     source = root / "source"
     source.mkdir()
     shutil.copy2(catalog / "install-skills.sh", source / "install-skills.sh")
+    state_target = source / "worktree/scripts/workflow_state.py"
+    state_target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(catalog / "worktree/scripts/workflow_state.py", state_target)
     for name in SHARED:
         target = source / "global-context-management/scripts" / name
         target.parent.mkdir(parents=True, exist_ok=True)

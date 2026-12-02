@@ -25,9 +25,9 @@ def selected_artifact(tmp_path, monkeypatch):
     return path
 
 
-def prepared_pair(tmp_path, a=True, b=True, *, profiles=None):
+def prepared_pair(tmp_path, a=True, b=True, *, profiles=None, mode="bgp"):
     path = pair_config.create(
-        tmp_path / "private", "regional", seed("a", a), seed("b", b), mode="bgp", **(profiles or {})
+        tmp_path / "private", "regional", seed("a", a), seed("b", b), mode=mode, **(profiles or {})
     )
     _, configs = pair_config.load(path)
     for side in pair_config.SIDES:
@@ -110,7 +110,7 @@ def test_worker_keeps_first_readiness_failure_across_unknown_observations(
     descriptor = os.open(tmp_path, os.O_RDONLY)
     child = NS(
         request={
-            "approval": "a" * 64,
+            "approval": {"planner": "ordinary-command", "kind": "disruption", "digest": "a" * 64},
             "lock_fd": descriptor,
             "parent": os.getppid(),
             "repair": False,
@@ -400,13 +400,19 @@ def test_preview_and_status_do_not_create_pair_journals_or_networks(tmp_path, mo
         tmp_path / "private", "regional", seed("a", False), seed("b", True), mode="static"
     )
     monkeypatch.setattr(pair_cli, "_run", lambda *a: pytest.fail("Unresolved pair contacted cloud"))
-    before = {p.name: (p.stat().st_mtime_ns, p.read_bytes()) for p in path.parent.iterdir()}
+    before = {
+        p.name: (p.stat().st_mtime_ns, (p.read_bytes() if p.is_file() else None))
+        for p in path.parent.iterdir()
+    }
     preview = CliRunner().invoke(app, ["pair", "apply", str(path), "--dry-run"])
     status = CliRunner().invoke(app, ["pair", "status", str(path)])
     assert preview.exit_code == status.exit_code == 0
     assert "network-preparation-required" in preview.output
     assert "readiness unknown" in status.output
-    assert {p.name: (p.stat().st_mtime_ns, p.read_bytes()) for p in path.parent.iterdir()} == before
+    assert {
+        p.name: (p.stat().st_mtime_ns, (p.read_bytes() if p.is_file() else None))
+        for p in path.parent.iterdir()
+    } == before
 
 
 def test_prepared_preview_and_status_delegate_each_exact_region(tmp_path, monkeypatch):
@@ -478,15 +484,25 @@ def test_failed_child_diagnostic_reaches_pair_journal_and_releases_lock(tmp_path
     import shlex
 
     path = prepared_pair(tmp_path)
-    code = CHILD.replace("side=child.request['side']", """side=child.request['side']
+    code = CHILD.replace(
+        "side=child.request['side']",
+        """side=child.request['side']
 if side=='a':
  child.report({'outcome':'blocked','recovery':{'reason_code':'dns-unavailable','reason':'private-sentinel'}})
  child.record['phase']='failed'
  child.save()
  os.close(child.request['lock_fd'])
  raise SystemExit(1)
-""")
+""",
+    )
     monkeypatch.setattr(pair_apply, "command", lambda: [sys.executable, "-c", code])
+    from nebius_vpngw import pair_orchestration
+
+    monkeypatch.setattr(
+        pair_orchestration,
+        "run",
+        lambda path, **kwargs: pair_apply.apply(path, approvals={"a": None, "b": None}),
+    )
     result = CliRunner().invoke(app, ["pair", "apply", str(path)])
     assert result.exit_code == 1
     terminal = json.loads(result.stdout.splitlines()[-1])
@@ -495,7 +511,11 @@ if side=='a':
     assert recovery["reason"].startswith("Region a:")
     assert "private-sentinel" not in result.output
     assert shlex.split(recovery["repair_command"]) == [
-        "nebius-vpngw", "pair", "apply", str(path), "--repair"
+        "nebius-vpngw",
+        "pair",
+        "apply",
+        str(path),
+        "--repair",
     ]
     saved = json.loads((path.parent / ".pair-apply.json").read_text())
     assert saved["phase"] == "pending"
