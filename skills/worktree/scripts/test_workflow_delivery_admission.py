@@ -14,7 +14,7 @@ import workflow_qualification as qualification
 from workflow_state import WorkflowError, lock, read, write
 import workflow_validation as validation
 import workflow_process
-from test_workflow_fixture import seed
+import workflow_objectives as objectives
 
 
 class AdmissionTests(unittest.TestCase):
@@ -33,11 +33,19 @@ class AdmissionTests(unittest.TestCase):
         git("add", "-A")
         git("commit", "-m", "fixture")
         self.head = git("rev-parse", "HEAD")
-        self.run = root / "home/sdlc-runs/project/run-test"
-        seed(self.run, self.project, "project", "admission-test")
-        native = mock.patch.dict(os.environ, {"CODEX_THREAD_ID": "admission-test"})
+        home = root / "home"
+        native = mock.patch.dict(os.environ, {
+            "CODEX_HOME": str(home), "CODEX_THREAD_ID": "admission-test", "SKILLS_AGENT": "codex",
+        })
         native.start()
         self.addCleanup(native.stop)
+        accepted = objectives.accept(self.project, home, "agentic-sdlc", "admission-test", {
+            "outcome": "Verify core admission", "scope": ["README.md"], "constraints": [],
+            "acceptance_criteria": ["Core checks execute in the owned checkout"], "clarifications": [],
+            "provenance": {"kind": "direct_request", "source_sha256": "a" * 64},
+        })
+        self.run = Path(accepted["run_dir"])
+        self.project = Path(accepted["project_root"])
         self.expected = {"project": self.project, "head": self.head, "criteria": ["CORE-1"],
                          "objective_sha256": read(self.run / "objective.json")["revisions"][-1]["sha256"],
                          "basis_sha256": None, "inputs": None, "obligation_basis": {"CORE-1": "c" * 64}}

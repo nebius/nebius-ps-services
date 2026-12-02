@@ -20,6 +20,8 @@ All notable changes to the reusable Agent Skills are tracked here.
   adapter instead of claiming automatic aggregate delivery.
   Align deterministic verifier fixtures with the current suite inventory,
   native session binding, and private-coordinator continuation contract.
+  Run admission fixtures in real owned workspaces, and keep issue handoff and
+  synthetic process-contention fixtures scoped to their intended boundaries.
 
 - Allow explicitly requested new PR branches in private execution repositories
   while preserving a dirty caller. Freeze the remote base and absent target,

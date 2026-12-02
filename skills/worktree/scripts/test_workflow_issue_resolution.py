@@ -6,6 +6,7 @@ import json
 import subprocess
 import sys
 import unittest
+from unittest import mock
 
 import test_workflow_objectives as objective_fixtures
 import workflow_issue_resolution as issues
@@ -18,6 +19,17 @@ class IssueResolutionTests(unittest.TestCase):
     tearDown = objective_fixtures.ObjectiveTests.tearDown
     git = objective_fixtures.ObjectiveTests.git
     accept = objective_fixtures.ObjectiveTests.accept
+
+    def complete_manual(self, run):
+        # Issue handoff tests select the manual completion adapter. Aggregate
+        # delivery has separate coverage; only its neighboring lease is a seam.
+        record = read(run / "run.json")
+        self.assertTrue(record["automatic_outer"])
+        self.assertEqual(record["owner"], "implement")
+        write(run / "run.json", {**record, "automatic_outer": False})
+        # Retain the same neighboring observation for real replay/tamper checks.
+        self.enterContext(mock.patch("workflow_interop._reconcile", return_value={"state": "released"}))
+        objectives.complete_run(run, "session-a")
 
     def context(self, close=True):
         return {"plan_path": "docs/github-issues/batch-1-network.md", "plan_sha256": "a" * 64,
@@ -42,7 +54,7 @@ class IssueResolutionTests(unittest.TestCase):
                   "issue_evidence": self.evidence(self.context(close), statuses),
                   "issue_evidence_head": head, "issue_objective_sha256": binding["revisions"][-1]["sha256"]}
         write(run / "execution/FEAT-001/coordinator.json", record)
-        objectives.complete_run(run, "session-a")
+        self.complete_manual(run)
         return run, issues.read_handoff(run)
 
     def observations(self, receipt):
@@ -68,7 +80,7 @@ class IssueResolutionTests(unittest.TestCase):
     def test_absent_metadata_keeps_ordinary_completion_unchanged(self):
         run = Path(self.accept()["run_dir"])
         write(run / "execution/FEAT-001/coordinator.json", {"status": "done", "promoted_head": self.git("rev-parse", "HEAD")})
-        objectives.complete_run(run, "session-a")
+        self.complete_manual(run)
         self.assertFalse((run / "issue-resolution.json").exists())
 
     def test_wrong_coordinator_cannot_publish_receipt(self):
