@@ -6,12 +6,17 @@ import pytest
 
 from nebius_vpngw import dependency_scope
 from nebius_vpngw.deploy import ordinary_apply
-from nebius_vpngw.deploy.recovery import GUEST_FAILURES, GuestFailure, Invocation, advice
+from nebius_vpngw.deploy.recovery import (
+    GUEST_FAILURES,
+    GuestFailure,
+    Invocation,
+    UnmappedGuestFailure,
+    advice,
+)
 
 
-@pytest.mark.parametrize("code", sorted(GUEST_FAILURES))
-def test_guest_diagnostic_survives_public_boundary(monkeypatch, code):
-    response = dict(status="failed", stage="inspect", error_code=code)
+def remote_failure(monkeypatch, response: dict) -> BaseException:
+    """Run the real workstation receiver against one authenticated guest reply."""
     channel = Mock()
     channel.send.side_effect = len
     channel.recv_ready.side_effect = [True, False, False]
@@ -39,10 +44,83 @@ def test_guest_diagnostic_survives_public_boundary(monkeypatch, code):
             {},
             bootstrap=NS(source_frame=lambda: b"", COMMAND="fixture"),
         )
-    recovery = advice(Invocation("apply", repair=True), failure.value)
+    client.close.assert_called_once()
+    return failure.value
+
+
+@pytest.mark.parametrize("code", sorted(GUEST_FAILURES))
+def test_guest_diagnostic_survives_public_boundary(monkeypatch, code):
+    error = remote_failure(monkeypatch, dict(status="failed", stage="inspect", error_code=code))
+    recovery = advice(Invocation("apply", repair=True), error)
     assert recovery.reason_code == "guest-" + code.replace("_", "-")
     assert recovery.repair_prerequisite and recovery.next_action
-    client.close.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    "code,shown",
+    [
+        ("ordinary_transaction_failed", True),
+        ("future-guest-code", True),
+        ("Private value: hunter2", False),
+        ("x" * 65, False),
+        (None, False),
+        (7, False),
+    ],
+)
+def test_unmapped_guest_code_is_visible_only_when_closed_shaped(monkeypatch, code, shown):
+    error = remote_failure(monkeypatch, dict(status="failed", stage="inspect", error_code=code))
+    assert isinstance(error, UnmappedGuestFailure)
+    recovery = advice(Invocation("apply"), error)
+    assert recovery.reason_code == "unknown-failure"
+    if shown:
+        assert str(error) == (
+            f"Ordinary deployment failed at inspect with guest code {code}; no success is confirmed"
+        )
+        assert recovery.reason.endswith(f"The gateway reported guest code {code} at inspect.")
+    else:
+        assert str(error) == "Ordinary deployment failed at inspect; no success is confirmed"
+        assert "guest code" not in recovery.text()
+        assert "hunter2" not in recovery.text() and "x" * 65 not in recovery.text()
+
+
+def test_unmapped_guest_code_reaches_member_preparation_reason(monkeypatch):
+    from nebius_vpngw import cli
+
+    cause = remote_failure(
+        monkeypatch,
+        dict(status="failed", stage="inspect", error_code="ordinary_transaction_failed"),
+    )
+    wrapped = cli._VMHAAgentPackagePreparationFailed(
+        1, cli._vm_ha_package_failure_reason(cause), "node-b"
+    )
+    wrapped.__cause__ = cause
+    recovery = advice(Invocation("apply"), wrapped)
+    assert recovery.reason_code == "package-preparation-failed-member-1"
+    assert recovery.cause_code == "unknown-failure"
+    assert recovery.reason == (
+        "Package preparation failed on member node-b (index 1). Ordinary deployment failed "
+        "at inspect with guest code ordinary_transaction_failed; no success is confirmed"
+    )
+    assert "unexpected package-preparation error" not in recovery.text()
+
+
+def test_member_package_work_refusal_names_member_and_retry():
+    from nebius_vpngw import cli
+
+    cause = GuestFailure("package_work_in_progress", "inspect", "private detail")
+    wrapped = cli._VMHAAgentPackagePreparationFailed(
+        1, cli._vm_ha_package_failure_reason(cause), "node-b"
+    )
+    wrapped.__cause__ = cause
+    recovery = advice(Invocation("apply"), wrapped)
+    assert recovery.reason_code == "package-preparation-failed-member-1"
+    assert recovery.cause_code == "guest-package-work-in-progress"
+    assert recovery.reason.startswith(
+        "Package preparation failed on member node-b (index 1). "
+        "Another package manager is running on the gateway"
+    )
+    assert recovery.next_action.startswith("Retry the same apply command after")
+    assert "private detail" not in recovery.text()
 
 
 def test_missing_resolver_has_usable_prerequisite(monkeypatch):

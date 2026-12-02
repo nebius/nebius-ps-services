@@ -97,6 +97,10 @@ PYTHON_PREPARE = None
 APT_REFRESH_TIMEOUT = 180
 OBSERVATION_CLEANUP_RESERVE = 10
 APT_STDERR_LIMIT = 64 * 1024
+# Foreign dpkg runs (for example an agent updater) are usually seconds long.
+# Re-audit briefly instead of refusing the first sample, never past this bound.
+PACKAGE_WORK_WAIT = 30
+PACKAGE_WORK_POLL = 2
 OBSERVATION_DEADLINE: ContextVar[float | None] = ContextVar(
     "package_observation_deadline", default=None
 )
@@ -144,10 +148,20 @@ class CommandFailure(RuntimeError):
         super().__init__("runtime package observation failed")
 
 
+class PackageWorkInProgress(RuntimeError):
+    """`dpkg --audit` still reports package work this product does not own."""
+
+    code = "package_work_in_progress"
+
+    def __init__(self) -> None:
+        super().__init__("unowned incomplete package work requires reconciliation")
+
+
 OBSERVATION_CODES = frozenset(
     {
         ObservationDeadline.code,
         ObservationInterrupted.code,
+        PackageWorkInProgress.code,
         *("apt_repository_" + category for category in RepositoryFailure.CATEGORIES - {"unknown"}),
     }
 )
@@ -155,7 +169,7 @@ OBSERVATION_CODES = frozenset(
 
 def observation_code(error: Exception) -> str | None:
     """Only typed, closed diagnostics cross a streamed guest boundary."""
-    if isinstance(error, (ObservationDeadline, ObservationInterrupted)):
+    if isinstance(error, (ObservationDeadline, ObservationInterrupted, PackageWorkInProgress)):
         return error.code
     if isinstance(error, RepositoryFailure) and error.category != "unknown":
         return error.code
@@ -190,7 +204,7 @@ def observation_remaining() -> float:
     return remaining
 
 
-def classify_apt_stderr(raw: bytes, *, truncated: bool = False) -> str:
+def classify_apt_stderr(raw: bytes | bytearray, *, truncated: bool = False) -> str:
     """Conservative English APT predicates; raw diagnostics never leave memory."""
     if truncated:
         return "unknown"
@@ -883,12 +897,56 @@ def plan(parent: str | None = None, *, deadline: float | None = None) -> dict:
         return plan_current()
 
 
+def settled_packages(*, reinstall: bool = False) -> dict[str, list[str]]:
+    """Read packages once no foreign dpkg work is incomplete; never plan over it.
+
+    A non-empty audit is re-sampled for at most PACKAGE_WORK_WAIT seconds,
+    inside the enclosing observation budget and without consuming the allowance
+    a later APT metadata refresh may need. Persisting work raises the typed,
+    retryable PackageWorkInProgress refusal. Reinstall (confirmed repair)
+    keeps its existing contract and does not gate on the audit.
+    """
+    if reinstall:
+        current = packages()
+        run(["dpkg", "--audit"])
+        return current
+
+    until = None
+    while True:
+        try:
+            limit = 60.0 if until is None else min(60.0, until - time.monotonic())
+            if limit <= 0:
+                raise PackageWorkInProgress()
+            busy = run(["dpkg", "--audit"], timeout=limit).strip()
+            if until is not None and time.monotonic() >= until:
+                raise PackageWorkInProgress()
+            if not busy:
+                current = packages() if until is None else packages(deadline=until)
+                if until is not None and time.monotonic() >= until:
+                    raise PackageWorkInProgress()
+                return current
+        except (ObservationDeadline, ObservationInterrupted):
+            raise
+        except TimeoutError:
+            if until is None or time.monotonic() < until:
+                raise
+            observation_remaining()
+            raise PackageWorkInProgress() from None
+        if until is None:
+            cutoff = OBSERVATION_DEADLINE.get()
+            now = time.monotonic()
+            budget = float("inf") if cutoff is None else cutoff - now
+            until = now + max(0.0, min(PACKAGE_WORK_WAIT, budget - APT_REFRESH_TIMEOUT))
+        pause = min(PACKAGE_WORK_POLL, until - time.monotonic())
+        if pause <= 0:
+            raise PackageWorkInProgress()
+        time.sleep(pause)
+
+
 def plan_current(*, reinstall: bool = False, deadline: float | None = None) -> dict:
     """Read-only package proposal; it grants no replacement of pending work."""
     with observation_budget(deadline):
-        before = packages()
-        if run(["dpkg", "--audit"]).strip() and not reinstall:
-            raise RuntimeError("unowned incomplete package work requires reconciliation")
+        before = settled_packages(reinstall=reinstall)
         required = REPAIR_REQUIRED if reinstall else REQUIRED
         installed = all(before.get(k, [None, None])[1] == "installed" for k in required)
         old = [k for k in LEGACY if before.get(k, [None, None])[1] == "installed"]

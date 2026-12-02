@@ -33,7 +33,7 @@ from ..replay_window import (
     wheel_supports_replay_window,
 )
 from . import ingress_ssh, release_policy
-from .recovery import GUEST_FAILURES, GuestFailure, WriterBusy
+from .recovery import GUEST_FAILURES, GuestFailure, UnmappedGuestFailure, WriterBusy
 from .ssh_policy import configure_paramiko_host_verification
 
 UFW_ORDERING_PATH = "/etc/systemd/system/ufw.service.d/override.conf"
@@ -495,7 +495,7 @@ def remote(
                 raise dependency_scope.DependencyFailure(code, f"{display} dependency admission failed")
             if isinstance(code, str) and code in GUEST_FAILURES:
                 raise GuestFailure(code, stage, f"{display} failed at {stage}; {GUEST_FAILURES[code][0]}")
-            raise RuntimeError(f"{display} failed at {stage}; no success is confirmed")
+            raise UnmappedGuestFailure(display, stage, code)
         return result
     except OSError as error:
         display = getattr(bootstrap, "DISPLAY_NAME", "Ordinary deployment")

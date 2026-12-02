@@ -236,7 +236,15 @@ stopped-pair upgrade, which interrupts VPN traffic on both members until
 activation completes, and the plan states why. If the freshly upgraded standby
 renders divergent generation digests, the transaction completes through the
 disclosed coordinated tail. Interrupted rolling transitions resume with their
-original artifact through the same `apply`.
+original artifact through the same `apply`. After the planned transfer, apply
+verifies the exact retained Compute identities, allocation owner and restored
+standby before refreshing revision-bound SSH authority with the existing host
+keys. Cloud discovery, identity checks and guest readiness share the restoration
+deadline; an interrupted transfer resumes with the same checks.
+Before the restored member's first package submission, apply rechecks its
+installed packages and dependencies under the apply lock and accepts only the
+boot identity changed by the planned restart. Other predecessor changes remain
+blocked, and previously admitted package work retains its original record.
 
 Each rolling leg fences its target behind a protocol: an unlocked pre-lock
 probe proves the target is still passive under the expected owner, and a
@@ -534,6 +542,13 @@ refresh metadata. A shorter enclosing request or phase deadline takes precedence
 with ten seconds reserved for cleanup; this is not a whole-repair outage limit.
 Ubuntu and Python package preparation share the enclosing budget; the 180-second
 maximum applies only to each APT metadata refresh.
+
+If another package manager has incomplete dpkg work, ordinary package inspection
+retries the audit for up to 30 seconds, preserving the metadata-refresh allowance.
+Retry commands and the fresh package snapshot after a clean audit share that
+deadline. Persistent or slow work returns `guest-package-work-in-progress`;
+wait for the other package manager to finish, then retry the same `apply`.
+Confirmed repair retains its separate package-reinstall contract.
 
 Repair reports refresh timeouts separately from exhausted request budgets. Clear
 APT diagnostics identify DNS, connectivity, TLS, signing-key/signature, metadata

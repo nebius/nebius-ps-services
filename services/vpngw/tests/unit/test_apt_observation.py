@@ -352,6 +352,178 @@ def test_ordinary_projection_preserves_new_code(monkeypatch, capsys):
     assert json.loads(capsys.readouterr().out)["error_code"] == "apt_repository_signature"
 
 
+class ForeignPackageWork:
+    """Fake dpkg whose first `busy` audits report another owner's work."""
+
+    def __init__(self, monkeypatch, busy):
+        self.now, self.busy, self.audits, self.reads = 100.0, busy, 0, 0
+        self.sleeps: list[float] = []
+        monkeypatch.setattr(migration.time, "monotonic", lambda: self.now)
+        monkeypatch.setattr(migration.time, "sleep", self.sleep)
+        monkeypatch.setattr(migration, "packages", self.packages)
+        monkeypatch.setattr(migration, "run", self.run)
+
+    def sleep(self, seconds):
+        self.sleeps.append(seconds)
+        self.now += seconds
+
+    def packages(self, **_kwargs):
+        self.reads += 1
+        return {"sample": [str(self.reads), "installed"]}
+
+    def run(self, args, **_kwargs):
+        if args != ["dpkg", "--audit"]:
+            pytest.fail("planned over package work this product does not own")
+        self.audits += 1
+        return " private-agent half-configured\n" if self.audits <= self.busy else ""
+
+
+def test_foreign_package_work_is_refused_with_typed_retryable_code(monkeypatch):
+    dpkg = ForeignPackageWork(monkeypatch, busy=1000)
+    with pytest.raises(migration.PackageWorkInProgress) as raised:
+        migration.plan_current(deadline=dpkg.now + 600)
+    assert migration.observation_code(raised.value) == "package_work_in_progress"
+    assert "package_work_in_progress" in migration.OBSERVATION_CODES
+    assert "private-agent" not in str(raised.value)
+    # Re-sampled, paced and bounded; refused rather than planned.
+    assert sum(dpkg.sleeps) == migration.PACKAGE_WORK_WAIT
+    assert max(dpkg.sleeps) <= migration.PACKAGE_WORK_POLL
+    assert dpkg.audits == len(dpkg.sleeps)
+    assert dpkg.reads == 0
+
+
+def test_settled_foreign_package_work_is_reread_before_planning(monkeypatch):
+    dpkg = ForeignPackageWork(monkeypatch, busy=2)
+    with migration.observation_budget(dpkg.now + 600):
+        # The package view read during foreign work is never used.
+        assert migration.settled_packages() == {"sample": ["1", "installed"]}
+    assert dpkg.sleeps == [2, 2]
+
+
+def test_foreign_package_snapshot_is_taken_after_clearing_audit(monkeypatch):
+    dpkg = ForeignPackageWork(monkeypatch, busy=1)
+    current = {"charon-systemd": ["1", "half-configured"]}
+    audit = dpkg.run
+
+    def command(args, **kwargs):
+        result = audit(args, **kwargs)
+        if not result:
+            current["charon-systemd"] = ["1", "installed"]
+        return result
+
+    monkeypatch.setattr(migration, "run", command)
+    monkeypatch.setattr(migration, "packages", lambda **_: dict(current))
+    assert migration.settled_packages() == {"charon-systemd": ["1", "installed"]}
+
+
+@pytest.mark.parametrize("slow_stage", ["audit", "packages"])
+def test_foreign_package_retry_observation_preserves_refresh_budget(monkeypatch, slow_stage):
+    dpkg = ForeignPackageWork(monkeypatch, busy=1)
+    audit = dpkg.run
+    packages = dpkg.packages
+    limits = []
+
+    def slow(limit):
+        limits.append(limit)
+        dpkg.now += min(20, limit)
+        if limit < 20:
+            raise TimeoutError("private diagnostic")
+
+    def command(args, *, timeout=60, **kwargs):
+        if slow_stage == "audit" and dpkg.audits == 1:
+            slow(timeout)
+        return audit(args, **kwargs)
+
+    def snapshot(*, deadline=None):
+        if slow_stage == "packages" and dpkg.audits >= 2:
+            slow(60 if deadline is None else deadline - dpkg.now)
+        return packages()
+
+    monkeypatch.setattr(migration, "run", command)
+    monkeypatch.setattr(migration, "packages", snapshot)
+    with migration.observation_budget(300), pytest.raises(migration.PackageWorkInProgress):
+        migration.settled_packages()
+    assert limits and 0 < limits[0] <= 8
+    assert dpkg.now <= 110  # 180 seconds remain before the outer cleanup reserve.
+
+
+@pytest.mark.parametrize("budget,sleeps", [(150, []), (200, [2, 2, 2, 2, 2])])
+def test_foreign_package_wait_keeps_metadata_refresh_allowance(monkeypatch, budget, sleeps):
+    dpkg = ForeignPackageWork(monkeypatch, busy=1000)
+    with pytest.raises(migration.PackageWorkInProgress):
+        migration.plan_current(deadline=dpkg.now + budget)
+    # Budget less cleanup reserve less the 180-second APT allowance.
+    assert dpkg.sleeps == sleeps
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        TimeoutError("transaction_deadline"),
+        migration.ObservationInterrupted(),
+        migration.ObservationDeadline(),
+    ],
+)
+def test_foreign_package_retry_preserves_external_interruption(monkeypatch, error):
+    dpkg = ForeignPackageWork(monkeypatch, busy=1)
+    audit = dpkg.run
+
+    def command(args, **kwargs):
+        if dpkg.audits:
+            raise error
+        return audit(args, **kwargs)
+
+    monkeypatch.setattr(migration, "run", command)
+    with pytest.raises(type(error)) as raised:
+        migration.settled_packages()
+    assert raised.value is error
+
+
+def test_repair_reinstall_does_not_gate_on_foreign_audit(monkeypatch):
+    dpkg = ForeignPackageWork(monkeypatch, busy=1000)
+    assert migration.settled_packages(reinstall=True) == {"sample": ["1", "installed"]}
+    assert dpkg.sleeps == [] and dpkg.audits == 1
+
+
+@pytest.mark.parametrize("action", ["inspect", "inspect-package"])
+def test_foreign_package_work_crosses_guest_boundary_with_recovery(
+    monkeypatch, capsys, tmp_path, action
+):
+    request = json.dumps({"action": action, "manifest": {}}).encode()
+    monkeypatch.setattr(ordinary_remote.sys, "stdin", SimpleNamespace(buffer=io.BytesIO(request)))
+    monkeypatch.setattr(ordinary_remote.signal, "signal", lambda *_: None)
+
+    def inspect(*_args, **_kwargs):
+        raise migration.PackageWorkInProgress()
+
+    monkeypatch.setattr(ordinary_remote, "inspect_for_plan", inspect)
+    with pytest.raises(SystemExit):
+        ordinary_remote.main(deadline=migration.time.monotonic() + 600)
+    code = "package_work_in_progress"
+    assert json.loads(capsys.readouterr().out) == {
+        "status": "failed",
+        "stage": "inspect",
+        "error_code": code,
+    }
+    failure = GuestFailure(code, "inspect", GUEST_FAILURES[code][0])
+    report = advice(Invocation("apply", tmp_path / "vpn.yaml"), failure)
+    assert report.reason_code == "guest-package-work-in-progress"
+    assert report.reason.startswith("Another package manager is running on the gateway")
+    assert report.next_action.startswith("Retry the same apply command after")
+    assert report.repair_prerequisite
+
+
+def test_foreign_package_work_survives_handoff_and_worker_receipts():
+    code = package_worker.failure_code(migration.PackageWorkInProgress())
+    assert code == "guest-package-work-in-progress" and code in package_worker.FAILURE_CODES
+    with pytest.raises(GuestFailure) as raised:
+        ordinary_handoff._receive(
+            io.StringIO(json.dumps({"status": "failed", "error_code": "package_work_in_progress"}))
+        )
+    assert raised.value.first is not None
+    assert raised.value.first.predicate == "guest-package-work-in-progress"
+
+
 def test_repair_source_deadline_is_not_reset_after_upload(monkeypatch, capsys):
     frame = base64.b64decode(repair_bootstrap.source_frame()).decode()
     assert "control_main(deadline=_repair_bootstrap_deadline)" in frame

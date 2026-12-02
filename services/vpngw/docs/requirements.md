@@ -4164,6 +4164,18 @@ resource identities except effects explicitly included in an approved plan.
   passes and repair cannot substitute for new-candidate ordinary upgrade proof.
   Fresh deployment requires working default DNS; fixture DNS overrides prove no
   product DNS fix. Measure interruption separately from steady-state traffic.
+- AC-022: Guest package planning never plans over dpkg work the product does not
+  own, such as an automatic agent or Ubuntu update. While `dpkg --audit` reports
+  incomplete work, re-sample it read-only for at most 30 seconds inside the
+  request's observation budget, without spending the 180-second metadata-refresh
+  allowance, and plan only from a package view read after the audit clears.
+  Persisting work refuses before any effect with the closed, retryable
+  `package_work_in_progress` code. It crosses the streamed guest, handoff and
+  worker boundaries and renders member-scoped advice to retry the same apply
+  after the other package manager finishes. Confirmed repair reinstall keeps its
+  existing audit contract. A failed guest reply whose closed code has no specific
+  advice remains an unknown failure but names that shape-checked code in its
+  reason; anything outside the closed code shape is omitted, never raw output.
 
 #### Negative Criteria
 

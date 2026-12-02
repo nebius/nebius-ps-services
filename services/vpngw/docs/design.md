@@ -9611,7 +9611,7 @@ Sources: [Debian maintainer-script retry contract](https://www.debian.org/doc/de
 <!-- /FEATURE: FEAT-034 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-035 reqs=REQ-035 status=ready delivery=implemented priority=P0 version=62 -->
+<!-- FEATURE: FEAT-035 reqs=REQ-035 status=ready delivery=implemented priority=P0 version=64 -->
 ### FEAT-035: Composed apply planning, authority and results
 
 #### Requirements Covered
@@ -9661,6 +9661,11 @@ import failures and other exceptions into closed handoff predicates without
 exception text or stderr. An empty response is classified as unavailable;
 include only an already-ready bounded process exit status, never block waiting
 for it or infer that the submitted operation had no effect.
+A failed ordinary-envelope reply whose code is not in `GUEST_FAILURES` raises
+`UnmappedGuestFailure`. It is not a diagnostic predicate, so the cause stays
+`unknown-failure`, but the fallback message, VM-HA member preparation reason and
+recovery reason name the guest code when it matches the closed code shape
+(`[a-z][a-z0-9_-]{0,63}`). Any other value is omitted.
 
 The activation owner also emits a typed exhaustion predicate when its three
 corrective attempts are consumed. Preserve that settled guard and the existing
@@ -9729,6 +9734,25 @@ identified transient jobs. Retry only the transient category, at most120 seconds
 and never beyond the existing request deadline. Repeat the complete inspection
 after waiting; no fixture or observer may stop services to pre-satisfy admission.
 Persistent work remains an explicit pending condition.
+
+Foreign package-manager work is the same short-lived category. The Nebius
+observability-agent updater, for example, upgrades its package about 15 minutes
+after boot, so a freshly created gateway's inspection can sample `dpkg --audit`
+between that update's unpack and configure steps. `runtime_migration.settled_packages`
+re-reads the audit every two seconds for at most 30 seconds. Each retry command
+and the fresh post-audit package snapshot share that absolute cutoff; no
+observation starts after it expires. External interruption and the enclosing
+observation deadline keep their own diagnostic codes.
+The wait ends early enough to leave the 180-second APT allowance inside the scoped
+observation budget, so a short budget refuses at once instead of trading the
+diagnosis for `package_observation_deadline`. It plans only from a view read
+after a clean audit. Persisting output raises `PackageWorkInProgress`
+(`package_work_in_progress`), a closed observation code. It crosses the ordinary
+envelope, the handoff reply and package-worker receipts
+(`guest-package-work-in-progress`), and `GUEST_FAILURES` maps it to advice to
+retry after that work finishes. VM-HA member wrappers prefix the member label. The refusal is
+fail-closed: no lock probe, takeover or `dpkg --configure`. Repair reinstall keeps
+its existing audit contract.
 
 For a healthy VM-HA no-op, accept a surplus approval token only after the existing
 independent healthy confirmation establishes zero effects. Conversion needing
@@ -10690,6 +10714,21 @@ full traffic capture were still running when this observation was recorded.
 Both materialization receipts appeared before the next five-second check; the
 new deadline-based polling requires fresh frozen-artifact qualification. Earlier
 failed trials remain retained, and no release-qualified claim follows.
+
+On 2026-12-02 the first apply of a live VM-HA upgrade test (0.8.0.dev13 to
+0.8.0.dev26) failed as an unexplained `unknown-failure` before any durable effect,
+and an immediate rerun with the same approval succeeded. The standby's dpkg/apt
+logs placed guest `inspect-package` inside the observability-agent updater's
+unpack-to-configure window, so the untyped audit refusal had projected only
+`ordinary_transaction_failed` and a code-less fallback. Unit tests now cover the
+bounded re-audit and its budget reservation, the typed code across the guest
+envelope, handoff and worker receipts, member-scoped advice, and the shape-checked
+fallback code. The exact streamed runtime module runs against fake dpkg tools in a
+real subprocess, with and without qualification tracing, and invokes no APT
+command over foreign work. Review regression cases additionally reproduce and
+fix a pre-clear package snapshot and retry observations overrunning the reserved
+APT allowance; external interruption remains distinct from a retry timeout.
+No live re-run of the race has been recorded.
 
 <!-- /FEATURE: FEAT-035 -->
 <!-- markdownlint-disable-next-line MD013 -->
@@ -13479,7 +13518,7 @@ to verified; no unresolved customer cause is claimed fixed.
 
 <!-- /FEATURE: FEAT-042 -->
 
-<!-- FEATURE: FEAT-043 reqs=REQ-043,REQ-013,REQ-035 status=ready delivery=implemented priority=P1 version=7 -->
+<!-- FEATURE: FEAT-043 reqs=REQ-043,REQ-013,REQ-035 status=ready delivery=implemented priority=P1 version=10 -->
 ### FEAT-043: Automatic release convergence with immutable operation history
 
 #### Requirements Covered
@@ -13616,6 +13655,48 @@ apply verified unchanged. The parity-blocked coordinated tail and the
 retirement of a removed subnet are regression-verified; deleting a bound
 workload subnet before the retirement apply is a documented disruptive limit
 observed live, with confirmed repair as the recovery path.
+
+**Post-transfer SSH authority (2026-12-02 amendment):** rolling restoration
+shares one 600-second observation deadline across exact Compute/allocation
+settlement, strict SSH identity verification and guest readiness. The cloud
+observer requires the lifecycle's retained Compute IDs, candidate RUNNING with
+the shared allocation, and the former owner RUNNING without that alias before
+rebinding revision-sensitive SSH evidence. Fresh bindings require exact
+lifecycle identity even when provisioning markers are valid and reread the
+owner's current journal snapshot after legitimate transaction updates. Prepared
+apply authority retains its host-key pins while rebinding Compute revisions;
+strict identity probes precede further guest work. The refreshed immutable
+execution context is returned through restoration, the former-owner leg and
+final verification, including completed-transfer resume. Discovery and identity
+probes consume the parent deadline and reject late responses. Earlier
+provisioning does not acquire an eager reachability requirement. Regression
+coverage includes stale revisions on fresh transfer and resume, prepared-policy
+cache reuse, replacement identity refusal, journal updates and deadline expiry.
+The source repair follows a live restoration failure. A subsequent clean
+retained BGP VM-HA rolling upgrade passed restoration and completed through
+ordinary apply; recovery trials remain separate evidence.
+
+**Planned former-owner reboot before package admission (2026-12-02):**
+After recorded transfer and restoration, the former-owner leg installs its
+apply lock, proves inhibition quiescent and stops guest writers. Only when no
+protected package reservation exists and the guest owner reports NOT_SUBMITTED
+does it inspect the selected package through refreshed SSH authority. Every
+non-boot predecessor field and the exact dependency inventory must still match,
+with no pending runtime operation. It refreshes only the in-memory boot identity
+and inspection closure and invalidates staged-payload reuse when the boot changed.
+Approved artifacts, dependency closure and effects remain unchanged. Existing
+reservations and worker records retain their immutable admission and existing
+resume path. Subsequent controller and guest checks still reject intervening
+drift. Regression coverage reproduces the old former-owner leg failure and
+checks all non-boot fields, inventory, pending work, missing restoration and
+existing admissions. A clean retained BGP VM-HA rolling upgrade completed in
+713 seconds through normal apply, including both repaired boundaries. Independent
+readback matched the frozen artifact on both members, confirmed healthy HA and
+four IPsec/BGP sessions, and verified all four peer-cloud BGP sessions. A separate
+500-packet workload probe in each direction met the below-one-percent steady-loss
+criterion. Compute, disk, allocation and route identities remained intact. This
+qualifies the tested retained BGP VM-HA upgrade; it does not extend coverage to
+other topologies or turn earlier failed/recovery trials into passing trials.
 
 #### Selected Option
 

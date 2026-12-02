@@ -137,3 +137,81 @@ def test_diagnostic_failure_never_replaces_original_transport_result(failure):
 def test_untrusted_stderr_is_never_reflected(value):
     stderr = b"secret raw stderr\nVPNGW_PACKAGE_DIAGNOSTIC=" + json.dumps(value).encode()
     assert diagnostics.failure_diagnostic(stderr) == "unavailable"
+
+
+FAKE_PACKAGE_TOOLS = {
+    "dpkg": """#!/bin/sh
+case "$1" in
+  --print-architecture) echo amd64 ;;
+  --audit)
+    count=$(($(cat "$VPNGW_FAKE_STATE/audits" 2>/dev/null || echo 0) + 1))
+    echo "$count" > "$VPNGW_FAKE_STATE/audits"
+    if [ "$count" -le "$VPNGW_FAKE_BUSY" ]; then
+      echo "The following packages have been unpacked but not yet configured:"
+      echo " private-agent-package   secret package description"
+    fi ;;
+esac
+""",
+    "dpkg-query": "#!/bin/sh\nprintf '%s\\t1.0\\tinstalled\\n' {}\n",
+    "apt-get": '#!/bin/sh\ntouch "$VPNGW_FAKE_STATE/apt"\nexit 1\n',
+    "apt-cache": '#!/bin/sh\ntouch "$VPNGW_FAKE_STATE/apt"\nexit 1\n',
+    "systemctl": "#!/bin/sh\nprintf 'LoadState=not-found\\nUnitFileState=\\nExecStart=\\n'\n",
+}
+
+PLAN_LOADER = """
+import json, sys, time
+m = sys.modules["_vpngw_runtime_migration"]
+m.PACKAGE_WORK_WAIT, m.PACKAGE_WORK_POLL = 0.6, 0.05
+m.POLICY = m.Path(sys.argv[1]) / "absent-policy"
+try:
+    plan = m.plan_current(deadline=time.monotonic() + 600)
+except Exception as error:
+    print(json.dumps({"error_code": m.observation_code(error)}))
+    raise SystemExit(1)
+print(json.dumps({"install": plan["install"], "remove": plan["remove"]}))
+"""
+
+
+@pytest.mark.parametrize("busy", [2, 1000])
+def test_streamed_runtime_refuses_foreign_dpkg_work_with_typed_code(tmp_path, busy):
+    """The exact streamed guest module, real subprocess observation, fake dpkg."""
+    import os
+
+    from nebius_vpngw import runtime_migration
+
+    tools = tmp_path / "bin"
+    tools.mkdir()
+    for name, script in FAKE_PACKAGE_TOOLS.items():
+        if name == "dpkg-query":
+            script = script.format(" ".join(runtime_migration.REQUIRED))
+        (tools / name).write_text(script)
+        (tools / name).chmod(0o755)
+    environment = {
+        **os.environ,
+        "PATH": f"{tools}{os.pathsep}{os.environ.get('PATH', '')}",
+        "VPNGW_FAKE_STATE": str(tmp_path),
+        "VPNGW_FAKE_BUSY": str(busy),
+    }
+    loader = runtime_migration.streamed_bootstrap() + PLAN_LOADER
+    results = []
+    for code in (loader, diagnostics.loader_code(loader)):
+        (tmp_path / "audits").unlink(missing_ok=True)
+        results.append(
+            subprocess.run(
+                [sys.executable, "-B", "-c", code, str(tmp_path)],
+                capture_output=True,
+                env=environment,
+                timeout=30,
+            )
+        )
+        if busy > 2:
+            # Re-sampled within the bound, then refused without planning.
+            assert int((tmp_path / "audits").read_text()) > 2
+    original, traced = results
+    assert original.returncode == traced.returncode == (0 if busy == 2 else 1)
+    assert original.stdout == traced.stdout
+    assert json.loads(original.stdout) == (
+        {"install": {}, "remove": []} if busy == 2 else {"error_code": "package_work_in_progress"}
+    )
+    assert not (tmp_path / "apt").exists()
+    assert b"private-agent" not in original.stdout + traced.stdout + traced.stderr
