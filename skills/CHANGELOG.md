@@ -26,6 +26,12 @@ All notable changes to the reusable Agent Skills are tracked here.
   evaluator run context explicitly, and register standalone statistics runtimes.
   Exercise runtime dispatch, interrupted intake replay, and active-evaluator
   fencing at their current ownership boundaries.
+  Initialize real repository and native-session fixtures and report pending
+  aggregation for automatically allocated Implement runs.
+
+- Use the authenticated automatic delivery destination instead of a stale local
+  default-branch cache during source checks. Preserve explicit manual integration
+  guards and verify nonstandard remote defaults and retained human checkouts.
 
 - Allow explicitly requested new PR branches in private execution repositories
   while preserving a dirty caller. Freeze the remote base and absent target,

@@ -1921,7 +1921,9 @@ def _source_identity_snapshot(primary: Path, manifest: Manifest) -> str:
         raise WorktreeError(
             "the primary checkout is no longer on the recorded source branch"
         )
-    if branch == _configured_default_branch(primary):
+    # Automatic delivery authenticates its destination against the fresh remote
+    # default; only manual integration uses the configured source-branch guard.
+    if selected["binding"] is None and branch == _configured_default_branch(primary):
         raise WorktreeError(
             "integration requires the recorded non-default source branch"
         )

@@ -335,10 +335,29 @@ class DeliveryTargetTests(AutomaticTests):
     def test_nonstandard_remote_default_is_resolved(self):
         self.git(self.remote, "branch", "trunk", "main")
         self.git(self.remote, "symbolic-ref", "HEAD", "refs/heads/trunk")
+        self.git(self.repo, "checkout", "-b", "trunk", "main")
+        human_head = self.git(self.repo, "rev-parse", "HEAD")
         self.prepare()
+        self.assertEqual(self.target()["intent"]["kind"], "owned-default")
         self.assertEqual(self.target()["intent"]["remote"]["default_branch"], "trunk")
         self.validate_final()
         automatic.finish_aggregation(self.run, "automatic-test")
+        self.assertEqual(self.git(self.repo, "symbolic-ref", "--short", "HEAD"), "trunk")
+        self.assertEqual(self.git(self.repo, "rev-parse", "HEAD"), human_head)
+
+    def test_remote_default_change_preserves_former_default_as_human_destination(self):
+        self.git(self.remote, "branch", "trunk", "main")
+        self.git(self.remote, "symbolic-ref", "HEAD", "refs/heads/trunk")
+        self.assertEqual(self.git(self.repo, "symbolic-ref", "--short", "refs/remotes/origin/HEAD"), "origin/main")
+        self.prepare()
+        intent = self.target()["intent"]
+        self.assertEqual((intent["kind"], intent["branch"]), ("human", "main"))
+        self.assertIsNone(intent["remote"])
+        self.validate_final()
+        automatic.finish_aggregation(self.run, "automatic-test")
+        self.assertEqual(self.git(self.repo, "symbolic-ref", "--short", "HEAD"), "main")
+        self.assertEqual((self.repo / "README.md").read_text(), "implemented\n")
+        self.assertEqual(self.git(self.repo, "symbolic-ref", "--short", "refs/remotes/origin/HEAD"), "origin/main")
 
 
 def load_tests(loader, tests, pattern):

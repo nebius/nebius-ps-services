@@ -522,6 +522,8 @@ Automatic Implement/SDLC runs share a
 Product work stays in managed lanes while the human checkout can move on.
 Final delivery selects the current non-default branch; when the default branch
 is checked out, it creates a separate branch from the fresh remote default.
+Automatic destination checks use that remote observation even when the local
+`origin/HEAD` cache is stale; explicit manual integration keeps its source-branch guard.
 It reconciles and validates the full result before releasing it for separately
 requested whole-branch publication. Skill maintenance may use the caller's
 checkout when authorized; validation and scoped installation still apply.
