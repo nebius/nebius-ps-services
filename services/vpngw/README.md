@@ -535,6 +535,13 @@ with ten seconds reserved for cleanup; this is not a whole-repair outage limit.
 Ubuntu and Python package preparation share the enclosing budget; the 180-second
 maximum applies only to each APT metadata refresh.
 
+If another package manager has incomplete dpkg work, ordinary package inspection
+retries the audit for up to 30 seconds, preserving the metadata-refresh allowance.
+Retry commands and the fresh package snapshot after a clean audit share that
+deadline. Persistent or slow work returns `guest-package-work-in-progress`;
+wait for the other package manager to finish, then retry the same `apply`.
+Confirmed repair retains its separate package-reinstall contract.
+
 Repair reports refresh timeouts separately from exhausted request budgets. Clear
 APT diagnostics identify DNS, connectivity, TLS, signing-key/signature, metadata
 time-validity or repository-configuration failures. Ambiguous or truncated output

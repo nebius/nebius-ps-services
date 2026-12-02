@@ -906,11 +906,32 @@ def settled_packages(*, reinstall: bool = False) -> dict[str, list[str]]:
     retryable PackageWorkInProgress refusal. Reinstall (confirmed repair)
     keeps its existing contract and does not gate on the audit.
     """
+    if reinstall:
+        current = packages()
+        run(["dpkg", "--audit"])
+        return current
+
     until = None
     while True:
-        current = packages()
-        if not run(["dpkg", "--audit"]).strip() or reinstall:
-            return current
+        try:
+            limit = 60.0 if until is None else min(60.0, until - time.monotonic())
+            if limit <= 0:
+                raise PackageWorkInProgress()
+            busy = run(["dpkg", "--audit"], timeout=limit).strip()
+            if until is not None and time.monotonic() >= until:
+                raise PackageWorkInProgress()
+            if not busy:
+                current = packages() if until is None else packages(deadline=until)
+                if until is not None and time.monotonic() >= until:
+                    raise PackageWorkInProgress()
+                return current
+        except (ObservationDeadline, ObservationInterrupted):
+            raise
+        except TimeoutError:
+            if until is None or time.monotonic() < until:
+                raise
+            observation_remaining()
+            raise PackageWorkInProgress() from None
         if until is None:
             cutoff = OBSERVATION_DEADLINE.get()
             now = time.monotonic()

@@ -9611,7 +9611,7 @@ Sources: [Debian maintainer-script retry contract](https://www.debian.org/doc/de
 <!-- /FEATURE: FEAT-034 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-035 reqs=REQ-035 status=ready delivery=implemented priority=P0 version=63 -->
+<!-- FEATURE: FEAT-035 reqs=REQ-035 status=ready delivery=implemented priority=P0 version=64 -->
 ### FEAT-035: Composed apply planning, authority and results
 
 #### Requirements Covered
@@ -9739,7 +9739,10 @@ Foreign package-manager work is the same short-lived category. The Nebius
 observability-agent updater, for example, upgrades its package about 15 minutes
 after boot, so a freshly created gateway's inspection can sample `dpkg --audit`
 between that update's unpack and configure steps. `runtime_migration.settled_packages`
-re-reads the package view and audit every two seconds for at most 30 seconds.
+re-reads the audit every two seconds for at most 30 seconds. Each retry command
+and the fresh post-audit package snapshot share that absolute cutoff; no
+observation starts after it expires. External interruption and the enclosing
+observation deadline keep their own diagnostic codes.
 The wait ends early enough to leave the 180-second APT allowance inside the scoped
 observation budget, so a short budget refuses at once instead of trading the
 diagnosis for `package_observation_deadline`. It plans only from a view read
@@ -10722,7 +10725,10 @@ bounded re-audit and its budget reservation, the typed code across the guest
 envelope, handoff and worker receipts, member-scoped advice, and the shape-checked
 fallback code. The exact streamed runtime module runs against fake dpkg tools in a
 real subprocess, with and without qualification tracing, and invokes no APT
-command over foreign work. No live re-run of the race has been recorded.
+command over foreign work. Review regression cases additionally reproduce and
+fix a pre-clear package snapshot and retry observations overrunning the reserved
+APT allowance; external interruption remains distinct from a retry timeout.
+No live re-run of the race has been recorded.
 
 <!-- /FEATURE: FEAT-035 -->
 <!-- markdownlint-disable-next-line MD013 -->

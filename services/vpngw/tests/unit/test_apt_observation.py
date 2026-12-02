@@ -388,15 +388,63 @@ def test_foreign_package_work_is_refused_with_typed_retryable_code(monkeypatch):
     # Re-sampled, paced and bounded; refused rather than planned.
     assert sum(dpkg.sleeps) == migration.PACKAGE_WORK_WAIT
     assert max(dpkg.sleeps) <= migration.PACKAGE_WORK_POLL
-    assert dpkg.audits == dpkg.reads == len(dpkg.sleeps) + 1
+    assert dpkg.audits == len(dpkg.sleeps)
+    assert dpkg.reads == 0
 
 
 def test_settled_foreign_package_work_is_reread_before_planning(monkeypatch):
     dpkg = ForeignPackageWork(monkeypatch, busy=2)
     with migration.observation_budget(dpkg.now + 600):
         # The package view read during foreign work is never used.
-        assert migration.settled_packages() == {"sample": ["3", "installed"]}
+        assert migration.settled_packages() == {"sample": ["1", "installed"]}
     assert dpkg.sleeps == [2, 2]
+
+
+def test_foreign_package_snapshot_is_taken_after_clearing_audit(monkeypatch):
+    dpkg = ForeignPackageWork(monkeypatch, busy=1)
+    current = {"charon-systemd": ["1", "half-configured"]}
+    audit = dpkg.run
+
+    def command(args, **kwargs):
+        result = audit(args, **kwargs)
+        if not result:
+            current["charon-systemd"] = ["1", "installed"]
+        return result
+
+    monkeypatch.setattr(migration, "run", command)
+    monkeypatch.setattr(migration, "packages", lambda **_: dict(current))
+    assert migration.settled_packages() == {"charon-systemd": ["1", "installed"]}
+
+
+@pytest.mark.parametrize("slow_stage", ["audit", "packages"])
+def test_foreign_package_retry_observation_preserves_refresh_budget(monkeypatch, slow_stage):
+    dpkg = ForeignPackageWork(monkeypatch, busy=1)
+    audit = dpkg.run
+    packages = dpkg.packages
+    limits = []
+
+    def slow(limit):
+        limits.append(limit)
+        dpkg.now += min(20, limit)
+        if limit < 20:
+            raise TimeoutError("private diagnostic")
+
+    def command(args, *, timeout=60, **kwargs):
+        if slow_stage == "audit" and dpkg.audits == 1:
+            slow(timeout)
+        return audit(args, **kwargs)
+
+    def snapshot(*, deadline=None):
+        if slow_stage == "packages" and dpkg.audits >= 2:
+            slow(60 if deadline is None else deadline - dpkg.now)
+        return packages()
+
+    monkeypatch.setattr(migration, "run", command)
+    monkeypatch.setattr(migration, "packages", snapshot)
+    with migration.observation_budget(300), pytest.raises(migration.PackageWorkInProgress):
+        migration.settled_packages()
+    assert limits and 0 < limits[0] <= 8
+    assert dpkg.now <= 110  # 180 seconds remain before the outer cleanup reserve.
 
 
 @pytest.mark.parametrize("budget,sleeps", [(150, []), (200, [2, 2, 2, 2, 2])])
@@ -406,6 +454,29 @@ def test_foreign_package_wait_keeps_metadata_refresh_allowance(monkeypatch, budg
         migration.plan_current(deadline=dpkg.now + budget)
     # Budget less cleanup reserve less the 180-second APT allowance.
     assert dpkg.sleeps == sleeps
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        TimeoutError("transaction_deadline"),
+        migration.ObservationInterrupted(),
+        migration.ObservationDeadline(),
+    ],
+)
+def test_foreign_package_retry_preserves_external_interruption(monkeypatch, error):
+    dpkg = ForeignPackageWork(monkeypatch, busy=1)
+    audit = dpkg.run
+
+    def command(args, **kwargs):
+        if dpkg.audits:
+            raise error
+        return audit(args, **kwargs)
+
+    monkeypatch.setattr(migration, "run", command)
+    with pytest.raises(type(error)) as raised:
+        migration.settled_packages()
+    assert raised.value is error
 
 
 def test_repair_reinstall_does_not_gate_on_foreign_audit(monkeypatch):

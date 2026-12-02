@@ -16,7 +16,8 @@ All notable changes to this project are tracked here. This changelog follows
   observability-agent updater upgrades its package. If `apply` inspected a
   gateway in that window, `dpkg --audit` was non-empty and `apply` failed with an
   unexplained `unknown-failure`. Inspection now re-checks for up to 30 seconds
-  within its existing budget and plans only after the audit is clean. Work that
+  within its existing budget, bounds each retry observation, and reads a fresh
+  package snapshot after the audit is clean. Work that
   persists refuses before any change with the retryable
   `guest-package-work-in-progress` cause, naming the member and advising a retry
   after the other package manager finishes. `apply` still never plans over package
