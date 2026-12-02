@@ -30,8 +30,10 @@ def _fixture_cli():
     import workflow_transition as transition
 
     config = read(Path(sys.argv.pop(1)))
+    run_dir = Path(transition.parser().parse_args().run_dir)
     with ExitStack() as stack:
         for patch in (
+            fixture_module.composition_process_fixture(run_dir),
             mock.patch.object(transition, "runtime_session_identity", return_value="fixture-owner"),
             mock.patch("workflow_objectives.authorize_coordinator", return_value=(
                 {"coordinator_session_sha256": "f" * 64}, {})),

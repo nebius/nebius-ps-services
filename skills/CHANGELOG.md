@@ -22,6 +22,8 @@ All notable changes to the reusable Agent Skills are tracked here.
   native session binding, and private-coordinator continuation contract.
   Run admission fixtures in real owned workspaces, and keep issue handoff and
   synthetic process-contention fixtures scoped to their intended boundaries.
+  Preserve real composition evaluators in synthetic lifecycle fixtures, pass
+  evaluator run context explicitly, and register standalone statistics runtimes.
 
 - Allow explicitly requested new PR branches in private execution repositories
   while preserving a dirty caller. Freeze the remote base and absent target,

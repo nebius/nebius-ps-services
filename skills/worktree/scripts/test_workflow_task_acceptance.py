@@ -63,8 +63,9 @@ class TaskAcceptanceTests(unittest.TestCase):
         with mock.patch.object(container, "run", return_value={"outcome": "passed"}) as run_container:
             observed = acceptance._checks([row, container_row], scope,
                                           git(fixture.project, "rev-parse", "HEAD^{tree}"),
-                                          "nested-command-regression")
+                                          "nested-command-regression", run_dir=fixture.run_dir)
         self.assertEqual(run_container.call_args.args[1], scope)
+        self.assertEqual(run_container.call_args.kwargs["run_dir"], fixture.run_dir)
         self.assertEqual(observed[0]["observation"]["outcome"], "passed")
         self.assertEqual(observed[1]["observation"]["outcome"], "passed")
 
@@ -566,6 +567,7 @@ class TaskAcceptanceTests(unittest.TestCase):
         for started, code in ((True, 0), (True, 1), (False, 75)):
             with self.subTest(started=started, exit_code=code), tempfile.TemporaryDirectory() as temporary:
                 directory = Path(temporary)
+                run_dir = directory / "fixture-run"
                 removed = False
 
                 def docker(*args, **options):
@@ -590,10 +592,11 @@ class TaskAcceptanceTests(unittest.TestCase):
                         return cid
                     self.fail("unexpected Docker action")
 
-                def launch(definition, cwd):
+                def launch(definition, cwd, *, run_dir):
                     self.assertEqual(definition["argv"], [*client, "start", "--attach", cid])
                     self.assertEqual(definition["execution_policy"], check["execution_policy"])
                     self.assertEqual(cwd, directory)
+                    self.assertEqual(run_dir, directory / "fixture-run")
                     return {"outcome": "passed" if code == 0 else "failed", "exit_code": code}
 
                 result = {"failed": int(code != 0)}
@@ -603,7 +606,7 @@ class TaskAcceptanceTests(unittest.TestCase):
                     if started:
                         observed, proof = container._phase(
                             check, directory, ".", directory, "owned", "run", "d" * 64,
-                            inventory={"cases": []}, client=client)
+                            inventory={"cases": []}, client=client, run_dir=run_dir)
                         self.assertEqual(observed, result)
                         self.assertEqual(proof["exit_code"], code)
                         self.assertEqual(proof["process"]["exit_code"], code)
@@ -612,7 +615,7 @@ class TaskAcceptanceTests(unittest.TestCase):
                         with self.assertRaisesRegex(WorkflowError, "container launch did not complete.*75"):
                             container._phase(
                                 check, directory, ".", directory, "owned", "run", "d" * 64,
-                                inventory={"cases": []}, client=client)
+                                inventory={"cases": []}, client=client, run_dir=run_dir)
                         receipt.assert_not_called()
                 self.assertTrue(removed, "the exact owned container must be removed on every outcome")
 
