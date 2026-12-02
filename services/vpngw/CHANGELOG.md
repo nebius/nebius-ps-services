@@ -73,6 +73,17 @@ All notable changes to this project are tracked here. This changelog follows
   before the next request, the plan stayed pending, and `apply` refused while it
   waited. A resume now re-proves all verified effects once and continues with the
   next request; every new request is still admitted against a fresh observation.
+- Fix Single-VM BGP route reconciliation that stopped for good after a lost
+  reply. When the agent's 4-second tick timed out a route creation the platform
+  had accepted, the next tick's resend was answered `ALREADY_EXISTS`, recorded
+  as a terminal rejection, and no further route was created. vpngw now settles
+  such a creation from the route's own operation history (the exact recorded
+  request, completed successfully) before resending anything, and recovers a
+  creation an earlier release already recorded as rejected. A tick also spends
+  one route-inventory observation per change instead of three, so more changes
+  fit in it. While the agent has an unfinished route change, `apply` now refuses
+  with `runtime-routes-pending` instead of an unknown failure; rerun it once the
+  agent has finished.
 
 - Re-check the VM-HA shared-allocation cloud owner before the first apply lock,
   writer stop, or owner-adoption declaration of a coordinated stopped-pair

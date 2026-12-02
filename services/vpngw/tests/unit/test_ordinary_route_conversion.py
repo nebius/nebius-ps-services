@@ -4,6 +4,7 @@ from types import SimpleNamespace as NS
 import pytest
 from nebius.api.nebius.common import v1 as common
 from nebius.api.nebius.vpc import v1 as vpc
+from tests.unit.test_ordinary_route_plan import listed_operations
 
 from nebius_vpngw.deploy.ordinary_route_conversion import convert, copy_inventory
 from nebius_vpngw.deploy.ordinary_route_execute import execute
@@ -190,6 +191,7 @@ def copying(tmp_path, monkeypatch, request):
             state.operations[key] = NS(
                 id="op-" + str(len(state.effects)),
                 resource_id=identifier,
+                request=request,
                 successful=lambda: True,
                 sync_wait=lambda **kwargs: None,
             )
@@ -206,7 +208,8 @@ def copying(tmp_path, monkeypatch, request):
         return NS(
             get=lambda request, **kwargs: NS(
                 wait=lambda: next(op for op in state.operations.values() if op.id == request.id)
-            )
+            ),
+            list=lambda request, **kwargs: listed_operations(state.operations.values(), request),
         )
 
     def get_table(request, **kwargs):

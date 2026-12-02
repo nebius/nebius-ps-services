@@ -111,11 +111,14 @@ class _BoundManager:
 
     def __init__(self, sdk: Any, value: dict) -> None:
         self.sdk, self.value, self.project_id = sdk, value, value["project"]
+        # The Compute read by the latest ``inspect_ordinary_targets``, for the
+        # ``get_ha_instance`` that discovery makes right after it.
+        self.inspected: tuple[str, Any] | None = None
 
     def _get_client(self):
         return self.sdk
 
-    def get_ha_instance(self, identifier):
+    def _read_instance(self, identifier):
         from nebius.api.nebius.compute.v1 import GetInstanceRequest, InstanceServiceClient
 
         return (
@@ -124,13 +127,24 @@ class _BoundManager:
             .wait()
         )
 
+    def get_ha_instance(self, identifier):
+        # Discovery reads the gateway's Compute twice per pass: here, to prove
+        # ownership, right after ``inspect_ordinary_targets`` proved its name.
+        # The second use takes the first read, once; any other read is fresh.
+        inspected, self.inspected = self.inspected, None
+        if inspected is not None and inspected[0] == identifier:
+            return inspected[1]
+        return self._read_instance(identifier)
+
     def inspect_ordinary_targets(self, names):
+        self.inspected = None
         guest = self.value["infrastructure"]["gateways"]["0"]
         if tuple(names) != (guest["name"],):
             raise RuntimeError("Ordinary runtime route node changed")
-        compute = self.get_ha_instance(guest["compute_id"])
+        compute = self._read_instance(guest["compute_id"])
         if compute.metadata.name != guest["name"]:
             raise RuntimeError("Ordinary runtime route Compute identity changed")
+        self.inspected = (guest["compute_id"], compute)
         return {guest["name"]: (guest["compute_id"], "")}
 
 
@@ -164,7 +178,11 @@ class RuntimeDiscovery(Discovery):
         self.value, self.cfg = value, cfg
 
     def observe(self, *, completed=False) -> dict:
-        result = super().observe(completed=completed)
+        self.manager.inspected = None
+        try:
+            result = super().observe(completed=completed)
+        finally:
+            self.manager.inspected = None
         if (
             result["infrastructure"] != self.value["infrastructure"]
             or digest(result["policy"].mapping()) != digest(self.value["policy"])
@@ -344,6 +362,20 @@ class OrdinaryCloudRoutes:
 
         admission = require(runtime_binding=value)
         identity = digest([identity, admission])
+        # The latest observation, with the journal's submission count when it
+        # was taken. A request's admission may use it once if no submission
+        # has happened since, as the executor observes after each one.
+        latest: list[tuple[int, dict]] = []
+
+        def submissions() -> int:
+            state = getattr(journal, "state", None)
+            transaction = state.get("transaction") if isinstance(state, dict) else None
+            if not transaction:
+                return 0
+            return sum(
+                operation.get("submission_count", 0)
+                for operation in transaction["operations"].values()
+            )
 
         def observe():
             operations.require_idle()
@@ -358,7 +390,9 @@ class OrdinaryCloudRoutes:
             if require(runtime_binding=value) != admission:
                 raise RuntimeError("Routing semantic admission changed during reconciliation")
             protection.verify()
-            return discovery.observe()
+            result = discovery.observe()
+            latest[:] = [(submissions(), result)]
+            return result
 
         protection = ordinary.destination_protection(cfg)
         protection.verify()
@@ -439,7 +473,15 @@ class OrdinaryCloudRoutes:
             raise RuntimeError("Runtime route effects exceed generated destination authority")
 
         def admit_request(request):
-            observed = observe()
+            # Every authority check lives in ``observe``. The cloud receipt
+            # owner counts a submission only after this admission, so an
+            # observation made here or later, before the request is sent, is
+            # never reused for the next one.
+            if latest and latest[0][0] == submissions():
+                observed = latest.pop()[1]
+            else:
+                observed = observe()
+            latest.clear()
             if type(request).__name__ == "DeleteRouteRequest":
                 label, wanted = next(
                     (label, item)

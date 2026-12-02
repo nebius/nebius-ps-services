@@ -374,6 +374,13 @@ def prepare(
     transaction = journal.transaction()
     pending = transaction if transaction and transaction["phase"] == "pending" else None
     completed = transaction if transaction and transaction["phase"] == "complete" else None
+    if pending and "runtime_binding" in pending["intent"]["options"]:
+        # The runtime writer's own unfinished change (the journal observed on
+        # the gateway). Only that agent resumes it: the gateway refuses a
+        # workstation reservation until it settles. Refuse before any read.
+        from .recovery import RuntimeRoutesPending
+
+        raise RuntimeRoutesPending("The gateway route agent has an unfinished route change")
     if summarize is None:
         # An ordinary apply retains the route owner's admitted policy. An
         # explicit route command may change it, but cannot change pending work.

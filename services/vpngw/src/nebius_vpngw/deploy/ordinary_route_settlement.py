@@ -15,7 +15,7 @@ from typing import Any
 from ..apply_approval import digest
 from .apply_plan import CommandPlan
 from .ordinary_route_conversion import resolve, retires_emptied_source
-from .ordinary_route_execute import _admit
+from .ordinary_route_execute import _admit, recover_lost_creations
 from .ordinary_route_ownership import snapshot
 from .recovery import ReplanRejected
 from .replacement_cloud import Cloud
@@ -81,6 +81,7 @@ def settle_submitted(sdk: Any, journal, *, observe) -> None:
         plan["requests"][operation["label"]], plan, cloud.records
     )
     current = _admit(cloud, plan, observe, uncertain=True)
+    recover_lost_creations(cloud, plan, current)
     for operation in cloud.records.values():
         if operation["status"] == "intent" and operation["request_type"] == "DeleteRouteRequest":
             wanted = plan["requests"][operation["label"]]

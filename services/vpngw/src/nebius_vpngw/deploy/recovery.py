@@ -73,6 +73,18 @@ class CrossProjectAgentRequired(DiagnosticFailure):
     first = Failure("ordinary-route-execute", "cross-project-agent-required")
 
 
+class RuntimeRoutesPending(DiagnosticFailure):
+    """The single gateway's route agent has a cloud route change it has not finished.
+
+    Raised while planning, before any read or effect, when the route journal
+    observed on the gateway holds the agent's pending transaction. Only the
+    agent resumes it, over its next ticks, and the gateway refuses the
+    workstation's route reservation until it settles.
+    """
+
+    first = Failure("planning", "runtime-routes-pending")
+
+
 class RouteConversionBlocked(DiagnosticFailure):
     """A private route table plan cannot proceed until a quota or permission is corrected.
 
@@ -1001,6 +1013,13 @@ CAUSES = {
         "Routes and the runtime route binding were not changed.",
         "Every gateway must run a release that supports workload subnets of other "
         "projects before routes on such a VPC change.",
+    ),
+    "runtime-routes-pending": (
+        "The gateway's route agent has a cloud route change it has not finished.",
+        "Rerun the command once the agent has finished it; the agent resumes it on its own "
+        "every few seconds. Nothing was changed.",
+        "A workstation command takes over cloud routes only after the gateway's route agent "
+        "has settled its own change.",
     ),
     "no-covered-workload-subnets": (
         "No existing workload subnets are covered by gateway.local_prefixes.",

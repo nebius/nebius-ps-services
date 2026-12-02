@@ -1042,6 +1042,16 @@ prefixes still gate readiness. Foreign routes, local-network exclusions and pref
 limits remain protected. Apply and manual route commands reserve this guest writer durably before
 cloud effects, then hand back independently verified creation receipts. A lost
 connection or elapsed time cannot release an unsettled writer reservation.
+A route creation whose reply was lost, for example when the agent's bounded tick
+timed out after the platform accepted the request, settles from the route's own
+operation history before anything is resent. vpngw accepts the route only when it
+is the only route that reads back as the exact request and its single creation
+operation succeeded with the exact recorded request. Without that record the
+request is resent as before. A resent request that the platform rejected with
+`ALREADY_EXISTS` (as an earlier release recorded it) recovers the same way. While
+the agent has an unfinished route change, `apply` and the other workstation route
+commands refuse before any change with `runtime-routes-pending`; rerun them once
+the agent has finished, which it does on its own over its next few ticks.
 Changing to multiple ordinary VMs retires the installed runtime writer through
 the same apply command and retains its credential and route receipts. Returning
 to Single-VM requires a reviewed handoff and a verified runtime binding.

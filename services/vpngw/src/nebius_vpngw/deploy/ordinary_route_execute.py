@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from copy import deepcopy
 from typing import Any
 
 from ..apply_approval import digest
 from ..nebius.vpc import route_is_redistributed
+from ..nebius_pagination import collect_nebius_pages, nebius_resource_id
 from .ordinary_route_conversion import (
     EMPTIED_SOURCES,
     expected_infrastructure,
@@ -23,6 +25,7 @@ from .replacement_cloud import (
     message_digest,
     typed_conversion_rejection,
 )
+from .vm_ha_cloud import vm_ha_request_kwargs
 
 # Submission order. A route deletion that frees a destination for its
 # replacement runs at 1. Retirements from a conversion source that no subnet
@@ -186,11 +189,100 @@ def _inventory(
     return result
 
 
+def _lost_creation(operation: dict) -> bool:
+    """A route creation that may have created its route although no receipt arrived.
+
+    ``intent`` after a submission: the reply carrying the operation was lost,
+    for example when the agent's bounded tick timed the request out after the
+    platform accepted it. ``rejected`` with ALREADY_EXISTS after a replay: the
+    platform answered the same-key replay of such a request with
+    ALREADY_EXISTS rather than the original operation, so that rejection does
+    not prove the original request had no effect. A first submission rejected
+    with ALREADY_EXISTS is not one: the route existed before vpngw asked.
+    """
+    if operation["request_type"] != "CreateRouteRequest":
+        return False
+    if operation["status"] == "intent":
+        return operation.get("submission_count", 1) >= 1
+    return (
+        operation["status"] == "rejected"
+        and operation.get("failure") == {"kind": "request", "code": "ALREADY_EXISTS"}
+        and operation.get("submission_count", 1) >= 2
+    )
+
+
+def _creation_operations(endpoint: Any, identifier: str) -> tuple[Any, ...]:
+    """Every operation the platform lists for route ``identifier``, all pages or nothing."""
+    from nebius.api.nebius.common.v1 import ListOperationsRequest
+
+    return collect_nebius_pages(
+        lambda token: endpoint.list(
+            ListOperationsRequest(resource_id=identifier, page_size=100, page_token=token),
+            **vm_ha_request_kwargs(),
+        ),
+        context="Route operations",
+        items_field="operations",
+        item_identity=nebius_resource_id,
+    )
+
+
+def recover_lost_creations(cloud: Cloud, plan: dict, current: dict[str, Any]) -> None:
+    """Settle a lost route creation from the platform's own record of it, before any replay.
+
+    ``current`` is this pass's uncertain admission. A lost creation is settled
+    only when exactly one route in it, absent when the plan was reviewed,
+    reads back as the exact request, and that route's only listed creation
+    operation completed successfully with the exact recorded request bytes
+    (the journal's ``request_sha256``). Its receipt then becomes that
+    operation, so the route's ledger binding names its real creation. Any
+    other evidence leaves the receipt unchanged: an intent replays as before
+    and a rejection stays terminal. A creation operation still running makes
+    no replay and fails this pass, to be recovered by the next one.
+    """
+    from nebius.api.nebius.vpc.v1 import CreateRouteRequest, RouteServiceClient
+
+    endpoint = None
+    for operation in cloud.records.values():
+        if not _lost_creation(operation):
+            continue
+        request = resolve(plan["requests"][operation["label"]], plan, cloud.records)
+        matches = [
+            identifier
+            for identifier, route in current.items()
+            if identifier not in plan["observed"] and readback_matches(route, request)
+        ]
+        if len(matches) != 1:
+            continue
+        (identifier,) = matches
+        if endpoint is None:
+            endpoint = RouteServiceClient(cloud.sdk).operation_service()
+        creations = []
+        for item in _creation_operations(endpoint, identifier):
+            raw = getattr(item, "__pb2_message__", item)
+            created = CreateRouteRequest()
+            if raw.request.Unpack(created.__pb2_message__):
+                creations.append((raw, created))
+        if len(creations) != 1:
+            continue
+        ((raw, created),) = creations
+        if (
+            not raw.id
+            or raw.resource_id != identifier
+            or message_digest(created) != operation["request_sha256"]
+        ):
+            continue
+        if not raw.HasField("status"):
+            raise RuntimeError("Lost route creation is still settling")
+        if raw.status.code != 0:
+            continue
+        operation.update(status="settled", cloud_operation_id=raw.id, resource_id=identifier)
+        operation.pop("failure", None)
+        cloud.journal.save()
+
+
 def _admit(
     cloud: Cloud, plan: dict, observe: Callable[[], dict], *, uncertain: bool = False
 ) -> dict[str, Any]:
-    from copy import deepcopy
-
     observation = observe()
     if plan.get("ha_conversion") is not None:
         from .ha_to_ordinary_routes import verify as verify_ha_conversion
@@ -205,7 +297,11 @@ def _admit(
     # the complete destination table and all untouched source routes verify.
     for operation in operations.values():
         if operation["status"] != "settled":
-            if not uncertain or operation["status"] in {"rejected", "failed"}:
+            # A lost creation's ALREADY_EXISTS rejection is admitted only as
+            # uncertain, so ``recover_lost_creations`` can prove its effect.
+            if not uncertain or (
+                operation["status"] in {"rejected", "failed"} and not _lost_creation(operation)
+            ):
                 raise RuntimeError("Unsettled route operation blocks a new effect")
             if operation["request_type"] == "UpdateSubnetRequest":
                 request = resolve(plan["requests"][operation["label"]], plan, operations)
@@ -352,7 +448,11 @@ def execute(
         cloud.restore_request = lambda operation: resolve(
             plan["requests"][operation["label"]], plan, cloud.records
         )
-        current = _admit(cloud, plan, observe, uncertain=True)
+        observation = observe()
+        current = _admit(cloud, plan, lambda: observation, uncertain=True)
+        # Before any replay: a same-key replay of a creation whose reply was
+        # lost can be rejected ALREADY_EXISTS although the original created it.
+        recover_lost_creations(cloud, plan, current)
         # A replayed delete has no provider CAS field. Recheck its exact original
         # object before resubmission; an absent object still needs the receipt.
         for operation in cloud.records.values():
@@ -366,8 +466,14 @@ def execute(
                     raise RuntimeError("Pending route deletion lost its exact ownership proof")
                 if route is not None and retires_emptied_source(wanted):
                     _admit_emptied_retirement(journal, plan, cloud.records, wanted, route)
+        receipts = deepcopy(cloud.records)
         cloud.settle()
-        _admit(cloud, plan, observe)
+        # Settlement that changed no receipt submitted nothing and found every
+        # receipt settled, so the strict admission can use the same
+        # observation: no effect has happened since it was taken.
+        actual = _admit(
+            cloud, plan, (lambda: observation) if cloud.records == receipts else observe
+        )
         service = RouteServiceClient(sdk)
         table_service = RouteTableServiceClient(sdk)
         subnet_service = SubnetServiceClient(sdk)
@@ -378,15 +484,20 @@ def execute(
         # A verified request already has its settled receipt, exact readback and
         # ledger change saved, and the resume admission above re-proved every
         # settled effect against one fresh observation. Skipping it makes no
-        # cloud call, so the next unverified request's own admission is the next
-        # observation. Re-admitting each verified request made a resume cost grow
-        # with progress until it no longer fit the agent's bounded tick.
+        # cloud call. Re-admitting each verified request made a resume cost
+        # grow with progress until it no longer fit the agent's bounded tick.
+        #
+        # ``actual`` is always the latest admission, taken after the latest
+        # effect: the one above, then the one after each submission. It admits
+        # the next submission too, since only local journal writes come
+        # between, and it is the final admission once every request verified.
+        # One discovery pass per submission is what keeps a resume inside the
+        # agent's bounded tick.
         verified = set(journal.state["transaction"]["verified"])
         for label in ordered:
             if label in verified:
                 continue
             wanted = plan["requests"][label]
-            actual = _admit(cloud, plan, observe)
             key = digest([approval, 0, label])
             operation = cloud.records.get(key)
             request = resolve(wanted, plan, cloud.records)
@@ -426,7 +537,7 @@ def execute(
                     if conversion:
                         typed_conversion_rejection(journal, key)
                     raise
-            actual = _admit(cloud, plan, observe)
+                actual = _admit(cloud, plan, observe)
             if wanted["type"] == "CreateRouteRequest" and "instance_index" in wanted:
                 identifier = cloud.records[key]["resource_id"]
                 journal.created(cloud, label, actual[identifier], index=wanted["instance_index"])
@@ -437,7 +548,6 @@ def execute(
             if label not in journal.state["transaction"]["verified"]:
                 journal.state["transaction"]["verified"].append(label)
                 journal.save()
-        actual = _admit(cloud, plan, observe)
         for identifier in plan["absent"]:
             if identifier in actual:
                 raise RuntimeError("A retired ledger identity reappeared")

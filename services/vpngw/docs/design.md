@@ -15463,6 +15463,45 @@ so it exports the workload routes of a target whose subnet is in another project
 that subnet itself stays `unavailable`, as the bundle exports only gateway-project
 objects (REQ-041).
 
+Found by the live landing-zone run of 4b (ordinary, 16 BGP route creations over
+two private tables): the agent's 4-second tick timed out a creation the platform
+had accepted. The next tick's same-key replay was answered `ALREADY_EXISTS`
+instead of with the original operation, `Cloud._submit` recorded it as a terminal
+rejection, and every later tick stopped at "Unsettled route operation blocks a new
+effect" with the route present. The workstation could not take over either: the
+gateway refuses a reservation while the runtime transaction is pending, and
+`prepare` reported that as an unknown failure. The route's operation list still
+holds the creation, whose request unpacks to the exact recorded bytes
+(`request_sha256`). Three changes follow, none to a persisted format:
+
+- `recover_lost_creations` runs after the uncertain resume admission and before
+  any replay, in `execute` and in predecessor settlement. A lost creation is a
+  `CreateRouteRequest` receipt at `intent` after a submission, or `rejected` with
+  request-kind `ALREADY_EXISTS` after a replay (never a first submission's). It
+  settles only when exactly one route in the admission, absent from the reviewed
+  `observed`, reads back as the request, and the route's listed operations hold
+  exactly one creation, on that route, with the recorded digest and status `OK`.
+  The receipt then names that operation, so the ledger binding's
+  `creation_operation` is the real one. A creation without status refuses the pass
+  without replay. Other evidence leaves the receipt as it was: an intent replays and
+  a rejection stays terminal. The uncertain admission admits such a rejection like
+  an uncertain creation; the strict admission still refuses it.
+- Fewer discovery passes. `execute` reuses its latest admission: after the resume
+  admission, and after each submission, that admission also admits the next
+  request and is the final one, since only local journal writes come between.
+  When settlement changes no receipt, the strict post-settle admission uses the
+  resume admission's observation. The agent's `admit_request` uses the latest
+  observation once, if the journal's submission count has not changed since it was
+  taken (the receipt owner counts a submission after admission, before transport),
+  and otherwise observes again. `_BoundManager` reads the gateway's Compute once
+  per pass. A tick costs two passes plus one per change, each with one fewer
+  Compute read (9 calls instead of 10 on the lab's two tables). Before, it cost
+  four passes plus three per change, which at about 0.5 s a pass left room for
+  one change per tick.
+- `prepare` refuses a pending transaction the agent owns (intent options name
+  `runtime_binding`) with `RuntimeRoutesPending` (`runtime-routes-pending`)
+  before any read, instead of "changed desired policy".
+
 Every managed workload subnet gets its own non-default route table in all modes. One
 isolation predicate serves ordinary, VM-HA and enforced routing, reusing the
 existing ordinary conversion and the HA table plan. Existing deployments convert

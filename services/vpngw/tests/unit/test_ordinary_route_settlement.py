@@ -284,3 +284,20 @@ def test_settlement_completion_does_not_overwrite_a_changed_approval(interrupted
     assert world.command.pending() is not None
     assert world.routes.transaction()["phase"] == "pending"
     assert len(world.state.effects) == 1
+
+
+def test_settlement_recovers_a_lost_creation_the_platform_will_not_replay(interrupted):
+    world = interrupted
+    # As observed live, a same-key replay after the lost reply would be
+    # answered ALREADY_EXISTS: settlement must settle it from the platform's
+    # creation record instead.
+    world.state.replay_conflict = True
+    proposal = world.start("lost-response")
+    with pytest.raises(ReplanReady):
+        proposal.retire(ordinary_replan.inspect(world.command, **world.inputs))
+    assert len(world.state.effects) == 1
+    (record,) = world.routes.transaction()["operations"].values()
+    (operation,) = world.state.operations.values()
+    assert record["status"] == "settled"
+    assert record["submission_count"] == 1
+    assert record["cloud_operation_id"] == operation.id
