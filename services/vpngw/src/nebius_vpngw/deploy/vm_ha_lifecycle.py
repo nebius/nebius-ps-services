@@ -413,6 +413,8 @@ def vm_ha_effective_resource_bindings(
                 # Activation validates retained repair receipts; they are not
                 # cloud resource identities and remain in the full record.
                 "repair-reset:",
+                # Pre-fence owner refresh audit; the rebound owner is live.
+                "activation-owner-refreshed-",
             )
         )
         and key not in artifact_keys
@@ -2422,6 +2424,10 @@ def _validate_successor(
     if validate_rolling_supersession(previous, successor):
         return
     if validate_rolling_roles_refresh(previous, successor):
+        return
+    from .vm_ha_apply_owner import validate_successor as validate_activation_owner_refresh
+
+    if validate_activation_owner_refresh(previous, successor):
         return
     if (
         previous.transaction is not None

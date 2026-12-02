@@ -5058,6 +5058,7 @@ def test_vm_ha_post_compute_refresh_rebinds_exact_current_members() -> None:
         ("active", None, (("gcp", "static"),), False),
         (None, "before-write", (("gcp", "static"),), False),
         (None, "before-write-reversed-owner", (("gcp", "static"),), False),
+        (None, "owner-failover-before-lock", (("gcp", "static"),), False),
         (None, "before-write-once", (("gcp", "static"),), False),
         (None, "before-write-once-v3", (("gcp", "static"),), False),
         (None, "after-write", (("gcp", "static"),), False),
@@ -5131,6 +5132,7 @@ def test_vm_ha_apply_delivers_nebius_credentials_passive_first_and_never_activat
     reversed_owner = False
     owner_node_id = "node-a"
     owner_compute_id = "compute-0"
+    compute_states = {"compute-0": "running", "compute-1": "running"}
     deployment_roles = ["passive", "active"]
     config_path = tmp_path / "vm-ha.config.yaml"
     config_path.write_text("version: 1\n", encoding="utf-8")
@@ -5312,6 +5314,7 @@ def test_vm_ha_apply_delivers_nebius_credentials_passive_first_and_never_activat
                         "instance_name": f"gateway-{index}",
                         "present": True,
                         "compute_id": f"compute-{index}",
+                        "state": compute_states[f"compute-{index}"],
                         "boot_disk_id": f"disk-{index}",
                         "compute_revision": str(11 + index),
                         "network_interface_name": "eth0",
@@ -5441,10 +5444,25 @@ def test_vm_ha_apply_delivers_nebius_credentials_passive_first_and_never_activat
             runtime_binding,
             nebius_credentials_path,
         ):
+            nonlocal reversed_owner, owner_node_id, owner_compute_id, deployment_roles
+            if final_transition_fault == "owner-failover-before-lock":
+                assert compute_states[f"compute-{inst_cfg.instance_index}"] == "running"
             observed.append(("stage", inst_cfg.vm_ha_node.role.value, runtime_binding))
             source_bundles.append(nebius_credentials_path)
             if inst_cfg.vm_ha_node.role.value == failing_stage_role:
                 raise RuntimeError("injected credential staging failure")
+            if (
+                final_transition_fault == "owner-failover-before-lock"
+                and invocation[0] == 2
+                and inst_cfg.vm_ha_node.node_id == owner_node_id
+            ):
+                # The owner is staged last, after the ACTIVATING transition froze
+                # the cloud proof: an automatic failover lands before any lock.
+                reversed_owner = True
+                owner_node_id = "node-b"
+                owner_compute_id = "compute-1"
+                compute_states["compute-0"] = "stopped"
+                deployment_roles = ["active", "passive"]
             return SimpleNamespace(
                 node_id=inst_cfg.vm_ha_node.node_id,
                 generation_id="a" * 64,
@@ -6662,6 +6680,61 @@ def test_vm_ha_apply_delivers_nebius_credentials_passive_first_and_never_activat
                 )
                 assert attachment_journal.path.read_bytes() == saved
                 assert observed[boundary:] == []
+            return
+        if final_transition_fault == "owner-failover-before-lock":
+            assert first_result.exit_code == 0, first_result.stdout
+            store = VMHALifecycleStore(config_path)
+            invocation[0] = 2
+            boundary = len(observed)
+            refused = CliRunner().invoke(app, apply_args)
+            assert refused.exit_code != 0, refused.stdout
+            assert "apply-owner-changed" in refused.stdout
+            # The refusal precedes every lock, stop and owner-adoption marker.
+            trace = [(phase, role) for phase, role, _ in observed[boundary:]]
+            assert [phase for phase, _ in trace] == ["stage", "stage"]
+            persisted = store.read(
+                expected_project_id="project-test", expected_gateway_name="gateway"
+            )
+            assert persisted.status is VMHALifecycleStatus.ACTIVATING
+            assert persisted.transaction.pending_effect is None
+            assert not any(
+                effect.startswith(("install-", "stop-", "prepare-heartbeat-", "activate-"))
+                for effect in persisted.transaction.completed_effects
+            )
+            from nebius_vpngw.deploy.vm_ha_apply_owner import REFRESHED_PREFIX
+
+            bindings = dict(persisted.transaction.resource_bindings)
+            assert bindings["shared-allocation-owner-compute"] == "compute-1"
+            leaves = dict(persisted.transaction.observation)
+            assert json.loads(leaves["/members/0/state"]) == "stopped"
+            assert json.loads(leaves["/members/1/state"]) == "running"
+            audit = json.loads(bindings[REFRESHED_PREFIX + "1"])
+            assert audit["displaced_owner"] == {
+                "compute_id": "compute-0",
+                "network_interface_name": "eth0",
+            }
+            # Model independent controller rearm between CLI invocations. This
+            # changes only fake cloud state and does not qualify rearm itself.
+            assert compute_states["compute-0"] == "stopped"
+            compute_states["compute-0"] = "running"
+            # A plain rerun re-plans against the current owner instead of
+            # refusing with checkpoint-binding-changed.
+            invocation[0] = 3
+            resume_boundary = len(observed)
+            resumed = CliRunner().invoke(app, apply_args)
+            assert resumed.exit_code == 0, resumed.stdout
+            replay = [(phase, role) for phase, role, _ in observed[resume_boundary:]]
+            assert [(phase, role) for phase, role in replay if phase == "lock"] == [
+                ("lock", "active"),
+                ("lock", "passive"),
+            ]
+            assert [(phase, role) for phase, role in replay if phase == "adopt"] == [
+                ("adopt", "passive")
+            ]
+            restored = store.read(
+                expected_project_id="project-test", expected_gateway_name="gateway"
+            )
+            assert restored.status is VMHALifecycleStatus.ACTIVE
             return
         if reversed_owner_case:
             assert first_result.exit_code == 0, first_result.stdout
