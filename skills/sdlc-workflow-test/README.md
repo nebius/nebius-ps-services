@@ -589,7 +589,11 @@ Recovery regressions also preserve peak observed worker counts across process-on
 clocks and zero-duration samples. Independent live observations compare this count
 with coherent running states, separately from measurable overlap duration.
 
-Deterministic suites retain exact case outcomes and bounded failure diagnostics
+Deterministic suites map every document-program regression to a required
+capability. Missing or skipped cases fail capability assessment. Hook fixtures follow the current
+per-issue repair policy and preserve coordinator continuation when obsolete
+phase counters are present.
+The suites retain exact case outcomes and bounded failure diagnostics
 in the private verification observation. Diagnostics contain exception types and
 catalog-relative file/line locations, excluding messages, source text, local
 values and external paths. Raw output remains represented by stream metadata;

@@ -215,9 +215,76 @@ def test_every_public_help_surface_renders() -> None:
                 assert clause in rendered, (path, clause)
 
 
+def test_tailscale_help_lists_the_complete_workflow_in_order() -> None:
+    root = get_command(cli.app)
+    tailscale = root.commands["tailscale"]
+    assert list(tailscale.commands) == [
+        "onboarding",
+        "auth",
+        "policy",
+        "routes",
+        "verify",
+        "status",
+        "doctor",
+        "recover",
+    ]
+    epilog = Text.from_markup(tailscale.epilog or "").plain
+    examples = [
+        block.split("\n\n", maxsplit=1)[0].strip() for block in epilog.split("| nebius-cxcli ")[1:]
+    ]
+    leaf_paths = [
+        path
+        for path, command in _public_commands(tailscale)
+        if path and not isinstance(command, click.Group)
+    ]
+    assert [
+        example.removeprefix("tailscale ").split(" CONFIG_YAML", maxsplit=1)[0]
+        for example in examples
+        if example.startswith("tailscale ")
+    ] == leaf_paths
+    assert examples[:5] == [
+        "create ./deployments",
+        "create CONFIG_YAML --infra tailscale-gw",
+        "validate CONFIG_YAML",
+        "render CONFIG_YAML",
+        "deploy CONFIG_YAML",
+    ]
+    activation = examples.index("tailscale onboarding configure CONFIG_YAML")
+    assert examples.index("deploy CONFIG_YAML", activation) > activation
+    assert examples.count("render CONFIG_YAML") == examples.count("deploy CONFIG_YAML") == 2
+    for clause in (
+        "Existing project only",
+        "Change credentials only if needed",
+        "Delegated policy only, review before applying",
+        "If route approval is pending",
+        "Recover only after previous writers stop",
+        "CONFIG_YAML is the file printed by create",
+        "POLICY_PLAN is a private file outside Git",
+        "Each deploy applies all pending project changes",
+    ):
+        assert clause in epilog
+    assert "--sha256 REVIEWED_DIGEST" in epilog
+    assert "--client-secret-ref env:TAILSCALE_CLIENT_SECRET" in epilog
+    assert "--lock-owner EXACT_OWNER --writer-stopped" in epilog
+    assert "--failover" not in epilog
+    result = CliRunner().invoke(cli.app, ["tailscale", "--help"])
+    assert result.exit_code == 0, result.output
+    assert result.output.index("Commands") < result.output.index("Examples:")
+
+
 @pytest.mark.parametrize("width", [80, 160])
 @pytest.mark.parametrize("no_color", [False, True])
-def test_help_command_background_at_supported_widths(monkeypatch, width, no_color):
+@pytest.mark.parametrize(
+    ("path", "command"),
+    [
+        (
+            ["grafana", "show"],
+            "nebius-cxcli grafana show --config ./config.yaml --target CLUSTER_TARGET",
+        ),
+        (["tailscale"], "nebius-cxcli tailscale status CONFIG_YAML"),
+    ],
+)
+def test_help_command_background_at_supported_widths(monkeypatch, width, no_color, path, command):
     from io import StringIO
 
     stream = StringIO()
@@ -225,10 +292,9 @@ def test_help_command_background_at_supported_widths(monkeypatch, width, no_colo
         file=stream, force_terminal=True, no_color=no_color, color_system="truecolor", width=width
     )
     monkeypatch.setattr(typer.rich_utils, "_get_rich_console", lambda **kwargs: console)
-    result = CliRunner().invoke(cli.app, ["grafana", "show", "--help"])
+    result = CliRunner().invoke(cli.app, [*path, "--help"])
     assert result.exit_code == 0, result.output
     text = Text.from_ansi(stream.getvalue())
-    command = "nebius-cxcli grafana show --config ./config.yaml --target CLUSTER_TARGET"
     start = text.plain.index(command)
     for offset in range(start, start + len(command)):
         style = text.get_style_at_offset(console, offset)

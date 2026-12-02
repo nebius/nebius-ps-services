@@ -146,6 +146,11 @@ nebius-cxcli deploy "$CONFIG"
 reported shortages or configuration errors before continuing. Inspect the
 result under `generated/reports/deploy-report.md`.
 
+Repeated deploys recheck live state and reconcile the same rendered inputs.
+For projects without enabled Soperator, terminal and noninteractive runs share
+the same recovery identity: Slurm-only job options do not distinguish attempts.
+Soperator deployments retain their job policies and exact recovery controls.
+
 For a fresh **Soperator** cluster, start with `soperator create` instead of
 `create`, then use the same validation/render/deploy sequence. For an existing
 Soperator cluster, use `soperator onboard`; see [Soperator](#soperator).
@@ -163,6 +168,10 @@ this order: **prepare infrastructure → obtain administrator approval → recor
 onboarding → activate → verify access**. The first deployment installs Tailscale
 on the VMs; onboarding is required before a later deployment joins the tailnet.
 
+Run `nebius-cxcli tailscale --help` for concise examples from project creation
+through activation, verification and status. The footer covers every Tailscale
+command and labels conditional credential, policy, route-approval and recovery steps.
+
 Start with the CLI installed and a project configuration from [Quick start](#quick-start).
 Run the examples from the directory containing that project's `config.yaml`.
 You need Nebius access, an SSH key and management source CIDRs for the gateways,
@@ -170,6 +179,13 @@ and a tailnet administrator who can approve the requested access. Install and
 connect the Tailscale client on the computer used to verify private access.
 Each `deploy` applies the project's rendered configuration, including other
 pending changes; review those changes before continuing.
+
+Deployment uses SSH from the operator machine to each gateway's public address.
+The configured `ssh_public_key` needs its matching local private key; management
+CIDRs control the permitted source addresses. Bootstrap errors are reported
+separately from SSH authentication failures. See the
+[management and bootstrap guidance](docs/tailscale.md) for readiness checks and
+the recovery boundary for existing VMs.
 
 ### Prepare the gateway infrastructure
 
@@ -187,11 +203,11 @@ once. Both setup wizards retry invalid tag entries immediately.
 The wizard does not check name availability. It shows the gateway name default
 `tailscale-gw` and tag-owner default `[]` (administrator-managed), preserving saved values.
 Concise dim guidance explains each credential-storage choice, including an empty linked
-SecretStash container for credentials supplied later. Skip `component add` if the component
+SecretStash container for credentials supplied later. Skip component setup if the component
 was already selected during project creation.
 
 ```bash
-nebius-cxcli component add --config ./config.yaml
+nebius-cxcli create ./config.yaml --infra tailscale-gw
 nebius-cxcli validate ./config.yaml
 nebius-cxcli render ./config.yaml
 nebius-cxcli deploy ./config.yaml
@@ -211,8 +227,17 @@ Generate the administrator request:
 nebius-cxcli tailscale onboarding request ./config.yaml
 ```
 
-Send it to the tailnet administrator for approval of the exact tags, routes and
-access rules, plus a scoped credential delivered through a protected reference.
+The default output starts with what to do and a copyable administrator message,
+followed by the complete JSON. Send that message to the tailnet administrator
+for approval of the exact tags, routes and access rules, plus a scoped credential
+delivered through a protected reference. `--json` prints only the full JSON;
+`--out` exports that JSON and a Markdown handoff with the same explanation.
+The Markdown handoff preserves literal text and line breaks for copying.
+For OAuth, the administrator supplies `client_id` and `client_secret`. With
+SecretStash custody, an authorized operator stores both fields in the linked
+secret; its name is a storage destination, not a credential. Empty `tag_owners`
+remain administrator-managed: ask the administrator to define the gateway tags
+and issue the OAuth credential for those exact tags. Explicit owners are retained.
 The request also identifies any device, route or Tailnet Lock approvals needed.
 Use SecretStash or protected `env:NAME` / `file:PATH` references; never put secret
 values in YAML, chat or command arguments. Optional request exports with `--out`
@@ -308,9 +333,10 @@ publication. They do not require Kubernetes access. Without an applicable API
 watcher, deployment status reports Terraform progress only; this is not an API
 connection failure.
 
-Use `component list/add/remove` for day-2 selection changes. `create` starts a
-project from scratch; overwriting an existing project can remove **all files in
-that resolved project folder**. `render` replaces generated artifacts after a
+Use `component list/add/remove` for day-2 selection changes, or `create CONFIG_YAML`
+to add components. `create DEPLOYMENTS_ROOT` starts a project from scratch;
+overwriting an existing project can remove **all files in that resolved project
+folder**. `render` replaces generated artifacts after a
 complete staged render; it does not itself destroy live infrastructure.
 
 Target syntax is command-specific:
@@ -337,7 +363,7 @@ Use `nebius-cxcli COMMAND --help` for all flags, defaults, and examples.
 
 | Command | Input | Purpose |
 | --- | --- | --- |
-| `create` | Deployments root | Create one project through the guided wizard |
+| `create` | Deployments root or existing `config.yaml` | Create a project or add components using its saved identity |
 | `discover` | Deployments root | Discover local projects for deployment/CI; `--all` ignores the Git change filter |
 | `component list` | `--config CONFIG_YAML` | List selected components |
 | `component add` | Optional selectors and `--config CONFIG_YAML` | Add multiple infrastructure components and target-bound apps through the wizard |
@@ -355,7 +381,30 @@ nebius-cxcli validate "$CONFIG"
 nebius-cxcli render "$CONFIG" --force
 ```
 
-With no selectors, `component add` always shows Infra then Apps multi-select
+To add components to an existing project, pass its `config.yaml` directly:
+
+```bash
+nebius-cxcli create "$CONFIG"
+nebius-cxcli create "$CONFIG" --infra tailscale-gw
+nebius-cxcli create "$CONFIG" --app n8n@serving-cluster
+```
+
+File mode uses the saved tenant, project, region and client name. Supplied identity
+flags must match those values. It preserves existing settings and project files;
+`--force`, `--email` and explicit `--validate-config`/`--no-validate-config` apply
+only to directory targets and are rejected for a file. Missing YAML paths fail
+instead of becoming new directories. Directory targets always use project creation,
+even when they contain a configuration; pass the exact file to add components.
+
+Explicit `--infra`/`--app` flags configure only the selected scopes. Repeat flags
+or use comma-separated IDs; displayed indexes, `all`, `none` and `default`/`defaults` apply
+within that scope. Use `component@name` for a named infra instance or app target.
+Omitted scopes stay empty, explicit `none` makes no additions, and
+`--no-interactive` requires a selection. App overrides apply only to additions.
+Both entry points use the same component-add workflow, including authentication
+setup, provider validation, dependency checks and configuration publication.
+
+With no selectors, file-mode `create` and `component add` show Infra then Apps multi-select
 lists. Choose multiple components with Space and Enter, or use comma-separated
 IDs/indexes in the text prompt (`all` and `none` are also supported). Leave either
 section empty to skip it; leaving both empty makes no changes. Backtracking
@@ -408,6 +457,11 @@ For local source profiles, bundled WireGuard, SSH jump-host, NFS and NAT gateway
 modules retain their containing package through `platform-infra//modules/...`
 source addresses. This lets Terraform initialize their shared sibling VM module.
 After updating the catalog, rerun `render` to refresh existing generated sources.
+
+The bundled VictoriaLogs Single chart uses the vendor's official OCI repository
+at `oci://ghcr.io/victoriametrics/helm-charts`, retaining chart version `0.13.9`.
+This avoids expiring release-download redirects while using the same chart
+archive. Existing rendered generations retain their frozen source identity.
 
 The MK8s wizard offers None, Label, Taint, or Both for each new node group and
 saves native `node_labels` and `taints` in `config.yaml`. When adding SFS and
@@ -723,6 +777,8 @@ for discovery, profiles, job controls, recovery and diagrams, and the
 [Nsight guide](docs/nsight-profiling.md) for profiling installation and recovery.
 Profiling installation preserves existing application ownership, including
 namespaces shared with Soperator, and refuses unrelated application changes.
+Profiler package downloads identify cxcli to the official repositories and retain
+signed dependency metadata, frozen checksums, and cache-only installation.
 
 ### Helm-chart (apps) upgrade
 
@@ -920,7 +976,10 @@ Its dedicated NAT probe integration step requires Docker and verifies the privat
 SSH collector with two isolated Linux SSH servers, without cloud credentials.
 The fixture simulates foreign Linux input ownership on every host and stages
 known-hosts data and private keys in owner-only container runtime files, keeping
-strict SSH trust and client-identity checks active.
+strict SSH trust and client-identity checks active. Both NAT test images use
+signed official Ubuntu mirror selection, bounded HTTP waits and strict index
+failures. Plain build output retains acquisition errors in CI diagnostics; gateway
+bootstrap and package choices remain unchanged.
 Merge-identity and result-evidence jobs also verify authenticated post-merge runs.
 Workflow tests require exactly one setup-uv action pinned to a full commit SHA,
 while preserving uv version, cache inputs, conditions and setup ordering.

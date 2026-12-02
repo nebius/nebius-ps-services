@@ -86,7 +86,7 @@ No independent verification evidence was recorded before schema migration.
 
 <!-- /FEATURE: FEAT-001 -->
 
-<!-- FEATURE: FEAT-002 reqs=REQ-002 status=ready delivery=implemented priority=P1 version=9 -->
+<!-- FEATURE: FEAT-002 reqs=REQ-002 status=ready delivery=implemented priority=P1 version=11 -->
 ### FEAT-002: Shared protected merge automation
 
 #### Requirements Covered
@@ -98,6 +98,74 @@ No independent verification evidence was recorded before schema migration.
 The earlier broker had separate ordinary-review and Dependabot metadata admission plus rollout controls. The accepted redesign replaces both paths with universal local review while preserving the existing completion and publication safeguards.
 
 #### Design Details
+
+Approved historical recovery disposition:
+
+The user approved stopping recurring recovery for PR #270's exact original
+result using independently verified PR #296 as successor. Repository policy
+freezes the original and successor repository/PR/head/result/broker identities,
+failed run attempts and the retained uncertain dispatch artifact ID and digest.
+Portable templates provide the mechanism without this repository-specific pair.
+No generic failure exemption or compatibility path is introduced.
+
+A distinct `merge-recovery-superseded/v1` receipt has outcome `superseded`.
+Only a fresh allowlisted actor and triggering actor on the trusted default
+completion workflow, attempt one, may issue it under the existing per-PR
+recovery concurrency group. The dedicated manual mode excludes ordinary
+candidate discovery and unrelated Required CI status writes. Independently
+authenticate both merge intents/results and containment, the successor's
+successful completion producer/job and exact CI/Pages evidence, the failed
+attempts and the uncertain journal. Require prior target writers to be terminal;
+quiescence never proves that an uncertain dispatch had no remote effect.
+
+Issuance writes only the disposition artifact. Verify uploaded identity, digest
+and actual expiry covering the original intent's remaining 30-day discovery
+window. Consumers require a successful trusted issuance job and keep superseded
+targets separate from completed targets. Hourly and targeted recovery report the
+disposition without scheduling dispatch or Pages work; manual retries reject it.
+Recheck before dispatch to fence a plan selected before disposition issuance.
+Missing, conflicting, malformed or expired records fail closed for that target
+without weakening unrelated target handling or global transport failures.
+
+Leave normal exact-result CI verification, Pages verification and successful
+completion emission strict. Release qualification cannot consume a disposition
+as proof. Historical failures and the uncertain journal remain unchanged. No
+credential, permission expansion, CI inventory, PR admission, merge, release,
+cancellation or Pages-publication effect is authorized by issuance. Existing
+recovery and Required CI behavior for every other PR remains unchanged.
+
+Focused validation covers exact-pair issuance; actor/rerun/source/identity and
+successor-proof rejection; journal tampering; active writers; duplicate, expired
+or deleted evidence; hourly/callback/retry routing; stale-plan fencing; zero
+external effects; unchanged unrelated targets; and continued original-result
+verification/release rejection. Publish through normal review and protected
+merge, then issue the single disposition and independently observe actual
+scheduled recovery. Local tests and source deployment do not prove live outcome.
+
+Implemented the separate manual issuance job, authenticated disposition reader,
+all-route filtering and pre-effect fence in the completion owner and aligned
+ordinary/automation templates. The exact repository pair is policy-bound; no
+portable default exception is present. Source validation passed 149 merge,
+completion and publication cases, 11 workflow contracts and 19 release
+qualification cases, including supersession schema rejection. Ruff, workflow
+syntax and changed-scope Markdown checks passed. Independent review identified
+missing-receipt admission, newer uncertain-producer attempts and noncanonical
+lock identities; all now block with focused regressions. Before issuance and
+upload verification, drain other completion runs, including queued old-code
+dispatch and Pages writers. The supported task-private installation matches
+source bytes; shared hook bytes and registration are unchanged. Protected publication,
+actual issuance and scheduled recovery verification remain separate pending
+boundaries. The first hosted candidate exposed an undeclared dependency in the
+closed protected-merge support group. The same local regression failed before
+adding merge_recovery between merge_gate and merge_completion; all 14 trusted
+runtime tests then passed. This repairs isolated loading without ambient import
+fallbacks. Shared global runtime adoption is deferred to a coordinated update;
+the hosted workflow uses its own reviewed repository registry. Delivery remains
+implemented, not live verified.
+
+Manual completion recovery accepts a complete failed-run ID/attempt pair, mutually exclusive with ordinary source callbacks. The trusted completion owner validates the numeric operator and triggering actor, fresh dispatch attempt, default workflow, original result routing receipt and broker intent, merged result containment, and the current terminal failed producer. Under the existing per-PR result-CI concurrency group it journals the failed run number, workflow, original broker and result identities before a replacement dispatch. A distinct newer correlated run settles that request only with matching trusted routing; missing or ambiguous replacement evidence blocks retries. A successful or running producer, stale attempt, foreign workflow/broker or unauthorized actor cannot request effects. The new workflow tests the original result SHA; old failures remain visible. Ordinary schedules and callbacks never initiate replacements. Existing whole-run success, exact-result artifacts, service qualification and Pages gates remain authoritative. GitHub provides no atomic compare-and-swap against an independent human rerun, so recheck immediately before the effect and preserve any concurrent evidence.
+
+The repository has one explicitly approved historical exception: the authenticated post-merge result `697efb50673654e5e93c7cf5483d96068a3a24fd` from PR #270 predates `.github/scripts/test_ci_parallelism.py`. Its recovery may omit only that newer suite. The step condition uses validated post-merge identity and the exact result SHA, not mutable file existence; all other revisions and events still execute it. Original CI tests, whole-run success, qualification and Pages gates remain required. This repository-specific exception is not part of portable workflow templates. Verify the admitted historical case and rejection of every other revision/event, then disclose the omitted newer suite separately from original-result CI success.
 
 All ordinary PRs and configured Dependabot updates, including Docker, use local review-pr, safe repairs through create-pr, fresh exact-head/base review and CI, then merge-pr. Standalone review records evidence without starting a merge; a complete review-and-merge request authorizes the sequence. Route Python, Actions and Docker changes to the matching specialists and stop for unsafe findings, unavailable meaningful validation or human objections. Every changed head or base invalidates earlier review.
 
@@ -159,6 +227,8 @@ Code, instructions, templates and tests agree; independent review passes. Report
 
 #### Implementation Evidence
 
+The approved historical suite exemption is implemented in `merge-automation-ci.yml`, bound to trusted post-merge identity and the full PR #270 result SHA. The operator guide and root README disclose its scope; portable templates have no exemption.
+
 Removed the temporary `github-report-ci.yml` validator and its transition-only test after PR #239 deployed the updated required-CI policy to `main`. The retired project and release workflow remain absent.
 
 Current inventory alignment: the CI policy, both workflow listeners and release-test inventory cover the maintained project set. The specifications use that inventory instead of fixed workflow counts.
@@ -170,6 +240,18 @@ Implemented candidate diagnostic visibility in the deployed completion workflow 
 Implemented universal positive COMMENT review admission and explicit trusted operator dispatch. Deleted dependency metadata admission, its producer/template, policy key and obsolete check exclusion. Removed rollout controls with no replacement or compatibility path. Completion selection and CI checkout require operator-dispatched positive-review intents; immutable receipts, repeated CI/review gates, exact-result checkout, journals and publication ownership remain. Dependabot configuration is unchanged. Updated instructions, reusable assets, evaluations, READMEs and Unreleased changelogs; installed the four changed skill payloads from their verified source owners.
 
 #### Verification Evidence
+
+Historical-exception source validation: the original immutable tree lacks the newer repository suite; the exact-SHA condition leaves every other revision/event mandatory. Workflow syntax, all 11 CI scheduling/coverage tests and scoped Markdown checks pass. The new exception has not yet been deployed or exercised in historical result CI; those live outcomes remain separate.
+
+Implemented manual failed-result recovery in the completion helper, workflow and
+reusable template. Focused completion and merge-gate tests pass, including
+unauthorized/stale requests, untrusted artifact names, missing journals, distinct
+replacement routing and accepted dispatch with a lost acknowledgement. Workflow
+and release-qualification contract tests pass. Scoped private installation through
+the supported installer matched source bytes, and all ten recovery tests passed
+from the installed helper. Global activation is deferred to preserve concurrent
+consumers of the existing source-owned installation. Deployed recovery and
+renewed exact-result success remain pending.
 
 The policy prerequisite was verified on `main` after [PR #239](https://github.com/nebius/nebius-ps-services/pull/239) merged, with successful exact-result CI and Pages. Five remaining workflow contract tests, scoped lint and canonical spec validation pass locally after validator removal. These local checks do not establish publication of the cleanup.
 
@@ -201,7 +283,7 @@ Source, installed, bootstrap CI and live merge evidence are distinct. Real Depen
 
 The deployed default branch has two `pull_request_target` workflows:
 `.github/workflows/pr-reviewer-trimmer.yml` and
-`.github/workflows/skills-merge-pr.yml`. Their trusted metadata operations need
+`.github/workflows/ci-status-observer.yml`. Their trusted metadata operations need
 PR-write or status-write permissions; contributor tests run separately.
 GitHub documents path-scoped event restrictions in its Actions policy API.
 
@@ -209,9 +291,10 @@ GitHub documents path-scoped event restrictions in its Actions policy API.
 
 Use three active repository policies, each containing one
 `restrict_action_events` rule. Reviewer routing events includes only the exact
-reviewer-routing path and allows `pull_request_target`. Protected merge events
-includes only the exact broker path and allows `pull_request_target`,
-`workflow_run`, and `workflow_dispatch`. Other workflow events includes `~ALL`,
+reviewer-routing path and allows `pull_request_target`. CI status observer events
+includes only the exact observer path and allows `pull_request_target` and
+`workflow_run`. The dispatch-only broker uses the remaining-workflows policy.
+Other workflow events includes `~ALL`,
 excludes those two paths and allows the frozen official event inventory except
 `pull_request_target`. The sets do not overlap; add no actor restriction.
 
@@ -228,7 +311,7 @@ the current trusted workflow architecture without relying on future defaults.
 #### Alternatives Considered
 
 Replacing the event with `pull_request` changes checkout trust and breaks the
-broker's default-ref gate. Broad permission for all workflows expands the
+observer's default-ref gate. Broad permission for all workflows expands the
 exception. Relying on an implicit default leaves its interaction with future
 custom policies outside the repository's explicit configuration.
 
@@ -237,12 +320,12 @@ custom policies outside the repository's explicit configuration.
 Own repository Actions event policies, root specifications and documentation.
 Keep workflow source, helpers, tokens, secrets, actor restrictions, branch
 protection, contributor approval and application interfaces unchanged. Deliver
-local documentation without committing, pushing or merging.
+the policy correction and documentation through the authorized PR workflow.
 
 #### Test-First Success Criteria
 
-- TDD-001: Initial policy readback has no explicit policies; each desired path
-  and event mapping becomes independently observable after creation.
+- TDD-001: Baseline policy rejects the observer PR event. After the scoped move,
+  it permits the observer and rejects privileged PR events for the broker.
 - TDD-002: Existing automatic-event merge rejection remains green. Static policy
   checks admit the two exceptions and reject the event for any other path.
 
@@ -281,15 +364,20 @@ runs; otherwise delivery remains implemented with live acceptance pending.
 
 #### Implementation Evidence
 
-Created three active repository policies on 2026-10-30: Other workflow events
-(ID 10050), Reviewer routing events (ID 10051) and Protected merge events
-(ID 10052). Exact path scopes and the frozen event inventory match this design.
+The stale broker exception caused observer PR events to fail before jobs
+started. Applied the documented deny-before-move sequence: ID 10052 now selects
+only ci-status-observer.yml and permits pull_request_target/workflow_run; ID
+10050 excludes the observer and reviewer. Reviewer routing ID 10051 remains
+unchanged. Independent API readback confirmed all final policy bodies and
+unchanged adjacent branch protection, token permissions and fork approvals.
 Updated the operations guide, root README and Unreleased changelog locally.
-No workflow source, branch, commit, push, merge or fork-approval effect occurred.
+The failed startup run cannot be rerun. Fresh same-repository PR-event observer
+run `46528137092` completed successfully after the repair.
 
 #### Verification Evidence
 
-Independent API readbacks matched all three intended policy bodies. Branch
+Earlier policy activation evidence: independent API readbacks matched all three
+then-intended policy bodies. Branch
 protection, rulesets, Actions permissions, workflow-token/PR permissions and
 fork-contributor approval configuration matched captured baselines. Seven
 existing focused tests passed against trusted default commit
@@ -297,13 +385,19 @@ existing focused tests passed against trusted default commit
 checkout, job permissions and reviewer same-repository/draft boundaries.
 All 16 deployed workflow paths retained their declared triggers. The 684
 path/event partition cases passed, and unknown event types were rejected by
-the allowlists. No fresh post-activation workflow run was available during
-implementation: live-event and GitHub negative-enforcement evidence remain
-pending, so the requirement is active and delivery is implemented, not verified.
+the allowlists. That earlier activation had no fresh post-activation workflow
+run and does not establish live behavior for the current repair.
+
+Current repair evidence: the successful
+[PR-event observer run](https://github.com/nebius/nebius-ps-services/actions/runs/46528137092)
+proves positive same-repository admission and observer execution. Workflow-run
+observers also completed and published the correct pending status while required
+CI remained active. Fresh fork-event and GitHub negative-enforcement trials
+remain unverified; the requirement stays active and delivery implemented.
 
 <!-- /FEATURE: FEAT-003 -->
 
-<!-- FEATURE: FEAT-004 reqs=REQ-004 status=ready delivery=implemented priority=P1 version=1 -->
+<!-- FEATURE: FEAT-004 reqs=REQ-004 status=ready delivery=implemented priority=P1 version=2 -->
 ### FEAT-004: Independent Skills validation lanes
 
 #### Requirements Covered
@@ -333,6 +427,13 @@ and result evidence depend on all validation jobs. Keep the workflow identity,
 input protocol and result-routing artifacts unchanged. Include helper source
 and tests in both workflow path filters and merge policy. VPN build depends
 only on validated identity; terminal evidence retains all existing test gates.
+
+Document dependency installation and rendering validation remain sequential
+mandatory steps in the source lane, each with its own five-minute limit.
+They share the isolated virtual environment; the validation step explicitly
+resolves its interpreter. The combined maximum is ten minutes. Dependency
+setup failure prevents validation and still fails the job; neither step uses
+continue-on-error. All preflight, contract, rendering and lint commands remain.
 
 #### Selected Option
 
@@ -423,6 +524,14 @@ Baseline timings came from hosted run metadata and bounded job log summaries.
 No modified hosted run has executed. Local timings are not comparable hosted
 performance evidence; deployment, queue behavior and latency gains remain
 unverified until representative PR and exact-result attempts complete.
+
+Follow-up incident evidence: hosted Skills run 46654862939 completed 36 document
+tests with one expected Office-rendering skip and passed lint, but the combined
+step expired after five minutes. Dependency mirror retries consumed about four
+minutes before successful fallback; the tests took 47 seconds. Separate setup
+and validation limits address that budget coupling. Hosted verification of the
+split remains pending; this change does not claim to repair Ubuntu mirror
+availability or alter product rendering behavior.
 
 <!-- /FEATURE: FEAT-004 -->
 

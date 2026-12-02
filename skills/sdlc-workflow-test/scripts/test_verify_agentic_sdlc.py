@@ -292,7 +292,8 @@ class VerifierContractTests(unittest.TestCase):
 
     def test_healthy_aggregate_suites_use_observation_without_expiry(self) -> None:
         specs = verifier.suite_checks.suite_catalog(self.ctx.skills_root)
-        self.assertEqual(len(specs), 19)
+        self.assertEqual(len(specs), 20)
+        self.assertIn("repair-initial-setup", specs)
         self.assertTrue(all(spec.observation_interval_seconds == 30 for spec in specs.values()))
         self.assertTrue(all(not hasattr(spec, "timeout") for spec in specs.values()))
         with mock.patch.object(verifier.suite_checks, "execute_all", return_value=self.observed_suites([])) as runner:
@@ -406,6 +407,7 @@ class VerifierContractTests(unittest.TestCase):
         self.assertIn("Unbound active run does not infer ownership", [check.name for check in ctx.checks])
         self.assertIn("Committed features do not invent a UAT route", [check.name for check in ctx.checks])
         self.assertIn("Continue to coordinator-selected slice UAT", [check.name for check in ctx.checks])
+        self.assertIn("Phase retry counters do not impose a repair ceiling", [check.name for check in ctx.checks])
 
     def test_hook_fixture_seed_isolates_a_distinct_source_catalog(self):
         source = self.source_contract_context().skills_root
@@ -454,7 +456,7 @@ class VerifierContractTests(unittest.TestCase):
         ctx = self.source_contract_context()
         spec = verifier.suite_checks.suite_catalog(ctx.skills_root)["objective"]
         result = verifier.suite_checks.execute(spec, dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
-        self.assertEqual(result.returncode, 0, "direct intake suite failed to execute")
+        self.assertEqual(result.returncode, 0, result.detail)
         methods = {name.rsplit(".", 1)[-1] for name in result.passed}
         self.assertIn("test_public_interface_is_mirrored", methods)
         self.assertIn("test_valid_specs_emit_current_advisory_snapshot", methods)
@@ -817,15 +819,20 @@ class VerifierContractTests(unittest.TestCase):
         import workflow_objectives
         import collect_live_evidence
         verifier.owned_git_origin.initialize(self.project, self.verification_root, "lightweight")
-        accepted = workflow_objectives.accept(
-            self.selected, self.root.resolve() / "objective-home", "agentic-sdlc", "deterministic-fixture-session",
-            {
-                "outcome": "Validate the disposable resource name.",
-                "scope": ["Selected nested project"], "constraints": [],
-                "acceptance_criteria": ["Reject invalid resource names."], "clarifications": [],
-                "provenance": {"kind": "direct_request", "source_sha256": "a" * 64},
-            },
-        )
+        home = self.root.resolve() / "objective-home"
+        with mock.patch.dict(os.environ, {
+            "CODEX_HOME": str(home), "CODEX_THREAD_ID": "deterministic-fixture-session",
+            "SKILLS_AGENT": "codex",
+        }):
+            accepted = workflow_objectives.accept(
+                self.selected, home, "agentic-sdlc", "deterministic-fixture-session",
+                {
+                    "outcome": "Validate the disposable resource name.",
+                    "scope": ["Selected nested project"], "constraints": [],
+                    "acceptance_criteria": ["Reject invalid resource names."], "clarifications": [],
+                    "provenance": {"kind": "direct_request", "source_sha256": "a" * 64},
+                },
+            )
         self.commit_selected_change()
         self.write_manifest()
         source = Path(accepted["run_dir"]) / "objective.json"
@@ -1223,7 +1230,8 @@ class VerifierContractTests(unittest.TestCase):
                 [
                     "publication-guard --publication-action create-pr",
                     "Before staging, committing, fetching for publication",
-                    "Only a genuinely unmanaged manual worktree may pass as `unmanaged`",
+                    "Only a genuinely unmanaged manual worktree or an authenticated released "
+                    "automatic delivery checkout may pass as `unmanaged`",
                 ]
             ),
         }

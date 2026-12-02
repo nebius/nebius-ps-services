@@ -1633,7 +1633,8 @@ def check_execution_plane_contract(ctx: Context) -> None:
             [
                 "publication-guard --publication-action create-pr",
                 "Before staging, committing, fetching for publication",
-                "Only a genuinely unmanaged manual worktree may pass as `unmanaged`",
+                "Only a genuinely unmanaged manual worktree or an authenticated released "
+                "automatic delivery checkout may pass as `unmanaged`",
             ],
         ),
         "active SDLC PR review mode": (
@@ -1755,8 +1756,10 @@ def check_repair_loop_contract(ctx: Context) -> None:
                 "agentic-sdlc/repair-state-pointer-v1",
                 "repair-control-v3",
                 "conditional diagnostic branch",
-                "60 active",
-                "four repair dispatches",
+                "repair-policy/issue-v1",
+                "ten attempts per stable issue",
+                "no feature-wide ceiling",
+                "no implicit diagnostic deadline",
                 "revalidation-cursor-v2",
             ],
         ),
@@ -2961,14 +2964,21 @@ def _check_hooks_with_fixtures(ctx: Context) -> None:
         str(max_iter.get("stopReason") or max_iter),
     )
 
+    bound_command = f"Continue the bound coordinator process in $sdlc-start for {shlex.quote(str(ctx.selected_project))}."
+    private_role = "remain in the existing private coordinator role"
     reset_stop_state(retry_counts={"implementation": 3}, max_retries=3)
     retry = run_hook(stop_hook, stop_payload(ctx), ctx)
     ctx.add(
         "Stop continuation test results",
-        "Retry budget stops",
+        "Phase retry counters do not impose a repair ceiling",
         "PASS"
-        if retry.get("continue") is False
-        and "Retry budget exceeded" in str(retry.get("stopReason"))
+        if retry.get("decision") == "block"
+        and bound_command in str(retry.get("reason"))
+        and private_role in str(retry.get("reason"))
+        and "$sdlc-start continue" not in str(retry.get("reason"))
+        and "Next recommended skill: sdlc-validate-codes" in str(retry.get("reason"))
+        and retry.get("continue") is not False
+        and not retry.get("stopReason")
         else "FAIL",
         str(retry.get("stopReason") or retry),
     )
@@ -2990,13 +3000,14 @@ def _check_hooks_with_fixtures(ctx: Context) -> None:
     reset_stop_state(next_skill="sdlc-validate-codes")
     stop_continue = run_hook(stop_hook, stop_payload(ctx), ctx)
     prompt = str(stop_continue.get("reason") or "")
-    bound_command = "Use $sdlc-start continue"
     ctx.add(
         "Stop continuation test results",
         "Continue through explicitly bound $sdlc-start",
         "PASS"
         if stop_continue.get("decision") == "block"
         and bound_command in prompt
+        and private_role in prompt
+        and "$sdlc-start continue" not in prompt
         and "Use $sdlc-start." not in prompt
         else "FAIL",
         prompt.splitlines()[0] if prompt else json.dumps(stop_continue, sort_keys=True),
@@ -3041,6 +3052,8 @@ def _check_hooks_with_fixtures(ctx: Context) -> None:
         "PASS"
         if steering.get("decision") == "block"
         and bound_command in steering_prompt
+        and private_role in steering_prompt
+        and "$sdlc-start continue" not in steering_prompt
         and "STEERING.md" in steering_prompt
         else "FAIL",
         steering_prompt.splitlines()[0]

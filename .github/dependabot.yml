@@ -18,7 +18,11 @@ updates:
           - patch
 
   - package-ecosystem: docker
-    directory: "/"
+    directories:
+      - "/examples/mk8s/dask/docker"
+      - "/github-ai-automation"
+      - "/helm-charts/rayclusterapp"
+      - "/services/nccl-test"
     schedule:
       interval: daily
     target-branch: "main"

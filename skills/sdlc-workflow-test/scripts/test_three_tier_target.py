@@ -69,6 +69,8 @@ class BrowserRepairAuthorityTests(unittest.TestCase):
         self.current = {"current_execution": "FEAT-001", "current_phase": "sdlc-evaluate",
                         "fingerprint_ids": [key + ":" + value for key, value in self.fingerprints.items()]}
         private_json(self.run / "current-state.json", self.current)
+        # This repair-ledger fixture has synthetic registration and no phase store.
+        self.enterContext(mock.patch("workflow_phase.current", return_value=self.current))
         self.state = {"run_root": str(self.run.parent)}
         self.target = {"execution_id": "FEAT-001", "run_id": self.run.name,
                        "head": self.head, "basis_sha256": "d" * 64, "phase": "sdlc-evaluate"}
@@ -96,7 +98,7 @@ class BrowserRepairAuthorityTests(unittest.TestCase):
         return target.browser_revalidation(self.state, self.target, skills_root=ROOT, agent="codex",
                                            binding=binding, require_complete=complete)
 
-    def test_fourth_dispatch_evaluation_and_completed_historical_binding(self):
+    def test_independent_repairs_invalidate_completed_historical_binding(self):
         for ordinal in range(1, 5):
             self.repair(ordinal)
         before = self.owner._load_control(self.run, "FEAT-001")
@@ -120,10 +122,18 @@ class BrowserRepairAuthorityTests(unittest.TestCase):
         self.assertEqual(self.owner._load_control(self.run, "FEAT-001")["feature_dispatches"], 4)
         with self.assertRaises(target.TargetError):
             self.observe({**binding, "repair_dispatch_id": "f" * 64}, complete=True)
-        with self.assertRaises(self.owner.RepairControlError):
-            self.repair(5)
-        self.assertEqual(self.owner._load_control(self.run, "FEAT-001")["feature_dispatches"], 4)
-        self.assertEqual(self.observe(binding, complete=True), binding)
+        self.repair(5)
+        self.assertEqual(self.owner._load_control(self.run, "FEAT-001")["feature_dispatches"], 5)
+        with self.assertRaises(target.TargetError):
+            self.observe(binding, complete=True)
+        self.gate("validation", 0)
+        self.gate("tests", 1)
+        replacement = self.observe()
+        self.assertNotEqual(replacement, binding)
+        self.gate("evaluation", 2)
+        self.assertEqual(self.observe(replacement, complete=True), replacement)
+        with self.assertRaises(target.TargetError):
+            self.observe(binding, complete=True)
 
     def test_stale_target_and_missing_gate_source_cannot_qualify(self):
         self.repair(1)
@@ -143,8 +153,22 @@ class BrowserRepairAuthorityTests(unittest.TestCase):
 
 
 class ThreeTierTargetTests(unittest.TestCase):
+    def claim_fresh(self, accepted, hq_session, coordinator):
+        import workflow_hq as hq
+        run = Path(accepted["run_dir"])
+        nonce = hq.arm(run, hq_session, 1)["launch"]["nonce"]
+        hq.bind(run, hq_session, 1, nonce, coordinator)
+        hq.claim(run, self.home, coordinator, nonce)
+        hq.finish(run, coordinator, 1)
+        return hq.resume(run, self.home, coordinator)
+
     def setUp(self):
         self.enterContext(isolated_git_configuration())
+        # This composition fixture qualifies role/target records, not live CPU
+        # admission. The resource owner's tests cover its real policy; live
+        # verification continues to sample the host without this test seam.
+        from test_workflow_fixture import cpu_observation
+        self.enterContext(mock.patch("workflow_capacity._cpu_sample", side_effect=lambda *_: cpu_observation()))
         self.temporary = tempfile.TemporaryDirectory(
             dir=Path(tempfile.gettempdir()).resolve()
         )
@@ -170,11 +194,12 @@ class ThreeTierTargetTests(unittest.TestCase):
         )
         self.environment.start()
         self.addCleanup(self.environment.stop)
-        initial = objectives.accept(self.project, self.home, 'agentic-sdlc', 'target-root', {
+        initial = objectives.accept(self.project, self.home, 'agentic-sdlc', 'target-hq', {
             'outcome':'Implement the planned behavior', 'scope':['fixture project'], 'constraints':[],
             'acceptance_criteria':['observable behavior passes'], 'clarifications':[],
             'provenance':{'kind':'direct_request','source_sha256':'a'*64}},
-            max_parallel_workers=1)
+            max_parallel_workers=1, hq_session="target-hq")
+        initial = self.claim_fresh(initial, "target-hq", "target-root")
         self.project = Path(initial['project_root'])
         self.run = Path(initial['run_dir'])
         self.run_id = self.run.name
@@ -253,9 +278,18 @@ class ThreeTierTargetTests(unittest.TestCase):
     def test_explicit_new_session_continuation_preserves_startup_and_phase_evidence(self):
         coordinator = self.admit_and_prepare()
         startup = dict(self.state['workflow_startup'])
-        continued = objectives.continue_run(
-            self.logical, self.home, 'agentic-sdlc', 'continued-root'
-        )
+        import workflow_hq as hq
+        hq.continue_project(self.logical, self.home, "continued-hq")
+        hq.observe(self.run, "continued-hq", 2, {"schema": hq.OBSERVATION,
+            "native_session": "target-root",
+            "session_sha256": objectives.session_hash("target-root"), "status": "ended",
+            "source": "codex-native", "evidence_sha256": "b" * 64})
+        nonce = hq.arm(self.run, "continued-hq", 2)["launch"]["nonce"]
+        hq.bind(self.run, "continued-hq", 2, nonce, "continued-root")
+        hq.claim(self.run, self.home, "continued-root", nonce)
+        hq.finish(self.run, "continued-root", 2)
+        with mock.patch.dict(os.environ, {"CODEX_THREAD_ID": "continued-root"}):
+            continued = hq.resume(self.run, self.home, "continued-root")
         self.assertEqual(continued['run_dir'], str(self.run))
         # The original native session may bind another objective after handoff.
         old_binding = self.home / 'sdlc-runs/bindings' / (objectives.session_hash('target-root') + '.json')
@@ -455,7 +489,7 @@ class ThreeTierTargetTests(unittest.TestCase):
                          "requirements": ["REQ-001"], "design": ["FEAT-001"],
                          "effects": ["design"], "reason": None,
                      } for item in statement_inventory(value["extracted"])])
-        refinement.settle(self.run, claim)
+        refinement.settle(self.run, claim, execution_id="FEAT-001")
         plan = self.run / "plans/FEAT-001-v1.md"
         replacement = plan.with_name("FEAT-001-v2.md")
         original = plan.read_text()
@@ -1212,7 +1246,7 @@ class ThreeTierTargetTests(unittest.TestCase):
             claim.update(declared_effects=[], declared_plan_action="retain_plan")
             for row in claim["dispositions"]:
                 row.update(disposition="existing_contract", effects=[])
-        refinement.settle(self.run, claim)
+        refinement.settle(self.run, claim, execution_id="FEAT-001")
         fixture_replan_future(self.run, "FEAT-001", Path(coordinator["plan_path"]), 1, session="target-root")
         current = json.loads((self.run / "current-state.json").read_text())
         private_json(self.run / "current-state.json", {**current, "current_phase": "sdlc-update-documents"})
@@ -1249,7 +1283,7 @@ class ThreeTierTargetTests(unittest.TestCase):
         claim.update(declared_effects=[], declared_plan_action="retain_plan")
         for row in claim["dispositions"]:
             row.update(disposition="existing_contract", effects=[])
-        refinement.settle(self.run, claim)
+        refinement.settle(self.run, claim, execution_id="FEAT-001")
         fixture_replan_future(self.run, "FEAT-001", Path(coordinator["plan_path"]), 1, session="target-root")
         with self.assertRaisesRegex(lifecycle.LifecycleError, "succession is missing or material"):
             lifecycle.validate_phase_pass_artifact(
@@ -1340,7 +1374,7 @@ class ThreeTierTargetTests(unittest.TestCase):
         claim.update(declared_effects=[], declared_plan_action="retain_plan")
         for row in claim["dispositions"]:
             row.update(disposition="existing_contract", effects=[])
-        refinement.settle(self.run, claim)
+        refinement.settle(self.run, claim, execution_id="FEAT-001")
         fixture_replan_future(self.run, "FEAT-001", new, 1, session="target-root")
         if authoring_checkpoint:
             from workflow_candidate import checkpoint
@@ -1699,7 +1733,7 @@ class ThreeTierTargetTests(unittest.TestCase):
             "Unexpected integration writer",
             path=integration,
         )
-        with self.assertRaisesRegex(target.TargetError, "stale"):
+        with self.assertRaisesRegex(target.TargetError, "Owned workflow execution target is unavailable or invalid"):
             self.resolve()
 
     def test_completed_execution_targets_exact_promoted_checkout(self):
@@ -1820,6 +1854,12 @@ print(outcome)
                        fingerprint_ids=[key + ":" + value for key, value in fingerprints.items()])
         private_json(current_path, current)
         private_json(self.run / "checkpoints" / (current["checkpoint_id"] + ".json"), current)
+        from test_workflow_fixture import phase_checkpoint
+        phase_checkpoint(
+            self.run,
+            {"current_phase": "sdlc-implement-plan", "fingerprint_ids": current["fingerprint_ids"]},
+            execution_id="FEAT-001", session="target-root",
+        )
         worker = GitLifecycleTests()
         worker.run_dir, worker.session = self.run, "target-root"
         worker.result_start(assignment)
@@ -1850,6 +1890,8 @@ print(outcome)
             self.run, "FEAT-001", "WAVE-001", "TASK-001", native,
             Path(assignment["scope_cwd"]), expected_attempt=1, confirmed_stopped=True)
         private_json(current_path, {**read(current_path), "current_phase": "sdlc-validate-codes"})
+        phase_checkpoint(self.run, {"current_phase": "sdlc-validate-codes"},
+                         execution_id="FEAT-001", session="target-root")
         assignment_path = execution.assignment_path(self.run, "FEAT-001", "WAVE-001", "TASK-001")
         resource = "sdlc-three-tier-" + self.state["verification_id"]
         resources.acquire(self.home, assignment_path, resource, native)
@@ -2000,11 +2042,12 @@ class StartupObservationTests(unittest.TestCase):
             **lifecycle.owned_git_origin.environment(self.repo),
             "CODEX_HOME": str(self.home), "SKILLS_AGENT": "codex", "CODEX_THREAD_ID": "native-child",
         }))
-        accepted = objectives.accept(self.project, self.home, "agentic-sdlc", "native-child", {
+        accepted = objectives.accept(self.project, self.home, "agentic-sdlc", "native-hq", {
             "outcome": "Build the disposable application", "scope": ["fixture project"],
             "constraints": [], "acceptance_criteria": ["observable behavior passes"], "clarifications": [],
             "provenance": {"kind": "direct_request", "source_sha256": "a" * 64},
-        })
+        }, hq_session="native-hq")
+        accepted = ThreeTierTargetTests.claim_fresh(self, accepted, "native-hq", "native-child")
         self.project = Path(accepted["project_root"])
         self.run = Path(accepted["run_dir"])
 

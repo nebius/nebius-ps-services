@@ -51,6 +51,17 @@ fall back to the caller checkout.
 
 ## Standalone review
 
+For an explicitly authorized new branch that must preserve a dirty caller,
+use the canonical owner's private `begin-isolated` with `--requested-action
+create-pr`, the original `--intent-sha256`, one `--target`, and the default
+`--pr-base`. It returns the same subordinate execution context as `begin-review`.
+Do not mint or copy a root receipt inside that execution repository. Apply only
+the authorized repair there, then prepare, review and publish normally. After
+creating the PR, call original-owner `open-review --pr-bindings` to bind that exact
+repository, base, head branch and published commit. Resume the same allocation;
+an interrupted intake retains its frozen default commit and absent-branch guard.
+Existing-branch requests continue to use their selected branch history.
+
 For authorized repair-capable review, use the original source receipt and native
 session with private owner intake:
 

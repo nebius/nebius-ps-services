@@ -73,7 +73,8 @@ class AcceptanceQueueTests(unittest.TestCase):
             event.set()
         self.pool.shutdown(wait=True, cancel_futures=True)
 
-    def checks(self, criteria, cwd, tree, operation, *, assignment, session):
+    def checks(self, criteria, cwd, tree, operation, *, run_dir, assignment, session):
+        self.assertEqual(run_dir, self.run)
         task = self.assignments[assignment]["task_id"]
         with self.mutex:
             self.counts[task] += 1

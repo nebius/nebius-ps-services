@@ -1,6 +1,10 @@
 """Private observational statistics owner. Never a scheduler or acceptance gate."""
 from __future__ import annotations
 
+if __name__ == "__main__":
+    from workflow_runtime import dispatch
+    dispatch(__file__)
+
 import argparse
 from contextlib import contextmanager
 from datetime import datetime, timezone

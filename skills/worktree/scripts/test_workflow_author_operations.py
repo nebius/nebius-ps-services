@@ -207,8 +207,15 @@ class AuthorCLITests(unittest.TestCase):
     @unittest.skipUnless(sys.platform == "darwin", "actual macOS child custody qualification")
     def test_executable_entry_admits_the_canonical_data_subject(self):
         from test_workflow_tdd_authoring import InitialTDDAuthoringTests
-        fixture, checkout, _ = InitialTDDAuthoringTests.fixture(self, domain="runtime:test-a")
+        fixture, checkout, _ = InitialTDDAuthoringTests.fixture(self, domain="runtime:test-a", active_peer=False)
         run, execution = fixture.run_dir, "FEAT-002"
+        # Both creation and consumption of peer assignments enter the pinned
+        # runtime. Direct source fixture assignments have different provenance.
+        transition = Path(owner.__file__).with_name("workflow_transition.py")
+        peer = subprocess.run([sys.executable, "-B", str(transition), "wave-prepare",
+                               "--run-dir", str(run), "--execution", "FEAT-001", "--wave", "WAVE-001"],
+                              cwd=run, capture_output=True, check=False)
+        self.assertEqual(peer.returncode, 0, (peer.stdout.decode(), peer.stderr.decode()))
         (checkout / "tests").mkdir()
         name = "tests/test_initial.py"
         data = b"def test_contract():\n    assert True\n"
@@ -222,7 +229,7 @@ class AuthorCLITests(unittest.TestCase):
                 "--execution", execution, "--batch", str(path), "--batch-sha256", digest(batch)]
         # Real executable entry, full authorization, subject/claim checks, Git,
         # original OS child custody and data body. Only fixture coordinator and
-        # peer identities/capacity facts are synthetic; no native close is claimed.
+        # capacity facts are synthetic; no native worker or close is claimed.
         foreign = subprocess.run(argv, cwd=run, capture_output=True, check=False,
                                  env={**os.environ, "CODEX_THREAD_ID": "foreign-cli-fixture"})
         self.assertEqual(foreign.returncode, 1, foreign.stderr.decode())
@@ -236,8 +243,10 @@ class AuthorCLITests(unittest.TestCase):
         self.assertEqual((checkout / name).read_bytes(), data)
         intent, state = owner.selection(run)
         self.assertEqual(state["status"], "body_finished")
-        self.assertEqual(intent["invocation"]["argv"], argv)
-        self.assertEqual(intent["invocation"]["source_sha256"], hashlib.sha256(source.read_bytes()).hexdigest())
+        from workflow_runtime import binding
+        pinned = Path(binding(run)["catalog"]) / "worktree/scripts/workflow_author_operations.py"
+        self.assertEqual(intent["invocation"]["argv"], [*argv[:2], str(pinned), *argv[3:]])
+        self.assertEqual(intent["invocation"]["source_sha256"], hashlib.sha256(pinned.read_bytes()).hexdigest())
         self.assertTrue(owner._children(run, result["operation_id"]))
         self.assertFalse((owner._root(run) / result["operation_id"] / "closed.json").exists())
 
@@ -271,7 +280,8 @@ class AuthorLifecycleTests(unittest.TestCase):
             with patch.object(recorder, "command", wraps=recorder.command) as commands:
                 self.assertTrue(engine._wave_satisfied(run, execution, coordinator, "WAVE-002"))
             owner._finish_inspection(recorder)
-        expected = ["git", "merge-base", "--is-ancestor", failed["integration_head"], correcting["integration_head"]]
+        expected = ["git", "-C", coordinator["project_root"], "merge-base", "--is-ancestor",
+                    failed["integration_head"], correcting["integration_head"]]
         self.assertIn(expected, [call.args[1] for call in commands.call_args_list])
         self.assertTrue(recorder.verify())
         self.assertTrue(all(path.read_bytes() == data for path, data in preserved.items()))

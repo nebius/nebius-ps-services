@@ -246,6 +246,12 @@ and an unnecessary review rejects. Fresh distinct-plan replanning settles the
 installed helper closure after the counted draft correction, never a low-level
 basis setter or fictitious same-plan adoption.
 
+Historical resumption of this immutable event authenticates the exact recorded
+completed-test prefix against the current selected history. Later seals do not
+invalidate the earlier event or acquire qualification through its replay.
+Current continuation still verifies every selected seal against the complete
+published inventory; missing, altered or reordered historical records reject.
+
 The private `agentic-sdlc/replan-draft-format-observation-v1` contains
 `draft_path`, `preimage`, `config`, `command_evidence`, `line`, and
 `output_provenance: retained-combined-diagnostic`. Each artifact reference is

@@ -29,8 +29,9 @@ Fresh-process activation and host trust remain separate evidence.
 
 Local ownership comparison resolves the recorded source to its selected skill
 directory, either the source itself when it contains `SKILL.md` or its immediate
-child named for the selected skill. Only exact physical-directory equality can
-reconcile a single-skill source with a catalog source; unrelated local sources,
+child named for the selected skill. Authenticated repository identity and skill scope reconcile a single-skill
+source with a catalog source. A registered repair owner additionally binds
+the exact reviewed revision; unrelated local sources,
 GitHub identities and unmanaged destinations remain protected. The current
 selection owns the refreshed marker and manifest; single-skill installation
 must not prune sibling skills owned by a catalog. Shared hook bundles retain
@@ -2594,7 +2595,7 @@ not verified, pending that qualification and subsequent rollout.
 
 <!-- /FEATURE: FEAT-009 -->
 
-<!-- FEATURE: FEAT-010 reqs=REQ-011 status=ready delivery=implemented priority=P0 version=10 -->
+<!-- FEATURE: FEAT-010 reqs=REQ-011 status=ready delivery=implemented priority=P0 version=13 -->
 ### FEAT-010: Claim-bound whole-repository commit transaction
 
 #### Requirements Covered
@@ -2643,6 +2644,19 @@ Begin returns the canonical authorization path and a per-target claim-path map,
 so a branch switch never requires guessing private paths from the intake ref.
 A retained conflict supports a private temporary-index preview before reviewed
 continuation; preview never changes the real index.
+
+Copy the real index timestamp into the private preview before staging. Git uses
+that timestamp to detect potentially stale file metadata; renewing it can hide
+a same-size edit whose file timestamp is unchanged. Capture the original stat
+before copying, retain private temporary-file creation and directory ownership,
+and leave the real index untouched. Existing reviewed-tree, staged-blob and
+committed-tree checks remain mandatory.
+
+Verification of the timestamp correction: the real-Git regression fails with
+the original copy behavior and passes after preserving timestamps. All 67
+commit-transaction tests and nine support-repair tests pass. A scoped private
+installation matches source and passes the regression plus all nine support
+checks. This does not establish activation in existing native agent sessions.
 
 `prepare`, `execute` and `review` retain exact per-attempt tree claims. Direct
 root attempts use new schema identities; delegated Implement and
@@ -2809,6 +2823,11 @@ their existing owners.
   commit permits metadata-only review without reopening execution. Recorded
   base advancement cannot be replaced by a sibling descendant.
 
+- TDD-011: A same-size edit with unchanged file timestamps produces the same
+  preview and actual staged tree, distinct from the original tree. Previewing
+  preserves real-index bytes and timestamp, starts with a private temporary
+  index and removes it afterward.
+
 #### Validation Plan
 
 Run commit contract and disposable-repository transaction tests first, then
@@ -2908,6 +2927,17 @@ separately in the task result; no native session restart, real commit, push or
 PR publication is claimed by these source checks.
 
 #### Private Review Execution (implemented source contract)
+
+Explicitly authorized new publication branches use the same private execution
+boundary before a PR exists. The original owner freezes the current remote
+default and an absent target, publishes authority before allocation, and leaves
+caller files, index and refs unchanged. An interrupted allocation resumes its
+frozen basis. The first reviewed push compares against remote absence; after PR
+creation, an immutable grant-bound checkpoint selects the exact same-repository
+PR without replacing authority. Parent closure revokes execution. Cleanup may
+remove an untouched cancelled allocation, but retains unpublished authored work
+and all uncertain effects. This repairs private allocation, not public scope,
+commit admission, protected merge policy or candidate execution isolation.
 
 Every review invocation keeps the caller checkout, index, files and refs unchanged.
 Metadata-only review remains allocation-free. The canonical Git owner creates an
@@ -9143,7 +9173,7 @@ acceptance rather than inferred from deterministic tests.
 
 <!-- /FEATURE: FEAT-041 -->
 
-<!-- FEATURE: FEAT-042 reqs=REQ-043 status=ready delivery=implemented priority=P1 version=10 -->
+<!-- FEATURE: FEAT-042 reqs=REQ-043 status=ready delivery=implemented priority=P1 version=14 -->
 ### FEAT-042: Reviewed ordinary PR and publication completion
 
 #### Requirements Covered
@@ -9155,6 +9185,72 @@ acceptance rather than inferred from deterministic tests.
 The existing reviewed broker already requires operator dispatch, exact review evidence and protected merge. PR #223 exposed a duplicated setup-uv release hash in cxcli workflow tests and a latent Required CI self-gate: matrix-expanded orchestration check names miss name-only exclusions. The accepted revision separates default PR creation from explicit merge intent and repairs both causal owners.
 
 #### Design Details
+
+Approved historical recovery disposition:
+
+The user approved stopping recurring recovery for PR #270's exact original
+result using independently verified PR #296 as successor. Repository policy
+freezes the original and successor repository/PR/head/result/broker identities,
+failed run attempts and the retained uncertain dispatch artifact ID and digest.
+Portable templates provide the mechanism without this repository-specific pair.
+No generic failure exemption or compatibility path is introduced.
+
+A distinct `merge-recovery-superseded/v1` receipt has outcome `superseded`.
+Only a fresh allowlisted actor and triggering actor on the trusted default
+completion workflow, attempt one, may issue it under the existing per-PR
+recovery concurrency group. The dedicated manual mode excludes ordinary
+candidate discovery and unrelated Required CI status writes. Independently
+authenticate both merge intents/results and containment, the successor's
+successful completion producer/job and exact CI/Pages evidence, the failed
+attempts and the uncertain journal. Require prior target writers to be terminal;
+quiescence never proves that an uncertain dispatch had no remote effect.
+
+Issuance writes only the disposition artifact. Verify uploaded identity, digest
+and actual expiry covering the original intent's remaining 30-day discovery
+window. Consumers require a successful trusted issuance job and keep superseded
+targets separate from completed targets. Hourly and targeted recovery report the
+disposition without scheduling dispatch or Pages work; manual retries reject it.
+Recheck before dispatch to fence a plan selected before disposition issuance.
+Missing, conflicting, malformed or expired records fail closed for that target
+without weakening unrelated target handling or global transport failures.
+
+Leave normal exact-result CI verification, Pages verification and successful
+completion emission strict. Release qualification cannot consume a disposition
+as proof. Historical failures and the uncertain journal remain unchanged. No
+credential, permission expansion, CI inventory, PR admission, merge, release,
+cancellation or Pages-publication effect is authorized by issuance. Existing
+recovery and Required CI behavior for every other PR remains unchanged.
+
+Focused validation covers exact-pair issuance; actor/rerun/source/identity and
+successor-proof rejection; journal tampering; active writers; duplicate, expired
+or deleted evidence; hourly/callback/retry routing; stale-plan fencing; zero
+external effects; unchanged unrelated targets; and continued original-result
+verification/release rejection. Publish through normal review and protected
+merge, then issue the single disposition and independently observe actual
+scheduled recovery. Local tests and source deployment do not prove live outcome.
+
+Implemented the separate manual issuance job, authenticated disposition reader,
+all-route filtering and pre-effect fence in the completion owner and aligned
+ordinary/automation templates. The exact repository pair is policy-bound; no
+portable default exception is present. Source validation passed 149 merge,
+completion and publication cases, 11 workflow contracts and 19 release
+qualification cases, including supersession schema rejection. Ruff, workflow
+syntax and changed-scope Markdown checks passed. Independent review identified
+missing-receipt admission, newer uncertain-producer attempts and noncanonical
+lock identities; all now block with focused regressions. Before issuance and
+upload verification, drain other completion runs, including queued old-code
+dispatch and Pages writers. The supported task-private installation matches
+source bytes; shared hook bytes and registration are unchanged. Protected publication,
+actual issuance and scheduled recovery verification remain separate pending
+boundaries. The first hosted candidate exposed an undeclared dependency in the
+closed protected-merge support group. The same local regression failed before
+adding merge_recovery between merge_gate and merge_completion; all 14 trusted
+runtime tests then passed. This repairs isolated loading without ambient import
+fallbacks. Shared global runtime adoption is deferred to a coordinated update;
+the hosted workflow uses its own reviewed repository registry. Delivery remains
+implemented, not live verified.
+
+Manual completion recovery accepts a complete failed-run ID/attempt pair, mutually exclusive with ordinary source callbacks. The trusted completion owner validates the numeric operator and triggering actor, fresh dispatch attempt, default workflow, original result routing receipt and broker intent, merged result containment, and the current terminal failed producer. Under the existing per-PR result-CI concurrency group it journals the failed run number, workflow, original broker and result identities before a replacement dispatch. A distinct newer correlated run settles that request only with matching trusted routing; missing or ambiguous replacement evidence blocks retries. A successful or running producer, stale attempt, foreign workflow/broker or unauthorized actor cannot request effects. The new workflow tests the original result SHA; old failures remain visible. Ordinary schedules and callbacks never initiate replacements. Retry journal discovery rejects non-workflow-dispatch producers before ancestry checks and artifact downloads, reducing work across retained automatic recovery history. Every manual-dispatch journal remains subject to provenance and uncertainty validation even when its original operator is no longer allowlisted; actor revocation cannot erase evidence of a possible prior effect. Existing whole-run success, exact-result artifacts, service qualification and Pages gates remain authoritative. GitHub provides no atomic compare-and-swap against an independent human rerun, so recheck immediately before the effect and preserve any concurrent evidence.
 
 Plain create-pr performs nested read-only code-review of the complete proposed diff and affected callers after final base synchronization, before push or PR creation. The parent owns bounded safe repairs, validation and renewed review. After publication, review-pr refreshes GitHub state and readiness; create-pr stops at the reviewed PR. Remove the redundant create-pr --prepare-only interface without a compatibility alias. Multi-branch preparation does not assume previous branches were merged.
 
@@ -9260,6 +9356,16 @@ Revision 5 implements PR-only create-pr defaults, complete nested code-review be
 
 #### Verification Evidence
 
+Implemented manual failed-result recovery in the completion helper, workflow and
+reusable template. Focused completion and merge-gate tests pass, including
+unauthorized/stale requests, untrusted artifact names, missing journals, distinct
+replacement routing and accepted dispatch with a lost acknowledgement. Workflow
+and release-qualification contract tests pass. Scoped private installation through
+the supported installer matched source bytes, and all ten recovery tests passed
+from the installed helper. Global activation is deferred to preserve concurrent
+consumers of the existing source-owned installation. Deployed recovery and
+renewed exact-result success remain pending.
+
 Revision 9 local verification: the new empty-association and discovery-to-publication regressions failed against the original helper and pass with the repair. All 69 merge-gate, 40 completion and 5 workflow-contract tests pass (114 total); the latter uses the CI-pinned PyYAML 6.0.3 in an isolated environment. Scoped Ruff lint, changed-range formatting, Python syntax, Markdown, paired-spec and diff checks pass. Unrelated pre-existing whole-file formatting was preserved. Independent read-only code/security review found no blocking issue and separately passed all 69 merge-gate tests. No deployment or installed-copy parity is claimed. After default-branch activation, a dedicated unmerged maintainer-owned fork PR must prove the empty-association path and same-head rerun transitions in the corresponding CI event handlers before hourly/manual recovery intervenes. Source tests, deployment, installed-copy parity and live evidence remain separate; no GitHub scheduling SLA is promised.
 
 Local workflow rationalization verification: 58 merge-gate, 37 completion, 10 publication primitive, 18 publication evidence, 5 workflow contract, 2 template ownership, 57 release-session/doer, 39 cxcli publication/workflow/catalog and 11 VPN release tests pass (237 tests plus 56 release subtests). The VPN frozen-binary test initially lacked PyInstaller; it passed with the declared build dependency supplied through an isolated uv environment. Python lint/format, Markdown, paired-spec validation, core/Codex/Claude skill structure and workflow/template actionlint pass. Actionlint 1.7.12 does not recognize the currently documented concurrency.queue key: only that exact syntax diagnostic was excluded, with queue:max/noncanceling locks checked separately by contract tests. Independent read-only code/security review findings were repaired and covered by regressions. These are local source, fixture and installed-payload results; no GitHub deployment, live merge, release, registry push or native skill-trigger behavior is certified.
@@ -9293,6 +9399,17 @@ installed copies or repeat live publication acceptance.
 Source, installed, bootstrap CI and live merge evidence are distinct. Real Dependabot acceptance remains unverified because no eligible PR was open; Docker admission is covered offline. The workflow-changing bootstrap used a maintainer; built-in-token workflow-file permission behavior is not established by that result. Native trigger and comparative quality evaluation remain authentication-unavailable. Full delivery remains implemented rather than verified.
 
 #### Private Review Execution (implemented source contract)
+
+Explicitly authorized new publication branches use the same private execution
+boundary before a PR exists. The original owner freezes the current remote
+default and an absent target, publishes authority before allocation, and leaves
+caller files, index and refs unchanged. An interrupted allocation resumes its
+frozen basis. The first reviewed push compares against remote absence; after PR
+creation, an immutable grant-bound checkpoint selects the exact same-repository
+PR without replacing authority. Parent closure revokes execution. Cleanup may
+remove an untouched cancelled allocation, but retains unpublished authored work
+and all uncertain effects. This repairs private allocation, not public scope,
+commit admission, protected merge policy or candidate execution isolation.
 
 Every review invocation keeps the caller checkout, index, files and refs unchanged.
 Metadata-only review remains allocation-free. The canonical Git owner creates an
@@ -9909,7 +10026,7 @@ That version 6 repair introduced no public command, state schema, migration,
 compatibility path or new coordinator. Version 7 below supersedes its task-result
 and internal schema contracts.
 
-Share normalized accepted objectives and explicit session bindings. Coordinators own objectives, plans and completion; Global Context Management owns continuity/delegation; Maintain Project Specs owns paired interpretation/publication. Reuse and extract existing execution machinery without invoking one coordinator from the other. Freeze objective/spec/plan/base/helper/instruction/assignment evidence; stale effects fail before mutation. Fence steering/cancellation, then prove writer quiescence before replanning. Use ordered slot refill over frozen waves with resource leases and stable integration. Automatic outer delivery uses the latest clean aggregate candidate; inner execution and manual outer delivery still require their unchanged source. Default/unknown-default starts retain a verified feature checkout. Retire prompt capture and lane state rather than converting it.
+Share normalized accepted objectives and explicit session bindings. SDLC public intake binds HQ separately and follows FEAT-094 for continuation; Implement retains its coordinator intake. Coordinators own objectives, plans and completion; Global Context Management owns continuity/delegation; Maintain Project Specs owns paired interpretation/publication. Reuse and extract existing execution machinery without invoking one coordinator from the other. Freeze objective/spec/plan/base/helper/instruction/assignment evidence; stale effects fail before mutation. Fence steering/cancellation, then prove writer quiescence before replanning. Use ordered slot refill over frozen waves with resource leases and stable integration. Automatic execution is isolated before repository authorship on every supported named committed start. Its late delivery generation selects the current human non-default branch, or an owned checkout from the fresh remote default. Retain the original input independently of branch retirement. Candidate reconciliation and validation do not reserve human refs; final promotion briefly serializes and rechecks the clean destination. Inner execution retains its owned source; the explicit manual Worktree lifecycle remains separate. Retire prompt capture and lane state rather than converting it.
 
 Fresh SDLC objective registration and phase initialization are separate. The currently bound coordinator initializes the first phase checkpoint and current state only after proving a newly accepted run has no prior phase or downstream execution evidence. Its initial phase is sdlc-start/running with zero retry counters and no completed-phase evidence; accepted objective provenance remains intact. Follow the existing checkpoint write order before observation or routing. An active pointer alone is not phase initialization. Reconcile existing or interrupted history without discarding partial artifacts or resetting counters. Shared intake, hooks and verifier observers never create or advance this phase state.
 
@@ -11733,7 +11850,7 @@ fresh model selection, deployment health or unrelated authorization paths.
 
 <!-- /FEATURE: FEAT-051 -->
 
-<!-- FEATURE: FEAT-052 reqs=REQ-053 status=ready delivery=implemented priority=P1 version=3 -->
+<!-- FEATURE: FEAT-052 reqs=REQ-053 status=ready delivery=implemented priority=P1 version=4 -->
 ### FEAT-052: Contribution acceptance and fork-safe specification repair
 
 #### Requirements Covered
@@ -11809,6 +11926,17 @@ Permission-preflight verification: the broader 63-case publication suite passed 
 Passing source checks: 61 merge-gate tests, 39 merge-completion tests, 16 real disposable publication cases, a targeted interruption-at-settlement regression, 47 release-consumer tests, 6 commit-contract checks and the SDLC direct-helper guard case. Codex/Claude structural validation, standard-field checks, Ruff and Markdown checks pass. Real pinned npx installation validates both hosts, copied resources, repeat installation and isolation. All 90 transaction regression cases pass on the final helper code: 89 passed in the parallel run and one 30-second checkout-completion timeout passed unchanged in an isolated 12.8-second rerun. Two focused native installed-helper/upgrade cases pass on both hosts using a frozen source snapshot whose four product-helper files match the final source. Together the focused suites cover 262 distinct cases. The ten affected skills pass Codex/Claude structure and disposable copied-payload checks. Native comparative quality runs were attempted on both hosts but authentication was unavailable in isolated homes. No live GitHub PR mutation, workflow activation, protected bootstrap, native semantic quality pass or production deployment is claimed.
 
 #### Private Review Execution (implemented source contract)
+
+Explicitly authorized new publication branches use the same private execution
+boundary before a PR exists. The original owner freezes the current remote
+default and an absent target, publishes authority before allocation, and leaves
+caller files, index and refs unchanged. An interrupted allocation resumes its
+frozen basis. The first reviewed push compares against remote absence; after PR
+creation, an immutable grant-bound checkpoint selects the exact same-repository
+PR without replacing authority. Parent closure revokes execution. Cleanup may
+remove an untouched cancelled allocation, but retains unpublished authored work
+and all uncertain effects. This repairs private allocation, not public scope,
+commit admission, protected merge policy or candidate execution isolation.
 
 Every review invocation keeps the caller checkout, index, files and refs unchanged.
 Metadata-only review remains allocation-free. The canonical Git owner creates an
@@ -19830,6 +19958,14 @@ reviewed helper settlement without granting another worker or test attempt.
 
 #### Verification Evidence
 
+The liveness lock regression now observes failed execution acquisition after the
+owner has unwound the project lock and holds the next attempt until an independent
+process probes that release. A controlled scheduling pause reproduced the former
+false-positive contention result before repair and passes afterward. All six
+focused lock-contract tests pass, retaining real-process contention and the
+exactly-once body assertion. Production lock acquisition and retry behavior are
+unchanged; this qualifies the test oracle, not a new native runtime behavior.
+
 The first installed engine upgrade was observed at a quiescent live run. Exact
 source/installed parity, fresh hook loading, one-way phase adoption and normal
 helper settlement passed. The original carry eligibility then exposed a valid
@@ -20657,6 +20793,459 @@ continuation still reports unresolved dependent work. Both original causes
 remain unknown, and normal product implementation has not resumed.
 
 <!-- /FEATURE: FEAT-092 -->
+
+<!-- FEATURE: FEAT-093 reqs=REQ-093 status=ready delivery=implemented priority=P0 version=1 -->
+### FEAT-093: Owned execution, pinned runtime and delivery generations
+
+#### Requirements Covered
+
+- REQ-093: Isolate authorship, repair and runtime; reconcile current delivery safely.
+
+#### Context Evidence
+
+Before this change, shared allocation excluded default and linked starts, source
+reservations constrained human work, and repair installation required physical
+source-directory equality. The implementation extends the shared automatic
+workspace, destination, candidate and promotion owners, with authenticated
+workspace, repair and runtime records.
+
+#### Design Details
+
+Separate human checkout, immutable input commit, owned execution checkout and
+late-selected destination. Register allocation before author adapters, retain
+input under owned Git refs and keep continuation keyed to common repository and
+project identity. Resolve canonical specifications through their existing owner
+inside the registered checkout. Guard mutation and process output boundaries.
+
+Use the existing Worktree manifests, candidate transaction and promotion owner.
+Destination generations bind the observed human branch and HEAD or an owned
+fresh-default checkout. Preserve creation provenance without requiring its branch.
+Freshly observe the remote default before classifying or promoting a human branch; stale local hints do not authorize a default-branch write. Candidate ownership must not reserve human refs during reconciliation/validation.
+Only final promotion is serialized; recheck identity, cleanliness and validated
+commit/tree. Journal effects before promotion and reconcile Git proof on replay.
+Archive receipts on movement without erasing failures or charging product repairs.
+
+Reconciliation uses original input, complete workflow delta and destination,
+including squash-equivalence and deleted pre-run changes. Ordinary conflict
+resolution occurs in the candidate and receives fresh combined acceptance.
+Contradictory accepted requirements return precise decision evidence.
+
+Register repair ownership in the source repository with explicit path claims and
+reviewed revision. The supported installer authenticates this provenance and
+builds immutable content-addressed run bundles from the sealed commit file
+inventory and modes, verifying bytes and retaining dependency closure,
+instructions and hooks. Ignored working files are excluded, and interrupted
+copies converge executable modes before publication. Allocation rechecks
+coordinator and authoring authority under the repair lock. Bind helper resolution to the authenticated run; run
+repair never replaces unrelated installed helpers. Adoption is a quiescent,
+reviewed, tested version transition preserving pause, locked plans and budgets.
+Stopped blocked writers retain canonical termination, result, candidate and
+released-resource proof without deferral or task admission. Adoption reports
+retained frozen bases that still need the existing helper revision/cohort owner;
+it never transfers historical acceptance. Unmanaged retained checkpoints are
+rejected before adoption publication. Their workspace migration is not
+implemented and no migration command is available.
+Bootstrap/global hook activation remains owned by setup and independently tested.
+
+#### Selected Option
+
+Extend shared Worktree allocation, destination, candidate, promotion and runtime
+owners so both public coordinators consume one implementation.
+
+#### Alternatives Considered
+
+Run-long human checkout freezes, direct checked-out ref updates, blanket conflict
+resolution, silent retained-run conversion and globally replacing active helpers.
+
+#### Architecture
+
+Intake allocates; author/launch guards enforce owned paths; canonical spec owner
+publishes; execution retains committed input and immutable runtime; aggregation
+selects and validates a destination generation; promotion serializes briefly;
+recovery observes durable intent and Git state before completing or waiting.
+
+#### Implementation Boundaries
+
+Change shared Worktree, installer/runtime, support repair, commit/publication
+consumers and workflow instructions. Do not change application contracts or
+resume an existing paused application run. Public workflow invocation stays stable.
+
+#### Test-First Success Criteria
+
+- TDD-001: Both workflows isolate before all writes and survive human Git work.
+- TDD-002: Only exact validated generations promote; interrupted effects recover.
+- TDD-003: Authenticated bundles isolate repairs and explicit paused-run adoption.
+
+#### Validation Plan
+
+Run focused owner tests then adjacent integration, specs and alignment checks.
+Validate exact source, installed bundle, native activation and delivered tree as
+separate evidence; release acceptance requires observed native workflow trials.
+
+#### Test Plan
+
+Cover default/feature/linked starts, dirty inputs, branch switches/deletion,
+replacement/default destinations, squash/text/rename/delete/binary/spec conflicts,
+concurrency, forged/stale receipts and crashes across promotion/publication/cleanup.
+Test two pinned runtimes, repair provenance, quiescence and pause preservation.
+
+#### Evaluation Plan
+
+Qualify disposable installation before activation. Observe fresh native Implement
+and SDLC trials without using or resuming paused retained application work.
+
+#### Rollout And Rollback
+
+Qualify disposable installs before activation. Adopt retained runs explicitly at
+quiescence; preserve previous bundles, evidence and pause for rollback.
+
+#### Done Definition
+
+All source and integration checks pass; native activation and end-to-end delivery
+are observed independently before release qualification.
+
+#### Implementation Evidence
+
+Implemented shared isolation, immutable input refs and runtime bundles, registered
+source repairs, late destination generations, explicit-input reconciliation,
+short commit/promotion serialization, durable recovery and owned process paths.
+Run entrypoints preserve arguments, reject abbreviated selectors and resolve all
+batch assignments against authenticated runtime versions. Public usage is unchanged.
+Canonical inspection children retain author or material-adoption custody and
+run from private storage with an explicit Git location; writes retain full
+workspace checks. Recovery finalizes a completed promotion before rebuilding
+a candidate, preserving later human commits and checkout switches.
+Issue handoffs preserve sealed execution evidence and bind their delivered
+commit and UAT eligibility to independently verified combined delivery.
+Implement continuation with no runtime binding retains its quiescent metadata
+transfer. SDLC follows FEAT-094: public intake binds HQ, and only an observed
+separate coordinator claims recovery authority. Custody recovery and explicit
+reviewed runtime adoption precede ordinary execution. Both paths preserve pause,
+plans, budgets, inputs and policy. Invalid bindings and pending historical
+cooperative handoffs require their exact retained owner; no silent conversion.
+
+AC-008 is partially implemented: registered owned runs support explicit
+quiescent runtime adoption with preserved pause, plans, evidence and budgets.
+Migration of retained unmanaged execution checkpoints remains outstanding
+approved-plan work; rejection preserves their existing state.
+
+New runtime manifests bind normalized executable modes as well as bytes, including
+initial bundles. Verification authenticates every recorded mode; historical
+byte-only manifests retain their original evidence unchanged. Canonical Python
+helper commands include `-B` before the script so fresh processes cannot create
+undeclared bytecode inside immutable bundles.
+
+#### Verification Evidence
+
+Disposable source checks cover both workflow owners and real Git operations.
+Focused source checks qualify runtime/support packaging, authorization, process
+custody, promotion recovery and adjacent execution contracts. Failed pre-repair
+trials remain distinct from successful corrected trials. Executable tests create
+and consume assignments through pinned entrypoints; synthetic fixture identities
+do not establish native worker activation.
+
+Disposable installation parity is checked separately against source bytes,
+executable modes and required hook payloads/registrations. Native configuration
+and hook discovery were observed, but authentication was unavailable in the
+isolated native home. Native hook activation and end-to-end Implement/SDLC
+delivery remain NOT_RUN; release acceptance is incomplete. Canonical contradictory
+requirement reconciliation also remains unqualified: existing specification
+conflict tests exercise file conflict handling. The requirement remains active,
+and this feature is implemented rather than release-verified. No paused
+application run was resumed.
+
+<!-- /FEATURE: FEAT-093 -->
+
+<!-- markdownlint-disable-next-line MD013 -->
+<!-- FEATURE: FEAT-094 reqs=REQ-094 status=ready delivery=implemented priority=P0 version=1 -->
+### FEAT-094: Independent HQ and coordinator continuation
+
+#### Requirements Covered
+
+- REQ-094: Recover and continue through a new HQ without session identifiers.
+
+#### Context Evidence
+
+Before this change, intake transferred coordinator identity before pending author
+custody could be closed. The same-session source pin also prevents a reviewed verifier from
+closing a successful historical body. Existing graceful handoff requires the old
+coordinator to participate and does not cover a live but incapable coordinator.
+
+#### Design Details
+
+Keep logical project discovery and all existing effect owners. Add independent
+HQ and coordinator generations plus one local continuation transaction containing
+references, original authority snapshots, launch reservation and role claims.
+Public start/continue always enters HQ. A private coordinator claim establishes
+execution identity; it never invokes public continue recursively. Rebinding HQ
+alone changes no coordinator, worker, pause or execution authority.
+
+Observe native coordinator capability before replacement. A healthy coordinator
+continues under its existing generation. An incapable coordinator is fenced for
+new effects while previously granted workers and evaluations drain. Unknown
+writers remain unknown; owner recovery decides which independent work can proceed.
+Reserve a successor launch exactly once and reconcile an uncertain tool outcome
+against the native handle before retry. Persist the claim before admitting work.
+Retire an exactly observed failed bound child only before its claim journal.
+An immutable retirement receipt fences that child before clearing the launch;
+replay completes an interrupted retirement and never clears a newer launch.
+Retired unclaimed children are not historical coordinators or worker observers.
+Unknown launches and partial claims retain their existing reconciliation owner.
+Private provider-tagged routing handles retain current coordinator and current
+and retired HQ reachability; their hashes and generations remain authoritative.
+
+The index references owner records for HQ obligations, checkpoint/factory/steering,
+workers and support tasks, author/preflight custody, evaluator/UAT results, runtime
+and resource leases, support repair and paired specs, and delivery/cleanup effects.
+Reconstruct omissions from owners; the index never replaces their validation.
+Replacement coordinators receive recovery-only authority. Explicit narrow owner
+adapters close historical effects, retain producer provenance and permit a sealed
+verifier to inspect original native evidence without impersonating its producer.
+Unknown or malformed native evidence fails closed. A verified no-dispatch poll
+may be skipped only within the authenticated original exec/poll chain.
+Corrective worker draining forwards the exact original regression-oracle evidence
+through the existing completion validator. Recovery completion distinguishes
+issued writers from fully prepared allocations that never launched. The latter
+remain allocated only after canonical assignment and reservation validation,
+untouched task state, absent native/effect records, and clean registered checkouts
+at the expected heads. Project and execution locks cover readiness publication;
+partial preparation, live evaluators, leases and later controls remain blockers.
+No assignment, wave membership, capacity charge or repair attempt is reset.
+Fresh intake without executions or allocations retains deferred capacity admission.
+An existing prephase outer lease is authenticated through its owner without
+acquiring or changing it; unrelated orphan records still block readiness.
+
+HQ repair grants are scoped to source repair, not product execution or repair
+accounting. Retained adoption records predecessor state, generations, reviewed
+verifier/runtime and pending inventory. It preserves history and pause. Ordinary
+execution is enabled only after custody, writers, runtime, steering and all
+applicable owner checks pass; later pause/cancel wins over earlier continue intent.
+Successful private coordinator resume journals the accepted global pause as a new
+running checkpoint, preserving its immutable predecessor and all counters, evidence
+and repair pointers. Interrupted publication replays the exact intent under current
+role authority, including after HQ replacement. Later controls, incoherent state
+and independent human gates reject before ordinary continuation effects.
+
+Recovery presents one derived inventory using workspace registrations, phase and
+execution journals, delivery receipts and Git worktree registration. These existing
+owners remain authoritative; no second mutable worktree manifest is introduced.
+The agent handles recoverable workflow defects and dispatches the exact next
+unfinished task. Completed slices and completed task bodies are never replayed.
+
+Protected archive bindings retain their original recorded device namespace while
+validating the original canonical run path and root inode. The current device
+number must agree across the pinned run, store and activity lock during each
+operation; the original lock inode and independently held intent/content proofs
+remain mandatory. A changed numeric device observation alone neither proves a
+changed filesystem nor requires retirement. Every read still checks all archived
+payloads and refuses changed paths, substituted locks, concurrent writers and
+corruption. New recovery attempts verify the original capture under its original
+binding independently of their own new attempt binding. No archived proof is
+rewritten. This avoids a second migration/manifest path; broaden only if an actual
+supported relocation is requested and separately designed.
+
+A prepared initial-TDD environment failure uses a counted setup retry at its
+retained checkpoint. Reassessment appends a supported classification for the same
+event without rewriting the old blocked route or resetting allowances. Dispatch
+binds the original failed invocation and freezes draft hashes/modes, integration
+head and fingerprints with no workers. The existing process supervisor executes
+the exact command once and a producer receipt records outcome and quiescence.
+Successful completion verifies that receipt and unchanged inputs; interruption
+without a result requires diagnosis rather than replay. This clears only setup,
+not TDD qualification, sealing or implementation admission.
+A failed producer receipt completes through failed verification, preserving its
+charged attempt and requiring fresh diagnosis without asserting causal recurrence.
+Authenticate the exact immutable failed receipt on completion and replay; replaying
+a terminal command result never executes the command again or grants acceptance.
+Prepared checkpoints bind basis and plan alongside context fingerprints. Derive
+setup contract hashes from the authenticated selected basis, locked plan bytes and
+retained canonical pair; retain every phase fingerprint in the retry snapshot.
+Do not require later-phase fingerprint fields or rewrite the saved checkpoint.
+Hash every retained regular input in bounded streaming buffers, including large
+accepted design reports. Bound the complete inventory and verify opened descriptors,
+byte counts and unchanged path metadata; never omit a report to fit a per-file cap.
+
+Initial sealing screens complete Git diffs with full postimage object identities.
+For bounded Python blobs, parse the complete immutable postimage and recognize
+only exact Name expressions used as call keyword values. Match the added line and
+UTF-8 source coordinates before excluding that reference from the generic literal
+assignment detector. Multiline calls gain no general bare-name exemption; literals,
+provider patterns, malformed syntax and strings remain screened. No source executes
+and no raw content is persisted. Both staged and committed checks use this path.
+
+Completed dependency pin correction uses the composition owner's unchanged merge
+policy with structured conflict output. A projection can supply clean selected
+driver blobs while retaining unrelated regular-file content conflicts and the
+actual failed full-merge status. Require exact conflict closure, disjoint selected
+paths and unchanged derived payload obligations; structural or selected conflicts
+deny. Content-addressed projection journals bind current inputs without rewriting
+earlier failed derivations. Before and after pin commits, only incoming pin spans
+and unresolved marker labels may differ. Ordinary composition still requires a
+clean full merge and all original checks, and same-aggregate document resolution
+can change only the retained unresolved paths beyond the frozen projection.
+
+Accepted material corrections use a coordinator-authenticated queued publication
+step when no initiating worker or execution exists. Validate the complete reviewed
+prospective source bundle, unchanged source IDs/coverage and unchanged program,
+then publish exact source preimages and the canonical pair at the managed aggregate.
+Check the lease and index flags before any canonical effect. Immutable publication
+and commit intents reconcile interruptions and record the one exact managed child.
+The pending queue remains fenced; no candidate, task, receipt or budget is rewritten.
+Ordinary material steering then accepts the adjacent objective, admits the program,
+settles impact, advances the epoch, and rebinds/replans unfinished work before
+resume-replanned. Historical deliveries remain historical; current phase acceptance
+uses fresh qualification. No fake worker dispatch or case-specific capture is needed.
+
+Completed-test recovery may carry the exact existing Implement skill,
+implementation-loop reference and SDLC state-schema identities through the
+completed-test helper review. The immutable basis chain must declare every
+changed identity and preserve non-identity contracts. This carries provenance
+only: current helper qualification, the same charged correction and fresh final
+validation remain mandatory. Product instructions and undeclared paths remain
+excluded. Setup retries use the canonical author/material custody guard and
+validation operation inventory while their owned process runs, with current
+coordinator/dispatch checks throughout and proven termination before release.
+
+#### Selected Option
+
+Extend existing skills and owner journals on the laptop with one role-aware
+continuation transaction and explicit recovery adapters.
+
+#### Alternatives Considered
+
+A persistent service, requiring the old conversation, making HQ the coordinator,
+copying many handoff documents, force-replaying bodies and blind successor launches.
+
+#### Architecture
+
+Public HQ intake discovers the run; role authority and launch journal bind a
+separate coordinator; existing owners reconcile effects; qualified runtime adoption
+precedes ordinary continuation. Native host tools supply observations and launches.
+
+#### Implementation Boundaries
+
+Change canonical skills source, tests and documentation. Preserve Implement and
+existing owner safeguards. Do not change application product contracts or introduce
+a broad unmanaged-run migration. Installation uses the existing scoped script.
+
+#### Test-First Success Criteria
+
+- TDD-001: HQ rebinding leaves a healthy coordinator and workers unchanged.
+- TDD-002: Racing or interrupted successor launches produce one claimed coordinator.
+- TDD-003: Recovery closes original terminal effects without replay or budget reset.
+- TDD-004: Stale roles, malformed evidence and unknown writers cannot gain effects.
+
+#### Validation Plan
+
+Run focused CLI/owner tests, adjacent regression suites, paired specs and alignment.
+Check installation parity separately from native activation and actual continuation.
+
+#### Test Plan
+
+Cover default project resolution, no-session-id discovery, HQ replacement, live
+worker drain, coordinator incapacity, stale generations, crash/replay at each
+transaction boundary, pending author closure and source drift, runtime adoption,
+pause/cancel precedence, support repair scope and preserved delivery/UAT receipts.
+
+#### Evaluation Plan
+
+Use disposable native public-entry trials with frozen expected behavior. Then
+observe authorized retained recovery and first real coordinator progress separately.
+
+#### Rollout And Rollback
+
+Install reviewed source through the repository installer. Preserve prior runtime
+bundles and immutable records. Unsupported or uncertain evidence waits with an exact
+next action; rollback never resets failed history or pending native custody.
+
+#### Done Definition
+
+Focused and adjacent checks pass, source and installed files agree, and native
+role claim/recovery behavior is observed or its exact external blocker is reported.
+
+#### Implementation Evidence
+
+Implemented `workflow_hq.py` as the role and continuation owner, with separate
+HQ/coordinator generations, one journaled native launch, exact successor claim,
+replay across claim write cuts, retained inventory and later pause/cancel control.
+Private provider-tagged native handles retain exact coordinator/HQ routing across
+recovery completion and HQ replacement; public projections omit those handles.
+Public intake defaults to the selected cwd and leaves execution to the separately
+claimed coordinator. Stop uses that coordinator's private continuation path.
+
+`workflow_author_recovery.py` authenticates the original producer source, composed
+role ancestry, body/candidate and native terminal without replay. A distinct
+reviewed verifier closes original successful or caught failed effects; incomplete
+results stay unknown. `workflow_recovery_drain.py` admits only exact previously
+issued worker attempts, including original startup grants and termination-bound
+lease release. Current product inputs remain checked against the retained basis;
+a new verifier reads original runtime helper identities without replacing them.
+
+HQ support repair allocation, sealing and installer packaging retain the same
+charged dispatch and isolate source authorship from product effects. Qualified
+runtime adoption remains an explicit quiescent coordinator operation. Existing
+Implement intake and historical cooperative-handoff owners retain their boundaries.
+`workflow_checkpoint_resume.py` publishes the accepted global lifecycle projection
+after successful private continuation. Its intent, checkpoint, latest pointer,
+current state, history and completion receipt support exact replay. Execution phase
+owners and their remaining qualification gates retain separate authority.
+Docs, hook behavior and native verifier role/continuation contracts are aligned.
+
+#### Verification Evidence
+
+Focused real-Git and fresh-process source checks pass for independent HQ binding,
+private native routing, single-launch races, unclaimed-child retirement and write
+cuts, repeated coordinator succession, original author exit-zero/nonzero retention,
+and issued-worker drain with its original pin and a live peer unchanged. Startup
+admission authenticates initial runtime/workspace records and completed role
+ancestry, including pre-phase replacements, while rejecting unrelated recovery
+records. Source provenance uses fixed read-only Git metadata queries independent
+of the product repository profile; injected overrides cannot redirect those queries
+or relax product Git restrictions. Packaged adoption resolves its authenticated
+logical catalog before checking installed source provenance; a fresh-process
+regression exercises the immutable packaged entrypoint itself.
+A missing-pin recovery inventory validates admitted historical assignments against
+their frozen basis and helper identities in a bounded read-only scope. It rejects
+active/reserved writers, resets scope after every exit, and grants no executable
+helper authority. A real admitted-history fixture closes original finished author
+custody before adoption while ordinary assignment validation remains denied.
+
+Seven Stop-hook checks and nine verifier startup/continuation cases pass. The
+composition fixtures use synthetic native observations and deterministic CPU input;
+they do not qualify live native activation or host-capacity admission. Focused
+review, changed-scope Python/Markdown checks, skill structure and test-catalog
+wiring pass. The global resume regression first reproduced a successful return
+with a still-paused checkpoint. Six focused checks then pass for actual private CLI
+resume, repeated continuation, seven publication write cuts after HQ replacement,
+checkpoint-only evidence retention, later controls, inconsistent projections,
+independent human gates and ordinary-intake refusal. Earlier failed evidence is
+retained privately.
+
+Post-change alignment reproduced and repaired dropped corrective regression evidence,
+never-issued allocations stranding recovery, initial bundle mode omissions, and
+fresh-process bytecode contamination from returned helper commands. Focused checks
+cover exact-oracle rejection, original issued-worker completion beside an untouched
+allocation, contradictory native/effect records, partial preparation, readiness
+publication interruption, fresh intake and prephase coordinator replacement. Runtime
+checks cover mode-only identity changes, mode tampering, interrupted copy and
+historical byte-only adoption; returned steering argv executes verbatim without
+inherited bytecode suppression and leaves its bundle intact. Delivery regressions
+cover interrupted destination creation before reselection and false cleanup claims
+from dangling links or retained Git registrations. These remain local source proofs.
+
+Scoped installation verifies source bytes and executable modes across eight
+affected skills. An authorized retained application run exercised actual native
+HQ binding, separate coordinator claim, original terminal closure without replay,
+reviewed runtime adoption, recovery completion and private coordinator resume.
+Protected historical records and the original closure proof remained unchanged;
+unsupported execution bases retain their qualification requirements.
+
+Disposable native public-entry trials remain unqualified; failed driver trials
+and their cleanup are retained. Installation parity, retained recovery and complete
+application delivery remain separate proof boundaries. Recovery success does not
+claim completion of the application's remaining repair or delivery work.
+
+<!-- /FEATURE: FEAT-094 -->
 
 <!-- maintain-project-specs:design:end -->
 <!-- markdownlint-enable MD001 MD024 -->

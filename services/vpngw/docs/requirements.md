@@ -4190,9 +4190,59 @@ configurations and existing deployment owners, without a new runtime daemon.
 #### Acceptance Criteria
 
 - Add pair create-config, pair apply and observational pair status. Generate two
-  ordinary deployment files plus a pair manifest for Single-Single, Single-HA and
-  HA-HA. Validate reciprocal prefixes, distinct private regional ASNs, mirrored
+  ordinary deployment files plus a pair manifest for Single-Single, Single-HA,
+  HA-Single and HA-HA. Validate reciprocal prefixes, distinct private regional ASNs, mirrored
   inside addresses, matching crypto and every configured owner combination.
+- The normal journey is `pair create-config --name NAME`, then
+  `pair apply NAME/pair.json`. Default output is the private `./NAME/` directory.
+  No seeds in a terminal starts the shared offline wizard; explicit interactive
+  mode forces it. Two seeds retain deterministic generation; one seed, seeds
+  with interactive mode, or headless generation without seeds fails clearly.
+- The `pair --help` examples show `create-config`, `apply` and `status`
+  as a complete creation, deployment and inspection sequence. Help identifies
+  `a.config.yaml` and `b.config.yaml` as ordinary regional configurations and
+  `pair.json` as their JSON coordination manifest, all under the private output
+  directory alongside required recovery files.
+- After successful pair deployment, support ordinary apply, confirmed apply
+  --repair and observational status against either saved regional YAML, with
+  separately selected regional authentication and no dependency on pair metadata.
+  Limit administrative effects to the selected region (both local members for
+  VM-HA); preserve retained VM/disk identity, pair intent and peer configuration.
+  A repair may interrupt traffic and peer runtime may react. Preserve truthful
+  readiness when the peer is unavailable, repair recovery and later pair reapply.
+  Use pair apply for initial deployment and interrupted pair recovery. Standalone
+  commands do not select manifest profiles or update saved pair intent; edits to
+  that intent remain unsupported by pair admission.
+- Exclude overlapping pair network preparation/settlement and standalone regional
+  apply/repair through the same local project/gateway writer lock. Bind reciprocal
+  endpoints only while holding both regional locks in deterministic order, before
+  either YAML write. Fail fast on contention with the affected region and retry
+  guidance; preserve filesystem/security failures as distinct failures. Reload and
+  validate reviewed inputs after acquisition. Keep status observational and release
+  regional locks before launching deployment children. This is local writer
+  exclusion within the same user/runtime directory, not distributed locking.
+- Ask shared routing/deployment defaults once and collect each side's project,
+  region, profile, network/subnet, prefixes and explicit Single-VM/VM-HA choice.
+  Derive names, members, ASNs, tunnel identities, reciprocal values and inline
+  PSKs automatically. Preserve the ordinary configuration wizard.
+- Confirm a combined redacted review before persisting a complete validated
+  generation record. Publish the manifest last; interrupted publication resumes
+  without new secrets or questions. Directory mode is 0700, private files 0600;
+  a generated .gitignore excludes all contents. Reject foreign or changed output.
+- Plain pair apply validates both sides, reviews and prepares networking,
+  binds endpoints, reviews both structured deployment plans, deploys concurrently
+  and verifies forwarding, encrypted routes and workload route coverage.
+  Separate default-No confirmations approve exact networking and deployment
+  effects. Planner/type-tagged approvals dispatch through their native owners.
+  Headless use never silently approves new effects; advanced preparation,
+  dry-run and per-side approval controls remain available.
+- Hold one writer lock across orchestration; bind durable phase/approval recovery
+  to configurations, profiles, artifact and reviewed effects. Reconcile ambiguous
+  outcomes and partial endpoint publication before retries. Changed effects get
+  a new review; preserve successful regional resources after partial failure.
+  Show A/B progress, topology, regions, paths, readiness and exact recovery action.
+  Report workload traffic as "not tested". Local delivery is independent of
+  deferred live deployment and workload qualification.
 - Persist stable path/assignment identities and protected shared credentials;
   repeats reuse them without regeneration or exposing secrets. Preserve supplied
   configurations and unrelated infrastructure.

@@ -6,6 +6,7 @@ private assignment file and generated private deployment configurations.
 
 from __future__ import annotations
 
+import contextlib
 import fcntl
 import ipaddress
 import json
@@ -33,6 +34,7 @@ SCHEMA = "nebius-vpngw.pair.v1"
 SIDES = ("a", "b")
 MANIFEST = "pair.json"
 ASSIGNMENTS = ".pair-assignments.json"
+GENERATION = ".pair-generation.json"
 
 
 def endpoint(side: str, index: int) -> str:
@@ -191,9 +193,235 @@ def _bytes(value: dict) -> bytes:
 def _publish_exact(path: Path, content: bytes) -> None:
     old = read_private_file(path, required=False)
     if old is None:
-        publish_new(path, content)
+        staging = path.parent / ".pair-staging"
+        publish_new(
+            path,
+            content,
+            staging_directory=staging if path.name != ".gitignore" else None,
+        )
     elif old != content:
         raise ValueError("Existing pair output differs from its saved assignments")
+
+
+def validate_name(name: str) -> None:
+    if not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,28}[a-z0-9])?", name):
+        raise ValueError("Pair name must be a lowercase gateway name of at most 30 characters")
+
+
+@contextlib.contextmanager
+def generation_writer(directory: Path):
+    protected_directory(directory)
+    fd = os.open(directory / ".pair.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    try:
+        metadata = os.fstat(fd)
+        if not stat.S_ISREG(metadata.st_mode) or metadata.st_nlink != 1:
+            raise ValueError("Pair lock must be a regular private file")
+        read_private_file(directory / ".pair.lock")
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise RuntimeError("Another pair writer is still running") from None
+        yield
+    finally:
+        os.close(fd)
+
+
+def generation(
+    name: str,
+    left: dict,
+    right: dict,
+    *,
+    mode: str,
+    profile_a: str | None = None,
+    profile_b: str | None = None,
+    assignment: dict | None = None,
+) -> dict:
+    """Build and validate a complete private publication in memory."""
+    validate_name(name)
+    if mode not in {"static", "bgp"}:
+        raise ValueError("Pair mode must be static or bgp")
+    profiles = _profiles({"a": profile_a, "b": profile_b})
+    seeds = {side: _seed(seed, name, side) for side, seed in zip(SIDES, (left, right), strict=True)}
+    _prefixes(seeds)
+    if seeds["a"]["region_id"] == seeds["b"]["region_id"]:
+        raise ValueError("Paired deployments require distinct regional bindings")
+    assignment = assignment or _assign(name, seeds, mode, profiles)
+    if assignment["identity"] != digest([name, seeds, mode, profiles]):
+        raise ValueError("Pair seed intent changed; use a new output directory")
+    if _profiles(assignment.get("operator_profiles")) != profiles:
+        raise ValueError("Pair operator profiles differ from saved assignments")
+    generated = render(seeds, assignment, mode)
+    deployments = {
+        side: {
+            "config": f"{side}.config.yaml",
+            "intent": digest(config),
+            "project": config["project_id"],
+            "region": config["region_id"],
+            "gateway": config["gateway_group"]["name"],
+            "members": config["gateway_group"]["instance_count"],
+            "asn": assignment["asns"][side],
+        }
+        for side, config in generated.items()
+    }
+    manifest = {
+        "schema": SCHEMA,
+        "name": name,
+        "identity": assignment["identity"],
+        "mode": mode,
+        "operator_profiles": profiles,
+        "deployments": deployments,
+        "paths": [
+            {
+                **{key: value for key, value in path.items() if key != "psk"},
+                "credential_ref": ASSIGNMENTS + "#" + path["id"],
+            }
+            for path in assignment["paths"]
+        ],
+    }
+    return {
+        "schema": "nebius-vpngw.pair-generation.v1",
+        "seeds": seeds,
+        "configs": generated,
+        "assignment": assignment,
+        "manifest": manifest,
+    }
+
+
+def _check_generation(record: dict) -> None:
+    manifest = record["manifest"]
+    rebuilt = generation(
+        manifest["name"],
+        record["seeds"]["a"],
+        record["seeds"]["b"],
+        mode=manifest["mode"],
+        profile_a=manifest["operator_profiles"]["a"],
+        profile_b=manifest["operator_profiles"]["b"],
+        assignment=record["assignment"],
+    )
+    if "publication" in record:
+        publication = record["publication"]
+        if (
+            not isinstance(publication, dict)
+            or set(publication) != {"device", "inode"}
+            or any(type(value) is not int or value < 0 for value in publication.values())
+        ):
+            raise ValueError("Pair publication identity is malformed")
+        rebuilt["publication"] = publication
+    if record != rebuilt:
+        raise ValueError("Saved pair generation is inconsistent")
+
+
+def _publish_generation(directory: Path, record: dict) -> Path:
+    _check_generation(record)
+    # A saved record authorizes only its fixed outputs, never arbitrary files.
+    allowed = {
+        ".pair.lock",
+        GENERATION,
+        ASSIGNMENTS,
+        ".gitignore",
+        "a.config.yaml",
+        "b.config.yaml",
+        ".pair-staging",
+    }
+    if any(path.name not in allowed for path in directory.iterdir()):
+        raise ValueError("Pair directory contains foreign files; use a new output directory")
+    saved = read_private_file(directory / GENERATION, required=False)
+    if saved is None and any(
+        path.name not in {".pair.lock", ".gitignore"} for path in directory.iterdir()
+    ):
+        raise ValueError("Pair directory contains foreign files; use a new output directory")
+    if len(_bytes(record)) > 65536:
+        raise ValueError("Pair generation exceeds the private record size limit")
+    # Exclusion must precede the first secret, including interrupted publication.
+    _publish_exact(directory / ".gitignore", b"*\n")
+    staging = directory / ".pair-staging"
+    if saved is not None:
+        retained = json.loads(saved)
+        _check_generation(retained)
+        record = {**record, "publication": retained["publication"]}
+        metadata = staging.lstat()
+        protected_directory(staging)
+        if record["publication"] != {"device": metadata.st_dev, "inode": metadata.st_ino}:
+            raise ValueError("Pair publication staging identity changed")
+    else:
+        staging.mkdir(mode=0o700)
+        metadata = staging.lstat()
+        record = {**record, "publication": {"device": metadata.st_dev, "inode": metadata.st_ino}}
+    if len(_bytes(record)) > 65536:
+        raise ValueError("Pair generation exceeds the private record size limit")
+    try:
+        _publish_exact(directory / GENERATION, _bytes(record))
+    except BaseException:
+        # Before a durable generation exists, only an empty directory is ours
+        # to remove. Process-death leftovers without that record stay untrusted.
+        if saved is None and not (directory / GENERATION).exists():
+            with contextlib.suppress(OSError):
+                staging.rmdir()
+        raise
+    _publish_exact(directory / ASSIGNMENTS, _bytes(record["assignment"]))
+    for side in SIDES:
+        _publish_exact(
+            directory / f"{side}.config.yaml",
+            yaml.safe_dump(record["configs"][side], sort_keys=True).encode(),
+        )
+    _publish_exact(directory / MANIFEST, _bytes(record["manifest"]))
+    load(directory / MANIFEST)
+    return directory / MANIFEST
+
+
+def publish(directory: Path, record: dict) -> Path:
+    directory = directory.expanduser().absolute()
+    with generation_writer(directory):
+        if (directory / MANIFEST).exists():
+            existing, _ = load(directory / MANIFEST)
+            if existing != record["manifest"]:
+                raise ValueError("Pair seed intent changed; use a new output directory")
+            return directory / MANIFEST
+        return _publish_generation(directory, record)
+
+
+def resume(
+    directory: Path,
+    name: str,
+    *,
+    mode: str | None = None,
+    profile_a: str | None = None,
+    profile_b: str | None = None,
+) -> Path | None:
+    """Recover a confirmed generation, or validate an already completed pair."""
+    validate_name(name)
+    directory = directory.expanduser().absolute()
+    if not directory.exists() and not directory.is_symlink():
+        return None
+    with generation_writer(directory):
+        if (directory / MANIFEST).exists():
+            manifest, _ = load(directory / MANIFEST)
+            record = None
+        else:
+            raw = read_private_file(directory / GENERATION, required=False)
+            if raw is None:
+                ignore = read_private_file(directory / ".gitignore", required=False)
+                if ignore not in {None, b"*\n"} or any(
+                    p.name not in {".pair.lock", ".gitignore"} for p in directory.iterdir()
+                ):
+                    raise ValueError(
+                        "Pair directory contains foreign files; use a new output directory"
+                    )
+                return None
+            record = json.loads(raw)
+            _check_generation(record)
+            manifest = record["manifest"]
+        if (
+            manifest["name"] != name
+            or mode is not None
+            and manifest["mode"] != mode
+            or any(
+                profile is not None and manifest["operator_profiles"][side] != profile
+                for side, profile in (("a", profile_a), ("b", profile_b))
+            )
+        ):
+            raise ValueError("Pair seed intent changed; use a new output directory")
+        return _publish_generation(directory, record) if record else directory / MANIFEST
 
 
 def create(
@@ -206,70 +434,29 @@ def create(
     profile_a: str | None = None,
     profile_b: str | None = None,
 ) -> Path:
-    if not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,28}[a-z0-9])?", name):
-        raise ValueError("Pair name must be a lowercase gateway name of at most 30 characters")
-    if mode not in {"static", "bgp"}:
-        raise ValueError("Pair mode must be static or bgp")
-    profiles = _profiles({"a": profile_a, "b": profile_b})
-    configs = {
-        side: _seed(seed, name, side) for side, seed in zip(SIDES, (left, right), strict=True)
-    }
-    _prefixes(configs)
-    if configs["a"]["region_id"] == configs["b"]["region_id"]:
-        raise ValueError("Paired deployments require distinct regional bindings")
+    # Validate before creating any directory. Reuse saved credentials on retry.
     directory = directory.expanduser().absolute()
-    protected_directory(directory)
-    fd = os.open(directory / ".pair.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
-    try:
-        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        saved = read_private_file(directory / ASSIGNMENTS, required=False)
-        assignment = json.loads(saved) if saved else _assign(name, configs, mode, profiles)
-        if assignment["identity"] != digest([name, configs, mode, profiles]):
-            raise ValueError("Pair seed intent changed; use a new output directory")
-        if _profiles(assignment.get("operator_profiles")) != profiles:
-            raise ValueError("Pair operator profiles differ from saved assignments")
-        if (directory / MANIFEST).exists():
-            existing, _ = load(directory / MANIFEST)
-            if existing["identity"] != assignment["identity"]:
-                raise ValueError("Pair manifest identity changed")
-            return directory / MANIFEST
-        generated = render(configs, assignment, mode)
-        # Persist secrets before any output so interrupted creation cannot
-        # regenerate path credentials or choose new identities on retry.
-        _publish_exact(directory / ASSIGNMENTS, _bytes(assignment))
-        deployments = {}
-        for side in SIDES:
-            filename = f"{side}.config.yaml"
-            content = yaml.safe_dump(generated[side], sort_keys=False).encode()
-            _publish_exact(directory / filename, content)
-            deployments[side] = {
-                "config": filename,
-                "intent": digest(generated[side]),
-                "project": generated[side]["project_id"],
-                "region": generated[side]["region_id"],
-                "gateway": generated[side]["gateway_group"]["name"],
-                "members": generated[side]["gateway_group"]["instance_count"],
-                "asn": assignment["asns"][side],
-            }
-        manifest = {
-            "schema": SCHEMA,
-            "name": name,
-            "identity": assignment["identity"],
-            "mode": mode,
-            "operator_profiles": profiles,
-            "deployments": deployments,
-            "paths": [
-                {
-                    **{key: value for key, value in path.items() if key != "psk"},
-                    "credential_ref": ASSIGNMENTS + "#" + path["id"],
-                }
-                for path in assignment["paths"]
-            ],
-        }
-        _publish_exact(directory / MANIFEST, _bytes(manifest))
-        return directory / MANIFEST
-    finally:
-        os.close(fd)
+    assignment = None
+    if directory.exists():
+        safe_ancestors(directory / ASSIGNMENTS)
+        raw = read_private_file(directory / GENERATION, required=False)
+        if raw is not None:
+            record = json.loads(raw)
+            _check_generation(record)
+            assignment = record["assignment"]
+        else:
+            raw = read_private_file(directory / ASSIGNMENTS, required=False)
+            assignment = json.loads(raw) if raw else None
+    record = generation(
+        name,
+        left,
+        right,
+        mode=mode,
+        profile_a=profile_a,
+        profile_b=profile_b,
+        assignment=assignment,
+    )
+    return publish(directory, record)
 
 
 def load(path: Path, *, resolved: bool = False) -> tuple[dict, dict[str, dict]]:
@@ -380,7 +567,8 @@ def load(path: Path, *, resolved: bool = False) -> tuple[dict, dict[str, dict]]:
 def bind_endpoints(path: Path) -> None:
     """Publish reciprocal addresses after BOTH existing network owners prepare.
 
-    The caller owns .pair.lock. A partial publication is resumable: admission
+    The orchestration caller owns .pair.lock and both regional writer locks.
+    A partial publication is resumable: admission
     accepts only an original placeholder or the exact reciprocal allocation.
     """
     manifest, configs = load(path)

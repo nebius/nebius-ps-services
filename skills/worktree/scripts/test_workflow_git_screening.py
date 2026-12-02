@@ -7,7 +7,7 @@ import unittest
 from unittest import mock
 
 import workflow_execution as engine
-from workflow_security import SensitiveTextStream, contains_sensitive
+from workflow_security import GitSensitiveTextStream, SensitiveTextStream, contains_sensitive
 
 
 class StreamingScreeningTests(unittest.TestCase):
@@ -53,6 +53,29 @@ class StreamingScreeningTests(unittest.TestCase):
                 with self.assertRaises(error):
                     engine._git_contains_sensitive(Path.cwd(), ["diff"])
 
+    def test_postimage_reference_requires_exact_line_and_object(self):
+        source = b"result = consume(\n    token=synthetic_fixture_reference,\n)\n"
+        oid = "a" * 40
+        patch = ("diff --git a/test.py b/test.py\nindex " + "0" * 40 + ".." + oid
+                 + " 100644\n--- /dev/null\n+++ b/test.py\n@@ -0,0 +1,3 @@\n"
+                 + "".join("+" + line + "\n" for line in source.decode().splitlines())).encode()
+        for width in (1, 7, 65536):
+            seen = []
+            def load(value):
+                seen.append(value)
+                return source
+            screen = GitSensitiveTextStream(load)
+            for offset in range(0, len(patch), width):
+                screen.feed(patch[offset:offset + width])
+            self.assertFalse(screen.finish())
+            self.assertEqual(seen, [oid])
+        screen = GitSensitiveTextStream(lambda _: source.replace(b"synthetic_fixture_reference", b"different_reference"))
+        screen.feed(patch)
+        self.assertTrue(screen.finish())
+        screen = GitSensitiveTextStream(lambda _: None)
+        screen.feed(patch)
+        self.assertTrue(screen.finish())
+
 
 class GitScreeningTests(unittest.TestCase):
     def setUp(self):
@@ -90,6 +113,42 @@ class GitScreeningTests(unittest.TestCase):
         with self.assertRaises(engine.ExecutionError) as raised:
             engine._verify_integration_commit(self.repo, self.base, self.git("rev-parse", "HEAD").strip(), ".")
         self.assertEqual(raised.exception.code, "SECURITY_BLOCKER")
+
+    def test_multiline_keyword_references_pass_staged_and_commit_screening(self):
+        source = ("def check(current_location, synthetic_fixture_reference):\n"
+                  "    return consume(\n"
+                  "        secret=current_location, token=synthetic_fixture_reference,\n"
+                  "    )\n")
+        (self.repo / "test_credentials.py").write_text(source)
+        self.git("add", "-A")
+        engine._verify_staged_integration(self.repo, ".")
+        self.git("commit", "-qm", "dynamic call references")
+        engine._verify_integration_commit(self.repo, self.base, self.git("rev-parse", "HEAD").strip(), ".")
+        self.assertFalse(engine._git_contains_sensitive(self.repo,
+                         ["show", "--format=", "--no-ext-diff", "--unified=0", "HEAD"]))
+
+    def test_literals_bare_assignments_and_unchanged_string_context_stay_rejected(self):
+        # Complete postimage syntax prevents a hunk inside an unchanged string
+        # from being mistaken for an executable call with a Name argument.
+        (self.repo / "test_credentials.py").write_text('text = """\npublic\n"""\n')
+        self.git("add", "-A")
+        self.git("commit", "-qm", "unchanged string delimiters")
+        name = "synthetic_fixture_reference"
+        sources = [
+            'text = """\nconsume(token=' + name + ')\n"""\n',
+            'token = ' + name + '\n',
+            'consume(token="' + "z" * 24 + '")\n',
+            'consume(token=' + name + ', password="' + "z" * 24 + '")\n',
+            'text = """\n++ b/test_credentials.py\nconsume(token=' + name + ')\n"""\n',
+            'consume(token=' + name + ',\n',
+        ]
+        for index, source in enumerate(sources):
+            with self.subTest(case=index):
+                (self.repo / "test_credentials.py").write_text(source)
+                self.git("add", "-A")
+                with self.assertRaises(engine.ExecutionError) as raised:
+                    engine._verify_staged_integration(self.repo, ".")
+                self.assertEqual(raised.exception.code, "SECURITY_BLOCKER")
 
 
 if __name__ == "__main__":

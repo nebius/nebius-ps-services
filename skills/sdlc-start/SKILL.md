@@ -58,16 +58,24 @@ adapters; workers report specification gaps to the coordinator.
 $sdlc-start [--max-parallel-workers N] [--min-available-memory-gib GiB]
 $sdlc-start <objective> [--max-parallel-workers N] [--min-available-memory-gib GiB]
 $sdlc-start continue [project-folder] [--max-parallel-workers N] [--min-available-memory-gib GiB]
+$sdlc-start --continue [project-folder] [--max-parallel-workers N] [--min-available-memory-gib GiB]
 $sdlc-start status [project-folder]
 $sdlc-start -h
 $sdlc-start --help
 ```
 
-Bare invocation consumes an unambiguous current plan or the same native session's
-validated active binding. A new session must use `continue`; it never inherits a
+The user-started session is always HQ. A separate native coordinator owns
+execution. Bare invocation consumes an unambiguous current plan or restores the
+current HQ binding. A new session must use `continue`; it never inherits a
 sole active run automatically. Select ambiguity by readable project and objective
 descriptions. `continue` defaults to the current project folder. There are no
 workspace, prompt-file, queue-management or compatibility commands.
+
+`--continue` selects that same continuation action. HQ reconstructs the retained
+run from workspace registration, phase/execution records, delivery receipts and
+Git's worktree registry. Do not ask users for worktree paths, branches or session
+IDs already present there. Resolve recoverable owner defects through source-first
+repair and continue the next unfinished task; preserve completed task bodies.
 
 `--max-parallel-workers` sets one run-wide ceiling, default 8, from 1 through 64.
 `--min-available-memory-gib` sets the new-launch threshold, default 4 GiB and no
@@ -95,6 +103,18 @@ JSON or use per-slice worker ceilings that multiply the run limit. Read-only
 - Independent implementation belongs to `implement`; do not nest coordinators.
 - Workers must follow their assignment and report specification gaps.
 - Ordinary project-spec maintenance does not require an SDLC run.
+
+## Isolation and runtime ownership
+
+Before any repository write, the claimed coordinator allocates a registered
+execution checkout from the immutable committed input. HQ intake freezes input
+and pins the helper/instruction/hook bundle without authoring product files.
+This includes default, feature and supported linked-checkout starts. Use owned
+paths for specifications, plans, code, tests, caches, outputs and source repairs.
+The human checkout remains free for normal Git work. At delivery select its
+current non-default branch, or an owned fresh-default branch/worktree without
+switching the human checkout. Follow the shared automatic-projects contract for
+candidate reconciliation, brief promotion, recovery and explicit runtime adoption.
 
 ## Inputs
 
@@ -157,19 +177,27 @@ once, preserving its observation time and evidence limits.
 
 ## Process
 
-When the user authorizes fresh-session continuation, follow
-`../worktree/references/session-renewal.md`. Assess renewal at completed delivery
-slice boundaries or a clean pre-execution checkpoint under context pressure.
-Freeze the handoff, release the predecessor before one native fresh-session
-launch, and admit only its observed successor through explicit continuation.
-Preserve the same run, authority, evidence and budgets. Resume/fork and the
-200-iteration observation window are not context renewal; hooks never launch it.
+For every public start or continuation, follow
+`../worktree/references/session-renewal.md`. HQ discovers the project, binds only
+its own role, reconnects a healthy coordinator, or reserves one separate successor
+for an observed ended, crashed or incapable coordinator. No session identifier is
+required from the user. Keep healthy issued workers running and preserve unknown
+native effects. The successor claims through the private owner and starts with
+recovery-only authority. Hooks never launch or assume coordinator ownership.
+
+A delegated coordinator reads this skill for phase routing, verifies its private
+claim, then uses `coordinator-resume` from the shared intake helper. Public
+`continue` is exclusively HQ intake. Keep native host permissions effective;
+Plan Mode incapacity never permits executing in that session.
 
 Before planning, preparation and new dispatch, require current coordinator-issued
 steering readiness. `STEERING_PENDING` returns `sdlc-auto-steering` as pending work;
 `CONTEXT_PENDING` returns `sdlc-gather-context`. Neither spends a repair dispatch.
 When recording a user pause, run private `workflow_transition.py corrections-pause`;
 on authorized continuation run `corrections-resume`, each with the exact `--run-dir`.
+The private `coordinator-resume` owner also publishes the accepted paused global
+checkpoint as running through its replayable journal. Correction timing alone
+does not establish a resumed phase checkpoint. Preserve all remaining phase gates.
 Hooks only check readiness; they never issue it or run phases.
 
 Public `status [project-folder]` is read-only and uses shared intake `status`;
@@ -178,18 +206,24 @@ At acceptance use the returned execution project; keep the native launch folder
 in the original project so automatic cleanup can remove owned checkouts.
 
 1. Resolve the exact project and applicable instructions. Require existing named,
-   committed Git history. Before canonical authoring, the shared intake helper verifies SDLC remote-default prerequisites and selects its feature branch. Preserve ordinary
-   managed outer-worktree ownership; greenfield bootstrapping is outside this skill.
-   Before automatic allocation, inspect source dirt and supply complete committed
-   input dependencies to private intake under `automatic-projects.md`. A clean
-   project may exclude unrelated sibling dirt; selected-project, instruction,
-   spec or shared-input dirt blocks. Never copy uncommitted source content.
+   committed Git history. Before canonical authoring, shared intake allocates an
+   owned execution checkout from that commit under `automatic-projects.md`.
+   Human edits do not block committed-input allocation. Declared dependencies
+   must exist in the committed tree; an outcome that depends on uncommitted
+   content needs clarification before execution. Never copy human edits into
+   execution. Remote-default resolution belongs to delivery; greenfield
+   bootstrapping is outside this skill.
 2. Normalize direct intent in a private candidate. Call
    `../worktree/scripts/workflow_intake.py --owner agentic-sdlc accept` with the
-   project and candidate. Bare bound continuation uses `observe`; explicit
-   cross-session continuation uses `continue`. These are private helper actions.
+   project and candidate. The caller remains HQ; fresh acceptance creates no
+   product writer. Bare HQ observation uses `observe`; explicit project
+   continuation uses `continue`. Follow session-renewal for native observation,
+   launch, exact claim, recovery and private coordinator resume before proceeding.
+   The coordinator's resume allocates the owned execution checkout before writing.
+   These are private helper actions.
    Observation restores an existing binding after compaction and starts no work.
-   Managed-child intake acquires the exact SDLC lease while the source is clean,
+   Managed-child intake acquires the exact SDLC lease while the newly allocated
+   owned checkout is clean,
    before any canonical authoring. Resume reuses that ownership; an interrupted
    contract commit is reconciled by preparation before ordinary clean-lease
    checks. Never acquire a missing lease from a dirty child.
@@ -200,7 +234,8 @@ in the original project so automatic cleanup can remove owned checkouts.
    --project-root <selected-project>` from the bound native coordinator.
    It publishes `sdlc-start`, `running`; an active pointer alone does not mean
    phase state exists. Preserve a blocked result and reconcile its evidence.
-3. Accept material steering with `accept --revise`, which fences dispatch and
+3. HQ relays accepted material steering to the current coordinator. The coordinator
+   uses private `coordinator-revise`, which fences dispatch and
    promotion before recording the adjacent objective revision. Stop affected
    native writers, record termination, reconcile them without admitting stale
    results, retire affected waves, classify spec impact and replan. Preserve
@@ -357,9 +392,11 @@ in the original project so automatic cleanup can remove owned checkouts.
   completion in this run coordinator. Follow the shared maintenance handoff in
   `../worktree/references/software-factory.md`; do not create another budget,
   patch run state or require HQ approval for ordinary authorized worker tests.
-  One session may fill both roles without creating another agent. If HQ is a
-  separate unavailable session, preserve the affected handoff and continue only
-  eligible independent work under the existing policy.
+  HQ and coordinator are separate native sessions. A new user session can bind
+  HQ through public continuation while preserving a healthy coordinator. If HQ
+  is unavailable, retain the indexed handoff and continue eligible independent
+  work under existing authority. Source-only repair grants reference the same
+  already charged dispatch; HQ transfer creates no new repair allowance.
 - Invoke `troubleshoot` for bounded triage of every distinct coordinator, wave
   or task issue. Load its current contract and existing issue history before
   choosing a retry or stop. Triage may confirm an already proven mechanical
@@ -428,7 +465,7 @@ in the original project so automatic cleanup can remove owned checkouts.
   `aggregate-prepare`, `aggregate-validate`, `aggregate-record-gates`,
   `aggregate-finish` lifecycle before
   completion. Use the owner-recorded delivery target: the original source or an
-  admitted fresh-default destination. Keep original source provenance. Follow
+  current non-default branch or owned fresh-default destination. Keep original source provenance. Follow
   `automatic-projects.md` for waits, corrective execution and cleanup replay.
 - In a manually managed outer worktree, invoke the private `release-outer-lease`
   transition only after final alignment, honest UAT disposition, and documentation evidence are

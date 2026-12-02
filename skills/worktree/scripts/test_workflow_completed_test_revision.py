@@ -96,7 +96,7 @@ class CompletedTestRevisionTests(unittest.TestCase):
             mock.patch.object(engine, "_wave_satisfied", return_value=True),
             mock.patch("workflow_factory.active", return_value=True),
             mock.patch("workflow_factory.binding", side_effect=lambda *_: self.original["factory_epoch"]),
-            mock.patch.object(engine, "_verify_execution_objective_impact", side_effect=lambda *_: self.basis_value),
+            mock.patch.object(engine, "_verify_execution_objective_impact", side_effect=lambda *_, **__: self.basis_value),
             mock.patch("workflow_impact.verify_execution", side_effect=lambda *_, **__: self.basis_value),
             mock.patch.object(owner, "authorize_coordinator", return_value=({}, self.objective)),
             mock.patch.object(owner, "validate_run", return_value=({}, self.objective)),
@@ -600,6 +600,25 @@ class CompletedTestHelperBridgeTests(unittest.TestCase):
         observed = self.observed_bridge(before, after)
         self.assertEqual(observed["reviews"][0]["review"]["files"],
                          {name: {"before": "a" * 64, "after": "b" * 64}})
+
+    def test_retained_workflow_instruction_chain_requires_exact_review(self):
+        from workflow_support_revision import _helper_delta
+        catalog = Path(owner.__file__).resolve().parents[2]
+        paths = [str(catalog / relative) for relative in (
+            "implement/SKILL.md", "implement/references/implementation-loop.md",
+            "sdlc-start/references/state-schema.md")]
+        before = copy.deepcopy(self.values[0])
+        before["identities"].update({name: "a" * 64 for name in paths})
+        after = {**before, "identities": {**before["identities"], **{name: "b" * 64 for name in paths}}}
+        observed = self.observed_bridge(before, after)
+        self.assertEqual(set(observed["reviews"][0]["review"]["files"]), set(paths))
+        with self.assertRaises(WorkflowError):
+            _helper_delta(before, after)
+        for name in paths:
+            with self.subTest(omitted=name), self.assertRaises(WorkflowError):
+                self.observed_bridge(before, after, omitted=name)
+        with self.assertRaises(WorkflowError):
+            self.observed_bridge(before, {**after, "plan_digest": "changed"})
 
     def test_coordinator_skill_preserves_ordinary_and_unresolved_modes(self):
         from workflow_support_revision import _helper_delta

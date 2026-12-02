@@ -6,6 +6,47 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
+- Normalize terminal styling in create-help assertions while preserving their
+  directory and canonical-config contract checks.
+
+- Prepend plain-language steps and a copyable administrator message to Tailscale
+  onboarding requests and Markdown exports. Explain credential delivery and tag
+  ownership using the selected configuration; retain full JSON and JSON-only output.
+  Preserve literal Markdown handoff text and escape nonprinting terminal characters.
+
+- Keep deployment recovery identity consistent between terminal and noninteractive
+  runs when Soperator is not enabled. Exclude inapplicable Slurm job controls;
+  preserve target/validation controls, Soperator policies, historical journals
+  and strict native compatibility checks.
+
+- Wait for pinned Tailscale management SSH with a bounded read-only startup
+  probe. Distinguish SSH identity failures, cloud-init bootstrap failures and
+  guest-operation errors without exposing remote output or retrying enrollment.
+  Fix the companion module's SSH runtime-directory setup and forwarding
+  persistence; existing VMs retain their original bootstrap and need scoped recovery.
+
+- Accept an existing `config.yaml` in `create` to add components using its saved
+  project identity and the shared component-add wizard. Preserve existing settings
+  and project files, require supplied identity flags to match, and reject
+  creation-only flags and invalid file targets before authentication setup.
+  Resolve numeric infrastructure selectors in the displayed wizard order,
+  including selectors for named instances.
+
+- Add concise examples for every Tailscale command to `tailscale --help`, ordered
+  from project creation through activation, verification and status. Align the
+  command table with that workflow and label conditional approval and recovery steps.
+
+- Use authenticated official Ubuntu mirror fallback in the disposable NAT probe
+  SSH image, preserving complete integration checks and deployed gateway behavior.
+
+- Fetch the pinned VictoriaLogs Single chart from the vendor's official OCI
+  repository to avoid expired HTTPS release redirects; retain version `0.13.9`
+  and identical chart content.
+
+- Identify Nsight package downloads with a cxcli user agent so official Ubuntu
+  repositories accept admission requests; preserve signed metadata, frozen
+  checksums, and cache-only installation.
+
 - Align offline contract and workflow assertions with release qualification,
   shared publisher dependencies and required PR-read permission.
 

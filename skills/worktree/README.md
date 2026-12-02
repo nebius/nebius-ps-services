@@ -1,5 +1,8 @@
 # Worktree
 
+SDLC public `continue [project-folder]` binds HQ and reconnects or replaces a
+separate coordinator through local owner journals. The folder defaults to the
+current project; users need no session identifier. See [session recovery](references/session-renewal.md).
 New execution plans freeze separate task, common wave and final checks using
 validation-plan-v3. This permits component waves before later integration while
 requiring complete source acceptance at final validation, composition and delivery.
@@ -57,6 +60,9 @@ done-wave replay checkpoint. Execution-lock acquisition never waits while
 holding the project lock; worker liveness retries acquisition only. Failed-wave
 completion retains its serialized path. This does not isolate wave preparation
 or every final freshness check from project-lock cost.
+The liveness acquisition regression probes project-lock release after the
+contended owner has unwound, holding the next retry until the independent probe
+finishes; its real-process contention and exactly-once body checks remain required.
 
 The dispatch observation includes unregistered, undelivered program slices and
 their observed dependency, phase and retained-deferral waits. The coordinator
@@ -405,8 +411,10 @@ $worktree remove <exact-name>
 
 Manual creation requires the complete primary checkout to be clean.
 Implement/SDLC automatic outers use [scoped admission](references/automatic-projects.md#scoped-automatic-admission):
-a clean project and committed shared inputs may start while unrelated siblings
-are dirty. Final promotion requires the selected delivery checkout to be clean. An admitted [delivery-target handoff](references/automatic-projects.md#delivery-target-handoff) creates a fresh isolated branch from the then-current remote default and preserves the human checkout.
+every supported start allocates committed input without importing human dirt.
+[Delivery](references/automatic-projects.md#delivery-target-handoff) selects the
+current non-default branch or an owned fresh-default checkout. Final promotion
+requires the selected destination to be clean.
 Input declarations use validated string claim kinds and canonical paths;
 malformed declarations fail through the input owner before workflow mutation.
 Creation captures the
@@ -585,6 +593,10 @@ qualified observer repair uses ordinary same-plan helper settlement for a fresh
 evaluation while retaining the interrupted operation unchanged.
 Both verification runners bind result callbacks to the collected test identities,
 preserving case accounting when fixture setup changes test-object attributes.
+Factory source regression tests freeze Git commit dates and verify separate
+checkout paths and branch refs, parent bindings, and identical reviewed trees.
+Matching aggregate and integration commit hashes are valid when Git object
+content and metadata match; hash inequality is not an ownership boundary.
 Failure observations retain bounded exception types and catalog-relative source
 locations. Messages, source text, local values and external paths are excluded.
 

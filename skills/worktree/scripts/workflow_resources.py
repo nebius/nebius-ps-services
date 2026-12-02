@@ -129,7 +129,7 @@ def verify(home: Path, assignment_path: Path, resource: str, session: str | None
         return _verify_locked(home, assignment_path, resource, session)
 
 
-def release(home: Path, assignment_path: Path, resource: str, session: str, *, termination: Path | None = None):
+def release(home: Path, assignment_path: Path, resource: str, session: str, *, termination: Path | None = None, recovery=None):
     preliminary = historical_assignment(assignment_path)
     if home.absolute() != Path(preliminary['run_dir']).parents[2]:
         raise WorkflowError('OWNERSHIP_INVALID', 'runtime lease home differs from the registered workflow home')
@@ -147,7 +147,7 @@ def release(home: Path, assignment_path: Path, resource: str, session: str, *, t
                 raise WorkflowError("WRITER_NOT_QUIESCENT", "coordinator release requires native termination evidence")
             from workflow_reconcile import termination as observe_termination
             observe_termination(run_dir, assignment["execution_id"], assignment["wave_id"],
-                                assignment["task_id"], termination, session)
+                                assignment["task_id"], termination, session, recovery=recovery)
         elif session_hash(session) != value["worker_session_hash"]:
             raise WorkflowError("OWNERSHIP_INVALID", "only the lease owner may release the runtime")
         from workflow_validation_isolation import runtime_released

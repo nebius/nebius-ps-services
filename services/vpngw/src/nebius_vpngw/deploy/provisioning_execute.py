@@ -50,8 +50,21 @@ def _parent(command: CommandJournal, plan: dict, key: str) -> dict:
 
 
 def _effects(sdk, journal, command, plan, approved_bootstrap, key):
+    return resource_effects(
+        sdk,
+        journal,
+        plan,
+        authority=lambda: _parent(command, plan, key),
+        approved_bootstrap=approved_bootstrap,
+    )
+
+
+def resource_effects(
+    sdk, journal, plan, *, authority, approved_bootstrap=None, allocation_policy=None
+):
+    """Shared exact cloud receipt admission for provisioning and network preparation."""
     recipes = requests_from_plan(plan)
-    parent = _parent(command, plan, key)
+    parent = authority()
 
     def resolve(recipe: Request) -> Any:
         value = None
@@ -70,7 +83,7 @@ def _effects(sdk, journal, command, plan, approved_bootstrap, key):
     cloud = Cloud(sdk, journal, operation_scope=parent["execution_id"], restore_request=restore)
 
     def admit(*, uncertain: bool = False) -> None:
-        _parent(command, plan, key)
+        authority()
         by_label = {value["label"]: value for value in cloud.records.values()}
         allocation_owners: dict[str, tuple[str, str]] = {}
         uncertain_compute = False
@@ -93,6 +106,8 @@ def _effects(sdk, journal, command, plan, approved_bootstrap, key):
 
         def allocation_admission(resource: Any) -> bool:
             """Return whether its assignment is a projected Compute effect."""
+            if allocation_policy is not None:
+                return allocation_policy(resource)
             owner = allocation_owners.get(resource.metadata.id)
             state = getattr(resource.status.state, "name", "")
             assignment = resource.status.assignment.network_interface

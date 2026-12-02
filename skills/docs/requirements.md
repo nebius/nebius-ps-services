@@ -24,7 +24,9 @@ reviewable supporting assets.
   no secrets, private endpoints, customer data, or environment-specific
   credentials.
 - AC-004: Local single-skill and parent-catalog installations of the same
-  physical skill directory recognize one another as the same skill source.
+  authenticated repository and skill scope recognize one another as the same
+  skill source. Registered repair worktrees additionally require an exact
+  reviewed revision and owner binding.
   Ownership converges to the selected source without changing unrelated skills.
 - AC-005: Identical shared hook payloads produce one installed file and one
   registration per event without a duplicate-destination notice. Conflicting
@@ -3850,6 +3852,19 @@ Ordinary create-pr performs complete local code review before publication and st
 - AC-024: Preserve service-specific release qualification and Helm catalog, metadata, package, anonymous-pull and digest checks. Share deterministic publication utilities without a privileged generic command workflow. github-workflows is the sole release/image YAML template owner; publisher skills delegate setup to it.
 - AC-025: Reviewer routing adds configured nonauthor reviewers for same-repository nondraft PRs using trusted base policy, and preserves manually requested users and teams. It never executes PR code or removes reviewers.
 
+- AC-026: Explicit operator recovery may replace one exact failed terminal result-CI run using the current trusted default workflow and unchanged merged result. Require original intent and route provenance, allowlisted fresh manual dispatch, current failed run/attempt, serialized pre-effect journal, and unique replacement reconciliation. Schedules never retry failures; uncertain dispatches stop without duplicate effects. Preserve historical failures and every CI, qualification and Pages success gate.
+
+- AC-027: An explicitly approved exact historical merge may receive a separate
+  authenticated superseded-recovery disposition after its configured successor
+  merge has verified exact-result CI and Pages. Bind original and successor
+  repository, PR, head, result and broker identities, failed attempts, retained
+  uncertain journal identity/digest and fresh allowlisted manual producer.
+  Preserve failed history and uncertainty; never treat disposition as successful
+  original CI, completion or release qualification. Suppress only that original
+  recovery across schedules and callbacks, reject its manual retries, fence
+  stale planned dispatches, and retain every current PR/CI/release gate. Invalid,
+  conflicting, expired or unavailable evidence cannot silently suppress recovery.
+
 #### Negative Criteria
 
 - NC-001: Do not change Agentic SDLC, dependency schedules/ecosystem scope, unrelated user work or existing credentials by revocation.
@@ -3989,7 +4004,7 @@ Users need explicit workflows to consume conversation intent and deliver verifie
 - AC-003: Freeze objective revision, applicable spec receipts, plan, committed base, instructions/helpers, assignments, ownership and validation. Reject stale dispatch, admission, integration and promotion. Steering and cancellation fence work before writer quiescence and reconciliation; retain prior evidence and delivered commits.
 - AC-004: Steering is direct root-user input and uses the same statement-level requirements/design extraction and reconciliation as other prompts. Questions, status and execution-only instructions do not invent specification changes. Maintain Project Specs owns interpretation and paired publication through the registered integration checkout during execution and delivered checkout afterward. Workers report gaps. Execution-only/no-effect objectives do not require unnecessary specs.
 - AC-005: Implement uses one integration worktree per run, fresh task workers and existing Worktree transactions/locks/recovery. Execute committed history, preserve unrelated dirty files and block dependencies on uncommitted content.
-- AC-006: Automatically create one owned outer worktree per objective from a named non-default aggregate branch. Automatic admission may exclude unrelated sibling dirt only with a complete committed-input declaration bound to the exact creation commit. The selected project, canonical specs, effective instructions, relevant shared inputs and write claims must be clean; manual Worktree creation remains wholly clean. Inner execution freezes that outer while ordinary aggregate commits may advance. Validate a candidate against the current aggregate before exact guarded promotion and automatic cleanup. Default or unknown-default starts retain their existing feature delivery route. Reject detached/unborn starts; preserve manually managed outer ownership.
+- AC-006: Allocate an owned execution outer before all repository authorship on supported default, feature and linked-checkout starts. Use the immutable captured commit, never human working files or index contents. Supplied input declarations must match committed inputs. Retain original provenance independently of its branch; human work and branch retirement remain free. Inner execution uses the owned outer. Select and validate the current destination at delivery; preserve manually managed parent ownership. Reject detached and unborn starts.
 - AC-007: Use deterministic ready queues within frozen dependency waves. Implement
   defaults to four workers; Agentic SDLC uses the run-wide policy in REQ-089.
   Intersect the ceiling with current native capacity, memory and independent work.
@@ -4023,7 +4038,7 @@ Users need explicit workflows to consume conversation intent and deliver verifie
   host-memory rules remain enforced.
 
 - AC-019: Automatic ownership progresses through active, aggregation-ready and released. Persist exact delivery receipts before removal, recover interrupted operations idempotently and preserve failed validation. Corrective execution uses a fresh immutable revision, never a reopened seal or reacquired released lease. Record factual source-drift rebuilds and revalidate every changed candidate; reconciliation has no independent retry ceiling and must not erase acceptance failures or repair budgets.
-- AC-020: Serialize aggregate mutations and publication through shared admission, including clean push. Without an admitted delivery-target handoff, dirty/switched source waits and renamed/deleted/rewritten source blocks. Preserve branch ancestry while dependents exist. Automatic local work grants no new remote authority and needs no daemon or manual Worktree invocation.
+- AC-020: Automatic candidate preparation and validation do not reserve human refs against commits or publication. Serialize only the final checkout-aware promotion with ordinary commit transactions; recheck exact destination identity, cleanliness and validated commit/tree. Reconcile branch movement or retired starting branches from the retained input. Automatic local work grants no remote authority and needs no daemon or manual Worktree invocation.
 - AC-021: Provide one offline portable HTML presentation explaining two-project ownership, waves, integration, recovery, cleanup and publication. Provide separate-session project-a/project-b README examples using only public workflow commands.
 - AC-022: Both live verifiers prove shared-repository, shared-native-home concurrency through public intake and objective-scoped receipts. Preserve application acceptance, native observations, failed trials and exact cleanup. Run Implement create and cleanup before SDLC live create and cleanup; distinguish source, installation, native and live proof.
 
@@ -4040,26 +4055,20 @@ Users need explicit workflows to consume conversation intent and deliver verifie
   comparison, committed-snapshot execution, scoped startup and clean-source final
   delivery, with an offline accessible flowchart and continuation examples.
 
-- AC-021: For explicitly user-authorized long-running SDLC work, renew the
-  coordinator through a fresh native session at complete clean checkpoints
-  between executions. Preserve the same accepted run, source, objective,
-  authority ceiling, outer lease, evidence and all budgets. Release the old
-  coordinator before one native launch, bind the observed distinct successor,
-  revalidate frozen facts before its explicit continuation, and deny stale or
-  unbound owners. Ambiguous launch does not authorize another spawn. Retain and
-  recover interrupted immutable handoff publication. Pause, cancellation,
-  active writers, runtime leases, repairs and human gates remain binding.
-  Compaction, resume and history-copying forks do not count as fresh sessions;
-  report deterministic, installed and native proof separately. Hooks never
-  launch coordinators and context renewal does not promise service availability.
+- AC-021: New-session SDLC continuation follows REQ-094: independently bind HQ,
+  retain a healthy separate native coordinator, or reserve one successor after
+  observed incapacity. Preserve the accepted run, source, authority, leases,
+  evidence and budgets. A recovery-only successor reconciles original effects
+  before execution. Ambiguous launch never authorizes another spawn. Later pause,
+  cancellation, unknown writers and human gates remain binding. Hooks never launch
+  coordinators; a fresh thread is distinct from compaction or history-copying forks.
 
-- AC-023: A root-authorized automatic delivery-target handoff separates immutable
-  creation provenance from final destination. Record the fresh-default policy
-  without changing tasks, plans, budgets, accepted objectives or product lanes.
-  At final aggregation resolve and fetch the remote symbolic default, create a
-  fresh owned delivery branch and checkout, and merge the complete outer history
-  through the existing integration owner. Preserve the human checkout, index,
-  local branches and uncommitted files even if its old branch was merged or deleted.
+- AC-023: Automatic delivery separates immutable creation input from the final
+  destination. Select the human checkout's current non-default branch; when it
+  is default, resolve the fresh remote default and create a separate owned
+  delivery branch/worktree. Detached or uncertain destinations remain pending.
+  Reconcile in an isolated candidate using original input and workflow delta.
+  Preserve human files/indexes and permit retirement of the starting branch.
 - AC-024: Bind destination identity, default revision, exact child, merge and tree
   to aggregate validation, reviews, promotion and recovery. Reject stale or forged
   proof and foreign resource collisions; preserve conflicts and failed evidence.
@@ -4070,7 +4079,7 @@ Users need explicit workflows to consume conversation intent and deliver verifie
 
 #### Negative Criteria
 
-- NC-001: No aliases, compatibility wrappers, state conversion, nested coordinators or second Git lifecycle.
+- NC-001: No aliases, compatibility wrappers, silent state conversion, competing execution coordinators or second Git lifecycle. SDLC HQ supervises its separate coordinator under REQ-094.
 - NC-002: No unrelated source commits, implicit remote publication, SDLC Git-prerequisite relaxation or greenfield bootstrapping.
 
 #### Validation Method
@@ -7061,6 +7070,163 @@ Recover retained issues through the ordinary coordinator using changed-evidence
 hypotheses; report fixed, unresolved and unverified boundaries separately.
 
 <!-- /REQUIREMENT: REQ-092 -->
+
+<!-- REQUIREMENT: REQ-093 status=active priority=P0 type=feature -->
+### REQ-093: Isolate all workflow authorship and reconcile current delivery
+
+#### User Story
+
+Developers continue normal Git work while Implement and Agentic SDLC author
+all code, specifications, tests, documentation, repairs and generated files in
+registered owned checkouts from committed inputs.
+
+#### Acceptance Criteria
+
+- AC-001: Allocate the execution checkout before repository writes on default,
+  feature and supported linked-checkout starts; never import human dirt.
+  Retain immutable input provenance independently of the original branch.
+- AC-002: Route writes, subprocess working directories, caches and outputs to
+  owned checkouts or private runtime storage, including specification publication.
+- AC-003: Repair skills in registered owner checkouts with explicit claims;
+  authenticate repository, scope, reviewed revision and installer destination.
+  Pin immutable helper, instruction and hook bundles per run. Adoption requires
+  quiescence, tests and compatibility evidence; preserve other runs and history.
+- AC-004: At delivery choose the human checkout's current non-default branch.
+  On default create a separate delivery branch/worktree from the fresh remote
+  default. Detached or uncertain targets remain pending with an exact next action.
+- AC-005: Reconcile the original input/workflow delta with current destination in
+  an isolated candidate. Preserve destination intent across squash-equivalent
+  history, renames, deletions, binaries and specifications. Contradictory
+  requirements need a specific decision; ordinary conflicts use the workflow owner.
+- AC-006: Validate exact candidate commit/tree, destination generation and runtime
+  version. Reobserve before a brief locked fast-forward with checkout/index update.
+  Movement invalidates prior acceptance; dirty human work is never committed or
+  discarded. No run-long source reservation blocks ordinary human Git operations.
+- AC-007: Journal promotion and recover uncertain effects before retry. Preserve
+  failures and repair budgets across destination rebuilds. Distinguish pending,
+  reconciliation-required, uncertain and delivered-with-cleanup-pending states.
+- AC-008: Explicit quiescent retained-run adoption preserves pause, locked plans,
+  evidence and budgets. Stable authority/input waits avoid identical retries while
+  independent work continues. Adoption never resumes a paused run.
+
+#### Negative Criteria
+
+- NC-001: No silent old-state conversion, compatibility fallback, arbitrary
+  worktree installation, global helper replacement by run repairs or human freeze.
+- NC-002: Worktrees share Git refs/objects; file/index separation is not a sandbox
+  against arbitrary commands, editor writes or racing uncoordinated Git actions.
+- NC-003: Preserve existing public usage, phase ownership, optional UAT policy,
+  bootstrap installation and native hook reload/trust ownership.
+
+#### Validation Method
+
+Bind checks and review to the combined result and exact runtime; inspect
+specification consistency and independently verify delivery and cleanup.
+
+#### Test Method
+
+Use deterministic and real disposable Git cases for both workflow owners,
+branch changes/deletion, concurrent delivery, conflicts, stale/forged receipts,
+crashes, isolated repair bundles and paused retained-run adoption.
+
+#### Evaluation Method
+
+Report source tests, disposable installation parity, native activation and
+observed end-to-end Implement/SDLC delivery separately. Never resume a retained
+application run merely to qualify workflow changes.
+
+<!-- /REQUIREMENT: REQ-093 -->
+
+<!-- REQUIREMENT: REQ-094 status=active priority=P0 type=feature -->
+### REQ-094: Continue SDLC from a new laptop session without session identifiers
+
+#### User Story
+
+A user can run `$sdlc-start continue [project-folder]` from any new session to
+recover and continue the selected project. The optional folder defaults to the
+current project. The workflow remains local skills and files, without a service.
+
+#### Acceptance Criteria
+
+- AC-001: Public start and continue bind the user session as HQ. A separate native
+  coordinator owns execution. Discover the existing run from logical project
+  identity; no session identifier or previous conversation is required from users.
+- AC-002: HQ and coordinator have independent generations. Replacing HQ preserves
+  a healthy coordinator and its workers. Replace a coordinator only after an
+  observed ended, crashed or incapable state; idle or missing heartbeat is not
+  termination. Plan Mode is incapacity, not termination or permission to bypass it.
+- AC-003: Journal one launch reservation, observed native handle and successor
+  claim. Reconcile uncertain launch results before another launch. An observed
+  failed bound child may be retired only before any claim journal, preserving
+  coordinator ownership and worker grants. Stale HQ and coordinator effects fail
+  at their owners; existing workers drain safely.
+- AC-004: One continuation index references authoritative checkpoint, steering,
+  repair, worker, author, evaluator, runtime, resource and delivery records.
+  Recovery starts with narrow authority; normal execution waits for owner checks.
+- AC-005: Preserve completed bodies, original producer identity and helper hashes,
+  candidates, native terminal chains, failed receipts and lifetime allowances.
+  A qualified recovery verifier is distinct from the original producer. No body
+  replay, synthetic identity, invented PASS or hand-edited workflow state.
+- AC-006: Pending-custody recovery may use an explicitly qualified verifier before
+  ordinary runtime adoption. Adopt supported retained runs through a journaled
+  owner transition. Adoption preserves pause, plans, evidence and budgets.
+- AC-007: Resume only after required recovery and runtime qualification. A later
+  pause, cancellation or authority restriction takes precedence. HQ source repair
+  and coordinator accounting remain distinct; transfer creates no new allowance.
+
+- AC-008: A single `$sdlc-start --continue [project-folder]` request reconstructs
+  delivered slices and pending phases, plans, waves, tasks and retained worktrees
+  from existing owner records and Git registration. The coordinator repairs
+  recoverable workflow interruptions and resumes the next unfinished task without
+  requiring users to supply session IDs, branch names, paths or repair commands.
+- AC-009: Historical device numbers are observations, not durable volume identity.
+  Protected recovery verifies original path and inode bindings, independently held
+  content proofs and current descriptor identity without rewriting old evidence.
+
+- AC-010: Prepared initial-TDD environment recovery retries the original evidenced
+  command once per charged dispatch, preserving draft content and source identity.
+  Only a successful producer receipt can resolve setup; TDD qualification remains.
+  Failed receipts retain their charged attempt, permit diagnosis of a different
+  cause, and replay without executing the original command again.
+- AC-011: Accepted material source corrections can publish at the quiescent managed
+  aggregate before a new slice has an execution coordinator. Preserve source IDs,
+  coverage, program and historical evidence; journal source/pair publication and
+  the exact managed commit. Existing steering, epoch and replan owners admit the
+  changed current basis, with fresh qualification rather than historical PASS carry.
+- AC-012: Pin repair derives only clean selected driver unions. Unrelated content
+  conflicts retain failed whole-merge evidence and remain obligations of ordinary
+  composition. Selected-path or structural conflicts deny; prior failed projection
+  journals and repair accounting remain unchanged.
+- AC-013: Git content screening may recognize a Python call keyword variable
+  reference only from the exact complete postimage blob and matching added-line
+  coordinates. Literal credentials, bare assignments, ambiguous syntax and other
+  sensitive patterns retain their existing rejection behavior.
+
+#### Negative Criteria
+
+- NC-001: No daemon, database, scheduler, legacy compatibility wrapper or copied
+  conversation authority. Native UI ancestry does not establish workflow ownership.
+- NC-002: Unknown native effects remain pending. Do not kill healthy workers,
+  infer quiescence from timeouts, or silently convert unsupported retained state.
+
+#### Validation Method
+
+Verify role separation, owner transitions, preserved evidence and scoped authority
+at actual effect boundaries. Report source, installation and native proof separately.
+
+#### Test Method
+
+Use real Git fixtures, fresh CLI processes, racing claims and interrupted launch,
+closure, adoption and resume cases. Cover retained author success without replay,
+unknown writer state, healthy coordinator reuse and unchanged Implement behavior.
+
+#### Evaluation Method
+
+Observe public start and continuation in disposable native sessions, then perform
+separately authorized retained-project recovery. A retained application is not a
+release fixture; unobserved native behavior remains unqualified.
+
+<!-- /REQUIREMENT: REQ-094 -->
 
 <!-- maintain-project-specs:requirements:end -->
 <!-- markdownlint-enable MD001 MD024 -->

@@ -15,7 +15,7 @@ import typer
 from .deployment_state import _read_regular
 from .tailscale_cli_io import Component, Config, Json, emit, handled, load, protected_json
 from .tailscale_config import validate
-from .tailscale_onboarding import fingerprint, markdown, missing, request
+from .tailscale_onboarding import fingerprint, handoff, markdown, missing, request
 
 app = typer.Typer(
     help="Prepare an administrator request and configure approved activation.", no_args_is_help=True
@@ -92,6 +92,9 @@ def onboarding_request(
             os.replace(temporary, target)
         finally:
             Path(temporary).unlink(missing_ok=True)
+    if not json_output:
+        typer.echo(handoff(value))
+        typer.echo("\nComplete request JSON")
     emit(value, json_output)
 
 

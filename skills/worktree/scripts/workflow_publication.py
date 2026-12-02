@@ -88,6 +88,8 @@ def publication_guard(project: Path, *, objective_sha256, basis_sha256):
         raise WorkflowError("OWNERSHIP_INVALID", "publication registry identity is invalid")
     with lock(run_dir.parent):
         def check():
+            from workflow_hq import require_execution_ready
+            require_execution_ready(run_dir)
             from workflow_author_operations import guard_mutation
             guard_mutation(run_dir, "pair")
             if read(path) != owner:

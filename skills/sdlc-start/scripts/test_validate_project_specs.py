@@ -145,7 +145,7 @@ class SpecValidationTests(unittest.TestCase):
         self.enterContext(mock.patch.dict(os.environ, {
             "SKILLS_AGENT": "codex", "CODEX_HOME": str(home),
         }))
-        self.project = Path(self.temporary.name) / "project"
+        self.project = Path(self.temporary.name).resolve() / "project"
         (self.project / "docs").mkdir(parents=True)
         subprocess.run(["git", "init", "-q", str(self.project)], check=True)
         subprocess.run(

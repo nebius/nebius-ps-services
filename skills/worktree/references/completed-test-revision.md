@@ -73,9 +73,12 @@ Only this typed bridge also admits changes to the existing paired-publication
 implementation files `contracts.py`, `targets.py` and `transaction.py` under the
 executing catalog's exact `maintain-project-specs/scripts/project_specs_lib/`
 directory, plus the existing coordinator instruction at the exact
-`sdlc-start/SKILL.md` path in that same catalog. Both prior and current identities
-must be valid hashes. This does not admit product instructions or other
-coordinator files. Foreign catalogs, path aliases, additions and deletions
+`sdlc-start/SKILL.md` path in that same catalog. Session recovery may also carry
+the exact existing `implement/SKILL.md`,
+`implement/references/implementation-loop.md`, and
+`sdlc-start/references/state-schema.md` identities through this typed review.
+Both prior and current identities must be valid hashes. This does not admit
+product instructions or arbitrary coordinator files. Foreign catalogs, path aliases, additions and deletions
 remain denied. The
 ordinary and unresolved helper-revision routes retain their existing allowlists;
 the ordinary route gains no coordinator allowance, and unresolved coordinator
@@ -156,6 +159,14 @@ each receipt's exact prior-history prefix. Removing, truncating or reordering
 the coordinator list cannot disable these checks. An unpublished preparation
 remains inert; a seal awaiting coordinator publication remains pending.
 
+Replaying an immutable earlier draft-repair event verifies its exact nonempty
+prefix of the currently selected revision history. Every selected historical
+seal, preparation, review and Git lineage is still authenticated. Later seals
+are not retroactively added to that event, recursively qualified through their
+own predecessor, or granted acceptance by the historical read. Current
+continuation retains the complete sealed-inventory equality check, including
+while an interrupted later seal awaits coordinator publication.
+
 ## Sealed dependency pin correction
 
 `prepare-completed-test-pin-revision --run-dir RUN --execution EXECUTION
@@ -235,15 +246,25 @@ encoding, arbitrary event-key search or semantic-only event fallback is accepted
 ordinary completed-test evidence contracts remain unchanged.
 
 Under the project/execution locks, immutable derivation intent precedes the
-composition owner's actual `merge-tree` operation. A conflicted projection denies.
-The clean result Q0 determines dependency payloads; callers supply no guessed
-replacement digest. Preparation retains bounded private payloads, exact expected
+composition owner's actual `merge-tree` operation. Structured output must prove
+every selected driver path is clean. A selected-path conflict or unsupported
+structural conflict denies. Unrelated regular-file content conflicts remain
+recorded with the actual failed whole-merge status and unresolved paths; they do
+not prevent deriving clean driver blobs, and never grant aggregate acceptance.
+The selected clean blobs in Q0 determine dependency payloads; callers supply no
+guessed replacement digest. Each exact binding uses a content-addressed private
+projection journal. Earlier failed derivations remain unchanged, including across
+reviewed helper-basis updates. Preparation retains bounded private payloads, exact expected
 files and pin spans. The pin review uses
 `workflow/completed-test-pin-revision-review-v1`, the ordinary review fields,
 `projection_sha256` and the additional true attestation
 `all_authorized_dependency_corrections_preserved`. Seal accepts only the derived
 bytes. After its exact direct-child commit, Q1 must differ from Q0 only in the
-incoming pin spans. Publication cuts retain immutable intents and resume the same
+incoming pin spans and unresolved conflict-marker labels. The unresolved path set
+must remain exact and disjoint from selected drivers. Normal composition still
+requires a clean full merge and all original checks; later resolution at the same
+aggregate may change only those unresolved paths beyond the frozen projection.
+Publication cuts retain immutable intents and resume the same
 commit, never a second candidate write or a reset repair budget.
 
 Normal replan and fresh original candidate-final validation still follow seal.

@@ -2,6 +2,15 @@
 # capabilities are required to exercise actual systemd and networkd behavior.
 FROM ubuntu:24.04@sha256:186072bba1b2f436cbb91ef2567abca677337cfc786c86e107d25b7072feef0c
 ENV DEBIAN_FRONTEND=noninteractive
+# Use APT's signed mirror selection instead of depending on one archive endpoint.
+RUN mkdir -p /etc/apt/mirrors \
+    && printf 'http://azure.archive.ubuntu.com/ubuntu/\tpriority:1\nhttp://archive.ubuntu.com/ubuntu/\tpriority:2\n' > /etc/apt/mirrors/ubuntu.list \
+    && printf 'http://security.ubuntu.com/ubuntu/\tpriority:1\nhttp://azure.archive.ubuntu.com/ubuntu/\tpriority:2\n' > /etc/apt/mirrors/ubuntu-security.list \
+    && printf 'Acquire::Retries "0";\nAcquire::http::Timeout "10";\nAPT::Update::Error-Mode "any";\n' > /etc/apt/apt.conf.d/80-fixture-transport \
+    && sed -i \
+       -e 's|http://archive.ubuntu.com/ubuntu/\{0,1\}|mirror+file:/etc/apt/mirrors/ubuntu.list|g' \
+       -e 's|http://security.ubuntu.com/ubuntu/\{0,1\}|mirror+file:/etc/apt/mirrors/ubuntu-security.list|g' \
+       /etc/apt/sources.list.d/ubuntu.sources
 RUN apt-get update && apt-get install -y --no-install-recommends \
     binutils libpython3.12 systemd systemd-sysv dbus netplan.io iproute2 python3-pytest python3-yaml python3-pip python3-venv sudo openssh-server curl ca-certificates \
     nftables ufw iptables iputils-ping dnsmasq-base charon-systemd strongswan-swanctl strongswan-pki libcharon-extra-plugins libstrongswan-standard-plugins \

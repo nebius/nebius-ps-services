@@ -4,6 +4,137 @@ All notable changes to the reusable Agent Skills are tracked here.
 
 ## [Unreleased]
 
+### Changed
+
+- Include initial phase and setup-recovery regressions in CI and qualify setup
+  recovery in the verification catalog. Keep shared HQ fixtures out of unittest
+  discovery so Worktree shards collect each test once. Align recovery fixtures
+  with current resource sampling, acceptance receipts and frozen final checks.
+  Preserve the installer's state-reader dependency in protected repair fixtures
+  and keep the SDLC command contract aligned with explicit continuation.
+  Reuse the automatic outer lease in initialization fixtures and preserve
+  preexisting execution evidence while cleaning injected test files.
+  Register real runtime ownership for hook authorization fixtures and keep
+  prerequisite projection and coordinator-continuation assertions current.
+  Keep admission-basis reconciliation tests on their explicit manual completion
+  adapter instead of claiming automatic aggregate delivery.
+  Align deterministic verifier fixtures with the current suite inventory,
+  native session binding, and private-coordinator continuation contract.
+  Run admission fixtures in real owned workspaces, and keep issue handoff and
+  synthetic process-contention fixtures scoped to their intended boundaries.
+  Preserve real composition evaluators in synthetic lifecycle fixtures, pass
+  evaluator run context explicitly, and register standalone statistics runtimes.
+  Exercise runtime dispatch, interrupted intake replay, and active-evaluator
+  fencing at their current ownership boundaries.
+  Initialize real repository and native-session fixtures and report pending
+  aggregation for automatically allocated Implement runs.
+
+- Use the authenticated automatic delivery destination instead of a stale local
+  default-branch cache during source checks. Preserve explicit manual integration
+  guards and verify nonstandard remote defaults and retained human checkouts.
+
+- Allow explicitly requested new PR branches in private execution repositories
+  while preserving a dirty caller. Freeze the remote base and absent target,
+  retain canonical commit and push gates, and bind the created PR without
+  replacing the original authority or absorbing unrelated work.
+
+- Make `sdlc-start --continue` explicit and recover work from existing workspace,
+  execution and Git worktree records. Preserve protected archive proof bytes when
+  a numeric device observation changes, retaining path/inode, lock and payload
+  verification. Report codec failures without misclassifying them as retirement.
+  Route prepared initial-TDD environment failures to a counted setup retry at the
+  original head and fingerprints; retain prior blocked classifications and budgets.
+  Permit exact reviewed completed-test provenance across retained Implement
+  instructions and the SDLC state schema, preserving fresh validation requirements.
+  Derive prepared setup fingerprints from the retained basis, locked plan and
+  canonical pair while preserving extra checkpoint identities. Add authenticated
+  queued material-source publication before execution, with exact source/pair and
+  managed-commit replay; retain ordinary steering, epoch and replan ownership.
+  Stream retained setup inputs within a bounded total inventory so accepted large
+  design reports remain included without whole-file memory allocations.
+  Reconcile failed setup receipts through failed verification without claiming
+  the original cause recurred, and replay terminal receipts without execution.
+  Derive clean selected driver unions despite unrelated document conflicts,
+  preserving failed full-merge evidence and ordinary composition gates. Bind
+  Python keyword-reference screening to complete Git postimage syntax so
+  multiline calls pass without exempting literals or bare assignments.
+  Verify retained draft-repair events against their authenticated revision prefix
+  after later seals, preserving strict current inventory checks and all receipts.
+
+- Make SDLC public start/continue HQ-only, with a separate coordinator and optional
+  project-folder discovery. Rebind HQ independently, reserve one successor launch,
+  recover historical author/worker effects through qualified owners, and preserve
+  original evidence and repair accounting across sessions.
+  Retire observed failed children only before a claim journal, authenticate
+  fresh-start role records before phase initialization, and inspect skills-source
+  provenance independently of a product repository's scoped Git environment.
+  Resolve packaged adoption provenance through the authenticated logical catalog;
+  preserve the original producer and terminal evidence when closing retained work.
+  Publish the accepted paused global checkpoint through a replayable resume journal,
+  preserving counters and rejecting later controls or inconsistent checkpoint state.
+  Forward corrective worker regression evidence during recovery, and prove
+  never-launched allocations without changing assignments, attempts or capacity.
+  Preserve fresh intake and authenticated prephase leases during recovery readiness.
+
+- Let explicit Implement continuation transfer coordinator metadata for a
+  registered owned run awaiting runtime adoption; SDLC uses the separate HQ and
+  coordinator claim. Preserve pause, input/policy state, plans and repair budgets;
+  require explicit adoption before allocation or execution.
+
+- Allocate owned Implement and SDLC workspaces before specifications or other
+  repository writes, retaining committed input independently of human branches.
+- Reconcile delivery against the current human branch or an owned fresh-default
+  destination; bind validation to destination generations and journal promotion
+  and cleanup without run-long source reservations.
+- Pin run runtime bundles and allocate reviewed support repairs in owned source
+  worktrees. Package through the supported installer and adopt explicitly at
+  quiescence, preserving historical evidence, pause and repair budgets.
+- Preserve Git index timestamps during exact support-repair commit previews so
+  same-size edits inside Git's timestamp window cannot be silently omitted.
+- Package sealed repair revisions from their committed file inventory and modes;
+  exclude ignored working files, retain required runtime references, and resume
+  interrupted copies without losing executable permissions. Recheck allocation
+  authority under the repair lock.
+- Bind executable modes in initial runtime bundles as well as repair bundles.
+  Emit Python helper commands with bytecode writes disabled, including returned
+  steering commands, to preserve immutable catalogs in fresh processes.
+- Complete interrupted delivery-destination creation before reselection, and
+  reject symlinks or retained Git registrations when verifying destination cleanup.
+- Finalize an interrupted completed promotion before rebuilding its candidate,
+  preserving later human commits. Record workspace inspection children under
+  the original author or material-adoption custody before launching them.
+  Report incomplete automatic delivery before reading its final receipt.
+  Bind issue handoff and UAT eligibility to the verified combined delivery,
+  retaining the original execution evidence separately.
+
+- Synchronize the Worktree liveness lock regression after acquisition unwind
+  and before retry, preventing the probe from racing valid lock ownership.
+  Retain real-process contention, lock-release and exactly-once body assertions;
+  production lock and retry behavior is unchanged.
+
+- Add explicit historical recovery supersession with exact original/successor
+  identities, authenticated evidence, operator-only issuance and expiry checks.
+  Preserve failed CI and uncertain journals; current PR, CI and release gates
+  remain unchanged. Missing disposition evidence blocks only its target.
+  Include the recovery helper in the closed protected-merge support group.
+
+- Exclude scheduled and workflow-completion journals before downloading manual
+  retry evidence. Preserve revoked-operator history, uncertain-dispatch guards
+  and exact-result checks while reducing retained-history scan costs.
+
+- Preserve the real index timestamp in temporary commit previews so Git's
+  cached file metadata cannot hide same-size edits. Keep exact reviewed-tree
+  checks, private preview ownership and real-index preservation unchanged.
+
+- Add explicit, journaled recovery for one failed result-CI run after its causal
+  repair, retaining original merge identity, failed history and publication gates.
+
+- Repair CI fixtures to use execution-scoped phase state, authenticated impact
+  ancestry, explicit worker ceilings, per-issue repair budgets and owner-private
+  locks without weakening production validation or cleanup guards. Align
+  statistics task identities, complete document-program capability coverage,
+  and verifier expectations with the current publication and repair contracts.
+
 - Verify retained resource-isolation source through its complete owning proof
   during readiness, preserving original byte hashes and detecting proof drift.
   Distinguish narrow Python reference/generation expressions from embedded
@@ -2126,6 +2257,11 @@ All notable changes to the reusable Agent Skills are tracked here.
 
 ### Changed
 
+- Allow explicitly requested new PR branches in private execution repositories
+  while preserving a dirty caller. Freeze the remote base and absent target,
+  retain canonical commit and push gates, and bind the created PR without
+  replacing the original authority or absorbing unrelated work.
+
 - Make `design` load and apply relevant `nebius`, `ai-agent-design`, `ai-stack`
   and `app-stack` workflows, reusing AI component decisions before application
   selection. Add Nebius design-only advice for fixed or undecided providers
@@ -2160,6 +2296,10 @@ All notable changes to the reusable Agent Skills are tracked here.
   change together without converting old authority; delegated schemas stay intact.
 
 ### Fixed
+
+- Make the factory source epoch regression deterministic when aggregate and
+  integration commits share a timestamp. Verify checkout and branch ownership,
+  exact parents and source trees without requiring different commit hashes.
 
 - Validate synchronized PR publication against the authoritative live base ref,
   and settle proven successful pushes after concurrent PR closure or merge.

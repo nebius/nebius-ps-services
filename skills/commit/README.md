@@ -41,6 +41,14 @@ The private PR intake requires a clean checkout and a new name, freezes the
 default commit before branch creation, and preserves the previous feature ref.
 Ordinary release/PR requests still reuse their current selected branch.
 
+When the user explicitly requests a separate new branch while retaining caller
+work, private `begin-isolated` freezes the remote default and absent target before
+allocating an independent repository. It preserves caller files, index and refs.
+The child uses the original authority and ordinary prepare/review/publish gates;
+its first push requires the remote branch to remain absent. After PR creation,
+`open-review` binds the exact published PR without rewriting either grant.
+Closing the parent revokes the child; unpublished work remains available for recovery.
+
 Capture failures report a fixed nonblocking reason: `PROMPT_UNAVAILABLE`,
 `NATIVE_IDENTITY_UNAVAILABLE`, `REPOSITORY_UNAVAILABLE`,
 `RECEIPT_WRITE_FAILED`, or `CAPTURE_FAILED`. They expose no raw prompt,
@@ -132,6 +140,9 @@ Final status report
 - Repository-shaping Git environment is rejected before discovery or
   mutation; only the transaction-owned temporary preview may override
   `GIT_INDEX_FILE`.
+- The preview preserves the original index timestamp so Git still detects
+  same-size edits with unchanged file timestamps. It leaves the real index
+  unchanged and retains private temporary-file creation and cleanup.
 - Project lifecycle status is advisory and never gates direct execution.
   The original task authorization plus the transaction's Git, branch,
   Worktree, secret, and workflow-conflict checks remain authoritative.
@@ -160,8 +171,10 @@ Final status report
   integration retains its separate exact transaction contract.
 - Worktree ownership and direct commits share one common-repository lock within
   the selected agent installation. A
-  direct claim refuses an active Worktree preparation or reservation for the
-  same source ref, and malformed ownership or coordination records fail closed
+  direct claim refuses a manual Worktree preparation or reservation for the
+  same source ref. Authenticated automatic candidates do not reserve human refs;
+  final promotion and ordinary commit share the brief repository lock. Malformed
+  ownership or coordination records fail closed
   before staging. Active Agentic SDLC runs continue to own commits through
   `sdlc-commit`.
 - Implement and Agentic SDLC workers leave changes uncommitted. The shared

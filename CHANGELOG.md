@@ -6,6 +6,22 @@ project folder.
 
 ## [Unreleased]
 
+- Give document CI dependency installation and validation separate mandatory
+  five-minute steps, preserving all rendering checks and failure propagation.
+
+- Add explicit historical recovery supersession with exact original/successor
+  identities, authenticated evidence, operator-only issuance and expiry checks.
+  Preserve failed CI and uncertain journals; current PR, CI and release gates
+  remain unchanged. Missing disposition evidence blocks only its target.
+
+- Add explicit, journaled recovery for one failed result-CI run after its causal
+  repair, retaining original merge identity, failed history and publication gates.
+  Limit the approved newer partition-suite exemption to PR #270's exact original
+  merge result; all other revisions and events still require that suite.
+
+- Correct Docker dependency scan directories and move the privileged PR-event
+  policy exception to the trusted CI status observer after its workflow split.
+
 - Preserve AEP extraction artifact bytes with scoped Git attributes for CSV
   record endings and archived Markdown line breaks; update root navigation for
   the design package and validation tooling.

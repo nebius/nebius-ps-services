@@ -11,9 +11,9 @@ Headquarters owns shared SDLC skill/helper maintenance and post-install
 observation through `troubleshoot`; this run's coordinator retains failure
 capture, classification, accounting and live transitions. Preserve original
 evidence and allowances, quiesce affected consumers before installation, and
-verify declared installed owner operations separately from file parity. One
-session may fill both roles. Routine authorized worker tests require no HQ
-approval; the Worktree software-factory reference defines the bounded handoff.
+verify declared installed owner operations separately from file parity. HQ and
+coordinator always use separate native sessions. Routine authorized worker tests
+require no HQ approval; the Worktree software-factory reference defines the bounded handoff.
 
 Native safety hooks share Worktree's narrow recognition of standard OAuth
 field-list prose. Ordinary credential assignments and fixed provider/key patterns
@@ -33,17 +33,20 @@ ten-attempt allowance. Missing-owner repairs preserve their actual source-first
 bootstrap chronology; installed typed intake must record and charge the exact
 workflow cause before native recovery or product retry.
 
-For user-authorized long-running work, use
-[fresh coordinator sessions](../worktree/references/session-renewal.md) after
-completed delivery slices. The handoff preserves the same run and its evidence,
-fences the predecessor before a single native launch, and verifies the exact
-successor. The iteration observation checkpoint and native compaction do not
-start fresh sessions. Hooks continue to enforce and observe rather than launch.
+For long-running work, [HQ continuation](../worktree/references/session-renewal.md)
+retains a healthy coordinator and its workers. Replace an observed incapable
+coordinator through one reserved native launch and exact recovery-only claim.
+Preserve the same run, evidence and budgets. Hooks observe and continue their
+already-bound coordinator; they never launch or invoke public HQ intake.
 
 Start with `$sdlc-start <objective>` or `$sdlc-start` for the current unambiguous
-plan. The same session continues its explicit binding; a new session uses
+plan. The caller becomes HQ and launches a separate coordinator. A new session uses
 `$sdlc-start continue [project-folder]`. Use `$sdlc-start status [project-folder]`
-for read-only discovery. Help is read-only.
+for read-only discovery. The optional folder defaults to the current project;
+no session identifier or old conversation is needed. Continuation rebinds HQ alone
+when its coordinator is healthy. An observed incapable coordinator is replaced
+through a single launch reservation and recovery-only claim. Existing workers
+finish under their original assignments. Help is read-only.
 
 Start and continue accept `--max-parallel-workers N` and
 `--min-available-memory-gib GiB`. New SDLC runs default to a run-wide ceiling of
@@ -133,10 +136,10 @@ source/revision references, measured intervals and explicit gaps. Existing
 `status [project-folder]` reads the same saved-report projection without writes.
 See [statistics](../worktree/references/statistics.md). No ETA is produced.
 
-Automatic admission allows unrelated sibling dirt when the selected project,
-canonical specs, effective instructions and declared shared inputs are clean.
-The coordinator freezes committed dependencies before creating the outer; no
-uncommitted content is copied. Manual worktrees retain their full-clean rule.
+Automatic admission allocates from committed history even when the human
+checkout has edits. The coordinator freezes committed dependencies before
+creating the outer; no uncommitted content is copied. Outcomes that depend on
+human edits need clarification. Manual worktrees retain their full-clean rule.
 
 ## When delivery waits
 

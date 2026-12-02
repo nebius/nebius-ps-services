@@ -23,7 +23,15 @@ def main() -> None:
     launch_attempted = False
     with tempfile.TemporaryDirectory(prefix="nat-systemd-render-") as directory:
         try:
-            run("docker", "build", "-q", "-t", image, str(module / "tests/systemd"), timeout=600)
+            run(
+                "docker",
+                "build",
+                "--progress=plain",
+                "-t",
+                image,
+                str(module / "tests/systemd"),
+                timeout=600,
+            )
             launch_attempted = True
             run(
                 "docker",

@@ -31,7 +31,7 @@ class NativeLaunchTests(unittest.TestCase):
         self.assertEqual(launch["schema"], "workflow/worker-launch-v4")
         self.assertEqual(launch["native_session_sha256"], session_hash(native))
         self.assertIn(json.dumps(launch["claim_command"]), launch["prompt"])
-        self.assertEqual(launch["claim_command"][2], "task-start")
+        self.assertEqual(launch["claim_command"][3], "task-start")
         self.assertEqual(engine.arm_task(*args, next_session_sha256=session_hash(native))["launch"], launch)
         with self.assertRaises(engine.ExecutionError):
             engine.start_task(*args, "wrong-native", Path(first["scope_cwd"]))
@@ -72,8 +72,9 @@ class NativeLaunchTests(unittest.TestCase):
         assignment = {"run_dir": "/private/fixture run", "execution_helper": "/private/fixture/helper.py",
                       "execution_id": "SLICE-001", "wave_id": "WAVE-001", "task_id": "TASK-001",
                       "assignment_digest": "a" * 64, "scope_cwd": "/private/fixture scope"}
-        command = claim_command(assignment, recovery_attempt=3)
-        self.assertEqual(command[2], "task-recover")
+        with mock.patch("workflow_runtime.assignment_helper", return_value=Path(assignment["execution_helper"])):
+            command = claim_command(assignment, recovery_attempt=3)
+        self.assertEqual(command[3], "task-recover")
         self.assertNotIn("--assignment-digest", command)
         self.assertEqual(command[-3:], ["--expected-attempt", "3", "--confirmed-stopped"])
         self.assertEqual(command[command.index("--scope-cwd") + 1], assignment["scope_cwd"])
@@ -100,7 +101,7 @@ class NativeLaunchTests(unittest.TestCase):
         native = "fixture-fresh-recovery"
         result = reconcile.authorize_recovery(*args, observation, fixture.session, session_hash(native))
         self.assertEqual(result["launch"]["native_session_sha256"], session_hash(native))
-        self.assertEqual(result["launch"]["claim_command"][2], "task-recover")
+        self.assertEqual(result["launch"]["claim_command"][3], "task-recover")
         recovered = engine.recover_task(*args, native, Path(first["scope_cwd"]), expected_attempt=1, confirmed_stopped=True)
         self.assertEqual(recovered["assignment_digest"], first["assignment_digest"])
         self.assertEqual(read(engine.task_path(*args))["attempt"], 2)
