@@ -84,6 +84,13 @@ All notable changes to this project are tracked here. This changelog follows
   fit in it. While the agent has an unfinished route change, `apply` now refuses
   with `runtime-routes-pending` instead of an unknown failure; rerun it once the
   agent has finished.
+- Fix enabling enforced routing on a Single-VM gateway whose workload subnet
+  already uses a vpngw private route table. `apply` failed with an unknown
+  failure before any change: the new private copy reused the first copy's name,
+  and route table names are unique per project. Each private copy is now named
+  from its source table and the subnet's revision, which also covers
+  `--swap-route-table` and a subnet moved back to its original table. Existing
+  tables keep their names.
 
 - Re-check the VM-HA shared-allocation cloud owner before the first apply lock,
   writer stop, or owner-adoption declaration of a coordinated stopped-pair

@@ -39,6 +39,7 @@ from tests.unit.test_ordinary_route_emptied_source import (
     _prepare,
     _subnet_named,
     _world,
+    as_selected_by_e0ddd8ba,
 )
 from tests.unit.test_ordinary_route_infrastructure_identity import PROJECT, _local
 from tests.unit.test_ordinary_route_plan import world  # noqa: F401
@@ -584,7 +585,9 @@ def test_a_replayed_create_refused_for_quota_stays_uncertain_and_resumes(
         plan = _plan(discovery)
     else:
         # The earlier rule selects exactly what e0ddd8ba selected.
-        plan = _plan(_discovery(scene.cloud, scene.journal, isolate_tables=False, enforced=True))
+        plan = as_selected_by_e0ddd8ba(
+            _plan(_discovery(scene.cloud, scene.journal, isolate_tables=False, enforced=True))
+        )
         assert digest(plan) == PRE_4A_ENFORCED_PLAN
         discovery = _discovery(scene.cloud, scene.journal, isolate_tables=True, enforced=True)
     before = _digests(scene.cloud, SHARED)

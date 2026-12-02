@@ -46,6 +46,30 @@ def table_label(table: str) -> str:
     return "table-" + digest(table)[:32]
 
 
+def copy_name(gateway: str, copy_id: str, conversion: dict) -> str:
+    """The name of the private table one conversion creates.
+
+    Route table names are unique per project, and vpngw never deletes a table,
+    so a subnet copied again must not reuse an earlier copy's name: enforced
+    routing that copies the subnet's own earlier copy, ``--swap-route-table``,
+    or a conversion after the subnet was moved back to its original table.
+    The source table and the exact subnet revision each attachment is bound to
+    differ for every conversion (every completed conversion updates the
+    subnet). Both are fixed when the plan is reviewed, so the name is the same
+    in the dry run, the approved apply and any replay. A name never confers
+    authority: the copy is identified by its creation receipt.
+    """
+    revisions = []
+    for subnet, record in sorted(conversion["subnets"].items()):
+        revision = record["request"]["metadata"].get("resource_version")
+        if not revision:
+            raise RuntimeError(
+                "Subnet conversion requires an exact optimistic-concurrency revision"
+            )
+        revisions.append([subnet, str(revision)])
+    return "vpngw-private-" + digest([gateway, copy_id, conversion["source"], revisions])[:32]
+
+
 def emptied_sources(plan: dict, conversions: dict[str, dict]) -> set[str]:
     """Conversion sources this plan leaves with no consumer.
 
@@ -132,7 +156,7 @@ def convert(
             CreateRouteTableRequest(
                 metadata=ResourceMetadata(
                     parent_id=plan["project"],
-                    name="vpngw-private-" + digest([plan["gateway"], copy_id])[:32],
+                    name=copy_name(plan["gateway"], copy_id, conversion),
                     labels={
                         MANAGED: "ordinary-table-v1",
                         GATEWAY: digest([plan["project"], plan["gateway"]])[:32],

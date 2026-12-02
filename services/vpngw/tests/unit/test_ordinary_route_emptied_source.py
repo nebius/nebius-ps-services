@@ -70,6 +70,36 @@ PRE_4A_UNSTARTED_INTENT = "236f149c290c09e7203a549cc1f452ba60fe1be4b84a6ca44d14a
 PRE_4A_ENFORCED_PLAN = "7f1e65e78459bcf0642a07d1b042601af88bbb7035f712f3f258cfc75dc6adc7"
 
 
+def as_selected_by_e0ddd8ba(plan: dict) -> dict:
+    """``plan`` with each private copy named as e0ddd8ba named it.
+
+    Releases before the copy-name fix named a copy from the gateway and copy
+    only (``copy_name`` now adds the source table and subnet revision). A plan
+    selected and started before an upgrade resumes with the requests it
+    recorded, names included, so a fixture standing for one keeps that name.
+    """
+    plan = deepcopy(plan)
+    for label, record in plan["requests"].items():
+        if record["type"] != "CreateRouteTableRequest":
+            continue
+        request = record["request"]
+        renamed = vpc.CreateRouteTableRequest(
+            metadata=ResourceMetadata(
+                parent_id=request["metadata"]["parent_id"],
+                name="vpngw-private-" + digest([plan["gateway"], record["copy_id"]])[:32],
+                labels=request["metadata"]["labels"],
+            ),
+            spec=vpc.RouteTableSpec(network_id=request["spec"]["network_id"]),
+        )
+        scope = {
+            key: value
+            for key, value in record.items()
+            if key not in {"type", "sha256", "protobuf", "request"}
+        }
+        plan["requests"][label] = request_record(renamed, **scope)
+    return plan
+
+
 def _subnet_named(cloud: NS, identifier: str) -> Any:
     return next(subnet for subnet in cloud.subnets if subnet.metadata.id == identifier)
 
@@ -757,7 +787,9 @@ def test_a_frozen_pre_4a_plan_releases_and_resumes_exactly_as_frozen(tmp_path, m
     assert current["released"] == []
     assert current["options"] == {"force_copy": False, EMPTIED_SOURCES: [SHARED]}
     # The earlier rule selects exactly as e0ddd8ba did: release, no marker.
-    frozen = _plan(_discovery(scene.cloud, scene.journal, isolate_tables=False, enforced=True))
+    frozen = as_selected_by_e0ddd8ba(
+        _plan(_discovery(scene.cloud, scene.journal, isolate_tables=False, enforced=True))
+    )
     assert digest(frozen) == PRE_4A_ENFORCED_PLAN  # Exactly the plan e0ddd8ba selected.
     assert frozen["released"] == scene.owned
     assert not any(retires_emptied_source(record) for record in frozen["requests"].values())

@@ -15502,6 +15502,22 @@ holds the creation, whose request unpacks to the exact recorded bytes
   `runtime_binding`) with `RuntimeRoutesPending` (`runtime-routes-pending`)
   before any read, instead of "changed desired policy".
 
+Found by the same run's enforced-routing step: enabling enforced `0.0.0.0/0` on the
+ordinary gateway, whose workload subnet already used a private copy, failed before
+any effect. The first conversion had copied the VPC default table's default egress
+into the copy without route ownership, so the enforced rule (an unowned route to a
+mandatory destination converts) copied that private copy again. Ordinary copies
+were named `vpngw-private-` plus `digest([gateway, copy])`, the same for every
+conversion of a subnet, and route table names are unique per project: the creation
+was rejected `ALREADY_EXISTS` on its first submission. `copy_name` now also digests
+the source table and the exact revision of each subnet the copy is attached to (the
+HA table plan already names its copies by source). Every completed conversion
+updates the subnet, so another conversion of it (its own copy as the source,
+`--swap-route-table`, or after the subnet was moved back to its original table)
+gets a new name, while the dry run, the approved apply and any replay share one.
+Names confer no authority and the frozen intent holds no request, so a plan
+approved before this change keeps the name it recorded.
+
 Every managed workload subnet gets its own non-default route table in all modes. One
 isolation predicate serves ordinary, VM-HA and enforced routing, reusing the
 existing ordinary conversion and the HA table plan. Existing deployments convert
