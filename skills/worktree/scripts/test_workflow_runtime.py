@@ -173,7 +173,7 @@ class RuntimeTests(unittest.TestCase):
     def test_unbound_dispatch_requires_exact_continue_action(self):
         (self.run / "runtime/current.json").unlink()
         owner = getattr(self, "workflow_owner", "implement")
-        args = ["--owner", owner, "observe", "--project-root", str(self.repo), "--message", "continue"]
+        args = ["--owner", owner, "settle-objective", "--run-dir", str(self.run), "--claim", "continue"]
         with mock.patch.object(runtime.os, "execv") as execute, self.assertRaises(WorkflowError):
             runtime.dispatch(Path(runtime.__file__).with_name("workflow_intake.py"), args)
         execute.assert_not_called()

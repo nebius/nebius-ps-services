@@ -201,9 +201,10 @@ class ScopedAdmissionTests(unittest.TestCase):
             self.assertEqual(len(manager.list_worktrees(self.repo)), 2)
             self.git("commit", "--allow-empty", "-m", "advance original")
             self.declaration["base_head"] = self.git("rev-parse", "HEAD")
+            # Replay the interrupted intake; continuation requires a completed
+            # runtime allocation and checks that separate boundary first.
             with self.assertRaisesRegex(WorkflowError, "captured source"):
-                objectives.continue_run(self.repo / "clean", self.home, "implement", "scoped-test",
-                                        input_dependencies=self.declaration)
+                self.accept()
             self.assertEqual(len(manager.list_worktrees(self.repo)), 2)
 
     def test_whole_repository_and_human_rename_use_committed_input(self):

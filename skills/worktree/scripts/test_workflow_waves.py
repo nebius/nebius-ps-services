@@ -494,8 +494,12 @@ class WaveContractTests(unittest.TestCase):
             producing = pool.submit(validation.produce, self.run, "FEAT-001", "WAVE-001", session="deterministic-coordinator")
             try:
                 self.assertTrue(entered.wait(5))
+                # Runtime registration has separate coverage; this synthetic
+                # run isolates fencing while the combined evaluator is active.
                 with mock.patch.object(objectives, "project_context", return_value=(self.run.parent, None, None, None)), \
                         mock.patch.object(objectives, "_bind"), \
+                        mock.patch("workflow_runtime.adoption_pending", return_value=False), \
+                        mock.patch("workflow_runtime.binding", return_value={}), \
                         mock.patch("workflow_reconcile.validate_takeover", return_value="fixture-proof"):
                     for takeover in (None, self.run / "takeovers/fixture.json"):
                         with self.subTest(takeover=takeover), self.assertRaisesRegex(Exception, "validation.*quiescent"):

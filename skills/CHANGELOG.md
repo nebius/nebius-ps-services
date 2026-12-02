@@ -24,6 +24,8 @@ All notable changes to the reusable Agent Skills are tracked here.
   synthetic process-contention fixtures scoped to their intended boundaries.
   Preserve real composition evaluators in synthetic lifecycle fixtures, pass
   evaluator run context explicitly, and register standalone statistics runtimes.
+  Exercise runtime dispatch, interrupted intake replay, and active-evaluator
+  fencing at their current ownership boundaries.
 
 - Allow explicitly requested new PR branches in private execution repositories
   while preserving a dirty caller. Freeze the remote base and absent target,
