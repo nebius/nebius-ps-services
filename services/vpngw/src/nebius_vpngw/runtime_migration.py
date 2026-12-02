@@ -204,7 +204,7 @@ def observation_remaining() -> float:
     return remaining
 
 
-def classify_apt_stderr(raw: bytes, *, truncated: bool = False) -> str:
+def classify_apt_stderr(raw: bytes | bytearray, *, truncated: bool = False) -> str:
     """Conservative English APT predicates; raw diagnostics never leave memory."""
     if truncated:
         return "unknown"

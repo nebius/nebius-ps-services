@@ -2390,6 +2390,143 @@ def test_legacy_stopped_member_keeps_preview_private_until_both_verify(legacy_tr
     )
 
 
+@pytest.mark.parametrize("transfer_completed", [False, True])
+def test_rolling_transfer_refreshes_revision_authority_before_guest_work(
+    legacy_trust, tmp_path, transfer_completed
+):
+    from types import SimpleNamespace
+
+    from nebius_vpngw.deploy import rolling_executor, rolling_upgrade
+
+    scope, hosts, root, _paths, _original, _pins, bindings = legacy_trust
+    revision = [1]
+
+    def assert_revision(expected):
+        if revision[0] != expected:
+            raise RuntimeError("stale Compute revision")
+
+    old = {
+        name: ssh_policy_module.SSHTrustBinding(
+            binding.compute_binding_sha256, lambda: assert_revision(1)
+        )
+        for name, binding in bindings.items()
+    }
+    policy = ssh_policy_module.prepare_retained_vm_ha_ssh_policy(
+        hosts,
+        scope=scope,
+        bindings=old,
+        verify=lambda *_: None,
+        recover=lambda _: {},
+        environment={},
+        managed_root=root,
+        available_hosts=frozenset({"gateway-0"}),
+    )
+    token = ssh_policy_module.APPLY_POLICIES.set({scope.digest: policy})
+    transfer = rolling_upgrade.transfer_effect("node-1")
+    restore = rolling_upgrade.restore_effect("node-0")
+    completed = [transfer] if transfer_completed else []
+    calls = []
+    members = tuple(
+        SimpleNamespace(
+            node_id=f"node-{i}",
+            instance_name=f"gateway-{i}",
+            compute_id=f"compute-{i}",
+            network_interface_name="eth0",
+        )
+        for i in range(2)
+    )
+    journal = SimpleNamespace(
+        state=SimpleNamespace(
+            members=members,
+            transaction=SimpleNamespace(completed_effects=completed, operation_id="operation-1"),
+        ),
+        begin=lambda effect: calls.append(("begin", effect)),
+        complete=lambda effect, **_: completed.append(effect),
+    )
+
+    def prepare(**_):
+        revision[0] = 2
+        return SimpleNamespace(outcome="already-owner")
+
+    def refresh(*, owner, standby, deadline):
+        assert (owner, standby) == ("node-0", "node-1")
+        assert transfer in completed and restore not in completed
+        fresh = {
+            name: ssh_policy_module.SSHTrustBinding("b" * 64, lambda: assert_revision(2))
+            for name in hosts
+        }
+        rebound = ssh_policy_module.rebind_apply_policy(
+            scope, bindings=fresh, verify=lambda *_: None
+        )
+        assert rebound.known_hosts_sha256 == policy.known_hosts_sha256
+        calls.append(("refresh", revision[0]))
+        return SimpleNamespace(policy=rebound), rebound
+
+    def wait(**kwargs):
+        kwargs["ssh_policy"].assert_current()
+        record = {
+            "data_plane_mode": "passive",
+            "observed_owner_node_id": "node-1",
+            "pending_operation_id": None,
+        }
+        assert kwargs["predicate"](record)
+        calls.append(("guest", kwargs["phase"]))
+        return record
+
+    ctx = rolling_executor._VMHARollingContext(
+        ssh=SimpleNamespace(policy=policy),
+        staged=[
+            (
+                SimpleNamespace(
+                    hostname=f"gateway-{i}",
+                    vm_ha_node=SimpleNamespace(
+                        node_id=f"node-{i}", role=SimpleNamespace(value=role)
+                    ),
+                ),
+                hosts[f"gateway-{i}"],
+                None,
+            )
+            for i, role in enumerate(("active", "passive"))
+        ],
+        lifecycle_journal=journal,
+        operation_id="operation-1",
+        artifact=None,
+        local_cfg={},
+        local_config_file=tmp_path / "config.yaml",
+        runtime_binding=None,
+        username="ubuntu",
+        management_key_path=None,
+        ssh_client_auth=None,
+        ssh_policy=policy,
+        progress_sink=None,
+        finish_attachments=None,
+        result_report=None,
+        host=SimpleNamespace(
+            _prepare_vm_ha_planned_target=prepare,
+            _refresh_vm_ha_rolling_ssh=refresh,
+            _wait_for_vm_ha_agent_status=wait,
+        ),
+    )
+    if transfer_completed:
+        revision[0] = 2
+    try:
+        refreshed = rolling_executor._run_vm_ha_rolling_transfer(
+            ctx, SimpleNamespace(owner_node="node-0", standby_node="node-1")
+        )
+        assert restore in completed
+        assert refreshed.ssh.policy is refreshed.ssh_policy
+        refreshed.wait_member("node-0", lambda _: True, locked=False, phase="former-owner-leg")
+        assert calls[-3:] == [
+            ("refresh", 2),
+            ("guest", "rolling-restore-former-owner"),
+            ("guest", "former-owner-leg"),
+        ]
+        with pytest.raises(RuntimeError, match="stale Compute revision"):
+            policy.assert_current()
+    finally:
+        ssh_policy_module.APPLY_POLICIES.reset(token)
+
+
 def test_rearm_rebinds_same_pins_after_compute_revision_changes(legacy_trust):
     scope, hosts, root, paths, original, _pins, bindings = legacy_trust
     revision = [1]
@@ -2514,3 +2651,106 @@ def test_rearmed_changed_key_refresh_preserves_original_authority(
     assert selected["gateway-1"] == {key_type: key_data}
     assert authorities["gateway-1"].kind == "provisioning-reconciliation-v1"
     assert set(verified) == set(hosts)
+
+
+@pytest.mark.parametrize(
+    ("settled", "reject_identity"), [(True, False), (True, True), (False, False)]
+)
+def test_post_compute_cli_refresh_rebinds_prepared_policy(
+    legacy_trust, monkeypatch, settled, reject_identity
+):
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    from nebius_vpngw.cli import _refresh_vm_ha_ssh_policy_after_compute
+
+    scope, hosts, root, paths, original, _pins, bindings = legacy_trust
+    revision = [1]
+
+    def assert_revision(expected):
+        if revision[0] != expected:
+            raise RuntimeError("stale Compute revision")
+
+    old_bindings = {
+        name: ssh_policy_module.SSHTrustBinding(
+            binding.compute_binding_sha256, lambda: assert_revision(1)
+        )
+        for name, binding in bindings.items()
+    }
+    policy = ssh_policy_module.prepare_retained_vm_ha_ssh_policy(
+        hosts,
+        scope=scope,
+        bindings=old_bindings,
+        verify=lambda *_: None,
+        recover=lambda _: {},
+        environment={},
+        managed_root=root,
+    )
+    fresh = {
+        name: ssh_policy_module.SSHTrustBinding("b" * 64, lambda: assert_revision(2))
+        for name in hosts
+    }
+    verified = []
+
+    def verify(selected, *, policy, username):
+        policy.assert_current()
+        assert username == "ubuntu"
+        if reject_identity:
+            raise RuntimeError("strict identity rejected")
+        verified.extend(selected)
+
+    def loader():
+        return object()
+
+    manager = SimpleNamespace(
+        discover_vm_ha_members=lambda _: hosts,
+        vm_ha_ssh_trust_bindings=Mock(return_value=fresh),
+        verify_vm_ha_existing_identities=verify,
+        set_ssh_policy=Mock(),
+    )
+    plan = SimpleNamespace(
+        vm_ha=object(),
+        gateway_group=SimpleNamespace(vm_spec={}),
+        iter_instance_configs=lambda: iter(
+            SimpleNamespace(hostname=name, external_ip=address) for name, address in hosts.items()
+        ),
+    )
+    handoff = Mock()
+    monkeypatch.delenv(ssh_policy_module.KNOWN_HOSTS_ENV, raising=False)
+    token = ssh_policy_module.APPLY_POLICIES.set({scope.digest: policy})
+    try:
+        revision[0] = 2 if settled else 1
+        kwargs = dict(
+            plan=plan,
+            vm_manager=manager,
+            vm_ips=hosts,
+            trust_scope=scope,
+            management_key_path=None,
+            management_public_key=None,
+            ordinary_migration_hosts=(),
+            lifecycle_snapshot_loader=loader,
+            ordinary_handoffs=(handoff,),
+            require_lifecycle_identity=settled,
+        )
+        if reject_identity:
+            with pytest.raises(RuntimeError, match="strict identity rejected"):
+                _refresh_vm_ha_ssh_policy_after_compute(**kwargs)
+            manager.set_ssh_policy.assert_not_called()
+            handoff.rebind_ssh.assert_not_called()
+        else:
+            rebound = _refresh_vm_ha_ssh_policy_after_compute(**kwargs)
+            rebound.assert_current()
+            assert (rebound is not policy) is settled
+            assert rebound.known_hosts_sha256 == policy.known_hosts_sha256
+            assert verified == (list(hosts) if settled else [])
+            assert paths.receipt.read_bytes() == original
+            manager.set_ssh_policy.assert_called_once_with(rebound)
+            handoff.rebind_ssh.assert_called_once()
+        options = manager.vm_ha_ssh_trust_bindings.call_args.kwargs
+        assert options.get("require_lifecycle_identity", False) is settled
+        assert options["lifecycle_snapshot_loader"] is loader
+        if settled:
+            with pytest.raises(RuntimeError, match="stale Compute revision"):
+                policy.assert_current()
+    finally:
+        ssh_policy_module.APPLY_POLICIES.reset(token)

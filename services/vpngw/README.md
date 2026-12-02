@@ -236,7 +236,11 @@ stopped-pair upgrade, which interrupts VPN traffic on both members until
 activation completes, and the plan states why. If the freshly upgraded standby
 renders divergent generation digests, the transaction completes through the
 disclosed coordinated tail. Interrupted rolling transitions resume with their
-original artifact through the same `apply`.
+original artifact through the same `apply`. After the planned transfer, apply
+verifies the exact retained Compute identities, allocation owner and restored
+standby before refreshing revision-bound SSH authority with the existing host
+keys. Cloud discovery, identity checks and guest readiness share the restoration
+deadline; an interrupted transfer resumes with the same checks.
 
 Each rolling leg fences its target behind a protocol: an unlocked pre-lock
 probe proves the target is still passive under the expected owner, and a

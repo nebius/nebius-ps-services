@@ -261,6 +261,11 @@ All notable changes to this project are tracked here. This changelog follows
   (`RetirementBlocked`), because the next apply would accept that journal.
   Receipt-less created-command retirement additionally refuses when a bound
   member identity conflicts with the terminal member record.
+- Refresh strict SSH authority after a rolling upgrade's planned Compute
+  transfer and standby restoration. Retain exact lifecycle identities and host
+  keys, rebind prepared authority on resume, and share one restoration deadline
+  across cloud discovery, identity verification and guest readiness. This avoids
+  waiting on stale pre-transfer Compute revisions after the pair has recovered.
 - Resume an interrupted rolling coordinated tail correctly: the resume
   validator admits the shared heartbeat-preparation frontier under the tail
   marker, the activation loop skips already-completed activations instead of

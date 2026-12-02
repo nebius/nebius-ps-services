@@ -13518,7 +13518,7 @@ to verified; no unresolved customer cause is claimed fixed.
 
 <!-- /FEATURE: FEAT-042 -->
 
-<!-- FEATURE: FEAT-043 reqs=REQ-043,REQ-013,REQ-035 status=ready delivery=implemented priority=P1 version=7 -->
+<!-- FEATURE: FEAT-043 reqs=REQ-043,REQ-013,REQ-035 status=ready delivery=implemented priority=P1 version=8 -->
 ### FEAT-043: Automatic release convergence with immutable operation history
 
 #### Requirements Covered
@@ -13655,6 +13655,25 @@ apply verified unchanged. The parity-blocked coordinated tail and the
 retirement of a removed subnet are regression-verified; deleting a bound
 workload subnet before the retirement apply is a documented disruptive limit
 observed live, with confirmed repair as the recovery path.
+
+**Post-transfer SSH authority (2026-12-02 amendment):** rolling restoration
+shares one 600-second observation deadline across exact Compute/allocation
+settlement, strict SSH identity verification and guest readiness. The cloud
+observer requires the lifecycle's retained Compute IDs, candidate RUNNING with
+the shared allocation, and the former owner RUNNING without that alias before
+rebinding revision-sensitive SSH evidence. Fresh bindings require exact
+lifecycle identity even when provisioning markers are valid and reread the
+owner's current journal snapshot after legitimate transaction updates. Prepared
+apply authority retains its host-key pins while rebinding Compute revisions;
+strict identity probes precede further guest work. The refreshed immutable
+execution context is returned through restoration, the former-owner leg and
+final verification, including completed-transfer resume. Discovery and identity
+probes consume the parent deadline and reject late responses. Earlier
+provisioning does not acquire an eager reachability requirement. Regression
+coverage includes stale revisions on fresh transfer and resume, prepared-policy
+cache reuse, replacement identity refusal, journal updates and deadline expiry.
+The source repair follows a live restoration failure; recovery alone does not
+qualify a clean rolling upgrade with the repaired source.
 
 #### Selected Option
 
