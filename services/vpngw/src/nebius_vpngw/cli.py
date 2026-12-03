@@ -18675,6 +18675,7 @@ def status(
     routing_table.add_column("Broad APIPA", style="white")
     routing_table.add_column("Tunnel Routes", style="white")
     routing_table.add_column("Overall", style="white")
+    dhcp_apipa_rows = False
 
     for inst_cfg in plan.iter_instance_configs():
         target = vm_ips.get(inst_cfg.hostname)
@@ -18691,6 +18692,7 @@ health = {
     'table_220': False,
     'table_220_error': False,
     'broad_apipa': False,
+    'broad_apipa_dhcp': False,
     'broad_apipa_error': False,
     'orphaned_count': 0,
     'status': 'healthy'
@@ -18733,12 +18735,20 @@ elif table_220_rule or table_220_routes:
     health['table_220'] = True
     health['status'] = 'error'
 
-# Check broad APIPA
+# Check broad APIPA. DHCP re-adds it at every lease renewal and the gateway
+# removes it on its next routing check, so a DHCP-installed route is a warning;
+# the agent's readiness says whether it was proven harmless. Any other source
+# is an error.
 r = subprocess.run(['ip', 'route', 'show', '169.254.0.0/16'], capture_output=True, text=True)
+broad_lines = [line for line in r.stdout.splitlines() if line.strip()]
 if r.returncode != 0:
     health['broad_apipa_error'] = True
     health['status'] = 'error'
-elif r.stdout.strip():
+elif broad_lines and all(' proto dhcp ' in line + ' ' for line in broad_lines):
+    health['broad_apipa_dhcp'] = True
+    if health['status'] == 'healthy':
+        health['status'] = 'warning'
+elif broad_lines:
     health['broad_apipa'] = True
     health['status'] = 'error'
 
@@ -18787,6 +18797,9 @@ print(json.dumps(health))
                         broad_apipa_display = "[red]ERROR[/red]"
                     elif health.get("broad_apipa"):
                         broad_apipa_display = "[red]EXISTS[/red]"
+                    elif health.get("broad_apipa_dhcp"):
+                        broad_apipa_display = "[yellow]DHCP[/yellow]"
+                        dhcp_apipa_rows = True
                     else:
                         broad_apipa_display = "[green]OK[/green]"
 
@@ -18845,6 +18858,12 @@ print(json.dumps(health))
             )
 
     console.print(routing_table)
+    if dhcp_apipa_rows:
+        console.print(
+            "[yellow]Broad APIPA DHCP:[/yellow] DHCP re-adds 169.254.0.0/16 at each lease "
+            "renewal (about hourly); the gateway removes it on its next routing check "
+            "(every 5 minutes)."
+        )
 
     active_ecmp_warnings = {
         hostname: warnings for hostname, warnings in ecmp_warnings_by_vm.items() if warnings

@@ -20,6 +20,11 @@ All notable changes to this project are tracked here. This changelog follows
   and admits even those when the broad route duplicates the DHCP default. The
   standby and the promotion phase now use the same proof, so a renewal no
   longer leaves the pair without a ready standby until the next cleanup.
+  Static and mixed pairs, which were excluded and fenced at every renewal,
+  now use the same proof: a static tunnel's path is its connected inner
+  CIDR, which a cold static standby keeps. `status` shows a DHCP-installed
+  broad route as a yellow `DHCP` warning, not a red error, with a note that
+  the routing timer removes it.
 
 - Accept the former owner's planned reboot before its first rolling-upgrade
   package submission. Recheck unchanged package and dependency evidence after

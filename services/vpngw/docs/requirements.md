@@ -513,29 +513,31 @@ Prevent unauthorized VM-HA origination and all export of peer-learned routes, ma
 - Passive and blocked transition safety may prove zero exports before every peer establishes only when the live peer set is exact, every established peer has an empty Adj-RIB-Out, and the running FRR configuration binds every expected peer exclusively to the exact deny-all route-map. Missing or additional bindings, nonempty established-peer exports, unexpected peers, or unavailable running configuration still fail closed. Readiness and observational audit retain their existing `UNKNOWN` result for any non-established expected peer.
 - The periodic routing owner accepts either exact current-boot active readiness or an exact current-boot passive guard with forwarding disabled, then rechecks that authority under the routing lock. Its passive branch may remove table-220 rules/routes and the broad `169.254.0.0/16` route, flush changed routing state, and restore exact product-owned physical-interface routes under REQ-044. Basic underlay maintenance does not grant active authority; it must not enable forwarding, rewrite forwarding sysctls, render protocol services, or mutate cloud/VPC state. Blocked, stale, mismatched, or lock-contended authority skips or fails without routing mutation.
 - A DHCP/network renewal or other external writer that reintroduces table-220 state or the broad APIPA route after passive materialization is removed within the configured timer cadence. Route-only table-220 state is equivalent to a policy rule for cleanup and health. Until the exact postcondition is restored, local transfer/promotion readiness, heartbeat readiness, `standby_ready`, redundancy health, and operator status must remain degraded rather than reporting the member healthy. A broad APIPA route admitted by the DHCP renewal exception below does not degrade local transfer/promotion readiness, heartbeat readiness or `standby_ready`; cleanup still removes it on the timer cadence.
-- A BGP-only gateway in the passive, promotion or active phase may retain
-  readiness when DHCP restores the broad APIPA route only if fresh native
-  evidence proves it harmless: one exact networkd-owned DHCP route on the
-  physical interface; every configured APIPA peer, including down peers, has
-  its configured source address, exact main-table XFRM `/32`, expected
-  interface ID and matching unforced kernel lookup under only the canonical
-  IPv4 local/main/default policy rules; and either no configured, learned or
-  retained VPN workload prefix lies inside `169.254.0.0/16`, or the broad route
-  only duplicates the main-table default. It duplicates the default when the
-  single lowest-metric default is a plain unicast route with the same gateway,
-  device and preferred source, and no main-table route from `/1` to `/15`
-  covers `169.254.0.0/16`. A workload prefix that covers the block, such as a
-  peer's default or split default route, does not block the proof (#253).
-  Table-220 exclusion, physical-route proof, destination protection, cloud
-  ownership and forwarding authority remain mandatory. Missing or ambiguous
-  evidence, static/mixed modes, the blocked phase, non-DHCP routes, and a
-  workload prefix inside the block without a duplicated default retain strict
-  rejection. The check is observational; periodic and passive cleanup keep
-  their existing ownership. A passing proof only stops the route from counting
-  as a hygiene failure; it never by itself authorizes promotion, forwarding or
-  cloud effects.
+- A BGP, static or mixed VM-HA gateway in the passive, promotion or active
+  phase may retain readiness when DHCP restores the broad APIPA route only if
+  fresh native evidence proves it harmless: one exact networkd-owned DHCP
+  route on the physical interface; every configured APIPA tunnel peer,
+  including down peers, has its configured source address, exact main-table
+  XFRM path (a BGP peer's `/32` or a static tunnel's connected inner CIDR,
+  which a cold static standby keeps), expected interface ID and matching
+  unforced kernel lookup under only the canonical IPv4 local/main/default
+  policy rules; and either no configured, learned or retained VPN workload
+  prefix lies inside `169.254.0.0/16`, or the broad route only duplicates the
+  main-table default. It duplicates the default when the single lowest-metric
+  default is a plain unicast route with the same gateway, device and preferred
+  source, and no main-table route from `/1` to `/15` covers `169.254.0.0/16`.
+  A workload prefix that covers the block, such as a peer's default or split
+  default route, does not block the proof (#253). Table-220 exclusion,
+  physical-route proof, destination protection, cloud ownership and forwarding
+  authority remain mandatory. Missing or ambiguous evidence, a static tunnel
+  without an APIPA inner CIDR more specific than `/16`, the blocked phase,
+  non-DHCP routes, and a workload prefix inside the block without a duplicated
+  default retain strict rejection. The check is observational; periodic and
+  passive cleanup keep their existing ownership. A passing proof only stops
+  the route from counting as a hygiene failure; it never by itself authorizes
+  promotion, forwarding or cloud effects.
 - Bounded per-peer Adj-RIB-Out evidence is compared as `MATCH`, `DRIFT`, or `UNKNOWN`. Missing or malformed output, a non-established expected peer, or unavailable/transitioning HA authority is `UNKNOWN`, never a match and never repair authority.
-- Ordinary VM-HA `status` retains its exact table shape and redaction contract. Proven active-owner export drift is unsafe and blocks readiness; standby-only export or local routing-hygiene drift degrades an otherwise safe owner; unavailable owner/standby evidence follows the existing conservative `UNKNOWN`/`DEGRADED` precedence. Its routing table detects both a table-220 policy rule and route-only table-220 contents without performing repair.
+- Ordinary VM-HA `status` retains its exact table shape and redaction contract. Proven active-owner export drift is unsafe and blocks readiness; standby-only export or local routing-hygiene drift degrades an otherwise safe owner; unavailable owner/standby evidence follows the existing conservative `UNKNOWN`/`DEGRADED` precedence. Its routing table detects both a table-220 policy rule and route-only table-220 contents without performing repair. It reports a broad APIPA route installed by DHCP as a warning, with a note that the routing timer removes it, and any other broad APIPA route as an error; neither is shown healthy.
 - `list-routes-local` performs no remote write, upload, service start/reload, or reconciliation wait. It preserves its route tables and exit semantics while reporting owner-aware advertisement `MATCH`, `DRIFT`, or `UNKNOWN` and directing repair to an explicit mutating workflow. Repair operates only on proven drift under one stable common owner, allocation, and generation plus each target member's stable local Compute ownership epoch. It reconciles only the already-installed configuration while holding the apply/rearm, mTLS-writer, and routing locks from the on-node authority recheck through rendering and persistence; forces a render even when the configuration hash is unchanged; and requires exact authority and advertisement rechecks after reconciliation. Configuration installation remains owned by `apply`.
 - For explicit VM HA, `list-routes-local` derives every gateway heading from the same exact authority snapshot that survives the advertisement audit's post-read recheck: the owner is labeled `active` and rendered green, the other configured member is labeled `standby`, and both are labeled `unknown` when authority is absent or changes. It never infers ownership from route presence, BGP state, or tunnel `ha_role`; non-VM-HA gateway headings remain unchanged.
 

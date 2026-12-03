@@ -1,10 +1,12 @@
-"""Read-only proof that one DHCP APIPA route cannot divert BGP peer paths.
+"""Read-only proof that one DHCP APIPA route cannot divert tunnel peer paths.
 
 The broad route is admitted when either no protected prefix lies inside
 169.254.0.0/16 (it can then only catch link-local platform addresses, which
 belong on the physical interface), or it duplicates the preferred DHCP default
 (so it changes no main-table lookup). Both cases also need the DHCP ownership,
-canonical policy rules and exact per-peer paths checked below.
+canonical policy rules and exact per-peer paths checked below. BGP and static
+tunnels use the same proof; only the main-table route that carries each peer
+differs (a BGP peer's /32, a static tunnel's connected inner /30).
 """
 
 from __future__ import annotations
@@ -24,6 +26,13 @@ class PeerRoute:
     source: str
     interface: str
     if_id: int
+    # Main-table destination that must carry the peer on its XFRM interface:
+    # empty for a BGP peer's /32 host route, the inner CIDR for a static tunnel.
+    route: str = ""
+
+    def path(self) -> ipaddress.IPv4Network:
+        # The kernel's connected route uses the inner CIDR's network address.
+        return ipaddress.IPv4Network(self.route or self.peer + "/32", strict=False)
 
 
 class Result(Protocol):
@@ -159,6 +168,13 @@ def harmless_dhcp_route(
             or len({peer.peer for peer in peers}) != len(peers)
             or {peer.peer for peer in peers} != configured_peers
             or any(ipaddress.IPv4Address(peer.peer) not in APIPA for peer in peers)
+            # The peer path must be more specific than the broad route it outranks.
+            or any(
+                ipaddress.IPv4Address(peer.peer) not in peer.path()
+                or not peer.path().subnet_of(APIPA)
+                or peer.path().prefixlen <= APIPA.prefixlen
+                for peer in peers
+            )
             or not isinstance(routes, list)
             or not all(isinstance(row, dict) for row in routes)
             or not isinstance(links, list)
@@ -204,8 +220,7 @@ def harmless_dhcp_route(
             matching = [
                 row
                 for row in routes
-                if row.get("table", "main") in ("main", 254)
-                and _destination(row) == ipaddress.IPv4Network(peer.peer + "/32")
+                if row.get("table", "main") in ("main", 254) and _destination(row) == peer.path()
             ]
             if not (
                 len(matching) == 1

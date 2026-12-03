@@ -1131,9 +1131,9 @@ fresh empty broad-route inventory is the normal clean condition.
 
 Reject the exception if a configured, learned or retained protected workload
 prefix lies inside APIPA and the broad route does not merely duplicate the
-main-table default, or if the member is blocked, static/mixed, or has no
-complete APIPA BGP peer mapping. Preserve all other readiness, table-220,
-underlay, destination-protection and ownership checks. Neither collection nor
+main-table default, or if the member is blocked or has no complete APIPA tunnel
+peer mapping. Preserve all other readiness, table-220, underlay,
+destination-protection and ownership checks. Neither collection nor
 verification repairs routes. Periodic HA maintenance allows five seconds to
 acquire the existing ordered writer locks so routine controller observation
 contention does not discard the entire maintenance cycle. It rechecks writer
@@ -1166,13 +1166,38 @@ ineligible for takeover until the five-minute passive cleanup removed the
 route. A passing proof only stops the route from counting as a hygiene failure;
 promotion still requires every other transfer gate.
 
-Focused regressions cover DHCP provenance, source/device/ID mismatch,
-missing `/32`, policy-route diversion, command failure, workload prefixes inside
-and covering the block, default-route redundancy (gateway, device, source,
-metric ties, multipath, non-unicast and `/1`–`/15` covering routes),
-static/mixed/blocked controls, passive and promotion admission, and blocked
-diagnostic output. A lab-shaped regression reproduces the #253 owner and
-standby with a peer-advertised default route.
+**Static and mixed pairs (#253):** Static and mixed pairs were excluded from
+the proof, so their owners fenced at every renewal too. A static tunnel has no
+peer `/32`; the kernel's connected route for the inner CIDR carries the peer on
+its XFRM interface. The proof now takes each tunnel's main-table path from the
+same canonical tunnel records: a BGP peer's `/32`, or a static tunnel's inner
+CIDR (network address, since the kernel normalizes host bits). That path must
+contain the peer, lie inside APIPA and be more specific than `/16`. The rest of
+the proof is unchanged, including the unforced `route get` that must select the
+XFRM interface. A cold static standby only terminates IKE SAs; its XFRM links,
+addresses and connected routes stay, so the standby runs the same proof. A
+static tunnel without an inner CIDR has no provable path, and the pair keeps
+strict rejection.
+
+**Status:** The routing-health table showed any broad APIPA route as red
+`EXISTS` with "Issues Found", although DHCP re-adds it every hour and the timer
+removes it within five minutes. A route installed by DHCP (`proto dhcp`) is now
+a yellow `DHCP` warning with a note about that cycle. Any other broad route is
+still an error. The table stays observational: the agent's readiness, not this
+check, says whether the route was proven harmless.
+
+Focused regressions cover DHCP provenance, source/device/ID mismatch, missing
+`/32`, policy-route diversion, command failure, workload prefixes inside and
+covering the block, default-route redundancy (gateway, device, source, metric
+ties, multipath, non-unicast and `/1`–`/15` covering routes), static and mixed
+admission, static path defects (connected route missing, on the wrong device or
+through a gateway; an inner CIDR that misses the peer, lies outside APIPA or is
+not more specific than the block; link down, wrong interface ID, missing
+source, diverted lookup), factory wiring of each tunnel's path, blocked
+controls, passive and promotion admission, blocked diagnostic output and the
+status `DHCP` warning. Lab-shaped regressions reproduce the #253 owner and
+standby with a peer-advertised default route, and a static owner and cold
+standby.
 Live BGP validation exercised active and standby DHCP renewals independently,
 then complete planned transfers in both directions with bidirectional workload
 traffic, sustained terminal health and exact installed-package verification.

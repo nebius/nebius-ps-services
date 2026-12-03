@@ -8,7 +8,7 @@ import os
 import shlex
 import subprocess
 import typing as t
-from contextlib import nullcontext
+from contextlib import nullcontext, redirect_stdout
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -11371,6 +11371,93 @@ def test_status_partial_runtime_observation_keeps_every_configured_tunnel(
     assert not any(
         "ipsec statusall" in command or "swanctl --list-sas" in command for command in commands
     )
+
+
+@pytest.mark.parametrize(
+    ("broad_route", "expected_cell", "expected_overall", "note"),
+    (
+        (
+            "169.254.0.0/16 via 169.254.169.1 dev eth0 proto dhcp src 10.0.0.2 metric 100 \n",
+            "DHCP",
+            "Warning",
+            True,
+        ),
+        ("169.254.0.0/16 dev eth0 scope link \n", "EXISTS", "Issues Found", False),
+        ("", "OK", "Healthy", False),
+    ),
+)
+def test_status_routing_health_reports_dhcp_broad_apipa_as_pending_cleanup(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    broad_route: str,
+    expected_cell: str,
+    expected_overall: str,
+    note: bool,
+) -> None:
+    """DHCP re-adds the broad route hourly (#253); only another source is an error."""
+
+    config_path = tmp_path / "gateway.config.yaml"
+    config_path.write_text("version: 1\n", encoding="utf-8")
+    instance = SimpleNamespace(hostname="gateway-0", external_ip="192.0.2.100")
+    plan = SimpleNamespace(
+        gateway_group=SimpleNamespace(security_group_ids=(), name="gateway", region="eu-test1"),
+        vm_ha=None,
+        iter_instance_configs=lambda: (instance,),
+    )
+    local_cfg = {
+        "defaults": {"routing": {"mode": "static"}},
+        "gateway_group": {"routing_mode": "static", "vm_spec": {}},
+        "connections": [],
+    }
+    instance.config_yaml = yaml.safe_dump(local_cfg)
+    native = {
+        ("ip", "rule", "show"): "0:\tfrom all lookup local\n32766:\tfrom all lookup main\n",
+        ("ip", "-j", "-4", "route", "show", "table", "all"): "[]",
+        ("ip", "route", "show", "169.254.0.0/16"): broad_route,
+        ("ip", "route", "show"): "",
+    }
+
+    def run_command(command: list[str], **_kwargs: t.Any) -> SimpleNamespace:
+        if command[0] == "ip":  # the routing-health probe, executed below
+            return SimpleNamespace(returncode=0, stdout=native[tuple(command)], stderr="")
+        remote_command = str(command[-1])
+        if "table_220_rule" in remote_command:
+            source = remote_command.split('python3 -c "', 1)[1].rsplit('"', 1)[0]
+            output = io.StringIO()
+            with redirect_stdout(output):
+                exec(compile(source, "routing-health-probe", "exec"), {})
+            return SimpleNamespace(returncode=0, stdout=output.getvalue(), stderr="")
+        if "systemctl is-active" in remote_command or "pgrep -x charon" in remote_command:
+            return SimpleNamespace(returncode=0, stdout="active\n", stderr="")
+        return SimpleNamespace(returncode=1, stdout="", stderr="unexpected command")
+
+    manager = _ContextManagedNamespace(
+        _get_client=lambda: None,
+        get_vm_public_ip=lambda _hostname: "192.0.2.100",
+    )
+    with (
+        patch("nebius_vpngw.cli._resolve_local_config", return_value=config_path),
+        patch("nebius_vpngw.cli.load_local_config", return_value=local_cfg),
+        patch("nebius_vpngw.cli.merge_with_peer_configs", return_value=plan),
+        patch("nebius_vpngw.cli._ensure_authentication", return_value=None),
+        patch("nebius_vpngw.cli.VMManager", return_value=manager),
+        patch(
+            "nebius_vpngw.cli._vpn_gateway_status_table", return_value=_vpn_gateway_status_table()
+        ),
+        patch("subprocess.run", side_effect=run_command),
+        patch("subprocess.Popen", side_effect=AssertionError("unexpected external process")),
+        patch("nebius_vpngw.packet_health.collect_gateways", return_value={}),
+    ):
+        status(local_config_file=config_path, project_id=None, region=None)
+
+    output = unstyle(capsys.readouterr().out)
+    row = next(line for line in output.splitlines() if "gateway-0" in line and "routes" in line)
+    assert [cell.strip() for cell in row.strip("│ ").split("│")][2:] == [
+        expected_cell,
+        "0 routes",
+        expected_overall,
+    ]
+    assert ("re-adds 169.254.0.0/16 at each lease" in output) is note
 
 
 def test_status_skips_all_vm_ha_work_for_non_ha_plan(tmp_path: Path) -> None:
