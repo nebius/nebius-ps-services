@@ -5,6 +5,7 @@ import json
 import os
 import typing as t
 from dataclasses import replace
+from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -1139,6 +1140,346 @@ def test_rearm_service_reobserves_after_failed_read_without_restart(
         == "rearm-cloud-observation-unavailable"
     )
     assert _safe_vm_ha_reason("private-provider-detail") == "controller-reported-condition"
+
+
+def _count_cloud_reads(cloud: FakeCloud, monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    reads: list[str] = []
+    observe_instance = cloud.observe_instance
+    observe_allocation = cloud.observe_allocation
+
+    def instance(identifier: str) -> ComputeObservation:
+        reads.append(identifier)
+        return observe_instance(identifier)
+
+    def allocation(identifier: str) -> AllocationObservation:
+        reads.append(identifier)
+        return observe_allocation(identifier)
+
+    monkeypatch.setattr(cloud, "observe_instance", instance)
+    monkeypatch.setattr(cloud, "observe_allocation", allocation)
+    return reads
+
+
+def _enable_standby_auto_healing(tmp_path: Path) -> AutoHealingPolicyRecord:
+    return AutoHealingPolicyStore(tmp_path).initialize(
+        cluster_id="cluster-a",
+        node_id="node-a",
+        peer_node_id="node-b",
+        generation_id="a" * 64,
+        updated_at=90.0,
+    )
+
+
+class _StandbyHeartbeats:
+    """Publish node-b heartbeats the way the peer transport accepts them."""
+
+    def __init__(self, tmp_path: Path, policy: AutoHealingPolicyRecord) -> None:
+        self.store = AtomicGenerationStore(tmp_path / "generation-store")
+        self.policy = policy
+        self.sequence = 0
+
+    def accept(self, sent_at: float) -> None:
+        self.sequence += 1
+        heartbeat = PeerHeartbeat(
+            cluster_id="cluster-a",
+            node_id="node-b",
+            boot_id="boot-node-b",
+            sequence=self.sequence,
+            sent_at=datetime.fromtimestamp(sent_at, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            configured_role="passive",
+            observed_owner_id="node-a",
+            generation_id="a" * 64,
+            mtls_epoch=1,
+            certificate_fingerprint="d" * 64,
+            digests=DigestSet.from_mapping(DIGESTS),
+            service_healthy=True,
+            route_ready=True,
+            promotion_ready=False,
+            auto_healing_policy_state="enabled",
+            auto_healing_policy_digest=self.policy.decision_digest,
+        )
+        self.store.save_accepted_peer_heartbeat(
+            "node-b",
+            heartbeat,
+            replay_state=ReplayState("boot-node-b", self.sequence, ()),
+        )
+
+
+def test_settled_rearm_does_not_reobserve_the_cloud_on_every_pass(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # #305: after the standby was Running, the 1 Hz service kept taking
+    # rearm.lock for three provider reads and fsync'd rewrites on every pass,
+    # so every timeout-0 writer (tunnel selector, transfer effects, restoration
+    # completion, promotion receipt commit) skipped about half its passes.
+    from nebius_vpngw.agent.vm_ha_rearm import SETTLED_REOBSERVE_SECONDS
+
+    now = [100.0]
+    runtime, cloud = _runtime(
+        tmp_path,
+        local_node_id="node-a",
+        target_state=InstanceCloudState.RUNNING,
+        clock=lambda: now[0],
+    )
+    reads = _count_cloud_reads(cloud, monkeypatch)
+
+    first = runtime.step()
+    assert (first["phase"], first["reason"]) == ("running", None)
+    per_observation = len(reads)
+    assert per_observation == 3
+    status_path = tmp_path / REARM_STATUS_PATH.name
+    status_identity = status_path.stat().st_ino
+
+    for _ in range(10):
+        now[0] += 1.0
+        status = runtime.step()
+        assert (status["phase"], status["reason"]) == ("running", None)
+        assert status["promotion_receipt_id"] == first["promotion_receipt_id"]
+        assert status["operation_id"] == first["operation_id"]
+    assert len(reads) == per_observation
+    assert status_path.stat().st_ino == status_identity
+
+    now[0] += SETTLED_REOBSERVE_SECONDS
+    assert runtime.step()["phase"] == "running"
+    assert len(reads) == 2 * per_observation
+    assert cloud.starts == []
+
+
+def test_settled_rearm_still_restarts_a_standby_stopped_after_restoration(
+    tmp_path: Path,
+) -> None:
+    # No accepted standby heartbeat: admission is injected, and the expired
+    # heartbeat band leaves only the backstop re-read.
+    from nebius_vpngw.agent.vm_ha_rearm import SETTLED_REOBSERVE_SECONDS
+
+    now = [100.0]
+    runtime, cloud = _runtime(
+        tmp_path,
+        local_node_id="node-a",
+        target_state=InstanceCloudState.RUNNING,
+        clock=lambda: now[0],
+    )
+    assert runtime.step()["phase"] == "running"
+    cloud.instances["compute-b"] = _compute(
+        "compute-b", InstanceCloudState.STOPPED, revision="30", alias=False
+    )
+
+    now[0] += 1.0
+    assert runtime.step()["phase"] == "running"
+    assert cloud.starts == []
+
+    now[0] += SETTLED_REOBSERVE_SECONDS
+    status = runtime.step()
+
+    assert (status["phase"], status["reason"]) == ("running", None)
+    assert cloud.starts == [("compute-b", _operation_id(NODE_A_RECEIPT_ID, "node-b", "30"))]
+
+
+def test_settled_rearm_reobserves_at_once_when_local_authority_changes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    now = [100.0]
+    runtime, cloud = _runtime(
+        tmp_path,
+        local_node_id="node-a",
+        target_state=InstanceCloudState.RUNNING,
+        clock=lambda: now[0],
+    )
+    reads = _count_cloud_reads(cloud, monkeypatch)
+    assert runtime.step()["promotion_receipt_id"] == NODE_A_RECEIPT_ID
+    per_observation = len(reads)
+
+    now[0] += 1.0
+    _commit_restoration_authority(tmp_path, owner_node_id="node-a")
+    assert runtime.step()["phase"] == "running"
+    assert len(reads) == 2 * per_observation
+    authority = StandbyRestorationStore(tmp_path).load()
+    assert authority is not None
+    assert authority.phase is RestorationPhase.AWAITING_STANDBY
+
+    now[0] += 1.0
+    _write_receipt(
+        tmp_path / PROMOTION_RECEIPT_PATH.name,
+        owner="node-a",
+        intent="automatic-failover",
+    )
+    status = runtime.step()
+    assert status["promotion_receipt_id"] == NODE_A_AUTOMATIC_RECEIPT_ID
+    assert len(reads) == 3 * per_observation
+
+
+def test_superseded_former_owner_receipt_is_not_reobserved_on_every_pass(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The former owner keeps its last receipt after ownership moves away; the
+    # peer now holds the shared allocation, so the receipt cannot authorize a
+    # Start until the controller commits a new one.
+    from nebius_vpngw.agent.vm_ha_rearm import SETTLED_REOBSERVE_SECONDS
+
+    now = [100.0]
+    runtime, cloud = _runtime(tmp_path, local_node_id="node-a", clock=lambda: now[0])
+    cloud.owner = "compute-b"
+    cloud.instances["compute-a"] = _compute(
+        "compute-a", InstanceCloudState.RUNNING, revision="11", alias=False
+    )
+    cloud.instances["compute-b"] = _compute(
+        "compute-b", InstanceCloudState.RUNNING, revision="21", alias=True
+    )
+    reads = _count_cloud_reads(cloud, monkeypatch)
+    # The peer is the owner here, not a standby this node could restart, so
+    # its heartbeat going quiet does not shorten the backstop.
+    _StandbyHeartbeats(tmp_path, _enable_standby_auto_healing(tmp_path)).accept(now[0])
+
+    first = runtime.step()
+    assert (first["phase"], first["reason"]) == ("blocked", "ownership-or-alias-drift")
+    per_observation = len(reads)
+
+    for _ in range(10):
+        now[0] += 1.0
+        status = runtime.step()
+        assert (status["phase"], status["reason"]) == ("blocked", "ownership-or-alias-drift")
+    assert len(reads) == per_observation
+
+    now[0] += SETTLED_REOBSERVE_SECONDS
+    runtime.step()
+    assert len(reads) == 2 * per_observation
+    assert cloud.starts == []
+
+
+def test_owner_side_alias_drift_is_reobserved_on_every_pass(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    now = [100.0]
+    runtime, cloud = _runtime(tmp_path, local_node_id="node-a", clock=lambda: now[0])
+    cloud.instances["compute-a"] = _compute(
+        "compute-a", InstanceCloudState.RUNNING, revision="10", alias=False
+    )
+    reads = _count_cloud_reads(cloud, monkeypatch)
+
+    assert runtime.step()["reason"] == "ownership-or-alias-drift"
+    per_observation = len(reads)
+    now[0] += 1.0
+    cloud.instances["compute-a"] = _compute(
+        "compute-a", InstanceCloudState.RUNNING, revision="10", alias=True
+    )
+    status = runtime.step()
+
+    assert len(reads) > per_observation
+    assert (status["phase"], status["reason"]) == ("running", None)
+    assert len(cloud.starts) == 1
+
+
+def test_settled_rearm_restarts_a_standby_that_stops_while_auto_healing_admits_it(
+    tmp_path: Path,
+) -> None:
+    # #305: the standby stops heartbeating when its guest shuts down, before
+    # Compute reports Stopped. Auto-healing admits a Start only while that last
+    # heartbeat is at most 30 s old, so a fixed 30 s re-read could first see
+    # Stopped after the window had closed, leaving the standby down until apply.
+    now = [100.0]
+    runtime, cloud = _runtime(
+        tmp_path,
+        local_node_id="node-a",
+        target_state=InstanceCloudState.RUNNING,
+        clock=lambda: now[0],
+    )
+    runtime.auto_healing_inhibition_provider = None
+    heartbeats = _StandbyHeartbeats(tmp_path, _enable_standby_auto_healing(tmp_path))
+    heartbeats.accept(now[0])
+    assert runtime.step()["phase"] == "running"
+    while now[0] < 125.0:
+        now[0] += 1.0
+        heartbeats.accept(now[0])
+        assert runtime.step()["phase"] == "running"
+
+    # The guest shuts down at 125; Compute stays Running for another 10 s.
+    while now[0] < 135.0:
+        now[0] += 1.0
+        assert runtime.step()["phase"] == "running"
+    cloud.instances["compute-b"] = _compute(
+        "compute-b", InstanceCloudState.STOPPED, revision="30", alias=False
+    )
+    now[0] += 1.0
+    runtime.step()
+
+    assert cloud.starts == [("compute-b", _operation_id(NODE_A_RECEIPT_ID, "node-b", "30"))]
+
+
+def test_settled_rearm_reads_every_pass_while_the_standby_heartbeat_is_quiet(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from nebius_vpngw.agent.vm_ha_rearm import PEER_HEARTBEAT_QUIET_SECONDS
+
+    now = [100.0]
+    runtime, cloud = _runtime(
+        tmp_path,
+        local_node_id="node-a",
+        target_state=InstanceCloudState.RUNNING,
+        clock=lambda: now[0],
+    )
+    heartbeats = _StandbyHeartbeats(tmp_path, _enable_standby_auto_healing(tmp_path))
+    reads = _count_cloud_reads(cloud, monkeypatch)
+    heartbeats.accept(now[0])
+    assert runtime.step()["phase"] == "running"
+    per_observation = len(reads)
+
+    now[0] += PEER_HEARTBEAT_QUIET_SECONDS
+    assert runtime.step()["phase"] == "running"
+    assert len(reads) == per_observation
+
+    for quiet_pass in range(1, 4):
+        now[0] += 1.0
+        assert runtime.step()["phase"] == "running"
+        assert len(reads) == (1 + quiet_pass) * per_observation
+
+    # The standby is heartbeating again: one read on the band change, then reuse.
+    now[0] += 1.0
+    heartbeats.accept(now[0])
+    assert runtime.step()["phase"] == "running"
+    assert len(reads) == 5 * per_observation
+    now[0] += 1.0
+    heartbeats.accept(now[0])
+    assert runtime.step()["phase"] == "running"
+    assert len(reads) == 5 * per_observation
+
+
+def test_settled_rearm_backs_off_once_the_standby_heartbeat_expires(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Past the admission window only apply (or a local record change) can make
+    # a Start possible, so per-pass reads would buy nothing.
+    from nebius_vpngw.agent.vm_ha.auto_healing import PEER_POLICY_MAX_AGE_SECONDS
+    from nebius_vpngw.agent.vm_ha_rearm import SETTLED_REOBSERVE_SECONDS
+
+    now = [100.0]
+    runtime, cloud = _runtime(
+        tmp_path,
+        local_node_id="node-a",
+        target_state=InstanceCloudState.RUNNING,
+        clock=lambda: now[0],
+    )
+    heartbeats = _StandbyHeartbeats(tmp_path, _enable_standby_auto_healing(tmp_path))
+    reads = _count_cloud_reads(cloud, monkeypatch)
+    heartbeats.accept(now[0])
+    assert runtime.step()["phase"] == "running"
+    per_observation = len(reads)
+
+    now[0] = 100.0 + PEER_POLICY_MAX_AGE_SECONDS
+    assert runtime.step()["phase"] == "running"
+    assert len(reads) == 2 * per_observation
+
+    now[0] += 1.0
+    assert runtime.step()["phase"] == "running"
+    assert len(reads) == 3 * per_observation
+    expired_at = now[0]
+    for _ in range(10):
+        now[0] += 1.0
+        assert runtime.step()["phase"] == "running"
+    assert len(reads) == 3 * per_observation
+
+    now[0] = expired_at + SETTLED_REOBSERVE_SECONDS
+    assert runtime.step()["phase"] == "running"
+    assert len(reads) == 4 * per_observation
 
 
 def test_rearm_apply_lock_inhibits_before_cloud_observation(tmp_path: Path) -> None:
