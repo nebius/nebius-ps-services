@@ -11378,15 +11378,15 @@ def test_status_partial_runtime_observation_keeps_every_configured_tunnel(
     (
         (
             "169.254.0.0/16 via 169.254.169.1 dev eth0 proto dhcp src 10.0.0.2 metric 100 \n",
-            "DHCP",
-            "Warning",
-            True,
+            "EXISTS",
+            "Issues Found",
+            False,
         ),
         ("169.254.0.0/16 dev eth0 scope link \n", "EXISTS", "Issues Found", False),
         ("", "OK", "Healthy", False),
     ),
 )
-def test_status_routing_health_reports_dhcp_broad_apipa_as_pending_cleanup(
+def test_status_routing_health_keeps_unproven_broad_apipa_as_error(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
     broad_route: str,
@@ -11394,7 +11394,7 @@ def test_status_routing_health_reports_dhcp_broad_apipa_as_pending_cleanup(
     expected_overall: str,
     note: bool,
 ) -> None:
-    """DHCP re-adds the broad route hourly (#253); only another source is an error."""
+    """Protocol alone proves neither harmlessness nor eligible cleanup authority."""
 
     config_path = tmp_path / "gateway.config.yaml"
     config_path.write_text("version: 1\n", encoding="utf-8")

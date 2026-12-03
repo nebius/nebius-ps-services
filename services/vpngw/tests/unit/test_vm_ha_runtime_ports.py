@@ -6256,60 +6256,6 @@ def test_static_names_use_canonical_inheritance_and_disabled_tunnel_projection(t
     ports.close()
 
 
-def test_apipa_proof_receives_each_tunnel_peer_path_by_routing_mode(tmp_path):
-    from nebius_vpngw.agent.vm_ha.apipa import PeerRoute
-
-    config = _runtime_config(tmp_path)
-    config["connections"] = [
-        {
-            "name": "site",
-            "tunnels": [
-                {
-                    "name": "static-tunnel",
-                    "remote_public_ip": "192.0.2.10",
-                    "routing_mode": "static",
-                    "inner_cidr": "169.254.30.0/30",
-                    "inner_local_ip": "169.254.30.1",
-                    "inner_remote_ip": "169.254.30.2",
-                },
-                {
-                    "name": "bgp-tunnel",
-                    "remote_public_ip": "192.0.2.11",
-                    "routing_mode": "bgp",
-                    "inner_cidr": "169.254.31.0/30",
-                    "inner_local_ip": "169.254.31.1",
-                    "inner_remote_ip": "169.254.31.2",
-                },
-            ],
-        }
-    ]
-    captured = {}
-
-    def factory(**kwargs):
-        captured.update(kwargs)
-        return FakeDataPlane(**kwargs)
-
-    ports = build_runtime_ports(
-        config,
-        state_dir=tmp_path / "state",
-        replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **kwargs: FakeSDK(),
-        credential_bundle_factory=_fake_credential_bundle,
-        route_backend_factory=lambda sdk: FakeRouteBackend(),
-        data_plane_factory=factory,
-    )
-    base = captured["static_peer_routes"][0].if_id
-    # A static tunnel is proven through its connected inner /30; a BGP peer through its /32.
-    assert captured["static_peer_routes"] == (
-        PeerRoute("169.254.30.2", "169.254.30.1", "xfrm0", base, "169.254.30.0/30"),
-    )
-    assert captured["bgp_peer_routes"] == (
-        PeerRoute("169.254.31.2", "169.254.31.1", "xfrm1", base + 1),
-    )
-    assert captured["static_tunnel_names"] == ("static-tunnel",)
-    ports.close()
-
-
 def test_local_sampler_does_not_wait_for_blocked_controller_diagnostics(tmp_path, monkeypatch):
     import threading
     import time

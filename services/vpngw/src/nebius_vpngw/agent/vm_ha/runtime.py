@@ -1397,7 +1397,6 @@ class SystemDataPlaneRuntime:
         destination_protection: DestinationProtection | None = None,
         underlay_verifier: Callable[[], bool] | None = None,
         bgp_peer_routes: tuple[PeerRoute, ...] = (),
-        static_peer_routes: tuple[PeerRoute, ...] = (),
         physical_interface: str = "",
         passive_materialization_attempts: int = 12,
         passive_materialization_interval: float = 0.5,
@@ -1450,7 +1449,6 @@ class SystemDataPlaneRuntime:
         self.active_preparer = active_preparer
         self.underlay_verifier = underlay_verifier
         self.bgp_peer_routes = bgp_peer_routes
-        self.static_peer_routes = static_peer_routes
         self.physical_interface = physical_interface
         self.origination_verifier = origination_verifier
         self.blocked_preparer = blocked_preparer
@@ -1872,16 +1870,11 @@ class SystemDataPlaneRuntime:
             ):
                 export_state = BGPExportState.MATCH
         dhcp_apipa_paths_proven = False
-        # One proof for every tunnel mode and data-plane phase (#253). It does
-        # not depend on forwarding or on a live SA, so the standby (including a
-        # cold static standby) and the promotion phase use it too. Every static
-        # tunnel needs its own path evidence; a missing record stays fail-closed.
-        static_names = self.static_tunnel_names or ()
-        tunnel_peers = self.bgp_peer_routes + self.static_peer_routes
         if (
             mode in (DataPlaneMode.PASSIVE, DataPlaneMode.ORIGINATING, DataPlaneMode.ACTIVE)
-            and tunnel_peers
-            and len(self.static_peer_routes) == len(static_names)
+            and self.configured_bgp_sessions
+            and not self.tunnel_cold_passive
+            and not self.static_tunnel_names
             and self.destination_protection is not None
             and broad_apipa.returncode == 0
             and broad_apipa.stdout.strip()
@@ -1895,9 +1888,8 @@ class SystemDataPlaneRuntime:
                 )
                 owned_rules = self.destination_protection.enforced()
                 dhcp_apipa_paths_proven = harmless_dhcp_route(
-                    peers=tunnel_peers,
-                    configured_peers=self.configured_bgp_sessions
-                    | frozenset(peer.peer for peer in self.static_peer_routes),
+                    peers=self.bgp_peer_routes,
+                    configured_peers=self.configured_bgp_sessions,
                     interface=self.physical_interface,
                     protected_prefixes=protected,
                     routes=routes,
@@ -4647,17 +4639,6 @@ def build_runtime_ports(
             )
             for item in interfaces
             if item["mode"] == "bgp"
-        )
-        data_plane_kwargs["static_peer_routes"] = tuple(
-            PeerRoute(
-                peer=item["remote_inner_ip"],
-                source=item["local_inner_ip"],
-                interface=item["name"],
-                if_id=item["if_id"],
-                route=item.get("cidr") or "",
-            )
-            for item in interfaces
-            if item["mode"] == "static"
         )
         data_plane_kwargs["physical_interface"] = local.network_interface_name
         static_ids = {item["if_id"] for item in interfaces if item["mode"] == "static"}

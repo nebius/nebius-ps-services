@@ -83,6 +83,8 @@ def reader(e):
     def run(*argv):
         e["calls"].append(argv)
         assert "oif" not in argv
+        if argv[-4:] == ("route", "show", "table", "main"):
+            return CommandResult(0, json.dumps([*e["routes"], *e["broad"]]))
         if "exact" in argv:
             key = "broad"
         elif "networkctl" in argv[0]:
@@ -239,12 +241,13 @@ def test_uncertain_or_unsafe_route_cannot_be_admitted(evidence, defect):
         ["169.254.0.0/15"],
     ],
 )
-def test_protected_routes_covering_the_block_do_not_block_the_proof(evidence, protected):
-    # Rule 1: nothing protected lies inside 169.254.0.0/16, so the broad route
-    # can only catch link-local platform addresses, which belong on eth0.
+def test_protected_covering_prefix_needs_equivalent_effective_default(evidence, protected):
+    # A learned covering prefix is harmless only when the actual FIB still
+    # selects the equivalent physical default for otherwise unmatched APIPA.
     evidence["protected"] = protected
+    evidence["routes"].append(dict(DHCP_DEFAULT))
     assert prove(evidence)
-    assert evidence["calls"][-1][-4:] == ("get", PEER.peer, "from", PEER.source)
+    assert evidence["calls"][-1][-4:] == ("route", "show", "table", "main")
 
 
 DHCP_DEFAULT = dict(
@@ -271,7 +274,7 @@ def test_broad_route_that_duplicates_the_dhcp_default_is_admitted(inside):
     # Rule 2: the preferred default already sends every 169.254 destination
     # without a more specific route to the same next hop.
     assert prove(inside)
-    assert inside["calls"][-1][-4:] == ("get", PEER.peer, "from", PEER.source)
+    assert inside["calls"][-1][-4:] == ("route", "show", "table", "main")
 
 
 @pytest.mark.parametrize(
@@ -332,136 +335,65 @@ def test_covering_route_outside_the_main_table_is_not_a_lookup_path(inside):
     assert prove(inside)
 
 
-STATIC = PeerRoute("169.254.30.2", "169.254.30.1", "xfrm2", 2, "169.254.30.0/30")
-
-
-def with_static(e, *, bgp=True):
-    """Add one static tunnel: no /32 host route, only the connected inner /30."""
-
-    e["peers"] = (*(e["peers"] if bgp else ()), STATIC)
-    e["configured"] = frozenset({*(e["configured"] if bgp else ()), STATIC.peer})
-    e["routes"].append(
-        dict(
-            dst="169.254.30.0/30",
-            dev="xfrm2",
-            protocol="kernel",
-            scope="link",
-            prefsrc=STATIC.source,
-            flags=[],
-        )
+@pytest.mark.parametrize("prefix", ["169.254.0.0/15", "128.0.0.0/1", "0.0.0.0/0"])
+def test_effective_covering_tunnel_route_rejects_broad_dhcp(evidence, prefix):
+    evidence["protected"] = [prefix]
+    evidence["routes"].extend(
+        [dict(dst=prefix, dev="xfrm1", protocol="bgp", metric=20, flags=[]),
+         dict(DHCP_DEFAULT)]
     )
-    e["links"].append(
-        dict(ifname="xfrm2", flags=["UP"], linkinfo=dict(info_kind="xfrm", info_data=dict(if_id=2)))
+    assert not prove(evidence)
+
+
+@pytest.mark.parametrize("selector", ["tos", "dsfield"])
+@pytest.mark.parametrize("selector_metric", [20, 200])
+def test_default_equivalence_rejects_packet_selectors(inside, selector, selector_metric):
+    # Even a higher-metric selector-specific route can win for its packet class.
+    inside["routes"].append(
+        {**DHCP_DEFAULT, selector: "0x10", "metric": selector_metric}
     )
-    e["addresses"].append(
-        dict(ifname="xfrm2", addr_info=[dict(family="inet", local=STATIC.source)])
-    )
-    selected = {
-        PEER.peer: e["selected"],
-        STATIC.peer: [dict(dst=STATIC.peer, dev="xfrm2", **{"from": STATIC.source}, flags=[])],
-    }
-    e["selected"] = selected
-    return e
+    assert not prove(inside)
 
 
-def static_reader(e):
-    base = reader(e)
+def test_tos_specific_default_cannot_hide_generic_tunnel_default(inside):
+    inside["routes"][-1].update(tos="0x10", metric=20)
+    inside["routes"].append(dict(dst="default", dev="xfrm1", metric=50, flags=[]))
+    assert not prove(inside)
 
-    def run(*argv):
+
+@pytest.mark.parametrize("change", ["covering-route", "default", "broad-route", "unavailable", "malformed", "cleanup"])
+def test_overlap_proof_rechecks_routing_after_peer_observations(inside, change):
+    original_routes = inside["routes"]
+    native = reader(inside)
+
+    def changed(*argv):
         if "get" in argv:
-            e["calls"].append(argv)
-            return CommandResult(0, json.dumps(e["selected"][argv[argv.index("get") + 1]]))
-        return base(*argv)
+            if change == "covering-route":
+                inside["routes"] = [*original_routes, dict(dst="169.254.0.0/15", dev="xfrm1")]
+            elif change == "default":
+                inside["routes"] = [*original_routes[:-1], dict(dst="default", dev="xfrm1")]
+            elif change == "broad-route":
+                inside["broad"] = [{**inside["broad"][0], "gateway": "10.0.0.9"}]
+            elif change == "cleanup":
+                inside["broad"] = []
+        if argv[-4:] == ("route", "show", "table", "main"):
+            if change == "unavailable":
+                return CommandResult(1, "")
+            if change == "malformed":
+                return CommandResult(0, "{}")
+        return native(*argv)
 
-    return run
-
-
-def prove_static(e):
-    return harmless_dhcp_route(
-        peers=e["peers"],
-        configured_peers=e["configured"],
+    assert harmless_dhcp_route(
+        peers=inside["peers"],
+        configured_peers=inside["configured"],
         interface="eth0",
-        protected_prefixes=e["protected"],
-        routes=e["routes"],
-        links=e["links"],
-        run=static_reader(e),
+        protected_prefixes=inside["protected"],
+        routes=original_routes,
+        links=inside["links"],
+        run=changed,
         ip_command="/usr/sbin/ip",
         networkctl_command="/usr/bin/networkctl",
-    )
-
-
-@pytest.mark.parametrize("bgp", [False, True], ids=["static", "mixed"])
-def test_static_tunnel_path_is_proven_through_its_connected_inner_route(evidence, bgp):
-    e = with_static(evidence, bgp=bgp)
-    assert prove_static(e)
-    lookups = [call[-4:] for call in e["calls"] if "get" in call]
-    assert ("get", STATIC.peer, "from", STATIC.source) in lookups
-    assert (("get", PEER.peer, "from", PEER.source) in lookups) is bgp
-
-
-@pytest.mark.parametrize(
-    "defect",
-    [
-        "missing-inner-route",
-        "inner-route-on-eth0",
-        "inner-route-gateway",
-        "route-misses-peer",
-        "route-not-more-specific",
-        "route-outside-apipa",
-        "invalid-route",
-        "static-link-down",
-        "static-wrong-id",
-        "static-missing-source",
-        "static-diverted-lookup",
-        "static-not-configured",
-    ],
-)
-def test_static_tunnel_without_exact_path_evidence_is_not_admitted(evidence, defect):
-    e = with_static(evidence, bgp=False)
-    inner = e["routes"][-1]
-    if defect == "missing-inner-route":
-        e["routes"].pop()
-    elif defect == "inner-route-on-eth0":
-        inner["dev"] = "eth0"
-    elif defect == "inner-route-gateway":
-        inner["gateway"] = "169.254.30.2"
-    elif defect == "route-misses-peer":
-        e["peers"] = (
-            PeerRoute(
-                STATIC.peer, STATIC.source, STATIC.interface, STATIC.if_id, "169.254.31.0/30"
-            ),
-        )
-    elif defect == "route-not-more-specific":
-        e["peers"] = (
-            PeerRoute(STATIC.peer, STATIC.source, STATIC.interface, STATIC.if_id, "169.254.0.0/16"),
-        )
-    elif defect == "route-outside-apipa":
-        e["peers"] = (
-            PeerRoute(STATIC.peer, STATIC.source, STATIC.interface, STATIC.if_id, "169.0.0.0/8"),
-        )
-    elif defect == "invalid-route":
-        e["peers"] = (
-            PeerRoute(STATIC.peer, STATIC.source, STATIC.interface, STATIC.if_id, "not-a-cidr"),
-        )
-    elif defect == "static-link-down":
-        e["links"][-1]["flags"] = []
-    elif defect == "static-wrong-id":
-        e["links"][-1]["linkinfo"]["info_data"]["if_id"] = 3
-    elif defect == "static-missing-source":
-        e["addresses"][-1]["addr_info"] = []
-    elif defect == "static-diverted-lookup":
-        e["selected"][STATIC.peer][0]["dev"] = "eth0"
-    elif defect == "static-not-configured":
-        e["configured"] = frozenset()
-    assert not prove_static(e)
-
-
-def test_static_inner_cidr_with_host_bits_matches_the_kernel_route(evidence):
-    e = with_static(evidence, bgp=False)
-    e["peers"] = (
-        PeerRoute(STATIC.peer, STATIC.source, STATIC.interface, STATIC.if_id, "169.254.30.1/30"),
-    )
-    assert prove_static(e)
+    ) is (change == "cleanup")
 
 
 def test_cleanup_race_restores_ordinary_clean_condition(evidence):
@@ -661,18 +593,10 @@ LAB_LEARNED = (
 LAB_LOCAL = frozenset({"192.168.128.0/24", "192.168.148.0/24"})
 
 
-LAB_STATIC = PeerRoute(LAB_PEER.peer, LAB_PEER.source, "xfrm0", 100, "169.254.20.4/30")
+def lab_runtime(tmp_path, calls, extra_learned=()):
+    """Synthetic native evidence for a BGP RIB default and physical FIB default."""
 
-
-def lab_runtime(tmp_path, calls, extra_learned=(), static=False, static_evidence=True):
-    """Native evidence shaped like the lab owner's 10:53Z support bundle.
-
-    With static=True the same tunnel is a cold static VM-HA pair: no BGP, no
-    peer /32, and the remote prefixes are configured static destinations.
-    """
-
-    learned = () if static else (*LAB_LEARNED, *extra_learned)
-    destinations = tuple(p for p in LAB_LEARNED if p != "0.0.0.0/0") if static else ()
+    learned = (*LAB_LEARNED, *extra_learned)
     bgp = dict(gateway=LAB_PEER.peer, dev="xfrm0", protocol="bgp", metric=20, flags=[])
     routes = [
         # zebra keeps the DHCP default (kernel distance 0), so the learned
@@ -687,10 +611,6 @@ def lab_runtime(tmp_path, calls, extra_learned=(), static=False, static_evidence
             flags=[],
         ),
         *(dict(dst=p, **bgp) for p in learned if p != "0.0.0.0/0"),
-        *(
-            dict(dst=p, dev="xfrm0", protocol="static", scope="link", flags=[])
-            for p in destinations
-        ),
         dict(
             dst="169.254.20.4/30",
             dev="xfrm0",
@@ -699,7 +619,7 @@ def lab_runtime(tmp_path, calls, extra_learned=(), static=False, static_evidence
             prefsrc=LAB_PEER.source,
             flags=[],
         ),
-        *(() if static else (dict(dst=LAB_PEER.peer, dev="xfrm0", scope="link", flags=[]),)),
+        dict(dst=LAB_PEER.peer, dev="xfrm0", scope="link", flags=[]),
         dict(
             dst="169.254.169.1",
             dev="eth0",
@@ -775,15 +695,14 @@ def lab_runtime(tmp_path, calls, extra_learned=(), static=False, static_evidence
             return CommandResult(0, Inventory.from_events([]).json())
         if name == "vtysh":
             if argv[-1] == "show bgp summary json":
-                peers = (
-                    {}
-                    if static
-                    else {LAB_PEER.peer: {"state": "Established", "pfxRcd": len(learned)}}
-                )
+                peers = {LAB_PEER.peer: {"state": "Established", "pfxRcd": len(learned)}}
                 return CommandResult(0, json.dumps({"ipv4Unicast": {"peers": peers}}))
             if argv[-1] == "show bgp ipv4 unicast json":
                 return CommandResult(0, json.dumps(rib))
             return CommandResult(0, "")
+        if tuple(argv[1:]) == ("-j", "-4", "route", "show", "table", "main"):
+            calls.append(tuple(argv))
+            return CommandResult(0, json.dumps(routes))
         if tuple(argv[1:]) == ("-j", "-4", "route", "show", "table", "all"):
             return CommandResult(0, json.dumps(routes))
         if tuple(argv[1:]) == ("rule", "show"):
@@ -802,22 +721,18 @@ def lab_runtime(tmp_path, calls, extra_learned=(), static=False, static_evidence
     return SystemDataPlaneRuntime(
         state_path=tmp_path / "state",
         guard_path=tmp_path / "guard",
-        configured_bgp_sessions=() if static else (LAB_PEER.peer,),
+        configured_bgp_sessions=(LAB_PEER.peer,),
         expected_bgp_policy_digest="a" * 64,
         runner=runner,
-        bgp_peer_routes=() if static else (LAB_PEER,),
-        static_peer_routes=(LAB_STATIC,) if static and static_evidence else (),
+        bgp_peer_routes=(LAB_PEER,),
         physical_interface="eth0",
         destination_protection=SimpleNamespace(
-            # Static connections' remote prefixes are configured destinations.
-            protected_prefixes=lambda: LAB_LOCAL | frozenset(destinations),
+            protected_prefixes=lambda: LAB_LOCAL,
             ready=lambda: True,
             policies=(),
             enforced=lambda: SimpleNamespace(read=lambda: {}),
         ),
         underlay_verifier=lambda: True,
-        static_tunnel_names=("lz-pfsense-1",) if static else (),
-        tunnel_cold_passive=static,
     )
 
 
@@ -831,8 +746,8 @@ def test_issue_253_peer_default_route_survives_dhcp_renewal_on_owner_and_standby
     observed = runtime.observe()
     assert "0.0.0.0/0" in observed.learned_bgp_prefixes
     assert observed.routing_hygiene_ready
-    # The proof ran on fresh native evidence, ending with the peer lookup.
-    assert calls[-1][-4:] == ("get", LAB_PEER.peer, "from", LAB_PEER.source)
+    # The overlap proof refreshes default/covering evidence after peer lookups.
+    assert calls[-1][-4:] == ("route", "show", "table", "main")
 
 
 @pytest.mark.parametrize("mode", [DataPlaneMode.ACTIVE, DataPlaneMode.PASSIVE])
@@ -845,26 +760,21 @@ def test_issue_253_redistributed_link_local_prefix_is_admitted_by_the_dhcp_defau
     observed = runtime.observe()
     assert "169.254.30.0/30" in observed.learned_bgp_prefixes
     assert observed.routing_hygiene_ready
-    assert calls[-1][-4:] == ("get", LAB_PEER.peer, "from", LAB_PEER.source)
+    assert calls[-1][-4:] == ("route", "show", "table", "main")
 
 
-@pytest.mark.parametrize("mode", [DataPlaneMode.ACTIVE, DataPlaneMode.PASSIVE])
-def test_issue_253_static_pair_uses_the_same_rule_on_owner_and_cold_standby(
-    tmp_path, monkeypatch, mode
-):
+@pytest.mark.parametrize("mode", [DataPlaneMode.ACTIVE, DataPlaneMode.PASSIVE, DataPlaneMode.ORIGINATING])
+@pytest.mark.parametrize("topology", ["static", "mixed", "cold-bgp"])
+def test_issue_253_keeps_static_mixed_and_cold_members_strict(tmp_path, monkeypatch, mode, topology):
     calls: list[tuple[str, ...]] = []
-    runtime = lab_runtime(tmp_path, calls, static=True)
+    runtime = lab_runtime(tmp_path, calls)
+    if topology in {"static", "mixed"}:
+        runtime.static_tunnel_names = ("static-tunnel",)
+    if topology == "static":
+        runtime.configured_bgp_sessions = frozenset()
+        runtime.bgp_peer_routes = ()
+    runtime.tunnel_cold_passive = topology in {"static", "cold-bgp"}
     monkeypatch.setattr(runtime, "mode", lambda: mode)
-    observed = runtime.observe()
-    assert observed.routing_hygiene_ready
-    # Proven through the connected inner /30: the static peer has no /32.
-    assert calls[-1][-4:] == ("get", LAB_STATIC.peer, "from", LAB_STATIC.source)
-
-
-def test_issue_253_static_tunnel_without_path_evidence_stays_fail_closed(tmp_path, monkeypatch):
-    calls: list[tuple[str, ...]] = []
-    runtime = lab_runtime(tmp_path, calls, static=True, static_evidence=False)
-    monkeypatch.setattr(runtime, "mode", lambda: DataPlaneMode.ACTIVE)
     assert not runtime.observe().routing_hygiene_ready
     assert not calls
 

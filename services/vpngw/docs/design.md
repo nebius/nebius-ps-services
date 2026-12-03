@@ -1115,96 +1115,57 @@ Compile one explicit export decision per enabled BGP neighbor from connection po
 
 **Failure handling:** Missing peer output, malformed JSON, non-established expected sessions, an unexpected live peer, ambiguous ownership, lifecycle or member-local ownership-epoch transition, generation disagreement, forwarding/fencing disagreement, unavailable or inhibited writers, routing-lock failure, or unexpected operations produce `UNKNOWN`, proven `DRIFT`, or fail closed before an effect according to the evidence boundary. Listing reports but never repairs and downgrades mixed-time VM-HA observations and every corresponding gateway role to `UNKNOWN`. Explicit repair proceeds only from proven `DRIFT` under exact stable authority, refuses an absent, incomplete, stale, or concurrently inhibited on-node authority tuple, bypasses the unchanged-config short circuit without uploading configuration, and reports convergence only after every expected peer is re-observed exactly. Passive render, firewall, hygiene, export verification, or active pre-forward verification failure remains fenced and restores `BLOCKED` authority after re-proving deny-all; if that render cannot be proved, FRR is stopped until a required reload-or-restart reconcile succeeds.
 
-**DHCP renewal safety refinement:** A native standby renewal reproduced a
-broad DHCP APIPA route followed by hygiene failure and later product cleanup.
-Presence alone does not prove that this route overrides configured `/32` peer
-paths. For an already-active BGP-only member, derive immutable peer/source/XFRM
-identity from canonical tunnel records. Re-read exact broad routes and verify
-one unicast main-table DHCP route against current networkd DHCP ownership,
-interface, gateway, preferred source and metric. Require exact XFRM peer `/32`
-routes, assigned local source addresses and configured numeric interface IDs,
-require the exact canonical IPv4 local/main/default policy rules, then perform
-bounded `ip route get <peer> from <source>` without forcing an output interface.
-Bind its destination and source to the requested peer and configured source.
-Custom policy selectors (including ports, UID and marks) retain strict rejection. Reject absent, foreign, multipath or diverted evidence. A
-fresh empty broad-route inventory is the normal clean condition.
+**DHCP renewal safety refinement:** The approved #253 scope extends the
+observational exception to BGP-only active owners, warm passive members and
+promotion. Static and mixed pairs, cold standby and blocked authority remain
+strict. Derive immutable BGP peer/source/XFRM identity from canonical tunnel
+records. Re-read exact broad routes and verify one unicast main-table DHCP
+route against current networkd DHCP ownership, interface, gateway, preferred
+source and metric. Require every configured peer's exact XFRM `/32`, assigned
+source and numeric interface ID. Require the canonical IPv4 local/main/default
+policy rules and bounded unforced `ip route get <peer> from <source>` matching
+that peer, source and interface. Custom policy selectors, absent, foreign,
+multipath or diverted evidence reject the exception.
 
-Reject the exception if a configured, learned or retained protected workload
-prefix lies inside APIPA and the broad route does not merely duplicate the
-main-table default, or if the member is blocked or has no complete APIPA tunnel
-peer mapping. Preserve all other readiness, table-220, underlay,
-destination-protection and ownership checks. Neither collection nor
-verification repairs routes. Periodic HA maintenance allows five seconds to
-acquire the existing ordered writer locks so routine controller observation
-contention does not discard the entire maintenance cycle. It rechecks writer
-inhibition, current role and fencing after acquisition, and still skips without
-mutation if contention outlasts that bound. Keep DHCP enabled and cleanup effects unchanged;
-disabling all DHCP routes would broaden physical-route ownership, while a
-blanket ignore would hide actual path theft. systemd 255's route denylist applies
-to IPv6 router advertisements, so it is not an IPv4 DHCP remedy.
+A protected prefix that covers APIPA can still be displaced by a DHCP `/16`.
+Preserve the existing non-overlap proof. For any configured, learned or retained
+workload prefix overlapping APIPA, additionally require effective default-route
+equivalence: exactly one lowest-metric plain unicast default with the broad
+route's gateway, device and preferred source; no TOS/DS-field-specific default;
+and no main-table `/1`–`/15` route covering the block. A default learned only in
+FRR can pass when the actual kernel default remains equivalent; an effective
+VPN default or split default cannot. Retain the conservative early check, then
+refresh the main-table inventory after peer observations. Require the same
+broad route and a still-equivalent default with no new covering route. Failed,
+malformed or changed evidence rejects the exception; verified removal of the
+broad route restores the ordinary clean condition. All commands share the
+existing bounded observation deadline.
 
-**Covering-prefix refinement (#253):** The original overlap test rejected any
-protected prefix that overlapped APIPA. A peer that advertises `0.0.0.0/0`
-puts the default in the protected set (learned minus enforced), so the proof
-failed before any native read and every hourly T1 renewal fenced the active
-owner. A prefix that covers the block cannot be diverted by the `/16`: link-local
-destinations are not forwardable, peer `/32` and tunnel `/30` routes are more
-specific, and the remaining `169.254` addresses are platform addresses that
-belong on the physical interface. The proof therefore rejects only protected
-prefixes inside the block. Even those are admitted when the broad route
-changes no main-table lookup: the single lowest-metric default is a plain
-unicast route with the same gateway, device and preferred source, and no
-main-table route from `/1` to `/15` covers the block. That covers peers that
-redistribute their other tunnels' link-local `/30`s. The redundancy check uses
-the route snapshot the proof already reads and adds no native command. A
-protected prefix inside the block under a covering tunnel route keeps strict
-rejection; the owner fences and passive cleanup removes the route as before.
+A passing proof removes only this hygiene fault. Destination protection,
+physical routes, table-220 exclusion, export checks, stopped-former-owner
+fencing, confirmed shared allocation and every other promotion/forwarding gate
+remain mandatory. Collection never repairs routes. Keep DHCP enabled and keep
+periodic/passive cleanup ownership and effects unchanged. Existing ordered
+writer locks and their bounded acquisition still govern maintenance.
 
-The proof does not depend on forwarding, so the passive and promotion phases use
-it too. Before this, a standby's own renewal failed its hygiene check and made it
-ineligible for takeover until the five-minute passive cleanup removed the
-route. A passing proof only stops the route from counting as a hygiene failure;
-promotion still requires every other transfer gate.
+**Status:** Preserve the existing observational routing-health table and error
+classification for any broad APIPA route. A protocol tag alone does not prove
+networkd ownership, route equivalence or future cleanup. Authoritative VM-HA
+readiness continues to carry the complete proof result independently.
 
-**Static and mixed pairs (#253):** Static and mixed pairs were excluded from
-the proof, so their owners fenced at every renewal too. A static tunnel has no
-peer `/32`; the kernel's connected route for the inner CIDR carries the peer on
-its XFRM interface. The proof now takes each tunnel's main-table path from the
-same canonical tunnel records: a BGP peer's `/32`, or a static tunnel's inner
-CIDR (network address, since the kernel normalizes host bits). That path must
-contain the peer, lie inside APIPA and be more specific than `/16`. The rest of
-the proof is unchanged, including the unforced `route get` that must select the
-XFRM interface. A cold static standby only terminates IKE SAs; its XFRM links,
-addresses and connected routes stay, so the standby runs the same proof. A
-static tunnel without an inner CIDR has no provable path, and the pair keeps
-strict rejection.
-
-**Status:** The routing-health table showed any broad APIPA route as red
-`EXISTS` with "Issues Found", although DHCP re-adds it every hour and the timer
-removes it within five minutes. A route installed by DHCP (`proto dhcp`) is now
-a yellow `DHCP` warning with a note about that cycle. Any other broad route is
-still an error. The table stays observational: the agent's readiness, not this
-check, says whether the route was proven harmless.
-
-Focused regressions cover DHCP provenance, source/device/ID mismatch, missing
-`/32`, policy-route diversion, command failure, workload prefixes inside and
-covering the block, default-route redundancy (gateway, device, source, metric
-ties, multipath, non-unicast and `/1`–`/15` covering routes), static and mixed
-admission, static path defects (connected route missing, on the wrong device or
-through a gateway; an inner CIDR that misses the peer, lies outside APIPA or is
-not more specific than the block; link down, wrong interface ID, missing
-source, diverted lookup), factory wiring of each tunnel's path, blocked
-controls, passive and promotion admission, blocked diagnostic output and the
-status `DHCP` warning. Lab-shaped regressions reproduce the #253 owner and
-standby with a peer-advertised default route, and a static owner and cold
-standby.
-Live BGP validation exercised active and standby DHCP renewals independently,
-then complete planned transfers in both directions with bidirectional workload
-traffic, sustained terminal health and exact installed-package verification.
-Traffic qualification retains one-second deadline misses separately while
-allowing bounded TCP recovery; it does not establish zero packet loss or
-zero-downtime transfer. These results qualify this BGP renewal refinement,
-not every topology or the complete feature's broader verification surface.
+**Validation:** Focused regressions cover exact ownership and peer paths,
+covering protected prefixes with both equivalent and divergent effective
+routes, selector-specific defaults, ties, multipath, non-unicast defaults,
+covering routes, route changes during observation, unavailable refreshes and
+concurrent product cleanup. Runtime tests cover active/warm passive/promotion
+admission and strict Static/mixed/cold/blocked controls. Native isolated Linux
+FIB checks reproduce diversion for covering `/15`, split-default and default
+routes and for a TOS-specific default; these checks use a dummy tunnel-side
+interface and do not claim XFRM packet or live cloud qualification.
+The final repaired artifact's live BGP DHCP-renewal and planned-transfer
+qualification is pending. Prior BGP renewal/transfer evidence applies only to
+its earlier tested artifact and cannot qualify this refinement. No zero-loss
+or zero-downtime claim is made.
 
 #### Selected Option
 

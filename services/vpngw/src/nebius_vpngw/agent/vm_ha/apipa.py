@@ -1,12 +1,10 @@
 """Read-only proof that one DHCP APIPA route cannot divert tunnel peer paths.
 
-The broad route is admitted when either no protected prefix lies inside
-169.254.0.0/16 (it can then only catch link-local platform addresses, which
-belong on the physical interface), or it duplicates the preferred DHCP default
+The broad route is admitted when either no protected prefix overlaps
+169.254.0.0/16, or it duplicates the preferred default
 (so it changes no main-table lookup). Both cases also need the DHCP ownership,
-canonical policy rules and exact per-peer paths checked below. BGP and static
-tunnels use the same proof; only the main-table route that carries each peer
-differs (a BGP peer's /32, a static tunnel's connected inner /30).
+canonical policy rules and exact per-peer paths checked below. Only BGP-only VM-HA members use this proof; each peer needs its exact
+main-table XFRM /32.
 """
 
 from __future__ import annotations
@@ -26,13 +24,6 @@ class PeerRoute:
     source: str
     interface: str
     if_id: int
-    # Main-table destination that must carry the peer on its XFRM interface:
-    # empty for a BGP peer's /32 host route, the inner CIDR for a static tunnel.
-    route: str = ""
-
-    def path(self) -> ipaddress.IPv4Network:
-        # The kernel's connected route uses the inner CIDR's network address.
-        return ipaddress.IPv4Network(self.route or self.peer + "/32", strict=False)
 
 
 class Result(Protocol):
@@ -82,6 +73,11 @@ def _duplicates_default(routes: list[dict[str, Any]], route: dict[str, Any]) -> 
     ):
         return False
     defaults = [row for row in main if _destination(row).prefixlen == 0]
+    # A selector-specific default can win for some packets regardless of its
+    # metric relative to the generic default. Do not infer universal equivalence
+    # from a single metric comparison when those paths are present.
+    if any("tos" in row or "dsfield" in row for row in defaults):
+        return False
     metrics = [row.get("metric", 0) for row in defaults]
     if not defaults or not all(type(metric) is int for metric in metrics):
         return False
@@ -162,19 +158,12 @@ def harmless_dhcp_route(
 
     try:
         protected = [ipaddress.IPv4Network(prefix) for prefix in protected_prefixes]
-        inside = any(prefix.subnet_of(APIPA) for prefix in protected)
+        overlaps = any(prefix.overlaps(APIPA) for prefix in protected)
         if (
             not peers
             or len({peer.peer for peer in peers}) != len(peers)
             or {peer.peer for peer in peers} != configured_peers
             or any(ipaddress.IPv4Address(peer.peer) not in APIPA for peer in peers)
-            # The peer path must be more specific than the broad route it outranks.
-            or any(
-                ipaddress.IPv4Address(peer.peer) not in peer.path()
-                or not peer.path().subnet_of(APIPA)
-                or peer.path().prefixlen <= APIPA.prefixlen
-                for peer in peers
-            )
             or not isinstance(routes, list)
             or not all(isinstance(row, dict) for row in routes)
             or not isinstance(links, list)
@@ -189,7 +178,7 @@ def harmless_dhcp_route(
         network = read(networkctl_command, "status", "--json=short", "--no-pager", interface)
         if not _dhcp_owned(network, broad[0], interface):
             return False
-        if inside and not _duplicates_default(routes, broad[0]):
+        if overlaps and not _duplicates_default(routes, broad[0]):
             # A protected destination inside the block may be reachable only
             # through a covering route that the broad route would override.
             return False
@@ -220,7 +209,7 @@ def harmless_dhcp_route(
             matching = [
                 row
                 for row in routes
-                if row.get("table", "main") in ("main", 254) and _destination(row) == peer.path()
+                if row.get("table", "main") in ("main", 254) and _destination(row) == ipaddress.IPv4Network(peer.peer + "/32")
             ]
             if not (
                 len(matching) == 1
@@ -258,6 +247,18 @@ def harmless_dhcp_route(
                 and selected[0].get("dev") == peer.interface
                 and "gateway" not in selected[0]
             ):
+                return False
+        if overlaps:
+            # The collector's inventory predates the networkd and peer reads.
+            # Refresh the broad/default/covering routes at the final boundary;
+            # a route learned meanwhile must not inherit the earlier proof.
+            current = read(ip_command, "-j", "-4", "route", "show", "table", "main")
+            if not isinstance(current, list) or not all(isinstance(row, dict) for row in current):
+                return False
+            current_broad = [row for row in current if _destination(row) == APIPA]
+            if not current_broad:
+                return True  # Product cleanup restored the ordinary clean condition.
+            if current_broad != broad or not _duplicates_default(current, broad[0]):
                 return False
         return True
     except (OSError, RuntimeError, ValueError, KeyError, TypeError, AttributeError):

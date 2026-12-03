@@ -11,20 +11,13 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
-- Stop hourly VM-HA failovers when the BGP peer advertises a default route
-  (#253). Each DHCP lease renewal (T1, one hour) re-installs the broad
-  `169.254.0.0/16` route. The harmless-DHCP-route proof rejected any protected
-  prefix that overlapped the block, so a learned `0.0.0.0/0` made it fail and
-  the active owner fenced itself, costing about 80 seconds of tunnel traffic
-  per renewal. The proof now rejects only protected prefixes inside the block,
-  and admits even those when the broad route duplicates the DHCP default. The
-  standby and the promotion phase now use the same proof, so a renewal no
-  longer leaves the pair without a ready standby until the next cleanup.
-  Static and mixed pairs, which were excluded and fenced at every renewal,
-  now use the same proof: a static tunnel's path is its connected inner
-  CIDR, which a cold static standby keeps. `status` shows a DHCP-installed
-  broad route as a yellow `DHCP` warning, not a red error, with a note that
-  the routing timer removes it.
+- Refine VM-HA DHCP-renewal readiness for BGP-only owners, warm standbys and
+  promotion (#253). Overlapping configured, learned or retained workload
+  prefixes, including defaults, require proven effective-route equivalence;
+  actual covering VPN routes, ambiguous or selector-specific defaults, and
+  changed final route evidence remain fail-closed. Static/mixed pairs and cold
+  standby retain strict rejection. Existing fencing, destination protection,
+  cleanup ownership and observational status classifications are preserved.
 
 - Accept the former owner's planned reboot before its first rolling-upgrade
   package submission. Recheck unchanged package and dependency evidence after
