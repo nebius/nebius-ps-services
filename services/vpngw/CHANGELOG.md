@@ -11,6 +11,14 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
+- Refine VM-HA DHCP-renewal readiness for BGP-only owners, warm standbys and
+  promotion (#253). Overlapping configured, learned or retained workload
+  prefixes, including defaults, require proven effective-route equivalence;
+  actual covering VPN routes, ambiguous or selector-specific defaults, and
+  changed final route evidence remain fail-closed. Static/mixed pairs and cold
+  standby retain strict rejection. Existing fencing, destination protection,
+  cleanup ownership and observational status classifications are preserved.
+
 - Accept the former owner's planned reboot before its first rolling-upgrade
   package submission. Recheck unchanged package and dependency evidence after
   verified restoration and writer fencing; preserve previously admitted work
