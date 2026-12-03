@@ -1162,10 +1162,32 @@ admission and strict Static/mixed/cold/blocked controls. Native isolated Linux
 FIB checks reproduce diversion for covering `/15`, split-default and default
 routes and for a TOS-specific default; these checks use a dummy tunnel-side
 interface and do not claim XFRM packet or live cloud qualification.
-The final repaired artifact's live BGP DHCP-renewal and planned-transfer
-qualification is pending. Prior BGP renewal/transfer evidence applies only to
-its earlier tested artifact and cannot qualify this refinement. No zero-loss
-or zero-downtime claim is made.
+The repaired source at `633ea6f2c341896aa932c973ad135c1d0bdf33b6` passed
+1,255 focused unit/integration tests, Ruff and mypy. On 2026-12-03, its frozen
+wheel was applied to an existing BGP-only two-VM Nebius/GCP deployment; independent
+installed-file digests matched on both members. Fresh controller samples retained
+active-owner and warm-standby readiness while the networkd-owned broad route was
+present after DHCP renewal. Dedicated post-owner-renewal probes delivered
+350/350 packets per direction; probes armed before standby renewal delivered
+400/400. Product-owned periodic cleanup removed both broad routes.
+
+Public planned failover and failback then passed, including automatic standby
+restoration. Each candidate progressed through origination to active forwarding
+while its renewed broad route was present. Independent cloud observations
+confirmed the former owner Stopped before shared-address transfer and sole
+candidate attachment before forwarding. Measured bidirectional reply gaps reached
+68.7 seconds during failover and 72.8 seconds during failback; these are
+interrupting transfers, not zero-downtime qualification. Final public status and
+independent checks confirmed the original owner, healthy redundancy, four
+established BGP/IPsec sessions, clean broad-route state, matching installed code
+and unchanged operator YAML. No observer repaired routes or restarted services.
+
+This deployment did not receive a learned default. Effective-default overlap,
+selector-specific diversion and unsafe route changes are covered by deterministic
+collector regressions and isolated native FIB checks, not live incident
+reproduction. Static/mixed/cold/blocked exclusions remain regression-tested; this
+campaign does not qualify those topologies or prove the historical reported
+outage or repair-budget cause.
 
 #### Selected Option
 
