@@ -1870,8 +1870,11 @@ class SystemDataPlaneRuntime:
             ):
                 export_state = BGPExportState.MATCH
         dhcp_apipa_paths_proven = False
+        # The proof does not depend on forwarding, so the standby and the
+        # promotion phase use it too: a DHCP renewal must not make the standby
+        # ineligible for takeover (#253).
         if (
-            mode is DataPlaneMode.ACTIVE
+            mode in (DataPlaneMode.PASSIVE, DataPlaneMode.ORIGINATING, DataPlaneMode.ACTIVE)
             and self.configured_bgp_sessions
             and not self.tunnel_cold_passive
             and not self.static_tunnel_names

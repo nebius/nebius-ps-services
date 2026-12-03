@@ -1,4 +1,4 @@
-"""An ordinary DHCP renewal must not fence a proven, active BGP owner."""
+"""An ordinary DHCP renewal must not fence a proven BGP owner or disqualify its standby."""
 
 from __future__ import annotations
 
@@ -152,7 +152,7 @@ def test_native_dhcp_renewal_with_exact_peer_paths_is_safe(evidence):
         "multipath-lookup",
         "lookup-failed",
         "configured-apipa-workload",
-        "default-workload",
+        "retained-apipa-workload",
         "invalid-workload",
         "malformed-links",
         "malformed-network",
@@ -218,8 +218,8 @@ def test_uncertain_or_unsafe_route_cannot_be_admitted(evidence, defect):
         e["selected"] = RuntimeError("unavailable")
     elif defect == "configured-apipa-workload":
         e["protected"] = ["169.254.128.0/24"]
-    elif defect == "default-workload":
-        e["protected"] = ["0.0.0.0/0"]
+    elif defect == "retained-apipa-workload":
+        e["protected"] = ["169.254.0.0/16"]
     elif defect == "invalid-workload":
         e["protected"] = ["invalid"]
     elif defect == "malformed-links":
@@ -227,6 +227,108 @@ def test_uncertain_or_unsafe_route_cannot_be_admitted(evidence, defect):
     elif defect == "malformed-network":
         e["network"] = {"Routes": [None]}
     assert not prove(e)
+
+
+@pytest.mark.parametrize(
+    "protected",
+    [
+        ["0.0.0.0/0"],
+        ["0.0.0.0/1", "128.0.0.0/1"],
+        ["169.0.0.0/8", "10.20.0.0/24"],
+        ["169.254.0.0/15"],
+    ],
+)
+def test_protected_routes_covering_the_block_do_not_block_the_proof(evidence, protected):
+    # Rule 1: nothing protected lies inside 169.254.0.0/16, so the broad route
+    # can only catch link-local platform addresses, which belong on eth0.
+    evidence["protected"] = protected
+    assert prove(evidence)
+    assert evidence["calls"][-1][-4:] == ("get", PEER.peer, "from", PEER.source)
+
+
+DHCP_DEFAULT = dict(
+    dst="default",
+    gateway="10.0.0.1",
+    dev="eth0",
+    protocol="dhcp",
+    prefsrc="10.0.0.2",
+    metric=100,
+    flags=[],
+)
+
+
+@pytest.fixture
+def inside(evidence):
+    """A peer that redistributes its other tunnels' link-local /30s."""
+
+    evidence["protected"] = ["10.20.0.0/24", "169.254.30.0/30"]
+    evidence["routes"].append(dict(DHCP_DEFAULT))
+    return evidence
+
+
+def test_broad_route_that_duplicates_the_dhcp_default_is_admitted(inside):
+    # Rule 2: the preferred default already sends every 169.254 destination
+    # without a more specific route to the same next hop.
+    assert prove(inside)
+    assert inside["calls"][-1][-4:] == ("get", PEER.peer, "from", PEER.source)
+
+
+@pytest.mark.parametrize(
+    "defect",
+    [
+        "no-default",
+        "foreign-gateway",
+        "foreign-device",
+        "foreign-source",
+        "missing-source",
+        "preferred-tunnel-default",
+        "equal-metric-defaults",
+        "multipath-default",
+        "unreachable-default",
+        "invalid-metric",
+        "covering-8",
+        "covering-15",
+        "covering-blackhole",
+    ],
+)
+def test_protected_prefix_inside_the_block_needs_a_redundant_broad_route(inside, defect):
+    e = inside
+    default = e["routes"][-1]
+    if defect == "no-default":
+        e["routes"].pop()
+    elif defect == "foreign-gateway":
+        default["gateway"] = "10.0.0.9"
+    elif defect == "foreign-device":
+        default["dev"] = "eth1"
+    elif defect == "foreign-source":
+        default["prefsrc"] = "10.0.0.9"
+    elif defect == "missing-source":
+        del default["prefsrc"]
+    elif defect == "preferred-tunnel-default":
+        e["routes"].append(dict(dst="default", dev="xfrm1", protocol="bgp", metric=20, flags=[]))
+    elif defect == "equal-metric-defaults":
+        e["routes"].append({**default, "gateway": "10.0.0.9"})
+    elif defect == "multipath-default":
+        default["nexthops"] = []
+    elif defect == "unreachable-default":
+        e["routes"].append(dict(dst="default", type="unreachable", metric=50, flags=[]))
+    elif defect == "invalid-metric":
+        default["metric"] = "100"
+    elif defect == "covering-8":
+        e["routes"].append(dict(dst="169.0.0.0/8", dev="xfrm1", protocol="bgp", flags=[]))
+    elif defect == "covering-15":
+        e["routes"].append(dict(dst="169.254.0.0/15", gateway="10.0.0.1", dev="eth0", flags=[]))
+    elif defect == "covering-blackhole":
+        e["routes"].append(dict(dst="128.0.0.0/1", type="blackhole", flags=[]))
+    assert not prove(e)
+    assert not any("rule" in call for call in e["calls"])
+
+
+def test_covering_route_outside_the_main_table_is_not_a_lookup_path(inside):
+    # Canonical rules only reach local, main and default; table 220 is never
+    # consulted, so a covering route there cannot be overridden.
+    inside["routes"].append(dict(dst="169.0.0.0/8", dev="xfrm1", table="220", flags=[]))
+    assert prove(inside)
 
 
 def test_cleanup_race_restores_ordinary_clean_condition(evidence):
@@ -239,8 +341,8 @@ def test_cleanup_race_restores_ordinary_clean_condition(evidence):
     "case,ready",
     [
         ("active", True),
-        ("passive", False),
-        ("originating", False),
+        ("passive", True),
+        ("originating", True),
         ("blocked", False),
         ("static", False),
         ("mixed", False),
@@ -252,7 +354,7 @@ def test_cleanup_race_restores_ordinary_clean_condition(evidence):
         ("unknown-ledger", False),
     ],
 )
-def test_actual_collector_admits_only_active_bgp_with_all_existing_checks(
+def test_actual_collector_admits_only_unblocked_bgp_with_all_existing_checks(
     tmp_path, monkeypatch, evidence, case, ready
 ):
     e = evidence
@@ -329,7 +431,7 @@ def test_actual_collector_admits_only_active_bgp_with_all_existing_checks(
     observed = runtime.observe()
     assert observed.routing_hygiene_ready is ready
     assert observed.protection_ready
-    if case in {"passive", "originating", "blocked", "static", "mixed", "no-peers"}:
+    if case in {"blocked", "static", "mixed", "no-peers"}:
         assert not e["calls"]
 
 
@@ -396,3 +498,190 @@ def test_every_configured_peer_needs_its_own_exact_path(evidence):
     evidence["configured"] = frozenset({PEER.peer, second.peer})
     assert not prove(evidence)
     assert any(call[-4:] == ("get", PEER.peer, "from", PEER.source) for call in evidence["calls"])
+
+
+# Issue #253 lab case (2026-12-03, VM-HA lz-ha pair, BGP-only, one peer that
+# advertises a default route). The hourly DHCP T1 renewal re-installed the
+# broad route on the active owner; the owner reported
+# broad-apipa-route-present and fenced itself (disable-active).
+LAB_PEER = PeerRoute("169.254.20.6", "169.254.20.5", "xfrm0", 100)
+LAB_BROAD = dict(
+    dst="169.254.0.0/16",
+    gateway="169.254.169.1",
+    dev="eth0",
+    protocol="dhcp",
+    prefsrc="192.168.255.1",
+    metric=100,
+    flags=[],
+)
+LAB_LEARNED = (
+    "0.0.0.0/0",
+    "10.59.192.0/18",
+    "10.170.192.0/18",
+    "192.168.0.0/16",
+    "192.168.0.0/24",
+    "192.168.2.0/24",
+    "192.168.3.0/24",
+    "192.168.101.0/24",
+    "203.0.113.78/32",
+)
+LAB_LOCAL = frozenset({"192.168.128.0/24", "192.168.148.0/24"})
+
+
+def lab_runtime(tmp_path, calls, extra_learned=()):
+    """Native evidence shaped like the lab owner's 10:53Z support bundle."""
+
+    learned = (*LAB_LEARNED, *extra_learned)
+    bgp = dict(gateway=LAB_PEER.peer, dev="xfrm0", protocol="bgp", metric=20, flags=[])
+    routes = [
+        # zebra keeps the DHCP default (kernel distance 0), so the learned
+        # BGP default stays in FRR's RIB and never reaches the kernel.
+        dict(dst="default", gateway="169.254.169.1", dev="eth0", protocol="dhcp",
+             prefsrc="192.168.255.1", metric=100, flags=[]),
+        *(dict(dst=p, **bgp) for p in learned if p != "0.0.0.0/0"),
+        dict(dst="169.254.20.4/30", dev="xfrm0", protocol="kernel", scope="link",
+             prefsrc=LAB_PEER.source, flags=[]),
+        dict(dst=LAB_PEER.peer, dev="xfrm0", scope="link", flags=[]),
+        dict(dst="169.254.169.1", dev="eth0", protocol="dhcp", scope="link",
+             prefsrc="192.168.255.1", metric=100, flags=[]),
+        dict(LAB_BROAD),  # restored by the T1 renewal
+    ]
+    owner = dict(
+        Family=2,
+        Destination=[169, 254, 0, 0],
+        DestinationPrefixLength=16,
+        Gateway=[169, 254, 169, 1],
+        PreferredSource=[192, 168, 255, 1],
+        Priority=100,
+        Table=254,
+        Protocol=16,
+        Type=1,
+        ConfigSource="DHCPv4",
+        ConfigState="configured",
+        ConfigProvider=[169, 254, 169, 1],
+    )
+    native = dict(
+        broad=[dict(LAB_BROAD)],
+        network=dict(
+            Name="eth0",
+            Type="ether",
+            Routes=[owner],
+            Addresses=[
+                dict(
+                    Family=2,
+                    Address=[192, 168, 255, 1],
+                    ConfigSource="DHCPv4",
+                    ConfigState="configured",
+                    ConfigProvider=[169, 254, 169, 1],
+                )
+            ],
+        ),
+        rules=[
+            {"priority": 0, "src": "all", "table": "local"},
+            {"priority": 32766, "src": "all", "table": "main"},
+            {"priority": 32767, "src": "all", "table": "default"},
+        ],
+        addresses=[dict(ifname="xfrm0", addr_info=[dict(family="inet", local=LAB_PEER.source)])],
+        selected=[dict(dst=LAB_PEER.peer, dev="xfrm0", **{"from": LAB_PEER.source}, flags=[])],
+        calls=calls,
+    )
+    links = [
+        dict(ifname="xfrm0", flags=["UP"], linkinfo=dict(info_kind="xfrm", info_data=dict(if_id=100)))
+    ]
+    proof = reader(native)
+    rib = {
+        "routes": {
+            prefix: [{"valid": True, "bestpath": True, "peerId": LAB_PEER.peer}]
+            for prefix in learned
+        }
+    }
+
+    def runner(argv, timeout):
+        name = Path(argv[0]).name
+        if name == "systemctl":
+            return CommandResult(0, "active")
+        if name == "sysctl":
+            return CommandResult(0, "1")
+        if name == "vtysh":
+            if argv[-1] == "show bgp summary json":
+                peers = {LAB_PEER.peer: {"state": "Established", "pfxRcd": len(learned)}}
+                return CommandResult(0, json.dumps({"ipv4Unicast": {"peers": peers}}))
+            if argv[-1] == "show bgp ipv4 unicast json":
+                return CommandResult(0, json.dumps(rib))
+            return CommandResult(0, "")
+        if tuple(argv[1:]) == ("-j", "-4", "route", "show", "table", "all"):
+            return CommandResult(0, json.dumps(routes))
+        if tuple(argv[1:]) == ("rule", "show"):
+            return CommandResult(0, "0:\tfrom all lookup local\n32766:\tfrom all lookup main\n")
+        if tuple(argv[1:]) == ("route", "show", "169.254.0.0/16"):
+            return CommandResult(
+                0,
+                "169.254.0.0/16 via 169.254.169.1 dev eth0 proto dhcp src 192.168.255.1 metric 100",
+            )
+        if "xfrm" in argv and "link" not in argv:
+            return CommandResult(0, "[]")
+        if "link" in argv:
+            return CommandResult(0, json.dumps(links))
+        return proof(*argv)
+
+    return SystemDataPlaneRuntime(
+        state_path=tmp_path / "state",
+        guard_path=tmp_path / "guard",
+        configured_bgp_sessions=(LAB_PEER.peer,),
+        expected_bgp_policy_digest="a" * 64,
+        runner=runner,
+        bgp_peer_routes=(LAB_PEER,),
+        physical_interface="eth0",
+        destination_protection=SimpleNamespace(
+            protected_prefixes=lambda: LAB_LOCAL,
+            ready=lambda: True,
+            policies=(),
+            enforced=lambda: SimpleNamespace(read=lambda: {}),
+        ),
+        underlay_verifier=lambda: True,
+        static_tunnel_names=(),
+    )
+
+
+@pytest.mark.parametrize("mode", [DataPlaneMode.ACTIVE, DataPlaneMode.PASSIVE])
+def test_issue_253_peer_default_route_survives_dhcp_renewal_on_owner_and_standby(
+    tmp_path, monkeypatch, mode
+):
+    calls: list[tuple[str, ...]] = []
+    runtime = lab_runtime(tmp_path, calls)
+    monkeypatch.setattr(runtime, "mode", lambda: mode)
+    observed = runtime.observe()
+    assert "0.0.0.0/0" in observed.learned_bgp_prefixes
+    assert observed.routing_hygiene_ready
+    # The proof ran on fresh native evidence, ending with the peer lookup.
+    assert calls[-1][-4:] == ("get", LAB_PEER.peer, "from", LAB_PEER.source)
+
+
+@pytest.mark.parametrize("mode", [DataPlaneMode.ACTIVE, DataPlaneMode.PASSIVE])
+def test_issue_253_redistributed_link_local_prefix_is_admitted_by_the_dhcp_default(
+    tmp_path, monkeypatch, mode
+):
+    calls: list[tuple[str, ...]] = []
+    runtime = lab_runtime(tmp_path, calls, extra_learned=("169.254.30.0/30",))
+    monkeypatch.setattr(runtime, "mode", lambda: mode)
+    observed = runtime.observe()
+    assert "169.254.30.0/30" in observed.learned_bgp_prefixes
+    assert observed.routing_hygiene_ready
+    assert calls[-1][-4:] == ("get", LAB_PEER.peer, "from", LAB_PEER.source)
+
+
+def test_issue_253_link_local_prefix_under_a_covering_tunnel_route_still_fences(
+    tmp_path, monkeypatch
+):
+    # The broad route would pull 169.254.30.0/30 off the tunnel's 0.0.0.0/1:
+    # neither rule holds, so the owner keeps today's fail-closed behavior.
+    calls: list[tuple[str, ...]] = []
+    runtime = lab_runtime(
+        tmp_path,
+        calls,
+        extra_learned=("169.254.30.0/30", "0.0.0.0/1", "128.0.0.0/1"),
+    )
+    monkeypatch.setattr(runtime, "mode", lambda: DataPlaneMode.ACTIVE)
+    observed = runtime.observe()
+    assert not observed.routing_hygiene_ready
+    assert not any("rule" in call for call in calls)

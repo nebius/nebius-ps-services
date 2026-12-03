@@ -1129,9 +1129,10 @@ Bind its destination and source to the requested peer and configured source.
 Custom policy selectors (including ports, UID and marks) retain strict rejection. Reject absent, foreign, multipath or diverted evidence. A
 fresh empty broad-route inventory is the normal clean condition.
 
-Reject the exception if any configured, learned or retained protected workload
-prefix overlaps APIPA, or if the member is passive/promoting, static/mixed, or
-has no complete APIPA BGP peer mapping. Preserve all other readiness, table-220,
+Reject the exception if a configured, learned or retained protected workload
+prefix lies inside APIPA and the broad route does not merely duplicate the
+main-table default, or if the member is blocked, static/mixed, or has no
+complete APIPA BGP peer mapping. Preserve all other readiness, table-220,
 underlay, destination-protection and ownership checks. Neither collection nor
 verification repairs routes. Periodic HA maintenance allows five seconds to
 acquire the existing ordered writer locks so routine controller observation
@@ -1142,9 +1143,36 @@ disabling all DHCP routes would broaden physical-route ownership, while a
 blanket ignore would hide actual path theft. systemd 255's route denylist applies
 to IPv6 router advertisements, so it is not an IPv4 DHCP remedy.
 
+**Covering-prefix refinement (#253):** The original overlap test rejected any
+protected prefix that overlapped APIPA. A peer that advertises `0.0.0.0/0`
+puts the default in the protected set (learned minus enforced), so the proof
+failed before any native read and every hourly T1 renewal fenced the active
+owner. A prefix that covers the block cannot be diverted by the `/16`: link-local
+destinations are not forwardable, peer `/32` and tunnel `/30` routes are more
+specific, and the remaining `169.254` addresses are platform addresses that
+belong on the physical interface. The proof therefore rejects only protected
+prefixes inside the block. Even those are admitted when the broad route
+changes no main-table lookup: the single lowest-metric default is a plain
+unicast route with the same gateway, device and preferred source, and no
+main-table route from `/1` to `/15` covers the block. That covers peers that
+redistribute their other tunnels' link-local `/30`s. The redundancy check uses
+the route snapshot the proof already reads and adds no native command. A
+protected prefix inside the block under a covering tunnel route keeps strict
+rejection; the owner fences and passive cleanup removes the route as before.
+
+The proof does not depend on forwarding, so the passive and promotion phases use
+it too. Before this, a standby's own renewal failed its hygiene check and made it
+ineligible for takeover until the five-minute passive cleanup removed the
+route. A passing proof only stops the route from counting as a hygiene failure;
+promotion still requires every other transfer gate.
+
 Focused regressions cover DHCP provenance, source/device/ID mismatch,
-missing `/32`, policy-route diversion, command failure, workload overlap,
-static/mixed/passive/promotion controls and blocked diagnostic output.
+missing `/32`, policy-route diversion, command failure, workload prefixes inside
+and covering the block, default-route redundancy (gateway, device, source,
+metric ties, multipath, non-unicast and `/1`–`/15` covering routes),
+static/mixed/blocked controls, passive and promotion admission, and blocked
+diagnostic output. A lab-shaped regression reproduces the #253 owner and
+standby with a peer-advertised default route.
 Live BGP validation exercised active and standby DHCP renewals independently,
 then complete planned transfers in both directions with bidirectional workload
 traffic, sustained terminal health and exact installed-package verification.

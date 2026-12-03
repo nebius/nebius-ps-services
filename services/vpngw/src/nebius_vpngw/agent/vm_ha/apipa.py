@@ -1,4 +1,11 @@
-"""Read-only proof that one DHCP APIPA route cannot divert BGP peer paths."""
+"""Read-only proof that one DHCP APIPA route cannot divert BGP peer paths.
+
+The broad route is admitted when either no protected prefix lies inside
+169.254.0.0/16 (it can then only catch link-local platform addresses, which
+belong on the physical interface), or it duplicates the preferred DHCP default
+(so it changes no main-table lookup). Both cases also need the DHCP ownership,
+canonical policy rules and exact per-peer paths checked below.
+"""
 
 from __future__ import annotations
 
@@ -47,6 +54,34 @@ def _main_unicast(row: dict[str, Any]) -> bool:
 
 def _destination(row: dict[str, Any]) -> ipaddress.IPv4Network:
     return ipaddress.IPv4Network(str(row.get("dst", "")).replace("default", "0.0.0.0/0"))
+
+
+def _duplicates_default(routes: list[dict[str, Any]], route: dict[str, Any]) -> bool:
+    """True when removing *route* would leave every APIPA lookup unchanged.
+
+    Without the broad route, a destination inside 169.254.0.0/16 that matches no
+    more specific route falls to the preferred default, unless a route between
+    /1 and /15 covers the block. So the broad route changes nothing when no such
+    covering route exists and the single lowest-metric default is a plain
+    unicast route with the same gateway, device and source.
+    """
+
+    main = [row for row in routes if row.get("table", "main") in ("main", 254)]
+    if any(
+        0 < _destination(row).prefixlen < APIPA.prefixlen and APIPA.subnet_of(_destination(row))
+        for row in main
+    ):
+        return False
+    defaults = [row for row in main if _destination(row).prefixlen == 0]
+    metrics = [row.get("metric", 0) for row in defaults]
+    if not defaults or not all(type(metric) is int for metric in metrics):
+        return False
+    preferred = [row for row in defaults if row.get("metric", 0) == min(metrics)]
+    return bool(
+        len(preferred) == 1
+        and _main_unicast(preferred[0])
+        and all(preferred[0].get(key) == route[key] for key in ("gateway", "dev", "prefsrc"))
+    )
 
 
 def _dhcp_owned(data: Any, route: dict[str, Any], interface: str) -> bool:
@@ -117,12 +152,13 @@ def harmless_dhcp_route(
         return json.loads(result.stdout)
 
     try:
+        protected = [ipaddress.IPv4Network(prefix) for prefix in protected_prefixes]
+        inside = any(prefix.subnet_of(APIPA) for prefix in protected)
         if (
             not peers
             or len({peer.peer for peer in peers}) != len(peers)
             or {peer.peer for peer in peers} != configured_peers
             or any(ipaddress.IPv4Address(peer.peer) not in APIPA for peer in peers)
-            or any(ipaddress.IPv4Network(prefix).overlaps(APIPA) for prefix in protected_prefixes)
             or not isinstance(routes, list)
             or not all(isinstance(row, dict) for row in routes)
             or not isinstance(links, list)
@@ -136,6 +172,10 @@ def harmless_dhcp_route(
             return False
         network = read(networkctl_command, "status", "--json=short", "--no-pager", interface)
         if not _dhcp_owned(network, broad[0], interface):
+            return False
+        if inside and not _duplicates_default(routes, broad[0]):
+            # A protected destination inside the block may be reachable only
+            # through a covering route that the broad route would override.
             return False
         # A generic route-get cannot model TCP ports, FRR uid, marks, or other
         # policy selectors. Admit only the canonical RPDB for this exception.
