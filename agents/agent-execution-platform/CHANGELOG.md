@@ -3,7 +3,8 @@
 ## [Unreleased]
 
 - Resolve OIDC fixture paths from declared case constants, retaining host and
-  token rejection boundaries. Refresh reviewed fixture source pins without
+  token rejection boundaries and rendering code filenames from bounded integers.
+  Refresh reviewed fixture source pins without
   carrying forward runtime qualification for the revised bytes.
 
 - Check session expiry with current database time after lock waits. Reconcile

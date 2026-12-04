@@ -61,6 +61,16 @@ class FixturePathTests(unittest.TestCase):
                 handler.respond()
                 handler.send_error.assert_called_once_with(400)
 
+    def test_issuance_filenames_preserve_all_128_bit_code_values(self):
+        for code in ("0" * 32, "0" * 31 + "1", "0123456789abcdef" * 2, "f" * 32):
+            with self.subTest(code=code):
+                self.assertEqual(fixture.issuance_filename(code), code + ".json")
+
+    def test_issuance_filenames_reject_noncanonical_codes(self):
+        for code in ("../secret", "/secret", "a" * 31, "a" * 33, "A" * 32, " 1", "-1"):
+            with self.subTest(code=code), self.assertRaises(ValueError):
+                fixture.issuance_filename(code)
+
     def test_invalid_token_filenames_never_reach_filesystem(self):
         for code in ("", "../secret", "/secret", "..\\secret", "a" * 31, "a" * 33, "g" * 32):
             with (

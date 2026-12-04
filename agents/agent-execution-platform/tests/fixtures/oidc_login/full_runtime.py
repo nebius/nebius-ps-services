@@ -236,7 +236,7 @@ class LoginAuthority(base.AuthorityHandler):
         if re.fullmatch(r"[0-9a-f]{32}", code) is None:
             self.send_body(400, b"{}")
             return
-        path = base.case_file(case, code + ".json")
+        path = base.case_file(case, base.issuance_filename(code))
         if not path.is_file():
             self.send_body(400, b"{}")
             return
@@ -858,7 +858,7 @@ class LoginWorld(base.World):
         self.issued_tokens.append(token)
         self.issued_codes.append(code)
         base.write_json(
-            self.directory / (code + ".json"),
+            self.directory / base.issuance_filename(code),
             {
                 "id_token": token,
                 "channel": channel,

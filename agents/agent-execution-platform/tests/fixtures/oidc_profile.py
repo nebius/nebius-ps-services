@@ -186,6 +186,13 @@ def case_file(case, name):
     return RUNTIME_ROOT / "cases" / case / name
 
 
+def issuance_filename(code):
+    """Render a bounded integer as a filename without request path characters."""
+    if re.fullmatch(r"[0-9a-f]{32}", code) is None:
+        raise ValueError("invalid fixture authorization code")
+    return f"{int(code, 16):032x}.json"
+
+
 def case_id_from_host(host):
     host = host.rstrip(".").lower()
     # Return the declared case, never request-derived bytes used in a path.
@@ -1092,7 +1099,7 @@ class AuthorityHandler(BaseHTTPRequestHandler):
         if re.fullmatch(r"[0-9a-f]{32}", code) is None:
             self.send_body(400, b"{}")
             return
-        path = case_file(case, code + ".json")
+        path = case_file(case, issuance_filename(code))
         issuance = read_json(path)
         authorization = (
             "Basic "
@@ -1538,7 +1545,7 @@ class World:
         token = jwt.encode(claims, key, algorithm=algorithm, headers={"kid": kid})
         code = uuid.uuid4().hex
         write_json(
-            self.directory / (code + ".json"),
+            self.directory / issuance_filename(code),
             {
                 "id_token": token,
                 "challenge": query["code_challenge"][0],

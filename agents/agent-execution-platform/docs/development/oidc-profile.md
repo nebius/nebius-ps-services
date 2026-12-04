@@ -170,7 +170,9 @@ checks, and all 33 cases in the
 Component success alone does not establish runtime integration.
 
 The controlled issuer maps accepted hosts to declared case constants before
-constructing fixture paths. Offline regression checks cover rejected hosts and
+constructing fixture paths. Authorization codes retain their strict 32-digit
+lowercase hexadecimal check and use a bounded integer formatter for filenames
+at both issuance and lookup. Offline regression checks cover rejected hosts and
 token filenames without starting a server. This reviewed fixture hardening
 preserves the original 33 runtime cases and refreshes the inherited OIDC login
 source pins, including the reviewed foundation driver fixes for required-test
