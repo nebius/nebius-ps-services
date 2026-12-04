@@ -4,6 +4,9 @@ All notable changes to the reusable Agent Skills are tracked here.
 
 ## [Unreleased]
 
+- Align the commit contract regression with current-checkout Implement while
+  retaining unrelated-work preservation and explicit commit/publication ownership.
+
 - Reject scoped shared-support and hook-only upgrades before writes when a
   retained hook would lose a required dependency. Require the explicit owning
   hook bundle instead of silently expanding the selected installation.
