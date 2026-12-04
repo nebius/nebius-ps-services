@@ -55,6 +55,18 @@ All notable changes to this project are tracked here. This changelog follows
 - Skip the five-minute `fix-routes` cycle on a VM-HA member while a standby
   restoration or auto-healing transaction is active, as for a held writer lock,
   instead of failing the service after a failover.
+- Keep a VM-HA approval valid when the live owner's BGP routes change between
+  `apply --dry-run` and `apply`. Previously a single BGP flap, a prefix
+  withdrawn and relearned under a new route id, made the digest stale with
+  `approval-mismatch`, for conversions and for any other VM-HA apply.
+  The migration, recovery and missing standby replacement approvals, and
+  automatic upgrade admission, now leave out the owner's BGP routes and the
+  shared allocation revision they advance. The apply still plans and copies
+  the routes it observes. Any other route or resource change still requires a
+  fresh preview. Upgrading: a VM-HA preview from an earlier release no longer
+  matches, so preview again; a VM-HA apply interrupted under an earlier
+  release may refuse to resume with this one, so finish it with the release
+  that started it before upgrading.
 - Select workload subnets of other projects in every mode (ordinary and VM-HA,
   with or without enforced routing): a subnet of any project attached to the
   gateway's VPC qualifies when `gateway.local_prefixes` covers it (landing zones),

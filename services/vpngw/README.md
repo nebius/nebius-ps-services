@@ -1855,6 +1855,16 @@ category. Missing guest responses preserve an unknown operation outcome and any
 available process exit status; reconcile the original operation before retrying.
 Guest exception text and stderr are never printed.
 
+One kind of change does not make the approval stale: the live owner's BGP routes.
+The owner adds and removes them as advertisements change, and each change advances
+the shared allocation revision. The migration, recovery and missing standby
+replacement approvals, and automatic upgrade admission, leave out those routes and
+that revision, so a BGP flap between the preview and the apply does not require a
+new preview. The apply plans, copies and verifies against the routes it observes
+then. Any other route or resource change still requires a fresh preview. A preview
+taken with an earlier release does not match this one; preview again after
+upgrading the CLI.
+
 If an ordinary BGP route returns before its planned withdrawal submits any cloud
 operation, the runtime archives that unused plan and preserves the route. Existing
 operation receipts still require reconciliation before conversion can proceed.

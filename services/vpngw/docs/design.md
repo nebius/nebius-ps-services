@@ -15526,6 +15526,37 @@ compares against it. Any other non-route difference (owner, aliases, members) st
 refuses. A redistributed route is recognized from observation rows only when it
 equals one the trusted observation held in every field but its id, table,
 revision and id-bound snapshot digest. The binding barrier is installed only after the copies are checked again.
+
+VM-HA approvals leave out the same churn (`vm_ha_approval_view.approval_view`).
+Without that, one BGP flap between `apply --dry-run` and `apply` made the approval
+stale: the prefix was relearned under a new route id, which also changed the
+frozen table plan. That happened live (lab evidence 90-92). The view covers the
+migration and recovery documents behind the apply's engine digest, the missing
+standby replacement approval and the automatic upgrade admission's resource
+digest. The failed-passive replacement approval, corrective release and
+predecessor settlement still bind the full observation; the failed-passive
+replacement already refuses any route drift from its PROVISIONING checkpoint. The
+approval drops three things:
+
+- the observation rows of the live owner's BGP routes, matched by BGP-kind authority
+  labels for an observed target's table, this cluster and the shared allocation,
+  with that allocation as next hop;
+- the shared allocation's `resource_revision`. Its identity, owner and presence
+  stay bound, and HA table resume still refuses a revision that goes backward;
+- in the table plan, those routes' source snapshots and copy requests
+  (`ha_enforced_tables.plan_without_owner_bgp`).
+
+The rule matches AC-007: a BGP approval binds the peers and the destination policy,
+not the destinations learned under them. Everything else stays bound exactly,
+including the owner's static and enforced routes, other clusters' and unlabelled
+routes, routes in retained tables and the allocation's identity and owner. Only
+approval digests use the view. The apply still freezes and executes the plan it
+observes, and the stored observation, bindings, current-state digest and effect
+guards are unchanged. The view changes these digests, so a preview or a pending
+VM-HA command written by an earlier release no longer matches and is refused as
+stale or with `package-parent-changed`. VM-HA is pre-adoption, so there is no
+compatibility reader.
+
 After the lifecycle commits ACTIVE,
 `retire_after_active` retires vpngw's routes from each plan source that is no
 current target and that a fresh read shows no subnet uses: the routes `commit`

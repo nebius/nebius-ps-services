@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import json
 from types import SimpleNamespace as NS
-from typing import Any
+from typing import Any, cast
 
 import grpc
 import pytest
@@ -1150,6 +1150,144 @@ def test_other_drift_with_owner_bgp_churn_still_refuses(world, tmp_path, monkeyp
     with pytest.raises((RuntimeError, ValueError), match="changed before mutation|drift|differ"):
         owner.prepare(admit=verify)
     assert lifecycle.state == before and world.effects == effects
+
+
+# --- the owner's BGP churn between review and apply -----------------------------------
+
+
+def _bgp_scene(world: World) -> None:
+    world.subnet("a", "10.0.1.0/24", table="custom")
+    world.subnet("other", "10.9.0.0/24", table="custom")
+    world.owned("bgp", "a", "192.168.1.0/24")
+    world.owned("static", "a", "192.168.9.0/24", ManagedRouteKind.STATIC)
+    world.static("customer", "custom", "172.16.0.0/16")
+
+
+def _reviewed(world: World) -> tuple[dict, dict]:
+    """The plan and the observation an apply (or its dry run) freezes now."""
+    plan = _plan(world, ("a",))
+    assert plan is not None
+    return plan, _observation(world, plan)
+
+
+def _approval(monkeypatch, observation: dict, kind: str = "migration") -> str:
+    """The apply's VM-HA approval digest (``cli._vm_ha_migration_plan_digest``)."""
+    from nebius_vpngw import cli
+
+    monkeypatch.setattr(cli, "_vm_ha_desired_approval_state", lambda _plan: {"desired": "same"})
+    state = (
+        observation
+        if kind == "migration"
+        else {"current_observation": observation, "recovery_mode": "unchanged-prehost-reapply"}
+    )
+    return cli._vm_ha_migration_plan_digest(
+        cast(Any, NS(vm_ha=NS(cluster_id=CLUSTER))), state, approval_kind=kind
+    )
+
+
+@pytest.mark.parametrize("kind", ["migration", "recovery"])
+def test_owner_bgp_churn_between_review_and_apply_keeps_the_approval(world, monkeypatch, kind):
+    _bgp_scene(world)
+    reviewed_plan, reviewed = _reviewed(world)
+    approval = _approval(monkeypatch, reviewed, kind)
+
+    # As in the lab: the advertised prefix is withdrawn and relearned, so its
+    # route comes back under a new id, and another prefix is learned. Each
+    # create and delete advances the shared allocation's revision.
+    del world.routes["bgp"]
+    world.owned("bgp-relearned", "a", "192.168.1.0/24")
+    world.owned("bgp-new", "a", "192.168.2.0/24")
+    plan, current = _reviewed(world)
+
+    # The apply still freezes, and would execute, what it observes now ...
+    assert plan != reviewed_plan
+    assert current["routes"] != reviewed["routes"]
+    assert current["shared_allocation"] != reviewed["shared_allocation"]
+    # ... but its approval binds neither the owner's BGP routes nor the
+    # revision they advance, so the reviewed digest still applies.
+    assert _approval(monkeypatch, current, kind) == approval
+
+
+@pytest.mark.parametrize(
+    "change", ["customer-spec", "customer-added", "owner-static", "allocation-owner"]
+)
+def test_any_other_change_between_review_and_apply_still_stales_the_approval(
+    world, monkeypatch, change
+):
+    _bgp_scene(world)
+    _, reviewed = _reviewed(world)
+    approval = _approval(monkeypatch, reviewed)
+
+    if change == "customer-spec":
+        world.routes["customer"].spec.next_hop.allocation.id = "elsewhere"
+    elif change == "customer-added":
+        world.static("added", "custom", "172.17.0.0/16")
+    elif change == "owner-static":
+        world.owned("static-2", "a", "192.168.8.0/24", ManagedRouteKind.STATIC)
+    _, current = _reviewed(world)
+    if change == "allocation-owner":
+        current["shared_allocation"]["owner"] = {"compute_id": "foreign"}
+    assert _approval(monkeypatch, current) != approval
+
+
+def test_the_plan_view_drops_only_the_owners_bgp_snapshots_and_copies(world):
+    from nebius_vpngw.deploy.ha_enforced_tables import plan_without_owner_bgp
+
+    _bgp_scene(world)
+    plan, _ = _reviewed(world)
+    frozen = json.loads(json.dumps(plan))
+    view = plan_without_owner_bgp(plan)
+
+    assert plan == frozen  # the executed plan keeps them
+    assert sorted(view["sources"]["a"]["routes"]) == ["customer", "static"]
+    assert set(plan["requests"]) - set(view["requests"]) == {"copy-" + digest(["a", "bgp"])[:32]}
+    assert {
+        row["request"]["spec"]["destination"]["cidr"]
+        for label, row in view["requests"].items()
+        if label.startswith("copy-")
+    } == {"172.16.0.0/16", "192.168.9.0/24"}
+
+
+def test_the_observation_view_drops_only_the_live_owners_bgp_rows(world):
+    from nebius_vpngw.deploy.vm_ha_approval_view import approval_view
+
+    _bgp_scene(world)
+    _, observation = _reviewed(world)
+    [bgp] = [row for row in observation["routes"] if row["prefix"] == "192.168.1.0/24"]
+
+    def labels(cluster=CLUSTER, kind=ManagedRouteKind.BGP):
+        return NebiusSDKRouteBackend._authority_labels(
+            cluster_id=cluster,
+            allocation_id=ALLOCATION,
+            route_target=world.target("a"),
+            route_kind=kind,
+        )
+
+    kept = {
+        "other-cluster": {**bgp, "route_id": "other-cluster", "authority_labels": labels("other")},
+        "other-hop": {**bgp, "route_id": "other-hop", "allocation_id": "elsewhere"},
+        "other-table": {**bgp, "route_id": "other-table", "route_table_id": "retained"},
+        "static-kind": {
+            **bgp,
+            "route_id": "static-kind",
+            "authority_labels": labels(kind=ManagedRouteKind.STATIC),
+        },
+    }
+    observation["routes"] += list(kept.values())
+    view = approval_view(observation, cluster_id=CLUSTER)
+
+    assert [row["route_id"] for row in view["routes"] if row["prefix"] == "192.168.1.0/24"] == [
+        "other-cluster",
+        "other-hop",
+        "other-table",
+        "static-kind",
+    ]
+    assert "resource_revision" not in view["shared_allocation"]
+    assert "resource_revision" in observation["shared_allocation"]
+    assert bgp in observation["routes"]  # the input is not changed
+    # Without the shared allocation there is no live owner to leave out.
+    observation["shared_allocation"]["present"] = False
+    assert bgp in approval_view(observation, cluster_id=CLUSTER)["routes"]
 
 
 # --- inventory -----------------------------------------------------------------------

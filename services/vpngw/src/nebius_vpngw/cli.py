@@ -1495,8 +1495,22 @@ def _vm_ha_migration_approval_document(
 ) -> dict[str, object]:
     if approval_kind not in {"migration", "recovery"}:
         raise ValueError("VM-HA approval kind is invalid")
+    from .deploy.vm_ha_approval_view import approval_view
+
+    # The cloud observation is the state itself or, for a recovery, nested in
+    # it. Either way the approval binds it less the live owner's route churn.
+    state = dict(current_state)
+    if plan.vm_ha is not None:
+        cluster_id = plan.vm_ha.cluster_id
+        if isinstance(state.get("current_observation"), t.Mapping):
+            state["current_observation"] = approval_view(
+                t.cast(t.Mapping[str, object], state["current_observation"]),
+                cluster_id=cluster_id,
+            )
+        elif "routes" in state:
+            state = approval_view(state, cluster_id=cluster_id)
     return {
-        "current_state": dict(current_state),
+        "current_state": state,
         "desired_state": _vm_ha_desired_approval_state(plan),
         "domain": f"nebius-vpngw/vm-ha-{approval_kind}-approval-v1",
         "schema": "nebius-vpngw/vm-ha-approval-document-v1",
@@ -2095,10 +2109,14 @@ def _vm_ha_missing_standby_replacement_plan(
         if ssh_identity_rotation.hostname != target.instance_name:
             raise ValueError("VM-HA replacement SSH rotation target changed")
         actions = (*actions, "generate-and-rotate-missing-non-owner-ssh-identity")
+    from .deploy.vm_ha_approval_view import approval_view
+
     approval_digest = _canonical_digest(
         {
             "actions": actions,
-            "current_observation": dict(observation),
+            "current_observation": approval_view(
+                observation, cluster_id=lifecycle_state.cluster_id
+            ),
             "domain": "nebius-vpngw/active-missing-standby-replacement-v1",
             "lifecycle_record_sha256": lifecycle_state.record_sha256,
             "retired_compute_id": retired_compute_id,

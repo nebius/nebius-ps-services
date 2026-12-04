@@ -74,6 +74,34 @@ def _without_owner_bgp(
     }
 
 
+def plan_without_owner_bgp(plan: dict) -> dict:
+    """``plan`` less the live owner's BGP-kind routes, for an approval to bind.
+
+    ``freeze`` snapshots and copies them, but between ``apply --dry-run`` and
+    ``apply`` the owner keeps adding and removing them in its source tables,
+    under new ids, as advertisements change. The owner reconciles them in the
+    copy after the rebind, and ``Transition.verify`` already ignores them, so
+    an approval leaves out each one's snapshot and its copy request. The plan
+    itself, as frozen and executed, keeps them.
+    """
+    view = deepcopy(plan)
+    allocation = plan["allocation"]
+    if not allocation:
+        return view
+    targets = [VMHARouteTarget.model_validate(raw) for raw in plan["targets"]]
+    for subnet, source in view["sources"].items():
+        labels = [
+            owner_bgp_labels(plan, target, allocation)
+            for target in targets
+            if target.route_table_id == source["table"]
+        ]
+        kept = _without_owner_bgp(source["routes"], labels, allocation)
+        for identifier in set(source["routes"]) - set(kept):
+            view["requests"].pop("copy-" + digest([subnet, identifier])[:32], None)
+        source["routes"] = kept
+    return view
+
+
 def _platform_routes(routes: Iterable[Any]) -> set[tuple[str, str]]:
     """(destination, next hop digest) of every redistributed route in ``routes``."""
     return {
