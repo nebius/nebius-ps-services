@@ -1,11 +1,9 @@
-#!/usr/bin/env python3
 """Static contract checks for local and worktree-delegated commits."""
 
 from __future__ import annotations
 
-from pathlib import Path
 import unittest
-
+from pathlib import Path
 
 SKILLS_ROOT = Path(__file__).resolve().parents[2]
 
