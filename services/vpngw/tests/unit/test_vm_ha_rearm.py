@@ -1205,6 +1205,36 @@ class _StandbyHeartbeats:
         )
 
 
+@pytest.mark.parametrize("heartbeat_present", [False, True])
+def test_settled_rearm_does_not_fsync_on_cached_running_passes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, heartbeat_present: bool
+) -> None:
+    import os
+
+    now = [100.0]
+    runtime, cloud = _runtime(
+        tmp_path,
+        local_node_id="node-a",
+        target_state=InstanceCloudState.RUNNING,
+        clock=lambda: now[0],
+    )
+    if heartbeat_present:
+        heartbeats = _StandbyHeartbeats(tmp_path, _enable_standby_auto_healing(tmp_path))
+        heartbeats.accept(now[0])
+    reads = _count_cloud_reads(cloud, monkeypatch)
+    assert runtime.step()["phase"] == "running"
+
+    synced: list[int] = []
+    monkeypatch.setattr(os, "fsync", synced.append)
+    for _ in range(3):
+        now[0] += 1.0
+        assert runtime.step()["phase"] == "running"
+
+    assert len(reads) == 3
+    assert synced == []
+    assert cloud.starts == []
+
+
 def test_settled_rearm_does_not_reobserve_the_cloud_on_every_pass(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -25,6 +25,8 @@ All notable changes to this project are tracked here. This changelog follows
   - Between 5 and 30 seconds, while auto-healing could still restart a stopped
     standby, it re-reads on every pass as before, so that restart keeps its
     timing.
+  - Cached Running passes read fresh accepted heartbeat evidence through one
+    retained store reader, avoiding repeated directory fsyncs under the lock.
   - A transfer effect deferred because the lock is busy is now logged as a
     `writer-busy` VM-HA effect event.
 

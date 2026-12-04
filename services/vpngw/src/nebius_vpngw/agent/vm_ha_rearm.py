@@ -73,6 +73,7 @@ from .vm_ha.restoration import (
     blocked_restoration_reason_code,
     policy_authorizes_restoration,
 )
+from .vm_ha.store import AtomicGenerationStore, CorruptStateError
 
 CONFIG_PATH = Path("/etc/nebius-vpngw/config-resolved.yaml")
 ENABLED_PATH = Path("/etc/nebius-vpngw/vm-ha-enabled")
@@ -560,6 +561,7 @@ class RearmRuntime:
         self.settled_reobserve_seconds = settled_reobserve_seconds
         self.peer_heartbeat_quiet_seconds = peer_heartbeat_quiet_seconds
         self._settled: _SettledOutcome | None = None
+        self._heartbeat_store: AtomicGenerationStore | None = None
 
     def _status(
         self,
@@ -916,11 +918,13 @@ class RearmRuntime:
         """
 
         try:
-            heartbeat = load_peer_policy_heartbeat(
-                self.state_dir,
-                peer_node_id=self.peer.node_id,
-            )
-        except (AutoHealingPolicyError, OSError, ValueError):
+            # Construction fsyncs the store directories. Reuse only the reader,
+            # never heartbeat evidence: each load opens and validates the current
+            # peer heartbeat/replay pair under the store lock.
+            if self._heartbeat_store is None:
+                self._heartbeat_store = AtomicGenerationStore(self.state_dir / "generation-store")
+            heartbeat = self._heartbeat_store.load_accepted_peer_heartbeat(self.peer.node_id)
+        except (CorruptStateError, OSError, ValueError):
             return _HEARTBEAT_EXPIRED
         if heartbeat is None:
             return _HEARTBEAT_EXPIRED
