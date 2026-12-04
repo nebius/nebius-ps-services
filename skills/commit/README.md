@@ -224,6 +224,8 @@ the owner may establish that baseline only from a live remote head equal to
 the immutable local intake head, before any publication attempt. A different
 remote head remains a reconciliation blocker; non-force and advertised-head
 checks still apply.
+This recovery applies only to ordinary existing branches. Isolated new-PR
+preparation retains its explicit requirement that the remote branch stay absent.
 
 ## Historical transaction administration
 

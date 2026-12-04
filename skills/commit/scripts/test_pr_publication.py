@@ -753,7 +753,9 @@ class IsolatedPublicationTests(fixture.TransactionFixture):
     def test_remote_branch_race_is_not_overwritten(self):
         self.repair()
         git(self.source, 'push', 'origin', 'trunk:refs/heads/' + self.alias)
-        result = self.publish(expected=2)
+        with patch.object(tx._pr, 'push') as push:
+            result = self.publish(expected=2)
+            push.assert_not_called()
         self.assertEqual(result['code'], 'history_changed')
         self.assertEqual(git(self.origin, 'rev-parse', self.alias), self.base_head)
 

@@ -2475,7 +2475,9 @@ def publish_target(arguments):
         # A single-branch clone may have no tracking ref for an existing
         # publication branch. Only the immutable local intake head can prove
         # that missing baseline; never adopt a later or repaired remote head.
+        # Private unbound review execution has an explicit absent-branch guard.
         if (binding is None and expected is None and observed is not None
+                and grant["review_parent"] is None
                 and grant["targets"][ref]["kind"] == "local"
                 and observed == grant["targets"][ref]["head"]
                 and publication["published_head"] is None and pending is None
