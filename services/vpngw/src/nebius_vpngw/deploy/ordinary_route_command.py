@@ -7,12 +7,36 @@ from typing import Any
 
 from ..apply_approval import digest
 from . import ordinary_route_plan
-from .ordinary_route_conversion import convert
-from .ordinary_route_discovery import Discovery
+from .ordinary_route_conversion import EMPTIED_SOURCES, convert, retires_emptied_source
+from .ordinary_route_discovery import Discovery, bound_subnets
 from .ordinary_route_execute import _admit, execute
 from .ordinary_route_ownership import RouteJournal
 from .replacement_cloud import Cloud
 from .route_manager import RouteManagementError, RouteManager
+
+
+def _quota_review(manager: Any, local: dict, plan: dict, operations: dict | None = None) -> Any:
+    """Read the quota for what ``plan`` still has to create (workstation planning only)."""
+    from .ordinary_route_quota import review
+
+    if not any(
+        record["type"] in {"CreateRouteTableRequest", "CreateRouteRequest"}
+        for record in plan["requests"].values()
+    ):
+        return None  # Nothing to create: no quota read.
+    return review(
+        plan,
+        sdk=manager._get_client(),
+        tenant_id=str(getattr(manager, "tenant_id", None) or local.get("tenant_id") or ""),
+        project_id=str(manager.project_id or ""),
+        region=str(
+            getattr(manager, "region", None)
+            or getattr(manager, "region_id", None)
+            or local.get("region_id")
+            or ""
+        ),
+        operations=operations,
+    )
 
 
 def _observe_plan(discovery: Discovery, observation: dict, *, defer_bgp: bool) -> tuple[dict, bool]:
@@ -47,18 +71,28 @@ def _observe_plan(discovery: Discovery, observation: dict, *, defer_bgp: bool) -
         ha_conversion=observation.get("ha_conversion"),
     )
     plan["options"] = {"force_copy": discovery.force_copy}
+    # Only the stage-4a rule (``isolate_tables``) selects stage-4a effects. The
+    # earlier rule, which an intent frozen before 4a resumes under, selects as
+    # it always did: no emptied-source retirement, and no conversion required
+    # by its pending copy alone.
+    current = discovery.isolate_tables
     converted = convert(
         plan,
         observation.get("conversion_requests", {}),
         # Runtime BGP ownership needs private tables even before a peer supplies
         # its first prefix. Preserve the reviewed conversion at execution time.
+        # A pending conversion alone is required too (stage 4a): a static
+        # deployment on a default or shared table converts with no route delta.
         required=bool(
             plan["requests"]
             or discovery.force_copy
             or policy.dynamic
             or policy.enforced
             or observation.get("ha_conversion")
+            or current
+            and observation.get("conversion_requests")
         ),
+        retire_emptied=current,
     )
     from .enforced_predecessors import augment
 
@@ -66,6 +100,49 @@ def _observe_plan(discovery: Discovery, observation: dict, *, defer_bgp: bool) -
         "predecessors", discovery.journal.enforced_predecessors()
     )
     return augment(converted, observation, previous), unknown
+
+
+def _options_match(options: dict, force_copy: bool) -> bool:
+    """A started plan's frozen options are this run's: ``force_copy`` exactly.
+
+    Besides it, only the stage-4a ``EMPTIED_SOURCES`` list may be frozen.
+    """
+    return {key: value for key, value in options.items() if key != EMPTIED_SOURCES} == {
+        "force_copy": force_copy
+    }
+
+
+def _frozen_rule(
+    discovery: Discovery, frozen: dict, *, defer_bgp: bool
+) -> tuple[Discovery, dict, dict, bool] | None:
+    """Select an unstarted intent under the rules it was frozen with.
+
+    Two earlier rules can explain a frozen intent that no longer matches a
+    fresh observation. Before stage 4b no workload subnet of another project
+    was selected, and one attached to the VPC since freezing is not named
+    either: re-observe admitting only the workload subnets the intent names
+    (``bound_subnets``). Before stage 4a a custom table that only selected
+    subnets share was never copied: re-observe under the runtime owner's
+    conversion rule (``isolate_tables=False``) as well. Return the first such
+    discovery, its observation and its selection whose intent is exactly the
+    frozen one. Any other difference returns None, and the caller keeps its
+    existing refusal. The next apply after this intent completes plans under
+    the current rules.
+    """
+    from dataclasses import replace
+
+    bound = bound_subnets(frozen["infrastructure"])
+    rules = []
+    if discovery.admitted_foreign != bound:
+        rules.append(replace(discovery, admitted_foreign=bound))
+    if discovery.isolate_tables:
+        rules.append(replace(discovery, isolate_tables=False, admitted_foreign=bound))
+    for earlier in rules:
+        observation = earlier.observe()
+        selected, unknown = _observe_plan(earlier, observation, defer_bgp=defer_bgp)
+        if ordinary_route_plan.intent(selected) == frozen:
+            return earlier, observation, selected, unknown
+    return None
 
 
 @dataclass
@@ -78,6 +155,40 @@ class PreparedRoutes:
     completed: dict | None
     connectivity_unknown: bool
     publication: Any = None
+    # The quota read for what the plan creates (``ordinary_route_quota``), set
+    # by ``prepare(check_quota=True)``; None when not checked or nothing is created.
+    quota: Any = None
+    # The planning observation's ``cross_project_subnets``: the VPC's subnets
+    # of other projects, which ``finish`` gates on before any effect (REQ-048).
+    cross_project: tuple[str, ...] = ()
+
+    def adopt_frozen_rule(self, frozen: dict, *, defer_bgp: bool, check_quota: bool) -> bool:
+        """Select ``frozen`` under the earlier conversion rule when only it reproduces it.
+
+        For a route intent frozen outside this route journal, before any route
+        transaction began (provisioning freezes it in the command journal):
+        the same narrow fallback ``prepare`` applies to an unstarted journal
+        intent (``_frozen_rule``). False, and nothing changes, unless the
+        earlier rule's intent is exactly ``frozen``.
+        """
+        earlier = _frozen_rule(self.discovery, frozen, defer_bgp=defer_bgp)
+        if earlier is None:
+            return False
+        self.discovery, observation, self.preview, self.connectivity_unknown = earlier
+        self.cross_project = observation.get("cross_project_subnets", ())
+        self.intent = frozen
+        self.quota = (
+            _quota_review(self.discovery.manager, self.discovery.local, self.preview)
+            if check_quota
+            else None
+        )
+        return True
+
+    def require_quota(self) -> None:
+        """Refuse, before approval and any effect, a plan its quota cannot hold."""
+        refusal = self.quota.blocked() if self.quota is not None else None
+        if refusal is not None:
+            raise refusal
 
     @property
     def request_sha256(self) -> str:
@@ -110,13 +221,26 @@ class PreparedRoutes:
                 "unrelated routes; reassign only subnets "
                 + ", ".join(sorted(conversion["subnets"]))
             )
+        emptied: dict[str, int] = {}
         for _key, request in sorted(self.preview["requests"].items()):
-            if request["type"] == "DeleteRouteRequest":
-                before = request["before"]
-                lines.append(
-                    f"retire owned route {before['id']} ({before['destination']}) "
-                    f"from table {before['parent_id']}: {request['reason']}"
-                )
+            if request["type"] != "DeleteRouteRequest":
+                continue
+            before = request["before"]
+            if retires_emptied_source(request):
+                # One line per emptied source, not one per route.
+                emptied[before["parent_id"]] = emptied.get(before["parent_id"], 0) + 1
+                continue
+            lines.append(
+                f"retire owned route {before['id']} ({before['destination']}) "
+                f"from table {before['parent_id']}: {request['reason']}"
+            )
+        for table, count in sorted(emptied.items()):
+            lines.append(
+                f"retire {count} vpngw-owned route{'' if count == 1 else 's'} from route "
+                f"table {table}, which no subnet uses after the move"
+            )
+        if self.quota is not None:
+            lines.extend(self.quota.lines())
         if self.connectivity_unknown:
             lines.append("BGP evidence is incomplete; do not infer additions from this observation")
         return tuple(lines)
@@ -166,6 +290,12 @@ class PreparedRoutes:
                 "selection": digest(transaction["plan"]),
                 "connectivity": "unknown" if self.connectivity_unknown else "observed",
             }
+        # REQ-048 version skew: before any route effect (and a first runtime
+        # writer reservation), every gateway must support the VPC's workload
+        # subnets of other projects. No gateway is contacted without one.
+        # ``run`` gates earlier still, since it upgrades no gateway.
+        if self.cross_project:
+            self.discovery.require_cross_project_agents(self.cross_project)
         if self.publication is not None:
             self.publication.before_routes(self)
             journal = self.discovery.journal
@@ -182,7 +312,14 @@ class PreparedRoutes:
                     defer_bgp=False,
                 )
                 if ordinary_route_plan.intent(selected) != self.intent:
-                    raise RuntimeError("Route scope changed before post-activation selection")
+                    earlier = _frozen_rule(self.discovery, self.intent, defer_bgp=False)
+                    if earlier is None:
+                        raise RuntimeError("Route scope changed before post-activation selection")
+                    self.discovery, observation, selected, self.connectivity_unknown = earlier
+                if observation.get("cross_project_subnets"):
+                    self.discovery.require_cross_project_agents(
+                        observation["cross_project_subnets"]
+                    )
         else:
             selected = self.preview
         admissions: dict[str, str] | None = None
@@ -225,6 +362,7 @@ def prepare(
     summarize: bool | None = None,
     force_copy: bool = False,
     publication: Any = None,
+    check_quota: bool = False,
 ) -> PreparedRoutes:
     if deployment.vm_ha is not None:
         raise ValueError("Ordinary routes cannot bypass HA route ownership")
@@ -236,6 +374,13 @@ def prepare(
     transaction = journal.transaction()
     pending = transaction if transaction and transaction["phase"] == "pending" else None
     completed = transaction if transaction and transaction["phase"] == "complete" else None
+    if pending and "runtime_binding" in pending["intent"]["options"]:
+        # The runtime writer's own unfinished change (the journal observed on
+        # the gateway). Only that agent resumes it: the gateway refuses a
+        # workstation reservation until it settles. Refuse before any read.
+        from .recovery import RuntimeRoutesPending
+
+        raise RuntimeRoutesPending("The gateway route agent has an unfinished route change")
     if summarize is None:
         # An ordinary apply retains the route owner's admitted policy. An
         # explicit route command may change it, but cannot change pending work.
@@ -256,6 +401,12 @@ def prepare(
         RouteManager(manager.project_id, auth_token=manager.auth_token, ssh_policy=ssh_policy),
         summarize=summarize,
         force_copy=force_copy,
+        # Workstation planning (this preview and the post-activation selection
+        # in ``finish``): the stage-4a one-table-per-subnet rule.
+        isolate_tables=True,
+        # Every workload subnet of another project on the VPC (REQ-048), but
+        # pending work resumes with exactly the ones its intent names.
+        admitted_foreign=bound_subnets(pending["intent"]["infrastructure"]) if pending else None,
     )
     observation = discovery.observe()
     if (
@@ -277,9 +428,9 @@ def prepare(
         )
     if pending and pending["plan"] is not None:
         original = pending["intent"]
-        if digest(observation["policy"].mapping()) != digest(original["policy"]) or original[
-            "options"
-        ] != {"force_copy": force_copy}:
+        if digest(observation["policy"].mapping()) != digest(
+            original["policy"]
+        ) or not _options_match(original["options"], force_copy):
             raise RuntimeError("Pending ordinary routes have changed desired policy")
         state = journal.snapshot()
         assert state is not None
@@ -291,13 +442,33 @@ def prepare(
             uncertain=True,
         )
         return PreparedRoutes(
-            discovery, original, pending["plan"], True, pending, completed, False, publication
+            discovery,
+            original,
+            pending["plan"],
+            True,
+            pending,
+            completed,
+            False,
+            publication,
+            _quota_review(manager, local, pending["plan"], pending["operations"])
+            if check_quota
+            else None,
+            cross_project=observation.get("cross_project_subnets", ()),
         )
     preview, unknown = _observe_plan(discovery, observation, defer_bgp=runtime_changes)
     current_intent = ordinary_route_plan.intent(preview)
+    if pending and pending["plan"] is None and current_intent != pending["intent"]:
+        # An unstarted intent frozen before stage 4a resumes under its own
+        # conversion rule, and only when that reproduces it exactly.
+        earlier = _frozen_rule(discovery, pending["intent"], defer_bgp=runtime_changes)
+        if earlier is not None:
+            discovery, observation, preview, unknown = earlier
+            current_intent = ordinary_route_plan.intent(preview)
     required = bool(
         preview["requests"]
         or preview["absent"]
+        or discovery.isolate_tables
+        and preview.get("conversions")
         or pending
         or runtime_changes
         and observation["policy"].dynamic
@@ -323,7 +494,16 @@ def prepare(
             raise RuntimeError("Unstarted ordinary route predecessor changed")
         current_intent = original
     return PreparedRoutes(
-        discovery, current_intent, preview, required, pending, completed, unknown, publication
+        discovery,
+        current_intent,
+        preview,
+        required,
+        pending,
+        completed,
+        unknown,
+        publication,
+        _quota_review(manager, local, preview) if check_quota and required else None,
+        cross_project=observation.get("cross_project_subnets", ()),
     )
 
 
@@ -380,7 +560,9 @@ def run(
                 summarize=summarize,
                 force_copy=force_copy,
                 publication=publication,
+                check_quota=True,
             )
+            prepared.require_quota()
             command = inspect_command(
                 command_journal,
                 local={"configuration": local, "summarize": summarize, "force_copy": force_copy},
@@ -395,6 +577,10 @@ def run(
             approval = command.approval
             if prepared.pending and prepared.pending["approval"] != approval:
                 raise RouteManagementError("Resume routes through their original approved command")
+            # REQ-048 version skew, before the command journal begins and the
+            # runtime writer is reserved: this command upgrades no gateway.
+            if prepared.cross_project:
+                prepared.discovery.require_cross_project_agents(prepared.cross_project)
             if command.plan.effects:
                 with command_journal:
                     command.begin()
