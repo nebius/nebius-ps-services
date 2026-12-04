@@ -3714,7 +3714,7 @@ def test_pending_owner_route_refresh_with_unknown_health_holds_retained_authorit
 class _OwnerRefreshHarness:
     """Drive the recoverable shell over a settled owner with a failing route effect."""
 
-    def __init__(self, policy: VMHAController, failures: int) -> None:
+    def __init__(self, policy: VMHAController, failures: int, *, unfinished: bool = False) -> None:
         healthy, checkpoint = _settled_owner(policy)
         self.snapshot = _bgp_route_change(healthy)
         self.checkpoint = checkpoint
@@ -3738,11 +3738,27 @@ class _OwnerRefreshHarness:
                 harness.applied.append(action)
                 if harness.failures:
                     harness.failures -= 1
+                    if unfinished:
+                        # The route runtime recorded the mutation, then the
+                        # backend call timed out: nothing can be proven until a
+                        # later refresh finishes the recorded mutation.
+                        harness.snapshot = replace(
+                            harness.snapshot,
+                            routes_reconciled_context=None,
+                            established_routes_context=None,
+                            pending_route_mutation_context=_reconciled(
+                                harness.snapshot,
+                                operation_id=action.operation_id,
+                                ownership_incarnation=action.ownership_incarnation,
+                            ),
+                        )
+                        raise TimeoutError("route deletion timed out")
                     raise RuntimeError(
                         "route reconciliation did not produce an exact durable receipt"
                     )
-                harness.snapshot = _refresh_completed(
-                    harness.snapshot, action, now=harness.snapshot.now
+                harness.snapshot = replace(
+                    _refresh_completed(harness.snapshot, action, now=harness.snapshot.now),
+                    pending_route_mutation_context=None,
                 )
 
         self.runtime = RecoverableController(
@@ -3820,6 +3836,115 @@ def test_owner_releases_a_checkpointed_refresh_while_backing_off(
     assert waiting.reasons == ("owner-route-refresh-deferred",)
     assert waiting.forwarding_enabled
     assert harness.checkpoint.pending_action is None
+
+
+def _unfinished_mutation(
+    healthy: ControllerSnapshot, **context_changes: object
+) -> ControllerSnapshot:
+    """A failed refresh left its recorded route mutation unfinished."""
+
+    pending = replace(_reconciled(healthy, operation_id="failed-refresh"), **context_changes)
+    return replace(
+        _bgp_route_change(healthy),
+        established_routes_context=None,
+        pending_route_mutation_context=pending,
+    )
+
+
+def test_owner_resumes_its_own_unfinished_route_mutation_while_forwarding(
+    policy: VMHAController,
+) -> None:
+    healthy, checkpoint = _settled_owner(policy)
+
+    result = policy.decide(_unfinished_mutation(healthy), checkpoint)
+
+    assert result.action is not None
+    assert result.action.kind is ActionKind.RECONCILE_ROUTES
+    assert not result.action.takeover_fence_required
+    assert result.state is HAState.ACTIVE
+    assert result.reasons == ("owner-learned-routes-require-reconciliation",)
+    # Like any in-place refresh this keeps the data plane active; only a
+    # DISABLE_ACTIVE effect stops forwarding.
+    assert result.checkpoint.pending_action is None or (
+        result.checkpoint.pending_action.kind is ActionKind.RECONCILE_ROUTES
+    )
+
+
+@pytest.mark.parametrize(
+    "context_changes",
+    [
+        {"ownership_epoch": "43"},
+        {"generation_id": "f" * 64},
+        {"allocation_id": "allocation-other"},
+        {"owner_node_id": "node-a"},
+        {"ownership_incarnation": 1},
+        {"route_runtime_id": "route-runtime-other"},
+    ],
+)
+def test_unfinished_route_mutation_under_other_authority_still_fences(
+    policy: VMHAController, context_changes: dict[str, object]
+) -> None:
+    healthy, checkpoint = _settled_owner(policy)
+
+    result = policy.decide(_unfinished_mutation(healthy, **context_changes), checkpoint)
+
+    assert result.action is not None
+    assert result.action.kind is ActionKind.DISABLE_ACTIVE
+    assert result.reasons == ("active-route-reconciliation-context-stale",)
+    assert not result.forwarding_enabled
+
+
+def test_unfinished_route_mutation_is_not_resumed_while_members_disagree(
+    policy: VMHAController,
+) -> None:
+    # Without a provable publication there is nothing to keep forwarding on,
+    # and a mismatched pair must not publish routes: the owner still fences.
+    healthy, checkpoint = _settled_owner(policy)
+    snapshot = replace(
+        _unfinished_mutation(healthy),
+        peer_heartbeat=_peer(generation_id="f" * 64),
+    )
+
+    result = policy.decide(snapshot, checkpoint)
+
+    assert result.action is not None
+    assert result.action.kind is ActionKind.DISABLE_ACTIVE
+    assert not result.forwarding_enabled
+
+
+def test_failed_refresh_with_an_unfinished_mutation_keeps_forwarding_and_recovers(
+    policy: VMHAController,
+) -> None:
+    harness = _OwnerRefreshHarness(policy, failures=1, unfinished=True)
+
+    failed = harness.step_at(101.0)
+    assert len(harness.applied) == 1
+    assert failed.action is None
+    assert failed.reasons == ("owner-route-refresh-deferred",)
+    assert failed.forwarding_enabled
+    assert harness.checkpoint.pending_action is None
+    assert harness.snapshot.pending_route_mutation_context is not None
+
+    # The next tick, inside the backoff, sees no provable publication. It must
+    # keep forwarding and stay quiescent rather than fence the owner.
+    waiting = harness.step_at(102.0)
+    assert len(harness.applied) == 1
+    assert waiting.action is None
+    assert waiting.state is HAState.DEGRADED
+    assert waiting.reasons == ("owner-route-refresh-deferred",)
+    assert waiting.forwarding_enabled
+    assert harness.checkpoint.pending_action is None
+
+    # After the backoff a fresh refresh finishes the recorded mutation.
+    harness.step_at(106.5)
+    assert len(harness.applied) == 2
+    assert harness.applied[1].operation_id != harness.applied[0].operation_id
+    assert harness.snapshot.pending_route_mutation_context is None
+    settled = harness.step_at(107.0)
+    assert settled.action is None
+    assert settled.state is HAState.ACTIVE and settled.forwarding_enabled
+    assert harness.checkpoint.pending_action is None
+    assert all(action.kind is ActionKind.RECONCILE_ROUTES for action in harness.applied)
 
 
 def test_failed_transfer_route_effect_still_fails_closed(policy: VMHAController) -> None:

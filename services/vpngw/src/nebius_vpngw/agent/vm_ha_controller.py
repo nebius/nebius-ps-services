@@ -334,6 +334,11 @@ class ControllerSnapshot:
     # The same complete, unblocked route observation that invalidated the live
     # receipt proved a legitimate BGP-learned route change for this owner.
     route_refresh_required: bool = False
+    # Authority of a route mutation this binding recorded but did not finish
+    # (for example a backend call that failed or timed out), present only when
+    # it matches the current exact allocation ownership. While it is recorded,
+    # neither the live receipt nor the retained publication can be proven.
+    pending_route_mutation_context: RouteReconciliationContext | None = None
 
     def __post_init__(self) -> None:
         if not all(
@@ -1058,6 +1063,25 @@ class VMHAController:
             # proved a learned-route change (a new prefix, or another stable
             # absence observation toward withdrawal), so refresh in place while
             # the retained publication keeps proving forwarding authority.
+            return self._action(
+                HAState.ACTIVE,
+                ("owner-learned-routes-require-reconciliation",),
+                snapshot,
+                checkpoint,
+                ActionKind.RECONCILE_ROUTES,
+            )
+        if (
+            not routes_current
+            and not retained_routes
+            and self._owner_route_mutation_unfinished(snapshot, checkpoint)
+            and self._owner_route_refresh_admissible(snapshot, checkpoint)
+        ):
+            # An earlier in-place refresh recorded a route mutation and its
+            # backend call failed, so no publication can be proven until it is
+            # finished. That record is this owner's own, under its current exact
+            # authority, and a refresh resumes it before planning anything new.
+            # Resume it while forwarding instead of fencing; any change in
+            # ownership, configuration or member agreement still fences below.
             return self._action(
                 HAState.ACTIVE,
                 ("owner-learned-routes-require-reconciliation",),
@@ -2461,6 +2485,19 @@ class VMHAController:
             and retained is not None
             and retained.operation_id
             and replace(retained, operation_id="") == self._route_context(snapshot, checkpoint)
+        )
+
+    def _owner_route_mutation_unfinished(
+        self, snapshot: ControllerSnapshot, checkpoint: ControllerCheckpoint
+    ) -> bool:
+        """Whether an unfinished route mutation carries this owner's exact authority."""
+
+        pending = snapshot.pending_route_mutation_context
+        return bool(
+            not checkpoint.ownership_continuity_invalidated
+            and pending is not None
+            and pending.operation_id
+            and replace(pending, operation_id="") == self._route_context(snapshot, checkpoint)
         )
 
     @staticmethod

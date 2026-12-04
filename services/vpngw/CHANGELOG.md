@@ -16,7 +16,9 @@ All notable changes to this project are tracked here. This changelog follows
   (withdrawal still after three consistent absence observations) instead of
   sitting in `local-evidence-unknown`. A failed in-place refresh keeps
   forwarding, releases its pending operation so an operator `apply` is still
-  admitted, and retries with backoff; the agent journal logs the failure and
+  admitted, and retries with backoff, also when the failure left a recorded
+  route change unfinished (the retry or the apply finishes it instead of the
+  owner fencing itself); the agent journal logs the failure and
   `status` reports degraded routing with `apply` as the action. An agent reload
   whose readiness drops again during the reload now defers instead of crashing,
   and a restarted agent no longer fences an owner its controller still holds.

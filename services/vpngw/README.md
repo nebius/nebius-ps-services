@@ -2727,7 +2727,8 @@ and the agent journal logs a `routing degraded` warning. If publishing itself
 fails (for example a cloud API error), the owner keeps forwarding and retries
 with backoff: status reports `DEGRADED` with `owner-route-refresh-deferred`,
 the journal warning names the error, and an `apply` stays admitted to
-reconcile the routes if the failure persists.
+reconcile the routes if the failure persists. This includes a route change the
+cloud call left unfinished: the next retry, or the apply, finishes it.
 
 The primary tunnel table uses the mode-neutral `Uptime` heading. BGP gateways
 show BGP-session uptime when that peer evidence is available and otherwise

@@ -5685,6 +5685,9 @@ def test_default_factory_two_node_transfer_restarts_after_every_effect(
         def route_refresh_required(self) -> bool:
             return False
 
+        def pending_mutation_context(self) -> RouteReconciliationContext | None:
+            return None
+
         def receipt_context(self) -> RouteReconciliationContext | None:
             receipts = shared["receipts"]
             assert isinstance(receipts, dict)
@@ -7547,6 +7550,52 @@ def test_snapshot_adapter_carries_route_refresh_evidence_from_the_route_sample(
     # A current receipt never also requests a refresh.
     receipt[0] = replace(snapshot.route_reconciliation_context, operation_id="route-op")
     assert adapter.observe().route_refresh_required is False
+
+
+def test_snapshot_adapter_carries_an_unfinished_route_mutation_only_without_proof(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "guard.json").write_text(json.dumps({"guard_boot_id": "boot-a"}), encoding="utf-8")
+    cloud = CloudObservation(
+        True, "allocation-a", "node-a", "node-b", ComputeState.STOPPED, True, True, True, "7"
+    )
+    receipt: list[RouteReconciliationContext | None] = [None]
+    established: list[RouteReconciliationContext | None] = [None]
+    recorded: list[RouteReconciliationContext | None] = [None]
+    consulted: list[bool] = []
+
+    def pending() -> RouteReconciliationContext | None:
+        consulted.append(True)
+        return recorded[0]
+
+    adapter = VMHASnapshotAdapter(
+        config=_runtime_config(),
+        providers=VMHASnapshotProviders(
+            peer=lambda: (None, None),
+            readiness=lambda: LocalReadiness(True, True, True, True, protection_ready=True),
+            cloud=lambda: cloud,
+            data_plane=lambda: DataPlaneMode.ACTIVE,
+            routes=lambda: receipt[0],
+            established_routes=lambda: established[0],
+            pending_route_mutation=pending,
+        ),
+        state_dir=tmp_path,
+        clock=lambda: 10.0,
+        boot_id=lambda: "boot-a",
+    )
+    snapshot = adapter.observe()
+    assert snapshot.pending_route_mutation_context is None
+    recorded[0] = replace(snapshot.route_reconciliation_context, operation_id="failed-refresh")
+    carried = adapter.observe().pending_route_mutation_context
+    assert carried is not None and carried.operation_id == "failed-refresh"
+
+    # Either proof makes the record irrelevant to the decision: not consulted.
+    proven = replace(snapshot.route_reconciliation_context, operation_id="route-op")
+    for current, retained in ((proven, None), (None, proven)):
+        receipt[0], established[0] = current, retained
+        consulted.clear()
+        assert adapter.observe().pending_route_mutation_context is None
+        assert consulted == []
 
 
 @pytest.mark.parametrize("prior_receipt", [False, True])
