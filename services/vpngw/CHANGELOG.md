@@ -78,6 +78,10 @@ All notable changes to this project are tracked here. This changelog follows
   the workload routes of a VM-HA target whose subnet is in another project and
   records that subnet, which it never exports, as `not-applicable`, so the bundle
   is not `partial` for it.
+- Keep the support bundle's text view of a gateway's firewall ruleset when
+  `nft -j list ruleset` prints more than 64 KiB on its single line (a gateway
+  with a few hundred rules): the view is the parsed ruleset, indented, so the
+  bundle is no longer `partial` for it. The same applies to any JSON probe.
 - Fix Single-VM BGP route reconciliation that stopped for good after a lost
   reply. When the agent's 4-second tick timed out a route creation the platform
   had accepted, the next tick's resend was answered `ALREADY_EXISTS`, recorded

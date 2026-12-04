@@ -13208,7 +13208,13 @@ under a budget of at most ninety seconds from the remaining total, preserving
 twenty seconds for archive finalization; cancellation cannot leave a second
 worker-owned status process running. Parent projection, redaction and final export checks apply
 before exclusive mode-0600 ZIP publication. Reports and journal text views track
-only the final retained evidence after trimming.
+only the final retained evidence after trimming. Text redaction is line-bounded
+(`LINE_LIMIT`, 64 KiB): a longer line is dropped and its stream is
+`source-limit`. A JSON probe (`nft -j`, `ip -j`) prints one document on one line,
+so a large ruleset or route table would lose its whole text view although the
+document parsed completely; when that happens the guest probe renders the parsed
+document indented (`json.dumps(indent=1)`) and redacts that instead. Other text
+keeps the limit.
 
 Live verification exposed and repaired two additional collector defects. SSH
 collection now drains stdout through EOF before accepting remote exit status.

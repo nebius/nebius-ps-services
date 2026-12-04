@@ -114,6 +114,87 @@ def test_complete_bundle_private_and_no_secret_source_or_state_changes(config, t
     assert not list(tmp_path.glob(".vpngw-support-*"))
 
 
+def _large_ruleset_rows(monkeypatch) -> list[dict]:
+    """Guest rows for a gateway whose `nft -j list ruleset` line is past the line limit."""
+    from nebius_vpngw.support_bundle.redaction import LINE_LIMIT
+
+    rules = [
+        {
+            "rule": {
+                "family": "inet",
+                "table": "vpngw",
+                "chain": "forward",
+                "handle": index,
+                "expr": [
+                    {
+                        "match": {
+                            "op": "==",
+                            "left": {"payload": {"protocol": "ip", "field": "saddr"}},
+                            "right": f"10.{index // 256}.{index % 256}.0/24",
+                        }
+                    },
+                    {"accept": None},
+                ],
+            }
+        }
+        for index in range(600)
+    ]
+    rules[0]["rule"]["comment"] = "password=SUPER_PRIVATE_RULE"
+    ruleset = json.dumps({"nftables": rules}, separators=(",", ":")).encode()
+    assert len(ruleset) > LINE_LIMIT
+    policy = b"src 10.0.0.0/8 dst 0.0.0.0/0 " * 3000  # one text line, not JSON
+
+    def command(argv, **_kwargs):
+        if argv[:2] == ["nft", "-j"]:
+            return ruleset + b"\n", "ok", 0
+        if argv[:3] == ["ip", "xfrm", "policy"]:
+            return policy + b"\n", "ok", 0
+        return b"", "ok", 0
+
+    monkeypatch.setattr(probe, "bounded_command", command)
+    monkeypatch.setattr(probe, "read_regular", lambda path: b"{}")
+    monkeypatch.setattr(probe.time, "sleep", lambda seconds: None)
+    return probe.collect_probe({"since": "2026-01-01", "until": "2026-01-02"})
+
+
+def test_a_one_line_json_document_past_the_line_limit_keeps_an_indented_text_view(monkeypatch):
+    from nebius_vpngw.support_bundle.redaction import LINE_LIMIT
+
+    rows = {row["probe"]: row for row in _large_ruleset_rows(monkeypatch)}
+    firewall = rows["network/firewall"]
+    stdout = firewall["text"]["stdout"]
+    assert firewall["outcome"] == "ok"
+    assert stdout["truncated"] is False and stdout["discarded"] == 0
+    lines = stdout["content"].splitlines()
+    assert len(lines) > 1000 and max(map(len, lines)) < LINE_LIMIT
+    assert '"right": "10.2.87.0/24"' in stdout["content"]  # the last rule
+    # Still redacted line by line.
+    assert "SUPER_PRIVATE" not in stdout["content"] and stdout["redactions"] >= 1
+    # Text that is not a JSON document keeps the per-line limit.
+    assert rows["network/xfrm-policy"]["text"]["stdout"]["truncated"] is True
+
+
+def test_a_large_one_line_firewall_ruleset_does_not_make_the_bundle_partial(
+    config, tmp_path, monkeypatch
+):
+    guest = [row for row in _large_ruleset_rows(monkeypatch) if row["probe"] == "network/firewall"]
+
+    def run(request, timeout):
+        rows, outcome = fake_runner(request, timeout)
+        if request["action"] not in {"artifact", "status", "cloud"}:
+            rows = rows + guest
+        return rows, outcome
+
+    path, code = collector.collect(config, output=tmp_path / "firewall.zip", runner=run)
+    assert code == 0
+    with zipfile.ZipFile(path) as archive:
+        manifest = json.loads(archive.read("manifest.json"))
+        text = archive.read("nodes/0/network/firewall.stdout.txt")
+    rows = [p for p in manifest["probes"] if p.get("file") == "nodes/0/network/firewall.stdout.txt"]
+    assert [row["outcome"] for row in rows] == ["ok"] and rows[0]["bytes"] == len(text) > 0
+    assert b"10.2.87.0/24" in text and b"SUPER_PRIVATE" not in text
+
+
 def test_partial_worker_preserves_successful_node_and_records_failure(config, tmp_path):
     def run(request, timeout):
         if request.get("hostname") == "gateway-1":

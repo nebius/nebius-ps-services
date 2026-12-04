@@ -6055,7 +6055,10 @@ The archive includes:
 - `analysis-guide.md`: investigation steps, units and evidence limitations.
 - `operator/status.txt`: bounded, redacted output of the public status command.
 - Per-source `.stdout.txt` and `.stderr.txt` views, with timing, exit status,
-  redaction and truncation metadata in the manifest.
+  redaction and truncation metadata in the manifest. Text is redacted line by
+  line and a line over 64 KiB is dropped; a command that prints one JSON document
+  on a single line (such as `nft -j list ruleset` on a gateway with a large
+  ruleset) gets the parsed document, indented, as its `.stdout.txt` instead.
 
 Reports are regenerated after trimming; references resolve to retained records.
 The terminal confirms “Support bundle created.” Routine journal and log-tail
