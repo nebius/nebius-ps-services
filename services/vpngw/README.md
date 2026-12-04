@@ -2729,6 +2729,9 @@ with backoff: status reports `DEGRADED` with `owner-route-refresh-deferred`,
 the journal warning names the error, and an `apply` stays admitted to
 reconcile the routes if the failure persists. This includes a route change the
 cloud call left unfinished: the next retry, or the apply, finishes it.
+An accepted route creation must settle even if its BGP prefix disappears before
+the retry; returning to the previous prefix set does not clear pending work or
+prove healthy routing.
 
 The primary tunnel table uses the mode-neutral `Uptime` heading. BGP gateways
 show BGP-session uptime when that peer evidence is available and otherwise

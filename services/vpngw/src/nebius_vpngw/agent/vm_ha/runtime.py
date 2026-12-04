@@ -3709,7 +3709,9 @@ class BoundRouteRuntime:
     def receipt_context(self) -> ControllerRouteContext | None:
         self._route_refresh_required = False
         value = self.store.load_route_reconciliation_receipt()
-        if value is None:
+        # An accepted mutation can still complete after BGP returns to the
+        # previous plan. Its older receipt cannot prove settled publication.
+        if value is None or self.store.load_pending_mutation() is not None:
             return None
         receipt = RouteReconciliationReceipt.from_mapping(value)
         # The durable receipt proves its promotion-time Stop/detach fence.  A
