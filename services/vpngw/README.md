@@ -2746,6 +2746,16 @@ between failed submissions and at most 60 submissions. Permanent errors block
 immediately. Process restart, reboot and automatic revalidation do not refill
 this budget. Accepted operations are observed by exact operation/resource identity
 and retained until their outcome is durably consumed; they are never resubmitted.
+When the peer is Running or has superseded the local promotion receipt, rearm
+limits repeated cloud observations and durable status writes to a 30-second
+backstop. Changed local authority records, retries and accepted Starts are
+handled on the next pass. The Running fast path still reads fresh authenticated
+peer evidence: a heartbeat older than five seconds but no older than thirty
+seconds triggers cloud observation every pass, preserving the existing standby
+auto-healing window. A heartbeat age-band change triggers immediate observation.
+Remembered outcomes never authorize a new effect or grant readiness. Transfer
+effects that defer because the shared writer lock is busy emit a `writer-busy`
+diagnostic.
 Normal `apply` can create one fresh, policy-bound operator recovery while preserving
 the original promotion receipt and predecessor history. Apply,
 removal, retry submission, and rearm share one writer lock, so maintenance

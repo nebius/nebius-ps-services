@@ -1177,6 +1177,18 @@ def _vm_ha_transfer_effect_guard(
         timeout_seconds=0.0,
     )
     if descriptor is None:
+        # Another VM-HA writer holds the lock; the controller retries this
+        # effect on a later pass. Record the deferral so it is measurable (#305).
+        VMHAEffectAdapter._print_event(
+            {
+                "action": action.kind.value,
+                "event": "writer-busy",
+                "monotonic_ms": round(time.monotonic() * 1000, 3),
+                "operation_id": action.operation_id,
+                "schema": "nebius-vpngw/vm-ha-effect-event-v1",
+                "target_node_id": action.target_node_id,
+            }
+        )
         yield False
         return
     try:

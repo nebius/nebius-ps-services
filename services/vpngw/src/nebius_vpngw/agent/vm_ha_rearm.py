@@ -44,6 +44,9 @@ from nebius_vpngw.deploy.vm_ha_cloud import (
 from nebius_vpngw.schema import VMHARuntimeBinding, VMHARuntimeNodeBinding
 
 from .vm_ha.auto_healing import (
+    AUTO_HEALING_POLICY_FILENAME,
+    AUTO_HEALING_RECOVERY_FILENAME,
+    PEER_POLICY_MAX_AGE_SECONDS,
     AutoHealingPolicyError,
     AutoHealingPolicyPhase,
     AutoHealingPolicyStore,
@@ -54,11 +57,13 @@ from .vm_ha.auto_healing import (
     AutoHealingRecoveryStore,
     StandbyAutoHealing,
     load_peer_policy_heartbeat,
+    peer_heartbeat_age,
     peer_policy_agrees,
 )
 from .vm_ha.inhibition import standby_replacement_inhibition_operation_id
 from .vm_ha.mtls import ManagedMTLSStore
 from .vm_ha.restoration import (
+    RESTORATION_AUTHORIZATION_FILENAME,
     RestorationPhase,
     RestorationSource,
     StandbyRestorationAuthorization,
@@ -68,6 +73,7 @@ from .vm_ha.restoration import (
     blocked_restoration_reason_code,
     policy_authorizes_restoration,
 )
+from .vm_ha.store import AtomicGenerationStore, CorruptStateError
 
 CONFIG_PATH = Path("/etc/nebius-vpngw/config-resolved.yaml")
 ENABLED_PATH = Path("/etc/nebius-vpngw/vm-ha-enabled")
@@ -80,6 +86,26 @@ REARM_STATUS_PATH = STATE_DIR / "rearm-status.json"
 REARM_LOCK_PATH = STATE_DIR / "rearm.lock"
 APPLY_LOCK_PATH = STATE_DIR / "apply.lock"
 BOOT_ID_PATH = Path("/proc/sys/kernel/random/boot_id")
+# A settled outcome (target Running for the current receipt, or a receipt the
+# peer's ownership has superseded) is re-read from the provider at this cadence
+# instead of on every 1-second pass. Each read holds rearm.lock, which the
+# tunnel selector, transfer effects, restoration completion and receipt commit
+# only try once (#305).
+SETTLED_REOBSERVE_SECONDS = 30.0
+# The standby heartbeats about once a second. Once its last accepted heartbeat
+# is older than this, a settled Running outcome is re-read on every pass until
+# PEER_POLICY_MAX_AGE_SECONDS, so a Stopped standby is still seen while
+# auto-healing may restart it.
+PEER_HEARTBEAT_QUIET_SECONDS = 5.0
+_HEARTBEAT_ALIVE = "alive"
+_HEARTBEAT_QUIET = "quiet"
+_HEARTBEAT_EXPIRED = "expired"
+# Local records the settled Running path consumes; any rewrite re-observes at once.
+_SETTLED_INPUTS = (
+    RESTORATION_AUTHORIZATION_FILENAME,
+    AUTO_HEALING_RECOVERY_FILENAME,
+    AUTO_HEALING_POLICY_FILENAME,
+)
 
 
 def _boot_id() -> str:
@@ -111,6 +137,26 @@ def _atomic_write_json(path: Path, payload: Mapping[str, object]) -> None:
             temporary.unlink()
         except FileNotFoundError:
             pass
+
+
+def _file_identity(path: Path) -> tuple[int, int, int, int] | None:
+    """Return a cheap change detector for one atomically replaced record."""
+
+    try:
+        stat = path.stat()
+    except FileNotFoundError:
+        return None
+    return (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns)
+
+
+@dataclass(frozen=True)
+class _SettledOutcome:
+    key: tuple[object, ...]
+    observed_at: float
+    status: Mapping[str, object]
+    # Standby heartbeat band when a Running outcome was observed; None when the
+    # outcome does not depend on the standby (a superseded receipt).
+    heartbeat_band: str | None = None
 
 
 def _durably_unlink(path: Path) -> None:
@@ -496,6 +542,8 @@ class RearmRuntime:
         peer_binding_provider: Callable[[], VMHARuntimeNodeBinding] | None = None,
         monotonic: Callable[[], float] | None = None,
         boot_id: Callable[[], str] | None = None,
+        settled_reobserve_seconds: float = SETTLED_REOBSERVE_SECONDS,
+        peer_heartbeat_quiet_seconds: float = PEER_HEARTBEAT_QUIET_SECONDS,
     ) -> None:
         self.binding = binding
         self.local = local
@@ -509,6 +557,11 @@ class RearmRuntime:
         self.auto_healing_inhibition_provider = auto_healing_inhibition_provider
         self.peer_binding_provider = peer_binding_provider
         self.last_owner_epoch: str | None = None
+        self.last_allocation_owner: AllocationOwner | None = None
+        self.settled_reobserve_seconds = settled_reobserve_seconds
+        self.peer_heartbeat_quiet_seconds = peer_heartbeat_quiet_seconds
+        self._settled: _SettledOutcome | None = None
+        self._heartbeat_store: AtomicGenerationStore | None = None
 
     def _status(
         self,
@@ -792,7 +845,9 @@ class RearmRuntime:
     def _stable_owner_observation(
         self, receipt: PromotionReceipt, *, allow_running: bool = False
     ) -> tuple[ComputeObservation, ComputeObservation]:
+        self.last_allocation_owner = None
         allocation = self.cloud.observe_allocation(receipt.allocation_id)
+        self.last_allocation_owner = allocation.owner
         owner = self.cloud.observe_instance(self.local.compute_id)
         target = self.cloud.observe_instance(self.peer.compute_id)
         self.last_owner_epoch = owner.ownership_epoch
@@ -843,6 +898,96 @@ class RearmRuntime:
             raise RuntimeError("VM-HA rearm ownership or alias evidence drifted")
         return owner, target
 
+    def _settled_key(
+        self, receipt: PromotionReceipt, checkpoint: RearmCheckpoint | None
+    ) -> tuple[object, ...]:
+        return (
+            receipt.receipt_id,
+            self.peer.compute_id,
+            checkpoint,
+            tuple(_file_identity(self.state_dir / name) for name in _SETTLED_INPUTS),
+        )
+
+    def _peer_heartbeat_band(self) -> str:
+        """Classify the standby's last accepted heartbeat by the age admission uses.
+
+        Alive: the standby is up. Quiet: it may be stopping, and its evidence is
+        still fresh enough for auto-healing to admit a Start. Expired (or missing
+        or unreadable): admission would refuse, so only a local change can make a
+        Start possible.
+        """
+
+        try:
+            # Construction fsyncs the store directories. Reuse only the reader,
+            # never heartbeat evidence: each load opens and validates the current
+            # peer heartbeat/replay pair under the store lock.
+            if self._heartbeat_store is None:
+                self._heartbeat_store = AtomicGenerationStore(self.state_dir / "generation-store")
+            heartbeat = self._heartbeat_store.load_accepted_peer_heartbeat(self.peer.node_id)
+        except (CorruptStateError, OSError, ValueError):
+            return _HEARTBEAT_EXPIRED
+        if heartbeat is None:
+            return _HEARTBEAT_EXPIRED
+        age = peer_heartbeat_age(heartbeat, now=self.clock())
+        if age is None or not 0.0 <= age <= PEER_POLICY_MAX_AGE_SECONDS:
+            return _HEARTBEAT_EXPIRED
+        if age <= self.peer_heartbeat_quiet_seconds:
+            return _HEARTBEAT_ALIVE
+        return _HEARTBEAT_QUIET
+
+    def _settle(
+        self,
+        receipt: PromotionReceipt,
+        checkpoint: RearmCheckpoint | None,
+        status: dict[str, object],
+        *,
+        heartbeat_band: str | None = None,
+    ) -> dict[str, object]:
+        self._settled = _SettledOutcome(
+            key=self._settled_key(receipt, checkpoint),
+            observed_at=self.monotonic(),
+            status=dict(status),
+            heartbeat_band=heartbeat_band,
+        )
+        return status
+
+    def _settle_running(
+        self,
+        receipt: PromotionReceipt,
+        checkpoint: RearmCheckpoint | None,
+        status: dict[str, object],
+    ) -> dict[str, object]:
+        return self._settle(receipt, checkpoint, status, heartbeat_band=self._peer_heartbeat_band())
+
+    def _reuse_settled(
+        self,
+        settled: _SettledOutcome | None,
+        receipt: PromotionReceipt,
+        checkpoint: RearmCheckpoint | None,
+    ) -> dict[str, object] | None:
+        """Return the last settled outcome while nothing that could change it moved.
+
+        This grants nothing: it only defers the next provider read. An accepted
+        operation or retry request never reaches here, and any receipt,
+        checkpoint, peer, restoration or auto-healing record change re-observes.
+        A Running outcome is also re-observed on every pass while the standby's
+        heartbeat is quiet, and at once when its heartbeat band changes.
+        """
+
+        if settled is None:
+            return None
+        elapsed = self.monotonic() - settled.observed_at
+        if not 0.0 <= elapsed < self.settled_reobserve_seconds:
+            return None
+        if settled.key != self._settled_key(receipt, checkpoint):
+            return None
+        if settled.heartbeat_band is not None:
+            band = self._peer_heartbeat_band()
+            if band == _HEARTBEAT_QUIET or band != settled.heartbeat_band:
+                return None
+        self._settled = settled
+        return dict(settled.status)
+
     def step(self) -> dict[str, object]:
         lock = _acquire_rearm_lock(
             self.state_dir / REARM_LOCK_PATH.name,
@@ -855,6 +1000,8 @@ class RearmRuntime:
                 persist=False,
             )
         try:
+            # Every pass that does not reuse the settled outcome forgets it.
+            settled, self._settled = self._settled, None
             inhibition = self._inhibition_reason()
             if inhibition is not None:
                 return self._status("inhibited", inhibition)
@@ -909,6 +1056,10 @@ class RearmRuntime:
                     receipt=receipt,
                     checkpoint=checkpoint,
                 )
+            if accepted_operation is None and retry_request is None:
+                reused = self._reuse_settled(settled, receipt, checkpoint)
+                if reused is not None:
+                    return reused
             if accepted_operation is not None:
                 if not (
                     checkpoint is not None
@@ -977,7 +1128,14 @@ class RearmRuntime:
                     "blocked", "rearm-cloud-observation-unavailable", receipt=receipt
                 )
             except RuntimeError:
-                return self._status("blocked", "ownership-or-alias-drift", receipt=receipt)
+                drift = self._status("blocked", "ownership-or-alias-drift", receipt=receipt)
+                if self.last_allocation_owner == AllocationOwner(
+                    self.peer.compute_id, self.peer.network_interface_name
+                ):
+                    # The peer owns the shared allocation: this receipt is
+                    # superseded until the controller commits a new one.
+                    return self._settle(receipt, checkpoint, drift)
+                return drift
             if target.state is InstanceCloudState.RUNNING:
                 if (
                     checkpoint is not None
@@ -1091,7 +1249,11 @@ class RearmRuntime:
                         )
                 if accepted_operation is not None:
                     self.cloud.acknowledge_accepted_start(accepted_operation)
-                return self._status("running", None, receipt=receipt, checkpoint=checkpoint)
+                return self._settle_running(
+                    receipt,
+                    checkpoint,
+                    self._status("running", None, receipt=receipt, checkpoint=checkpoint),
+                )
             if accepted_operation is not None:
                 # Terminal success may precede a consistent Compute read. Keep
                 # acceptance until Running is durably recorded; never resubmit.
@@ -1449,7 +1611,11 @@ class RearmRuntime:
                             receipt=receipt,
                             checkpoint=running,
                         )
-                return self._status("running", None, receipt=receipt, checkpoint=running)
+                return self._settle_running(
+                    receipt,
+                    running,
+                    self._status("running", None, receipt=receipt, checkpoint=running),
+                )
             if target.state is not InstanceCloudState.TRANSITIONAL:
                 blocked = RearmCheckpoint(
                     **{
