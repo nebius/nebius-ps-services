@@ -236,7 +236,15 @@ stopped-pair upgrade, which interrupts VPN traffic on both members until
 activation completes, and the plan states why. If the freshly upgraded standby
 renders divergent generation digests, the transaction completes through the
 disclosed coordinated tail. Interrupted rolling transitions resume with their
-original artifact through the same `apply`.
+original artifact through the same `apply`. After the planned transfer, apply
+verifies the exact retained Compute identities, allocation owner and restored
+standby before refreshing revision-bound SSH authority with the existing host
+keys. Cloud discovery, identity checks and guest readiness share the restoration
+deadline; an interrupted transfer resumes with the same checks.
+Before the restored member's first package submission, apply rechecks its
+installed packages and dependencies under the apply lock and accepts only the
+boot identity changed by the planned restart. Other predecessor changes remain
+blocked, and previously admitted package work retains its original record.
 
 Each rolling leg fences its target behind a protocol: an unlocked pre-lock
 probe proves the target is still passive under the expected owner, and a
@@ -534,6 +542,13 @@ refresh metadata. A shorter enclosing request or phase deadline takes precedence
 with ten seconds reserved for cleanup; this is not a whole-repair outage limit.
 Ubuntu and Python package preparation share the enclosing budget; the 180-second
 maximum applies only to each APT metadata refresh.
+
+If another package manager has incomplete dpkg work, ordinary package inspection
+retries the audit for up to 30 seconds, preserving the metadata-refresh allowance.
+Retry commands and the fresh package snapshot after a clean audit share that
+deadline. Persistent or slow work returns `guest-package-work-in-progress`;
+wait for the other package manager to finish, then retry the same `apply`.
+Confirmed repair retains its separate package-reinstall contract.
 
 Repair reports refresh timeouts separately from exhausted request budgets. Clear
 APT diagnostics identify DNS, connectivity, TLS, signing-key/signature, metadata
@@ -6062,19 +6077,30 @@ an already-running standby.
 
 Passive maintenance never enables forwarding, rewrites sysctls, creates peer
 or local-prefix routes, reloads services, or changes cloud/VPC state. Passive
-readiness and `status` remain degraded while either prohibited route artifact
-is present or cannot be observed exactly.
+readiness remains degraded while table-220 state is present or unproven, or
+while the broad route is not clean or admitted by the BGP-only proof below.
 
-An already-active BGP-only VM-HA owner can remain healthy during DHCP renewal
-when fresh native evidence proves that the single broad route belongs to DHCP
-on its physical interface and cannot divert any configured BGP peer. Every peer
-must retain its exact `/32` route, assigned local source and expected active XFRM
-interface, and an unforced kernel lookup must select that path. No configured,
-retained or learned VPN workload prefix may overlap APIPA. Missing or ambiguous
-evidence, custom IPv4 policy rules, static or mixed routing, passive state and
-promotion remain strict.
-Table-220, underlay, destination-protection and cloud ownership checks still apply;
-the routing owner continues removing the broad route through normal maintenance.
+A BGP-only VM-HA owner, warm standby or member in promotion can retain
+readiness during DHCP renewal when fresh native evidence proves the broad
+route harmless. Every configured peer must retain its exact XFRM `/32`, local
+source address and interface identity, with an unforced lookup selecting that
+path. The route must belong to networkd DHCP on the physical interface under
+canonical IPv4 policy rules.
+
+If any configured, retained or learned VPN workload prefix overlaps APIPA,
+including a default or split default, the broad route must also duplicate the
+actual kernel default. This requires one preferred plain unicast default with
+the same gateway, device and source, no selector-specific defaults and no
+covering `/1`–`/15` route. The proof refreshes this evidence after peer lookups;
+missing, ambiguous or changed evidence fails closed. A learned BGP default
+alone does not fail the proof when the kernel still uses the equivalent
+physical default.
+
+Static and mixed pairs, cold standby and blocked authority remain strict.
+Table-220, underlay, destination protection, fencing and cloud ownership checks
+still apply. Normal maintenance still removes the broad route. The separate
+observational routing-health table keeps its existing broad-route error
+classification; a DHCP protocol tag alone does not establish harmlessness.
 
 **Why This Three-Layer Approach?**
 

@@ -6765,11 +6765,13 @@ def test_recorded_releases_tolerate_missing_or_malformed_manifests():
 
     assert _vm_ha_recorded_releases(None) == {}
     assert _vm_ha_recorded_releases(SimpleNamespace(transaction=None)) == {}
+
     def make(bindings):
         return SimpleNamespace(
             transaction=SimpleNamespace(resource_bindings=tuple(bindings.items())),
             members=(),
         )
+
     assert _vm_ha_recorded_releases(make({})) == {}
     assert _vm_ha_recorded_releases(make({"runtime-package-manifests": "{not json"})) == {}
     assert _vm_ha_recorded_releases(make({"runtime-package-manifests": '["list"]'})) == {}
@@ -6928,7 +6930,12 @@ def test_rolling_restore_timeout_surfaces_typed_restoration_cause():
     def wait_member(*_args, **_kwargs):
         raise VerificationFailure(failure, failure)
 
-    ctx = SimpleNamespace(wait_member=wait_member)
+    from test_rolling_executor import RestoreContext
+
+    ctx = RestoreContext(
+        wait_member,
+        SimpleNamespace(_refresh_vm_ha_rolling_ssh=lambda **_: (None, None)),
+    )
     from nebius_vpngw.deploy import rolling_executor
 
     with pytest.raises(rolling_executor._VMHARollingRestorationIncomplete) as excinfo:
@@ -6958,9 +6965,14 @@ def test_rolling_restore_wait_completes_restore_effect_on_success():
         )
         return {}
 
+    from test_rolling_executor import RestoreContext
+
     from nebius_vpngw.deploy import rolling_executor
 
-    ctx = SimpleNamespace(wait_member=wait_member)
+    ctx = RestoreContext(
+        wait_member,
+        SimpleNamespace(_refresh_vm_ha_rolling_ssh=lambda **_: (None, None)),
+    )
     rolling_executor._vm_ha_rolling_wait_restored(
         ctx, journal, owner="node-0", standby="node-1", restore="restore-node-0"
     )

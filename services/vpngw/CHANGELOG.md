@@ -11,6 +11,40 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
+- Refine VM-HA DHCP-renewal readiness for BGP-only owners, warm standbys and
+  promotion (#253). Overlapping configured, learned or retained workload
+  prefixes, including defaults, require proven effective-route equivalence;
+  actual covering VPN routes, ambiguous or selector-specific defaults, and
+  changed final route evidence remain fail-closed. Static/mixed pairs and cold
+  standby retain strict rejection. Existing fencing, destination protection,
+  cleanup ownership and observational status classifications are preserved.
+
+- Accept the former owner's planned reboot before its first rolling-upgrade
+  package submission. Recheck unchanged package and dependency evidence after
+  verified restoration and writer fencing; preserve previously admitted work
+  and continue to reject every other predecessor change.
+
+- Refresh strict SSH authority after a rolling upgrade's planned Compute
+  transfer and standby restoration. Retain exact lifecycle identities and host
+  keys, rebind prepared authority on resume, and share one restoration deadline
+  across cloud discovery, identity verification and guest readiness. This avoids
+  waiting on stale pre-transfer Compute revisions after the pair has recovered.
+
+- Explain, and usually ride out, another package manager's in-flight dpkg work
+  during gateway package inspection. About 15 minutes after boot the Nebius
+  observability-agent updater upgrades its package. If `apply` inspected a
+  gateway in that window, `dpkg --audit` was non-empty and `apply` failed with an
+  unexplained `unknown-failure`. Inspection now re-checks for up to 30 seconds
+  within its existing budget, bounds each retry observation, and reads a fresh
+  package snapshot after the audit is clean. Work that
+  persists refuses before any change with the retryable
+  `guest-package-work-in-progress` cause, naming the member and advising a retry
+  after the other package manager finishes. `apply` still never plans over package
+  work it does not own.
+- Name the gateway's closed error code when a guest failure has no specific
+  recovery advice, instead of only "no success is confirmed" and
+  `unknown-failure`.
+
 - Fix Single-VM BGP route reconciliation that could stop making progress. When
   the agent resumed a route plan, it re-observed the whole route inventory twice
   for every request already verified, so each resumed tick cost more than the
