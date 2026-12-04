@@ -6687,14 +6687,17 @@ def test_active_owner_route_refresh_follows_learned_bgp_prefixes(
         ports.close()
 
 
-def test_unfinished_owner_route_mutation_is_recovered_without_fencing(tmp_path: Path) -> None:
-    """Carry the real route journal through a failed DELETE, the next tick and recovery.
+@pytest.mark.parametrize("mutation_case", ["delete", "accepted-create-retracted"])
+def test_unfinished_owner_route_mutation_is_recovered_without_fencing(
+    tmp_path: Path, mutation_case: str
+) -> None:
+    """Recover failed DELETE and accepted CREATE despite a reverted BGP plan.
 
-    The route runtime records each mutation before its backend call. A DELETE
-    that times out leaves that record, so neither the live receipt nor the
-    retained publication can be proven. The controller must keep the owner
-    forwarding (and quiescent for apply admission), then finish the recorded
-    mutation with a fresh refresh instead of fencing.
+    The route runtime records each mutation before its backend call. A timeout
+    leaves that record, so neither the live receipt nor the retained publication
+    can be proven, even when a withdrawn new prefix restores the old plan. The
+    controller must keep the owner forwarding (and quiescent for apply admission),
+    then finish the recorded mutation with a fresh refresh instead of fencing.
     """
 
     from tests.unit.test_vm_ha_controller import _peer, _proven_transfer_checkpoint
@@ -6806,21 +6809,57 @@ def test_unfinished_owner_route_mutation_is_recovered_without_fencing(tmp_path: 
             now[0] += seconds
             return controller.step()
 
-        # The peer withdraws the optional prefix: two refreshes record absences.
-        lab.learned.discard("192.168.101.0/24")
-        for _ in range(2):
-            step()
-            assert "192.168.101.0/24" in backend.prefixes()
+        resumed_operations: list[AcceptedRouteOperation] = []
+        if mutation_case == "delete":
+            # The third complete absence attempts DELETE and times out.
+            lab.learned.discard("192.168.101.0/24")
+            for _ in range(2):
+                step()
+                assert "192.168.101.0/24" in backend.prefixes()
+            backend.fail_next_delete = True
+        else:
+            lab.learned.add("192.168.102.0/24")
+            apply_mutation = backend.apply_mutation
+            accepted = AcceptedRouteOperation(
+                "fixture-create-request", "create", "fixture-cloud-operation"
+            )
 
-        # The third refresh records its DELETE, then the backend call times out.
-        backend.fail_next_delete = True
+            def accepted_create(mutation: RouteMutation) -> str | None:
+                if mutation.kind is RouteMutationKind.CREATE and mutation.prefix == (
+                    "192.168.102.0/24"
+                ):
+                    pending = ports.routes.store.load_pending_mutation()
+                    assert pending is not None
+                    if pending.accepted_operation is None:
+                        # Match the provider's write-before-wait boundary: the
+                        # request was accepted, but its route is not visible yet.
+                        ports.routes.store.checkpoint_pending_mutation(
+                            pending,
+                            phase=RouteMutationPhase.CREATE_ACCEPTED,
+                            rollback=None,
+                            accepted_operation=accepted,
+                        )
+                        raise TimeoutError("accepted CREATE still running")
+                    assert pending.accepted_operation == accepted
+                    resumed_operations.append(accepted)
+                return apply_mutation(mutation)
+
+            backend.apply_mutation = accepted_create
         failed = step()
         assert failed.action is None
         assert failed.reasons == ("owner-route-refresh-deferred",)
         assert failed.forwarding_enabled
         assert saved[0].pending_action is None
         recorded = ports.routes.store.load_pending_mutation()
-        assert recorded is not None and recorded.mutation.kind is RouteMutationKind.DELETE
+        assert recorded is not None
+        if mutation_case == "delete":
+            assert recorded.mutation.kind is RouteMutationKind.DELETE
+        else:
+            assert recorded.phase is RouteMutationPhase.CREATE_ACCEPTED
+            assert "192.168.102.0/24" not in backend.prefixes()
+            # The old desired plan and receipt match again, but the accepted
+            # request must still settle before either publication is proven.
+            lab.learned.remove("192.168.102.0/24")
         assert "192.168.101.0/24" in backend.prefixes()
         assert ports.routes.receipt_context() is None
         assert ports.routes.established_context() is None
@@ -6835,12 +6874,23 @@ def test_unfinished_owner_route_mutation_is_recovered_without_fencing(tmp_path: 
         assert saved[0].pending_action is None
         attempts = len(applied)
 
-        # After the backoff a fresh refresh finishes the recorded DELETE.
+        # After backoff a fresh refresh settles the exact recorded mutation.
         step(5.0)
         assert len(applied) == attempts + 1
         assert applied[-1].operation_id != recorded.context.operation_id
         assert ports.routes.store.load_pending_mutation() is None
-        assert backend.prefixes() == {"10.20.0.0/16"}
+        if mutation_case == "delete":
+            assert backend.prefixes() == {"10.20.0.0/16"}
+        else:
+            assert len(resumed_operations) == 1
+            # The accepted route appeared during settlement; the normal
+            # withdrawal hold-down now removes it without fencing the owner.
+            for _ in range(3):
+                decision = step()
+                assert decision.action is None or (
+                    decision.action.kind is ActionKind.RECONCILE_ROUTES
+                )
+            assert backend.prefixes() == {"10.20.0.0/16", "192.168.101.0/24"}
         recovered = step()
         assert recovered.action is None
         assert recovered.state is HAState.ACTIVE and recovered.forwarding_enabled
