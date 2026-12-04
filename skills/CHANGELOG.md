@@ -4,6 +4,9 @@ All notable changes to the reusable Agent Skills are tracked here.
 
 ## [Unreleased]
 
+- Accept wrapped Learning Loop wording in skill validation without weakening
+  required guardrail checks.
+
 - Run auth-hook installation and secret-scanner regressions against the retained
   Worktree hook owner and current installation inventory after SDLC retirement.
 

@@ -10,9 +10,15 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from skill_frontmatter import FormatError, frontmatter, read_text, standard_name, validate_fields, yaml_mapping
+from skill_frontmatter import (
+    FormatError,
+    frontmatter,
+    read_text,
+    standard_name,
+    validate_fields,
+    yaml_mapping,
+)
 from skill_resources import referenced_paths
-
 
 KNOWN_OPTIONAL_DIRS = {"agents", "assets", "evals", "references", "scripts"}
 NAME_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$")
@@ -694,6 +700,7 @@ def validate_skill(
     if repository and skill_text and learning_loop is None:
         result.failures.append("SKILL.md is missing ## Learning Loop")
     elif repository and learning_loop is not None:
+        learning_loop = " ".join(learning_loop.split())
         for snippet in LEARNING_LOOP_REQUIRED_SNIPPETS:
             if snippet not in learning_loop:
                 result.failures.append(
