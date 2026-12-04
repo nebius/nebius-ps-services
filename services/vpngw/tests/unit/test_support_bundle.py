@@ -887,8 +887,10 @@ def test_cloud_vpc_reads_do_not_repeat_a_subnet_already_seen(monkeypatch, capsys
 @pytest.mark.parametrize(
     ("case", "expected"),
     [
-        ("foreign", ("unavailable", "ok", {})),
+        ("foreign", ("not-applicable", "ok", {})),
+        ("foreign-denied", ("not-applicable", "ok", {})),
         ("owned", ("ok", "ok", {})),
+        ("owned-unreadable", ("unavailable", "ok", {})),
         ("foreign-unassigned", ("unavailable", "changed", {"route_table_id": "table-one"})),
         (
             "owned-moved",
@@ -906,9 +908,13 @@ def test_cloud_workload_routes_are_proven_from_the_route_tables_subnet_list(
 ):
     """REQ-048: a VM-HA target whose subnet is in another project keeps its route evidence.
 
-    The bundle exports only gateway-project objects, so that subnet stays
-    ``unavailable``; the gateway-owned table's ``status.assignment.subnets``
-    proves the target, as the controller's ``verify_target`` does.
+    The bundle exports only gateway-project objects, so that subnet's data is
+    never exported. The gateway-owned table's ``status.assignment.subnets``
+    proves the target, as the controller's ``verify_target`` does; once it
+    lists the subnet, the subnet's evidence is ``not-applicable`` (by design,
+    so the bundle is not partial for it), whether the cloud returned it with
+    another parent or denied reading it. An unproven or failed read stays
+    ``unavailable``.
     """
     import nebius.api.nebius.vpc.v1 as v
     from google.protobuf.json_format import ParseDict
@@ -950,12 +956,19 @@ def test_cloud_workload_routes_are_proven_from_the_route_tables_subnet_list(
         listed.append(request.parent_id)
         return SimpleNamespace(wait=lambda: routes)
 
+    def read_subnet(request, **kwargs):
+        if case == "foreign-denied":
+            raise _request_error("PERMISSION_DENIED")
+        if case == "owned-unreadable":
+            raise _request_error("INTERNAL")
+        return SimpleNamespace(wait=lambda: subnet)
+
     monkeypatch.setattr(v, "RouteServiceClient", lambda sdk: SimpleNamespace(list=list_routes))
     records = _vpc_cloud_run(
         monkeypatch,
         capsys,
         replies={
-            "subnet": lambda request, **kwargs: SimpleNamespace(wait=lambda: subnet),
+            "subnet": read_subnet,
             "route-table": lambda request, **kwargs: SimpleNamespace(wait=lambda: table),
             "network": lambda request, **kwargs: pytest.fail("no network read"),
         },
@@ -983,8 +996,20 @@ def test_cloud_workload_routes_are_proven_from_the_route_tables_subnet_list(
         assert evidence["items"][0]["metadata"]["id"] == "route-one"
     else:
         assert listed == [] and evidence == changed
-    if foreign:
+    if subnet_outcome != "ok":
         assert records[0]["data"] == {}
+
+
+def _request_error(code: str) -> Exception:
+    """A typed Nebius SDK ``RequestError`` with status ``code``."""
+    import grpc
+    from nebius.aio.service_error import RequestError, RequestStatusExtended
+
+    return RequestError(
+        RequestStatusExtended(
+            getattr(grpc.StatusCode, code), "PRIVATE_PROVIDER_ERROR", [], "request", "trace", []
+        )
+    )
 
 
 def test_changed_configuration_and_boot_are_reported(config, tmp_path):

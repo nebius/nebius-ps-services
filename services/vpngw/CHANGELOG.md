@@ -41,9 +41,9 @@ All notable changes to this project are tracked here. This changelog follows
   rejection while the copies are created and a denied subnet attachment are typed
   (`route-table-quota`, `route-quota`, `subnet-update-permission`) and the next
   `apply` resumes; a denied attachment leaves the pair stopped until then, so grant
-  subnet update permission in the gateway project first. The owner's BGP route
-  changes while traffic flows (and the allocation revision they advance) do not
-  refuse the conversion. A later activating `apply` (with a configuration or
+  subnet update permission first, in each subnet's own project (the review names
+  it). The owner's BGP route changes while traffic flows (and the allocation
+  revision they advance) do not refuse the conversion. A later activating `apply` (with a configuration or
   release change), not an unchanged one, retries a failed retirement.
 - Select workload subnets of other projects in every mode (ordinary and VM-HA,
   with or without enforced routing): a subnet of any project attached to the
@@ -65,7 +65,9 @@ All notable changes to this project are tracked here. This changelog follows
   named like the gateway subnet can be selected. The next `apply` may therefore
   change a VM-HA deployment's workload subnets there; review its dry run, and
   narrow `gateway.local_prefixes` to keep a subnet out. The support bundle exports
-  the workload routes of a VM-HA target whose subnet is in another project.
+  the workload routes of a VM-HA target whose subnet is in another project and
+  records that subnet, which it never exports, as `not-applicable`, so the bundle
+  is not `partial` for it.
 - Fix Single-VM BGP route reconciliation that stopped for good after a lost
   reply. When the agent's 4-second tick timed out a route creation the platform
   had accepted, the next tick's resend was answered `ALREADY_EXISTS`, recorded

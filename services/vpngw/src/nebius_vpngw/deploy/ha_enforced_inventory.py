@@ -206,10 +206,24 @@ def conversion_review(
                 f"route table {table} after activation; no subnet uses it after the move"
             )
     # The attachments run inside the stopped-pair window: a denied one leaves
-    # the pair stopped until the permission is granted and apply is rerun.
+    # the pair stopped until the permission is granted and apply is rerun. Each
+    # attachment updates the subnet in its own project (REQ-048 stage 4b).
+    projects: dict[str, list[str]] = {}
+    for subnet in pending:
+        metadata = plan["requests"]["attach-" + subnet]["request"].get("metadata", {})
+        projects.setdefault(metadata.get("parent_id") or plan["project"], []).append(subnet)
+    if set(projects) == {plan["project"]}:
+        where = f"({', '.join(pending)}) in the gateway project"
+    else:
+        # The gateway project's subnets first, then each other project by id.
+        groups = []
+        for project in sorted(projects, key=lambda p: (p != plan["project"], p)):
+            name = "the gateway project" if project == plan["project"] else f"project {project}"
+            groups.append(f"{', '.join(projects[project])} in {name}")
+        where = f"({'; '.join(groups)})"
     lines.append(
         f"the conversion needs permission to update {_plural(len(pending), 'subnet')} "
-        f"({', '.join(pending)}) in the gateway project; grant it before apply, since a "
+        f"{where}; grant it before apply, since a "
         "denied update (subnet-update-permission) leaves the gateway pair stopped until "
         "apply is rerun"
     )

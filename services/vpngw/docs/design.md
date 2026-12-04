@@ -15489,9 +15489,9 @@ with ordinary execution): the receipt is dropped, never settled, and the next
 `apply` resubmits it from the same plan; any other rejection, or one after an
 uncertain submission, stays terminal. The denied attachment happens inside the
 stopped-pair window, so the pair stays stopped until the permission is granted and
-`apply` is rerun; the README advises granting subnet update permission in the
-gateway project before the first VM-HA `apply` that converts, and the review names
-the subnets that need it.
+`apply` is rerun; the README advises granting subnet update permission, in each
+subnet's own project, before the first VM-HA `apply` that converts, and the review
+names the subnets that need it and their projects.
 Redistributed routes are never copied, snapshotted or compared. Before any lock or
 writer stop, activation checks that each unattached copy holds the source's
 redistributed routes (else `private-copy-incomplete`, nothing fenced or journaled,
@@ -15598,9 +15598,14 @@ gateway project's (this also covers ordinary enforced sources from 4b-i). VM-HA
 needs no capability gate: a changed target set is a generation change, which
 `apply` installs only together with the selected release on both members. The
 support bundle proves each recorded VM-HA target from the same table subnet list,
-so it exports the workload routes of a target whose subnet is in another project;
-that subnet itself stays `unavailable`, as the bundle exports only gateway-project
-objects (REQ-041).
+so it exports the workload routes of a target whose subnet is in another project.
+That subnet itself is never exported, as the bundle exports only gateway-project
+objects (REQ-041). Once the gateway-owned table lists it, its evidence is
+`not-applicable` rather than `unavailable`, so a landing-zone bundle is not
+`partial` for that reason alone: the read either returned the subnet with another
+parent project or was denied (`PERMISSION_DENIED`; an identity that reads the
+gateway project reads every subnet there). Any other failed read, or a subnet the
+table does not list, stays `unavailable`.
 
 Found by the live landing-zone run of 4b (ordinary, 16 BGP route creations over
 two private tables): the agent's 4-second tick timed out a creation the platform

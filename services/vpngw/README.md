@@ -1158,8 +1158,8 @@ subnets still use is left as it is, and `destroy` still removes the routes the
 conversion recorded. A retirement that cannot finish reports
 `source-retirement-incomplete`; forwarding is unchanged.
 
-Grant the identity running `apply` permission to update the workload subnets in
-the gateway project before the first VM-HA `apply` that converts. vpngw cannot
+Grant the identity running `apply` permission to update the workload subnets, each
+in its own project, before the first VM-HA `apply` that converts. vpngw cannot
 read that permission beforehand, and the subnet switch runs inside the
 stopped-pair window: if the cloud denies it, `apply` stops with
 `subnet-update-permission` while both members are stopped, so VPN traffic stays

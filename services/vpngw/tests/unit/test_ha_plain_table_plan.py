@@ -1207,6 +1207,12 @@ def test_a_selected_subnet_of_another_project_converts_onto_a_gateway_project_co
     table = plan["requests"]["table-foreign"]["request"]["metadata"]
     attach = plan["requests"]["attach-foreign"]["request"]["metadata"]
     assert table["parent_id"] == PROJECT and attach["parent_id"] == FOREIGN
+    # The review names the project whose subnet the attachment updates.
+    assert inventory.conversion_review(_observation(world, plan))[-1] == (
+        _permission_in(("a", "the gateway project"), ("foreign", f"project {FOREIGN}"))
+        if enforced
+        else _permission_in(("foreign", f"project {FOREIGN}"))
+    )
     bound = _convert(_owner(world, tmp_path, plan))
     copy = {t["workload_subnet_id"]: t["route_table_id"] for t in bound["targets"]}["foreign"]
     assert world.effective("foreign") == copy
@@ -1905,6 +1911,18 @@ def _permission(*subnets: str) -> str:
     return (
         f"the conversion needs permission to update {len(subnets)} {noun} "
         f"({', '.join(subnets)}) in the gateway project; grant it before apply, since a "
+        "denied update (subnet-update-permission) leaves the gateway pair stopped until "
+        "apply is rerun"
+    )
+
+
+def _permission_in(*groups: tuple[str, str]) -> str:
+    """The permission review line when an attached subnet is another project's."""
+    noun = "subnet" if len(groups) == 1 else "subnets"
+    where = "; ".join(f"{subnet} in {project}" for subnet, project in groups)
+    return (
+        f"the conversion needs permission to update {len(groups)} {noun} "
+        f"({where}); grant it before apply, since a "
         "denied update (subnet-update-permission) leaves the gateway pair stopped until "
         "apply is rerun"
     )

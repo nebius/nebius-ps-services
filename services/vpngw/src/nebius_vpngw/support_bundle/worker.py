@@ -14,6 +14,7 @@ import sys
 import time
 from collections.abc import Callable
 from dataclasses import asdict
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -187,6 +188,7 @@ def cloud(
 
     from ..deploy.security_groups import capture
     from ..deploy.vm_ha_cloud import read_vm_ha_cloud, vm_ha_observation_budget
+    from ..nebius.errors import nebius_request_error_code_is
     from ..nebius.policy import ReadPolicy
     from ..nebius.vpc import Scope, get_network, get_route_table, get_subnet
     from ..nebius_auth import build_operator_sdk_client
@@ -237,20 +239,52 @@ def cloud(
         emit(name, raw)
         return raw
 
-    def export_related(kind: str, identifier: str, fetch: Callable[[], Any]) -> Any:
-        """Export one object by id, once; any failure is the same ``unavailable`` evidence."""
+    def fetch_related(
+        kind: str, identifier: str, fetch: Callable[[], Any]
+    ) -> tuple[str, Any, bool] | None:
+        """Read one object by id, once, without emitting it.
+
+        Returns ``(probe, object, other_project)``; ``object`` is ``None`` for
+        any failure. ``other_project`` is true when the cloud returned the
+        exact object with another parent project, or denied reading it
+        (``PERMISSION_DENIED``): an identity that can read the gateway project
+        can read every subnet there, so a denied subnet belongs to another
+        project. ``None`` when the id is empty or was already read.
+        """
         if not identifier or (kind, identifier) in seen:
             return None
         seen.add((kind, identifier))
+        probe = "cloud/" + kind + "/" + str(len(seen))
         try:
             result = fetch()
-            if result.metadata.id != identifier or not Scope(config["project_id"]).owns(result):
-                raise ValueError("invalid-data")
-            export("cloud/" + kind + "/" + str(len(seen)), result)
-            return result
+        except Exception as error:
+            return probe, None, nebius_request_error_code_is(error, "PERMISSION_DENIED")
+        try:
+            if result.metadata.id != identifier:
+                return probe, None, False
+            if not Scope(config["project_id"]).owns(result):
+                return probe, None, True
         except Exception:
-            emit("cloud/" + kind + "/" + str(len(seen)), {}, "unavailable")
+            return probe, None, False
+        return probe, result, False
+
+    def emit_related(fetched: tuple[str, Any, bool] | None, outcome: str = "unavailable") -> Any:
+        """Export a fetched object; a failed read is ``outcome`` evidence with no data."""
+        if fetched is None:
             return None
+        probe, result, _ = fetched
+        if result is not None:
+            try:
+                export(probe, result)
+                return result
+            except Exception:
+                pass
+        emit(probe, {}, outcome)
+        return None
+
+    def export_related(kind: str, identifier: str, fetch: Callable[[], Any]) -> Any:
+        """Export one object by id, once; any failure is the same ``unavailable`` evidence."""
+        return emit_related(fetch_related(kind, identifier, fetch))
 
     def related(kind: str, identifier: str, service: Any, request_type: Any) -> Any:
         return export_related(
@@ -301,10 +335,31 @@ def cloud(
         for index, target in enumerate(recorded.get("route_targets", [])[:32]):
             # REQ-048: the gateway-owned table's subnet list proves the target,
             # as the VM-HA controller's verify_target does. A workload subnet
-            # of another project is not exported (``unavailable``), but the
-            # routes of its table still are.
-            subnet = related_vpc("subnet", target["workload_subnet_id"])
-            table = related_vpc("route-table", target["route_table_id"])
+            # of another project is never exported; once its gateway-owned
+            # table lists it, that is by design (``not-applicable``), not a
+            # failed read, and the routes of its table are exported. Both
+            # objects are read before either is emitted, so the subnet's
+            # evidence keeps its place ahead of the table's.
+            subnet_id = target["workload_subnet_id"]
+            table_id = target["route_table_id"]
+            fetched_subnet = fetch_related(
+                "subnet", subnet_id, partial(vpc_readers["subnet"], subnet_id)
+            )
+            fetched_table = fetch_related(
+                "route-table", table_id, partial(vpc_readers["route-table"], table_id)
+            )
+            listed = (
+                fetched_table is not None
+                and fetched_table[1] is not None
+                and fetched_table[1].metadata.parent_id == config["project_id"]
+                and fetched_table[1].spec.network_id == target["network_id"]
+                and subnet_id in fetched_table[1].status.assignment.subnets
+            )
+            other_project = fetched_subnet is not None and fetched_subnet[2]
+            subnet = emit_related(
+                fetched_subnet, "not-applicable" if other_project and listed else "unavailable"
+            )
+            table = emit_related(fetched_table)
             if table is None:
                 continue
             if (
