@@ -332,11 +332,18 @@ def freeze(
             "routes": {str(r.metadata.id): snapshot(r) for r in current},
             "consumers": sorted(consumers[table]),
         }
+        # Route table names are unique per project and vpngw never deletes a
+        # copy, so a subnet moved back to this source (for example by Terraform)
+        # must not reuse an earlier copy's name. Its exact revision differs for
+        # every conversion (each attachment updates the subnet) and is fixed when
+        # the plan is reviewed, so the dry run, the apply and any replay share it.
+        revision = str(source.metadata.resource_version)
         plan["requests"]["table-" + subnet] = request_record(
             CreateRouteTableRequest(
                 metadata=ResourceMetadata(
                     parent_id=project,
-                    name="vpngw-ha-private-" + digest([cluster, subnet, table, desired])[:24],
+                    name="vpngw-ha-private-"
+                    + digest([cluster, subnet, table, desired, revision])[:24],
                 ),
                 spec=RouteTableSpec(network_id=target.network_id),
             ),

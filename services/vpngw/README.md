@@ -1198,6 +1198,11 @@ Typed causes and the action for each:
   VM-HA the pair stays stopped until that rerun (see above).
 - `private-copy-incomplete`: the platform has not yet added the source's
   redistributed routes to the copy; rerun `apply`.
+- `route-table-name-taken`: the gateway project already has a route table with the
+  private copy's name (names are unique per project), usually a copy left by an
+  earlier interrupted `apply` from another workstation or after local state was
+  removed. The error names the table. If no subnet uses it, delete or rename it,
+  then rerun `apply`; if a subnet uses it, keep it and collect a support bundle.
 
 Tables already created stay unused, forwarding is unchanged, and the rerun resumes
 from them.
@@ -6225,6 +6230,9 @@ This is the **primary defense** against DHCP-added broad APIPA routes.
   only table 220 and broad `169.254.0.0/16` cleanup
 - Waits up to five seconds for HA writer-lock handoff, then rechecks current
   inhibition, role and fencing; persistent contention still skips the cycle
+- Skips the cycle while a standby restoration (after a failover) or a standby
+  auto-healing transaction is active, as for a held writer lock; the next cycle
+  rechecks. An unreadable or invalid record still fails the run
 - Skips blocked, stale, transitioning, or unfenced VM-HA members without
   routing mutation
 - Independent of agent lifecycle

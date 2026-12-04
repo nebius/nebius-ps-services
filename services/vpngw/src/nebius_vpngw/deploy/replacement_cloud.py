@@ -67,9 +67,13 @@ def rejection_code(error: BaseException) -> str | None:
 # cloud may refuse for quota and attaches subnets the identity may not be
 # allowed to update. The cloud rejects each of these before it changes
 # anything, so the rejection is terminal for that submission but safe to retry
-# once the cause is corrected. (request type, status code) -> typed cause.
+# once the cause is corrected. A table creation's first submission refused
+# ALREADY_EXISTS met another table of that name (names are unique per project):
+# nothing was created, and the rerun succeeds once that table is removed or
+# renamed. (request type, status code) -> typed cause.
 CONVERSION_REJECTIONS = {
     ("CreateRouteTableRequest", "RESOURCE_EXHAUSTED"): "route-table-quota",
+    ("CreateRouteTableRequest", "ALREADY_EXISTS"): "route-table-name-taken",
     ("CreateRouteRequest", "RESOURCE_EXHAUSTED"): "route-quota",
     ("UpdateSubnetRequest", "PERMISSION_DENIED"): "subnet-update-permission",
 }
@@ -85,14 +89,14 @@ CONVERSION_TERMINAL = {
 def typed_conversion_rejection(journal: CloudReceiptJournal, key: str) -> None:
     """Turn a conversion effect's retryable rejection into its typed cause.
 
-    The effect's first and only submission was rejected for quota or permission
-    (a request-kind rejection): nothing was created or attached, so its receipt
-    ``key`` is dropped (never settled) and the next apply, which resumes the
-    same plan from ``journal``, submits it again. Every effect already settled
-    stays journaled, the private tables created so far stay unused, and subnet
-    routing is unchanged. Anything else, or a rejection that followed an
-    earlier uncertain submission of the same effect, is left as the terminal
-    rejection it is: this returns and the caller re-raises it.
+    The effect's first and only submission was rejected for quota, permission or
+    a taken table name (a request-kind rejection): nothing was created or
+    attached, so its receipt ``key`` is dropped (never settled) and the next
+    apply, which resumes the same plan from ``journal``, submits it again. Every
+    effect already settled stays journaled, the private tables created so far
+    stay unused, and subnet routing is unchanged. Anything else, or a rejection
+    that followed an earlier uncertain submission of the same effect, is left as
+    the terminal rejection it is: this returns and the caller re-raises it.
     """
     operations = journal.state["transaction"]["operations"]
     record = operations.get(key)
@@ -112,7 +116,11 @@ def typed_conversion_rejection(journal: CloudReceiptJournal, key: str) -> None:
     journal.save()
     from .recovery import RouteConversionBlocked
 
-    raise RouteConversionBlocked(cause, executing=True) from None
+    detail = None
+    if cause == "route-table-name-taken":
+        name = (record.get("request_metadata") or {}).get("metadata", {}).get("name")
+        detail = f"Route table name: {name}." if name else None
+    raise RouteConversionBlocked(cause, detail, executing=True) from None
 
 
 def message_digest(message: Any) -> str:

@@ -15461,9 +15461,15 @@ before any VM. Routes needed is the peak: creations less the replacement deletes
 that run before them. During execution a denied attach fails with
 `subnet-update-permission`, and a create's first submission rejected with
 `RESOURCE_EXHAUSTED` (quota or rate limit) fails with `route-table-quota` or
-`route-quota`; a replay after an uncertain submission stays uncertain. Created
-copies stay journaled and unused, forwarding is unchanged, and the next `apply`
-resumes.
+`route-quota`; a replay after an uncertain submission stays uncertain. A private
+copy's first creation rejected with `ALREADY_EXISTS` fails with
+`route-table-name-taken` (route table names are unique per project, and the name
+is held by a table the plan never observed, for example one an interrupted apply
+left from another workstation), naming the table; when the plan observed the
+holder (a plan frozen before per-conversion copy names, refused for the subnet's
+own earlier copy), or the holder cannot be read, the terminal receipt is kept so
+the next `apply` archives the plan and replans. Created copies stay journaled and
+unused, forwarding is unchanged, and the next `apply` resumes.
 
 Delivered in the fourth step, second part (4a-ii, VM-HA and enforced routing):
 plain VM-HA reuses the HA enforced table plan with empty `desired`. The HA
@@ -15473,7 +15479,11 @@ table only when its enforced intent is unchanged and `route_table_isolated` hold
 not the VPC default and used by no other subnet. Every other target, including
 selected subnets that share one table, gets its own private copy; a plain
 deployment whose tables are already isolated gets no plan and an unchanged
-observation. Enforced routing keeps the rule that every subnet on the VPC is in the
+observation. A copy's name digests the cluster, subnet, source table, enforced
+intent and the subnet's exact revision: vpngw never deletes a copy and names are
+unique per project, so a subnet moved back to its source (for example by
+Terraform reverting `route_table_id`) is copied again under a new name, while the
+dry run, the approved apply and every replay of one plan share one name. Enforced routing keeps the rule that every subnet on the VPC is in the
 gateway project; plain VM-HA tolerates other projects' subnets and defers a
 selected foreign subnet to its own target verification. Copies are created and
 populated at activation entry while traffic flows. The subnet compare-and-swap
@@ -15484,8 +15494,10 @@ interactive approval and never takes automatic or rolling admission. As in 4a-i,
 table or route create's first submission rejected with `RESOURCE_EXHAUSTED`
 during preparation fails with `route-table-quota` or `route-quota`, and an
 attachment's first submission denied with `PERMISSION_DENIED` fails with
-`subnet-update-permission` (`replacement_cloud.typed_conversion_rejection`, shared
-with ordinary execution): the receipt is dropped, never settled, and the next
+`subnet-update-permission`, and a copy's first creation rejected with
+`ALREADY_EXISTS` fails with `route-table-name-taken`
+(`replacement_cloud.typed_conversion_rejection`, shared with ordinary execution):
+the receipt is dropped, never settled, and the next
 `apply` resubmits it from the same plan; any other rejection, or one after an
 uncertain submission, stays terminal. The denied attachment happens inside the
 stopped-pair window, so the pair stays stopped until the permission is granted and

@@ -45,6 +45,16 @@ All notable changes to this project are tracked here. This changelog follows
   it). The owner's BGP route changes while traffic flows (and the allocation
   revision they advance) do not refuse the conversion. A later activating `apply` (with a configuration or
   release change), not an unchanged one, retries a failed retirement.
+- Name each VM-HA private route table copy per conversion (the subnet's exact
+  revision is part of the name), so a subnet moved back to its source table, for
+  example by Terraform reverting `route_table_id`, gets a new copy instead of
+  failing on the earlier copy's name. A copy name the gateway project already
+  uses, in any mode, now fails with the typed cause `route-table-name-taken`
+  naming the table (for example a copy left by an interrupted `apply` from
+  another workstation); remove the unused table and the next `apply` resumes.
+- Skip the five-minute `fix-routes` cycle on a VM-HA member while a standby
+  restoration or auto-healing transaction is active, as for a held writer lock,
+  instead of failing the service after a failover.
 - Select workload subnets of other projects in every mode (ordinary and VM-HA,
   with or without enforced routing): a subnet of any project attached to the
   gateway's VPC qualifies when `gateway.local_prefixes` covers it (landing zones),

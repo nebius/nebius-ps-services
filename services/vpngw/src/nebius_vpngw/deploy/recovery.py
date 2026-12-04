@@ -90,7 +90,8 @@ class RouteConversionBlocked(DiagnosticFailure):
 
     Raised before any effect when the planned tables or routes would exceed a
     quota (phase ``planning``), or while executing when the cloud rejected a
-    table or route creation for quota or a subnet attachment for permission, or
+    table or route creation for quota, a table creation because another table
+    holds its name, or a subnet attachment for permission, or
     vpngw held an attachment back because the private copy did not yet hold the
     platform's redistributed routes (phase ``ordinary-route-execute``). In the
     second case the private tables already created stay journaled and unused,
@@ -105,6 +106,7 @@ class RouteConversionBlocked(DiagnosticFailure):
         {
             "route-table-quota",
             "route-quota",
+            "route-table-name-taken",
             "subnet-update-permission",
             "private-copy-incomplete",
             "source-retirement-incomplete",
@@ -992,6 +994,17 @@ CAUSES = {
         "and rerun apply. Routes already created stay unused and forwarding is unchanged; "
         "the rerun resumes from them.",
         "Route quota must cover the planned routes first.",
+    ),
+    "route-table-name-taken": (
+        "The cloud refused to create a private route table because the gateway project "
+        "already has a route table with the same name (names are unique per project).",
+        "Nothing was attached and forwarding is unchanged. Find that route table in the "
+        "gateway project. If no subnet uses it, it is a copy left by an earlier interrupted "
+        "apply (for example one run from another workstation, or after the local state "
+        "was removed): delete its routes and the table, or rename it, then rerun apply, "
+        "which resumes from the tables already created. If a subnet uses it, keep it and "
+        "collect a support bundle.",
+        "A private route table's name must be free in the gateway project.",
     ),
     "subnet-update-permission": (
         "The operator identity is not permitted to update a workload subnet, so its private "

@@ -210,6 +210,13 @@ def world(monkeypatch: pytest.MonkeyPatch) -> World:
         if key not in w.operations:
             identifier = "created-" + str(len(w.effects))
             if kind == "CreateRouteTableRequest":
+                # Route table names are unique per project.
+                if any(
+                    t.metadata.parent_id == request.metadata.parent_id
+                    and t.metadata.name == request.metadata.name
+                    for t in w.tables.values()
+                ):
+                    raise _status(grpc.StatusCode.ALREADY_EXISTS)
                 w.tables[identifier] = vpc.RouteTable(
                     metadata=_meta(identifier, request.metadata.parent_id, request.metadata.name),
                     spec=clone(request.spec),
@@ -458,6 +465,37 @@ def test_inherited_default_table_with_one_consumer_is_converted(world, tmp_path)
     _convert(_owner(world, tmp_path, plan))
     assert world.subnets["a"].spec.route_table_id not in {"", DEFAULT}
     assert world.in_table(DEFAULT) == [world.routes["customer"]]
+
+
+def test_a_subnet_moved_back_to_its_source_table_is_copied_under_a_new_name(world, tmp_path):
+    """vpngw never deletes a copy, and route table names are unique per project.
+
+    A subnet moved back to the table it was copied from (for example by
+    Terraform reverting ``route_table_id``) converts again with the same source
+    and enforced intent, so its new copy must not reuse the first copy's name.
+    The subnet's exact revision is part of the name: every attachment updates
+    the subnet, so each conversion differs, while the dry run, the approved
+    apply and any replay of one plan share one name.
+    """
+    world.subnet("a", "10.0.1.0/24")  # inherits the VPC default
+    world.static("customer", DEFAULT, "172.16.0.0/16")
+    first = _plan(world, ("a",))
+    assert first is not None
+    _convert(_owner(world, tmp_path / "first", first))
+    copy = world.effective("a")
+    assert copy != DEFAULT
+
+    world.subnets["a"].spec.route_table_id = ""
+    world.subnets["a"].metadata.resource_version += 1
+    second = _plan(world, ("a",))
+    assert second is not None and second["sources"]["a"]["table"] == DEFAULT
+    assert _plan(world, ("a",)) == second  # stable for the same observation
+
+    names = [p["requests"]["table-a"]["request"]["metadata"]["name"] for p in (first, second)]
+    assert names[0] != names[1] and all(n.startswith("vpngw-ha-private-") for n in names)
+    _convert(_owner(world, tmp_path / "second", second))
+    assert world.effective("a") not in {DEFAULT, copy}
+    assert world.tables[world.effective("a")].metadata.name == names[1]
 
 
 def test_explicit_table_also_used_by_an_unselected_subnet_is_converted(world, tmp_path):
@@ -726,6 +764,42 @@ def test_a_quota_rejected_creation_in_preparation_is_typed_and_resumes(
     assert sum(k == "CreateRouteTableRequest" for k, _ in world.effects) == 2
     for target in bound["targets"]:
         assert world.effective(target["workload_subnet_id"]) == target["route_table_id"]
+
+
+def test_a_copy_name_held_by_a_stray_table_is_typed_and_resumes_once_it_is_gone(world, tmp_path):
+    """A leftover table holding a copy's name blocks with a typed, resumable cause.
+
+    For example an earlier apply interrupted on another workstation, or after
+    its local state was removed, created the copy and never attached it.
+    """
+    from nebius_vpngw.deploy.apply_diagnostics import first_failure
+
+    plan = _two_subnets(world)
+    name = plan["requests"]["table-b"]["request"]["metadata"]["name"]
+    world.tables["stray"] = vpc.RouteTable(
+        metadata=_meta("stray", PROJECT, name), spec=vpc.RouteTableSpec()
+    )
+    owner = _owner(world, tmp_path, plan)
+
+    with pytest.raises(RouteConversionBlocked) as blocked:
+        owner.prepare(admit=lambda: None)
+
+    failure = first_failure(blocked.value)
+    assert failure is not None and (failure.phase, failure.predicate) == (
+        "ordinary-route-execute",
+        "route-table-name-taken",
+    )
+    assert f"Route table name: {name}." in str(blocked.value)
+    assert owner.journal.snapshot()["transaction"]["phase"] == "preparing"
+    assert all(op["status"] == "settled" for op in _operations(owner))
+    assert all(k != "UpdateSubnetRequest" for k, _ in world.effects)
+
+    # The operator deletes the unused leftover: the next apply resumes and completes.
+    del world.tables["stray"]
+    bound = _convert(owner)
+    for target in bound["targets"]:
+        assert world.effective(target["workload_subnet_id"]) == target["route_table_id"]
+    assert world.tables[world.effective("b")].metadata.name == name
 
 
 @pytest.mark.parametrize("case", ["replayed-attach", "table-permission"])

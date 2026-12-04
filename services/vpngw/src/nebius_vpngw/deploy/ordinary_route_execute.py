@@ -280,6 +280,27 @@ def recover_lost_creations(cloud: Cloud, plan: dict, current: dict[str, Any]) ->
         cloud.journal.save()
 
 
+def _name_held_by_observed_table(sdk: Any, journal: RouteJournal, key: str) -> bool:
+    """A table creation refused ALREADY_EXISTS whose name a table the plan observed holds.
+
+    That is a plan frozen before copies were named per conversion, refused for
+    the subnet's own earlier copy; it keeps its terminal receipt so the apply
+    replan can retire it after review and plan a new name
+    (``ordinary_route_settlement.refused``). Any other ALREADY_EXISTS is typed as
+    ``route-table-name-taken``. A failed proof read keeps the receipt too.
+    """
+    transaction = journal.state["transaction"]
+    record = transaction["operations"].get(key) or {}
+    if (record.get("failure") or {}).get("code") != "ALREADY_EXISTS":
+        return False
+    from .ordinary_route_settlement import name_held_before
+
+    try:
+        return name_held_before(sdk, {"plan": transaction["plan"], "operations": {key: record}})
+    except Exception:
+        return True
+
+
 def _admit(
     cloud: Cloud, plan: dict, observe: Callable[[], dict], *, uncertain: bool = False
 ) -> dict[str, Any]:
@@ -534,7 +555,7 @@ def execute(
                 try:
                     cloud.mutate(label, request, submit)
                 except CloudOperationRejected:
-                    if conversion:
+                    if conversion and not _name_held_by_observed_table(sdk, journal, key):
                         typed_conversion_rejection(journal, key)
                     raise
                 actual = _admit(cloud, plan, observe)

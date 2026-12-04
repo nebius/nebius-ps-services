@@ -521,6 +521,75 @@ def test_a_table_create_over_quota_is_typed_journaled_and_resumes_after_the_fix(
     _assert_converted_and_retired(scene, before)
 
 
+@pytest.mark.parametrize("holder", ["stray", "observed", "unreadable"])
+def test_a_copy_name_another_table_holds_is_typed_unless_the_plan_observed_it(
+    scene, monkeypatch, holder
+):
+    """ALREADY_EXISTS on a copy's first submission is `route-table-name-taken`.
+
+    Nothing was created, so the receipt is dropped and the rerun resumes once the
+    table holding the name is removed or renamed. A name held by a table the plan
+    observed (a plan frozen before per-conversion copy names, refused for the
+    subnet's own earlier copy) keeps its terminal receipt for the apply replan,
+    as does a holder that cannot be read.
+    """
+    from nebius_vpngw.deploy import ordinary_route_settlement
+
+    def held(_sdk, transaction):
+        [record] = transaction["operations"].values()
+        assert record["failure"]["code"] == "ALREADY_EXISTS"
+        if holder == "unreadable":
+            raise RuntimeError("route table name read failed")
+        return holder == "observed"
+
+    monkeypatch.setattr(ordinary_route_settlement, "name_held_before", held)
+    discovery, plan = _first_attempt(scene)
+    before = _digests(scene.cloud, SHARED)
+    refused: list[str] = []
+    original = scene.platform.mutate
+
+    def refuse_second_table(request: Any, **kwargs: Any) -> NS:
+        if type(request).__name__ == "CreateRouteTableRequest":
+            if len([k for k, _ in scene.platform.effects if k == "CreateRouteTableRequest"]) == 1:
+                refused.append(request.metadata.name)
+                raise status_error(grpc.StatusCode.ALREADY_EXISTS)
+        return original(request, **kwargs)
+
+    scene.platform.mutate = refuse_second_table  # type: ignore[method-assign]
+    scene.platform.install(scene.patch.setattr)
+
+    if holder != "stray":
+        with pytest.raises(CloudOperationRejected) as kept:
+            execute(object(), scene.journal, plan, approval=APPROVAL, observe=discovery.observe)
+        assert not isinstance(kept.value, RouteConversionBlocked)
+        statuses = [op["status"] for op in scene.journal.transaction()["operations"].values()]
+        assert sorted(statuses) == ["rejected", "settled"]
+        _assert_forwarding_unchanged(scene, before)
+        return
+
+    with pytest.raises(RouteConversionBlocked) as taken:
+        execute(object(), scene.journal, plan, approval=APPROVAL, observe=discovery.observe)
+
+    failure = first_failure(taken.value)
+    assert (failure.phase, failure.predicate) == (
+        "ordinary-route-execute",
+        "route-table-name-taken",
+    )
+    assert f"Route table name: {refused[0]}." in str(taken.value)
+    _assert_forwarding_unchanged(scene, before)
+    _assert_resumable(scene, "CreateRouteTableRequest")
+    recovery = advice(Invocation("apply"), taken.value)
+    assert recovery.reason_code == "route-table-name-taken"
+    assert "If no subnet uses it" in recovery.next_action
+
+    # The holder is removed: the rerun resumes the same plan and completes.
+    scene.platform.mutate = original  # type: ignore[method-assign]
+    scene.platform.install(scene.patch.setattr)
+    _prepare(discovery).finish(APPROVAL)
+    assert scene.platform.kinds().count("CreateRouteTableRequest") == 2
+    _assert_converted_and_retired(scene, before)
+
+
 def test_a_route_create_over_quota_is_typed_as_route_quota_and_resumes(scene):
     discovery, plan = _first_attempt(scene)
     before = _digests(scene.cloud, SHARED)
