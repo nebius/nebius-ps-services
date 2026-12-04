@@ -32,6 +32,8 @@ SOURCES = (
     ("nebius_vpngw.deploy.operator_keys", "deploy/operator_keys.py"),
     ("nebius_vpngw.deploy.replacement", "deploy/replacement.py"),
     ("nebius_vpngw.nebius_pagination", "nebius_pagination.py"),
+    ("nebius_vpngw.nebius.policy", "nebius/policy.py"),
+    ("nebius_vpngw.nebius.errors", "nebius/errors.py"),
     ("nebius_vpngw.deploy.vm_ha_cloud", "deploy/vm_ha_cloud.py"),
     ("nebius_vpngw.deploy.replacement_cloud", "deploy/replacement_cloud.py"),
     ("nebius_vpngw.deploy.ordinary_route_policy", "deploy/ordinary_route_policy.py"),
@@ -62,6 +64,7 @@ def streamed_source() -> str:
         "nebius_vpngw.agent",
         "nebius_vpngw.agent.vm_ha",
         "nebius_vpngw.deploy",
+        "nebius_vpngw.nebius",
     ):
         code += (
             f"_pkg=types.ModuleType({package!r}); _pkg.__path__=[]; sys.modules[{package!r}]=_pkg\n"

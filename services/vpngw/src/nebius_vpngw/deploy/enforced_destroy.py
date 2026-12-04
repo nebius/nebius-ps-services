@@ -144,8 +144,10 @@ def source_evidence(backend, records):
             .get(GetSubnetRequest(id=record["subnet_id"]), **vm_ha_request_kwargs())
             .wait()
         )
+        # A source subnet may belong to another project (REQ-048); its table
+        # must belong to the gateway project and share its network.
         if (
-            subnet.metadata.parent_id != backend.project_id
+            subnet.metadata.id != record["subnet_id"]
             or subnet.spec.route_table_id != record["table_id"]
             or subnet.status.route_table.id != record["table_id"]
         ):

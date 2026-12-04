@@ -12,7 +12,9 @@ import re
 import stat
 import sys
 import time
+from collections.abc import Callable
 from dataclasses import asdict
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -176,22 +178,19 @@ def cloud(
     from nebius.api.nebius.vpc.v1 import (
         AllocationServiceClient,
         GetAllocationRequest,
-        GetNetworkRequest,
-        GetRouteTableRequest,
         GetSecurityGroupRequest,
-        GetSubnetRequest,
         ListRoutesRequest,
         ListSecurityRulesRequest,
-        NetworkServiceClient,
         RouteServiceClient,
-        RouteTableServiceClient,
         SecurityGroupServiceClient,
         SecurityRuleServiceClient,
-        SubnetServiceClient,
     )
 
     from ..deploy.security_groups import capture
     from ..deploy.vm_ha_cloud import read_vm_ha_cloud, vm_ha_observation_budget
+    from ..nebius.errors import nebius_request_error_code_is
+    from ..nebius.policy import ReadPolicy
+    from ..nebius.vpc import Scope, get_network, get_route_table, get_subnet
     from ..nebius_auth import build_operator_sdk_client
 
     deadline = time.monotonic() + 27
@@ -204,12 +203,28 @@ def cloud(
         probe_counts[kind] = index + 1
         return f"cloud/{kind}/{index}"
 
-    def read(service: Any, method: str, request: Any, *, seconds: float = 27) -> Any:
+    def request_timeout(seconds: float) -> Callable[[], float]:
         request_deadline = min(deadline, time.monotonic() + seconds)
+        return lambda: request_deadline - time.monotonic()
+
+    def read(service: Any, method: str, request: Any, *, seconds: float = 27) -> Any:
         return read_vm_ha_cloud(
             lambda kwargs: getattr(service, method)(request, **kwargs).wait(),
-            timeout_provider=lambda: request_deadline - time.monotonic(),
+            timeout_provider=request_timeout(seconds),
         )
+
+    # The VPC single-object reads go through the nebius package with the same
+    # per-read deadline and retry runner as read(); ``.wait()`` runs inside it.
+    vpc_policy = ReadPolicy(
+        runner=lambda call: read_vm_ha_cloud(call, timeout_provider=request_timeout(27))
+    )
+    vpc_readers: dict[str, Callable[[str], Any]] = {
+        "subnet": lambda identifier: get_subnet(sdk, subnet_id=identifier, policy=vpc_policy),
+        "route-table": lambda identifier: get_route_table(
+            sdk, route_table_id=identifier, policy=vpc_policy
+        ),
+        "network": lambda identifier: get_network(sdk, network_id=identifier, policy=vpc_policy),
+    }
 
     def export(name: str, value: Any) -> dict[str, Any]:
         raw = MessageToDict(value.__pb2_message__, preserving_proto_field_name=True)
@@ -224,22 +239,60 @@ def cloud(
         emit(name, raw)
         return raw
 
-    def related(kind: str, identifier: str, service: Any, request_type: Any) -> Any:
+    def fetch_related(
+        kind: str, identifier: str, fetch: Callable[[], Any]
+    ) -> tuple[str, Any, bool] | None:
+        """Read one object by id, once, without emitting it.
+
+        Returns ``(probe, object, other_project)``; ``object`` is ``None`` for
+        any failure. ``other_project`` is true when the cloud returned the
+        exact object with another parent project, or denied reading it
+        (``PERMISSION_DENIED``): an identity that can read the gateway project
+        can read every subnet there, so a denied subnet belongs to another
+        project. ``None`` when the id is empty or was already read.
+        """
         if not identifier or (kind, identifier) in seen:
             return None
         seen.add((kind, identifier))
+        probe = "cloud/" + kind + "/" + str(len(seen))
         try:
-            result = read(service(sdk), "get", request_type(id=identifier))
-            if (
-                result.metadata.id != identifier
-                or result.metadata.parent_id != config["project_id"]
-            ):
-                raise ValueError("invalid-data")
-            export("cloud/" + kind + "/" + str(len(seen)), result)
-            return result
+            result = fetch()
+        except Exception as error:
+            return probe, None, nebius_request_error_code_is(error, "PERMISSION_DENIED")
+        try:
+            if result.metadata.id != identifier:
+                return probe, None, False
+            if not Scope(config["project_id"]).owns(result):
+                return probe, None, True
         except Exception:
-            emit("cloud/" + kind + "/" + str(len(seen)), {}, "unavailable")
+            return probe, None, False
+        return probe, result, False
+
+    def emit_related(fetched: tuple[str, Any, bool] | None, outcome: str = "unavailable") -> Any:
+        """Export a fetched object; a failed read is ``outcome`` evidence with no data."""
+        if fetched is None:
             return None
+        probe, result, _ = fetched
+        if result is not None:
+            try:
+                export(probe, result)
+                return result
+            except Exception:
+                pass
+        emit(probe, {}, outcome)
+        return None
+
+    def export_related(kind: str, identifier: str, fetch: Callable[[], Any]) -> Any:
+        """Export one object by id, once; any failure is the same ``unavailable`` evidence."""
+        return emit_related(fetch_related(kind, identifier, fetch))
+
+    def related(kind: str, identifier: str, service: Any, request_type: Any) -> Any:
+        return export_related(
+            kind, identifier, lambda: read(service(sdk), "get", request_type(id=identifier))
+        )
+
+    def related_vpc(kind: str, identifier: str) -> Any:
+        return export_related(kind, identifier, lambda: vpc_readers[kind](identifier))
 
     try:
         instances = []
@@ -280,34 +333,49 @@ def cloud(
             GetAllocationRequest,
         )
         for index, target in enumerate(recorded.get("route_targets", [])[:32]):
-            subnet = related(
-                "subnet", target["workload_subnet_id"], SubnetServiceClient, GetSubnetRequest
+            # REQ-048: the gateway-owned table's subnet list proves the target,
+            # as the VM-HA controller's verify_target does. A workload subnet
+            # of another project is never exported; once its gateway-owned
+            # table lists it, that is by design (``not-applicable``), not a
+            # failed read, and the routes of its table are exported. Both
+            # objects are read before either is emitted, so the subnet's
+            # evidence keeps its place ahead of the table's.
+            subnet_id = target["workload_subnet_id"]
+            table_id = target["route_table_id"]
+            fetched_subnet = fetch_related(
+                "subnet", subnet_id, partial(vpc_readers["subnet"], subnet_id)
             )
-            table = related(
-                "route-table",
-                target["route_table_id"],
-                RouteTableServiceClient,
-                GetRouteTableRequest,
+            fetched_table = fetch_related(
+                "route-table", table_id, partial(vpc_readers["route-table"], table_id)
             )
-            if table is None or subnet is None:
+            listed = (
+                fetched_table is not None
+                and fetched_table[1] is not None
+                and fetched_table[1].metadata.parent_id == config["project_id"]
+                and fetched_table[1].spec.network_id == target["network_id"]
+                and subnet_id in fetched_table[1].status.assignment.subnets
+            )
+            other_project = fetched_subnet is not None and fetched_subnet[2]
+            subnet = emit_related(
+                fetched_subnet, "not-applicable" if other_project and listed else "unavailable"
+            )
+            table = emit_related(fetched_table)
+            if table is None:
                 continue
             if (
                 table.metadata.parent_id != config["project_id"]
                 or table.spec.network_id != target["network_id"]
-                or subnet.spec.network_id != target["network_id"]
+                or (subnet is not None and subnet.spec.network_id != target["network_id"])
             ):
                 emit(f"cloud/workload-routes/{index}", {}, "invalid-data")
                 continue
-            effective_table = subnet.status.route_table.id or subnet.spec.route_table_id
-            if effective_table != target["route_table_id"]:
-                emit(
-                    f"cloud/workload-routes/{index}",
-                    {
-                        "route_table_id": target["route_table_id"],
-                        "observed_route_table_id": effective_table,
-                    },
-                    "changed",
-                )
+            if target["workload_subnet_id"] not in table.status.assignment.subnets:
+                changed = {"route_table_id": target["route_table_id"]}
+                if subnet is not None:
+                    changed["observed_route_table_id"] = (
+                        subnet.status.route_table.id or subnet.spec.route_table_id
+                    )
+                emit(f"cloud/workload-routes/{index}", changed, "changed")
                 continue
             try:
                 page = read(
@@ -347,14 +415,9 @@ def cloud(
         for index, instance in instances:
             try:
                 for nic in instance.spec.network_interfaces:
-                    subnet = related("subnet", nic.subnet_id, SubnetServiceClient, GetSubnetRequest)
+                    subnet = related_vpc("subnet", nic.subnet_id)
                     if subnet:
-                        related(
-                            "network",
-                            subnet.spec.network_id,
-                            NetworkServiceClient,
-                            GetNetworkRequest,
-                        )
+                        related_vpc("network", subnet.spec.network_id)
                         table = subnet.status.route_table.id or subnet.spec.route_table_id
                         if table:
                             probe_name = next_probe("routes")

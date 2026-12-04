@@ -898,6 +898,13 @@ def collect_probe(request: dict[str, Any], emit: Any = None) -> list[dict[str, A
                 value = {}
                 if outcome == "ok":
                     outcome = "invalid-data"
+            if parser is json.loads and outcome == "ok" and text["stdout"]["truncated"]:
+                # `nft -j` and `ip -j` print one JSON document on a single line,
+                # which the per-line redaction limit drops whole once it grows
+                # past it (a large ruleset), although the document was read and
+                # parsed completely. The text view is then the same document,
+                # indented, so each line stays bounded and is still redacted.
+                text["stdout"] = redact_text(json.dumps(value, indent=1, ensure_ascii=False))
             if name.startswith("logs/") and isinstance(value, dict) and "coverage" in value:
                 # Journal JSON is parsed before its message is exported. Do not
                 # duplicate opaque JSON-escaped message text into the text view.

@@ -157,13 +157,24 @@ def test_vm_ha_route_backend_reads_every_page_with_bounded_policy(
             requests.append((request, kwargs))
             suffix = "one" if not request.page_token else "two"
             response = SimpleNamespace(
-                items=[SimpleNamespace(metadata=SimpleNamespace(id=f"route-{suffix}"))],
+                items=[
+                    SimpleNamespace(
+                        # A listed route carries its table as parent, as the
+                        # API returns it; nebius.vpc.list_routes_in checks it.
+                        metadata=SimpleNamespace(id=f"route-{suffix}", parent_id=request.parent_id)
+                    )
+                ],
                 next_page_token="next" if not request.page_token else "",
             )
             return SimpleNamespace(wait=lambda: response)
 
+    from nebius.api.nebius.vpc import v1
+
     backend = NebiusSDKRouteBackend(object())
-    monkeypatch.setattr(backend, "_client_types", lambda: (Client, Request))
+    # _raw_routes lists through nebius.vpc.list_routes_in, which builds the
+    # SDK client and request itself.
+    monkeypatch.setattr(v1, "RouteServiceClient", Client)
+    monkeypatch.setattr(v1, "ListRoutesRequest", Request)
 
     routes = backend._raw_routes("route-table-a")
 
@@ -1064,7 +1075,7 @@ def test_sdk_route_replace_restores_original_route_when_new_create_fails(monkeyp
     monkeypatch.setattr(
         backend,
         "_client_types",
-        lambda: (lambda _sdk: Client(), object, object, lambda **kwargs: kwargs, *([object] * 5)),
+        lambda: (lambda _sdk: Client(), object, lambda **kwargs: kwargs, *([object] * 5)),
     )
 
     class FailedOperation:
@@ -1294,7 +1305,7 @@ def test_sdk_route_resumes_accepted_create_without_resubmit(
     monkeypatch.setattr(
         backend,
         "_client_types",
-        lambda: (lambda _sdk: Client(), object, *([lambda **kwargs: kwargs] * 7)),
+        lambda: (lambda _sdk: Client(), *([lambda **kwargs: kwargs] * 7)),
     )
     monkeypatch.setattr(backend, "_resume_operation", lambda operation_id: Operation())
     observations = iter((None, "route-created"))
@@ -1357,7 +1368,7 @@ def test_sdk_route_replays_same_idempotent_create_when_lookup_is_unsupported(
     monkeypatch.setattr(
         backend,
         "_client_types",
-        lambda: (lambda _sdk: client, object, *([lambda **kwargs: kwargs] * 7)),
+        lambda: (lambda _sdk: client, *([lambda **kwargs: kwargs] * 7)),
     )
     monkeypatch.setattr(
         backend,
@@ -1419,7 +1430,7 @@ def test_sdk_route_retains_accepted_create_when_wait_and_observation_are_ambiguo
     monkeypatch.setattr(
         backend,
         "_client_types",
-        lambda: (lambda _sdk: object(), object, *([lambda **kwargs: kwargs] * 7)),
+        lambda: (lambda _sdk: object(), *([lambda **kwargs: kwargs] * 7)),
     )
     monkeypatch.setattr(backend, "_resume_operation", lambda operation_id: Operation())
     monkeypatch.setattr(backend, "_observe_desired_route", lambda _mutation: None)
@@ -1460,7 +1471,7 @@ def test_sdk_route_rejects_mismatched_accepted_operation(tmp_path, monkeypatch) 
     monkeypatch.setattr(
         backend,
         "_client_types",
-        lambda: (lambda _sdk: object(), object, *([lambda **kwargs: kwargs] * 7)),
+        lambda: (lambda _sdk: object(), *([lambda **kwargs: kwargs] * 7)),
     )
     monkeypatch.setattr(backend, "_observe_desired_route", lambda _mutation: None)
 
@@ -1622,7 +1633,7 @@ def test_sdk_route_restart_resumes_accepted_restore_without_creating_desired_rou
     monkeypatch.setattr(
         backend,
         "_client_types",
-        lambda: (lambda _sdk: Client(), object, *([lambda **kwargs: kwargs] * 7)),
+        lambda: (lambda _sdk: Client(), *([lambda **kwargs: kwargs] * 7)),
     )
     monkeypatch.setattr(backend, "_resume_operation", lambda _operation_id: Operation())
     monkeypatch.setattr(backend, "_observe_rollback_route", lambda _rollback: "restored-route")
@@ -1695,7 +1706,7 @@ def test_sdk_route_create_uses_canonical_bounded_request_kwargs(monkeypatch) -> 
     monkeypatch.setattr(
         backend,
         "_client_types",
-        lambda: (lambda _sdk: Client(), object, *([constructor] * 7)),
+        lambda: (lambda _sdk: Client(), *([constructor] * 7)),
     )
 
     operation, accepted = backend._create_operation(mutation)
