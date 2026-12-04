@@ -3879,6 +3879,8 @@ _VM_HA_DURATION_FIELDS = (
     "common_cutover",
     "redundancy_restoration",
 )
+# Mirrors agent.vm_ha_controller.OWNER_ROUTE_REFRESH_DEFERRED_MEMBER_MISMATCH.
+_VM_HA_OWNER_ROUTE_DEFERRAL_REASON = "owner-route-refresh-deferred-member-mismatch"
 _VM_HA_SAFE_REASON_CODES = frozenset(
     {
         *(reason.value for reason in AutoHealingRecoveryReason),
@@ -3952,6 +3954,9 @@ _VM_HA_SAFE_REASON_CODES = frozenset(
         "origination-inhibited",
         "origination-policy-unproven",
         "owner-routes-require-reconciliation",
+        "owner-learned-routes-require-reconciliation",
+        "owner-route-refresh-deferred",
+        "owner-route-refresh-deferred-member-mismatch",
         "owner-shared-alias-not-exact",
         "ownership-confirmation-without-exact-attachment",
         "ownership-or-alias-drift",
@@ -16728,8 +16733,26 @@ def _vm_ha_status_view(
         )
         and owner_record.get("pending_operation_id") is None
     )
+    owner_controller_reasons = owner_record.get("reasons") if owner_record is not None else None
+    # A serving owner that holds a proven BGP-learned route change because the
+    # members disagree still forwards; its routing is degraded until an apply
+    # reconciles the pair.
+    owner_routing_deferred = bool(
+        owner_record is not None
+        and isinstance(owner_controller_reasons, list)
+        and _VM_HA_OWNER_ROUTE_DEFERRAL_REASON in owner_controller_reasons
+        and owner_record.get("state") == "degraded"
+        and owner_record.get("data_plane_mode") == "active"
+        and owner_record.get("observed_owner_node_id") == authority.owner_node_id
+        and owner_record.get("apply_locked") is False
+        and owner_record.get("pending_operation_id") is None
+    )
     if authority.condition == "exact" and owner_member is None:
         unknown.append("owner-status-unavailable")
+    elif authority.condition == "exact" and owner_routing_deferred:
+        degraded.extend(
+            _safe_vm_ha_reason(reason) for reason in t.cast(list[object], owner_controller_reasons)
+        )
     elif authority.condition == "exact" and not safe_owner:
         owner_state = str(owner_record.get("state")) if owner_record is not None else ""
         if (
@@ -16804,6 +16827,8 @@ def _vm_ha_status_view(
     owner_detail = "cloud authority"
     if owner_member is not None:
         owner_detail = f"configured {owner_member.configured_role}; controller corroborated"
+    if owner_routing_deferred:
+        owner_detail += "; forwarding, but routing degraded (BGP route changes deferred)"
     redundancy_value = (
         "maintenance"
         if overall == "MAINTENANCE"
@@ -16886,6 +16911,14 @@ def _vm_ha_status_view(
         action_detail = (
             "peer heartbeat TLS authentication is failing; repair the managed "
             "mTLS trust through the supported rotation workflow, then rerun status"
+        )
+    elif owner_routing_deferred:
+        action = rearm_command
+        action_detail = (
+            "routing degraded: the owner is not publishing BGP-learned route changes "
+            "because the VM-HA members disagree; forwarding continues on the last "
+            "published VPC routes. Apply to reconcile both members; publication "
+            "resumes automatically once they agree"
         )
     elif eligible_rearm:
         action = rearm_command

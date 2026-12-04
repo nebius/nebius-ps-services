@@ -18,6 +18,11 @@ from typing import Protocol
 from nebius_vpngw.agent.vm_ha.models import DigestSet, PeerHeartbeat
 from nebius_vpngw.faults import FaultCategory
 
+# A serving owner holds a proven BGP-learned route change because the two
+# members disagree; the VPC routes keep the last published set until an
+# operator reconciles the pair (the agent logs it and CLI status reports it).
+OWNER_ROUTE_REFRESH_DEFERRED_MEMBER_MISMATCH = "owner-route-refresh-deferred-member-mismatch"
+
 
 class HAState(str, Enum):
     NORMAL = "normal"
@@ -1030,9 +1035,20 @@ class VMHAController:
             snapshot.route_refresh_required
             and not routes_current
             and retained_routes
-            and not parity_reasons
-            and self._owner_route_refresh_admissible(snapshot, checkpoint)
+            and self._owner_route_refresh_settled(snapshot, checkpoint)
         ):
+            if parity_reasons:
+                # The members disagree (configuration, role, identity, or no
+                # peer heartbeat since this controller started). Do not publish
+                # routes from one side of a pair an operator must reconcile,
+                # and do not fence a serving owner either: keep forwarding on
+                # the retained publication and refresh once the members agree.
+                return self._result(
+                    HAState.DEGRADED,
+                    (OWNER_ROUTE_REFRESH_DEFERRED_MEMBER_MISMATCH, *parity_reasons),
+                    snapshot,
+                    replace(checkpoint, state=HAState.DEGRADED),
+                )
             # The owner reconciles BGP routes from its own FRR RIB. The same
             # complete route observation that invalidated the live receipt
             # proved a learned-route change (a new prefix, or another stable
@@ -2300,6 +2316,16 @@ class VMHAController:
         """
 
         return bool(
+            not self._parity_reasons(snapshot)
+            and self._owner_route_refresh_settled(snapshot, checkpoint)
+        )
+
+    def _owner_route_refresh_settled(
+        self, snapshot: ControllerSnapshot, checkpoint: ControllerCheckpoint
+    ) -> bool:
+        """Every owner-refresh gate except agreement between the two members."""
+
+        return bool(
             snapshot.data_plane_mode is DataPlaneMode.ACTIVE
             and snapshot.guard_boot_id == snapshot.boot_id
             and snapshot.cloud.authoritative
@@ -2309,7 +2335,6 @@ class VMHAController:
             and not snapshot.standby_replacement_inhibited
             and not snapshot.transfer_effect_started
             and not self._transfer_in_progress(snapshot, checkpoint)
-            and not self._parity_reasons(snapshot)
             and self._local_ownership_safe(snapshot, checkpoint)
             and snapshot.readiness.protection_ready
             and snapshot.readiness.fault_category is FaultCategory.NONE

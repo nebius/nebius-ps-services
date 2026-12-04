@@ -1937,6 +1937,9 @@ The mapped requirements, validation, and evaluation all pass.
 - Non-HA `_collect_remote_prefix_targets` retains its existing single-owner conflict checks.
 - VM-HA planning expands committed logical intent across canonical exact route-table targets and fails the whole batch closed on foreign, undeclared, ambiguous, or changing targets before mutation.
 - The concrete route runtime revalidates current cloud ownership and target membership, derives BGP readiness from current FRR/XFRM truth, applies bounded takeover preservation, and accepts only a freshly observed durable receipt bound to the complete controller operation and ownership context.
+- Owner in-place BGP refresh (#307): `agent/vm_ha/runtime.py` reports `route_refresh_required` only when one complete, unblocked FRR observation for the receipt's own current ownership changes desired BGP routes or withdrawal counters; FRR unavailability, any BGP blocker, or changed ownership never sets it. `agent/vm_ha_controller.py` then issues `RECONCILE_ROUTES` on the settled active owner (`owner-learned-routes-require-reconciliation`) instead of holding `local-evidence-unknown` indefinitely, and replays it under the same gates. Withdrawal still needs three complete consistent absence observations, one per refresh. A failed refresh effect keeps forwarding (`owner-route-refresh-deferred`) and retries with backoff; transfer effects stay fail-closed.
+- When the members disagree (`_parity_reasons`: configuration, role, identity, or no peer heartbeat since the controller started), a proven BGP change is deferred instead of fencing the serving owner: the owner stays `degraded` with `owner-route-refresh-deferred-member-mismatch` plus the mismatch reasons, forwards on the retained publication, writes no route, and refreshes once the members agree. The agent journals a routing-degraded warning that names `nebius-vpngw apply`, and `status` reports the owner as serving with degraded routing and the apply as the action. A package-only rolling upgrade keeps both members on one configuration generation, so it does not trigger the deferral. Inconsistent evidence without a proven BGP change keeps the fail-closed behavior.
+- Agent reloads requested on a readiness edge defer, rather than exit, when writer readiness drops again before the late routing-invariant check, and a restarted agent does not install the cold-start guard over an owner its current-boot controller status still retains.
 
 #### Verification Evidence
 
@@ -3195,9 +3198,12 @@ The mapped requirements, validation, and evaluation all pass.
 #### Implementation Evidence
 
 - `agent/main.py` now projects `promotion_committed` only when the exact
-  current-generation receipt, ownership epoch, route operation, current local
-  owner, active forwarding readiness, clear apply lock, and clear controller
-  effect agree. The same module repairs generation rollover by retiring an
+  current-generation receipt, ownership epoch, current local owner, active
+  forwarding readiness, clear apply lock, and clear controller effect agree,
+  and the current route receipt was published by that owner in that epoch.
+  Since the promotion, the routes are therefore either the ones it published
+  or later in-place owner refreshes (BGP-learned changes); the exact route
+  operation is not compared. The same module repairs generation rollover by retiring an
   exact local prior-generation receipt only at the first explicit transfer
   effect while cloud truth still proves the peer is the running exclusive
   owner and no lineage or effect exists; every neighboring case remains

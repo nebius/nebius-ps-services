@@ -16,6 +16,7 @@ import yaml
 from nebius_vpngw.agent.main import (
     DefaultVMHAControllerRuntime,
     VMHACheckpointFileStore,
+    VMHAControllerRuntime,
     VMHAEffectAdapter,
     VMHASnapshotAdapter,
     VMHASnapshotProviders,
@@ -3026,6 +3027,42 @@ def test_auto_healing_projection_ignores_completed_restoration_after_policy_chan
     }
 
 
+def test_runtime_journals_when_owner_route_publication_is_deferred_and_resumes(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    runtime = object.__new__(VMHAControllerRuntime)
+    runtime._route_refresh_deferral = None
+
+    def result(*reasons: str) -> ControllerResult:
+        return ControllerResult(
+            state=HAState.DEGRADED,
+            reasons=reasons,
+            forwarding_enabled=True,
+            action=None,
+            checkpoint=ControllerCheckpoint(),
+        )
+
+    deferred = result("owner-route-refresh-deferred-member-mismatch", "generation-mismatch")
+    runtime._log_route_refresh_deferral(deferred)
+    runtime._log_route_refresh_deferral(deferred)
+    first = capsys.readouterr().out.splitlines()
+    assert len(first) == 1
+    assert "WARNING routing degraded" in first[0]
+    assert "generation-mismatch" in first[0]
+    assert "nebius-vpngw apply" in first[0]
+
+    runtime._log_route_refresh_deferral(
+        result("owner-route-refresh-deferred-member-mismatch", "peer-generation-unavailable")
+    )
+    changed = capsys.readouterr().out.splitlines()
+    assert len(changed) == 1 and "peer-generation-unavailable" in changed[0]
+
+    runtime._log_route_refresh_deferral(result("authoritative-owner-active"))
+    runtime._log_route_refresh_deferral(result("authoritative-owner-active"))
+    resumed = capsys.readouterr().out.splitlines()
+    assert resumed == ["[VM-HA] BGP-learned route publication is no longer deferred."]
+
+
 @pytest.mark.parametrize(
     "intent",
     [TransferIntent.PLANNED_FAILBACK, TransferIntent.AUTOMATIC_FAILOVER],
@@ -3079,6 +3116,39 @@ def test_status_projects_only_current_exact_committed_promotion(
         )
         is True
     )
+
+    # A later in-place refresh by the same owner in the same epoch keeps the
+    # promotion committed; a route receipt from any other owner, allocation or
+    # epoch never does.
+    refreshed = replace(route_context, operation_id="route-operation-refresh")
+    assert (
+        _promotion_committed_for_status(
+            snapshot=snapshot,
+            config=config,
+            route_context=refreshed,
+            receipt_path=receipt_path,
+            promotion_ready=True,
+            pending_operation=None,
+        )
+        is True
+    )
+    for foreign in (
+        replace(refreshed, owner_node_id="node-b"),
+        replace(refreshed, allocation_id="allocation-b"),
+        replace(refreshed, ownership_epoch="6"),
+        replace(refreshed, generation_id="d" * 64),
+    ):
+        assert (
+            _promotion_committed_for_status(
+                snapshot=snapshot,
+                config=config,
+                route_context=foreign,
+                receipt_path=receipt_path,
+                promotion_ready=True,
+                pending_operation=None,
+            )
+            is False
+        )
 
     receipt["generation_id"] = "d" * 64
     receipt["digests"] = {

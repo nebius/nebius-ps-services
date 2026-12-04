@@ -119,6 +119,7 @@ from .vm_ha_checkpoint import (
     controller_checkpoint_to_dict as controller_checkpoint_to_dict,
 )
 from .vm_ha_controller import (
+    OWNER_ROUTE_REFRESH_DEFERRED_MEMBER_MISMATCH,
     ActionKind,
     CloudObservation,
     ComputeState,
@@ -2051,7 +2052,14 @@ def _promotion_committed_for_status(
     promotion_ready: bool,
     pending_operation: ControllerAction | None,
 ) -> bool:
-    """Project a terminal receipt without exposing its durable identity."""
+    """Project a terminal receipt without exposing its durable identity.
+
+    The promotion is committed while its owner still holds the same ownership
+    epoch and the current route receipt was published by that owner in that
+    epoch. Every ownership change bumps the epoch, so since the promotion the
+    routes are either the ones it published or later in-place refreshes by the
+    same owner; the exact route operation is deliberately not compared.
+    """
 
     if (
         not promotion_ready
@@ -2071,7 +2079,7 @@ def _promotion_committed_for_status(
             node_id=snapshot.local_node_id,
         )
         and receipt is not None
-        and receipt.get("route_operation_id") == route_context.operation_id
+        and route_context.allocation_id == snapshot.cloud.allocation_id
         and route_context.owner_node_id == snapshot.local_node_id
         and route_context.ownership_epoch == snapshot.cloud.ownership_epoch
         and route_context.generation_id == snapshot.local_generation_id
@@ -2289,6 +2297,7 @@ class VMHAControllerRuntime:
         # The owning runtime injects the heartbeat publisher's send-health
         # snapshot; status stays well-formed when no publisher exists.
         self.heartbeat_send_status: Callable[[], Mapping[str, Any]] = lambda: {}
+        self._route_refresh_deferral: tuple[str, ...] | None = None
         policy = VMHAController(
             peer_timeout_seconds=peer_timeout_seconds,
             suspicion_seconds=suspicion_seconds,
@@ -2826,7 +2835,7 @@ class VMHAControllerRuntime:
                 if repair is None:
                     self.tunnel_step()
                 result = self.controller.step()
-            return self._write_status(result)
+            status = self._write_status(result)
         except Exception as error:
             if repair is not None:
                 # This physical fence bypasses the routing lock and runs after
@@ -2858,6 +2867,41 @@ class VMHAControllerRuntime:
                 # the authoritative fail-closed state.
                 pass
             raise
+        # The deferral journal line runs after the decision has been applied
+        # and published, outside the fail-closed path: a journal failure must
+        # never fence a serving owner.
+        try:
+            self._log_route_refresh_deferral(result)
+        except Exception:
+            pass
+        return status
+
+    def _log_route_refresh_deferral(self, result: ControllerResult) -> None:
+        """Journal when a serving owner starts or stops deferring BGP route changes."""
+
+        if OWNER_ROUTE_REFRESH_DEFERRED_MEMBER_MISMATCH in result.reasons:
+            mismatch = tuple(
+                reason
+                for reason in result.reasons
+                if reason != OWNER_ROUTE_REFRESH_DEFERRED_MEMBER_MISMATCH
+            )
+            if mismatch != self._route_refresh_deferral:
+                print(
+                    "[VM-HA] WARNING routing degraded: BGP-learned route changes are not "
+                    "being published because the VM-HA members disagree ("
+                    + ", ".join(mismatch)
+                    + "). Forwarding continues on the last published VPC routes. Run "
+                    "`nebius-vpngw apply` to reconcile both members; publication resumes "
+                    "automatically once they agree.",
+                    flush=True,
+                )
+                self._route_refresh_deferral = mismatch
+        elif self._route_refresh_deferral is not None:
+            print(
+                "[VM-HA] BGP-learned route publication is no longer deferred.",
+                flush=True,
+            )
+            self._route_refresh_deferral = None
 
 
 class DefaultVMHAControllerRuntime:

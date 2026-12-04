@@ -3511,6 +3511,81 @@ def test_inconsistent_native_evidence_still_holds_without_a_route_effect(
 
 
 @pytest.mark.parametrize(
+    ("peer", "mismatch"),
+    [
+        (_peer(generation_id="f" * 64), "generation-mismatch"),
+        (None, "peer-generation-unavailable"),
+    ],
+)
+def test_owner_defers_a_bgp_route_change_while_the_members_disagree(
+    policy: VMHAController, peer: PeerHeartbeat | None, mismatch: str
+) -> None:
+    # A configuration, role or identity mismatch (or no peer heartbeat since
+    # this controller started) used to fence the serving owner on any BGP
+    # change. It now keeps forwarding on the retained publication, writes no
+    # route, names the deferral, and refreshes once the members agree again.
+    healthy, checkpoint = _settled_owner(policy)
+    changed = _bgp_route_change(healthy)
+
+    deferred = policy.decide(replace(changed, peer_heartbeat=peer), checkpoint)
+
+    assert deferred.action is None
+    assert deferred.checkpoint.pending_action is None
+    assert deferred.state is HAState.DEGRADED
+    assert deferred.reasons[0] == "owner-route-refresh-deferred-member-mismatch"
+    assert mismatch in deferred.reasons
+    assert deferred.forwarding_enabled
+
+    still = policy.decide(replace(changed, now=103.0, peer_heartbeat=peer), deferred.checkpoint)
+    assert still.action is None and still.forwarding_enabled
+    assert still.reasons == deferred.reasons
+
+    agreed = policy.decide(replace(changed, now=105.0, peer_received_at=104.0), still.checkpoint)
+    assert agreed.action is not None
+    assert agreed.action.kind is ActionKind.RECONCILE_ROUTES
+    assert agreed.state is HAState.ACTIVE
+
+
+def test_member_mismatch_without_a_proven_bgp_change_still_fences(
+    policy: VMHAController,
+) -> None:
+    # Only a complete route observation proving a learned-route change is
+    # deferred. Inconsistent native evidence during a mismatch keeps the
+    # existing fail-closed behavior.
+    healthy, checkpoint = _settled_owner(policy)
+    raced = replace(
+        _bgp_route_change(healthy),
+        route_refresh_required=False,
+        peer_heartbeat=_peer(generation_id="f" * 64),
+    )
+
+    fenced = policy.decide(raced, checkpoint)
+
+    assert fenced.action is not None
+    assert fenced.action.kind is ActionKind.DISABLE_ACTIVE
+    assert "owner-route-refresh-deferred-member-mismatch" not in fenced.reasons
+
+
+def test_pending_owner_route_refresh_defers_when_the_members_start_to_disagree(
+    policy: VMHAController,
+) -> None:
+    healthy, checkpoint = _settled_owner(policy)
+    changed = _bgp_route_change(healthy)
+    refresh = policy.decide(changed, checkpoint)
+    assert refresh.action is not None
+
+    deferred = policy.decide(
+        replace(changed, now=103.0, peer_heartbeat=_peer(generation_id="f" * 64)),
+        refresh.checkpoint,
+    )
+
+    assert deferred.action is None
+    assert deferred.checkpoint.pending_action is None
+    assert deferred.reasons[0] == "owner-route-refresh-deferred-member-mismatch"
+    assert deferred.forwarding_enabled
+
+
+@pytest.mark.parametrize(
     "blocker",
     [
         "transfer-intent",
