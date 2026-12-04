@@ -1130,3 +1130,135 @@ def test_blocked_strongswan_render_is_inert(tmp_path: Path, monkeypatch) -> None
     assert "start_action = none" in rendered
     assert "close_action = none" in rendered
     assert "start_action = start" not in rendered
+
+
+def _write_vm_ha_owner_status(path: Path, *, ready: bool, state: str, **changes) -> None:
+    path.write_text(
+        json.dumps(
+            {
+                "schema": "nebius-vpngw/vm-ha-status-v1",
+                "controller_ready_boot_id": "boot-a" if ready else None,
+                "guard_boot_id": "boot-a",
+                "promotion_ready": ready,
+                "data_plane_mode": "active",
+                "state": state,
+                "node_id": "node-a",
+                "observed_owner_node_id": "node-a",
+                **changes,
+            }
+        )
+    )
+
+
+def _vm_ha_owner_agent(monkeypatch, tmp_path, *, ready: bool, state: str, **status_changes):
+    """Compose Agent.reload over the real current-boot writer gate."""
+
+    from nebius_vpngw.agent.routing_guard import require_vm_ha_current_boot_ready
+
+    config = {"gateway": {}, "connections": []}
+    path = tmp_path / "config.yaml"
+    path.write_text(json.dumps(config))
+    state_dir = tmp_path / "ha"
+    state_dir.mkdir()
+    boot = tmp_path / "boot"
+    boot.write_text("boot-a")
+    status = state_dir / "status.json"
+    _write_vm_ha_owner_status(status, ready=ready, state=state, **status_changes)
+    guard = state_dir / "guard.json"
+    guard.write_text(json.dumps({"guard_boot_id": "boot-a", "data_plane_mode": "active"}))
+
+    def writer_gate(*_args, **_kwargs) -> None:
+        require_vm_ha_current_boot_ready({"vm_ha": {}}, status_path=status, boot_id_path=boot)
+
+    monkeypatch.setattr(agent_main, "CONFIG_PATH", path)
+    monkeypatch.setattr(agent_main, "STATE_PATH", tmp_path / "applied.json")
+    monkeypatch.setattr(agent_main, "VM_HA_STATE_DIR", state_dir)
+    monkeypatch.setattr(agent_main, "VM_HA_GUARD_PATH", guard)
+    monkeypatch.setattr(agent_main, "_boot_id", lambda: "boot-a")
+    monkeypatch.setattr(agent_main, "_read_vm_ha_config", lambda _: {"enabled": True})
+    monkeypatch.setattr(agent_main, "require_vm_ha_current_boot_readiness", writer_gate)
+    monkeypatch.setattr(
+        agent_main, "_vm_ha_materialization_authorized", Mock(side_effect=RuntimeError)
+    )
+    fence = Mock()
+    monkeypatch.setattr(agent_main, "_install_vm_ha_cold_start_guard_locked", fence)
+    monkeypatch.setattr(agent_main, "install_vm_ha_cold_start_guard", fence)
+    monkeypatch.setattr(agent_main, "update_firewall_from_config", Mock())
+    monkeypatch.setattr(
+        agent_main, "enforce_routing_invariants_locked", Mock(side_effect=writer_gate)
+    )
+    monkeypatch.setattr(
+        agent_main,
+        "acquire_routing_lock",
+        lambda **k: os.open(tmp_path / "routing.lock", os.O_CREAT | os.O_RDWR, 0o600),
+    )
+    monkeypatch.setattr(agent_main.underlay, "reconcile_locked", lambda cfg: None)
+    agent = agent_main.Agent()
+    agent.state.save_last_applied(config)
+    agent.ss = Mock()
+    agent.ss.build_interface_endpoints.return_value = []
+    agent.frr = Mock()
+    agent.xfrm = Mock()
+    return agent, status, fence
+
+
+def test_ha_reload_defers_when_owner_readiness_drops_again_during_reload(monkeypatch, tmp_path):
+    # Readiness recovery requests a reload. A second BGP flap seconds later
+    # makes the controller withdraw writer readiness while it still retains
+    # owner forwarding. The late writer gate must defer, not crash the agent.
+    agent, status, fence = _vm_ha_owner_agent(monkeypatch, tmp_path, ready=True, state="active")
+
+    def second_drop(*_args, **_kwargs) -> None:
+        _write_vm_ha_owner_status(
+            status, ready=False, state="degraded", reasons=["local-evidence-unknown"]
+        )
+
+    agent.xfrm.setup_interfaces.side_effect = second_drop
+    agent_main.update_firewall_from_config.side_effect = second_drop
+
+    agent.reload()
+
+    fence.assert_not_called()
+    agent.ss.render_and_apply.assert_not_called()
+    agent.frr.render_and_apply.assert_not_called()
+    agent_main.enforce_routing_invariants_locked.assert_called_once()
+
+
+@pytest.mark.parametrize("state", ["active", "degraded", "degraded-path", "repairing"])
+def test_restarted_agent_does_not_fence_an_owner_its_controller_retains(
+    monkeypatch, tmp_path, state
+):
+    agent, _status, fence = _vm_ha_owner_agent(monkeypatch, tmp_path, ready=False, state=state)
+
+    agent.reload()
+
+    fence.assert_not_called()
+    agent.ss.render_and_apply.assert_not_called()
+    agent.frr.render_and_apply.assert_not_called()
+    agent_main.update_firewall_from_config.assert_not_called()
+    agent_main.enforce_routing_invariants_locked.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "stale",
+    [
+        {"state": "blocked"},
+        {"state": "repair-exhausted"},
+        {"data_plane_mode": "passive"},
+        {"guard_boot_id": "boot-previous"},
+        {"observed_owner_node_id": "node-b"},
+        {"schema": "unknown"},
+    ],
+)
+def test_reload_still_fences_forwarding_without_current_controller_retention(
+    monkeypatch, tmp_path, stale
+):
+    agent, _status, fence = _vm_ha_owner_agent(
+        monkeypatch, tmp_path, ready=False, **{"state": "degraded", **stale}
+    )
+
+    agent.reload()
+
+    fence.assert_called_once()
+    agent.ss.render_and_apply.assert_called_once()
+    agent.frr.render_and_apply.assert_called_once()

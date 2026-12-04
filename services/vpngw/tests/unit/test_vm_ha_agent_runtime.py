@@ -16,6 +16,7 @@ import yaml
 from nebius_vpngw.agent.main import (
     DefaultVMHAControllerRuntime,
     VMHACheckpointFileStore,
+    VMHAControllerRuntime,
     VMHAEffectAdapter,
     VMHASnapshotAdapter,
     VMHASnapshotProviders,
@@ -1458,6 +1459,7 @@ def test_configured_active_owner_reconciliation_does_not_create_transfer_lineage
             cluster_id="cluster-a",
             local_node_id="node-a",
             peer_node_id="node-b",
+            data_plane_mode=DataPlaneMode.PASSIVE,
             cloud=SimpleNamespace(
                 allocation_id="allocation-a",
                 local_attachment_exact=lambda node_id: node_id == "node-a",
@@ -1607,6 +1609,7 @@ def test_promoted_passive_owner_reconciliation_uses_exact_receipt_without_lineag
             cluster_id="cluster-a",
             local_node_id="node-b",
             peer_node_id="node-a",
+            data_plane_mode=DataPlaneMode.PASSIVE,
             cloud=cloud,
             local_generation_id="a" * 64,
             local_digests=DigestSet("a" * 64, "b" * 64, "c" * 64),
@@ -3024,6 +3027,78 @@ def test_auto_healing_projection_ignores_completed_restoration_after_policy_chan
     }
 
 
+def test_runtime_journals_when_owner_route_publication_is_deferred_and_resumes(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    runtime = object.__new__(VMHAControllerRuntime)
+    runtime._route_refresh_deferral = None
+
+    def result(*reasons: str) -> ControllerResult:
+        return ControllerResult(
+            state=HAState.DEGRADED,
+            reasons=reasons,
+            forwarding_enabled=True,
+            action=None,
+            checkpoint=ControllerCheckpoint(),
+        )
+
+    deferred = result("owner-route-refresh-deferred-member-mismatch", "generation-mismatch")
+    runtime._log_route_refresh_deferral(deferred)
+    runtime._log_route_refresh_deferral(deferred)
+    first = capsys.readouterr().out.splitlines()
+    assert len(first) == 1
+    assert "WARNING routing degraded" in first[0]
+    assert "generation-mismatch" in first[0]
+    assert "nebius-vpngw apply" in first[0]
+
+    runtime._log_route_refresh_deferral(
+        result("owner-route-refresh-deferred-member-mismatch", "peer-generation-unavailable")
+    )
+    changed = capsys.readouterr().out.splitlines()
+    assert len(changed) == 1 and "peer-generation-unavailable" in changed[0]
+
+    runtime._log_route_refresh_deferral(result("authoritative-owner-active"))
+    runtime._log_route_refresh_deferral(result("authoritative-owner-active"))
+    resumed = capsys.readouterr().out.splitlines()
+    assert resumed == ["[VM-HA] BGP-learned route publication is no longer deferred."]
+
+
+def test_runtime_journals_a_failed_owner_route_refresh_once_per_error(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    runtime = object.__new__(VMHAControllerRuntime)
+    runtime._route_refresh_deferral = None
+    runtime.controller = SimpleNamespace(
+        owner_refresh_error="RuntimeError: route mutation already pending"
+    )
+    deferred = ControllerResult(
+        state=HAState.DEGRADED,
+        reasons=("owner-route-refresh-deferred",),
+        forwarding_enabled=True,
+        action=None,
+        checkpoint=ControllerCheckpoint(),
+    )
+
+    runtime._log_route_refresh_deferral(deferred)
+    runtime._log_route_refresh_deferral(deferred)
+    first = capsys.readouterr().out.splitlines()
+    assert len(first) == 1
+    assert "WARNING routing degraded" in first[0]
+    assert "RuntimeError: route mutation already pending" in first[0]
+    assert "retries automatically" in first[0]
+    assert "nebius-vpngw apply" in first[0]
+
+    runtime.controller.owner_refresh_error = "TimeoutError: route list timed out"
+    runtime._log_route_refresh_deferral(deferred)
+    changed = capsys.readouterr().out.splitlines()
+    assert len(changed) == 1 and "TimeoutError: route list timed out" in changed[0]
+
+    runtime.controller.owner_refresh_error = None
+    runtime._log_route_refresh_deferral(replace(deferred, state=HAState.ACTIVE, reasons=()))
+    resumed = capsys.readouterr().out.splitlines()
+    assert resumed == ["[VM-HA] BGP-learned route publication is no longer deferred."]
+
+
 @pytest.mark.parametrize(
     "intent",
     [TransferIntent.PLANNED_FAILBACK, TransferIntent.AUTOMATIC_FAILOVER],
@@ -3077,6 +3152,39 @@ def test_status_projects_only_current_exact_committed_promotion(
         )
         is True
     )
+
+    # A later in-place refresh by the same owner in the same epoch keeps the
+    # promotion committed; a route receipt from any other owner, allocation or
+    # epoch never does.
+    refreshed = replace(route_context, operation_id="route-operation-refresh")
+    assert (
+        _promotion_committed_for_status(
+            snapshot=snapshot,
+            config=config,
+            route_context=refreshed,
+            receipt_path=receipt_path,
+            promotion_ready=True,
+            pending_operation=None,
+        )
+        is True
+    )
+    for foreign in (
+        replace(refreshed, owner_node_id="node-b"),
+        replace(refreshed, allocation_id="allocation-b"),
+        replace(refreshed, ownership_epoch="6"),
+        replace(refreshed, generation_id="d" * 64),
+    ):
+        assert (
+            _promotion_committed_for_status(
+                snapshot=snapshot,
+                config=config,
+                route_context=foreign,
+                receipt_path=receipt_path,
+                promotion_ready=True,
+                pending_operation=None,
+            )
+            is False
+        )
 
     receipt["generation_id"] = "d" * 64
     receipt["digests"] = {
@@ -5574,6 +5682,12 @@ def test_default_factory_two_node_transfer_restarts_after_every_effect(
         def established_context(self) -> RouteReconciliationContext | None:
             return self.receipt_context()
 
+        def route_refresh_required(self) -> bool:
+            return False
+
+        def pending_mutation_context(self) -> RouteReconciliationContext | None:
+            return None
+
         def receipt_context(self) -> RouteReconciliationContext | None:
             receipts = shared["receipts"]
             assert isinstance(receipts, dict)
@@ -7388,3 +7502,148 @@ def test_snapshot_native_readiness_reflects_changes_during_route_collection(
     assert snapshot.readiness.routing_hygiene_ready is (after is True)
     assert snapshot.readiness.sample_complete is (after is not None)
     assert snapshot.readiness.promotion_ready is (after is True)
+
+
+def test_snapshot_adapter_carries_route_refresh_evidence_from_the_route_sample(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "guard.json").write_text(json.dumps({"guard_boot_id": "boot-a"}), encoding="utf-8")
+    cloud = CloudObservation(
+        True, "allocation-a", "node-a", "node-b", ComputeState.STOPPED, True, True, True, "7"
+    )
+    order: list[str] = []
+    receipt: list[RouteReconciliationContext | None] = [None]
+
+    def routes() -> RouteReconciliationContext | None:
+        order.append("routes")
+        return receipt[0]
+
+    def refresh() -> bool:
+        order.append("refresh")
+        return True
+
+    def readiness() -> LocalReadiness:
+        order.append("readiness")
+        return LocalReadiness(True, True, True, True, protection_ready=True)
+
+    adapter = VMHASnapshotAdapter(
+        config=_runtime_config(),
+        providers=VMHASnapshotProviders(
+            peer=lambda: (None, None),
+            readiness=readiness,
+            cloud=lambda: cloud,
+            data_plane=lambda: DataPlaneMode.ACTIVE,
+            routes=routes,
+            route_refresh_required=refresh,
+        ),
+        state_dir=tmp_path,
+        clock=lambda: 10.0,
+        boot_id=lambda: "boot-a",
+    )
+
+    snapshot = adapter.observe()
+    assert snapshot.route_refresh_required is True
+    # The evidence belongs to the route sample, read before native readiness.
+    assert order.index("refresh") == order.index("routes") + 1
+    assert order.index("refresh") < order.index("readiness")
+
+    # A current receipt never also requests a refresh.
+    receipt[0] = replace(snapshot.route_reconciliation_context, operation_id="route-op")
+    assert adapter.observe().route_refresh_required is False
+
+
+def test_snapshot_adapter_carries_an_unfinished_route_mutation_only_without_proof(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "guard.json").write_text(json.dumps({"guard_boot_id": "boot-a"}), encoding="utf-8")
+    cloud = CloudObservation(
+        True, "allocation-a", "node-a", "node-b", ComputeState.STOPPED, True, True, True, "7"
+    )
+    receipt: list[RouteReconciliationContext | None] = [None]
+    established: list[RouteReconciliationContext | None] = [None]
+    recorded: list[RouteReconciliationContext | None] = [None]
+    consulted: list[bool] = []
+
+    def pending() -> RouteReconciliationContext | None:
+        consulted.append(True)
+        return recorded[0]
+
+    adapter = VMHASnapshotAdapter(
+        config=_runtime_config(),
+        providers=VMHASnapshotProviders(
+            peer=lambda: (None, None),
+            readiness=lambda: LocalReadiness(True, True, True, True, protection_ready=True),
+            cloud=lambda: cloud,
+            data_plane=lambda: DataPlaneMode.ACTIVE,
+            routes=lambda: receipt[0],
+            established_routes=lambda: established[0],
+            pending_route_mutation=pending,
+        ),
+        state_dir=tmp_path,
+        clock=lambda: 10.0,
+        boot_id=lambda: "boot-a",
+    )
+    snapshot = adapter.observe()
+    assert snapshot.pending_route_mutation_context is None
+    recorded[0] = replace(snapshot.route_reconciliation_context, operation_id="failed-refresh")
+    carried = adapter.observe().pending_route_mutation_context
+    assert carried is not None and carried.operation_id == "failed-refresh"
+
+    # Either proof makes the record irrelevant to the decision: not consulted.
+    proven = replace(snapshot.route_reconciliation_context, operation_id="route-op")
+    for current, retained in ((proven, None), (None, proven)):
+        receipt[0], established[0] = current, retained
+        consulted.clear()
+        assert adapter.observe().pending_route_mutation_context is None
+        assert consulted == []
+
+
+@pytest.mark.parametrize("prior_receipt", [False, True])
+def test_owner_route_refresh_never_manufactures_transfer_lineage(
+    tmp_path: Path, prior_receipt: bool
+) -> None:
+    # A passive-configured owner that took over by automatic failover. Its
+    # in-place route refresh is not a transfer, even without a current receipt.
+    if prior_receipt:
+        receipt = _promotion_receipt(owner="node-b", epoch="9")
+        receipt["generation_id"] = "f" * 64
+        (tmp_path / "promotion-receipt.json").write_text(json.dumps(receipt), encoding="utf-8")
+    action = ControllerAction(
+        ActionKind.RECONCILE_ROUTES,
+        "boot-a:7:reconcile-routes:node-b",
+        "boot-a",
+        "node-b",
+        "allocation-a",
+        "9",
+        "a" * 64,
+        DigestSet("a" * 64, "b" * 64, "c" * 64),
+        takeover_fence_required=False,
+    )
+    owner = CloudObservation(
+        True, "allocation-a", "node-b", "node-a", ComputeState.RUNNING, True, True, True, "9"
+    )
+    snapshots = SimpleNamespace(
+        last_snapshot=SimpleNamespace(
+            transfer_intent=None,
+            transfer_effect_started=False,
+            configured_role=ConfiguredRole.PASSIVE,
+            cluster_id="cluster-a",
+            local_node_id="node-b",
+            peer_node_id="node-a",
+            data_plane_mode=DataPlaneMode.ACTIVE,
+            cloud=owner,
+            local_generation_id="a" * 64,
+            local_digests=DigestSet("a" * 64, "b" * 64, "c" * 64),
+        )
+    )
+    lineage_path = tmp_path / "transfer-lineage.json"
+
+    _record_transfer_effect_lineage(
+        action=action,
+        snapshots=snapshots,
+        config=_passive_runtime_config(),
+        path=lineage_path,
+    )
+
+    assert not lineage_path.exists()
+    assert (tmp_path / "promotion-receipt.json").exists() is prior_receipt
