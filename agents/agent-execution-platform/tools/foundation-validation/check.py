@@ -48,6 +48,13 @@ def pytest_report(arguments):
             if report.outcome != "passed":
                 self.errors.append({"test": report.nodeid, "outcome": report.outcome})
 
+        def pytest_deselected(self, items):
+            # Only the repository's declared optional lanes may be omitted.
+            # A caller's -k/-m selection must not turn partial proof green.
+            for item in items:
+                if not any(item.get_closest_marker(mark) for mark in ("slow", "e2e", "external")):
+                    self.errors.append({"test": item.nodeid, "outcome": "deselected"})
+
     report = Report()
     # Keep terminal option registration while discarding its raw output;
     # print only names/outcomes, never exception reprs or request credentials.
@@ -142,7 +149,13 @@ def run(root, name, command, *, json_output=False, json_report=None):
     if json_report is not None and os.path.lexists(json_report):
         print(json.dumps({"stage": name, "exit_code": 1, "result": {"status": "stale-report"}}))
         raise SystemExit(1)
-    result = subprocess.run(command, cwd=root, capture_output=True, check=False)
+    environment = os.environ.copy()
+    for key in ("VIRTUAL_ENV", "PYTEST_ADDOPTS", "UV_PROJECT", "UV_WORKING_DIRECTORY"):
+        environment.pop(key, None)
+    # uv sync prunes its target environment. Never inherit a caller's absolute
+    # target or share an environment across separately locked components.
+    environment["UV_PROJECT_ENVIRONMENT"] = str(root.resolve() / ".venv")
+    result = subprocess.run(command, cwd=root, env=environment, capture_output=True, check=False)
     record = {"stage": name, "exit_code": result.returncode}
     if json_output:
         try:

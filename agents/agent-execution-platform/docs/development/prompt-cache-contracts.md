@@ -157,6 +157,13 @@ python3.12 -B tools/prompt-cache-validation/check.py all
 | `components` | Both lanes plus independent Python/TypeScript shape parity. |
 | `all` | Components plus the foundation backend contract oracle, backend type checking, documentation links and frozen source-obligation closure. |
 
+The `all` mode also requires `AEP_COSIGN_EXECUTABLE` to name an absolute path to
+the pinned local Cosign binary described in the
+[release verifier guide](release-manifest-verification.md). The driver verifies
+and copies that executable into its private trial directory before the backend
+oracle. Missing tools and skipped signature checks fail acceptance. This local
+signature proof contacts no provider or live deployment.
+
 For the complete scoped conformance command from the Git checkout root, use:
 
 ```bash

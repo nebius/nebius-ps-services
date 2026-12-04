@@ -175,7 +175,10 @@ it("clears a resolved preview when another shared request invalidates access", a
     target: { value: "Denied project" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Create project" }));
-  await screen.findByText(/The request could not be confirmed/);
+  await screen.findByRole("button", { name: "Reload current access" });
+  expect(
+    screen.queryByRole("combobox", { name: "Project" }),
+  ).not.toBeInTheDocument();
   expect(screen.queryByText(profiles[0].purpose)).not.toBeInTheDocument();
   expect(
     screen.queryByRole("combobox", { name: "Agent profile" }),
@@ -191,7 +194,16 @@ it.each(["malformed", "denied"])("rejects %s catalogs", async (failure) => {
             next_cursor: null,
           }),
   });
-  expect(await screen.findByText(/Profiles are unavailable/)).toBeVisible();
+  if (failure === "denied") {
+    expect(
+      await screen.findByRole("button", { name: "Reload current access" }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("combobox", { name: "Project" }),
+    ).not.toBeInTheDocument();
+  } else {
+    expect(await screen.findByText(/Profiles are unavailable/)).toBeVisible();
+  }
   expect(
     screen.queryByRole("combobox", { name: "Agent profile" }),
   ).not.toBeInTheDocument();

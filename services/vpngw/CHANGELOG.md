@@ -11,6 +11,8 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
+## [nebius-vpngw-v0.8.0] - 2026-12-03
+
 - Refine VM-HA DHCP-renewal readiness for BGP-only owners, warm standbys and
   promotion (#253). Overlapping configured, learned or retained workload
   prefixes, including defaults, require proven effective-route equivalence;

@@ -6,6 +6,7 @@ import type { components } from "./generated/api";
 export type SessionView = components["schemas"]["SessionView"];
 export type Project = components["schemas"]["AccessProject"];
 export type Receipt = components["schemas"]["ProjectProvisioningReceipt"];
+export type ProjectPage = components["schemas"]["AccessProjectPage"];
 // Schema strictness is owned by the canonical artifact. No input mutation,
 // coercion, default insertion, or removal of unknown properties is enabled.
 const ajv = new Ajv2020({
@@ -21,6 +22,24 @@ const sessionValidator = ajv.compile<SessionView>({
   $ref: "#/$defs/SessionView",
 });
 const eventValidator = ajv.compile({ ...schema, $ref: "#/$defs/RunEvent" });
+const projectPageValidator = ajv.compile<ProjectPage>({
+  ...schema,
+  $ref: "#/$defs/AccessProjectPage",
+});
+const receiptValidator = ajv.compile<Receipt>({
+  ...schema,
+  $ref: "#/$defs/ProjectProvisioningReceipt",
+});
+
+export function validateProjectPage(value: unknown): ProjectPage {
+  if (!projectPageValidator(value)) throw new Error("Invalid project page");
+  return value;
+}
+
+export function validateReceipt(value: unknown): Receipt {
+  if (!receiptValidator(value)) throw new Error("Invalid provisioning receipt");
+  return value;
+}
 
 export function validateSession(value: unknown): SessionView {
   if (!sessionValidator(value)) throw new Error("Invalid session contract");

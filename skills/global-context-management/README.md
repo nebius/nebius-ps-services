@@ -579,6 +579,9 @@ runtime files without symlinks or group/world write access. Missing support
 fails with an installation diagnostic; the current directory is never a
 fallback import source. The local installer supplies these files even for a
 selected script skill with no hook bundle of its own.
+Before replacing shared support, the installer checks retained hook dependency
+groups without executing hooks. An incomplete selected closure fails before
+installation writes; include the named owning bundle explicitly to repair it.
 
 Codex configuration reconciliation remains owned by `config-codex`. Its copied
 hook templates require these shared support files even though the configured

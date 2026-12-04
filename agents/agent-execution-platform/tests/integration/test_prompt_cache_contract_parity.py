@@ -45,6 +45,9 @@ FOUNDATION_ROOTS = (
     "AccessProjectPage",
     "ProjectProvisioningReceipt",
     "ModelConnection",
+    "ModelConnectionPage",
+    "ModelConnectionCreate",
+    "ModelConnectionRevision",
 )
 # Accepted specialist foundation roots share the generated browser artifact.
 # Keep an independent explicit inventory, rather than reading the generator's list.

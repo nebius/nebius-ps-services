@@ -84,6 +84,10 @@ tenant/project isolation and an atomic project provisioning request. An authoriz
 user can submit a request and view its durable pending receipt in the scoped web
 interface. Matching retries return the same receipt. Model connections remain
 inactive drafts; this slice does not provision projects or run agents.
+The project picker follows authorized pages and retains the selected project
+while browsing. Unconfirmed project requests block fresh submission; explicit
+retries reuse the original request only within the server-advertised window.
+Shared access denials clear the displayed identity and project data.
 
 Local checks exercise actual HTTP and PostgreSQL behavior, including independent
 database observations, rejected-request effects and row-level security. They also

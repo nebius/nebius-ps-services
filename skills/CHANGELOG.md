@@ -4,6 +4,13 @@ All notable changes to the reusable Agent Skills are tracked here.
 
 ## [Unreleased]
 
+- Reject scoped shared-support and hook-only upgrades before writes when a
+  retained hook would lose a required dependency. Require the explicit owning
+  hook bundle instead of silently expanding the selected installation.
+
+- Repair scoped installer regression fixtures after SDLC retirement and run
+  the current Worktree hook installation checks in CI for both supported hosts.
+
 - Add optional project-owned release version preparation/checks with frozen
   contract identity, bounded execution and exact merged-source verification.
   Preserve existing no-contract, SCM, non-Python and enrolled release workflows.
@@ -15,8 +22,6 @@ All notable changes to the reusable Agent Skills are tracked here.
 - Detach all current skill guidance and CI fixtures from archived SDLC owners;
   reject retired phase/merge admission and remove automatic SDLC continuation
   while preserving shared hooks, ownership guards and historical evidence.
-
-### Changed
 
 - Align remaining skill evaluation and authoring guidance with SDLC retirement;
   preserve historical ownership without advertising archived callers or gates.

@@ -218,7 +218,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/web-ui.md",
       "active": "contracts/behavior/web-ui.md",
       "source_sha256": "fd79320544e03be89ecd4a985fed7be73e72fe1ec5e015e989b463510194f94a",
-      "active_sha256": "ecc9be331864c1b4e3cbd004ad67ca38ce20e615127e23ca52977a0f35b2b6ef"
+      "active_sha256": "7862523ab1cee92b120fa6e121c3be25327f322b40b32e3cc66dba8b2df489ef"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/workflows-and-effects.md",
@@ -344,7 +344,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/workspace-tools-and-sandboxes.md",
       "active": "contracts/behavior/workspace-tools-and-sandboxes.md",
       "source_sha256": "86d3faee2155e7a8a7acab97ddd6ed9399b70b9437e0d107d42ed48b54199100",
-      "active_sha256": "326ce4acdc0face68bdcb5f23361bb4e0b58a3f1b2263efe0ff3bf111348b214"
+      "active_sha256": "c62b11f86890e1bec642cdcc5f66dc07bcf57523e4e2d2f878e5b2a5ff6ae519"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/observability.md",

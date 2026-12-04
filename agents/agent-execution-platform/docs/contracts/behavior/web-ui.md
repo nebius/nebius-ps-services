@@ -93,7 +93,8 @@ project selection and `project.agents.read`. The shared session client owns
 requests; schema validation and teardown fencing prevent stale profiles after
 scope changes, denial or logout. Selection retains the profile revision/digest
 in memory only. Custom is blank General authoring, not a tenth release profile.
-Durable agent save/check/activate remains pending.
+Durable draft create/read/revise APIs and saved-draft editing are implemented.
+New-agent UI creation, configuration checks and activation remain pending.
 
 Frontend routes use `/t/:tenantId/p/:projectId/...`; these are browser routes,
 not API aliases. A deep link always checks the session and stored object scope.

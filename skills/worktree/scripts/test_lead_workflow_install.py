@@ -9,11 +9,11 @@ from __future__ import annotations
 
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 import unittest
+from pathlib import Path
 
 from test_local_workflow_install import (
     INSTALLER,
@@ -41,6 +41,105 @@ class LeadWorkflowInstallTests(unittest.TestCase):
             self.write(name, (SKILLS / name).read_text())
         for name in LEAD_CLOSURE:
             self.write(f"{name}/SKILL.md", (SKILLS / name / "SKILL.md").read_text())
+
+    def test_scoped_support_upgrade_rejects_incomplete_retained_hook_before_writes(
+        self,
+    ):
+        self.assert_incomplete_upgrade_rejected(hook_only=False)
+
+    def test_single_hook_upgrade_rejects_incomplete_retained_hook_before_writes(self):
+        self.assert_incomplete_upgrade_rejected(hook_only=True)
+
+    def assert_incomplete_upgrade_rejected(self, *, hook_only):
+        shutil.copytree(
+            SKILLS / "global-context-management",
+            self.root / "global-context-management",
+            ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
+        )
+        for host, settings_name in (
+            ("codex", "hooks.json"),
+            ("claude", "settings.json"),
+        ):
+            with self.subTest(host=host):
+                home = self.root / f"incomplete-{host}"
+                hooks = home / "hooks"
+                (hooks / "lib").mkdir(parents=True)
+                (hooks / "pre_tool_use_sdlc_policy.py").write_text(
+                    "_load_skill_support('sdlc-hook-state', __file__, 'worktree/assets/hooks/pre_tool_use_sdlc_policy.py')\n"
+                )
+                for name in ("__init__.py", "sdlc_state.py", "sdlc_policy.py"):
+                    (hooks / "lib" / name).write_text("# retained fixture\n")
+                (hooks / "trusted_runtime.py").write_text("# previous runtime\n")
+                (home / settings_name).write_text(
+                    json.dumps(
+                        {
+                            "hooks": {
+                                "PreToolUse": [
+                                    {
+                                        "hooks": [
+                                            {
+                                                "type": "command",
+                                                "command": "retained-hook",
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        }
+                    )
+                )
+                before = {
+                    str(p.relative_to(home)): p.read_bytes()
+                    for p in home.rglob("*")
+                    if p.is_file()
+                }
+                command = [
+                    "bash",
+                    str(INSTALLER),
+                    "--agent",
+                    host,
+                ]
+                command += (
+                    ["--install-hooks", str(SKILLS / "config-codex/assets/hooks")]
+                    if hook_only
+                    else [
+                        "--skill",
+                        "global-context-management",
+                        str(self.root),
+                        str(home / "skills"),
+                    ]
+                )
+                result = subprocess.run(
+                    command,
+                    env={
+                        **os.environ,
+                        "HOME": str(home),
+                        "CODEX_HOME": str(home),
+                        "CLAUDE_CONFIG_DIR": str(home),
+                        "PYTHONDONTWRITEBYTECODE": "1",
+                    },
+                    cwd=self.root,
+                    capture_output=True,
+                    text=True,
+                    timeout=45,
+                    check=False,
+                )
+                self.assertNotEqual(
+                    result.returncode,
+                    0,
+                    "Incomplete shared support must be rejected before installation",
+                )
+                self.assertIn(
+                    "local_workflow_context.py", result.stdout + result.stderr
+                )
+                self.assertEqual(
+                    before,
+                    {
+                        str(p.relative_to(home)): p.read_bytes()
+                        for p in home.rglob("*")
+                        if p.is_file()
+                    },
+                )
 
     def test_scoped_implement_keeps_sdlc_and_never_runs_capture_retirement(
         self,
@@ -86,15 +185,14 @@ class LeadWorkflowInstallTests(unittest.TestCase):
                 destination = home / "skills"
                 retained = destination / "sdlc-start"
                 retained.mkdir(parents=True)
-                (retained / "SKILL.md").write_bytes(
-                    (SKILLS / "sdlc-start/SKILL.md").read_bytes()
+                (retained / "SKILL.md").write_text(
+                    "---\nname: sdlc-start\n---\n# Retained historical fixture\n"
                 )
                 (retained / ".install-source-id").write_text(f"local:{self.root}\n")
                 hooks = home / "hooks"
-                shutil.copytree(
-                    SKILLS / "sdlc-start/assets/hooks",
-                    hooks,
-                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "tests"),
+                hooks.mkdir()
+                (hooks / "pre_tool_use_sdlc_policy.py").write_text(
+                    "# Retained historical hook bytes; not executed by this fixture.\n"
                 )
                 original = {
                     path: (path.read_bytes(), path.stat().st_mode)
@@ -169,12 +267,10 @@ class LeadWorkflowInstallTests(unittest.TestCase):
         self,
     ) -> None:
         self.complete()
-        for name in SDLC_REQUIRED:
-            self.write(name, (SKILLS / name).read_text())
-        self.write("sdlc-start/SKILL.md", (SKILLS / "sdlc-start/SKILL.md").read_text())
-        self.write(
-            "sdlc-start/references/continuation-policy.md",
-            (SKILLS / "sdlc-start/references/continuation-policy.md").read_text(),
+        shutil.copytree(
+            SKILLS / "worktree",
+            self.root / "worktree",
+            ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo"),
         )
         support = "global-context-management/scripts"
         for name in (
@@ -185,23 +281,14 @@ class LeadWorkflowInstallTests(unittest.TestCase):
             "git_environment.py",
         ):
             self.write(f"{support}/{name}", (SKILLS / support / name).read_text())
-        self.write(
-            "sdlc-start/assets/hooks.json.template",
-            (SKILLS / "sdlc-start/assets/hooks.json.template").read_text(),
-        )
-        hook_source = self.root / "sdlc-start/assets/hooks"
-        shutil.copytree(
-            SKILLS / "sdlc-start/assets/hooks",
-            hook_source,
-            ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo"),
-        )
+        hook_source = self.root / "worktree/assets/hooks"
         blocker = self.write(
             "no-sqlite/sqlite3.py",
             "raise RuntimeError('SQLite must not be imported')\n",
         ).parent
         project = self.root / "unregistered-project"
         project.mkdir()
-        selection = (*LEAD_CLOSURE, "sdlc-start")
+        selection = (*LEAD_CLOSURE, "worktree")
         for host, settings_name in (
             ("codex", "hooks.json"),
             ("claude", "settings.json"),
@@ -247,7 +334,7 @@ class LeadWorkflowInstallTests(unittest.TestCase):
                 )
                 for relative in (
                     *REQUIRED,
-                    "sdlc-start/references/continuation-policy.md",
+                    "worktree/SKILL.md",
                 ):
                     self.assertEqual(
                         (destination / relative).read_bytes(),
@@ -256,7 +343,7 @@ class LeadWorkflowInstallTests(unittest.TestCase):
                 self.assertEqual(
                     (unmanaged / "SKILL.md").read_text(), "# Preserve unrelated skill\n"
                 )
-                self.assertFalse((destination / "worktree").exists())
+                self.assertTrue((destination / "worktree").exists())
                 self.assertFalse((destination / "implement-test").exists())
                 registered = json.loads(settings.read_text())
                 self.assertEqual(registered["fixturePolicy"], "preserved")
@@ -269,7 +356,7 @@ class LeadWorkflowInstallTests(unittest.TestCase):
                     (home / "hooks/session_start_local_workflow.py").read_bytes(),
                     (
                         self.root
-                        / "sdlc-start/assets/hooks/session_start_local_workflow.py"
+                        / "worktree/assets/hooks/session_start_local_workflow.py"
                     ).read_bytes(),
                 )
                 for source_file in hook_source.rglob("*.py"):
@@ -286,7 +373,7 @@ class LeadWorkflowInstallTests(unittest.TestCase):
                     hook_environment["CODEX_THREAD_ID"] = "fixture-native"
                 for event, tool_name, tool_input in (
                     ("PreToolUse", "Bash", {"command": "printf harmless"}),
-                    ("PreToolUse", "Skill", {"skill": "sdlc-create-plan"}),
+                    ("PreToolUse", "Skill", {"skill": "implement"}),
                     ("Stop", "", {}),
                 ):
                     for entry in registered["hooks"][event]:

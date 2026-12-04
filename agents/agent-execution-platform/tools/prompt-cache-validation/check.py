@@ -146,14 +146,23 @@ REQUIRED = {
             "tests/unit/test_foundation_contract.py::test_role_compiler_rejects_ambiguous_or_expanding_catalogs[escaping_entrypoint]",
             "tests/unit/test_foundation_contract.py::test_role_compiler_rejects_ambiguous_or_expanding_catalogs[executable_amplification]",
             "tests/unit/test_foundation_contract.py::test_missing_optional_skill_does_not_expand_required_closure",
-            "tests/unit/test_foundation_contract.py::test_release_artifact_binding_requires_actual_signature_and_exact_bytes[valid]",
-            "tests/unit/test_foundation_contract.py::test_release_artifact_binding_requires_actual_signature_and_exact_bytes[file_digest]",
-            "tests/unit/test_foundation_contract.py::test_release_artifact_binding_requires_actual_signature_and_exact_bytes[manifest_tamper]",
-            "tests/unit/test_foundation_contract.py::test_release_artifact_binding_requires_actual_signature_and_exact_bytes[signature]",
-            "tests/unit/test_foundation_contract.py::test_release_artifact_binding_requires_actual_signature_and_exact_bytes[path_escape]",
-            "tests/unit/test_foundation_contract.py::test_release_artifact_binding_requires_actual_signature_and_exact_bytes[untrusted_key]",
-            "tests/unit/test_foundation_contract.py::test_release_artifact_binding_requires_actual_signature_and_exact_bytes[symlink]",
-            "tests/unit/test_foundation_contract.py::test_release_artifact_binding_requires_actual_signature_and_exact_bytes[executable_mode]",
+            "tests/unit/test_foundation_contract.py::test_role_file_consumer_controls_after_unit_only_verified_seam[valid]",
+            "tests/unit/test_foundation_contract.py::test_role_file_consumer_controls_after_unit_only_verified_seam[file_digest]",
+            "tests/unit/test_foundation_contract.py::test_role_file_consumer_controls_after_unit_only_verified_seam[path_escape]",
+            "tests/unit/test_foundation_contract.py::test_role_file_consumer_controls_after_unit_only_verified_seam[symlink]",
+            "tests/unit/test_foundation_contract.py::test_role_file_consumer_controls_after_unit_only_verified_seam[executable_mode]",
+            "tests/unit/test_foundation_contract.py::test_role_file_consumer_controls_after_unit_only_verified_seam[wrong_kind]",
+            "tests/unit/test_foundation_contract.py::test_role_file_consumer_controls_after_unit_only_verified_seam[unknown_artifact]",
+            "tests/unit/test_foundation_contract.py::test_role_file_consumer_controls_after_unit_only_verified_seam[oversize]",
+            "tests/unit/test_foundation_contract.py::test_role_artifact_requires_canonical_trust_before_file_access[policy_missing]",
+            "tests/unit/test_foundation_contract.py::test_role_artifact_requires_canonical_trust_before_file_access[key_revoked]",
+            "tests/unit/test_foundation_contract.py::test_role_artifact_requires_canonical_trust_before_file_access[bundle_missing]",
+            "tests/unit/test_foundation_contract.py::test_role_artifact_requires_canonical_trust_before_file_access[descriptor_missing]",
+            "tests/unit/test_foundation_contract.py::test_role_artifact_requires_canonical_trust_before_file_access[manifest_changed]",
+            "tests/unit/test_foundation_contract.py::test_role_artifact_composes_real_cosign_verification",
+            "tests/unit/test_release_manifest.py::test_real_signature_binds_original_bytes_and_evidence",
+            "tests/unit/test_release_manifest.py::test_substituted_signature_with_rebound_digests_fails_actual_crypto",
+            "tests/unit/test_release_manifest.py::test_wrong_key_even_when_trusted_fails_actual_crypto",
             "tests/unit/test_foundation_contract.py::test_tool_compiler_rejects_duplicate_native_names_and_ids",
             "tests/unit/test_package.py::test_distribution",
         ],
@@ -822,7 +831,7 @@ CLIENT_REQUIRED = {
     "frontend/src/lib/__tests__/prompt-cache-contracts.oracle.test.ts::PC20 client contract foundation PC20-CLIENT-SHAPE shape.ServiceModelCacheAdmission.null_caching": 1,
     "frontend/src/lib/__tests__/prompt-cache-contracts.oracle.test.ts::PC20 client contract foundation PC20-CLIENT-SHAPE shape.ServiceModelCacheAdmission.valid": 1,
     "frontend/src/lib/__tests__/prompt-cache-contracts.oracle.test.ts::PC20 deterministic client generation PC20-CLIENT-GEN-001 preserves canonical source identities and pinned generator versions": 1,
-    "frontend/src/lib/__tests__/prompt-cache-contracts.oracle.test.ts::PC20 deterministic client generation PC20-CLIENT-GEN-002 emits exactly the canonical cache and inherited foundation closure": 1,
+    "frontend/src/lib/__tests__/prompt-cache-contracts.oracle.test.ts::PC20 deterministic client generation PC20-CLIENT-GEN-002 emits exactly the cache, foundation and accepted specialist closure": 1,
     "frontend/src/lib/__tests__/prompt-cache-contracts.oracle.test.ts::PC20 deterministic client generation PC20-CLIENT-GEN-003 adds internal component types without inventing OpenAPI routes": 1,
     "frontend/src/lib/__tests__/prompt-cache-contracts.oracle.test.ts::PC20 deterministic client generation PC20-CLIENT-GEN-004 checks clean output twice without changing bytes or metadata": 1,
     "frontend/src/lib/__tests__/prompt-cache-contracts.oracle.test.ts::PC20 deterministic client generation PC20-CLIENT-GEN-MISSING frontend/src/lib/generated/api.ts": 1,
@@ -858,14 +867,32 @@ CLIENT_REQUIRED = {
 }
 ALL_REQUIRED = frozenset().union(*REQUIRED.values(), CLIENT_REQUIRED)
 FROZEN_INPUTS = {
+    "tests/unit/test_release_manifest.py": "c78779c61270d5f119c21baa8e59ea68894877c353ba5afb673849ea8a66905b",
+    "deployment/tests/fixtures/slice008/crypto/bundle-byte-changed.json": "721d4daf7453c3a95d66c9272fcdaf27f195f986f65c546fb018adb9334818fc",
+    "deployment/tests/fixtures/slice008/crypto/cases.json": "af9f2f23c0dfbea87c8b6fcdb1be823e75efb7e25984a5d3f5e869434b5409d9",
+    "deployment/tests/fixtures/slice008/crypto/changed-payload.bin": "c3a7d1ae01a141c83069439ace04422597f38623fc265400602aa3d5c78bb83f",
+    "deployment/tests/fixtures/slice008/crypto/malformed-public.pem": "93decdc44a8acd4a6c167d57017c0e73ddabc67392515e0814330bddac23708c",
+    "deployment/tests/fixtures/slice008/crypto/malformed.sigstore.json": "47947cdcafe890e4c4e5415c04db14370d32818324b1a687a0ad7b6878e9456e",
+    "deployment/tests/fixtures/slice008/crypto/manifest-public.pem": "8c1226eb5385e17b7cd8762510dcffdb704c196b2fd460721f0c76b1510edecd",
+    "deployment/tests/fixtures/slice008/crypto/manifest.policy.json": "e691b1d02a6e0996e1dbea1640898d03eb807af7b9d8111202dac7a1b76bac98",
+    "deployment/tests/fixtures/slice008/crypto/manifest.sigstore.json": "f824b037689901a539d79918f73457a3be445c4147999ea9d07e5efd85894d1e",
+    "deployment/tests/fixtures/slice008/crypto/original-manifest.json": "f35612f064b42dacdb429638df612aa05eaee4a199605032df0b209c08ef030f",
+    "deployment/tests/fixtures/slice008/crypto/other-only.policy.json": "7d964901f5e0f9e4d14da2bd8c6c47e1bdeb404b37d9baeae62f537818b791ea",
+    "deployment/tests/fixtures/slice008/crypto/payload.bin": "a56106d99c3ce63930882639860e93498230e2ab91dc7455f5103ccc3c956f1a",
+    "deployment/tests/fixtures/slice008/crypto/payload.sigstore.json": "65650505b66a12497e6c233989749671d7315ff262d74ba7bdd6a3d652e7703b",
+    "deployment/tests/fixtures/slice008/crypto/public-a.pem": "5b9d590d816d526dc887c293023dc2a3029dc8304c38d19294c13a5e4beb0210",
+    "deployment/tests/fixtures/slice008/crypto/public-b.pem": "2f2a70ebe71465e41659ba1fe3ce9cfe74fed542612ed02b1d6b15432964c509",
+    "deployment/tests/fixtures/slice008/crypto/reserialized-manifest.json": "cf9031310a034ff86f18421a5b89b7908f54262de9ea1de63424d10669d0fdd2",
+    "deployment/tests/fixtures/slice008/crypto/trusted-a.policy.json": "1eecb706a0087570878f7428c96ac91feb0a031b98e85d67541aa1076ee54267",
+    "deployment/tests/fixtures/slice008/crypto/trusted-b.policy.json": "818fe20e826ce6d6698bcf92c214933068300e9419b40e6081d7cf12cb42cb22",
     "docs/contracts/openapi.json": "5ddaa9d343836817f10b152f2612e1b3ac5fe72e90a572f53500551606f39227",
     "docs/contracts/schemas/domain.schema.json": "90717f791e68442596ef11a245863093806ceb292d82f04acbfbd1870a99d7b0",
     "frontend/package-lock.json": "1d10c812973635c9ab44c8345aa4e26aa6936dc07be8c4f9abc3ba6e35c4a01c",
     "frontend/package.json": "61bcacb625153fdad79e4ee886126077f82009a8ebf6fd5e9812931a1507d798",
-    "frontend/src/lib/__tests__/prompt-cache-contracts.oracle.test.ts": "81907a7b59212cce3c6185e11cd86237d232907817850a97c8cc194a7bddfed4",
-    "frontend/src/lib/contract-identity.test.tsx": "7cd9d1b732f9eace36ad6305a790c80bef8405131e3598e53f9fcb913a8bae28",
+    "frontend/src/lib/__tests__/prompt-cache-contracts.oracle.test.ts": "47690fd9c70f852533f9270f159eb763bb6a8bbefbd9ec716027276a6ce9f168",
+    "frontend/src/lib/contract-identity.test.tsx": "32547698d1139778f93264cb949d394c39c75e49ebcac20a683ba6aec0509f0c",
     "frontend/src/lib/session.body.test.ts": "b0a281594d574a17913553be317af096920b5625afe9f23bcea392d70a08f5d8",
-    "frontend/src/test/foundation.test.ts": "ec5f024ba37c7babe196d973ece57b4eae91d6d3206b2bf2a71d367e9b1a07bb",
+    "frontend/src/test/foundation.test.ts": "98f3fdcc4112f9a6e16e44120892e84485e403e4839bac58511cd695be9bbcba",
     "frontend/tools/openapi/package-lock.json": "a445d6a1152c02ca5894036fd2d36e998edbfa61c4904066ab7b1244dfb3577a",
     "frontend/tools/openapi/package.json": "8098d42985ea700dcde802cc93a2782f757517c292b741e4ecd86a21b18d3ccf",
     "frontend/tsconfig.app.json": "2d30202fecae679ddd700b5a486fd3f294b03a7603fdda92b78621f18f80444e",
@@ -873,17 +900,17 @@ FROZEN_INPUTS = {
     "frontend/tsconfig.node.json": "f5b292bacec7cc7984d3da14ea86f085ab693dc0ae25cddd43c9e9a02fc3def3",
     "frontend/vite.config.ts": "eca485c281977125366d4800553256e419f364984e615f75a2d2bae54f7857fd",
     "frontend/vitest.config.ts": "c54a43905f7b0d6f7163f82bb9da18b46a34c10fd35eb4efdf96c092d9d6c5eb",
-    "pyproject.toml": "215024fb5db9c988adc9a6bc4c60848f5ed358efa6425372acde3e99b567bd44",
+    "pyproject.toml": "d0bff756c208dc963175b49e08c634779340c0322189ab80fe1cc15fe0203cc3",
     "src/ai_support/contracts.py": "6b4c32d8f6e4268d6e7cd03444a19d27aee7e0f1789ec76c11edb9ac21294b79",
     "src/ai_support/data/schemas/domain.schema.json": "90717f791e68442596ef11a245863093806ceb292d82f04acbfbd1870a99d7b0",
     "tests/conftest.py": "e1168f14749a90edb7eea365cd43bf69a9c03e3a6da83ab868ccb510aa940c42",
     "tests/fixtures/prompt_cache_contracts.json": "80650873639d44d187c31746c89fe64a052443337c45b70a738f8b35545bfa8e",
-    "tests/integration/test_prompt_cache_contract_parity.py": "8b7256124cfb65a3f2291d84b85d7988686aeb9d2d16562fb7ed2200dcfd8c8b",
-    "tests/unit/test_foundation_contract.py": "cd35819122be0ecf1cf11cb7a0ab789d1c3b940ef08cc8028a6b0da9fa93c8f5",
+    "tests/integration/test_prompt_cache_contract_parity.py": "f2952b42e4303684d6e1eee3f6337c3afce0fd7a4fffa35f5df76d14aa31c792",
+    "tests/unit/test_foundation_contract.py": "2f3f55cd6ff64c9043772e96b1b644eb00a135fbfbe377c5113bb28175d0c64b",
     "tests/unit/test_package.py": "b07fc0cf21175c24f07a2e12b959455cc0c61d2411a433afa4e85bd0e3add37c",
     "tests/unit/test_prompt_cache_contracts_oracle.py": "a36614ee3fb314bf7da71508bf51a39d00360610de7d7d5861a3a48bcecefd19",
     "tests/unit/test_prompt_cache_profile_oracle.py": "6dc1f3049c30a37b04f1a5b9a807c941c49c30cba6b019ee6de455ff948efbc9",
-    "tools/foundation-validation/check.py": "1115b463a7ef385f360a8d11cf5f2e5139d6387e9e0617624ca879949dc11452",
+    "tools/foundation-validation/check.py": "6df450fbcb11c94002c25917b09e889bca7d7d015ae836b8c165fc26fb48b5cb",
     "uv.lock": "c5377604525bea02d5bb779e9230dc15097d95404715a0767be96c1914cc7f26",
 }
 ENCLOSING_FIELDS = [
@@ -1996,6 +2023,7 @@ def run_pytest(root, lane, diagnostics, work):
         json_output=True,
         report_kind="pytest",
         mandatory=len(REQUIRED[lane]),
+        extra={"AEP_COSIGN_EXECUTABLE": str(work / "cosign")} if lane == "backend" else None,
     )
 
 
@@ -2254,6 +2282,28 @@ def validate(root, mode, manifest, diagnostics, work):
         run_pytest(root, "parity", diagnostics, work)
         verify_snapshot(root, manifest, metadata)
     if mode == "all":
+        executable = os.environ.get("AEP_COSIGN_EXECUTABLE")
+        if not executable or not Path(executable).is_absolute():
+            raise StageFailure("native-crypto-verifier", "pinned-local-tool-required")
+        # The canonical verifier checks the immutable release digest before
+        # copying executable bytes into the private trial directory. Other
+        # caller AEP configuration remains excluded from the trial environment.
+        command(
+            root,
+            "native-crypto-verifier",
+            [
+                str(root / ".venv/bin/python"),
+                "-B",
+                "-c",
+                "from pathlib import Path; import sys; "
+                "from ai_support.release_manifest import _snapshot_tool; "
+                "_snapshot_tool(Path(sys.argv[1]), Path(sys.argv[2]))",
+                executable,
+                str(work / "cosign"),
+            ],
+            diagnostics,
+            work,
+        )
         run_pytest(root, "backend", diagnostics, work)
         command(
             root,

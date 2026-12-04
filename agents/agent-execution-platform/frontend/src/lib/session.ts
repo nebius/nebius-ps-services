@@ -160,6 +160,7 @@ export function createSessionClient(
   let epoch = 0;
   const controllers = new Set<AbortController>();
   const teardowns = new Set<() => void>();
+  const invalidations = new Set<(reason: "contract" | "invalidate") => void>();
   // Outcome metadata only: draft contents and retry payloads stay in the editor.
   // Access refresh/teardown must not turn an unknown create into a fresh create.
   const modelCreates = new Map<string, symbol>();
@@ -183,7 +184,9 @@ export function createSessionClient(
     for (const listener of modelCreateListeners) listener();
   }
 
-  function clear(): void {
+  function clear(
+    reason: "refresh" | "contract" | "invalidate" = "invalidate",
+  ): void {
     epoch += 1;
     current = null;
     for (const controller of controllers) controller.abort();
@@ -192,6 +195,8 @@ export function createSessionClient(
     teardowns.clear();
     void queries.cancelQueries();
     queries.clear();
+    if (reason !== "refresh")
+      for (const invalidate of invalidations) invalidate(reason);
   }
 
   async function request(
@@ -246,7 +251,7 @@ export function createSessionClient(
             "code" in value &&
             value.code === "contract_mismatch"
           ) {
-            clear();
+            clear("contract");
             throw new ContractMismatchError();
           }
         }
@@ -279,7 +284,7 @@ export function createSessionClient(
 
   return {
     async bootstrap(project?: string | null): Promise<SessionView> {
-      clear();
+      clear("refresh");
       const admitted = epoch;
       const path =
         "/v1/session" +
@@ -392,8 +397,17 @@ export function createSessionClient(
         teardowns.delete(teardown);
       };
     },
+    subscribeInvalidation(
+      invalidate: (reason: "contract" | "invalidate") => void,
+    ): () => void {
+      invalidations.add(invalidate);
+      return () => {
+        invalidations.delete(invalidate);
+      };
+    },
     dispose(): void {
       clear();
+      invalidations.clear();
       modelCreates.clear();
       notifyModelCreates();
     },

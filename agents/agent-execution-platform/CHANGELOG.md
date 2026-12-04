@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+- Check session expiry with current database time after lock waits. Reconcile
+  frozen acceptance inputs and mandatory cases with canonical Cosign trust,
+  preserving real signature rejection and missing-proof failure.
+
+- Preserve uncertain project-create identities, bound explicit retries, clear
+  protected foundation state on access denial, and expose project pagination
+  without losing the selected project's context.
+- Isolate foundation acceptance dependency environments per component and
+  reject omitted required tests. Reconcile runtime schema closure coverage and
+  durable draft documentation; retain independent runtime qualification.
+
 - Add inert federation reservation/read/revision routes with an explicit
   deployment-approved profile catalog, immutable candidate history and atomic
   CAS/retry/audit/outbox. Preserve active login snapshots and reject missing

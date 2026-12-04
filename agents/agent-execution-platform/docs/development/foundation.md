@@ -86,6 +86,13 @@ fresh session bootstrap. Safe form text remains in component memory. Reload
 never repeats the rejected mutation, invents a retry key or bypasses current
 authorization. Existing body cancellation and stale-scope fencing remain active.
 
+The project picker exposes each authorized page while keeping the selected
+project available. Shared 401/403 responses clear identity and project displays.
+An unconfirmed project creation retains its original request identity and blocks
+a new submission. An explicit retry uses the same key and body only while the
+server-advertised retry window remains valid; access and page-lifecycle changes
+revoke that retry window.
+
 Project and model-connection lists accept one `limit` from 1 through 100
 (default 50) and one opaque `cursor` of at most 512 characters. Current
 authorization filters the SQL query before bounded retrieval.
@@ -106,6 +113,10 @@ does not claim indexed large-catalog performance qualification.
 
 ## Development and proof
 
+Session resolution evaluates expiry against the database's current clock after
+tenant lock waits and before projecting current access. Transaction-start time
+does not extend session authority while a request waits for a lock.
+
 Use the root and deployment `uv.lock` files and the frontend npm lock. The
 frontend generator owns a separate TypeScript-compatible tool environment;
 application TypeScript remains unchanged. The generated runtime subset retains
@@ -113,6 +124,10 @@ canonical schema definitions and records exact source digests.
 
 The independent `tools/foundation-validation/check.py all` driver copies the
 exact candidate into a private clean checkout and runs the frozen acceptance.
+Each Python component uses its own snapshot-local `.venv`; caller environment
+and pytest selection overrides do not control its dependency sync or proof.
+Deselected required tests fail acceptance. The declared `slow`, `e2e` and
+`external` lanes remain excluded from the default lane.
 Its PostgreSQL fixture creates only labelled, bounded loopback resources and
 protected runtime credential files; it verifies cleanup. The deployment seed
 adapter uses a scoped migration login and writes only declared identity

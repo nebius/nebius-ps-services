@@ -78,3 +78,7 @@ They also support retained Implement contexts, so SDLC skill removal preserves
 their installed files and registrations. Historical hook filenames remain
 stable; they do not make the archived SDLC skills available. No old workflow
 records are deleted or resumed by uninstalling skills.
+
+`scripts/test_lead_workflow_install.py` checks scoped installation using
+disposable Codex and Claude homes. Historical preservation uses self-contained
+fixtures; complete hook execution uses the current Worktree-owned bundle.

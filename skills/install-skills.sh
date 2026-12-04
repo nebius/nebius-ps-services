@@ -2235,6 +2235,18 @@ print_combined_hook_status() {
   fi
 }
 
+preflight_shared_support_closure() {
+  local home="$1"
+  shift
+  [[ -n "${HOOK_SUPPORT_ROOT:-}" ]] || return 0
+  local args=(--support "${HOOK_SUPPORT_ROOT}" --home "${home}")
+  local bundle
+  for bundle in "$@"; do
+    args+=(--bundle "${bundle}")
+  done
+  python3 -B "${SCRIPT_DIR}/global-context-management/scripts/preflight_hook_support.py" "${args[@]}"
+}
+
 install_hooks() {
   local hook_source_arg="$1"
   local codex_home="$2"
@@ -2262,6 +2274,7 @@ install_hooks() {
   fi
 
   reject_inline_agent_nebius_auth_config_hook "${codex_home}" "${hook_src}"
+  preflight_shared_support_closure "${codex_home}" "${hook_src}"
 
   if [[ "${register_hooks}" -eq 1 ]]; then
     preflight_register_hooks_manifest "${hook_src}" "${codex_home}" "${replace_hooks_json}" "${refresh_hook_registrations}"
@@ -2400,6 +2413,7 @@ install_all_hooks() {
   fi
 
   validate_hook_dest_collisions "${hook_dirs[@]}"
+  preflight_shared_support_closure "${codex_home}" "${hook_dirs[@]}"
   reject_inline_agent_nebius_auth_config_hook "${codex_home}" "${hook_dirs[@]}"
 
   if [[ "${register_hooks}" -eq 1 ]]; then
@@ -2945,6 +2959,8 @@ if [[ "${#combined_hook_dirs[@]}" -gt 0 ]]; then
   reject_inline_agent_nebius_auth_config_hook "${AGENT_HOME_DIR}" "${combined_hook_dirs[@]}"
   preflight_register_hooks_manifests "${AGENT_HOME_DIR}" 0 1 "${combined_hook_dirs[@]}"
 fi
+
+preflight_shared_support_closure "${AGENT_HOME_DIR}" "${combined_hook_dirs[@]}"
 
 retirement_helper="${SRC_DIR}/global-context-management/scripts/retire_workflow_capture.py"
 # A scoped installation updates only its selected closure. Capture retirement

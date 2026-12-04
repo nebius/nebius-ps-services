@@ -385,6 +385,8 @@ jobs:
           python -B config-claude/scripts/test-check-local-idempotency.py
           python -B global-context-management/scripts/test-claude-roles.py
           python -B worktree/scripts/test-worktree-manager.py WorktreeManagerTest.test_worktree_and_commit_share_selected_agent_lock
+          python -B worktree/scripts/test_lead_workflow_install.py
+          python -B global-context-management/scripts/test_preflight_hook_support.py
           python -B align-skill/scripts/test-validate-skill-structure.py
           python -B align-skill/scripts/test-skill-frontmatter.py
           python -B align-skill/scripts/test-npx-compatibility.py
@@ -393,6 +395,8 @@ jobs:
           python -B align-skill/scripts/validate-skill-structure.py --policy repository --agent claude --require-evals .
           ruff check --no-cache global-context-management/scripts/agent_runtime.py \
             global-context-management/scripts/trusted_runtime.py \
+            global-context-management/scripts/preflight_hook_support.py \
+            global-context-management/scripts/test_preflight_hook_support.py \
             global-context-management/scripts/task_state_permissions.py \
             global-context-management/scripts/test-trusted-runtime.py \
             global-context-management/scripts/hook_runtime.py \

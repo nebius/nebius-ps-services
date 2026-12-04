@@ -60,7 +60,7 @@ class Domain:
             "JOIN aep.identity_providers i ON i.tenant_id=s.tenant_id "
             "AND i.identity_provider_id=s.identity_provider_id "
             "WHERE s.tenant_id=%s AND s.session_hash=%s AND NOT s.revoked "
-            "AND s.expires_at>now() AND i.state='active' AND i.revision=s.provider_revision "
+            "AND s.expires_at>clock_timestamp() AND i.state='active' AND i.revision=s.provider_revision "
             "AND p.identity_provider_id=s.identity_provider_id "
             "AND p.issuer=i.connection->>'issuer' "
             "AND p.access_state IN ('active','awaiting_assignment')"
@@ -134,7 +134,7 @@ class Domain:
             ).fetchone()
             self.current_session(connection, own_tenant, digest(token))
             row = connection.execute(
-                "SELECT s.principal_id, s.identity_provider_id, s.expires_at, s.validated_at, p.display_name, p.access_state, t.display_name, t.authorization_revision FROM aep.sessions s JOIN aep.principals p USING (tenant_id, principal_id) JOIN aep.identity_providers i ON i.tenant_id=s.tenant_id AND i.identity_provider_id=s.identity_provider_id JOIN aep.tenants t ON t.tenant_id=s.tenant_id WHERE s.session_hash=%s AND NOT s.revoked AND s.expires_at>now() AND i.state='active' AND i.revision=s.provider_revision AND p.access_state IN ('active','awaiting_assignment')",
+                "SELECT s.principal_id, s.identity_provider_id, s.expires_at, s.validated_at, p.display_name, p.access_state, t.display_name, t.authorization_revision FROM aep.sessions s JOIN aep.principals p USING (tenant_id, principal_id) JOIN aep.identity_providers i ON i.tenant_id=s.tenant_id AND i.identity_provider_id=s.identity_provider_id JOIN aep.tenants t ON t.tenant_id=s.tenant_id WHERE s.session_hash=%s AND NOT s.revoked AND s.expires_at>clock_timestamp() AND i.state='active' AND i.revision=s.provider_revision AND p.access_state IN ('active','awaiting_assignment')",
                 (digest(token),),
             ).fetchone()
             if row is None:
