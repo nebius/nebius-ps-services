@@ -3392,3 +3392,628 @@ def test_persist_failover_trigger_writes_strict_durable_evidence(tmp_path):
     # The latest decision replaces the file atomically.
     persist_failover_trigger(tmp_path, {**payload, "event": "suspicion-started"}, "boot-a")
     assert json.loads(path.read_text())["decision"]["event"] == "suspicion-started"
+
+
+# An authoritative owner keeps reconciling its own BGP-learned routes (TI-REQ-004).
+
+
+def _settled_owner(policy: VMHAController) -> tuple[ControllerSnapshot, ControllerCheckpoint]:
+    """Return a forwarding owner whose takeover has fully retired."""
+
+    owned = _snapshot(cloud=_owned_cloud(), peer_received_at=80.0)
+    healthy = replace(
+        owned,
+        data_plane_mode=DataPlaneMode.ACTIVE,
+        routes_reconciled_context=_reconciled(owned),
+        established_routes_context=_reconciled(owned),
+    )
+    settled = policy.decide(healthy, _proven_transfer_checkpoint(owned))
+    assert settled.state is HAState.ACTIVE and settled.forwarding_enabled
+    assert settled.checkpoint.suspect_since is None
+    assert settled.checkpoint.transfer_continuity is None
+    return healthy, settled.checkpoint
+
+
+def _bgp_route_change(healthy: ControllerSnapshot, *, now: float = 101.0) -> ControllerSnapshot:
+    """The owner's complete FRR observation no longer matches its live receipt.
+
+    A withdrawn prefix advances its durable absence counter and a newly learned
+    prefix needs a route, so both invalidate the live receipt while the retained
+    cloud publication still verifies.
+    """
+
+    return replace(
+        healthy,
+        now=now,
+        peer_received_at=now - 1.0,
+        routes_reconciled_context=None,
+        route_refresh_required=True,
+    )
+
+
+def _refresh_completed(
+    changed: ControllerSnapshot, action: ControllerAction, *, now: float
+) -> ControllerSnapshot:
+    context = _reconciled(changed, operation_id=action.operation_id)
+    return replace(
+        changed,
+        now=now,
+        peer_received_at=now - 1.0,
+        routes_reconciled_context=context,
+        established_routes_context=context,
+        route_refresh_required=False,
+    )
+
+
+def test_active_owner_refreshes_its_routes_in_place_after_a_bgp_change(
+    policy: VMHAController,
+) -> None:
+    healthy, checkpoint = _settled_owner(policy)
+    changed = _bgp_route_change(healthy)
+
+    refresh = policy.decide(changed, checkpoint)
+
+    assert refresh.action is not None
+    assert refresh.action.kind is ActionKind.RECONCILE_ROUTES
+    assert not refresh.action.takeover_fence_required
+    assert refresh.state is HAState.ACTIVE
+    assert refresh.reasons == ("owner-learned-routes-require-reconciliation",)
+    assert refresh.checkpoint.pending_action == refresh.action
+
+    after = policy.decide(
+        _refresh_completed(changed, refresh.action, now=102.0), refresh.checkpoint
+    )
+    assert after.action is None
+    assert after.state is HAState.ACTIVE
+    assert after.forwarding_enabled
+    assert after.checkpoint.pending_action is None
+
+
+def test_active_owner_withdrawal_takes_repeated_refreshes_without_fencing(
+    policy: VMHAController,
+) -> None:
+    # Withdrawal needs three complete absence observations; each advances the
+    # durable counter, so the owner refreshes three times and never fences.
+    healthy, checkpoint = _settled_owner(policy)
+    operations: list[str] = []
+    now = 101.0
+    for _ in range(3):
+        changed = _bgp_route_change(healthy, now=now)
+        refresh = policy.decide(changed, checkpoint)
+        assert refresh.action is not None
+        assert refresh.action.kind is ActionKind.RECONCILE_ROUTES
+        operations.append(refresh.action.operation_id)
+        done = policy.decide(
+            _refresh_completed(changed, refresh.action, now=now + 1.0), refresh.checkpoint
+        )
+        assert done.action is None and done.forwarding_enabled
+        assert done.state is HAState.ACTIVE
+        healthy = _refresh_completed(changed, refresh.action, now=now + 1.0)
+        checkpoint = done.checkpoint
+        now += 2.0
+    assert len(set(operations)) == 3
+
+
+def test_inconsistent_native_evidence_still_holds_without_a_route_effect(
+    policy: VMHAController,
+) -> None:
+    # A daemon can fail between the route and readiness samples. Without proof
+    # from a complete route observation the owner holds, retaining forwarding.
+    healthy, checkpoint = _settled_owner(policy)
+    raced = replace(_bgp_route_change(healthy), route_refresh_required=False)
+
+    held = policy.decide(raced, checkpoint)
+
+    assert held.action is None
+    assert held.state is HAState.DEGRADED
+    assert held.reasons == ("local-evidence-unknown",)
+    assert held.forwarding_enabled
+
+
+@pytest.mark.parametrize(
+    ("peer", "mismatch"),
+    [
+        (_peer(generation_id="f" * 64), "generation-mismatch"),
+        (None, "peer-generation-unavailable"),
+    ],
+)
+def test_owner_defers_a_bgp_route_change_while_the_members_disagree(
+    policy: VMHAController, peer: PeerHeartbeat | None, mismatch: str
+) -> None:
+    # A configuration, role or identity mismatch (or no peer heartbeat since
+    # this controller started) used to fence the serving owner on any BGP
+    # change. It now keeps forwarding on the retained publication, writes no
+    # route, names the deferral, and refreshes once the members agree again.
+    healthy, checkpoint = _settled_owner(policy)
+    changed = _bgp_route_change(healthy)
+
+    deferred = policy.decide(replace(changed, peer_heartbeat=peer), checkpoint)
+
+    assert deferred.action is None
+    assert deferred.checkpoint.pending_action is None
+    assert deferred.state is HAState.DEGRADED
+    assert deferred.reasons[0] == "owner-route-refresh-deferred-member-mismatch"
+    assert mismatch in deferred.reasons
+    assert deferred.forwarding_enabled
+
+    still = policy.decide(replace(changed, now=103.0, peer_heartbeat=peer), deferred.checkpoint)
+    assert still.action is None and still.forwarding_enabled
+    assert still.reasons == deferred.reasons
+
+    agreed = policy.decide(replace(changed, now=105.0, peer_received_at=104.0), still.checkpoint)
+    assert agreed.action is not None
+    assert agreed.action.kind is ActionKind.RECONCILE_ROUTES
+    assert agreed.state is HAState.ACTIVE
+
+
+def test_member_mismatch_without_a_proven_bgp_change_still_fences(
+    policy: VMHAController,
+) -> None:
+    # Only a complete route observation proving a learned-route change is
+    # deferred. Inconsistent native evidence during a mismatch keeps the
+    # existing fail-closed behavior.
+    healthy, checkpoint = _settled_owner(policy)
+    raced = replace(
+        _bgp_route_change(healthy),
+        route_refresh_required=False,
+        peer_heartbeat=_peer(generation_id="f" * 64),
+    )
+
+    fenced = policy.decide(raced, checkpoint)
+
+    assert fenced.action is not None
+    assert fenced.action.kind is ActionKind.DISABLE_ACTIVE
+    assert "owner-route-refresh-deferred-member-mismatch" not in fenced.reasons
+
+
+def test_pending_owner_route_refresh_defers_when_the_members_start_to_disagree(
+    policy: VMHAController,
+) -> None:
+    healthy, checkpoint = _settled_owner(policy)
+    changed = _bgp_route_change(healthy)
+    refresh = policy.decide(changed, checkpoint)
+    assert refresh.action is not None
+
+    deferred = policy.decide(
+        replace(changed, now=103.0, peer_heartbeat=_peer(generation_id="f" * 64)),
+        refresh.checkpoint,
+    )
+
+    assert deferred.action is None
+    assert deferred.checkpoint.pending_action is None
+    assert deferred.reasons[0] == "owner-route-refresh-deferred-member-mismatch"
+    assert deferred.forwarding_enabled
+
+
+@pytest.mark.parametrize(
+    "blocker",
+    [
+        "transfer-intent",
+        "transfer-inhibited",
+        "standby-replacement-inhibited",
+        "emergency",
+        "parity",
+        "coverage-loss",
+        "unknown",
+        "retained-unproven",
+        "suspicion",
+    ],
+)
+def test_owner_route_refresh_requires_settled_owner_authority(
+    policy: VMHAController, blocker: str
+) -> None:
+    healthy, checkpoint = _settled_owner(policy)
+    changed = _bgp_route_change(healthy)
+    if blocker == "transfer-intent":
+        changed = replace(changed, transfer_intent=TransferIntent.PLANNED_FAILOVER)
+    elif blocker == "transfer-inhibited":
+        changed = replace(changed, transfer_inhibited=True)
+    elif blocker == "standby-replacement-inhibited":
+        changed = replace(changed, standby_replacement_inhibited=True)
+    elif blocker == "emergency":
+        changed = replace(changed, emergency_active_only=True)
+    elif blocker == "parity":
+        changed = replace(changed, peer_heartbeat=_peer(generation_id="f" * 64))
+    elif blocker == "coverage-loss":
+        changed = replace(changed, readiness=replace(changed.readiness, xfrm_ready=False))
+    elif blocker == "unknown":
+        changed = replace(changed, readiness=replace(changed.readiness, sample_complete=False))
+    elif blocker == "retained-unproven":
+        changed = replace(changed, established_routes_context=None)
+    else:
+        checkpoint = replace(checkpoint, suspect_since=95.0, suspicion_boot_id="local-boot")
+
+    decision = policy.decide(changed, checkpoint)
+
+    assert decision.reasons != ("owner-learned-routes-require-reconciliation",)
+
+
+def test_pending_owner_route_refresh_replays_on_the_active_owner(
+    policy: VMHAController,
+) -> None:
+    healthy, checkpoint = _settled_owner(policy)
+    changed = _bgp_route_change(healthy)
+    refresh = policy.decide(changed, checkpoint)
+    assert refresh.action is not None
+
+    # The effect failed, or the controller restarted on this boot, before the
+    # receipt named this operation. An interrupted route mutation also leaves
+    # the retained publication unproven until the replay completes it.
+    for retained in (changed.established_routes_context, None):
+        retry = policy.decide(
+            replace(changed, now=103.0, established_routes_context=retained),
+            refresh.checkpoint,
+        )
+        assert retry.action == refresh.action
+        assert retry.reasons == ("replaying-checkpointed-action",)
+        assert retry.checkpoint.pending_action == refresh.action
+
+
+def test_pending_owner_route_refresh_retires_when_the_change_reverts(
+    policy: VMHAController,
+) -> None:
+    healthy, checkpoint = _settled_owner(policy)
+    refresh = policy.decide(_bgp_route_change(healthy), checkpoint)
+    assert refresh.action is not None
+
+    # The prefix came back before the effect ran: the old receipt is current.
+    reverted = policy.decide(
+        replace(healthy, now=103.0, peer_received_at=102.0), refresh.checkpoint
+    )
+
+    assert reverted.action is None
+    assert reverted.state is HAState.ACTIVE and reverted.forwarding_enabled
+    assert reverted.checkpoint.pending_action is None
+
+
+@pytest.mark.parametrize("loss", ["cloud", "apply-lock", "protection", "ownership"])
+def test_pending_owner_route_refresh_does_not_outlive_owner_authority(
+    policy: VMHAController, loss: str
+) -> None:
+    healthy, checkpoint = _settled_owner(policy)
+    changed = _bgp_route_change(healthy)
+    refresh = policy.decide(changed, checkpoint)
+    assert refresh.action is not None
+    if loss == "cloud":
+        lost = replace(changed, cloud=replace(changed.cloud, authoritative=False))
+    elif loss == "apply-lock":
+        lost = replace(changed, apply_locked=True)
+    elif loss == "protection":
+        lost = replace(changed, readiness=replace(changed.readiness, protection_ready=False))
+    else:
+        lost = replace(changed, cloud=replace(changed.cloud, ownership_epoch="43"))
+
+    fenced = policy.decide(replace(lost, now=103.0), refresh.checkpoint)
+
+    assert fenced.action is not None
+    assert fenced.action.kind is ActionKind.DISABLE_ACTIVE
+    assert not fenced.forwarding_enabled
+
+
+def test_pending_owner_route_refresh_with_unknown_health_holds_retained_authority(
+    policy: VMHAController,
+) -> None:
+    healthy, checkpoint = _settled_owner(policy)
+    changed = _bgp_route_change(healthy)
+    refresh = policy.decide(changed, checkpoint)
+    assert refresh.action is not None
+
+    unknown = replace(
+        changed,
+        now=103.0,
+        readiness=replace(changed.readiness, sample_complete=False),
+    )
+    held = policy.decide(unknown, refresh.checkpoint)
+
+    assert held.action is None
+    assert held.state is HAState.DEGRADED
+    assert held.forwarding_enabled
+    assert held.checkpoint.pending_action is None
+
+
+class _OwnerRefreshHarness:
+    """Drive the recoverable shell over a settled owner with a failing route effect."""
+
+    def __init__(self, policy: VMHAController, failures: int, *, unfinished: bool = False) -> None:
+        healthy, checkpoint = _settled_owner(policy)
+        self.snapshot = _bgp_route_change(healthy)
+        self.checkpoint = checkpoint
+        self.failures = failures
+        self.applied: list[ControllerAction] = []
+        harness = self
+
+        class Snapshots:
+            def observe(self) -> ControllerSnapshot:
+                return harness.snapshot
+
+        class Checkpoints:
+            def load(self) -> ControllerCheckpoint:
+                return harness.checkpoint
+
+            def save(self, checkpoint: ControllerCheckpoint) -> None:
+                harness.checkpoint = checkpoint
+
+        class Effects:
+            def apply(self, action: ControllerAction) -> None:
+                harness.applied.append(action)
+                if harness.failures:
+                    harness.failures -= 1
+                    if unfinished:
+                        # The route runtime recorded the mutation, then the
+                        # backend call timed out: nothing can be proven until a
+                        # later refresh finishes the recorded mutation.
+                        harness.snapshot = replace(
+                            harness.snapshot,
+                            routes_reconciled_context=None,
+                            established_routes_context=None,
+                            pending_route_mutation_context=_reconciled(
+                                harness.snapshot,
+                                operation_id=action.operation_id,
+                                ownership_incarnation=action.ownership_incarnation,
+                            ),
+                        )
+                        raise TimeoutError("route deletion timed out")
+                    raise RuntimeError(
+                        "route reconciliation did not produce an exact durable receipt"
+                    )
+                harness.snapshot = replace(
+                    _refresh_completed(harness.snapshot, action, now=harness.snapshot.now),
+                    pending_route_mutation_context=None,
+                )
+
+        self.runtime = RecoverableController(
+            policy=policy,
+            snapshots=Snapshots(),
+            checkpoints=Checkpoints(),
+            effects=Effects(),
+        )
+
+    def step_at(self, now: float) -> object:
+        self.snapshot = replace(self.snapshot, now=now, peer_received_at=now - 1.0)
+        return self.runtime.step()
+
+
+def test_failed_owner_route_refresh_is_contained_and_retried_with_backoff(
+    policy: VMHAController,
+) -> None:
+    harness = _OwnerRefreshHarness(policy, failures=2)
+
+    first = harness.step_at(101.0)
+    assert len(harness.applied) == 1
+    assert first.action is None
+    assert first.state is HAState.DEGRADED
+    assert first.reasons == ("owner-route-refresh-deferred",)
+    assert first.forwarding_enabled
+    assert harness.runtime.owner_refresh_error is not None
+    assert "exact durable receipt" in harness.runtime.owner_refresh_error
+    # The failed intent is released: the owner holds no pending action, so it
+    # stays quiescent and an operator apply is admitted while it retries.
+    assert harness.checkpoint.pending_action is None
+    released = harness.checkpoint
+
+    # Within the backoff no effect runs and nothing is persisted.
+    waiting = harness.step_at(102.0)
+    assert len(harness.applied) == 1
+    assert waiting.action is None
+    assert waiting.reasons == ("owner-route-refresh-deferred",)
+    assert waiting.forwarding_enabled
+    assert harness.checkpoint == released
+
+    # The retry is a fresh refresh; it fails again and doubles the backoff.
+    harness.step_at(106.5)
+    assert len(harness.applied) == 2
+    assert harness.checkpoint.pending_action is None
+    harness.step_at(112.0)
+    assert len(harness.applied) == 2
+
+    recovered = harness.step_at(117.0)
+    assert len(harness.applied) == 3
+    assert all(action.kind is ActionKind.RECONCILE_ROUTES for action in harness.applied)
+    assert len({action.operation_id for action in harness.applied}) == 3
+    assert harness.runtime.owner_refresh_error is None
+    settled = harness.step_at(118.0)
+    assert settled.action is None
+    assert settled.state is HAState.ACTIVE and settled.forwarding_enabled
+    assert harness.checkpoint.pending_action is None
+    assert recovered is not None
+
+
+def test_owner_releases_a_checkpointed_refresh_while_backing_off(
+    policy: VMHAController,
+) -> None:
+    # A refresh persisted before a failure (or by an earlier agent build) is
+    # released rather than held as a pending action during the backoff.
+    harness = _OwnerRefreshHarness(policy, failures=1)
+    harness.step_at(101.0)
+    released = harness.checkpoint
+    assert released.pending_action is None
+    stale = harness.applied[0]
+    harness.checkpoint = replace(released, pending_action=stale)
+
+    waiting = harness.step_at(102.0)
+    assert len(harness.applied) == 1
+    assert waiting.action is None
+    assert waiting.reasons == ("owner-route-refresh-deferred",)
+    assert waiting.forwarding_enabled
+    assert harness.checkpoint.pending_action is None
+
+
+def _unfinished_mutation(
+    healthy: ControllerSnapshot, **context_changes: object
+) -> ControllerSnapshot:
+    """A failed refresh left its recorded route mutation unfinished."""
+
+    pending = replace(_reconciled(healthy, operation_id="failed-refresh"), **context_changes)
+    return replace(
+        _bgp_route_change(healthy),
+        established_routes_context=None,
+        pending_route_mutation_context=pending,
+    )
+
+
+def test_owner_resumes_its_own_unfinished_route_mutation_while_forwarding(
+    policy: VMHAController,
+) -> None:
+    healthy, checkpoint = _settled_owner(policy)
+
+    result = policy.decide(_unfinished_mutation(healthy), checkpoint)
+
+    assert result.action is not None
+    assert result.action.kind is ActionKind.RECONCILE_ROUTES
+    assert not result.action.takeover_fence_required
+    assert result.state is HAState.ACTIVE
+    assert result.reasons == ("owner-learned-routes-require-reconciliation",)
+    # Like any in-place refresh this keeps the data plane active; only a
+    # DISABLE_ACTIVE effect stops forwarding.
+    assert result.checkpoint.pending_action is None or (
+        result.checkpoint.pending_action.kind is ActionKind.RECONCILE_ROUTES
+    )
+
+
+@pytest.mark.parametrize(
+    "context_changes",
+    [
+        {"ownership_epoch": "43"},
+        {"generation_id": "f" * 64},
+        {"allocation_id": "allocation-other"},
+        {"owner_node_id": "node-a"},
+        {"ownership_incarnation": 1},
+        {"route_runtime_id": "route-runtime-other"},
+    ],
+)
+def test_unfinished_route_mutation_under_other_authority_still_fences(
+    policy: VMHAController, context_changes: dict[str, object]
+) -> None:
+    healthy, checkpoint = _settled_owner(policy)
+
+    result = policy.decide(_unfinished_mutation(healthy, **context_changes), checkpoint)
+
+    assert result.action is not None
+    assert result.action.kind is ActionKind.DISABLE_ACTIVE
+    assert result.reasons == ("active-route-reconciliation-context-stale",)
+    assert not result.forwarding_enabled
+
+
+def test_unfinished_route_mutation_is_not_resumed_while_members_disagree(
+    policy: VMHAController,
+) -> None:
+    # Without a provable publication there is nothing to keep forwarding on,
+    # and a mismatched pair must not publish routes: the owner still fences.
+    healthy, checkpoint = _settled_owner(policy)
+    snapshot = replace(
+        _unfinished_mutation(healthy),
+        peer_heartbeat=_peer(generation_id="f" * 64),
+    )
+
+    result = policy.decide(snapshot, checkpoint)
+
+    assert result.action is not None
+    assert result.action.kind is ActionKind.DISABLE_ACTIVE
+    assert not result.forwarding_enabled
+
+
+def test_failed_refresh_with_an_unfinished_mutation_keeps_forwarding_and_recovers(
+    policy: VMHAController,
+) -> None:
+    harness = _OwnerRefreshHarness(policy, failures=1, unfinished=True)
+
+    failed = harness.step_at(101.0)
+    assert len(harness.applied) == 1
+    assert failed.action is None
+    assert failed.reasons == ("owner-route-refresh-deferred",)
+    assert failed.forwarding_enabled
+    assert harness.checkpoint.pending_action is None
+    assert harness.snapshot.pending_route_mutation_context is not None
+
+    # The next tick, inside the backoff, sees no provable publication. It must
+    # keep forwarding and stay quiescent rather than fence the owner.
+    waiting = harness.step_at(102.0)
+    assert len(harness.applied) == 1
+    assert waiting.action is None
+    assert waiting.state is HAState.DEGRADED
+    assert waiting.reasons == ("owner-route-refresh-deferred",)
+    assert waiting.forwarding_enabled
+    assert harness.checkpoint.pending_action is None
+
+    # After the backoff a fresh refresh finishes the recorded mutation.
+    harness.step_at(106.5)
+    assert len(harness.applied) == 2
+    assert harness.applied[1].operation_id != harness.applied[0].operation_id
+    assert harness.snapshot.pending_route_mutation_context is None
+    settled = harness.step_at(107.0)
+    assert settled.action is None
+    assert settled.state is HAState.ACTIVE and settled.forwarding_enabled
+    assert harness.checkpoint.pending_action is None
+    assert all(action.kind is ActionKind.RECONCILE_ROUTES for action in harness.applied)
+
+
+def test_failed_transfer_route_effect_still_fails_closed(policy: VMHAController) -> None:
+    # Only the established owner's in-place refresh is contained. A takeover
+    # reconciliation keeps the existing fail-closed restart semantics.
+    owned = _snapshot(cloud=_owned_cloud(), data_plane_mode=DataPlaneMode.PASSIVE)
+    checkpoint = _proven_transfer_checkpoint(owned)
+
+    class Snapshots:
+        def observe(self) -> ControllerSnapshot:
+            return owned
+
+    class Checkpoints:
+        value = checkpoint
+
+        def load(self) -> ControllerCheckpoint:
+            return self.value
+
+        def save(self, value: ControllerCheckpoint) -> None:
+            self.value = value
+
+    class Effects:
+        def apply(self, action: ControllerAction) -> None:
+            raise RuntimeError("route action does not match fresh current ownership")
+
+    runtime = RecoverableController(
+        policy=policy, snapshots=Snapshots(), checkpoints=Checkpoints(), effects=Effects()
+    )
+    decision = policy.decide(owned, checkpoint)
+    assert decision.action is not None and decision.action.kind is ActionKind.RECONCILE_ROUTES
+    with pytest.raises(RuntimeError, match="fresh current ownership"):
+        runtime.step()
+
+
+def test_owner_route_refresh_lets_a_completed_local_repair_verify_and_retire(
+    policy: VMHAController,
+) -> None:
+    # A local repair restarts FRR; BGP relearns a different prefix set. The
+    # owner must refresh its routes, or the stale receipt holds the repair's
+    # health verification (and the owner) in DEGRADED indefinitely.
+    healthy, checkpoint = _settled_owner(policy)
+    defect = replace(
+        healthy,
+        now=101.0,
+        peer_received_at=100.0,
+        readiness=LocalReadiness(
+            False,
+            False,
+            False,
+            False,
+            protection_ready=True,
+            local_defects=("daemon-failed:frr",),
+        ),
+    )
+    started = policy.decide(defect, checkpoint)
+    assert started.action is not None
+    assert started.action.kind is ActionKind.REPAIR_LOCAL_DATAPLANE
+
+    changed = _bgp_route_change(healthy, now=103.0)
+    refresh = policy.decide(changed, started.checkpoint)
+    assert refresh.action is not None
+    assert refresh.action.kind is ActionKind.RECONCILE_ROUTES
+    assert refresh.checkpoint.repair_attempt is not None
+
+    current = _refresh_completed(changed, refresh.action, now=104.0)
+    decision = policy.decide(current, refresh.checkpoint)
+    for now in (124.0, 144.0, 164.0, 184.0):
+        decision = policy.decide(
+            replace(current, now=now, peer_received_at=now - 1.0), decision.checkpoint
+        )
+    assert decision.state is HAState.ACTIVE and decision.forwarding_enabled
+    assert decision.checkpoint.repair_attempt is None
