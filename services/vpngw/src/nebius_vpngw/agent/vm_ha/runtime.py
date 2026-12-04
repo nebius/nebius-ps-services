@@ -3195,13 +3195,20 @@ class BoundRouteRuntime:
                     changed = True
                 continue
             self.backend.verify_target(migration.route_target)
+            routes = self.backend.list_routes(migration.route_target, ledger)
             successor_present = any(
                 isinstance(route, ManagedRouteSnapshot)
                 and route.prefix == migration.prefix
                 and route.ownership == expected
-                for route in self.backend.list_routes(migration.route_target, ledger)
+                for route in routes
             )
             if successor_present:
+                continue
+            if not any(route.route_id == migration.route_id for route in routes):
+                # The approved route no longer exists, for example because this
+                # owner deleted it after a stable BGP withdrawal. There is
+                # nothing to adopt: ordinary planning publishes a fresh owned
+                # route, and a foreign route at the prefix still refuses there.
                 continue
             if not self.backend.verify_migration_route(migration):
                 raise RuntimeError("approval-bound migration route changed before adoption")

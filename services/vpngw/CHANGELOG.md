@@ -21,6 +21,9 @@ All notable changes to this project are tracked here. This changelog follows
   refreshes by the same owner in the same ownership epoch. When the members
   disagree, a BGP change is deferred instead of fencing the owner, and the
   agent journal and `status` report degraded routing with `apply` as the action.
+  A relearned prefix is published again even when the deleted route was one the
+  deployment approved for adoption: an approved route that no longer exists is
+  skipped instead of refusing every refresh and promotion.
 
 ## [nebius-vpngw-v0.8.0] - 2026-12-03
 

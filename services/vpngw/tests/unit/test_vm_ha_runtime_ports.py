@@ -81,7 +81,7 @@ from nebius_vpngw.deploy.vm_ha_routes import (
     VerifiedAllocationOwnership,
 )
 from nebius_vpngw.ipsec_observation import ConfigurationInventory, Inventory
-from nebius_vpngw.schema import VMHARouteTarget, VMHARuntimeBinding
+from nebius_vpngw.schema import VMHAMigrationRouteBinding, VMHARouteTarget, VMHARuntimeBinding
 
 
 def build_runtime_ports(*args, **kwargs):
@@ -1803,17 +1803,19 @@ def test_cold_standby_cannot_bypass_routing_hygiene() -> None:
 
 
 @pytest.mark.parametrize(
-    ("route_allocation_id", "exact_route"),
+    ("route_allocation_id", "exact_route", "route_present"),
     [
-        ("primary-allocation", True),
-        ("allocation-a", True),
-        ("allocation-a", False),
+        ("primary-allocation", True, True),
+        ("allocation-a", True, True),
+        ("allocation-a", False, True),
+        ("allocation-a", False, False),
     ],
 )
 def test_route_plan_adopts_only_an_exact_approval_bound_route(
     tmp_path: Path,
     route_allocation_id: str,
     exact_route: bool,
+    route_present: bool,
 ) -> None:
     config = _runtime_config(tmp_path)
     static_json = json.dumps(
@@ -1854,10 +1856,16 @@ def test_route_plan_adopts_only_an_exact_approval_bound_route(
         def verify_migration_route(self, _binding: object) -> bool:
             return exact_route
 
-        def list_routes(self, _target, ownership):
+        def list_routes(self, target, ownership):
+            if not route_present:
+                return ()
             owner = ownership.get("route-old")
             if owner is None:
-                return ()
+                return (
+                    RouteOccupancySnapshot(
+                        "route-old", "10.20.0.0/16", route_allocation_id, target
+                    ),
+                )
             return (
                 ManagedRouteSnapshot(
                     route_id="route-old",
@@ -1885,7 +1893,19 @@ def test_route_plan_adopts_only_an_exact_approval_bound_route(
         ownership_epoch="7",
     )
 
-    if not exact_route:
+    if not route_present:
+        # The approved route is gone (for example the owner deleted it after a
+        # stable BGP withdrawal): nothing is adopted and a fresh route is planned.
+        plan = ports.routes._plan(
+            ownership,
+            RouteTransitionState(0.0),
+            prepare_authority=True,
+        )
+        assert ports.routes.store.load_ledger() == {}
+        assert [(m.kind, m.prefix, m.route_id) for m in plan.mutations] == [
+            (RouteMutationKind.CREATE, "10.20.0.0/16", None)
+        ]
+    elif not exact_route:
         with pytest.raises(RuntimeError, match="changed before adoption"):
             ports.routes._plan(
                 ownership,
@@ -6461,9 +6481,20 @@ class _RouteTableBackend(FakeRouteBackend):
     def prefixes(self) -> set[str]:
         return {prefix for prefix, _allocation in self.routes.values()}
 
+    def verify_migration_route(self, binding: VMHAMigrationRouteBinding) -> bool:
+        return self.routes.get(binding.route_id) == (binding.prefix, binding.allocation_id)
 
-def test_active_owner_route_refresh_follows_learned_bgp_prefixes(tmp_path: Path) -> None:
-    """A required prefix plus one optional learned prefix that is withdrawn and relearned."""
+
+@pytest.mark.parametrize("approved_routes", [False, True])
+def test_active_owner_route_refresh_follows_learned_bgp_prefixes(
+    tmp_path: Path, approved_routes: bool
+) -> None:
+    """A required prefix plus one optional learned prefix that is withdrawn and relearned.
+
+    With ``approved_routes`` the deployment approved the existing routes as
+    migration routes: the owner adopts them, deletes the withdrawn one, and
+    must still publish a fresh route when the prefix is learned again.
+    """
 
     config = _runtime_config(tmp_path)
     policy_json = json.dumps(
@@ -6492,6 +6523,24 @@ def test_active_owner_route_refresh_follows_learned_bgp_prefixes(tmp_path: Path)
     ]
     now = [1000.0]
     backend = _RouteTableBackend()
+    if approved_routes:
+        target = runtime_binding["route_targets"][0]
+        runtime_binding["migration_routes"] = []
+        for route_id, prefix in (
+            ("approved-10-20", "10.20.0.0/16"),
+            ("approved-101", "192.168.101.0/24"),
+        ):
+            backend.routes[route_id] = (prefix, "allocation-a")
+            runtime_binding["migration_routes"].append(
+                {
+                    "allocation_id": "allocation-a",
+                    "name": f"vpngw-{prefix.replace('/', '-')}",
+                    "prefix": prefix,
+                    "resource_revision": "1",
+                    "route_id": route_id,
+                    "route_target": target,
+                }
+            )
     ports = build_runtime_ports(
         config,
         state_dir=tmp_path / "state",
@@ -6556,6 +6605,10 @@ def test_active_owner_route_refresh_follows_learned_bgp_prefixes(tmp_path: Path)
     try:
         refresh()
         assert backend.prefixes() == {"10.20.0.0/16", "192.168.101.0/24"}
+        if approved_routes:
+            # Adopted in place, not duplicated.
+            assert backend.effects == []
+            assert set(ports.routes.store.load_ledger()) == {"approved-10-20", "approved-101"}
         assert ports.routes.receipt_context() is not None
         assert ports.routes.route_refresh_required() is False
 
@@ -6573,12 +6626,16 @@ def test_active_owner_route_refresh_follows_learned_bgp_prefixes(tmp_path: Path)
         assert ports.routes.receipt_context() is not None
         assert ports.routes.route_refresh_required() is False
 
+        if approved_routes:
+            assert "approved-101" not in backend.routes
+
         # The prefix is learned again.
         learned.add("192.168.101.0/24")
         assert ports.routes.receipt_context() is None
         assert ports.routes.route_refresh_required() is True
         refresh()
         assert backend.prefixes() == {"10.20.0.0/16", "192.168.101.0/24"}
+        assert backend.effects[-1].kind is RouteMutationKind.CREATE
         assert ports.routes.receipt_context() is not None
         assert ports.routes.route_refresh_required() is False
 
