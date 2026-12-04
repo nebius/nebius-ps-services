@@ -119,6 +119,7 @@ from .vm_ha_checkpoint import (
     controller_checkpoint_to_dict as controller_checkpoint_to_dict,
 )
 from .vm_ha_controller import (
+    OWNER_ROUTE_REFRESH_DEFERRED,
     OWNER_ROUTE_REFRESH_DEFERRED_MEMBER_MISMATCH,
     ActionKind,
     CloudObservation,
@@ -2880,28 +2881,39 @@ class VMHAControllerRuntime:
         """Journal when a serving owner starts or stops deferring BGP route changes."""
 
         if OWNER_ROUTE_REFRESH_DEFERRED_MEMBER_MISMATCH in result.reasons:
-            mismatch = tuple(
+            key = tuple(
                 reason
                 for reason in result.reasons
                 if reason != OWNER_ROUTE_REFRESH_DEFERRED_MEMBER_MISMATCH
             )
-            if mismatch != self._route_refresh_deferral:
+            message = (
+                "[VM-HA] WARNING routing degraded: BGP-learned route changes are not "
+                "being published because the VM-HA members disagree ("
+                + ", ".join(key)
+                + "). Forwarding continues on the last published VPC routes. Run "
+                "`nebius-vpngw apply` to reconcile both members; publication resumes "
+                "automatically once they agree."
+            )
+        elif OWNER_ROUTE_REFRESH_DEFERRED in result.reasons:
+            error = getattr(self.controller, "owner_refresh_error", None) or "unknown error"
+            key = (OWNER_ROUTE_REFRESH_DEFERRED, str(error))
+            message = (
+                "[VM-HA] WARNING routing degraded: publishing BGP-learned route changes "
+                "failed (" + str(error) + "). Forwarding continues on the last published "
+                "VPC routes and the owner retries automatically. If this persists, run "
+                "`nebius-vpngw apply`."
+            )
+        else:
+            if self._route_refresh_deferral is not None:
                 print(
-                    "[VM-HA] WARNING routing degraded: BGP-learned route changes are not "
-                    "being published because the VM-HA members disagree ("
-                    + ", ".join(mismatch)
-                    + "). Forwarding continues on the last published VPC routes. Run "
-                    "`nebius-vpngw apply` to reconcile both members; publication resumes "
-                    "automatically once they agree.",
+                    "[VM-HA] BGP-learned route publication is no longer deferred.",
                     flush=True,
                 )
-                self._route_refresh_deferral = mismatch
-        elif self._route_refresh_deferral is not None:
-            print(
-                "[VM-HA] BGP-learned route publication is no longer deferred.",
-                flush=True,
-            )
-            self._route_refresh_deferral = None
+                self._route_refresh_deferral = None
+            return
+        if key != self._route_refresh_deferral:
+            print(message, flush=True)
+            self._route_refresh_deferral = key
 
 
 class DefaultVMHAControllerRuntime:

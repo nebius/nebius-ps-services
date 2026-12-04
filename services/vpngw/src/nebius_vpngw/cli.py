@@ -3879,8 +3879,10 @@ _VM_HA_DURATION_FIELDS = (
     "common_cutover",
     "redundancy_restoration",
 )
-# Mirrors agent.vm_ha_controller.OWNER_ROUTE_REFRESH_DEFERRED_MEMBER_MISMATCH.
+# Mirror agent.vm_ha_controller.OWNER_ROUTE_REFRESH_DEFERRED_MEMBER_MISMATCH and
+# OWNER_ROUTE_REFRESH_DEFERRED: a serving owner holding BGP-learned route changes.
 _VM_HA_OWNER_ROUTE_DEFERRAL_REASON = "owner-route-refresh-deferred-member-mismatch"
+_VM_HA_OWNER_ROUTE_REFRESH_FAILED_REASON = "owner-route-refresh-deferred"
 _VM_HA_SAFE_REASON_CODES = frozenset(
     {
         *(reason.value for reason in AutoHealingRecoveryReason),
@@ -16740,7 +16742,10 @@ def _vm_ha_status_view(
     owner_routing_deferred = bool(
         owner_record is not None
         and isinstance(owner_controller_reasons, list)
-        and _VM_HA_OWNER_ROUTE_DEFERRAL_REASON in owner_controller_reasons
+        and (
+            _VM_HA_OWNER_ROUTE_DEFERRAL_REASON in owner_controller_reasons
+            or _VM_HA_OWNER_ROUTE_REFRESH_FAILED_REASON in owner_controller_reasons
+        )
         and owner_record.get("state") == "degraded"
         and owner_record.get("data_plane_mode") == "active"
         and owner_record.get("observed_owner_node_id") == authority.owner_node_id
@@ -16912,13 +16917,23 @@ def _vm_ha_status_view(
             "peer heartbeat TLS authentication is failing; repair the managed "
             "mTLS trust through the supported rotation workflow, then rerun status"
         )
-    elif owner_routing_deferred:
+    elif owner_routing_deferred and _VM_HA_OWNER_ROUTE_DEFERRAL_REASON in t.cast(
+        list[object], owner_controller_reasons
+    ):
         action = rearm_command
         action_detail = (
             "routing degraded: the owner is not publishing BGP-learned route changes "
             "because the VM-HA members disagree; forwarding continues on the last "
             "published VPC routes. Apply to reconcile both members; publication "
             "resumes automatically once they agree"
+        )
+    elif owner_routing_deferred:
+        action = rearm_command
+        action_detail = (
+            "routing degraded: publishing BGP-learned route changes failed and the "
+            "owner is retrying; forwarding continues on the last published VPC "
+            "routes. Check the VM-HA agent journal; if it persists, apply to "
+            "reconcile the routes"
         )
     elif eligible_rearm:
         action = rearm_command

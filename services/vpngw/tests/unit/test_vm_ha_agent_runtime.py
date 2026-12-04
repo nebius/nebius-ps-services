@@ -3063,6 +3063,42 @@ def test_runtime_journals_when_owner_route_publication_is_deferred_and_resumes(
     assert resumed == ["[VM-HA] BGP-learned route publication is no longer deferred."]
 
 
+def test_runtime_journals_a_failed_owner_route_refresh_once_per_error(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    runtime = object.__new__(VMHAControllerRuntime)
+    runtime._route_refresh_deferral = None
+    runtime.controller = SimpleNamespace(
+        owner_refresh_error="RuntimeError: route mutation already pending"
+    )
+    deferred = ControllerResult(
+        state=HAState.DEGRADED,
+        reasons=("owner-route-refresh-deferred",),
+        forwarding_enabled=True,
+        action=None,
+        checkpoint=ControllerCheckpoint(),
+    )
+
+    runtime._log_route_refresh_deferral(deferred)
+    runtime._log_route_refresh_deferral(deferred)
+    first = capsys.readouterr().out.splitlines()
+    assert len(first) == 1
+    assert "WARNING routing degraded" in first[0]
+    assert "RuntimeError: route mutation already pending" in first[0]
+    assert "retries automatically" in first[0]
+    assert "nebius-vpngw apply" in first[0]
+
+    runtime.controller.owner_refresh_error = "TimeoutError: route list timed out"
+    runtime._log_route_refresh_deferral(deferred)
+    changed = capsys.readouterr().out.splitlines()
+    assert len(changed) == 1 and "TimeoutError: route list timed out" in changed[0]
+
+    runtime.controller.owner_refresh_error = None
+    runtime._log_route_refresh_deferral(replace(deferred, state=HAState.ACTIVE, reasons=()))
+    resumed = capsys.readouterr().out.splitlines()
+    assert resumed == ["[VM-HA] BGP-learned route publication is no longer deferred."]
+
+
 @pytest.mark.parametrize(
     "intent",
     [TransferIntent.PLANNED_FAILBACK, TransferIntent.AUTOMATIC_FAILOVER],

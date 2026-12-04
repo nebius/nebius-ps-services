@@ -22,6 +22,10 @@ from nebius_vpngw.faults import FaultCategory
 # members disagree; the VPC routes keep the last published set until an
 # operator reconciles the pair (the agent logs it and CLI status reports it).
 OWNER_ROUTE_REFRESH_DEFERRED_MEMBER_MISMATCH = "owner-route-refresh-deferred-member-mismatch"
+# A serving owner's in-place route refresh failed; it keeps forwarding on the
+# last published VPC routes, holds no pending action (so apply is admitted) and
+# retries with backoff. The agent journals the failure and CLI status reports it.
+OWNER_ROUTE_REFRESH_DEFERRED = "owner-route-refresh-deferred"
 
 
 class HAState(str, Enum):
@@ -2527,6 +2531,8 @@ class RecoverableController:
         self.decision_preflight = decision_preflight
         self._owner_refresh_retry_at: float | None = None
         self._owner_refresh_backoff = 0.0
+        # Last failed in-place refresh, for the agent journal only.
+        self.owner_refresh_error: str | None = None
 
     def step(self) -> ControllerResult:
         checkpoint = self.checkpoints.load()
@@ -2545,17 +2551,21 @@ class RecoverableController:
             checkpoint = self.checkpoints.load()
             snapshot = self.snapshots.observe()
             decision = self.policy.decide(snapshot, checkpoint)
+        owner_refresh = decision.action is not None and VMHAController.owner_route_refresh(
+            decision.action, snapshot
+        )
+        if (
+            owner_refresh
+            and self._owner_refresh_retry_at is not None
+            and snapshot.now < self._owner_refresh_retry_at
+        ):
+            # Back off without persisting the refresh intent, so the owner stays
+            # quiescent (no pending action) and an operator apply is admitted.
+            return self._owner_refresh_deferred(snapshot, checkpoint)
         if decision.checkpoint != checkpoint:
             self.checkpoints.save(decision.checkpoint)
         self.decision_observer(snapshot, checkpoint, decision)
         if decision.action is not None:
-            owner_refresh = VMHAController.owner_route_refresh(decision.action, snapshot)
-            if (
-                owner_refresh
-                and self._owner_refresh_retry_at is not None
-                and snapshot.now < self._owner_refresh_retry_at
-            ):
-                return self._owner_refresh_deferred(snapshot, decision)
             try:
                 self.effects.apply(decision.action)
             except FormerOwnerStopPending:
@@ -2571,32 +2581,42 @@ class RecoverableController:
                     checkpoint=cancelled.checkpoint,
                     forwarding_enabled=False,
                 )
-            except Exception:
+            except Exception as error:
                 if not owner_refresh:
                     raise
                 # A failed in-place refresh proves nothing about ownership or
-                # forwarding safety. Keep the checkpointed intent and retry
-                # after a bounded backoff; each later step re-derives authority
-                # from fresh evidence and fences if it no longer holds.
+                # forwarding safety. Release its intent and retry a fresh
+                # refresh after a bounded backoff; each later step re-derives
+                # authority from fresh evidence and fences if it no longer
+                # holds. A partially applied route mutation stays durable in the
+                # route store and is recovered by the next refresh or apply.
                 self._owner_refresh_backoff = min(
                     _OWNER_REFRESH_MAX_BACKOFF_SECONDS,
                     max(_OWNER_REFRESH_INITIAL_BACKOFF_SECONDS, self._owner_refresh_backoff * 2),
                 )
                 self._owner_refresh_retry_at = snapshot.now + self._owner_refresh_backoff
-                return self._owner_refresh_deferred(snapshot, decision)
+                self.owner_refresh_error = f"{type(error).__name__}: {error}"[:300]
+                return self._owner_refresh_deferred(snapshot, decision.checkpoint)
             if owner_refresh:
                 self._owner_refresh_retry_at = None
                 self._owner_refresh_backoff = 0.0
+                self.owner_refresh_error = None
         return decision
 
     def _owner_refresh_deferred(
-        self, snapshot: ControllerSnapshot, decision: ControllerResult
+        self, snapshot: ControllerSnapshot, checkpoint: ControllerCheckpoint
     ) -> ControllerResult:
+        """Hold a deferred owner refresh as degraded routing with no pending action."""
+
+        pending = checkpoint.pending_action
+        if pending is not None and VMHAController.owner_route_refresh(pending, snapshot):
+            checkpoint = replace(checkpoint, pending_action=None, state=HAState.DEGRADED)
+            self.checkpoints.save(checkpoint)
         return VMHAController._result(
             HAState.DEGRADED,
-            ("owner-route-refresh-deferred",),
+            (OWNER_ROUTE_REFRESH_DEFERRED,),
             snapshot,
-            decision.checkpoint,
+            checkpoint,
         )
 
     @staticmethod

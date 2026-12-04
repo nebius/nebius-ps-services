@@ -2723,7 +2723,11 @@ changes rather than fencing itself: status reports `DEGRADED` with
 `owner-route-refresh-deferred-member-mismatch` and the mismatch reason, the
 Owner row says routing is degraded, and Action is the `apply` command that
 reconciles both members. Until then the VPC routes keep the last published set,
-and the agent journal logs a `routing degraded` warning.
+and the agent journal logs a `routing degraded` warning. If publishing itself
+fails (for example a cloud API error), the owner keeps forwarding and retries
+with backoff: status reports `DEGRADED` with `owner-route-refresh-deferred`,
+the journal warning names the error, and an `apply` stays admitted to
+reconcile the routes if the failure persists.
 
 The primary tunnel table uses the mode-neutral `Uptime` heading. BGP gateways
 show BGP-session uptime when that peer evidence is available and otherwise

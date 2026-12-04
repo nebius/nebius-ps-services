@@ -10008,6 +10008,37 @@ def test_vm_ha_status_view_reports_deferred_owner_routing_as_degraded() -> None:
     assert "members disagree" in action[2]
 
 
+def test_vm_ha_status_view_reports_a_failed_owner_route_refresh_as_degraded() -> None:
+    rearm_command = "nebius-vpngw apply --local-config-file fixture.yaml"
+    members = _vm_ha_view_with_owner(
+        state="degraded",
+        reasons=["owner-route-refresh-deferred"],
+    )
+
+    view = _vm_ha_status_view(
+        _VMHACloudAuthority("active", "exact", "nebius-vpn-gw-0", "node-active", None, ()),
+        t.cast(tuple[_VMHAMemberEvidence, _VMHAMemberEvidence], members),
+        rearm_command=rearm_command,
+    )
+
+    assert view.overall == "DEGRADED"
+    assert "authoritative-owner-not-serving" not in repr(view.summary_rows)
+    assert "unexpected-controller-operation" not in repr(view.summary_rows)
+    owner = next(row for row in view.summary_rows if row[0] == "Owner")
+    assert "routing degraded" in owner[2]
+    action = next(row for row in view.summary_rows if row[0] == "Action")
+    assert action[1] == rearm_command
+    assert "publishing BGP-learned route changes failed" in action[2]
+    assert "members disagree" not in action[2]
+
+
+@pytest.mark.parametrize(
+    "deferral",
+    [
+        ["owner-route-refresh-deferred-member-mismatch", "configuration-digest-mismatch"],
+        ["owner-route-refresh-deferred"],
+    ],
+)
 @pytest.mark.parametrize(
     "override",
     [
@@ -10019,13 +10050,11 @@ def test_vm_ha_status_view_reports_deferred_owner_routing_as_degraded() -> None:
 )
 def test_vm_ha_status_view_only_treats_an_exact_serving_deferral_as_degraded(
     override: dict[str, object],
+    deferral: list[str],
 ) -> None:
     fields: dict[str, object] = {
         "state": "degraded",
-        "reasons": [
-            "owner-route-refresh-deferred-member-mismatch",
-            "configuration-digest-mismatch",
-        ],
+        "reasons": deferral,
         "promotion_ready": False,
         "promotion_committed": False,
         **override,

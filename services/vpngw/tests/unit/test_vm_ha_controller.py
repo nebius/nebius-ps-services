@@ -3768,30 +3768,58 @@ def test_failed_owner_route_refresh_is_contained_and_retried_with_backoff(
     assert first.state is HAState.DEGRADED
     assert first.reasons == ("owner-route-refresh-deferred",)
     assert first.forwarding_enabled
-    pending = harness.checkpoint.pending_action
-    assert pending is not None and pending.kind is ActionKind.RECONCILE_ROUTES
+    assert harness.runtime.owner_refresh_error is not None
+    assert "exact durable receipt" in harness.runtime.owner_refresh_error
+    # The failed intent is released: the owner holds no pending action, so it
+    # stays quiescent and an operator apply is admitted while it retries.
+    assert harness.checkpoint.pending_action is None
+    released = harness.checkpoint
 
-    # Within the backoff no effect runs and the pending intent is retained.
+    # Within the backoff no effect runs and nothing is persisted.
     waiting = harness.step_at(102.0)
     assert len(harness.applied) == 1
+    assert waiting.action is None
     assert waiting.reasons == ("owner-route-refresh-deferred",)
     assert waiting.forwarding_enabled
-    assert harness.checkpoint.pending_action == pending
+    assert harness.checkpoint == released
 
-    # The retry fails again and doubles the backoff.
+    # The retry is a fresh refresh; it fails again and doubles the backoff.
     harness.step_at(106.5)
     assert len(harness.applied) == 2
+    assert harness.checkpoint.pending_action is None
     harness.step_at(112.0)
     assert len(harness.applied) == 2
 
     recovered = harness.step_at(117.0)
     assert len(harness.applied) == 3
-    assert all(action == pending for action in harness.applied)
+    assert all(action.kind is ActionKind.RECONCILE_ROUTES for action in harness.applied)
+    assert len({action.operation_id for action in harness.applied}) == 3
+    assert harness.runtime.owner_refresh_error is None
     settled = harness.step_at(118.0)
     assert settled.action is None
     assert settled.state is HAState.ACTIVE and settled.forwarding_enabled
     assert harness.checkpoint.pending_action is None
     assert recovered is not None
+
+
+def test_owner_releases_a_checkpointed_refresh_while_backing_off(
+    policy: VMHAController,
+) -> None:
+    # A refresh persisted before a failure (or by an earlier agent build) is
+    # released rather than held as a pending action during the backoff.
+    harness = _OwnerRefreshHarness(policy, failures=1)
+    harness.step_at(101.0)
+    released = harness.checkpoint
+    assert released.pending_action is None
+    stale = harness.applied[0]
+    harness.checkpoint = replace(released, pending_action=stale)
+
+    waiting = harness.step_at(102.0)
+    assert len(harness.applied) == 1
+    assert waiting.action is None
+    assert waiting.reasons == ("owner-route-refresh-deferred",)
+    assert waiting.forwarding_enabled
+    assert harness.checkpoint.pending_action is None
 
 
 def test_failed_transfer_route_effect_still_fails_closed(policy: VMHAController) -> None:
