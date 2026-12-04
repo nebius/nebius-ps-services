@@ -13,7 +13,7 @@ import functools
 import subprocess
 import time
 import typing as t
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from rich import print
@@ -111,17 +111,25 @@ def _vm_ha_rolling_wait_restored(
     owner: str,
     standby: str,
     restore: str,
-) -> None:
+) -> _VMHARollingContext:
     """Complete the pending restore wait, surfacing its documented typed cause."""
 
     from .apply_diagnostics import VerificationFailure
 
     journal.begin(restore)
     print(
-        f"[bold]Rolling upgrade: waiting for automatic restoration of {owner} "
-        "as standby...[/bold]"
+        f"[bold]Rolling upgrade: waiting for automatic restoration of {owner} as standby...[/bold]"
     )
+    deadline = time.monotonic() + 600.0
     try:
+        ssh, policy = ctx.host._refresh_vm_ha_rolling_ssh(
+            owner=owner, standby=standby, deadline=deadline
+        )
+        ctx = replace(ctx, ssh=ssh, ssh_policy=policy)
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            failure = Failure("rolling-restore-former-owner", "restoration-deadline-exceeded")
+            raise VerificationFailure(failure, failure)
         ctx.wait_member(
             owner,
             lambda payload: bool(
@@ -131,16 +139,65 @@ def _vm_ha_rolling_wait_restored(
             ),
             locked=False,
             phase="rolling-restore-former-owner",
-            timeout_seconds=600.0,
+            timeout_seconds=remaining,
         )
-    except VerificationFailure as error:
+    except (VerificationFailure, TimeoutError) as error:
         # The cutover already committed; only the automatic background
         # restoration is still pending, so the resume wait surfaces the same
         # typed cause as the transfer path instead of a generic verification
         # failure.
-        raise _VMHARollingRestorationIncomplete(str(error)) from error
+        raise _VMHARollingRestorationIncomplete(
+            "Rolling restoration evidence did not settle within its observation budget"
+        ) from error
     journal.complete(restore)
     print(f"[green]✓ {owner} restored as standby (still on its prior release)[/green]")
+    return ctx
+
+
+def wait_for_restored_cloud(
+    *,
+    read: t.Callable[[], t.Any],
+    former_owner: t.Any,
+    candidate_owner: t.Any,
+    allocation_id: str,
+    deadline: float,
+    clock: t.Callable[[], float] = time.monotonic,
+    sleeper: t.Callable[[float], None] = time.sleep,
+) -> None:
+    """Observe settled rolling restoration before capturing fresh SSH authority."""
+
+    from .apply_diagnostics import VerificationFailure
+    from .vm_ha_cloud import InstanceCloudState
+
+    def fail(predicate: str) -> t.NoReturn:
+        failure = Failure("rolling-restore-former-owner", predicate)
+        raise VerificationFailure(failure, failure)
+
+    while clock() < deadline:
+        observed = read()
+        if clock() >= deadline:
+            break
+        if (
+            observed.allocation.allocation_id != allocation_id
+            or observed.former.instance_id != former_owner.instance_id
+            or observed.candidate.instance_id != candidate_owner.instance_id
+        ):
+            fail("restoration-cloud-identity-changed")
+        if (
+            observed.allocation.owner != candidate_owner
+            or not observed.candidate.has_alias_allocation(
+                candidate_owner.network_interface_name, allocation_id
+            )
+            or observed.former.has_alias_allocation(
+                former_owner.network_interface_name, allocation_id
+            )
+            or observed.candidate.state is not InstanceCloudState.RUNNING
+        ):
+            fail("restoration-cloud-ownership-changed")
+        if observed.former.state is InstanceCloudState.RUNNING:
+            return
+        sleeper(min(1.0, max(0.0, deadline - clock())))
+    fail("restoration-cloud-deadline-exceeded")
 
 
 def _vm_ha_rolling_execution_admission(
@@ -406,15 +463,29 @@ def _run_vm_ha_rolling_leg(
     journal.complete(stop_effect)
     install_effect = rolling_upgrade.leg_effect(role, "install", node_id)
     journal.begin(install_effect)
+    package_checkpoint = checkpoint_context(
+        inst_cfg, ctx.operation_id, cluster_id=ctx.runtime_binding.cluster_id
+    )
+    if role == "owner":
+        from .vm_ha_package import refresh_unsubmitted_rolling_boot
+
+        completed = set(journal.state.transaction.completed_effects)
+        if not {
+            rolling_upgrade.transfer_effect(expected_owner),
+            rolling_upgrade.restore_effect(node_id),
+        }.issubset(completed):
+            raise RuntimeError("Rolling package reboot requires verified transfer and restoration")
+        package_plan = dict(ctx.artifact.dependency_plans)[inst_cfg.hostname]
+        refresh_unsubmitted_rolling_boot(
+            ctx.ssh, package_plan, ctx.local_cfg, checkpoint_conversion=package_checkpoint
+        )
     ctx.host._prepare_vm_ha_agent_package(
         ctx.ssh,
         target,
         inst_cfg,
         ctx.local_cfg,
         artifact=ctx.artifact,
-        checkpoint_conversion=checkpoint_context(
-            inst_cfg, ctx.operation_id, cluster_id=ctx.runtime_binding.cluster_id
-        ),
+        checkpoint_conversion=package_checkpoint,
     )
     journal.complete(install_effect)
     journal.begin(verify_effect)
@@ -462,8 +533,7 @@ def _run_vm_ha_rolling_leg(
         locked=True,
         phase=f"verify-fenced-node-{inst_cfg.instance_index}",
         timeout_seconds=ctx.host._VM_HA_FENCED_VERIFICATION_TIMEOUT_SECONDS,
-        failed_predicate=lambda payload: fenced_check(payload)
-        or "required-state-not-observed",
+        failed_predicate=lambda payload: fenced_check(payload) or "required-state-not-observed",
     )
     runtime_remote(
         ctx.ssh,
@@ -528,7 +598,7 @@ def _run_vm_ha_rolling_leg(
     return None
 
 
-def _run_vm_ha_rolling_transfer(ctx: _VMHARollingContext, view: t.Any) -> None:
+def _run_vm_ha_rolling_transfer(ctx: _VMHARollingContext, view: t.Any) -> _VMHARollingContext:
     """Perform the planned coordinated failover and wait for restoration."""
 
     from ..agent.vm_ha.progress import planned_request_fingerprint
@@ -580,9 +650,7 @@ def _run_vm_ha_rolling_transfer(ctx: _VMHARollingContext, view: t.Any) -> None:
                 timeout_seconds=context.request_timeout_seconds,
             )
             if len(records) != 1:
-                raise RuntimeError(
-                    "rolling transfer did not target exactly one configured member"
-                )
+                raise RuntimeError("rolling transfer did not target exactly one configured member")
             fingerprint = planned_request_fingerprint(records[0])
             try:
                 ctx.host._wait_for_vm_ha_planned_transfer(
@@ -609,7 +677,10 @@ def _run_vm_ha_rolling_transfer(ctx: _VMHARollingContext, view: t.Any) -> None:
             journal.complete(transfer, resource_updates=overlay)
         print(f"[green]✓ Ownership transferred to {standby}[/green]")
     if restore not in set(journal.state.transaction.completed_effects):
-        _vm_ha_rolling_wait_restored(ctx, journal, owner=owner, standby=standby, restore=restore)
+        ctx = _vm_ha_rolling_wait_restored(
+            ctx, journal, owner=owner, standby=standby, restore=restore
+        )
+    return ctx
 
 
 def _run_vm_ha_rolling_transition(
@@ -690,7 +761,7 @@ def _run_vm_ha_rolling_transition(
             return False
         view = rolling_upgrade.progress(journal.state)
     if not view.transfer_done or not view.restore_done:
-        _run_vm_ha_rolling_transfer(ctx, view)
+        ctx = _run_vm_ha_rolling_transfer(ctx, view)
         view = rolling_upgrade.progress(journal.state)
     if not view.owner_leg_done:
         tail_reason = _run_vm_ha_rolling_leg(

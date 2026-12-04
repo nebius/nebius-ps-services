@@ -227,12 +227,12 @@ Generate the administrator request:
 nebius-cxcli tailscale onboarding request ./config.yaml
 ```
 
-The default output starts with what to do and a copyable administrator message,
-followed by the complete JSON. Send that message to the tailnet administrator
-for approval of the exact tags, routes and access rules, plus a scoped credential
-delivered through a protected reference. `--json` prints only the full JSON;
-`--out` exports that JSON and a Markdown handoff with the same explanation.
-The Markdown handoff preserves literal text and line breaks for copying.
+The default output is a concise, copyable administrator message and a short next
+step. Send it for approval of the exact tags, routes and access rules, plus secure
+credential delivery. `--json` prints the complete structured request; `--out`
+exports that JSON separately from the concise Markdown message. The default
+output and Markdown do not append JSON. Markdown preserves literal text and line
+breaks for copying.
 For OAuth, the administrator supplies `client_id` and `client_secret`. With
 SecretStash custody, an authorized operator stores both fields in the linked
 secret; its name is a storage destination, not a credential. Empty `tag_owners`
@@ -532,7 +532,7 @@ They should not be treated as universally side-effect-free.
 | `terraform apply` | `GENERATED_PATH` | Apply generated Terraform infrastructure |
 | `terraform destroy` | `GENERATED_PATH` | Tear down eligible projects without MK8s |
 | `terraform unlock` | `GENERATED_PATH` | Inspect and, after guarded confirmation, remove an eligible stale lock |
-| `tailscale onboarding request` | `CONFIG_YAML`, optional export directory | Print the exact administrator handoff without credentials |
+| `tailscale onboarding request` | `CONFIG_YAML`, optional export directory | Print a concise administrator message; `--json` includes full details |
 | `tailscale onboarding configure` | `CONFIG_YAML` | Guided approval and credential-reference handoff before activation |
 | `tailscale auth configure` | `CONFIG_YAML` | Store credential references |
 | `tailscale auth check` | `CONFIG_YAML` | Check delegated tailnet access |

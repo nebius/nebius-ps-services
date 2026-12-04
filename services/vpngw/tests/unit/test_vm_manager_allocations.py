@@ -4965,3 +4965,144 @@ def test_retained_ordinary_origin_uses_current_product_host_key_path(monkeypatch
     result = manager.recover_vm_ha_ssh_host_keys(frozenset({"gateway-0"}), spec=_ha_spec())
     recover.assert_called_once_with(instance, path="/etc/ssh/vpngw_host_key")
     assert result["gateway-0"].assert_current is check
+
+
+@pytest.mark.parametrize("late", [False, True])
+def test_member_discovery_shares_parent_observation_deadline(late):
+    from nebius_vpngw.deploy.vm_ha_cloud import vm_ha_observation_budget
+
+    manager = VMManager(project_id="project-1", region="eu-north1")
+    response = SimpleNamespace(
+        metadata=SimpleNamespace(id="compute-0", name="gateway-0", parent_id="project-1")
+    )
+    now = [0.0]
+
+    def wait():
+        now[0] = 1.1 if late else 0.1
+        return response
+
+    service = SimpleNamespace(get_by_name=MagicMock(return_value=SimpleNamespace(wait=wait)))
+    with patch("nebius.api.nebius.compute.v1.InstanceServiceClient", return_value=service):
+        if late:
+            with (
+                pytest.raises(RuntimeError, match="could not be classified"),
+                vm_ha_observation_budget(seconds=1, clock=lambda: now[0]),
+            ):
+                manager._get_vm_by_name_for_vm_ha_preflight(object(), "gateway-0")
+        else:
+            with vm_ha_observation_budget(seconds=1, clock=lambda: now[0]):
+                assert (
+                    manager._get_vm_by_name_for_vm_ha_preflight(object(), "gateway-0") is response
+                )
+    assert service.get_by_name.call_args.kwargs == {
+        "timeout": 0.8,
+        "auth_timeout": 0.8,
+        "per_retry_timeout": 0.8,
+        "retries": 1,
+    }
+
+
+@pytest.mark.parametrize("late", [False, True])
+def test_identity_probe_shares_remaining_observation_deadline(late):
+    from nebius_vpngw.deploy.vm_ha_cloud import vm_ha_observation_budget
+
+    manager = VMManager(project_id="project-1", region="eu-north1")
+    now = [0.0]
+
+    def command(**_):
+        now[0] = 0.6  # Compute authority checks consume part of the shared budget.
+        return ["ssh"]
+
+    def run(*_, **kwargs):
+        assert kwargs["timeout"] == pytest.approx(0.4)
+        now[0] = 1.1 if late else 0.7
+        return SimpleNamespace(returncode=0)
+
+    with (
+        patch.object(manager, "_require_ssh_client_auth", return_value=None),
+        patch("nebius_vpngw.deploy.vm_manager.build_openssh_base_command", side_effect=command),
+        patch("nebius_vpngw.deploy.vm_manager.subprocess.run", side_effect=run) as probe,
+    ):
+        if late:
+            with (
+                pytest.raises(RuntimeError, match="unreachable"),
+                vm_ha_observation_budget(seconds=1, clock=lambda: now[0]),
+            ):
+                manager.verify_vm_ha_existing_identities(
+                    {"gateway-0": "203.0.113.10"}, policy=object()
+                )
+        else:
+            with vm_ha_observation_budget(seconds=1, clock=lambda: now[0]):
+                manager.verify_vm_ha_existing_identities(
+                    {"gateway-0": "203.0.113.10"}, policy=object()
+                )
+    assert probe.call_count == 1
+
+
+def test_current_marker_binding_follows_exact_lifecycle_journal_updates():
+    from nebius_vpngw.deploy.vm_ha_lifecycle import VMHALifecycleStatus
+
+    spec = _ha_spec()
+    marker = render_provisioning_marker(spec, 0)
+    instance = SimpleNamespace(
+        metadata=SimpleNamespace(
+            id="compute-0", name="gateway-0", parent_id="project-1", resource_version="8"
+        ),
+        spec=SimpleNamespace(
+            cloud_init_user_data=f"#cloud-config\n# nebius-vpngw-vm-ha-provisioning-v1: {marker}\n"
+        ),
+        status=SimpleNamespace(
+            network_interfaces=[
+                SimpleNamespace(public_ip_address=SimpleNamespace(address="203.0.113.10/32"))
+            ]
+        ),
+    )
+    members = [
+        SimpleNamespace(
+            instance_name=f"gateway-{m.instance_index}",
+            compute_id=f"compute-{m.instance_index}",
+            public_ip=f"203.0.113.{10 + m.instance_index}",
+            node_id=m.node_id,
+            role=m.role.value,
+        )
+        for m in spec.vm_ha.members
+    ]
+    state = SimpleNamespace(
+        status=VMHALifecycleStatus.ACTIVE,
+        project_id="project-1",
+        gateway_name="gateway",
+        cluster_id=spec.vm_ha.cluster_id,
+        members=members,
+    )
+    first, current = (SimpleNamespace(state=state, assert_current=MagicMock()) for _ in range(2))
+    snapshots = [first]
+    manager = VMManager(project_id="project-1", region="eu-north1")
+    manager._vm_ha_ssh_preflight_snapshot = {"gateway-0": (instance, "203.0.113.10")}
+    with (
+        patch.object(manager, "_build_sdk_client", return_value=object()),
+        patch.object(manager, "_get_vm_by_id_for_vm_ha_preflight", return_value=instance) as read,
+    ):
+        binding = manager.vm_ha_ssh_trust_bindings(
+            spec,
+            retained_hosts={"gateway-0"},
+            require_lifecycle_identity=True,
+            lifecycle_snapshot_loader=lambda: snapshots[0],
+        )["gateway-0"]
+        binding()
+        snapshots[0] = current
+        binding()
+        assert first.assert_current.call_count == 1
+        assert current.assert_current.call_count == 1
+        # A copied valid marker/address cannot admit a replacement Compute ID.
+        instance.metadata.id = "replacement"
+        manager._vm_ha_ssh_preflight_snapshot = {"gateway-0": (instance, "203.0.113.10")}
+        replacement = manager.vm_ha_ssh_trust_bindings(
+            spec,
+            retained_hosts={"gateway-0"},
+            require_lifecycle_identity=True,
+            lifecycle_snapshot_loader=lambda: snapshots[0],
+        )["gateway-0"]
+        before = read.call_count
+        with pytest.raises(RuntimeError, match="lifecycle binding"):
+            replacement()
+        assert read.call_count == before

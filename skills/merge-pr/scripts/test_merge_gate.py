@@ -761,46 +761,28 @@ class MergeTests(unittest.TestCase):
             self.execute()
         self.assertEqual(len(self.api.effects), 1)
 
-    def sdlc_policy(self):
-        policy = {**POLICY, "sdlc_contract": "workflow/sdlc-delivery-v2"}
-        value = evidence()
-        value["sdlc"] = {
-            "schema": "workflow/sdlc-delivery-v2", "execution_id": "SLICE-001",
-            "objective_sha256": "1" * 64, "basis_sha256": "2" * 64,
-            "admission_sha256": "3" * 64, "criteria": ["AC-001"],
-            "candidate": {"head": HEAD, "tree": "4" * 40},
-            "uat": {"status": "not_requested", "reason": "No campaign requested.",
-                    "policy_sha256": "5" * 64, "delivery_eligible": True, "head": HEAD},
-        }
-        self.api.review["body"] = json.dumps(value)
-        self.api.intent = gate.admitted_intent(self.api, 1, HEAD, 10, "squash", policy)
-        return policy
-
     def test_intent_uses_the_review_validated_by_its_snapshot(self):
-        policy = self.sdlc_policy()
         self.api.requests.clear()
-        intent = gate.admitted_intent(self.api, 1, HEAD, 10, "squash", policy)
-        self.assertEqual(intent["sdlc"], json.loads(self.api.review["body"])["sdlc"])
+        intent = gate.admitted_intent(self.api, 1, HEAD, 10, "squash", POLICY)
+        self.assertEqual(intent["head"], HEAD)
         self.assertEqual(self.api.requests.count("pulls/1/reviews/10"), 1)
 
-    def test_sdlc_evidence_change_after_approval_blocks_merge(self):
-        for mutation in ("admission", "remove"):
-            with self.subTest(mutation=mutation):
+    def test_retired_sdlc_attestation_cannot_authorize_effects(self):
+        for retired in ({}, {"schema": "workflow/sdlc-delivery-v2"}):
+            with self.subTest(retired=retired):
                 self.api = API()
-                policy = self.sdlc_policy()
+                value = evidence()
+                value["sdlc"] = retired
+                self.api.review["body"] = json.dumps(value)
+                with self.assertRaisesRegex(gate.Blocked, "Retired SDLC"):
+                    gate.execute(self.api, 1, HEAD, 10, "squash", POLICY)
+                self.assertFalse(self.api.effects)
 
-                def change_review(api):
-                    value = json.loads(api.review["body"])
-                    if mutation == "remove":
-                        del value["sdlc"]
-                    else:
-                        value["sdlc"]["admission_sha256"] = "6" * 64
-                    api.review["body"] = json.dumps(value)
-
-                self.api.on_approve = change_review
-                with self.assertRaisesRegex(gate.Blocked, "SDLC.*changed"):
-                    gate.execute(self.api, 1, HEAD, 10, "squash", policy)
-                self.assertEqual(len(self.api.effects), 1)
+    def test_retired_sdlc_policy_cannot_enable_merge(self):
+        policy = {**POLICY, "sdlc_contract": "workflow/sdlc-delivery-v2"}
+        with self.assertRaisesRegex(gate.Blocked, "Retired SDLC"):
+            gate.execute(self.api, 1, HEAD, 10, "squash", policy)
+        self.assertFalse(self.api.effects)
 
     def test_head_advance_after_approval_blocks_merge(self):
         self.api.on_approve = lambda api: api.pr["head"].update(sha="c" * 40)

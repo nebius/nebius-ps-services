@@ -24,6 +24,8 @@ AUTO_HEALING_RECOVERY_SCHEMA = "nebius-vpngw/vm-ha-auto-healing-recovery-v1"
 AUTO_HEALING_RECOVERY_FILENAME = "standby-auto-healing-recovery.json"
 AUTO_HEALING_CAPABILITY = "vm-ha-standby-auto-healing-policy-v4"
 REBOUND_POLICY_CAPABILITY = "vm-ha-rebound-policy-v1"
+# Peer policy evidence older than this cannot authorize an ordinary standby start.
+PEER_POLICY_MAX_AGE_SECONDS = 30.0
 AUTO_HEALING_REQUEST_SCHEMA = "nebius-vpngw/vm-ha-auto-healing-policy-request-v3"
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 _IDENTIFIER_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$")
@@ -943,24 +945,32 @@ def peer_policy_evidence_reason(
     return None
 
 
+def peer_heartbeat_age(heartbeat: PeerHeartbeat, *, now: float) -> float | None:
+    """Return seconds since the peer sent this heartbeat, or None if unparseable."""
+
+    from datetime import datetime
+
+    try:
+        sent_at = datetime.fromisoformat(heartbeat.sent_at.removesuffix("Z") + "+00:00").timestamp()
+    except ValueError:
+        return None
+    return now - sent_at
+
+
 def peer_policy_agrees(
     record: AutoHealingPolicyRecord,
     heartbeat: PeerHeartbeat | None,
     *,
     now: float,
-    max_age_seconds: float = 30.0,
+    max_age_seconds: float = PEER_POLICY_MAX_AGE_SECONDS,
 ) -> bool:
     """Require fresh authenticated peer evidence for one committed decision."""
 
     if heartbeat is None or record.phase is not AutoHealingPolicyPhase.COMMITTED:
         return False
-    try:
-        from datetime import datetime
-
-        sent_at = datetime.fromisoformat(heartbeat.sent_at.removesuffix("Z") + "+00:00").timestamp()
-    except ValueError:
+    age = peer_heartbeat_age(heartbeat, now=now)
+    if age is None:
         return False
-    age = now - sent_at
     return bool(
         0 <= age <= max_age_seconds
         and heartbeat.cluster_id == record.cluster_id

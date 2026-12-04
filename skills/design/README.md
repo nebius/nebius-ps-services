@@ -180,8 +180,8 @@ for original/editorial/framework comparisons and installation gates.
   design commitment.
 - Use `system-design-rules` to review an existing proposal, ADR, or design
   against a checklist.
-- Use `sdlc-create-design` and `sdlc-create-plan` inside the Agentic SDLC
-  workflow for SDLC-owned `docs/design.md`, `FEAT-*` IDs, and locked plans.
+- Use `maintain-project-specs` to publish canonical `docs/requirements.md`,
+  `docs/design.md`, and stable requirement/design IDs.
 - Use the relevant implementation skill for an implementation-only request.
   An active design task may continue after its plan only when implementation
   was explicitly requested and host mode permits it.

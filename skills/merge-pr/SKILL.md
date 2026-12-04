@@ -150,8 +150,8 @@ ordinary un-enrolled protocol below does not run in that profile.
    exact-result CI and configured Pages settle, using the fixed 86,400-second
    deadline from first merge or an inherited caller deadline. No rerun resets it.
    Publish-release instead owns service-specific qualification and never passes
-   this flag merely to wait for unrelated CI or Pages. Agentic SDLC retains its
-   separately accepted result-verification boundary.
+   this flag merely to wait for unrelated CI or Pages. Retained historical bindings do not
+   authorize this ordinary merge path.
 8. Return the recorded merge and containment evidence for guarded outer local
    completion. Pending asynchronous CI does not keep an ordinary merge grant open.
    If the user changed branches or added work, preserve it: report the remote

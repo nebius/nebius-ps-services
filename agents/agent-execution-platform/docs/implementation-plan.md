@@ -1,7 +1,9 @@
 # Implementation plan
 
 Edition1.41, active design revision2026-11-25. This is a design handoff, not
-application implementation. All packages remain not-started. Preserve the
+whole-application completion evidence. W-01 has partial local identity, access,
+admission and shared AEP/ASA WebUI foundations. Complete runtime and support
+workflows and all whole-package acceptance remain pending. Preserve the
 existing dependency graph and W-08 separate 8A candidate / 8B production exits.
 The operator supplies Kubernetes and qualified external infrastructure in Phase0.
 

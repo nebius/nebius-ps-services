@@ -1,6 +1,6 @@
 ---
 name: design
-description: "Design non-SDLC features, architectures, ADRs, or portable HTML; extract and research local draft packages into project specs with --extract-once. Ground plans in code and docs; implement only on explicit request. Use research for due diligence, ai-agent-design for AI behavior, app-stack/ai-stack for stack choices, and nebius for Nebius constraints. Route unknown failures to troubleshoot and checklist reviews to system-design-rules."
+description: "Design features, architectures, ADRs, or portable HTML; extract and research local draft packages into project specs with --extract-once. Ground plans in code and docs; implement only on explicit request. Use research for due diligence, ai-agent-design for AI behavior, app-stack/ai-stack for stack choices, and nebius for Nebius constraints. Route unknown failures to troubleshoot and checklist reviews to system-design-rules."
 ---
 
 # Design
@@ -40,10 +40,6 @@ Use available native tools; an unavailable required capability is a blocker,
 never permission to bypass a guard or claim unobserved behavior.
 
 ## Purpose
-
-When called by `sdlc-create-design`, use advisory methodology only: consume the
-frozen source/spec scope and return decisions, contradictions and evidence. Do
-not start an implementation planner/coordinator or publish canonical specs.
 
 Use this skill to turn a software idea, feature request, application concept or
 standalone portable HTML artifact into an evidence-backed design and
@@ -122,9 +118,8 @@ second writer. Preserve its advisory status and any enclosing workflow's gates.
   `app-stack`, or `ai-stack` directly according to the undecided layer.
 - Do not create repository or component scaffolding directly. A completed
   design may emit an optional handoff for `scaffold-project` under existing creation authority.
-- Do not use inside an active Agentic SDLC workflow unless the coordinator
-  routes here explicitly. Use `sdlc-create-design` and `sdlc-create-plan` for
-  SDLC-owned `docs/design.md` and locked feature plans.
+- Preserve retained historical workflow ownership. Archived phases cannot be
+  invoked or used to authorize new design/publication work.
 - Do not write tickets, Slack messages, Confluence pages, commits, PRs, or
   external changes unless the user switches to the matching explicit workflow.
 
@@ -328,7 +323,7 @@ explicitly requested and the host permits writes, and `--extract-once` is absent
    since planning; preserve unrelated edits.
 2. Hand canonical decisions to `maintain-project-specs`, then implement the
    scoped plan through suitable implementation skills or native tools when no
-   specialist applies. Honor explicit-only specialist and SDLC ownership.
+   specialist applies. Honor explicit-only specialists and retained workflow ownership.
 3. Run focused verification and `$align` on changed surfaces. Return delivery
    evidence to `maintain-project-specs` and report implemented versus unverified
    behavior. This continuation does not authorize commits, publishing or live

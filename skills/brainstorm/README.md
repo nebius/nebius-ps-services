@@ -29,6 +29,5 @@ the appropriate workflow skill.
 - `design` owns concrete design synthesis and `/plan` handoffs.
 - `system-design-rules` owns formal checklist review of design proposals,
   ADRs, and architecture options.
-- `sdlc-gather-context` owns Agentic SDLC context-pack creation.
 - `global-context-management` owns complex implementation context hygiene after
   the user switches from discussion to execution.

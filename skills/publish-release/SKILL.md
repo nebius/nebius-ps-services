@@ -124,6 +124,9 @@ setup. Complete follows every step below.
    Complete publication retains merge authorization and ownership of the original
    grant/deadlines; create-pr's default PR-only boundary does not close this task.
    Nested code-review covers the final candidate before push/PR publication.
+   For optional project metadata preparation, follow
+   [the version contract](references/version-contract.md). Preserve projects
+   without it and existing SCM/static/non-Python versioning methods.
 5. Run local review-pr and safe repairs through create-pr's private preparation
    handoff. Bind the final reviewed pushed PR/head to the checkpoint, then invoke
    merge-pr for Actions approval and guarded merge. Do not wait for human approval
@@ -149,6 +152,8 @@ setup. Complete follows every step below.
 8. Create and runtime-verify the annotated tag locally, checkpoint its exact
    object and public tag metadata, then push the exact object. On resume, inspect
    remote state first and restore only that same object if the clone was lost.
+   Run the private version check against the exact isolated merged checkout
+   before initial tagging and every resumed push; never rewrite metadata there.
 9. Wait for the exact tag/commit/workflow, including environment approvals.
    Download expected release artifacts; verify versions, sizes and available
    SHA-256 digests before marking the release complete.
@@ -248,6 +253,8 @@ timeout and exact resume command. Report skipped or unverified lanes explicitly.
 
 - `references/orchestration.md`: owner handoffs, helper calls and recovery.
 - `scripts/release_session.py`: private checkpoints, observation and deadlines.
+- `references/version-contract.md`: optional project-owned metadata preparation.
+- `scripts/release_version.py`: private adapter checks and bounded execution.
 - `scripts/publish-release-doer.sh`: content, local tag, exact push and wheel checks.
 - `assets/`: optional changelog and runnable helper templates.
 

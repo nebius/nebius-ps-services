@@ -16,9 +16,7 @@ from pathlib import Path, PurePosixPath
 from zipfile import ZipFile
 
 PACKAGE = "aep_deployment"
-# Populate with exact package-relative files required by the selected profile.
-# For systemd, include each generated unit/timer; do not leave the list empty.
-RESOURCES: tuple[str, ...] = ()
+RESOURCES: tuple[str, ...] = ("data/domain.schema.json",)
 
 VERIFY = """
 import importlib, importlib.metadata, importlib.resources, json, pathlib, sys
@@ -33,6 +31,39 @@ assert all(pathlib.Path(p).resolve().is_relative_to(pathlib.Path(sys.prefix).res
 assert importlib.metadata.version(name) == version, 'distribution version mismatch'
 for resource in resources:
     assert importlib.resources.files(package).joinpath(resource).is_file(), resource
+from aep_deployment.domain_storage import validate_binding
+try:
+    validate_binding({})
+except ValueError as exc:
+    assert str(exc) == 'Invalid domain storage binding', 'schema consumer failed'
+else:
+    raise AssertionError('schema validation did not reject an invalid binding')
+from aep_deployment.plan import normalize_owned_resources
+profile = {'metadata': {'name': 'smoke', 'owner': 'owner'}, 'spec': {
+    'cluster_binding': 'cluster', 'namespace_bindings': {'control': 'control'},
+    'project_execution': {'namespace_prefix': 'aep-project'},
+    'installation': {'operators': (), 'kubernetes_sites': ()},
+}}
+instance = dict(instance_id='core', unit_id='core', mode='install',
+    cluster_binding='cluster', namespace='control', release_name='core', owner_id='owner',
+    ownership_evidence_ref=None, release_manifest_digest='a' * 64, artifact_bindings={},
+    values_digest='b' * 64, needs=(), postcondition_ids=(), site_binding_id=None,
+    configuration_digest='c' * 64, build_id=None)
+result = normalize_owned_resources(profile=profile, deployment_id='smoke',
+    instances=(instance,), cluster_owners={}, observations=None, rendered={
+        'kind_scopes': {('', 'v1', 'ConfigMap'): 'Namespaced'},
+        'objects': ({'owner_instance_id': 'core', 'object': {
+            'apiVersion': 'v1', 'kind': 'ConfigMap',
+            'metadata': {'name': 'settings', 'namespace': 'control'}}},),
+    })
+assert result == ({'cluster_binding': 'cluster', 'api_group': '', 'kind': 'ConfigMap',
+    'namespace': 'control', 'name': 'settings', 'owner_instance_id': 'core'},)
+try:
+    result[0]['name'] = 'changed'
+except TypeError:
+    pass
+else:
+    raise AssertionError('normalized ownership is mutable')
 """
 
 
@@ -41,12 +72,8 @@ def run(args: list[str], *, cwd: Path, env: dict[str, str]) -> None:
 
 
 def package_member(path: PurePosixPath) -> bool:
-    return not any(
-        part.startswith(".") or part == "__pycache__" for part in path.parts
-    ) and (
-        path.suffix in {".py", ".pyi"}
-        or path.name == "py.typed"
-        or path.as_posix() in RESOURCES
+    return not any(part.startswith(".") or part == "__pycache__" for part in path.parts) and (
+        path.suffix in {".py", ".pyi"} or path.name == "py.typed" or path.as_posix() in RESOURCES
     )
 
 
@@ -101,9 +128,7 @@ def main() -> None:
         temporary = Path(directory).resolve()
         dist = temporary / "dist"
         # Default build creates an sdist, then a wheel in fresh extracted staging.
-        run(
-            [sys.executable, "-m", "build", "--outdir", str(dist)], cwd=project, env=env
-        )
+        run([sys.executable, "-m", "build", "--outdir", str(dist)], cwd=project, env=env)
         sources = list(dist.glob("*.tar.gz"))
         if len(sources) != 1:
             raise RuntimeError("Expected exactly one freshly built source distribution")
@@ -112,11 +137,7 @@ def main() -> None:
         if len(wheels) != 1:
             raise RuntimeError("Expected exactly one freshly built wheel")
         with ZipFile(wheels[0]) as archive:
-            entries = [
-                name
-                for name in archive.namelist()
-                if name.endswith(".dist-info/METADATA")
-            ]
+            entries = [name for name in archive.namelist() if name.endswith(".dist-info/METADATA")]
             if len(entries) != 1:
                 raise RuntimeError("Expected one wheel METADATA file")
             metadata_root = entries[0].split("/")[0]

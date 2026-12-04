@@ -8,7 +8,9 @@ describe("App", () => {
     render(<App />);
 
     expect(
-      screen.getByRole("heading", { name: "Agent Execution Platform" }),
+      screen.getByRole("heading", {
+        name: "Agent Execution Platform + AI Support Agent",
+      }),
     ).toBeInTheDocument();
   });
 });

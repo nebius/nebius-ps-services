@@ -1,6 +1,6 @@
 ---
 name: nebius-grafana-query
-description: "Run read-only Nebius Grafana MCP queries for scoped dashboards, PromQL, Loki, or Tempo, including troubleshoot/SDLC evidence. Never install or configure MCP, repair auth/IAM, query audit logs, diagnose causes, grade acceptance, or mutate Grafana."
+description: "Run read-only Nebius Grafana MCP queries for scoped dashboards, PromQL, Loki, or Tempo, including troubleshooting evidence. Never install or configure MCP, repair auth/IAM, query audit logs, diagnose causes, grade acceptance, or mutate Grafana."
 ---
 
 # Nebius Grafana Query
@@ -34,7 +34,7 @@ Answer read-only Nebius observability questions through the configured
 `grafana-nebius` MCP server. Discover the available Grafana datasources,
 labels, tags, metrics, dashboards, and tools before issuing bounded queries
 against scopes authorized to the pinned human user. When selected by
-`troubleshoot` or `sdlc-evaluate`, return bounded structured facts without
+`troubleshoot`, return bounded structured facts without
 owning diagnosis, remediation, or evaluation grading.
 
 ## Runtime Boundary
@@ -76,8 +76,8 @@ In evidence-provider mode, accept only the request envelope defined in
 - Ask for missing tenant/project/resource scope when the request would
   otherwise be ambiguous. Do not infer authority from conversation, profiles,
   filenames, task state, or persistent memory.
-- An explicit user scope or an explicit scope recorded in active SDLC
-  requirements may authorize evidence-provider access. Repository service
+- An explicit current user scope authorizes evidence-provider access. Historical
+  SDLC records do not grant that authority. Repository service
   catalogs, deployment manifests, Helm, Terraform, and CI metadata may narrow
   selectors inside that authority but never grant or broaden it.
 - Use placeholders in reusable examples. Never persist real project IDs,
@@ -89,12 +89,11 @@ Choose one mode before calling tools:
 
 - **Direct report mode:** answer a user observability request with the existing
   ranked Markdown report and workflow below.
-- **Evidence-provider mode:** run only after `troubleshoot` or `sdlc-evaluate`
+- **Evidence-provider mode:** run only after `troubleshoot`
   supplies a decision-changing evidence question, authoritative scope,
   deterministic selectors, absolute windows, one provider-valid
   `signal_fit`, total and per-stage remaining budgets, and caller-owned
-  connectivity state. Require a provider-valid `criterion_fit` for
-  `sdlc-evaluate`. Read `references/evidence-provider.md`, reject invalid fits
+  connectivity state. Reject archived SDLC consumers before querying. Read `references/evidence-provider.md`, reject invalid fits
   before readiness, attempt no more than one admitted data query, and return
   its fixed facts envelope.
 

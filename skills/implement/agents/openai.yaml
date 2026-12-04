@@ -1,6 +1,6 @@
 interface:
   display_name: "Implement"
-  short_description: "Implement projects with automatic worktrees and workers"
-  default_prompt: "Use $implement with the current plan or an inline implementation request; use $implement continue [project-folder] to resume and $implement status [project-folder] to inspect objectives from original folders. Freeze the objective and execution basis, validate isolated workers, and deliver verified local changes automatically."
+  short_description: Implement a request in the current checkout
+  default_prompt: Use $implement for the accepted request or plan in the current checkout. Inspect relevant code, make focused changes with existing tools, run appropriate checks, review and align, then continue until complete or concretely blocked. No formal SDLC loop, increment contract, engine, database or worktree is required. Optional authorized independent workers have a soft ceiling of eight subject to actual limits. Preserve unrelated work and explicit limits; do not invent retry budgets. Session actions are instructions; status is read-only and reporting does not reconnect or wake idle work.
 policy:
   allow_implicit_invocation: false

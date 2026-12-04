@@ -9,10 +9,10 @@ All notable changes to this project are tracked here. This changelog follows
 - Normalize terminal styling in create-help assertions while preserving their
   directory and canonical-config contract checks.
 
-- Prepend plain-language steps and a copyable administrator message to Tailscale
-  onboarding requests and Markdown exports. Explain credential delivery and tag
-  ownership using the selected configuration; retain full JSON and JSON-only output.
-  Preserve literal Markdown handoff text and escape nonprinting terminal characters.
+- Keep Tailscale onboarding requests and Markdown exports concise: one copyable
+  administrator message and a short next step, with complete detail available
+  through `--json` and the separate JSON export. Preserve exact access, approval,
+  credential-mode and tag-ownership details, literal Markdown and escaped controls.
 
 - Keep deployment recovery identity consistent between terminal and noninteractive
   runs when Soperator is not enabled. Exclude inapplicable Slurm job controls;

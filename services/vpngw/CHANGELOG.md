@@ -66,13 +66,6 @@ All notable changes to this project are tracked here. This changelog follows
   change a VM-HA deployment's workload subnets there; review its dry run, and
   narrow `gateway.local_prefixes` to keep a subnet out. The support bundle exports
   the workload routes of a VM-HA target whose subnet is in another project.
-- Fix Single-VM BGP route reconciliation that could stop making progress. When
-  the agent resumed a route plan, it re-observed the whole route inventory twice
-  for every request already verified, so each resumed tick cost more than the
-  last. Once about two requests were verified, the tick's 4-second budget expired
-  before the next request, the plan stayed pending, and `apply` refused while it
-  waited. A resume now re-proves all verified effects once and continues with the
-  next request; every new request is still admitted against a fresh observation.
 - Fix Single-VM BGP route reconciliation that stopped for good after a lost
   reply. When the agent's 4-second tick timed out a route creation the platform
   had accepted, the next tick's resend was answered `ALREADY_EXISTS`, recorded
@@ -94,6 +87,69 @@ All notable changes to this project are tracked here. This changelog follows
   recovers on its next `apply` with this release: after you review the
   predecessor retirement, the refused plan is archived (the cloud created
   nothing for it) and the fresh plan names the copy anew.
+
+## [nebius-vpngw-v0.8.0] - 2026-12-03
+
+- Stop the VM-HA warm-standby rearm service from holding the rearm lock for
+  cloud reads every second when it has nothing to do (#305). With the standby
+  Running, or with a receipt the peer's ownership has superseded, each pass
+  still made three provider reads and rewrote its checkpoint and status, so the
+  tunnel runtime, transfer effects, restoration completion and promotion receipt
+  commit, which try that lock once, skipped about half their passes. These
+  outcomes are now remembered:
+  - A new receipt, checkpoint, peer binding, restoration or auto-healing record,
+    retry request or accepted Start still acts on the next pass.
+  - The owner re-reads every 30 seconds while the standby's last heartbeat is
+    at most 5 seconds old, or older than the 30-second auto-healing window.
+  - Between 5 and 30 seconds, while auto-healing could still restart a stopped
+    standby, it re-reads on every pass as before, so that restart keeps its
+    timing.
+  - Cached Running passes read fresh accepted heartbeat evidence through one
+    retained store reader, avoiding repeated directory fsyncs under the lock.
+  - A transfer effect deferred because the lock is busy is now logged as a
+    `writer-busy` VM-HA effect event.
+
+- Refine VM-HA DHCP-renewal readiness for BGP-only owners, warm standbys and
+  promotion (#253). Overlapping configured, learned or retained workload
+  prefixes, including defaults, require proven effective-route equivalence;
+  actual covering VPN routes, ambiguous or selector-specific defaults, and
+  changed final route evidence remain fail-closed. Static/mixed pairs and cold
+  standby retain strict rejection. Existing fencing, destination protection,
+  cleanup ownership and observational status classifications are preserved.
+
+- Accept the former owner's planned reboot before its first rolling-upgrade
+  package submission. Recheck unchanged package and dependency evidence after
+  verified restoration and writer fencing; preserve previously admitted work
+  and continue to reject every other predecessor change.
+
+- Refresh strict SSH authority after a rolling upgrade's planned Compute
+  transfer and standby restoration. Retain exact lifecycle identities and host
+  keys, rebind prepared authority on resume, and share one restoration deadline
+  across cloud discovery, identity verification and guest readiness. This avoids
+  waiting on stale pre-transfer Compute revisions after the pair has recovered.
+
+- Explain, and usually ride out, another package manager's in-flight dpkg work
+  during gateway package inspection. About 15 minutes after boot the Nebius
+  observability-agent updater upgrades its package. If `apply` inspected a
+  gateway in that window, `dpkg --audit` was non-empty and `apply` failed with an
+  unexplained `unknown-failure`. Inspection now re-checks for up to 30 seconds
+  within its existing budget, bounds each retry observation, and reads a fresh
+  package snapshot after the audit is clean. Work that
+  persists refuses before any change with the retryable
+  `guest-package-work-in-progress` cause, naming the member and advising a retry
+  after the other package manager finishes. `apply` still never plans over package
+  work it does not own.
+- Name the gateway's closed error code when a guest failure has no specific
+  recovery advice, instead of only "no success is confirmed" and
+  `unknown-failure`.
+
+- Fix Single-VM BGP route reconciliation that could stop making progress. When
+  the agent resumed a route plan, it re-observed the whole route inventory twice
+  for every request already verified, so each resumed tick cost more than the
+  last. Once about two requests were verified, the tick's 4-second budget expired
+  before the next request, the plan stayed pending, and `apply` refused while it
+  waited. A resume now re-proves all verified effects once and continues with the
+  next request; every new request is still admitted against a fresh observation.
 
 - Re-check the VM-HA shared-allocation cloud owner before the first apply lock,
   writer stop, or owner-adoption declaration of a coordinated stopped-pair

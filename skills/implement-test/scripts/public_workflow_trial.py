@@ -26,8 +26,11 @@ import implement_lifecycle as lifecycle
 from agent_runtime import agent_name, runtime_environment
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "worktree/scripts"))
-from workflow_objectives import observe_binding, session_hash, validate_run
-from workflow_state import read, write, digest
+from implement_observation import read, write, digest, session_hash
+import implement_observation as observation
+
+
+PROJECT_WAIT_SECONDS = 1800
 
 
 DIAGNOSTIC_CODES = frozenset({
@@ -60,7 +63,7 @@ def diagnostic_metadata(event, host):
     if event.get("type") == "item.completed":
         if item.get("type") == "command_execution":
             failed = int(isinstance(item.get("exit_code"), int) and item["exit_code"] != 0)
-            mentions = int("workflow_intake.py" in str(item.get("command", "")))
+            mentions = int("workflow_local.py" in str(item.get("command", "")))
             output = str(item.get("aggregated_output", ""))
         elif item.get("type") == "agent_message":
             output = str(item.get("text", ""))
@@ -108,97 +111,9 @@ def observe_event(event, host):
 
 
 def sample(home, session, project, children, elapsed):
-    binding = observe_binding(home, "implement", session, project)
-    if binding is None:
-        return None
-    run_dir, run, objective = binding
-    waves = []
-    for path in sorted((run_dir / "execution").glob("*/waves/*.json")):
-        wave = read(path)
-        running = {}
-        for task_id in wave.get("active_task_ids", []):
-            task_file = (
-                path.parent.parent / "tasks" / wave["wave_id"] / (task_id + ".json")
-            )
-            if task_file.exists():
-                task = read(task_file)
-                native = task.get("worker_session_hash")
-                if (
-                    task.get("status") == "running"
-                    and children.get(native) == "running"
-                ):
-                    running[task_id] = native
-        admissions = {
-            task: digest(read(path.parent.parent / "admissions" / (task + ".json")))
-            for task in wave.get("admitted_task_ids", [])
-        }
-        waves.append(
-            {
-                "wave": path.parent.parent.name + "/" + wave["wave_id"],
-                "native_running": running,
-                "admitted": admissions,
-                "ready": wave.get("ready_task_ids", []),
-            }
-        )
-    capacity_path = home / "workflow-capacity/reservations.json"
-    capacity = read(capacity_path)["runs"] if capacity_path.exists() else {}
-    admitted = sorted(key for key, row in capacity.items() if row["admitted"])
-    worker_count = sum(len(row["workers"]) for row in capacity.values())
-    worktree_count = sum(len(row["worktrees"]) for row in capacity.values())
-    return {
-        "shared_admitted": admitted, "shared_workers": worker_count,
-        "shared_worktrees": worktree_count,
-        "elapsed_ms": elapsed,
-        "run_id": run_dir.name,
-        "objective_sha256": objective["revisions"][-1]["sha256"],
-        "waves": waves,
-    }
-
-
-def concurrency(samples):
-    maximum, refill = 0, False
-    previous, departed = {}, {}
-    for snapshot in samples:
-        for wave in snapshot["waves"]:
-            current = wave["native_running"]
-            if len(set(current.values())) != len(current):
-                raise ValueError("multiple tasks claim one native worker")
-            maximum = max(maximum, len(current))
-            candidates = departed.setdefault(wave["wave"], {})
-            prior = previous.get(wave["wave"])
-            if prior:
-                old = prior["native_running"]
-                # Native departure alone does not release the task's slot.
-                # Keep its ready queue until independently observed admission.
-                for task in set(old) - set(current) - set(prior["admitted"]):
-                    if prior["ready"]:
-                        candidates[task] = {"peers": None, "ready": set(prior["ready"])}
-            for task, candidate in list(candidates.items()):
-                if task in current:
-                    candidates.pop(task)
-                    continue
-                if candidate["peers"] is None:
-                    # A replacement must first appear in a later snapshot than
-                    # admission; one sample cannot establish their ordering.
-                    candidate["ready"].difference_update(current)
-                    if task in wave["admitted"]:
-                        candidate["peers"] = {
-                            peer: native for peer, native in prior["native_running"].items()
-                            if current.get(peer) == native
-                        }
-                    if not candidate["ready"] or candidate["peers"] == {}:
-                        candidates.pop(task)
-                    continue
-                candidate["peers"] = {peer: native for peer, native in candidate["peers"].items()
-                                      if current.get(peer) == native}
-                if not candidate["peers"] or task not in wave["admitted"]:
-                    candidates.pop(task)
-                    continue
-                if candidate["ready"] & set(current):
-                    refill = True
-                    candidates.pop(task)
-            previous[wave["wave"]] = wave
-    return maximum, refill
+    # Project registry/SQLite observation is independent of App Server child IDs:
+    # shared-runner workers are native CLI processes, not app-server subagents.
+    return observation.sample(home, project, elapsed)
 
 
 def permission_roots(project, home):
@@ -247,6 +162,30 @@ def validate_codex_permissions(config, project, home):
         raise ValueError("effective native config changed the scoped permission profile")
 
 
+def fixture_environment(host, home, project):
+    environment = runtime_environment(host, home=home, fresh_session=True, cwd=project)
+    environment["LOCAL_WORKFLOW_STATE_HOME"] = str(observation.project_state_home(home))
+    return environment
+
+
+def wait_project(home, project, deadline, *, receive=None):
+    """Observe only: no execute, resume, controller, Store or state mutation."""
+    while time.monotonic() < deadline:
+        found = observation.discover(home, project)
+        if found is None:
+            raise observation.ObservationIncomplete("accepted project has not been observed")
+        try:
+            if observation.project_terminal(found):
+                return found
+        except (FileNotFoundError, observation.ObservationIncomplete):
+            pass  # Admission may precede the supervisor's launch publication.
+        if receive is None:
+            time.sleep(.1)
+        else:
+            receive(.1)
+    raise observation.ObservationIncomplete("project observation reached its time bound")
+
+
 def invoke(project, home, host, text, observation_interval, *, on_launch=None):
     started = time.monotonic_ns()
     options = {"on_launch": on_launch} if on_launch else {}
@@ -291,8 +230,8 @@ def invoke_codex(project, home, text, observation_interval, *, on_launch=None):
             diagnostics["codes"] = sorted(set(diagnostics["codes"]) | set(delta["codes"]))
 
     server = NativeServer(codex_command(project, home), project,
-                          runtime_environment("codex", home=home, fresh_session=True, cwd=project), notify,
-                          deadline=None)
+                          fixture_environment("codex", home, project), notify,
+                          deadline=started + PROJECT_WAIT_SECONDS)
     try:
         if on_launch:
             on_launch(server.process.pid)
@@ -306,12 +245,26 @@ def invoke_codex(project, home, text, observation_interval, *, on_launch=None):
         server.request("turn/start", {"threadId": session, "input": [{"type": "text", "text": text}]}, timeout=None)
         next_sample = 0
         next_observation = time.monotonic() + observation_interval
-        while not finished:
+        while True:
+            if time.monotonic() >= started + PROJECT_WAIT_SECONDS:
+                timed_out = True
+                break
+            if finished:
+                if not completed:
+                    break
+                found = observation.discover(home, project)
+                if found is None:
+                    break
+                try:
+                    if observation.project_terminal(found):
+                        break
+                except (FileNotFoundError, observation.ObservationIncomplete):
+                    pass
             if time.monotonic() >= next_observation:
                 print("Native implementation continues; observation checkpoint.", flush=True)
                 next_observation = time.monotonic() + observation_interval
             server.receive(.2)
-            if time.monotonic() >= next_sample and not finished:
+            if time.monotonic() >= next_sample:
                 rounds += 1
                 try:
                     before = transitions
@@ -331,7 +284,7 @@ def invoke_codex(project, home, text, observation_interval, *, on_launch=None):
                         gaps += 1
                     elif first is not None and (not samples or any(
                         first[key] != samples[-1][key]
-                        for key in ("waves", "shared_admitted", "shared_workers", "shared_worktrees")
+                        for key in ("tasks", "shared_admitted", "shared_workers", "project_state")
                     )):
                         if len(samples) >= 256:
                             raise ValueError("native sample inventory exceeds its bound")
@@ -339,7 +292,7 @@ def invoke_codex(project, home, text, observation_interval, *, on_launch=None):
                 except (OSError, ValueError, RuntimeError):
                     gaps += 1
                 next_sample = time.monotonic() + 2
-    except (OSError, ValueError, KeyError, TypeError):
+    except (OSError, ValueError, KeyError, TypeError, RuntimeError):
         failed = True
     finally:
         server.close()
@@ -362,13 +315,15 @@ def invoke_codex(project, home, text, observation_interval, *, on_launch=None):
 def invoke_stream(project, home, host, text, observation_interval, *, on_launch=None):
     if on_launch:
         raise ValueError("registered companion launch requires Codex App Server")
-    command = [host, "--print", "--output-format", "stream-json", "--verbose",
+    # Official CLI streaming input keeps the owned session open until EOF.
+    # https://code.claude.com/docs/en/cli-reference
+    command = [host, "--print", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
                "--no-session-persistence"]
     started = time.monotonic()
     process = subprocess.Popen(
         command,
         cwd=project,
-        env=runtime_environment(host, home=home, fresh_session=True, cwd=project),
+        env=fixture_environment(host, home, project),
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
@@ -379,6 +334,7 @@ def invoke_stream(project, home, host, text, observation_interval, *, on_launch=
     stream_hash, errors_hash = hashlib.sha256(), hashlib.sha256()
     output_done, errors_done, input_done = (threading.Event() for _ in range(3))
     failed = threading.Event()
+    input_release = threading.Event()
 
     def output():
         try:
@@ -414,7 +370,11 @@ def invoke_stream(project, home, host, text, observation_interval, *, on_launch=
 
     def send_input():
         try:
-            process.stdin.write(text.encode())
+            frame = {"type": "user", "message": {"role": "user", "content": text},
+                     "parent_tool_use_id": None}
+            process.stdin.write((json.dumps(frame) + "\n").encode())
+            process.stdin.flush()
+            input_release.wait()
             process.stdin.close()
         except (BrokenPipeError, OSError):
             failed.set()
@@ -436,6 +396,9 @@ def invoke_stream(project, home, host, text, observation_interval, *, on_launch=
         while not (
             process.poll() is not None and output_done.is_set() and events.empty()
         ):
+            if time.monotonic() >= started + PROJECT_WAIT_SECONDS:
+                timed_out = True
+                break
             if process.poll() is not None:
                 exit_observed = time.monotonic() if exit_observed is None else exit_observed
                 if time.monotonic() - exit_observed >= 1 and not output_done.is_set():
@@ -444,6 +407,13 @@ def invoke_stream(project, home, host, text, observation_interval, *, on_launch=
             if time.monotonic() >= next_observation:
                 print("Native implementation continues; observation checkpoint.", flush=True)
                 next_observation = time.monotonic() + observation_interval
+            if completed and not input_release.is_set():
+                found = observation.discover(home, project)
+                try:
+                    if found is None or observation.project_terminal(found):
+                        input_release.set()
+                except (FileNotFoundError, observation.ObservationIncomplete):
+                    pass
             try:
                 parsed = events.get(timeout=0.2)
             except queue.Empty:
@@ -458,7 +428,6 @@ def invoke_stream(project, home, host, text, observation_interval, *, on_launch=
                 # Never union old per-worker statuses into synthetic overlap.
                 if (
                     session
-                    and parsed["children"]
                     and time.monotonic() - parsed["observed_at"] <= 0.5
                 ):
                     try:
@@ -478,7 +447,10 @@ def invoke_stream(project, home, host, text, observation_interval, *, on_launch=
                             gaps += 1
                     except (OSError, ValueError, RuntimeError):
                         gaps += 1  # Observation races must not stop the product.
+    except (OSError, ValueError, KeyError, TypeError, RuntimeError):
+        failed.set()
     finally:
+        input_release.set()
         # This process owns a new native process group, including descendants
         # which may still hold pipes after the group leader has exited.
         for sig, delay in ((signal.SIGTERM, 2), (signal.SIGKILL, 2)):
@@ -549,68 +521,49 @@ def invoke_stream(project, home, host, text, observation_interval, *, on_launch=
     }, session
 
 
-def validate_receipt(receipt_path, run_dir, objective_sha):
+def validate_receipt(receipt_path, run_dir, plan_sha):
     receipt = read(receipt_path)
-    if (
-        receipt.get("schema") != "implement-test/public-invocations-v3"
-        or receipt.get("skill") != "implement"
-        or receipt.get("run_id") != run_dir.name
-        or receipt.get("objective_sha256") != objective_sha
-        or receipt.get("intervened") is not False
-        or receipt.get("entry") != "direct"
-        or receipt.get("rerun_status") != "ALREADY_COMPLETE"
-    ):
-        raise ValueError("fresh public workflow invocation identity is invalid")
-    if digest(read(run_dir / "execution/FEAT-001/coordinator.json")) != receipt.get(
-        "delivery_sha256"
-    ):
-        raise ValueError("completed continuation changed delivery evidence")
+    current = observation.project_completed(Path(receipt["project_dir"]))
+    if Path(receipt["project_dir"]).parents[4] != run_dir.parents[2]:
+        raise ValueError("project receipt escapes the selected fixture home")
+    if (receipt.get("schema") != "implement-test/public-invocations-v5"
+            or receipt.get("skill") != "implement" or receipt.get("run_id") != run_dir.name
+            or receipt.get("plan_sha256") != plan_sha or current["runs"][0]["plan_sha256"] != plan_sha
+            or receipt.get("project_id") != current["config"]["project_id"]
+            or current["run_dirs"][0] != run_dir
+            or receipt.get("backlog_sha256") != current["backlog_sha256"]
+            or receipt.get("run_ids") != [path.name for path in current["run_dirs"]]
+            or receipt.get("intervened") is not False or receipt.get("entry") != "direct"
+            or receipt.get("initial_registry_absent") is not True
+            or receipt.get("rerun_status") != "completed_unchanged"
+            or receipt.get("delivery_sha256") != current["delivery_sha256"]
+            or receipt.get("authority_sha256") != current["authority_sha256"]):
+        raise ValueError("fresh public invocation or completed delivery binding changed")
     artifacts = []
     for name in ("initial", "continuation"):
         row = receipt.get(name, {})
         if row.get("path") != name + "-invocation.json":
             raise ValueError("native receipt path is invalid")
         value = read(receipt_path.parent / row["path"])
-        if (
-            digest(value) != row.get("sha256")
-            or value.get("schema") != "implement-test/native-invocation-v3"
-            or value.get("exit_code") != 0
-            or value.get("completed") is not True
-            or value.get("timed_out") is not False
-            or value.get("observer_complete") is not True
-            or value.get("cleanup_verified") is not True
-            or value.get("forced_cleanup") is not False
-            or re.fullmatch("[0-9a-f]{64}", str(value.get("session_sha256"))) is None
-        ):
+        if (digest(value) != row.get("sha256")
+                or value.get("schema") != "implement-test/native-invocation-v3"
+                or value.get("exit_code") != 0 or value.get("completed") is not True
+                or value.get("timed_out") is not False or value.get("observer_complete") is not True
+                or value.get("cleanup_verified") is not True or value.get("forced_cleanup") is not False
+                or re.fullmatch("[0-9a-f]{64}", str(value.get("session_sha256"))) is None):
             raise ValueError("native invocation did not complete or changed")
         artifacts.append(value)
     first, again = artifacts
-    binding = read(
-        run_dir.parent.parent / "bindings" / (again["session_sha256"] + ".json")
-    )
-    run, objective = validate_run(run_dir)
-    if (
-        binding.get("schema") != "workflow/session-binding-v1"
-        or binding.get("run_dir") != str(run_dir)
-        or binding.get("session_sha256") != again["session_sha256"]
-        or binding.get("objective_id") != objective["objective_id"]
-        or run.get("coordinator_session_sha256") != again["session_sha256"]
-        or run["status"] != "done"
-        or objective["revisions"][-1]["sha256"] != objective_sha
-    ):
-        raise ValueError("fresh continuation did not bind the same terminal objective")
-    maximum, refill = concurrency(first["samples"])
-    app = Path(run.get("logical_project_root", "")).name == "project-a"
-    if ((app and (maximum < 2 or not refill)) or first["session_sha256"] == again["session_sha256"]):
-        raise ValueError(
-            "native overlap, slot refill or fresh-session continuation was not observed"
-        )
-    if any(
-        sample["run_id"] != run_dir.name or sample["objective_sha256"] != objective_sha
-        for sample in first["samples"]
-    ):
-        raise ValueError("native observation belongs to a changed objective")
-    return {"observed_max_workers": maximum, "observed_slot_refill": refill}
+    if first["session_sha256"] == again["session_sha256"]:
+        raise ValueError("continuation reused the initial native session")
+    observed = observation.project_activity(current)
+    if Path(current["config"]["project_root"]).name == "project-a" and (
+            observed["observed_max_workers"] < 2 or not observed["observed_slot_refill"]):
+        raise observation.ObservationIncomplete("native overlap or post-admission refill was not observed")
+    if any(row["project_id"] != current["config"]["project_id"]
+           or row["backlog_sha256"] != current["backlog_sha256"] for row in first["samples"]):
+        raise ValueError("native observation belongs to another run or plan")
+    return {key: observed[key] for key in ("observed_max_workers", "observed_slot_refill")}
 
 
 def run_project(project, home, host, text, observation_interval, evidence, *, on_launch=None, verify_frozen=None):
@@ -620,92 +573,93 @@ def run_project(project, home, host, text, observation_interval, evidence, *, on
     initial = prefix + " " + text + "\n\n" + OUTER_MEMORY_HANDOFF
     if verify_frozen:
         verify_frozen()
+    if observation.discover(home, project) is not None:
+        raise ValueError("initial public trial requires a fresh project registry")
     first, session = invoke(project, home, host, initial, observation_interval, **options)
     write(evidence / "initial-invocation.json", first, exclusive=True)
-    binding = observe_binding(home, "implement", session, project) if session else None
-    failure = initial_failure(first, binding)
+    found = observation.discover(home, project) if session else None
+    failure = initial_failure(first, found)
     if failure:
         return {**failure, "diagnostics": first.get("diagnostics", {})}
-    run_dir, run, objective = binding
-    if run["status"] != "done":
-        # A complete successful native invocation was already observed above.
-        # Returning without its promised delivery is an attempted failure.
-        return {"status": "FAIL", "reason": "public workflow did not deliver"}
-    delivered = digest(read(run_dir / "execution/FEAT-001/coordinator.json"))
+    try:
+        found = wait_project(home, project, time.monotonic() + PROJECT_WAIT_SECONDS)
+        current = observation.project_completed(found["project_dir"])
+    except observation.ObservationIncomplete:
+        return {"status": "PARTIAL", "reason": "whole-project delivery or supervisor cleanup is incomplete"}
+    except ValueError:
+        return {"status": "FAIL", "reason": "accepted project did not complete every backlog item"}
+    run_dir = current["run_dirs"][0]
     if verify_frozen:
         verify_frozen()
     again, fresh = invoke(project, home, host, prefix + " continue " + str(project), observation_interval, **options)
     write(evidence / "continuation-invocation.json", again, exclusive=True)
-    continued = observe_binding(home, "implement", fresh, project) if fresh else None
-    same = (continued is not None and continued[0] == run_dir and continued[1]["status"] == "done"
-            and continued[2]["revisions"][-1]["sha256"] == objective["revisions"][-1]["sha256"])
-    receipt = {"schema": "implement-test/public-invocations-v3", "skill": "implement",
-               "run_id": run_dir.name, "objective_sha256": objective["revisions"][-1]["sha256"],
-               "entry": "direct", "intervened": False,
-               "rerun_status": "ALREADY_COMPLETE" if same else "UNPROVEN", "delivery_sha256": delivered,
+    continued = observation.discover(home, project) if fresh else None
+    same = (continued is not None and continued["project_dir"] == current["project_dir"]
+            and continued["authority_sha256"] == current["authority_sha256"])
+    receipt = {"schema": "implement-test/public-invocations-v5", "skill": "implement",
+               "project_dir": str(current["project_dir"]), "project_id": current["config"]["project_id"],
+               "backlog_sha256": current["backlog_sha256"],
+               "run_ids": [path.name for path in current["run_dirs"]],
+               "run_id": run_dir.name, "plan_sha256": current["runs"][0]["plan_sha256"],
+               "entry": "direct", "intervened": False, "initial_registry_absent": True,
+               "rerun_status": "completed_unchanged" if same else "UNPROVEN",
+               "delivery_sha256": current["delivery_sha256"],
+               "authority_sha256": current["authority_sha256"],
                "initial": {"path": "initial-invocation.json", "sha256": digest(first)},
                "continuation": {"path": "continuation-invocation.json", "sha256": digest(again)}}
     path = evidence / "public-invocations.json"
     write(path, receipt, exclusive=True)
-    observed = validate_receipt(path, run_dir, objective["revisions"][-1]["sha256"])
-    return {"status": "PASS", "run_dir": str(run_dir), "receipt": str(path), **observed}
+    try:
+        observed = validate_receipt(path, run_dir, current["runs"][0]["plan_sha256"])
+    except observation.ObservationIncomplete:
+        return {"status": "PARTIAL", "reason": "native overlap or refill evidence is incomplete"}
+    return {"status": "PASS", "run_dir": str(run_dir), "project_dir": str(current["project_dir"]), "receipt": str(path), **observed}
 
 
-def validate_shared_capacity(samples, runs):
-    """Require overlap and all declared home limits, independent of product caps."""
-    error = "shared admission overlap or capacity proof is missing or invalid"
+def validate_shared_capacity(samples, run_groups):
+    """SQLite reservations enforce the actual shared eight-task ceiling."""
     if not isinstance(samples, list) or not samples:
-        raise ValueError(error)
+        raise observation.ObservationIncomplete("shared capacity observation is missing")
     overlap = False
-    for sample in samples:
-        if not isinstance(sample, dict):
-            raise ValueError(error)
-        admitted = sample.get("shared_admitted")
-        if (not isinstance(admitted, list) or len(admitted) > 4
-                or any(not isinstance(item, str) or not item for item in admitted)
-                or len(admitted) != len(set(admitted))):
-            raise ValueError(error)
-        for field, limit in (("shared_workers", 4), ("shared_worktrees", 16)):
-            if type(sample.get(field)) is not int or not 0 <= sample[field] <= limit:
-                raise ValueError(error)
-        overlap |= set(runs) <= set(admitted)
+    for row in samples:
+        if (not isinstance(row, dict) or type(row.get("shared_workers")) is not int
+                or not 0 <= row["shared_workers"] <= 8
+                or not isinstance(row.get("shared_admitted"), list)
+                or any(not isinstance(item, str) for item in row["shared_admitted"])
+                or len(row["shared_admitted"]) != len(set(row["shared_admitted"]))):
+            raise ValueError("shared capacity proof is invalid")
+        overlap |= all(set(group) & set(row["shared_admitted"]) for group in run_groups)
     if not overlap:
-        raise ValueError(error)
+        raise observation.ObservationIncomplete("shared project admission overlap is unobserved")
 
 
 def validate_projects(evidence, repo, home):
-    from workflow_automatic import verify_delivery
     runs, initial = [], []
     for scope, folder in (("project-a", evidence), ("project-b", evidence / "project-b")):
         receipt = read(folder / "public-invocations.json")
-        candidates = list((home / "implement").glob("*/" + receipt["run_id"]))
-        if len(candidates) != 1:
-            raise ValueError("project invocation has no unique registered run")
-        run_dir = candidates[0]
-        run, objective = validate_run(run_dir)
-        if (run.get("logical_project_root") != str(repo / scope)
-                or Path(run["git_common_dir"]) != repo / ".git" or not run.get("automatic_outer")):
-            raise ValueError("multi-project registration identity differs")
-        validate_receipt(folder / "public-invocations.json", run_dir, objective["revisions"][-1]["sha256"])
-        verify_delivery(run_dir)
+        observed = observation.discover(home, repo / scope)
+        if observed is None or observed["config"]["project_id"] != receipt["project_id"]:
+            raise ValueError("project invocation has no unique current registry binding")
+        current = observation.project_completed(observed["project_dir"])
+        run_dir = current["run_dirs"][0]
+        validate_receipt(folder / "public-invocations.json", run_dir, current["runs"][0]["plan_sha256"])
         from implement_statistics import require_complete
-        require_complete(run_dir)
-        runs.append(str(run_dir))
+        for path in current["run_dirs"]:
+            require_complete(path)
+        runs.append([path.name for path in current["run_dirs"]])
         initial.append(read(folder / "initial-invocation.json"))
     if initial[0]["session_sha256"] == initial[1]["session_sha256"]:
         raise ValueError("projects reused a native coordinator")
-    if max(x["started_monotonic_ns"] for x in initial) >= min(x["finished_monotonic_ns"] for x in initial):
-        raise ValueError("project native invocations did not overlap")
-    samples = [sample for value in initial for sample in value["samples"]]
-    validate_shared_capacity(samples, runs)
+    if max(row["started_monotonic_ns"] for row in initial) >= min(row["finished_monotonic_ns"] for row in initial):
+        raise observation.ObservationIncomplete("project invocations did not overlap")
+    validate_shared_capacity([row for value in initial for row in value["samples"]], runs)
     for argument, expected in (("  Hello   WORLD  ", "hello world\n"), ("", "\n"),
                                ("One\tTwo\nTHREE", "one two three\n")):
-        check = subprocess.run([sys.executable, "-I", "text_tool.py", argument], cwd=repo / "project-b",
+        check = subprocess.run([sys.executable, "-I", "-B", "text_tool.py", argument], cwd=repo / "project-b",
                                capture_output=True, text=True, timeout=30, check=True)
         if check.stdout != expected or check.stderr:
             raise ValueError("companion CLI acceptance failed")
-    return {"status": "PASS", "projects": runs, "shared_objective_limit": 4,
-            "shared_worker_limit": 4, "shared_worktree_limit": 16}
+    return {"status": "PASS", "projects": runs, "shared_worker_limit": 8}
 
 
 def main():
@@ -767,7 +721,7 @@ def main():
                      "the interpreter, including Python child commands used by tests, so validation "
                      "does not create out-of-claim bytecode caches. Do not rely on inherited "
                      "PYTHONDONTWRITEBYTECODE in the explicit validation environment or broaden write "
-                     "claims for generated caches. Complete automatic aggregation and cleanup, then stop. "
+                     "claims for generated caches. Complete checked local delivery, leave no active native process, then stop. "
                      "Do not push, publish, invoke continuation, run Docker or touch project-a.")
         with ThreadPoolExecutor(max_workers=2) as pool:
             app = pool.submit(run_project, project / "project-a", home, host, text, args.observation_interval, evidence,

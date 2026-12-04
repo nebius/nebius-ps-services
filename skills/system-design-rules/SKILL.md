@@ -52,7 +52,7 @@ decisions with trade-offs, risks, and validation paths.
 
 - Do not use as a substitute for implementation, debugging, code review,
   security remediation, Terraform generation, Helm work, or SDLC execution.
-  Use the relevant project, review, infrastructure, or SDLC skill instead.
+  Use the relevant project, review, or infrastructure skill instead.
 - Do not force all 100 rules onto small or low-risk changes. Scale the review
   depth to blast radius, reversibility, uncertainty, and user impact.
 - Do not present principles as absolute laws. Every recommendation must name

@@ -91,9 +91,7 @@ def artifact(wheel: Path, config: str) -> dict[str, Any]:
                 archive.read("nebius_vpngw/" + relative)
                 != (Path(__file__).parents[1] / relative).read_bytes()
             ):
-                raise VMHAAgentWheelMismatch(
-                    "HA wheel must contain this CLI's exact package owner"
-                )
+                raise VMHAAgentWheelMismatch("HA wheel must contain this CLI's exact package owner")
         codec = "agent/vm_ha_checkpoint.py"
         if (
             archive.read("nebius_vpngw/" + codec)
@@ -171,6 +169,62 @@ class VMHAPackagePlan:
 
     def close(self) -> None:
         self.temporary.cleanup()
+
+
+def refresh_unsubmitted_rolling_boot(
+    ssh: Any,
+    plan: VMHAPackagePlan,
+    local: dict,
+    *,
+    checkpoint_conversion: dict[str, str],
+) -> None:
+    """Admit only the planned reboot before a restored member's first submission.
+
+    The rolling owner must first prove transfer/restoration, then install its
+    current apply lock and stop guest writers. Existing package admissions keep
+    their original predecessor and resume through their existing worker owner.
+    """
+    from .ordinary_handoff import observe_guarded
+    from .package_reservation import SCOPE
+    from .package_reservation import read as read_reservation
+
+    scope = SCOPE.get()
+    if scope is None:
+        raise VMHAAgentPackageError("Rolling package refresh requires its command owner")
+    if plan.reservation is not None or read_reservation(*scope, plan.instance.hostname) is not None:
+        return
+    observed = observe_guarded(ssh, plan, local, checkpoint_conversion)
+    if observed["state"] != "NOT_SUBMITTED":
+        return
+
+    def inspect_packages() -> dict:
+        return ordinary_apply.remote(
+            ssh,
+            plan.target,
+            plan.instance,
+            local,
+            {"action": "inspect-package", "manifest": plan.manifest},
+        )
+
+    current = inspect_packages()
+    predecessor = package_predecessor(current["observation"])
+    old_boot, new_boot = plan.observation["boot_id"], predecessor["boot_id"]
+    if (
+        not isinstance(old_boot, str)
+        or not old_boot
+        or not isinstance(new_boot, str)
+        or not new_boot
+        or {**predecessor, "boot_id": old_boot} != plan.observation
+        or current["dependency_inventory"] != plan._inventory
+        or current["observation"].get("runtime_pending") is not None
+    ):
+        raise VMHAAgentPackageError("Rolling package predecessor changed beyond the planned reboot")
+    # Nothing has been admitted for this member. Keep the approved manifest,
+    # dependency closure and every non-boot predecessor field unchanged.
+    plan.observation = predecessor
+    plan._reinspect = inspect_packages
+    if new_boot != old_boot:
+        plan.uploaded_payload_identity = None
 
 
 def verify_prepared(

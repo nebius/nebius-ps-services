@@ -135,6 +135,8 @@ This correction needs no setup, credential change or IAM operation.
 Hook installation regressions cover the complete source bundle, including hook
 test modules, and verify that a repeated installation reports no changed files
 or registrations.
+Shared policy and nested-hook checks use the retained Worktree source after
+SDLC skill retirement.
 Setup tests exercise GNU and BSD file metadata reads, discard output from failed
 probes, and retain rejection of foreign-owned credentials and unsafe modes.
 

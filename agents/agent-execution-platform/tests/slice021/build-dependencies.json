@@ -1,0 +1,102 @@
+{
+  "platform": "Prepared CPython3.12 on the current supported host; no cross-platform qualification. Windows-only colorama is not active here.",
+  "schema": "aep/specialist-test-build-dependencies-v1",
+  "source_lock": {
+    "path": "uv.lock",
+    "sha256": "c5377604525bea02d5bb779e9230dc15097d95404715a0767be96c1914cc7f26"
+  },
+  "source_pyproject": {
+    "path": "pyproject.toml",
+    "sha256": "d0bff756c208dc963175b49e08c634779340c0322189ab80fe1cc15fe0203cc3"
+  },
+  "wheels": [
+    {
+      "dependencies": [
+        {
+          "marker": "os_name == 'nt'",
+          "name": "colorama"
+        },
+        {
+          "name": "packaging"
+        },
+        {
+          "name": "pyproject-hooks"
+        }
+      ],
+      "filename": "build-1.6.1-py3-none-any.whl",
+      "name": "build",
+      "sha256": "ecd351a4be9d35a9eaaba244a7687143c9c7d4aea6ac964e7e7ddab20cbcf4e7",
+      "size": 31179,
+      "url": "https://files.pythonhosted.org/packages/ad/9b/9fb3585dabcd73a1b2a6267f63f62649347c9e6d072c9fde365b105abb2c/build-1.6.1-py3-none-any.whl",
+      "version": "1.6.1"
+    },
+    {
+      "dependencies": [],
+      "filename": "packaging-26.4-py3-none-any.whl",
+      "name": "packaging",
+      "sha256": "81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2",
+      "size": 140049,
+      "url": "https://files.pythonhosted.org/packages/ba/7b/5504f91c9c2733f693d7759e50ede5d27119d4da7e5836c46d3b5ff81d56/packaging-26.4-py3-none-any.whl",
+      "version": "26.4"
+    },
+    {
+      "dependencies": [],
+      "filename": "pip-26.3-py3-none-any.whl",
+      "name": "pip",
+      "sha256": "f3b60b20ffaadd4415ed7957212a38ac63fa4c5fa375bd0f4a797777940fad13",
+      "size": 1950951,
+      "url": "https://files.pythonhosted.org/packages/07/25/ee8c38ae72d66b844ce8eb9711ba905dba21ca1a8a0c960057c41cd23337/pip-26.3-py3-none-any.whl",
+      "version": "26.3"
+    },
+    {
+      "dependencies": [],
+      "filename": "pyproject_hooks-1.3.3-py3-none-any.whl",
+      "name": "pyproject-hooks",
+      "sha256": "5fc53fdac9f7bd63fbcdc868fb5f90b4784d78a53a3d3388cd738b807441a20b",
+      "size": 10724,
+      "url": "https://files.pythonhosted.org/packages/85/11/044d1ae1b4ec0d7af88ee5bc91e081be1022533032b906a7bdabdbb60977/pyproject_hooks-1.3.3-py3-none-any.whl",
+      "version": "1.3.3"
+    },
+    {
+      "dependencies": [],
+      "filename": "setuptools-84.2.1-py3-none-any.whl",
+      "name": "setuptools",
+      "sha256": "ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2",
+      "size": 876263,
+      "url": "https://files.pythonhosted.org/packages/ef/55/6dc6d6bb953bdfc52519a0059592c52b6e3b8ad51cf8256dffceb55b0610/setuptools-84.2.1-py3-none-any.whl",
+      "version": "84.2.1"
+    },
+    {
+      "dependencies": [
+        {
+          "name": "packaging"
+        },
+        {
+          "name": "setuptools"
+        },
+        {
+          "name": "vcs-versioning"
+        }
+      ],
+      "filename": "setuptools_scm-10.3.4-py3-none-any.whl",
+      "name": "setuptools-scm",
+      "sha256": "82f34c3e3084fc2b57d397200637cc13f2338004052d2fee47baa5f0e902464e",
+      "size": 33366,
+      "url": "https://files.pythonhosted.org/packages/da/f5/54538a1f17ea753c42b0928dc2e62986d463f8c393340b9a1e602f2d4dd9/setuptools_scm-10.3.4-py3-none-any.whl",
+      "version": "10.3.4"
+    },
+    {
+      "dependencies": [
+        {
+          "name": "packaging"
+        }
+      ],
+      "filename": "vcs_versioning-2.6.0-py3-none-any.whl",
+      "name": "vcs-versioning",
+      "sha256": "f8bebd1302ebc12e67ceb30fc7dd698ec969414b6fa43b30c3f14ac9b1e72c41",
+      "size": 123154,
+      "url": "https://files.pythonhosted.org/packages/73/1d/ad4064bf12f4503bf61e65d74c93c523672776d25ee0a06aaf42ae09ef3f/vcs_versioning-2.6.0-py3-none-any.whl",
+      "version": "2.6.0"
+    }
+  ]
+}

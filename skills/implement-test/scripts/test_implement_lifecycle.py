@@ -79,7 +79,7 @@ class LifecycleTests(unittest.TestCase):
         # deterministic preflight and browser oracle, which have dedicated tests.
         catalog_patcher = patch.object(lifecycle.catalog, "preflight", side_effect=lambda _root: {
             "schema": "implement-test/preflight-v2", "status": "PASS",
-            "catalog": lifecycle.catalog.snapshot(), "stages_sha256": "a" * 64, "verification": successful_verification(), "verification_sha256": lifecycle.catalog.digest(successful_verification())})
+            "catalog": lifecycle.catalog.native_snapshot(), "stages_sha256": "a" * 64, "verification": successful_verification(), "verification_sha256": lifecycle.catalog.digest(successful_verification())})
         catalog_patcher.start()
         self.addCleanup(catalog_patcher.stop)
         browser_patcher = patch.object(implement_browser, "validate")
@@ -223,6 +223,21 @@ class LifecycleTests(unittest.TestCase):
                         destroy(base / "private")
                 self.assertTrue(Path(prepared["project"]).is_dir())
                 self.assertEqual(status(base / "private")["generation_id"], prepared["generation_id"])
+
+    def test_destroy_preserves_fixture_before_effects_when_project_supervisor_is_unresolved(self):
+        import implement_observation
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp).resolve()
+            prepared = prepare(base / "private", self.make_fixture(base))
+            with (patch.object(implement_observation, "require_fixture_quiescence",
+                               side_effect=implement_observation.ObservationIncomplete("pending")) as observe,
+                  patch.object(implement_browser, "close_owned") as close):
+                with self.assertRaisesRegex(OwnershipBlockedError, "project supervisor/native cleanup"):
+                    destroy(base / "private")
+                close.assert_not_called()
+                self.assertEqual(observe.call_args.args[0], Path(prepared["agent_home"]))
+            self.assertTrue(Path(prepared["project"]).is_dir())
+            self.assertEqual(status(base / "private")["generation_id"], prepared["generation_id"])
 
     def test_destroy_can_observe_terminated_native_group_without_killing(self):
         with tempfile.TemporaryDirectory() as temp:

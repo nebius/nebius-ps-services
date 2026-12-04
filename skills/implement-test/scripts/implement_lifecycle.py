@@ -1024,6 +1024,12 @@ def _destroy_without_trial(
     state, run_path = found
     catalog.validate(state, run_path)
     catalog.validate_runtime_hooks(state, run_path)
+    from implement_observation import require_fixture_quiescence
+    try:
+        require_fixture_quiescence(run_path / (agent_name() + "-home"),
+                                   [run_path / "project" / name for name in ("project-a", "project-b")])
+    except (OSError, ValueError, RuntimeError) as error:
+        raise OwnershipBlockedError("project supervisor/native cleanup remains unproven; fixture retained") from error
     from implement_browser import close_owned
     close_owned(state, run_path)
     _atomic_json(run_path / "lifecycle.json", state)
@@ -1932,7 +1938,7 @@ def validate_results(
         if data.get("status") != "PASS":
             raise LifecycleError("canonical live results must have PASS status")
         _set_stage(state, "workflow-statistics", "PASS",
-                   "Initial architecture, execution history and terminal delivery reports were independently verified.")
+                   "Accepted backlog, all SQLite task/effect states, pinned runners and supervisor quiescence were independently verified.")
         state["semantic_status"] = "PASS"
         state["semantic_results_sha256"] = _sha256(manifest)
         state["semantic_project_head"] = data["project_head"]

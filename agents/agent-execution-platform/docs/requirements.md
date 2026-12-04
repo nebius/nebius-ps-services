@@ -3,7 +3,7 @@
 <!-- maintain-project-specs:requirements:start schema=maintain-project-specs/requirements-v2 -->
 # Agent Execution Platform requirements
 
-Edition **1.41**, active design revision **2026-11-25**, based on snapshot `da66992e4bfe7908578412797f297f22048821490dbcc95fcb882ff8f27b60c6`. Accepted product intent; all delivery is unstarted. See [documentation index](README.md), [traceability](reports/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/traceability.csv) and [design closure](reports/design-closure-2026-11-25/closure.md).
+Edition **1.41**, active design revision **2026-11-25**, based on snapshot `da66992e4bfe7908578412797f297f22048821490dbcc95fcb882ff8f27b60c6`. Accepted product intent; local implementation is in progress, with partial evidence recorded in the design. Full milestone delivery remains incomplete. See [documentation index](README.md), [traceability](reports/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/traceability.csv) and [design closure](reports/design-closure-2026-11-25/closure.md).
 
 ## Product constraints
 
@@ -13,7 +13,7 @@ registry, model or telemetry service is mandatory. Nebius internal use is one
 optional profile; other customers can use their own environment. Third-party
 licenses remain separate and the baseline must be self-hostable with OSS
 dependencies. Managed/commercial integrations are explicit optional profiles.
-All application implementation and runtime qualification remain unstarted.
+Selected local foundations are implemented. Broader application, deployment and runtime qualification remain incomplete; partial checks do not satisfy whole-feature acceptance.
 
 ## Design sign-off tooling
 
@@ -267,6 +267,13 @@ Expose strict scoped APIs and thin channels with durable actor-bound idempotency
 - AC-008-1: Preserve every item mapped to this requirement in the [item crosswalk](reports/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/traceability.csv), using the complete associated behavior and failure clauses in the [owning reference](contracts/behavior/channels-and-public-api.md). Other sections of that reference retain their separately mapped owners and gates.
 - AC-008-2: Execute X-21, X-22, X-23, X-24 with retained exact-candidate evidence before claiming the corresponding outcome.
 
+- AC-008-3: Every operation declaring X-AEP-Contract-Identity rejects a well-formed but
+  mismatched identity with HTTP 409 and code contract_mismatch before mutation effects.
+  Missing or malformed required identity uses the existing HTTP 422 invalid_input schema-
+  validation response. Current authentication, authorization and required Origin/CSRF checks
+  remain enforced; a matching identity never grants permission or bypasses receipt
+  authorization.
+
 #### Negative Criteria
 
 - NC-008: Admission is not completion; retries retain intent identity and stale browser state cannot overwrite current authority.
@@ -446,6 +453,11 @@ Authenticate humans with explicit tenant/project scope, current identity leases 
 
 - AC-014-1: Preserve every item mapped to this requirement in the [item crosswalk](reports/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/traceability.csv), using the complete associated behavior and failure clauses in the [owning reference](contracts/behavior/human-access-and-federation.md). Other sections of that reference retain their separately mapped owners and gates.
 - AC-014-2: Execute IAM-01, IAM-02, IAM-03, IAM-04, IAM-05, IAM-06, IAM-07, IAM-08, IAM-09, IAM-10, IAM-11, IAM-12 and remaining mapped criteria with retained exact-candidate evidence before claiming the corresponding outcome.
+
+- AC-014-3: Logout checks the current contract identity after its required authentication and
+  Origin/CSRF checks. Identity rejection leaves the presented session, its SSE streams and
+  cookie unchanged. A matching identity follows the existing logout behavior without adding an
+  Idempotency-Key requirement.
 
 #### Negative Criteria
 
@@ -835,6 +847,10 @@ Build a signed immutable artifact closure, exact runtime profiles and ownership-
 - AC-026-1: Preserve every item mapped to this requirement in the [item crosswalk](reports/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/traceability.csv), using the complete associated behavior and failure clauses in the [owning reference](contracts/behavior/packaging-configuration-and-deployment.md). Other sections of that reference retain their separately mapped owners and gates.
 - AC-026-2: Execute P-29, P-30, P-31, P-32, P-33, P-34, P-35, P-36, P-37, P-38, P-39, P-40 with retained exact-candidate evidence before claiming the corresponding outcome.
 
+- AC-026-3: Source distributions and their installed wheels contain every runtime-required schema; installed consumers exercise resource-dependent behavior outside the checkout.
+- AC-026-4: Canonical development setup prepares each independent locked Python and frontend/generator environment. CI exercises portable component checks; local infrastructure integration and external qualification are named separate lanes and cannot be inferred from offline success.
+- AC-026-5: The pure deployment ownership planner normalizes rendered resources into immutable identities; rejects duplicate identities across API versions, unknown scopes, unauthorized namespaces or sites, ungranted cluster resources and conflicting observed ownership; preserves inputs and performs no filesystem, process, network or deployment effects. Offline planning never grants apply authority.
+
 #### Negative Criteria
 
 - NC-026: No mutable tag authority, shared unrelated-Run coordinator or duplicate installer ownership; deployment bindings are external inputs.
@@ -858,12 +874,22 @@ Judge observed outcomes against the current active passing_evidence and qualific
 
 #### User Story
 
-Provide case-free Agent Execution and an optional first-party AI Support Agent over shared tenants, projects, models, tools and durable Runs.
+Provide one integrated AEP + ASA system: Agent Execution Platform hosts cloud agents and AI Support Agent handles support cases/tickets and infrastructure or code resolution through shared tenants, projects, models, tools and durable Runs.
 
 #### Acceptance Criteria
 
 - AC-027-1: Preserve every item mapped to this requirement in the [item crosswalk](reports/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/traceability.csv), using the complete associated behavior and failure clauses in the [owning reference](contracts/behavior/platform-and-agents.md). Other sections of that reference retain their separately mapped owners and gates.
 - AC-027-2: Execute AEP-01, AEP-02, AEP-03, AEP-04, AEP-05, AEP-06, AEP-07, AEP-08, AEP-09, AEP-10, AEP-11, AEP-12 with retained exact-candidate evidence before claiming the corresponding outcome.
+
+- AC-027-3: The shared Error.code enum, OpenAPI x-error-codes status map and Problem409 schema
+  admit exactly the same contract_mismatch response. The error uses the existing sanitized
+  problem envelope and correlation identifier; no submitted identity or credential is
+  reflected.
+
+- AC-027-4: After authentication, Agent Execution Platform (AEP) and AI Support Agent (ASA) are persistently reachable sections in one WebUI. Navigation requires no product-mode switch, second login or duplicated configuration.
+- AC-027-5: Users create independently revisioned agents from the release-owned profile catalog or Custom, run one or multiple independent agents, or select a root agent and explicitly bounded helpers as a team. Existing task graphs, mandatory review/verification, narrowed authority and conserved budgets govern team execution.
+- AC-027-6: ASA manages support cases/tickets and links investigation to AEP Runs for infrastructure and code diagnosis, authorized remediation and independent outcome verification. A model claim or completed Run alone cannot resolve a case.
+- AC-027-7: Both sections remain discoverable when project access or a required connector is unavailable; their views expose no unauthorized names, counts or content and do not imply an unavailable workflow is operational.
 
 #### Negative Criteria
 
@@ -1049,6 +1075,8 @@ Assess target access as sufficient, missing, excessive or unknown; separate task
 - AC-033-1: Preserve every item mapped to this requirement in the [item crosswalk](reports/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/traceability.csv), using the complete associated behavior and failure clauses in the [owning reference](contracts/behavior/task-permissions-and-sandboxing.md). Other sections of that reference retain their separately mapped owners and gates.
 - AC-033-2: Execute TP-01, TP-02, TP-03, TP-04, TP-05, TP-06, TP-07, TP-08, TP-09, TP-10, TP-11, TP-12 and remaining mapped criteria with retained exact-candidate evidence before claiming the corresponding outcome.
 
+- AC-033-3: HTTP approval admission reads a size-bounded request body within a finite deadline before acquiring database connections or authorization locks. Disconnect, timeout and malformed input create no command; current authorization is checked inside the subsequent transaction.
+
 #### Negative Criteria
 
 - NC-033: Control-plane bootstrap grants no target access; namespaces or workspace paths alone do not prove confinement or grant removal.
@@ -1139,6 +1167,14 @@ Provide the selected React/TypeScript/Vite workspace with explicit project scope
 - AC-036-1: Preserve every item mapped to this requirement in the [item crosswalk](reports/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/traceability.csv), using the complete associated behavior and failure clauses in the [owning reference](contracts/behavior/web-ui.md). Other sections of that reference retain their separately mapped owners and gates.
 - AC-036-2: Execute UI-01, UI-02, UI-03, UI-04, UI-05, UI-06, UI-07, UI-08, UI-09, UI-10, UI-11, UI-12 with retained exact-candidate evidence before claiming the corresponding outcome.
 
+- AC-036-3: An authenticated mutation rejected as contract_mismatch displays a reload action
+  and obtains fresh session contract identity after reload. It does not automatically replay
+  the rejected mutation, invent a new mutation identity or bypass current authorization.
+
+- AC-036-4: AEP and ASA navigation remains available across both sections, with one authenticated principal and explicitly selected tenant/project. Navigating between sections preserves that context without remounting the session owner.
+- AC-036-5: Project routes use the declared tenant/project scope. A mismatched deep link never silently selects its project; the user explicitly selects authorized scope before content is displayed. Sign-out clears scoped content.
+- AC-036-6: The foundation presents truthful availability states for unimplemented agent execution and support workflows, dispatches no unsupported API commands, and retains the working project provisioning flow. Persistent navigation is keyboard accessible and remains usable on narrow screens.
+
 #### Negative Criteria
 
 - NC-036: Protected content stays out of browser persistence and URL state; reconnect cannot create a new mutation identity or bypass server authority.
@@ -1202,6 +1238,7 @@ Use Purpose → Capabilities → Review, nine profiles plus Custom, independent 
 
 - AC-038-1: Preserve every item mapped to this requirement in the [item crosswalk](reports/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/traceability.csv), using the complete associated behavior and failure clauses in the [owning reference](contracts/behavior/workspace-tools-and-sandboxes.md). Other sections of that reference retain their separately mapped owners and gates.
 - AC-038-2: Execute WT-01, WT-02, WT-03, WT-04, WT-05, WT-06, WT-07, WT-08, WT-09, WT-10, WT-11, WT-12 and remaining mapped criteria with retained exact-candidate evidence before claiming the corresponding outcome.
+- AC-038-3: Authorized project users can browse and preview the versioned release profile catalog through the existing list_agent_profiles API and AEP area. Current project.agents.read is required; pagination is bound to current scope and catalog revision. Selection grants no capabilities, stores no agent and starts no work; Custom is a blank General starting point.
 
 #### Negative Criteria
 

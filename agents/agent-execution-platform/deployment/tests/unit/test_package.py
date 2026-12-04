@@ -2,4 +2,4 @@ from importlib import metadata
 
 
 def test_distribution():
-    assert metadata.version('aep-deployment')
+    assert metadata.version("aep-deployment")

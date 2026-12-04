@@ -1,0 +1,272 @@
+{
+  "callables": {
+    "A.compile_bindings": "ai_support.workload_identity.compiler.compile_bindings(*, deployment_profile: Mapping, service_bindings: tuple[Mapping,...], catalog: CatalogDefinition, catalog_identity: CatalogIdentity, catalog_members: CatalogMemberData, adapter_configurations: Mapping[Id,bytes], qualification_observations: tuple[QualificationObservation,...], qualification_validity: tuple[QualificationValidity,...], expected_scope: OwnerScope, configuration_generation: int) -> tuple[BindingClosure,...]",
+    "A.parse_catalog": "ai_support.workload_identity.registry.parse_catalog(*, original_bytes: bytes) -> CatalogDefinition",
+    "B.activate": "BindingAuthorityStore.activate_binding(*, context: AuthorityContext, closure: BindingClosure, verified_catalog: VerifiedAdapterCatalog, expected_versions: AuthorityVersions) -> BindingAuthority",
+    "B.claim": "BindingAuthorityStore.claim(*, context: AuthorityContext, operation_id: Id) -> DispatchClaim",
+    "B.deny": "BindingAuthorityStore.deny(*, context: AuthorityContext, expected_revision: int, reason: DenialReason) -> DenialRecord",
+    "B.enqueue": "BindingAuthorityStore.enqueue(*, context: AuthorityContext, request: DispatchRequest) -> DispatchAttempt",
+    "B.finish": "BindingAuthorityStore.finish(*, context: AuthorityContext, permit: StartPermit, observation: CompletionObservation) -> DispatchAttempt",
+    "B.handoff": "BindingAuthorityStore.record_handoff(*, context: AuthorityContext, permit: StartPermit, handoff_observation_sha256: Digest) -> DispatchAttempt",
+    "B.ingest": "BindingAuthorityStore.ingest_qualification(*, context: AuthorityContext, authenticated: AuthenticatedQualification) -> QualificationVersion",
+    "B.invalidate": "BindingAuthorityStore.invalidate_qualification(*, context: AuthorityContext, evidence_id: Id, expected_validity_revision: int, reason: QualificationInvalidityReason) -> QualificationValidity",
+    "B.read_trust": "BindingAuthorityStore.read_trust(*, context: AuthorityContext, keys: tuple[TrustKey,...]) -> TrustReadContext",
+    "B.start": "BindingAuthorityStore.start(*, context: AuthorityContext, claim: DispatchClaim) -> StartPermit",
+    "B.update_trust": "BindingAuthorityStore.update_trust(*, context: TrustAdministrationContext, expected: TrustVersion, new_policy_bytes: bytes, new_state: Literal[\"active\",\"revoked\",\"reconciliation_required\"]) -> CurrentTrustState",
+    "C.authenticate_observation": "ai_support.workload_identity.evidence.ingestion.authenticate_observation(*, original_bytes: bytes, authentication: AuthenticatedProducer, trust_context: TrustReadContext, expected_subject: QualificationSubject) -> AuthenticatedQualification",
+    "C.load_catalog": "ai_support.workload_identity.evidence.catalog.load_catalog(*, release_inputs: ReleaseInputs008, catalog_selection: CatalogIdentity, release_runtime: AdmittedReleaseRuntime008, trust_context: TrustReadContext, cancel_event: threading.Event) -> VerifiedAdapterCatalog"
+  },
+  "canonical_schema_change": false,
+  "encoding": {
+    "Digest": "lowercase64hex SHA256",
+    "Id": "nonempty UTF8 string <=512; canonical IDs retain canonical stricter constraints",
+    "NonNegativeInt": "actual int 0..2147483647; bool forbidden",
+    "PositiveInt": "actual int 1..2147483647; bool forbidden",
+    "UTC timestamp": "RFC3339 UTC canonical format; producer bytes retained before any decoding",
+    "authority": "all mappings are data. Opaque contexts below require real owner construction; deserializing these records grants nothing",
+    "bounds": "existing strict_json 1MiB/32depth/100000nodes; entries <=100 matching binding evidence limits; source-specific smaller bounds frozen by producer tests",
+    "internal_hash": "RFC8785 canonical JSON; bytes represented by exact SHA256 in named preimages, never reserialized for native signatures",
+    "precedence": "This0003 full contract supersedes0002/0001. No legacy signature or missing-field compatibility route. Data records remain non-authority.",
+    "records": "all listed fields required; no extra keys; detached deep immutable mappings and tuples; no concrete mapping implementation required"
+  },
+  "error_contract": {
+    "inherited008": "original release verifier ValueError/RuntimeError/CancelledError codes and cleanup semantics propagate unchanged; no conversion to an expected WI policy denial",
+    "policy": "ValueError with one fixed safe code; no paths, keys, payload or upstream stderr",
+    "policy_codes": [
+      "wi_schema",
+      "wi_catalog_identity",
+      "wi_adapter_unknown",
+      "wi_scope",
+      "wi_purpose",
+      "wi_credentials_mixed",
+      "wi_disabled",
+      "wi_qualification_missing",
+      "wi_qualification_invalid",
+      "wi_generation",
+      "wi_denied",
+      "wi_request_conflict",
+      "wi_attempt_state",
+      "wi_expired",
+      "wi_trust_changed",
+      "wi_trust_revoked"
+    ],
+    "setup": "RuntimeError with one fixed code: wi_release_setup, wi_evidence_authentication, wi_authority_unavailable, wi_runtime_unqualified, wi_cleanup_unresolved; genuine cancellation propagates through original owner"
+  },
+  "opaque_process_local": {
+    "AuthenticatedProducer": "original source-owned authentication context with readonly producer_principal, used_trust_versions and used_policy_material_identity; derived from actual independently admitted producer authentication using the same original TrustReadContext supplied to C, not a principal string or payload flag",
+    "AuthenticatedQualification": "C-created only after authenticated evidence bytes/subject/provenance validation; B accepts only original context, not caller mapping",
+    "AuthorityContext": "original application facade authentication, exact tenant/project/environment and existing current-authority owner on retained transaction; no caller dict/role flag",
+    "DispatchClaim": "B-created original claimed attempt, exact executor/claim/expiry identity; no effect authority",
+    "DispatchOwner": "existing trusted credential-bearing executor retains actual process/client/task and cancellation/reconciliation state; no callback/argv/plugin choice from catalog",
+    "StartPermit": "B-created after committed start transition; one exact attempt and authenticated executor, retained owner lifetime; cannot be serialized to renew/reconstruct authority",
+    "TrustAdministrationContext": "original independently authorized release-trust or qualification-producer owner context; distinct from ordinary tenant/binding administration. No payload identity, model or runtime self-administration.",
+    "TrustReadContext": "B trust-owner-issued original read object; readonly versions:tuple[TrustVersion], policy_bytes_by_key:Mapping[TrustKey,bytes], material_by_key:Mapping[TrustKey,IndependentlyProvisionedPublicTrustMaterial]. All exact key sets agree. Actual original public material custody only, no adjacent-key lookup or caller construction. C binds these bytes/material to the actual verification/authentication call outside locks; B subsequently rechecks current guarded versions.",
+    "VerifiedAdapterCatalog": "C-created after actual admitted008 full release verification plus exact retained wheel-member consumption; readonly identity, definition, member_data and release_trust_versions. The latter are derived only from the original TrustReadContext whose exact policy/public material was used by actual008 verification; no unrelated current B policy can be attached. No public constructor/from_json/verified flag."
+  },
+  "records": {
+    "AdapterCatalogPayload": {
+      "entries": "tuple[AdapterEntry] sorted profile_id/revision; unique exact profile reference",
+      "schema": "literal aep-workload-identity-adapter-catalog-v1"
+    },
+    "AdapterEntry": {
+      "adapter_profile": "canonical QualifiedProfileReference, unchanged",
+      "configuration_schema": "SchemaBundlePin; exact canonical-compatible closed adapter payload schema and all referenced original member bytes",
+      "dependency_artifacts": "sorted unique tuple[ArtifactPin]; excludes containing wheel",
+      "dependency_lock": "MemberPin",
+      "destination_kinds": "sorted unique tuple[canonical ServiceBinding.kind]",
+      "implementation_id": "Id from fixed source registration table",
+      "implementation_members": "sorted unique tuple[MemberPin]",
+      "purposes": "sorted unique tuple[Id]",
+      "qualification_scenarios": "sorted unique tuple[existing acceptance IDs]"
+    },
+    "ArtifactPin": {
+      "artifact_id": "Id from exact ReleaseManifest",
+      "sha256": "Digest"
+    },
+    "AuthorityKey": {
+      "application_project_id": "Id|null; null iff tenant scope",
+      "binding_id": "Id",
+      "environment_id": "Id",
+      "owner_scope": "project|tenant",
+      "tenant_id": "Id"
+    },
+    "AuthorityVersions": {
+      "authorization_revision": "PositiveInt",
+      "binding_revision": "PositiveInt",
+      "configuration_generation": "PositiveInt",
+      "denial_revision": "NonNegativeInt",
+      "identity_revision": "PositiveInt",
+      "qualification_versions": "sorted tuple[QualificationVersion]",
+      "recovery_generation": "PositiveInt",
+      "trust_versions": "sorted unique tuple[TrustVersion]; exact complete union of original release verification and all selected qualification producer trust dependencies"
+    },
+    "BindingAuthority": {
+      "closure_sha256": "Digest",
+      "consumer_id": "Id",
+      "last_operation_id": "server-generated Id",
+      "purpose": "Id",
+      "scope": "AuthorityKey",
+      "source_subject_sha256": "Digest of canonical exact issuer+subject",
+      "state": "disabled|pending|active|denied|reconciliation_required",
+      "versions": "AuthorityVersions"
+    },
+    "BindingClosure": {
+      "adapter_configuration_bytes": "bytes; exact original supplied configuration bytes",
+      "adapter_configuration_sha256": "Digest",
+      "adapter_entry": "AdapterEntry",
+      "catalog_identity": "CatalogIdentity",
+      "closure_sha256": "Digest of canonical closure preimage excluding this field",
+      "configuration_generation": "PositiveInt",
+      "configuration_sha256": "Digest",
+      "release_manifest_sha256": "Digest",
+      "resolved_scope_sha256": "Digest of exact normalized destination/resource/purpose scope",
+      "scope": "AuthorityKey",
+      "service_binding": "canonical ServiceBinding unchanged",
+      "workload_binding": "canonical WorkloadIdentityBinding unchanged"
+    },
+    "CatalogDefinition": {
+      "original_bytes": "bytes",
+      "original_sha256": "Digest",
+      "payload": "AdapterCatalogPayload"
+    },
+    "CatalogIdentity": {
+      "artifact_id": "literal wheel:aep-python",
+      "artifact_sha256": "Digest of original signed wheel blob",
+      "member_path": "literal ai_support/data/workload-identity-adapters.v1.json",
+      "member_sha256": "Digest of original uncompressed member bytes",
+      "release_manifest_sha256": "Digest of original published UTF8 manifest"
+    },
+    "CatalogMember": {
+      "original_bytes": "immutable bytes copied from identical retained authenticated wheel snapshot",
+      "relative_path": "exact canonical member path from selected SchemaBundlePin closure",
+      "sha256": "Digest of original_bytes"
+    },
+    "CatalogMemberData": {
+      "catalog_identity": "CatalogIdentity",
+      "members": "sorted unique tuple[CatalogMember]; exact union of every catalog entry configuration_schema root and dependencies; no missing/extra/alias members"
+    },
+    "CompletionObservation": {
+      "claim_id": "Id",
+      "cleanup_observation_sha256": "Digest|null",
+      "effect_observation_sha256": "Digest|null",
+      "operation_id": "Id",
+      "outcome": "completed|failed|interrupted|unknown",
+      "request_sha256": "Digest",
+      "result_sha256": "Digest|null"
+    },
+    "CurrentTrustState": {
+      "operation_id": "original trust-owner operation ID",
+      "state": "active|revoked|reconciliation_required",
+      "updated_at": "server UTC timestamp",
+      "version": "TrustVersion"
+    },
+    "DenialRecord": {
+      "committed_at": "server UTC timestamp",
+      "operation_id": "server-generated Id",
+      "previous_record_sha256": "Digest|null",
+      "reason": "disabled|revoked|configuration_changed|identity_changed|authorization_changed|qualification_invalid|recovery_required",
+      "record_sha256": "Digest of canonical preimage excluding this field",
+      "revision": "PositiveInt monotonic",
+      "scope": "AuthorityKey"
+    },
+    "DispatchAttempt": {
+      "claim_expires_at": "UTC timestamp|null",
+      "claim_id": "server-generated Id|null",
+      "closure_sha256": "Digest",
+      "deadline": "UTC timestamp",
+      "executor_principal": "server-authenticated Id",
+      "operation_id": "server-generated Id",
+      "outcome_sha256": "Digest|null",
+      "reconciliation_id": "server-generated Id|null",
+      "request_sha256": "Digest",
+      "scope": "AuthorityKey",
+      "state": "queued|claimed|started|handed_off|completed|denied|cancel_requested|reconciliation_required|result_fenced",
+      "versions": "AuthorityVersions"
+    },
+    "DispatchRequest": {
+      "deadline": "finite UTC timestamp within server policy",
+      "expected_closure_sha256": "Digest",
+      "expected_versions": "AuthorityVersions",
+      "request_idempotency_key": "bounded caller retry key, data only",
+      "request_sha256": "Digest of exact validated nonsecret operation payload",
+      "service_binding_id": "Id"
+    },
+    "MemberPin": {
+      "relative_path": "canonical relative archive member; no traversal/symlink",
+      "sha256": "Digest"
+    },
+    "OwnerScope": {
+      "application_project_id": "Id|null; null iff tenant scope",
+      "environment_id": "Id",
+      "owner_scope": "project|tenant",
+      "tenant_id": "Id"
+    },
+    "QualificationObservation": {
+      "expires_at": "UTC server-selected finite timestamp",
+      "observation_revision": "PositiveInt",
+      "original_bytes": "bytes",
+      "payload": "QualificationPayload",
+      "producer_principal": "Id derived by authenticated ingestion; not trusted from payload",
+      "producer_profile_sha256": "Digest of independently admitted producer/trust profile",
+      "sha256": "Digest of exact original bytes",
+      "trust_versions": "sorted tuple[TrustVersion] independently derived by C authentication; historical identity, not current validity",
+      "verified_at": "UTC server timestamp"
+    },
+    "QualificationPayload": {
+      "cleanup_observation_sha256": "Digest; positive requires actual quiescent cleanup proof",
+      "evidence_id": "Id",
+      "finished_at": "UTC timestamp >= started_at",
+      "observations_sha256": "Digest of retained exact independent observations",
+      "outcome": "passed|failed|interrupted|inconclusive",
+      "schema": "literal aep-workload-identity-qualification-v1",
+      "started_at": "UTC timestamp",
+      "subject": "QualificationSubject"
+    },
+    "QualificationSubject": {
+      "adapter_profile": "canonical QualifiedProfileReference",
+      "catalog_identity": "CatalogIdentity",
+      "configuration_generation": "PositiveInt",
+      "configuration_sha256": "Digest",
+      "dependency_lock_sha256": "Digest",
+      "implementation_sha256": "Digest of canonical sorted implementation_members",
+      "resolved_scope_sha256": "Digest",
+      "runtime_profile_sha256": "Digest",
+      "scenario_id": "existing acceptance ID",
+      "scope": "AuthorityKey",
+      "service_binding_sha256": "Digest of canonical ServiceBinding",
+      "workload_binding_sha256": "Digest of canonical WorkloadIdentityBinding"
+    },
+    "QualificationValidity": {
+      "denial_revision": "NonNegativeInt",
+      "evidence_id": "Id",
+      "evidence_sha256": "Digest",
+      "observation_revision": "PositiveInt",
+      "reason": "fixed safe source-owned code",
+      "scope": "AuthorityKey",
+      "state": "current|revoked|superseded",
+      "validity_revision": "PositiveInt"
+    },
+    "QualificationVersion": {
+      "evidence_id": "Id",
+      "expires_at": "UTC timestamp",
+      "observation_revision": "PositiveInt",
+      "sha256": "Digest",
+      "validity_revision": "PositiveInt"
+    },
+    "SchemaBundlePin": {
+      "dependencies": "sorted unique tuple[MemberPin]; complete finite local schema reference closure, no remote retrieval",
+      "root": "MemberPin of original root schema bytes"
+    },
+    "TrustKey": {
+      "kind": "release_signing|qualification_producer",
+      "policy_id": "Id from independently admitted fixed trust registry; never caller-selected authority"
+    },
+    "TrustVersion": {
+      "key": "TrustKey",
+      "policy_sha256": "Digest of exact independently provisioned trust-policy bytes",
+      "revision": "PositiveInt monotonic current authority revision"
+    }
+  },
+  "schema": "slice013-private-interface-contract-v1",
+  "status": "proposal-not-admitted"
+}

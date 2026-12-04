@@ -48,7 +48,7 @@ def onboarding_request(
     ] = None,
     json_output: Json = False,
 ) -> None:
-    """Print a complete request without credentials, cloud discovery or tailnet API calls."""
+    """Print a concise administrator message; --json includes full request details."""
     _cli, _config, paths, row = load(config_path, component)
     value = request(row)
     # An existing report is evidence only when its declared intent still matches.
@@ -92,10 +92,10 @@ def onboarding_request(
             os.replace(temporary, target)
         finally:
             Path(temporary).unlink(missing_ok=True)
-    if not json_output:
+    if json_output:
+        emit(value, True)
+    else:
         typer.echo(handoff(value))
-        typer.echo("\nComplete request JSON")
-    emit(value, json_output)
 
 
 @app.command(

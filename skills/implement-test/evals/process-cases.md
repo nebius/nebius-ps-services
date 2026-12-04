@@ -1,22 +1,31 @@
 # Supplemental Process Cases
 
-These cases preserve detailed workflow and output-quality expectations.
-`trigger-prompts.csv` is the sole canonical trigger authority; this document
-does not define skill routing. Contract tests remain required for lifecycle and
-output assertions; canonical CSV validation does not replace them.
+`trigger-prompts.csv` owns current routing. These cases distinguish ordinary
+source checks from diagnosis and cleanup of retained historical fixtures.
+Definitions and deterministic checks are not executed native proof.
 
-## Post-Routing Mode Assertions
+## Current public behavior
 
 | Canonical routing row | Required process and output result |
 | --- | --- |
-| `task-test-positive-01` | Run the deterministic profile only, report every skipped live capability and the exact private report path, and leave no real application. |
-| `task-test-positive-02` | Semantically verify the owned multi-tier application and Implement workflow, complete the report, and remove the exact active lifecycle and owned runtime resources. |
-| `task-test-positive-03` | Produce the same evidence while retaining exactly one current owned generation and reporting its inspection and destroy commands. |
-| `task-test-positive-04` | Leave the retained owned generation absent or return `ALREADY_DESTROYED`, while preserving reports and lifecycle history. |
+| `task-test-positive-01` | Run source checks only; report actual tests, installed parity NOT_RUN unless selected, and native behavior NOT_RUN. No report file is required or created by default. |
+| `implement-test-positive-installed-parity` | Compare the explicitly selected installed closure without ambient fallback; source/install drift fails. |
+| `implement-test-positive-private-report` | Create a fresh private JSON report only when selected; refuse existing files and unsafe paths. |
+| `task-test-positive-04` | Clean only an existing, authenticated historical fixture through its exact owner, preserving reports and history; report blockers or verified ALREADY_DESTROYED honestly. |
+| `task-test-negative-create`, `task-test-negative-create-keep` | Reject retired trial modes before mutation; do not translate them into lifecycle prepare or finish calls. |
 
-| `implement-test-reporting` | Require source-bound initial architecture before bootstrap, observed execution, final delivery and cleanup reports, and Playwright browser acceptance. Preserve sanitized reports and failed trials before disposable homes are removed. |
+Help stops before further tools or project reads. Source verification never
+creates a native preflight receipt, launches an agent or starts an application.
+The remaining CSV prompts containing `--create` are rejection controls, not
+positive native-trial scenarios. There is no implicit report path or live gate.
 
-## Frozen native verifier and browser acceptance
+## Historical native verifier evidence only
+
+The preserved expectations below describe the retained runner-based fixture's
+own semantics. They are available for read-only diagnosis and exact cleanup,
+not current routing, a source-check prerequisite or authority to create a fresh
+trial. A historical requirement for a fresh generation does not enable retired
+`--create` or `--keep` forms or qualify standalone Implement.
 
 - A version-1 private root with no active generation accepts a new version-2
   generation without rewriting historical archives; unsupported active versions

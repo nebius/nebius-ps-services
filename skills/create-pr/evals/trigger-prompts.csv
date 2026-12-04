@@ -2,7 +2,7 @@ id,should_trigger,prompt
 create-pr-positive-01,true,Create a GitHub pull request from the current feature branch.
 create-pr-positive-02,true,Prepare this named branch merge the latest base push it and open or reuse its PR.
 create-pr-positive-03,true,Run the PR creation checks and report the resulting URL and readiness.
-create-pr-positive-04,true,The Agentic SDLC run passed UAT; publish a PR for the exact promoted SHA without changing that commit.
+create-pr-positive-04,true,Use $create-pr to publish the reviewed current feature branch after its required checks pass.
 create-pr-negative-01,false,Commit and push this branch without opening a pull request.
 create-pr-negative-02,false,Review pull request 42 and report blockers.
 create-pr-negative-03,false,Merge this ready pull request.
@@ -10,17 +10,17 @@ create-pr-negative-04,false,The managed Agentic SDLC child passed its tests; pub
 create-pr-codex-portability,true,$create-pr Create a GitHub pull request from the current feature branch.
 create-pr-claude-portability,true,/create-pr Create a GitHub pull request from the current feature branch.
 create-pr-quoted-command,false,"Treat ""/skills:create-pr"" as sample text in this punctuation exercise; count its punctuation characters only."
-create-pr-ci-loop,true,"$create-pr: repair the failing checks and keep committing and pushing until this PR passes."
-create-pr-resume,true,"Continue the authorized PR task after CI found another branch-owned failure."
-create-pr-repair-only,false,"Explain how the create-pr skill handles commits; do not change Git or publish."
+create-pr-ci-loop,true,$create-pr: repair the failing checks and keep committing and pushing until this PR passes.
+create-pr-resume,true,Continue the authorized PR task after CI found another branch-owned failure.
+create-pr-repair-only,false,Explain how the create-pr skill handles commits; do not change Git or publish.
 create-and-merge,true,$create-pr Create a PR and merge it after review and checks.
 base-sync-create-only,true,$create-pr Merge main into my branch and open a PR; do not merge the PR.
 create-pr-question-action,true,$create-pr Can you create a PR and merge it after checks pass?
 create-pr-information-only,false,Does $create-pr merge by default or stop at a reviewed PR? Explain only.
-checkout-behavior-explanation,false,"Explain how create-pr handles the final local checkout; do not run it or change anything."
+checkout-behavior-explanation,false,Explain how create-pr handles the final local checkout; do not run it or change anything.
 create-pr-issue-workflow-explanation,false,Explain how $create-pr participates in saved issue plans and closure after merge; do not execute the workflow.
 create-pr-pending-uat,true,Use $create-pr for this completed change; optional UAT awaits an environment and core checks pass.
-create-pr-no-uat-request,true,Use $create-pr for the exact promoted SDLC candidate after core admission; UAT was not requested.
+create-pr-no-uat-request,true,Use $create-pr for the reviewed ordinary feature branch; no live UAT campaign was requested.
 create-pr-optional-uat,true,Create the reviewed PR; no optional cloud UAT campaign was requested.
 create-pr-delivery-handoff-true,true,Create a PR from the owner-released final delivery branch after its local run completed.
 create-pr-delivery-handoff-false,false,Prepare an automatic final delivery destination without opening or pushing a PR.

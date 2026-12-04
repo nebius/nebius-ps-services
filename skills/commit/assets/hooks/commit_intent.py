@@ -366,8 +366,8 @@ def evaluate(payload: dict[str, Any]) -> dict[str, Any]:
                 "use canonical commit transaction begin before branch changes, then prepare "
                 f"with --requested-action commit|commit-push|create-pr and --intent-sha256 {receipt_digest}. "
                 f"Canonical authorization path: {path}. Canonical claim path: {claim_path}. "
-                "Agentic SDLC owns its admission and commits through its coordinator and sdlc-commit; "
-                "do not call root begin for its eventual commit phase, including before sdlc-start admission. "
+                "Retained historical workflow claims do not authorize a standalone root commit. "
+                "Preserve their ownership; archived SDLC skills are unavailable and must not be resumed. "
                 "Implement and Worktree delegated commits retain their owning workflow contracts. "
                 "Never ask for a repeated magic phrase or create authorization files manually."
             ),

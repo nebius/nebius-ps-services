@@ -180,7 +180,8 @@ class WorkflowTests(unittest.TestCase):
         )
         command = sharding["steps"][-1]["run"]
         self.assertIn("--shard-count 4", command)
-        self.assertIn("--pattern 'test_workflow_*.py'", command)
+        self.assertIn("--start-directory worktree/assets/hooks/tests", command)
+        self.assertIn("--pattern 'test_*.py'", command)
         harness = jobs["native-harness"]["steps"][-1]
         self.assertEqual(harness["env"]["GIT_CONFIG_NOSYSTEM"], "1")
 

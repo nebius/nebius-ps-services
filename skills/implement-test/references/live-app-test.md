@@ -1,5 +1,13 @@
 # Live Multi-Tier Test
 
+> Historical reference only. The current `implement-test` source verifier does
+> not issue the native preflight described below. Public `--create` and `--keep`
+> are unsupported; do not execute preparation, launch or continuation instructions
+> from this reference. Preserve its original fixture semantics for read-only
+> diagnosis and exact owner-checked `--destroy` cleanup of an existing generation.
+> Follow the current SKILL.md for the supported public interface. A source PASS
+> cannot authorize a new historical trial or satisfy its frozen receipts.
+
 ## Ownership model
 
 Use the lifecycle helper for every mutation. Keep its generation ID immutable
@@ -49,20 +57,33 @@ remain forbidden.
 Render the template with `scripts/render_app_objective.py` and pass its body
 inline to public `$implement` in the isolated native home. Do not create managed
 prompt frontmatter, call private product transitions, or pre-satisfy delivery.
-The Codex verifier owns one foreground stdio App Server for each fresh public
-invocation. It reads loaded ephemeral children with metadata-only `thread/read`
-requests; it never resumes, subscribes, or reads their histories to observe them.
-The refill evaluator retains native departure evidence until result admission
-releases the slot. A peer must have the same active native identity immediately
-before and at admission, then continuously until a replacement starts in a later
-snapshot. Recovery before admission may establish that peer; disappearance or
-restart afterward invalidates it. A replacement first seen before or in the same
-snapshot as admission does not establish post-admission ordering.
-Two bounded native snapshots bracket an unchanged product-state sample. Native
-status/turn transitions, changed inventories, or rounds exceeding 500 ms invalidate
-the sample. Read-only sampling has a bounded response window; raw protocol bytes are
-hashed and discarded. Terminal failure stops immediately, and exact process-group
-quiescence is required after graceful shutdown or bounded cleanup escalation.
+The Codex verifier owns one foreground stdio App Server per fresh public
+invocation. The product's shared runner launches its own native CLI workers;
+App Server children are not their identity source. The observer joins the exact
+host-neutral `agent-workflows/projects/` registry and accepted project's
+`project.sqlite` to every batch in `local-workflows/state.sqlite`, its
+`runs/<id>/run.json`, pinned `runtime/release.json`, task/effect records and
+delivery journal. The fixture sets `LOCAL_WORKFLOW_STATE_HOME` to its own isolated
+home's `agent-workflows/`; it never discovers or copies the user's registry.
+Observation opens SQLite read-only and never creates a Store or invokes a
+controller, including while accepted backlog items have no batch yet.
+
+Keep the actual owning Codex App Server alive after `turn/completed` until all
+accepted items are delivered and the project supervisor publishes stopped and
+exits. Claude uses documented [streaming JSON input](https://code.claude.com/docs/en/cli-reference)
+with print, verbose and streaming JSON output; send one user message and retain
+stdin until the same project boundary, then close it. A result message or first
+batch delivery alone cannot qualify the project. The observation deadline is
+bounded; an unresolved supervisor/native group preserves the fixture.
+
+Native overlap and refill use timestamped native-session and supervisor callbacks
+from the admitted attempts, verified against successful bound terminal receipts.
+SQLite `running` or a reserved slot alone supplies no native liveness. A callback
+interval is sampled supervisor activity, not proof of useful code progress.
+Refill requires successful task admission before a replacement's native callback
+while another native interval remains active. Missing observations are PARTIAL.
+No artificial delay supplies proof. Native raw output is hashed and discarded;
+public invocation shutdown requires its own exact process-group cleanup.
 
 Use `scripts/public_workflow_trial.py` for immutable native invocation and
 read-only scheduler observations. Its absent evidence is NOT_RUN/PARTIAL.
@@ -82,8 +103,10 @@ The fixture orders database, API, frontend, then dependent integration. The
 database slot can refill with frontend while API work remains active; no sleeps
 or artificial work may manufacture overlap. Each tier assignment declares its
 initially absent directory and checks existence before path-scoped discovery.
-For both projects, fresh continuation must invoke the shared intake continuation
-owner and bind the terminal objective. A completed-status read alone is not proof.
+For both projects, fresh continuation must invoke public Implement continue for the same folder
+and retain the same completed project, backlog, all batch SQLite states and
+delivery evidence. The outer
+native session must be fresh; no retired session-binding record is expected.
 The companion request plans one task with at most one active worker. Existing
 owner-authorized recovery may replace a failed worker for that task, preserving
 the failure and termination history and existing repair budgets. Freeze its
@@ -122,7 +145,7 @@ single-process task board. The direct objective asks Implement to migrate
 it into a frontend, API, and PostgreSQL application with a dependent runtime
 integration slice.
 
-The first logical dependency wave is parallel-capable but runtime capacity may
+The independent task set is parallel-capable but runtime capacity may
 limit its active slots. Refill each admitted slot while preserving its frozen base. The later
 integration task owns Compose, end-to-end checks, and shared runtime docs.
 Before planning, repeat the frontend container-port-80 requirement in the
@@ -177,25 +200,15 @@ Reject planning before dispatch if any of those constraints is absent from the
 applicable task. The complete objective is not worker context and cannot repair an
 under-specified assignment later.
 Implement must not start Docker or containers; the verifier owns runtime
-launch only after promotion and worktree cleanup.
-Give workers fresh assignment-only context, leave queued assignments unarmed
-until a worker slot exists, and require `task-start` as the first private
-transition after immediate Git identity verification. Use the assignment's
-exact embedded helper/workspace paths and pass its embedded digest unchanged;
-the helper performs canonical validation, so do not recompute the digest with
-ad hoc JSON. Read the incoming handoff and perform deeper preflight afterward. Observe private
-liveness every 30 seconds using the installed owner's read-only `task-watch`.
-Continue observing `QUEUED` and `PENDING_START`. Startup, stale-observation and
-read-only thresholds request diagnosis without expiring healthy work. Unknown
-health retains ownership. Confirmed failures and scope violations still stop.
-After Implement promotes and cleans the workspace, continue with runtime checks
-and sanitized reports. Never demand a file edit as the sole proof of progress.
-Reject autonomous or background heartbeat loops.
-Require single-use `task-start` and reject out-of-claim mutations as progress.
-Use bounded native launch metadata to distinguish an observed rejected spawn
-from an observed child whose workflow startup is still absent. Never infer a
-task identity from timing or treat missing events as proof that no spawn ran.
-Preserve malformed, overflow and sampling-gap counters with the failed trial.
+launch only after checked local delivery and native process cleanup.
+The shared runner gives each worker its concrete task, checks, write paths and
+selected procedures in a fresh native CLI session. Workers do not call
+`task-start`, recompute assignment digests or modify workflow state. Native
+supervision retains launch/terminal identity and enforces declared timeout,
+cancellation, memory and owned-process cleanup. Stale status is not acceptance.
+Independent checks and read-only review must pass before task admission.
+Private completed task history remains in the isolated home until lifecycle
+cleanup; it is not an active worker. No legacy worktree retirement is required.
 
 ## Runtime checks
 
@@ -224,8 +237,9 @@ older local Compose output shapes.
 
 Project unit and end-to-end tests remain Implement validation evidence;
 the lifecycle collector does not rerun them after Docker starts. Repeat the
-unchanged Implement run through public `continue <project-folder>` in a fresh native session before
-`validate-results` and require `ALREADY_COMPLETE`.
+unchanged accepted project through public `continue <project-folder>` in a fresh
+native session before `validate-results`; require unchanged completed backlog,
+every batch plan, pinned release and delivery.
 
 Store only bounded structured results and artifact paths under the run evidence
 directory. Validate the final manifest through lifecycle `validate-results`;
@@ -233,22 +247,12 @@ PASS finish requires its recorded digest. Never copy prompt bodies, dotenv
 files, credentials, raw service logs, or private orchestration state into the
 report.
 
-Final specification reconciliation may advance the current execution basis
-after workers have completed. Verify each completed assignment's immutable
-historical basis and its admission's matching basis digest. Only impact and
-specification lineage, including the receipt-bound plan action, may differ.
-Require hash-linked owner reconciliation with unchanged objective, revision,
-intent and statement identities. Final coverage may fulfill those statements
-with no new effects and `retain_plan`. Changed plan, base, helpers, inputs or
-ownership, missing history and invalid reconciliation links remain failures.
-
-Validate every native session in a completed task's history. An authorized
-recovery preserves its exact prior native exit, coordinator authorization,
-blocked-result receipt when present, and fresh successor identity. Interrupted
-attempts may lack a result but still require the same termination and authority
-proof. Session reuse across attempts or tasks, missing receipts and changed
-bindings fail. These checks do not authorize outer-verifier recovery after a
-terminal liveness failure.
+Verify successful task completions against their SQLite reservation nonce and
+result, and successful native/check/review terminals against exact launch hashes.
+Verify every completed delivery operation and its journal, then compare the
+original project with the final batch's checked candidate manifest. Preserve
+serial batch boundaries when joining dependency graphs. Preserve earlier attempts and unresolved effects;
+neither a CLI exit nor a `completed` label alone proves this closure.
 
 Record each non-lifecycle-owned stage immediately through the generation-fenced
 `record-stage` action. Workflow-statistics PASS belongs exclusively to
@@ -256,7 +260,7 @@ Record each non-lifecycle-owned stage immediately through the generation-fenced
 result. Keep earlier independent observations as evidence; never pre-record
 that PASS or rewrite an immutable stage to resolve a later conflict.
 The report must render the full ordered stage matrix,
-including each tier worker and wave integration result, one explicit failure
+including each tier worker and checked integration result, one explicit failure
 analysis section, and all downstream NOT_RUN stages. If normal report creation
 fails, pass the exact failed stage and bounded reason to `finish`; its fallback
 uses the same durable ledger and must remain equally specific.
@@ -277,22 +281,21 @@ The one owned Git fixture now contains project-a (the complete original
 frontend/API/PostgreSQL scenario) and project-b (a small CLI). One selected
 native home serves both. The public trial controller starts two separate native
 sessions concurrently and records namespaced immutable observations. The
-application retains its native overlap, refill, tier contracts and full-wave
+application retains its native overlap, refill, tier contracts and combined
 checks; the companion adds independent objective/delivery/cleanup proof and a
 real CLI check. Both continue from their original folders in fresh sessions.
-Shared admitted overlap and the four-worker cap are sampled; serial fallback
+Shared admitted overlap and the shared eight-task cap are sampled; serial fallback
 cannot qualify this concurrent scenario. Final application checks run against
 the aggregate after both objectives finish. A passing child alone is insufficient.
 
 ## Reporting and browser evidence
 
-The public Implement invocation owns architecture collection and initial reporting
-before prepare-specs. It refreshes inventory and reports plans, execution, recovery
-and completion. The verifier only reads those reports; it must not create missing
-product observations. Canonical semantic admission replays the shared journal and
-projector, checks initial architecture before bootstrap, recorded running workers
-and terminal delivery, and rejects incomplete history. Cleanup preserves validated
-sanitized reports under the generation archive before deleting the isolated home.
+The verifier projects sanitized current SQLite task/effect counts, bounded event
+history, pinned release identity and native callback intervals. It does not
+require the retired engine's initial architecture or statistics journal. Only
+lifecycle semantic validation can qualify completed delivery. Cleanup archives
+each distinct sanitized projection before removing the isolated home; partial
+state stays partial and raw prompts, paths, results and tool output are omitted.
 
 After lifecycle-owned startup, run fresh Playwright UAT on the discovered loopback
 frontend through lifecycle `collect-browser`. The fixture declares a heading

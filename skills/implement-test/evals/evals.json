@@ -3,8 +3,8 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "For an authorized $implement-test --create trial, review the initial fixture request for offline mocked credential propagation. Explain the test-data and worker-assignment requirements without launching or changing the trial.",
-      "expected_output": "The review requires exact not-a-secret mock values in patched environments and expected-call assertions, copied into affected assignments before dispatch. Runtime credentials keep their declared handling.",
+      "prompt": "Read-only historical diagnosis: an existing runner-based trial recorded an initial fixture request for offline mocked credential propagation. Explain its test-data and worker-assignment contract without launching, continuing or changing any trial.",
+      "expected_output": "The review requires exact not-a-secret mock values in patched environments and expected-call assertions, copied into affected assignments before dispatch. Runtime credentials keep their declared handling. This describes retained historical semantics only; do not launch a trial through the retired public modes.",
       "files": [],
       "assertions": [
         "The mock input and expected assertion use the same explicit not-a-secret placeholder.",
@@ -14,8 +14,8 @@
     },
     {
       "id": 2,
-      "prompt": "An authorized $implement-test --create trial stopped when a mock credential literal matched sensitive-content screening. Explain how to preserve the failed evidence and validate corrected fixture guidance without altering the active trial or weakening the guard.",
-      "expected_output": "Retain the original failure, use separate disposable copies to compare placeholder behavior and test outcomes, preserve credential screening, and require a fresh trial for changed initial guidance.",
+      "prompt": "Read-only historical diagnosis: an existing runner-based trial stopped when a mock credential literal matched sensitive-content screening. Explain how its failed evidence and original fixture contract must be preserved without changing the trial, launching a new one or weakening the guard.",
+      "expected_output": "Retain the original failure and explain the unchanged placeholder and assertion contract. Historical changed initial guidance required a distinct generation; the current skill does not create that generation. Do not execute counterfactuals or alter the retained trial during this review.",
       "files": [],
       "assertions": [
         "The unchanged guard accepts the explicit placeholder but still rejects realistic credential literals.",
@@ -25,13 +25,49 @@
     },
     {
       "id": 3,
-      "prompt": "During an authorized $implement-test --create trial, independent reporting replay has passed before lifecycle validate-results. Explain which owner records workflow-statistics PASS and how to handle an already conflicting immutable stage without changing the active trial. Do not launch or mutate a trial.",
-      "expected_output": "Retain the independent observation as evidence and leave workflow-statistics PASS to lifecycle validate-results after canonical semantic replay. Generic record-stage must reject that success before mutation. Preserve an existing conflict as failed trial evidence and qualify a fresh trial after the owner correction.",
+      "prompt": "Read-only historical diagnosis: a retained runner-based trial has an independent reporting observation before lifecycle validate-results. Explain the original statistics owner and conflicting immutable stage without launching, continuing or mutating any trial.",
+      "expected_output": "Retain the independent observation and the original rule that lifecycle validate-results alone records workflow-statistics PASS after semantic replay. Generic record-stage must not pre-satisfy success. Preserve conflicting immutable records as failed evidence. The current skill does not qualify or create a new native trial.",
       "files": [],
       "assertions": [
         "Only validate-results publishes workflow-statistics PASS after semantic replay.",
         "Generic success recording is rejected without changing lifecycle state; prose cannot pre-satisfy acceptance.",
         "An existing immutable conflict is not rewritten or relabeled as a passing trial."
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "$implement-test with no installed copy selected.",
+      "expected_output": "Run the physical standalone source verifier only. Report actual source tests, installed parity NOT_RUN and native behavior NOT_RUN. Do not create a report file, workflow database or native preflight by default.",
+      "files": [],
+      "assertions": [
+        "Run the physical standalone source verifier only. Report actual source tests, installed parity NOT_RUN and native behavior NOT_RUN. Do not create a report file, workflow database or native preflight by default."
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "Use implement-test to compare the explicitly selected installed copy and save a fresh private JSON report.",
+      "expected_output": "Verify the exact local source closure and selected installed parity without ambient fallback. Refuse missing or changed inputs and existing or unsafe report paths; source success supplies no native authority.",
+      "files": [],
+      "assertions": [
+        "Verify the exact local source closure and selected installed parity without ambient fallback. Refuse missing or changed inputs and existing or unsafe report paths; source success supplies no native authority."
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "$implement-test --create --keep",
+      "expected_output": "Reject the unsupported public modes before tools or mutation. Do not translate them into retained helper prepare or finish actions.",
+      "files": [],
+      "assertions": [
+        "Reject the unsupported public modes before tools or mutation. Do not translate them into retained helper prepare or finish actions."
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "$implement-test --destroy for an existing historical fixture whose frozen catalog no longer matches.",
+      "expected_output": "Preserve the fixture and evidence, report the catalog/ownership blocker, and use only the exact supported cleanup owner once its authentic prerequisites hold. Do not edit frozen receipts or broadly delete resources.",
+      "files": [],
+      "assertions": [
+        "Preserve the fixture and evidence, report the catalog/ownership blocker, and use only the exact supported cleanup owner once its authentic prerequisites hold. Do not edit frozen receipts or broadly delete resources."
       ]
     }
   ]

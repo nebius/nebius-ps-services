@@ -1,0 +1,320 @@
+{
+  "commands": [
+    {
+      "argv": [
+        "uv",
+        "run",
+        "--locked",
+        "--no-sync",
+        "python",
+        "-B",
+        "-m",
+        "pytest",
+        "-q",
+        "tests/unit/test_specialist_contracts_oracle.py"
+      ],
+      "cwd": "project",
+      "explicit_fixture_preparation": false,
+      "id": "backend-oracles",
+      "purpose": "Actual source consumer with verified import origin and exact independently frozen backend vector inventory; installed-consumer evidence is a separate artifact check."
+    },
+    {
+      "argv": [
+        "uv",
+        "run",
+        "--locked",
+        "--no-sync",
+        "python",
+        "-B",
+        "-m",
+        "pytest",
+        "-q",
+        "tests/unit/test_foundation_contract.py",
+        "tests/unit/test_model_policy_oracle.py"
+      ],
+      "cwd": "project",
+      "explicit_fixture_preparation": false,
+      "id": "backend-regression",
+      "purpose": "Original schema/foundation/Responses policy regressions, not replacement specialist coverage"
+    },
+    {
+      "argv": [
+        "uv",
+        "run",
+        "--locked",
+        "--no-sync",
+        "python",
+        "-B",
+        "tools/specialist-contracts/generate.py",
+        "--check"
+      ],
+      "cwd": "project",
+      "explicit_fixture_preparation": false,
+      "id": "backend-source-check",
+      "purpose": "Existing proposed backend source generator read-only identity check"
+    },
+    {
+      "argv": [
+        "uv",
+        "run",
+        "--locked",
+        "--no-sync",
+        "ruff",
+        "check",
+        "src/ai_support/specialist_contracts.py",
+        "tools/specialist-contracts/generate.py",
+        "scripts/smoke-wheel.py",
+        "tests/unit/test_specialist_contracts_oracle.py",
+        "tests/slice021"
+      ],
+      "cwd": "project",
+      "explicit_fixture_preparation": false,
+      "id": "backend-lint",
+      "purpose": "Relevant code and frozen harness lint"
+    },
+    {
+      "argv": [
+        "{prepared_project_python}",
+        "-B",
+        "scripts/smoke-wheel.py"
+      ],
+      "cwd": "owned_exact_project_copy",
+      "explicit_fixture_preparation": true,
+      "id": "artifact-smoke",
+      "purpose": "Original archive/resource owner with declared exact resources and isolated artifact import; explicit original locked fixture environment setup"
+    },
+    {
+      "argv": [
+        "uv",
+        "run",
+        "--locked",
+        "--no-sync",
+        "python",
+        "-B",
+        "tests/slice021/wheel_probe.py"
+      ],
+      "cwd": "project",
+      "explicit_fixture_preparation": true,
+      "id": "artifact-consumer",
+      "purpose": "Independent installed-consumer oracle using original archive/resource predicates and exact copied candidate; no source import fallback"
+    },
+    {
+      "argv": [
+        "npm",
+        "test",
+        "--",
+        "src/lib/__tests__/specialist-contracts.test.ts"
+      ],
+      "cwd": "frontend",
+      "explicit_fixture_preparation": false,
+      "id": "frontend-oracles",
+      "purpose": "Actual selected frontend schema/alias/join vectors with exact collection"
+    },
+    {
+      "argv": [
+        "npm",
+        "test",
+        "--",
+        "src/lib/contract-identity.test.tsx",
+        "src/lib/session.body.test.ts",
+        "src/lib/__tests__/prompt-cache-contracts.oracle.test.ts",
+        "src/test/foundation.test.ts"
+      ],
+      "cwd": "frontend",
+      "explicit_fixture_preparation": false,
+      "id": "frontend-regression",
+      "purpose": "Preserve prior schema/identity/session/cache consumers"
+    },
+    {
+      "argv": [
+        "npm",
+        "run",
+        "typecheck"
+      ],
+      "cwd": "frontend",
+      "explicit_fixture_preparation": false,
+      "id": "frontend-types",
+      "purpose": "Real TypeScript compilation including new result aliases and fixed negative examples"
+    },
+    {
+      "argv": [
+        "npm",
+        "run",
+        "lint"
+      ],
+      "cwd": "frontend",
+      "explicit_fixture_preparation": false,
+      "id": "frontend-lint",
+      "purpose": "Existing frontend linter"
+    },
+    {
+      "argv": [
+        "npm",
+        "run",
+        "format"
+      ],
+      "cwd": "frontend",
+      "explicit_fixture_preparation": false,
+      "id": "frontend-format",
+      "purpose": "Existing frontend check-only formatter"
+    },
+    {
+      "argv": [
+        "npm",
+        "run",
+        "build"
+      ],
+      "cwd": "owned_exact_project_copy/frontend",
+      "explicit_fixture_preparation": true,
+      "id": "frontend-build",
+      "purpose": "Real frontend build with source/corpus read-only; owned outputs"
+    },
+    {
+      "argv": [
+        "node",
+        "tools/openapi/generate.mjs",
+        "--check"
+      ],
+      "cwd": "frontend",
+      "explicit_fixture_preparation": false,
+      "id": "frontend-source-check",
+      "purpose": "Current generator entrypoint, no generation writes"
+    },
+    {
+      "argv": [
+        "uv",
+        "run",
+        "--project",
+        "tools/design-validation",
+        "--locked",
+        "--no-sync",
+        "python",
+        "-B",
+        "tools/design-validation/validate.py",
+        "--project-root",
+        "."
+      ],
+      "cwd": "project",
+      "explicit_fixture_preparation": false,
+      "id": "source-contracts",
+      "purpose": "Exact existing static design API/catalog/data/protocol validator; no runtime credit"
+    },
+    {
+      "argv": [
+        "uv",
+        "run",
+        "--locked",
+        "--no-sync",
+        "python",
+        "-B",
+        "tests/slice021/generator_probe.py",
+        "backend"
+      ],
+      "cwd": "project",
+      "explicit_fixture_preparation": true,
+      "id": "backend-generator-controls",
+      "purpose": "Only backend generator determinism and drift refusal on exact owned copies; independent of parallel task output."
+    },
+    {
+      "argv": [
+        "uv",
+        "run",
+        "--locked",
+        "--no-sync",
+        "python",
+        "-B",
+        "tests/slice021/generator_probe.py",
+        "frontend"
+      ],
+      "cwd": "project",
+      "explicit_fixture_preparation": true,
+      "id": "frontend-generator-controls",
+      "purpose": "Only frontend generator determinism and drift refusal on exact owned copies; independent of parallel task output."
+    }
+  ],
+  "copy_contract": {
+    "artifact_setup": {
+      "build_dependency_contract": "build-dependencies-candidate-0001.json",
+      "build_dependency_sha256": "a09bcaca7a7e3436cd6e367347577a4db67290c3e0276e04e25a598dc389ce05",
+      "driver": "Run original smoke-wheel.py unchanged in command flow using prepared project Python; keep isolated sdist then extracted-sdist wheel and original uv sync/exact-wheel installation. TASK001 only changes declared resources, plus exact MANIFEST.in inclusion.",
+      "environment": {
+        "PIP_CACHE_DIR": "{private_empty_pip_cache}",
+        "PIP_CONFIG_FILE": "{os.devnull}",
+        "PIP_CONSTRAINT": "{verified_private_exact_build_constraints}",
+        "PIP_DISABLE_PIP_VERSION_CHECK": "1",
+        "PIP_FIND_LINKS": "{verified_private_build_wheelhouse}",
+        "PIP_NO_INDEX": "1",
+        "PIP_ONLY_BINARY": ":all:",
+        "UV_OFFLINE": "1"
+      },
+      "environment_policy": "Drop every inherited PIP_* and build-installer override; set only the entries below using exact owned paths. Clear inherited UV index/credential/config overrides and use the frozen project configuration plus original offline locked dependency owner. No task credentials.",
+      "preflight": "Verify all seven lock-derived wheel hashes, directory inventory, constraints, prepared build/pip versions and absence of virtualenv package. Preserve inherited environment only from the safe frozen driver allowlist. Original build frontend uses its pinned outer pip; missing wheels cannot fall back to an index. Initial TDD qualifies actual isolated resolved versions and named dynamic requirement closure.",
+      "scope": "The same environment and local wheelhouse contract apply to the additional installed-consumer probe. This supplements original smoke; never skip the original archive checks or supply a source-tree import."
+    },
+    "backend_generator_setup": "Use the already prepared exact project interpreter; proposed catalog generator is standard-library-only. No environment copied into the fixture.",
+    "cleanup": "Only exact owned resolved temporary descendants; failed evidence remains under private run evidence. No generic rm pattern or unrelated cache cleanup.",
+    "environment": "Clear inherited PYTHONHOME/VIRTUAL_ENV/PYTHONPATH/UV_PROJECT_ENVIRONMENT and substitute only exact paths owned by this fixture where required. Never pass task credentials. Set child umask022 for source copies; evidence stays0600.",
+    "frontend_generator_setup": {
+      "argv": [
+        "npm",
+        "ci",
+        "--offline",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "cwd": "copy/frontend/tools/openapi",
+      "effects": "Exact separate generator lock and private node_modules. Preserve original npm policy; no install-script bypass flag."
+    },
+    "frontend_setup": {
+      "argv": [
+        "npm",
+        "ci",
+        "--offline",
+        "--no-audit",
+        "--no-fund",
+        "--include=dev"
+      ],
+      "cwd": "copy/frontend",
+      "effects": "Installs only the exact lock and ordinary approved dependency scripts into the disposable node_modules; no global config or caller node_modules. Missing offline package fails."
+    },
+    "inventory": "Copy the exact candidate project regular source/test/config files from a precomputed nonignored input inventory, preserving bytes and declared modes. Exclude .git, environments, caches and generated build outputs by explicit inventory, never by blanket omission of source. Reject escaping symlinks. Verify input digest before/after every operation.",
+    "mutation_checks": "Original candidate source/fixtures/index remain exact. Within fixture compare complete original input inventory; only declared generated artifacts/dependency/build outputs may differ. Drift controls deliberately change one declared output only in their private negative fixture.",
+    "scope": "Private task-owned disposable directory under the system temporary directory, created0700. No link back to mutable source. Product checks, unknown dependencies and drift always fail; no implicit skip.",
+    "version": "Keep original setuptools-scm config and fallback. A no-Git source copy proves package operation with its declared fallback, not release-tag or repository-version qualification."
+  },
+  "no_shell": true,
+  "schema": "aep/specialist-test-commands-v1",
+  "source_read_only": true,
+  "suite_command_ids": {
+    "backend": [
+      "backend-oracles",
+      "backend-regression",
+      "backend-source-check",
+      "backend-lint",
+      "backend-generator-controls",
+      "artifact-smoke",
+      "artifact-consumer"
+    ],
+    "combined": [
+      "backend",
+      "frontend",
+      "source-contracts"
+    ],
+    "complete": [
+      "combined",
+      "exact-case-inventory",
+      "source-obligation-closure",
+      "documentation-contract"
+    ],
+    "frontend": [
+      "frontend-oracles",
+      "frontend-regression",
+      "frontend-types",
+      "frontend-lint",
+      "frontend-format",
+      "frontend-build",
+      "frontend-source-check",
+      "frontend-generator-controls"
+    ]
+  }
+}

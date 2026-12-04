@@ -9,7 +9,10 @@ classifiers = [
   "Programming Language :: Python :: 3 :: Only",
 ]
 dependencies = [
-
+    "cryptography>=46,<49",
+    "jsonschema>=4.25,<5",
+    "psycopg[binary]>=3.2,<4",
+    "rfc8785>=0.1.4,<0.2",
 ]
 
 [project.optional-dependencies]
@@ -31,6 +34,7 @@ dev = [
   "build>=1.2.0,<2.0.0",
   "setuptools-scm>=10.3.4,<11.0.0",
   "pip-audit>=2.7.0,<3.0.0",
+  "types-jsonschema>=4.25,<5",
 ]
 
 
@@ -43,7 +47,7 @@ include = ["aep_deployment", "aep_deployment.*"]
 
 [tool.setuptools.package-data]
 # For the systemd profile only:
-# aep_deployment = ["systemd/*"]
+aep_deployment = ["data/*.json"]
 
 [tool.setuptools_scm]
 version_scheme = "python-simplified-semver"

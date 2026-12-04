@@ -2601,6 +2601,7 @@ def _refresh_vm_ha_ssh_policy_after_compute(
     ordinary_migration_hosts: t.Iterable[str],
     lifecycle_snapshot_loader: t.Callable[[], t.Any] | None = None,
     ordinary_handoffs: t.Iterable[t.Any] = (),
+    require_lifecycle_identity: bool = False,
 ) -> SSHTrustPolicy:
     """Rebind strict SSH evidence after an authorized VM-HA Compute transition."""
 
@@ -2621,6 +2622,8 @@ def _refresh_vm_ha_ssh_policy_after_compute(
     lifecycle_options: dict[str, t.Any] = {}
     if lifecycle_snapshot_loader is not None:
         lifecycle_options["lifecycle_snapshot_loader"] = lifecycle_snapshot_loader
+    if require_lifecycle_identity:
+        lifecycle_options["require_lifecycle_identity"] = True
     bindings = vm_manager.vm_ha_ssh_trust_bindings(
         plan.gateway_group,
         retained_hosts=retained,
@@ -2636,6 +2639,24 @@ def _refresh_vm_ha_ssh_policy_after_compute(
         aliases[hostname] = tuple(
             alias for alias in (configured,) if alias and alias not in {hostname, target}
         )
+
+    from .deploy.ssh_policy import rebind_apply_policy
+
+    def verify(name: str, policy: SSHTrustPolicy) -> None:
+        vm_manager.verify_vm_ha_existing_identities(
+            {name: discovered[name]},
+            policy=policy,
+            username=plan.gateway_group.vm_spec.get("ssh_username")
+            or os.environ.get("VPNGW_SSH_USER", "ubuntu"),
+        )
+
+    # Only retained transitions have already proved both exact members RUNNING.
+    # Ordinary provisioning can still be waiting for its first reachable guest.
+    if require_lifecycle_identity:
+        rebound = rebind_apply_policy(trust_scope, bindings=bindings, verify=verify)
+        if rebound is not None:
+            for name in discovered:
+                verify(name, rebound)
 
     policy = require_vm_ha_ssh_policy(
         tuple(targets),
@@ -2796,8 +2817,7 @@ def _vm_ha_mtls_fast_path_cross_pinned(
         return False
     first, second = tuple(statuses)
     return bool(
-        statuses[first].get("peer_fingerprints")
-        == [statuses[second]["certificate_fingerprint"]]
+        statuses[first].get("peer_fingerprints") == [statuses[second]["certificate_fingerprint"]]
         and statuses[second].get("peer_fingerprints")
         == [statuses[first]["certificate_fingerprint"]]
     )
@@ -3430,7 +3450,7 @@ def _vm_ha_convergence_diagnostics(
 def _vm_ha_package_failure_reason(error: Exception) -> str | None:
     from .deploy.apply_diagnostics import unavailable_observation
     from .deploy.ordinary_handoff import PackageUnresolved
-    from .deploy.recovery import error_chain
+    from .deploy.recovery import UnmappedGuestFailure, error_chain
 
     for cause in error_chain(error):
         # Closed worker predicate plus bounded worker-sanitized guest evidence.
@@ -3460,6 +3480,10 @@ def _vm_ha_package_failure_reason(error: Exception) -> str | None:
         return "SSH package preparation connection closed unexpectedly"
     if isinstance(error, OSError):
         return "SSH or local artifact I/O failed during package preparation"
+    for cause in error_chain(error):
+        # Product-composed from a shape-checked closed guest code; no raw text.
+        if isinstance(cause, UnmappedGuestFailure):
+            return str(cause)
     return None
 
 
@@ -5787,8 +5811,7 @@ def _vm_ha_rolling_plan_admission(
         try:
             if Version(version) >= Version(selected_release):
                 reasons.append(
-                    f"member {node} recorded release {version} is not older than "
-                    f"{selected_release}"
+                    f"member {node} recorded release {version} is not older than {selected_release}"
                 )
         except InvalidVersion:
             reasons.append(f"member {node} recorded release is not a valid version")
@@ -8466,9 +8489,7 @@ def _apply_impl(
                     # explicit approved adoption or raises this same typed
                     # refusal; non-adoptable drift stays refused here.
                     if (
-                        route_scope_transition(
-                            lifecycle_state, vm_ha_missing_standby_observation
-                        )
+                        route_scope_transition(lifecycle_state, vm_ha_missing_standby_observation)
                         is None
                     ):
                         raise
@@ -10208,11 +10229,7 @@ def _apply_impl(
             gateway=gateway_name,
         )
         vm_ha_route_scope_adoption: dict[str, t.Any] | None = None
-        if (
-            plan_kind == "apply-convergence"
-            and not has_destructive
-            and lifecycle_state is not None
-        ):
+        if plan_kind == "apply-convergence" and not has_destructive and lifecycle_state is not None:
             from .deploy.vm_ha_prehost import route_scope_transition
 
             vm_ha_route_scope_adoption = route_scope_transition(
@@ -11894,9 +11911,7 @@ def _apply_impl(
                         # The approved adoption carries the observed scope into
                         # the retained identity; the successor validator checks
                         # it against the exact predecessor record.
-                        adopted_runtime_id = str(
-                            vm_ha_route_scope_adoption["route_runtime_id"]
-                        )
+                        adopted_runtime_id = str(vm_ha_route_scope_adoption["route_runtime_id"])
                         adopted_targets = tuple(
                             str(item) for item in vm_ha_route_scope_adoption["targets"]
                         )
@@ -12541,8 +12556,7 @@ def _apply_impl(
         )
 
 
-
-def _vm_ha_rolling_host() -> SimpleNamespace:
+def _vm_ha_rolling_host(*, refresh_ssh_after_compute: t.Callable[..., t.Any]) -> SimpleNamespace:
     """The CLI collaborators the rolling executor consumes: one injection seam."""
 
     return SimpleNamespace(
@@ -12556,6 +12570,7 @@ def _vm_ha_rolling_host() -> SimpleNamespace:
         _VM_HA_FENCED_VERIFICATION_TIMEOUT_SECONDS=_VM_HA_FENCED_VERIFICATION_TIMEOUT_SECONDS,
         _canonical_digest=_canonical_digest,
         _fetch_vm_ha_agent_status=_fetch_vm_ha_agent_status,
+        _refresh_vm_ha_rolling_ssh=refresh_ssh_after_compute,
         _prepare_vm_ha_agent_package=_prepare_vm_ha_agent_package,
         _prepare_vm_ha_planned_target=_prepare_vm_ha_planned_target,
         _run_vm_ha_auto_healing_action=_run_vm_ha_auto_healing_action,
@@ -13074,6 +13089,72 @@ def _activate_bound_vm_ha(
     from .deploy import rolling_upgrade
 
     rolling_username = vm_spec.get("ssh_username") or os.environ.get("VPNGW_SSH_USER", "ubuntu")
+
+    def refresh_rolling_ssh(*, owner: str, standby: str, deadline: float):
+        nonlocal ssh, ssh_policy
+        from .deploy.ssh_commands import budget
+
+        if vm_manager is None:
+            raise RuntimeError("rolling SSH refresh requires the authoritative cloud observer")
+        members = {member.node_id: member for member in lifecycle_journal.state.members}
+        former, candidate = members[owner], members[standby]
+        former_owner = AllocationOwner(former.compute_id, former.network_interface_name)
+        candidate_owner = AllocationOwner(candidate.compute_id, candidate.network_interface_name)
+        allocation_id = lifecycle_journal.state.allocation_id
+
+        def remaining() -> float:
+            seconds = deadline - time.monotonic()
+            if seconds <= 0:
+                raise TimeoutError("rolling restoration observation deadline expired")
+            return seconds
+
+        def current_snapshot():
+            snapshot = VMHALifecycleStore(local_config_file).read_hardened(
+                expected_project_id=lifecycle_journal.state.project_id,
+                expected_gateway_name=lifecycle_journal.state.gateway_name,
+            )
+            if snapshot is None or snapshot.state != lifecycle_journal.state:
+                raise RuntimeError("rolling SSH refresh lifecycle authority changed")
+            return snapshot
+
+        with budget(deadline):
+            sdk = vm_manager._get_client()
+            if sdk is None:
+                raise RuntimeError("rolling SSH refresh has no Nebius SDK client")
+            calls = NebiusSDKCloudClient(sdk, request_timeout_provider=remaining)
+            adapter = VMHACloudAdapter(
+                instance_reader=calls.get_instance,
+                instance_stopper=calls.stop_instance,
+                allocation_reader=calls.get_allocation,
+                alias_allocation_setter=calls.set_alias_allocation,
+            )
+            rolling_executor.wait_for_restored_cloud(
+                read=lambda: adapter.observe_cluster(
+                    allocation_id=allocation_id,
+                    former_owner=former_owner,
+                    candidate=candidate_owner,
+                ),
+                former_owner=former_owner,
+                candidate_owner=candidate_owner,
+                allocation_id=allocation_id,
+                deadline=deadline,
+            )
+            ssh_policy = _refresh_vm_ha_ssh_policy_after_compute(
+                plan=plan,
+                vm_manager=vm_manager,
+                vm_ips={instance.hostname: target for instance, target, _receipt in staged},
+                trust_scope=_vm_ha_ssh_trust_scope(local_cfg, plan),
+                management_key_path=management_key_path,
+                management_public_key=vm_spec.get("ssh_public_key"),
+                ordinary_migration_hosts=(),
+                lifecycle_snapshot_loader=current_snapshot,
+                ordinary_handoffs=ordinary_handoffs.values(),
+                require_lifecycle_identity=True,
+            )
+            remaining()
+            ssh = SSHPush(ssh_policy=ssh_policy)
+        return ssh, ssh_policy
+
     rolling_ctx = rolling_executor._VMHARollingContext(
         ssh=ssh,
         staged=staged,
@@ -13090,14 +13171,13 @@ def _activate_bound_vm_ha(
         progress_sink=vm_ha_progress_sink,
         finish_attachments=finish_attachments,
         result_report=result_report,
-        host=_vm_ha_rolling_host(),
+        host=_vm_ha_rolling_host(refresh_ssh_after_compute=refresh_rolling_ssh),
     )
     if (
         not retained_pair
         and lifecycle_journal.state.transaction is not None
         and rolling_upgrade.authority(lifecycle_journal.state) is not None
-        and rolling_upgrade.TAIL
-        not in dict(lifecycle_journal.state.transaction.resource_bindings)
+        and rolling_upgrade.TAIL not in dict(lifecycle_journal.state.transaction.resource_bindings)
     ):
         # A non-retained flow (member loss, recreate, planned replacement)
         # must retire the rolling marker through its evidence-backed
@@ -13131,8 +13211,7 @@ def _activate_bound_vm_ha(
     rolling_tail_pending = bool(
         rolling_record is not None
         and lifecycle_journal.state.transaction is not None
-        and rolling_upgrade.TAIL
-        in dict(lifecycle_journal.state.transaction.resource_bindings)
+        and rolling_upgrade.TAIL in dict(lifecycle_journal.state.transaction.resource_bindings)
     )
     if rolling_record is not None and not rolling_tail_pending:
         # The marker owns this transaction: resume the rolling legs; a False
@@ -19080,10 +19159,7 @@ def _render_release_access(console, plan, ssh_context, targets, snapshot=None) -
         table.add_column(column, overflow="fold")
     channels = {member.name: member.peer_channel for member in snapshot.members} if snapshot else {}
     running_releases = (
-        {
-            member.name: (member.record or {}).get("agent_release")
-            for member in snapshot.members
-        }
+        {member.name: (member.record or {}).get("agent_release") for member in snapshot.members}
         if snapshot
         else {}
     )

@@ -1115,43 +1115,79 @@ Compile one explicit export decision per enabled BGP neighbor from connection po
 
 **Failure handling:** Missing peer output, malformed JSON, non-established expected sessions, an unexpected live peer, ambiguous ownership, lifecycle or member-local ownership-epoch transition, generation disagreement, forwarding/fencing disagreement, unavailable or inhibited writers, routing-lock failure, or unexpected operations produce `UNKNOWN`, proven `DRIFT`, or fail closed before an effect according to the evidence boundary. Listing reports but never repairs and downgrades mixed-time VM-HA observations and every corresponding gateway role to `UNKNOWN`. Explicit repair proceeds only from proven `DRIFT` under exact stable authority, refuses an absent, incomplete, stale, or concurrently inhibited on-node authority tuple, bypasses the unchanged-config short circuit without uploading configuration, and reports convergence only after every expected peer is re-observed exactly. Passive render, firewall, hygiene, export verification, or active pre-forward verification failure remains fenced and restores `BLOCKED` authority after re-proving deny-all; if that render cannot be proved, FRR is stopped until a required reload-or-restart reconcile succeeds.
 
-**DHCP renewal safety refinement:** A native standby renewal reproduced a
-broad DHCP APIPA route followed by hygiene failure and later product cleanup.
-Presence alone does not prove that this route overrides configured `/32` peer
-paths. For an already-active BGP-only member, derive immutable peer/source/XFRM
-identity from canonical tunnel records. Re-read exact broad routes and verify
-one unicast main-table DHCP route against current networkd DHCP ownership,
-interface, gateway, preferred source and metric. Require exact XFRM peer `/32`
-routes, assigned local source addresses and configured numeric interface IDs,
-require the exact canonical IPv4 local/main/default policy rules, then perform
-bounded `ip route get <peer> from <source>` without forcing an output interface.
-Bind its destination and source to the requested peer and configured source.
-Custom policy selectors (including ports, UID and marks) retain strict rejection. Reject absent, foreign, multipath or diverted evidence. A
-fresh empty broad-route inventory is the normal clean condition.
+**DHCP renewal safety refinement:** The approved #253 scope extends the
+observational exception to BGP-only active owners, warm passive members and
+promotion. Static and mixed pairs, cold standby and blocked authority remain
+strict. Derive immutable BGP peer/source/XFRM identity from canonical tunnel
+records. Re-read exact broad routes and verify one unicast main-table DHCP
+route against current networkd DHCP ownership, interface, gateway, preferred
+source and metric. Require every configured peer's exact XFRM `/32`, assigned
+source and numeric interface ID. Require the canonical IPv4 local/main/default
+policy rules and bounded unforced `ip route get <peer> from <source>` matching
+that peer, source and interface. Custom policy selectors, absent, foreign,
+multipath or diverted evidence reject the exception.
 
-Reject the exception if any configured, learned or retained protected workload
-prefix overlaps APIPA, or if the member is passive/promoting, static/mixed, or
-has no complete APIPA BGP peer mapping. Preserve all other readiness, table-220,
-underlay, destination-protection and ownership checks. Neither collection nor
-verification repairs routes. Periodic HA maintenance allows five seconds to
-acquire the existing ordered writer locks so routine controller observation
-contention does not discard the entire maintenance cycle. It rechecks writer
-inhibition, current role and fencing after acquisition, and still skips without
-mutation if contention outlasts that bound. Keep DHCP enabled and cleanup effects unchanged;
-disabling all DHCP routes would broaden physical-route ownership, while a
-blanket ignore would hide actual path theft. systemd 255's route denylist applies
-to IPv6 router advertisements, so it is not an IPv4 DHCP remedy.
+A protected prefix that covers APIPA can still be displaced by a DHCP `/16`.
+Preserve the existing non-overlap proof. For any configured, learned or retained
+workload prefix overlapping APIPA, additionally require effective default-route
+equivalence: exactly one lowest-metric plain unicast default with the broad
+route's gateway, device and preferred source; no TOS/DS-field-specific default;
+and no main-table `/1`–`/15` route covering the block. A default learned only in
+FRR can pass when the actual kernel default remains equivalent; an effective
+VPN default or split default cannot. Retain the conservative early check, then
+refresh the main-table inventory after peer observations. Require the same
+broad route and a still-equivalent default with no new covering route. Failed,
+malformed or changed evidence rejects the exception; verified removal of the
+broad route restores the ordinary clean condition. All commands share the
+existing bounded observation deadline.
 
-Focused regressions cover DHCP provenance, source/device/ID mismatch,
-missing `/32`, policy-route diversion, command failure, workload overlap,
-static/mixed/passive/promotion controls and blocked diagnostic output.
-Live BGP validation exercised active and standby DHCP renewals independently,
-then complete planned transfers in both directions with bidirectional workload
-traffic, sustained terminal health and exact installed-package verification.
-Traffic qualification retains one-second deadline misses separately while
-allowing bounded TCP recovery; it does not establish zero packet loss or
-zero-downtime transfer. These results qualify this BGP renewal refinement,
-not every topology or the complete feature's broader verification surface.
+A passing proof removes only this hygiene fault. Destination protection,
+physical routes, table-220 exclusion, export checks, stopped-former-owner
+fencing, confirmed shared allocation and every other promotion/forwarding gate
+remain mandatory. Collection never repairs routes. Keep DHCP enabled and keep
+periodic/passive cleanup ownership and effects unchanged. Existing ordered
+writer locks and their bounded acquisition still govern maintenance.
+
+**Status:** Preserve the existing observational routing-health table and error
+classification for any broad APIPA route. A protocol tag alone does not prove
+networkd ownership, route equivalence or future cleanup. Authoritative VM-HA
+readiness continues to carry the complete proof result independently.
+
+**Validation:** Focused regressions cover exact ownership and peer paths,
+covering protected prefixes with both equivalent and divergent effective
+routes, selector-specific defaults, ties, multipath, non-unicast defaults,
+covering routes, route changes during observation, unavailable refreshes and
+concurrent product cleanup. Runtime tests cover active/warm passive/promotion
+admission and strict Static/mixed/cold/blocked controls. Native isolated Linux
+FIB checks reproduce diversion for covering `/15`, split-default and default
+routes and for a TOS-specific default; these checks use a dummy tunnel-side
+interface and do not claim XFRM packet or live cloud qualification.
+The repaired source at `633ea6f2c341896aa932c973ad135c1d0bdf33b6` passed
+1,255 focused unit/integration tests, Ruff and mypy. On 2026-12-03, its frozen
+wheel was applied to an existing BGP-only two-VM Nebius/GCP deployment; independent
+installed-file digests matched on both members. Fresh controller samples retained
+active-owner and warm-standby readiness while the networkd-owned broad route was
+present after DHCP renewal. Dedicated post-owner-renewal probes delivered
+350/350 packets per direction; probes armed before standby renewal delivered
+400/400. Product-owned periodic cleanup removed both broad routes.
+
+Public planned failover and failback then passed, including automatic standby
+restoration. Each candidate progressed through origination to active forwarding
+while its renewed broad route was present. Independent cloud observations
+confirmed the former owner Stopped before shared-address transfer and sole
+candidate attachment before forwarding. Measured bidirectional reply gaps reached
+68.7 seconds during failover and 72.8 seconds during failback; these are
+interrupting transfers, not zero-downtime qualification. Final public status and
+independent checks confirmed the original owner, healthy redundancy, four
+established BGP/IPsec sessions, clean broad-route state, matching installed code
+and unchanged operator YAML. No observer repaired routes or restarted services.
+
+This deployment did not receive a learned default. Effective-default overlap,
+selector-specific diversion and unsafe route changes are covered by deterministic
+collector regressions and isolated native FIB checks, not live incident
+reproduction. Static/mixed/cold/blocked exclusions remain regression-tested; this
+campaign does not qualify those topologies or prove the historical reported
+outage or repair-budget cause.
 
 #### Selected Option
 
@@ -7321,6 +7357,22 @@ and rearm bound to the current promotion. It does not depend on the standby's
 cloud-progress promotion flag. This advisory projection grants no cloud effect or
 promotion authority; CLI terminal cloud and route checks remain unchanged.
 
+The independent rearm loop remembers settled Running and superseded-receipt
+outcomes for at most 30 seconds, reducing cloud reads and durable status writes
+under the shared writer lock. Receipt, checkpoint, peer binding, restoration,
+policy or recovery changes invalidate reuse; retry requests, accepted Starts and
+inhibition checks retain their immediate paths. A Running outcome reads the
+current accepted heartbeat/replay pair on every pass through one retained store
+reader, without reconstructing or fsyncing the store. Missing, corrupt or
+unreadable peer evidence is expired. Evidence at most five seconds old or older
+than thirty seconds uses the bounded backstop; the intervening quiet band
+reobserves cloud state every pass, and every band change reobserves immediately.
+This cache defers observations only: it cannot authorize Start, forwarding,
+ownership transfer or readiness. Writer-busy transfer deferrals are logged.
+Focused rearm/runtime/restoration tests cover invalidation, the auto-healing
+admission window and no fsyncs on cached Running passes with present or absent
+heartbeat evidence. This does not complete REQ-026's broader live qualification.
+
 Refresh peer after slow observations and at final automatic Stop admission.
 Fresh independently sampled serving-path health plus current candidate-observed
 exact owner suppresses cloud-delay-only suspicion. Serving requires observed active
@@ -9611,7 +9663,7 @@ Sources: [Debian maintainer-script retry contract](https://www.debian.org/doc/de
 <!-- /FEATURE: FEAT-034 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-035 reqs=REQ-035 status=ready delivery=implemented priority=P0 version=62 -->
+<!-- FEATURE: FEAT-035 reqs=REQ-035 status=ready delivery=implemented priority=P0 version=64 -->
 ### FEAT-035: Composed apply planning, authority and results
 
 #### Requirements Covered
@@ -9661,6 +9713,11 @@ import failures and other exceptions into closed handoff predicates without
 exception text or stderr. An empty response is classified as unavailable;
 include only an already-ready bounded process exit status, never block waiting
 for it or infer that the submitted operation had no effect.
+A failed ordinary-envelope reply whose code is not in `GUEST_FAILURES` raises
+`UnmappedGuestFailure`. It is not a diagnostic predicate, so the cause stays
+`unknown-failure`, but the fallback message, VM-HA member preparation reason and
+recovery reason name the guest code when it matches the closed code shape
+(`[a-z][a-z0-9_-]{0,63}`). Any other value is omitted.
 
 The activation owner also emits a typed exhaustion predicate when its three
 corrective attempts are consumed. Preserve that settled guard and the existing
@@ -9729,6 +9786,25 @@ identified transient jobs. Retry only the transient category, at most120 seconds
 and never beyond the existing request deadline. Repeat the complete inspection
 after waiting; no fixture or observer may stop services to pre-satisfy admission.
 Persistent work remains an explicit pending condition.
+
+Foreign package-manager work is the same short-lived category. The Nebius
+observability-agent updater, for example, upgrades its package about 15 minutes
+after boot, so a freshly created gateway's inspection can sample `dpkg --audit`
+between that update's unpack and configure steps. `runtime_migration.settled_packages`
+re-reads the audit every two seconds for at most 30 seconds. Each retry command
+and the fresh post-audit package snapshot share that absolute cutoff; no
+observation starts after it expires. External interruption and the enclosing
+observation deadline keep their own diagnostic codes.
+The wait ends early enough to leave the 180-second APT allowance inside the scoped
+observation budget, so a short budget refuses at once instead of trading the
+diagnosis for `package_observation_deadline`. It plans only from a view read
+after a clean audit. Persisting output raises `PackageWorkInProgress`
+(`package_work_in_progress`), a closed observation code. It crosses the ordinary
+envelope, the handoff reply and package-worker receipts
+(`guest-package-work-in-progress`), and `GUEST_FAILURES` maps it to advice to
+retry after that work finishes. VM-HA member wrappers prefix the member label. The refusal is
+fail-closed: no lock probe, takeover or `dpkg --configure`. Repair reinstall keeps
+its existing audit contract.
 
 For a healthy VM-HA no-op, accept a surplus approval token only after the existing
 independent healthy confirmation establishes zero effects. Conversion needing
@@ -10692,6 +10768,21 @@ full traffic capture were still running when this observation was recorded.
 Both materialization receipts appeared before the next five-second check; the
 new deadline-based polling requires fresh frozen-artifact qualification. Earlier
 failed trials remain retained, and no release-qualified claim follows.
+
+On 2026-12-02 the first apply of a live VM-HA upgrade test (0.8.0.dev13 to
+0.8.0.dev26) failed as an unexplained `unknown-failure` before any durable effect,
+and an immediate rerun with the same approval succeeded. The standby's dpkg/apt
+logs placed guest `inspect-package` inside the observability-agent updater's
+unpack-to-configure window, so the untyped audit refusal had projected only
+`ordinary_transaction_failed` and a code-less fallback. Unit tests now cover the
+bounded re-audit and its budget reservation, the typed code across the guest
+envelope, handoff and worker receipts, member-scoped advice, and the shape-checked
+fallback code. The exact streamed runtime module runs against fake dpkg tools in a
+real subprocess, with and without qualification tracing, and invokes no APT
+command over foreign work. Review regression cases additionally reproduce and
+fix a pre-clear package snapshot and retry observations overrunning the reserved
+APT allowance; external interruption remains distinct from a retry timeout.
+No live re-run of the race has been recorded.
 
 <!-- /FEATURE: FEAT-035 -->
 <!-- markdownlint-disable-next-line MD013 -->
@@ -13481,7 +13572,7 @@ to verified; no unresolved customer cause is claimed fixed.
 
 <!-- /FEATURE: FEAT-042 -->
 
-<!-- FEATURE: FEAT-043 reqs=REQ-043,REQ-013,REQ-035 status=ready delivery=implemented priority=P1 version=7 -->
+<!-- FEATURE: FEAT-043 reqs=REQ-043,REQ-013,REQ-035 status=ready delivery=implemented priority=P1 version=10 -->
 ### FEAT-043: Automatic release convergence with immutable operation history
 
 #### Requirements Covered
@@ -13618,6 +13709,48 @@ apply verified unchanged. The parity-blocked coordinated tail and the
 retirement of a removed subnet are regression-verified; deleting a bound
 workload subnet before the retirement apply is a documented disruptive limit
 observed live, with confirmed repair as the recovery path.
+
+**Post-transfer SSH authority (2026-12-02 amendment):** rolling restoration
+shares one 600-second observation deadline across exact Compute/allocation
+settlement, strict SSH identity verification and guest readiness. The cloud
+observer requires the lifecycle's retained Compute IDs, candidate RUNNING with
+the shared allocation, and the former owner RUNNING without that alias before
+rebinding revision-sensitive SSH evidence. Fresh bindings require exact
+lifecycle identity even when provisioning markers are valid and reread the
+owner's current journal snapshot after legitimate transaction updates. Prepared
+apply authority retains its host-key pins while rebinding Compute revisions;
+strict identity probes precede further guest work. The refreshed immutable
+execution context is returned through restoration, the former-owner leg and
+final verification, including completed-transfer resume. Discovery and identity
+probes consume the parent deadline and reject late responses. Earlier
+provisioning does not acquire an eager reachability requirement. Regression
+coverage includes stale revisions on fresh transfer and resume, prepared-policy
+cache reuse, replacement identity refusal, journal updates and deadline expiry.
+The source repair follows a live restoration failure. A subsequent clean
+retained BGP VM-HA rolling upgrade passed restoration and completed through
+ordinary apply; recovery trials remain separate evidence.
+
+**Planned former-owner reboot before package admission (2026-12-02):**
+After recorded transfer and restoration, the former-owner leg installs its
+apply lock, proves inhibition quiescent and stops guest writers. Only when no
+protected package reservation exists and the guest owner reports NOT_SUBMITTED
+does it inspect the selected package through refreshed SSH authority. Every
+non-boot predecessor field and the exact dependency inventory must still match,
+with no pending runtime operation. It refreshes only the in-memory boot identity
+and inspection closure and invalidates staged-payload reuse when the boot changed.
+Approved artifacts, dependency closure and effects remain unchanged. Existing
+reservations and worker records retain their immutable admission and existing
+resume path. Subsequent controller and guest checks still reject intervening
+drift. Regression coverage reproduces the old former-owner leg failure and
+checks all non-boot fields, inventory, pending work, missing restoration and
+existing admissions. A clean retained BGP VM-HA rolling upgrade completed in
+713 seconds through normal apply, including both repaired boundaries. Independent
+readback matched the frozen artifact on both members, confirmed healthy HA and
+four IPsec/BGP sessions, and verified all four peer-cloud BGP sessions. A separate
+500-packet workload probe in each direction met the below-one-percent steady-loss
+criterion. Compute, disk, allocation and route identities remained intact. This
+qualifies the tested retained BGP VM-HA upgrade; it does not extend coverage to
+other topologies or turn earlier failed/recovery trials into passing trials.
 
 #### Selected Option
 

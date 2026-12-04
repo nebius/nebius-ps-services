@@ -42,6 +42,7 @@
             "stale_version",
             "closed_generation",
             "reconciliation_required",
+            "contract_mismatch",
             "expired",
             "payload_too_large",
             "unsupported_media_type",

@@ -232,13 +232,14 @@ def legacy_canonical_markers(kind: str) -> tuple[str, str]:
 
 
 def _owned_git(argv, **options):
-    """Use the existing workflow process owner for canonical Git preflight."""
+    """Ordinary Git plumbing; preserve an already-entered workflow custody."""
     import sys
-    scripts = str(Path(__file__).resolve().parents[3] / "worktree" / "scripts")
-    if scripts not in sys.path:
-        sys.path.insert(0, scripts)
-    from workflow_process import _git_completed
-    return _git_completed(argv, **options)
+    owner = sys.modules.get("workflow_process")
+    if owner is not None and owner._author_custody.get() is not None:
+        return owner._git_completed(argv, **options)
+    if not argv or argv[0] != "git" or type(options.get("timeout")) is not int or options["timeout"] <= 0:
+        raise ValueError("invalid canonical Git inspection")
+    return subprocess.run(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **options)
 
 
 def _run_git(root: Path, *arguments: str, check: bool = True) -> str:

@@ -3857,6 +3857,49 @@ def test_transfer_effect_inhibition_allows_only_exact_owner_forwarding_restore(
         assert not permitted
 
 
+def test_transfer_effect_deferred_by_a_busy_vm_ha_writer_is_logged(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # #305: a busy rearm.lock defers the effect to a later controller pass.
+    # The deferral was silent, so its failover cost could only be inferred.
+    action = ControllerAction(
+        ActionKind.STOP_FORMER_OWNER,
+        "boot-a:1:stop-former-owner:node-b",
+        "boot-a",
+        "node-b",
+        "allocation-a",
+        "7",
+        "a" * 64,
+        DigestSet("a" * 64, "b" * 64, "c" * 64),
+    )
+    writer = _acquire_rearm_lock(tmp_path / REARM_LOCK_PATH.name, timeout_seconds=0.0)
+    assert writer is not None
+    try:
+        with _vm_ha_transfer_effect_guard(
+            action,
+            snapshots=SimpleNamespace(),  # type: ignore[arg-type]
+            state_dir=tmp_path,
+        ) as permitted:
+            assert not permitted
+    finally:
+        os.close(writer)
+
+    events = [
+        json.loads(line.removeprefix("[VM-HA-EFFECT] "))
+        for line in capsys.readouterr().out.splitlines()
+        if line.startswith("[VM-HA-EFFECT] ")
+    ]
+    assert len(events) == 1
+    assert isinstance(events[0].pop("monotonic_ms"), float)
+    assert events[0] == {
+        "action": "stop-former-owner",
+        "event": "writer-busy",
+        "operation_id": "boot-a:1:stop-former-owner:node-b",
+        "schema": "nebius-vpngw/vm-ha-effect-event-v1",
+        "target_node_id": "node-b",
+    }
+
+
 def test_transfer_effect_inhibition_allows_exact_replacement_owner_preparation(
     tmp_path: Path,
 ) -> None:

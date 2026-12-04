@@ -1,6 +1,10 @@
 # Observability Evidence Provider
 
-Use this reference only when `troubleshoot` or `sdlc-evaluate` has already
+Only `consumer: troubleshoot` is supported. Reject archived SDLC consumers
+before readiness or data queries. Current requests omit `criterion_fit`; archived
+records never authorize new queries.
+
+Use this reference only when `troubleshoot` has already
 decided that runtime evidence can change a current hypothesis or predefined
 operational criterion. Direct user queries keep the report workflow in
 `result-reporting.md`.
@@ -31,19 +35,19 @@ The caller must supply the fields applicable to its consumer:
 
 ```json
 {
-  "consumer": "troubleshoot | sdlc-evaluate",
+  "consumer": "troubleshoot",
   "evidence_question": "<one decision-changing question>",
   "decision_ids": ["<hypothesis-or-criterion-id>"],
   "authority_scope": {},
-  "authority_provenance": "<user-or-recorded-sdlc-requirement>",
+  "authority_provenance": "<current-user-authority>",
   "selectors": {},
   "candidate_window": {
     "start": "<absolute-utc>",
     "end": "<absolute-utc>"
   },
   "baseline_window": {
-    "start": "<absolute-utc-required-for-evaluation>",
-    "end": "<absolute-utc-required-for-evaluation>"
+    "start": "<optional-absolute-utc-control>",
+    "end": "<optional-absolute-utc-control>"
   },
   "signals": ["<one-signal-family>"],
   "signal_fit": {
@@ -51,19 +55,6 @@ The caller must supply the fields applicable to its consumer:
     "candidate": "<metric-rule-log-fingerprint-trace-selector-or-feed>",
     "provenance_kind": "<user-signal | instrumentation-pipeline | dashboard-rule | catalog-runbook | grafana-backed-feed>",
     "decision_relation": "<how results update the named decision>"
-  },
-  "criterion_fit": {
-    "criterion_id": "<one operational REQ-or-AC ID>",
-    "signal_provenance_ref": "<sanitized non-Grafana reference>",
-    "measurement": "<aggregation, dimensions, and unit>",
-    "threshold": "<comparator and value>",
-    "candidate_attribution": "<version, workload, and selector relation>",
-    "baseline_or_control_attribution": "<identity and selector relation>",
-    "required_coverage": "<predefined coverage rule>",
-    "pass_condition": "<predefined condition>",
-    "fail_condition": "<predefined condition>",
-    "inconclusive_conditions": ["<predefined data-gap condition>"],
-    "grade_relation": "<how this result can change this criterion grade>"
   },
   "stage": "fast | deep",
   "remaining_query_budget": 10,
@@ -73,11 +64,9 @@ The caller must supply the fields applicable to its consumer:
 }
 ```
 
-`signal_fit` is required for both embedded consumers. `criterion_fit` is also
-required for `consumer: sdlc-evaluate` and must be omitted for
-`consumer: troubleshoot`. The caller still owns signal admission and grading;
-these fields let the provider fail closed before readiness when that admission
-is missing or malformed. Keep candidates, provenance, attribution, and grading
+`signal_fit` is required for the troubleshooting consumer. Reject any other
+consumer and any `criterion_fit` before readiness. The caller owns signal
+admission; the provider rejects missing or malformed evidence fit. Keep candidates, provenance, attribution, and grading
 rules sanitized; do not place raw telemetry, secret values, private endpoints,
 customer payloads, or raw query strings in the request.
 
@@ -85,21 +74,14 @@ Return `rejected` with zero tool calls when:
 
 - the evidence question cannot change the named decision;
 - authority is absent, ambiguous, inferred only from repository metadata, or
-  broader than the user's or SDLC requirement's explicit scope;
+  broader than the user's explicit scope;
 - the candidate window is not absolute and bounded;
-- for `consumer: sdlc-evaluate`, the baseline/control window is absent or not
-  absolute and bounded;
 - selectors cannot be tied deterministically to the deployed target; or
 - `signals` does not contain exactly one family, `signal_fit` is absent or
   malformed, its family differs from `signals`, its candidate or decision
   relation is empty, or its sanitized provenance kind is outside the allowlist
   shown above;
-- for `consumer: sdlc-evaluate`, `criterion_fit` is absent or malformed, has a
-  criterion ID that does not equal the sole `decision_ids` entry, lacks a
-  sanitized non-Grafana signal-provenance reference, measurement, threshold,
-  candidate and baseline/control attribution, required coverage, explicit pass
-  and fail conditions, at least one explicit inconclusive condition, or a
-  nonempty grade relation; or
+- the consumer is unsupported or supplies obsolete `criterion_fit`; or
 - the total or current-stage budget exceeds the limits below, is negative, or
   does not equal the sum of the remaining fast and deep budgets; or
 - the selected stage has no remaining budget.
@@ -119,7 +101,7 @@ require a new service-catalog schema, and never default to all production.
 ## One-Time Readiness
 
 The caller owns one in-memory state for the current troubleshooting
-investigation or SDLC evaluation run:
+investigation:
 
 ```text
 unknown | available | unavailable
@@ -193,13 +175,8 @@ data queries. The fast path must have left at least two named
 decision-relevant alternatives indistinguishable, and the next bounded query
 must be able to change the caller's decision.
 
-For `troubleshoot`, those alternatives are competing hypotheses and the deep
-query is hypothesis-specific. For `sdlc-evaluate`, they are competing
-attribution, coverage, or dependency interpretations of one predefined
-operational criterion and the deep query is criterion-specific. Evaluation
-must not use deep mode to discover a missing signal, threshold, scope,
-candidate identity, baseline, or coverage requirement, or to investigate root
-cause.
+Those alternatives are competing hypotheses; the deep query must be
+hypothesis-specific and remain inside the existing authority and budgets.
 
 Deep queries may correlate selected logs or traces, inspect one dependency
 boundary, or search one historical fingerprint. They must remain tied to the
@@ -287,6 +264,4 @@ Return facts only:
   and connectivity and all budgets remain unchanged.
 
 `troubleshoot` decides whether an unavailable or partial result is optional or
-requires `BLOCKED_MISSING_EVIDENCE`. `sdlc-evaluate` decides whether an
-operational criterion passes, fails, or is inconclusive and routes any blocker
-through the existing SDLC failure taxonomy.
+requires `BLOCKED_MISSING_EVIDENCE`. Archived evaluation consumers are rejected without queries or state changes.

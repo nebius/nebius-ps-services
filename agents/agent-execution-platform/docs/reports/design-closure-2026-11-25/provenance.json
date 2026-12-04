@@ -8,7 +8,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/Agent-Execution-Platform-Design.md",
       "active": "contracts/system-design.md",
       "source_sha256": "eddd9bc28f686941b0b854caf3512050e0f10f67338593f1aa740b4ba6d9ad22",
-      "active_sha256": "337150a6ca8dbbbf56b29c192f922587095529af4774acf2d0a03fa810043869"
+      "active_sha256": "737ec17267dafeaed0ec7e87e1f2ee92cdbea8f46322d5d95df5623f00c91a18"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/source-coverage.json",
@@ -56,7 +56,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/acceptance.json",
       "active": "contracts/acceptance.json",
       "source_sha256": "c262eec18557b8e79e14d36dfd74eadc3dcaf3d44e9f939c9b216527f48caf40",
-      "active_sha256": "d9e34c1f048f83cb7afc7e50581520062e2ebb3bc9f70976dbde3a43616f8891"
+      "active_sha256": "e55a5ac3d528702db384cdd31ae375ad3409b1f0fd6912053aa2e21c5cb59890"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/design-readiness.json",
@@ -158,7 +158,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/openapi.json",
       "active": "contracts/openapi.json",
       "source_sha256": "36f47ca5bee3f413c2d724f1459c95f9e27a77eb36029716e307662175a2a476",
-      "active_sha256": "81bb19ad350ae22a8971c74905aa06dc08bed2489a472c82ef89e0aee89fc130"
+      "active_sha256": "5ddaa9d343836817f10b152f2612e1b3ac5fe72e90a572f53500551606f39227"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/docs/nebius-capacity-planning.md",
@@ -218,7 +218,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/web-ui.md",
       "active": "contracts/behavior/web-ui.md",
       "source_sha256": "fd79320544e03be89ecd4a985fed7be73e72fe1ec5e015e989b463510194f94a",
-      "active_sha256": "cc256fc41d95acfd1c62cfbcb60ca023c924fbde23f534ddd67f872e8a2cafb4"
+      "active_sha256": "7862523ab1cee92b120fa6e121c3be25327f322b40b32e3cc66dba8b2df489ef"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/workflows-and-effects.md",
@@ -266,7 +266,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/packaging-configuration-and-deployment.md",
       "active": "contracts/behavior/packaging-configuration-and-deployment.md",
       "source_sha256": "09679c227a655bc6d7cde39c42af9bfcbdda0ae8329c6fd39589a4d74e8c10b4",
-      "active_sha256": "db74842b43be475e5386673ce80ed80d62c83a20c8da57ddbf7c29caa61d84a7"
+      "active_sha256": "98897756bda7c81515aec1fcab7b0ea2fb6744c332dc3bfa724c07921e425e8c"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/capability-registration-and-configuration.md",
@@ -278,7 +278,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/cloud-workspaces-and-automation.md",
       "active": "contracts/behavior/cloud-workspaces-and-automation.md",
       "source_sha256": "9289481ee6c70344862eeb450e604200122eff0e348ffd9d49bb2e4bd75cdfc3",
-      "active_sha256": "11e01d747c551080a08909f7f3fbf8757ef9f4995db507f13cd70accf0e547d5"
+      "active_sha256": "4a0c61bdd56bd290e98eb56e325b7f2a9f01c4885578c16c598337b696ea0253"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/git-repositories-and-artifact-registries.md",
@@ -344,7 +344,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/workspace-tools-and-sandboxes.md",
       "active": "contracts/behavior/workspace-tools-and-sandboxes.md",
       "source_sha256": "86d3faee2155e7a8a7acab97ddd6ed9399b70b9437e0d107d42ed48b54199100",
-      "active_sha256": "908a19a39da6b2a7d01ac782082c813a10a29f3565dd149bf7b98234bdaf3b74"
+      "active_sha256": "c62b11f86890e1bec642cdcc5f66dc07bcf57523e4e2d2f878e5b2a5ff6ae519"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/observability.md",
@@ -380,7 +380,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/platform-and-agents.md",
       "active": "contracts/behavior/platform-and-agents.md",
       "source_sha256": "07f9e8d5f8345c98751033a12b7cadf0c36b35bd41fe6fed4933e959ff283e41",
-      "active_sha256": "70d983c96d810af6640b1106ca985c77f3ce72e082e724feec666b1ea90733dd"
+      "active_sha256": "17cb38e3fea951fa97903d691db4ba44991275c06b3bf5b9ffb31affdf33c005"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/operations-ha-and-recovery.md",
@@ -608,7 +608,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/schemas/domain.schema.json",
       "active": "contracts/schemas/domain.schema.json",
       "source_sha256": "6f191d54137dbf830847f32504e93b8f5f7899993c35f270c4508cb1d1e15c81",
-      "active_sha256": "9e973c785d6af39c6e2557b744906767959b6c8dc5e3904162f0687dabeb5ec1"
+      "active_sha256": "90717f791e68442596ef11a245863093806ceb292d82f04acbfbd1870a99d7b0"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/schemas/observability.schema.json",
@@ -1565,7 +1565,7 @@
     ]
   },
   "canonical_pair": {
-    "docs/requirements.md": "0791414c2fc4ece00d4d0ed29a189a09d75f245c4758acd4337c2f1067d418b5",
-    "docs/design.md": "240f05f5bd48ce8e0be2838b274df7f6e1aed8c4dd3176145588da659e1dd88a"
+    "docs/requirements.md": "075b34d243517136c3b2853ae080c8404b19a2706f46d0061808790c1ad90fdb",
+    "docs/design.md": "65d466b05feb0afa7779b8c99c554deff3efa130f3e67ac5b80574bc7c5a99c6"
   }
 }

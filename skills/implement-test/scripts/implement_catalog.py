@@ -1,28 +1,49 @@
-"""Bind verifier execution to one physical, immutable installed catalog."""
+"""Bind ordinary source checks separately from retained native-trial evidence."""
 
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
 import stat
 import sys
 
-from implement_errors import LifecycleError
+_errors_path = Path(__file__).resolve().with_name("implement_errors.py")
+_errors = sys.modules.get("implement_errors")
+if _errors is None:
+    _spec = importlib.util.spec_from_file_location("implement_errors", _errors_path)
+    _errors = importlib.util.module_from_spec(_spec)
+    sys.modules[_spec.name] = _errors
+    _spec.loader.exec_module(_errors)
+elif Path(getattr(_errors, "__file__", "")).resolve() != _errors_path:
+    raise ImportError("conflicting verifier error owner")
+LifecycleError = _errors.LifecycleError
 
 SCHEMA = "implement-test/runtime-catalog-v1"
+SOURCE_SCHEMA = "implement-test/source-catalog-v1"
+SOURCE_FILES = (
+    "implement/SKILL.md",
+    "implement/README.md",
+    "implement/agents/openai.yaml",
+    "implement/references/implementation-loop.md",
+    "implement/evals/evals.json",
+    "implement/evals/trigger-prompts.csv",
+    "implement/evals/workflow-cases.md",
+    "implement/scripts/test_implement_contract.py",
+    "implement-test/scripts/verify_implement.py",
+    "implement-test/scripts/implement_catalog.py",
+    "implement-test/scripts/implement_errors.py",
+)
+# Retained native-trial receipts have their own full catalog and cannot be
+# issued or satisfied by the ordinary source-check profile below.
 PACKAGES = (
     "implement",
     "implement-test",
     "worktree",
     "maintain-project-specs",
     "global-context-management",
-    "merge-pr",
-    "sdlc-classify-failure",
-    "sdlc-start",
-    "sdlc-prepare-execution",
-    "sdlc-implement-plan",
     "code-review",
     "align",
     "sdlc-workflow-test",
@@ -42,9 +63,10 @@ def digest(value):
 
 
 def safe_bytes(path):
-    from implement_lifecycle import _reject_symlink_components
-
-    _reject_symlink_components(path)
+    path = Path(path).absolute()
+    for component in (*reversed(path.parents), path):
+        if component.is_symlink():
+            raise LifecycleError("catalog path contains a symlink")
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     try:
         before = os.fstat(fd)
@@ -81,8 +103,32 @@ def safe_bytes(path):
 
 
 def snapshot(catalog=None):
+    """Read only the declared ordinary verifier closure; no ambient fallback."""
+    catalog = anchor() if catalog is None else Path(catalog).absolute()
+    return {
+        "schema": SOURCE_SCHEMA,
+        "catalog_root": str(catalog),
+        "files": {
+            name: hashlib.sha256(safe_bytes(catalog / name)).hexdigest()
+            for name in SOURCE_FILES
+        },
+    }
+
+
+def validate_source_record(record):
+    if record != snapshot():
+        raise LifecycleError("ordinary verifier source closure changed")
+    check_imports()
+
+
+def native_snapshot(catalog=None):
+    """Authenticate the historical native lifecycle, only when selected."""
     catalog = anchor() if catalog is None else Path(catalog).absolute()
     files = {}
+    if not (catalog / "sdlc-workflow-test/SKILL.md").is_file():
+        raise LifecycleError(
+            "Archived native-trial support is unavailable; preserve the fixture and its original cleanup authority"
+        )
     for name in PACKAGES:
         base = catalog / name
         if not (base / "SKILL.md").is_file():
@@ -104,7 +150,7 @@ def check_imports():
     root = anchor()
     for name, module in tuple(sys.modules.items()):
         if (
-            name.startswith(("workflow_", "implement_", "three_tier_"))
+            name.startswith(("workflow_", "implement_", "three_tier_", "local_workflow"))
             or name == "public_workflow_trial"
         ):
             path = getattr(module, "__file__", None)
@@ -116,8 +162,9 @@ def validate_record(record):
     if (
         not isinstance(record, dict)
         or set(record) != {"schema", "catalog_root", "files"}
+        or record.get("schema") != SCHEMA
         or record.get("catalog_root") != str(anchor())
-        or record != snapshot()
+        or record != native_snapshot()
     ):
         raise LifecycleError(
             "frozen verifier catalog changed; restore its exact bundle before cleanup"

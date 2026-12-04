@@ -106,11 +106,12 @@ Stop, or session completion.
 
 ## Workflow Boundaries
 
-Implement and Agentic SDLC own their accepted-intent, objective-impact,
-plan-basis, dispatch, resource, Git, validation, finalization, recovery, and
-Stop decisions. Their root coordinators use the canonical parser, paired
-publisher, and exact receipt for project truth without treating that receipt
-as workflow authority.
+Ordinary Implement follows its current-checkout contract and uses the canonical
+parser, paired publisher and exact receipt for project truth. A receipt does not
+grant execution authority. Retained historical workflows keep their original
+accepted-intent, objective-impact, plan, dispatch, resource, Git, validation,
+finalization, recovery and Stop ownership; these records do not activate
+archived workflows.
 
 Publication ownership is scoped to the selected project within the Git common
 directory. A sibling registration does not bind an unregistered project's

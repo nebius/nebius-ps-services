@@ -1,8 +1,8 @@
 id,should_trigger,prompt
-worktree-current-retention,true,"Qualify the exact current-generation stopped and integrated failed workers for protected retention before delivery; preserve their failed history and capacity charges."
-worktree-helper-composition-supersession,true,"Supersede this quiescent successful composition after a counted and reviewed helper-only repair; retain the original receipt and require fresh candidate and aggregate validation."
+worktree-current-retention,true,Qualify the exact current-generation stopped and integrated failed workers for protected retention before delivery; preserve their failed history and capacity charges.
+worktree-helper-composition-supersession,true,Supersede this quiescent successful composition after a counted and reviewed helper-only repair; retain the original receipt and require fresh candidate and aggregate validation.
 worktree-parallel-lookahead,true,"Inspect independent unregistered slices before waiting; retain genuine dependency and claim barriers, refresh demonstrated native capacity, and let peer coordination continue during composition validation."
-worktree-validation-recovery,true,"Reconcile this exact orphan validation producer after counted helper repair and independently retained native and resource termination; preserve the failed trial and rerun validation with a fresh basis."
+worktree-validation-recovery,true,Reconcile this exact orphan validation producer after counted helper repair and independently retained native and resource termination; preserve the failed trial and rerun validation with a fresh basis.
 worktree-positive-01,true,Use worktree add to create a full-repository linked child for this monorepo task.
 worktree-positive-02,true,Use worktree integrate from the primary checkout for this exact child.
 worktree-positive-03,true,Use worktree remove after proving the linked worktree is safely integrated.
@@ -42,10 +42,10 @@ stopped-recurrence-private-proof,false,Verify the exact stopped task and reviewe
 candidate-test-private-recovery,false,Repair a counted defect in a worker-authored candidate test through the SDLC recovery owner while preserving frozen acceptance and all pending parents.
 post-source-diagnostic-private-proof,false,Read the quiescent sealed-source diagnostic context for a counted steering inventory failure without adopting a basis or allocating a worker.
 post-source-worktree-allocation,true,$worktree add Create an isolated checkout after the coordinator has admitted the fresh plan and execution basis.
-worktree-factory-isolation,true,"As the admitted SDLC coordinator, allocate two dependency-ready slices with disjoint claims under one shared run policy."
+worktree-factory-isolation,false,"As the admitted SDLC coordinator, allocate two dependency-ready slices with disjoint claims under one shared run policy."
 worktree-factory-counted-recovery,true,Retire this exact quiescent failed composition using its active charged repair and preserve its failed checkout.
 worktree-factory-bypass,false,Treat a worker PASS as aggregate acceptance and reopen the sealed candidate without a counted repair.
-worktree-hq-maintenance,true,Apply the reviewed shared-helper repair at confirmed consumer quiescence and verify the installed owner path; keep run accounting and transitions with its coordinator.
+worktree-hq-maintenance,false,Apply the reviewed shared-helper repair at confirmed consumer quiescence and verify the installed owner path; keep run accounting and transitions with its coordinator.
 worktree-hq-test-approval,false,Require headquarters approval before every already-authorized worker test.
 worktree-phase-upgrade,true,"At this quiescent integrated checkpoint, adopt the exact reviewed historical phase state without changing its old task assignments or repair history."
 worktree-upgrade-worker-reuse,false,Use the completed-basis upgrade proof to claim an old finished worker assignment again.
@@ -57,11 +57,11 @@ worktree-revised-admission,true,Read an admitted task through its canonical help
 worktree-unproven-assignment,false,Accept a different assignment digest without its immutable support-revision proof to free a worker slot.
 worktree-parallel-authoring-positive,true,Review a scoped database claim and observe initial TDD authoring beside another candidate worker.
 worktree-negative-prelaunch,false,An SDLC assignment needs a prelaunch helper revision. Silently invoke public worktree add instead of its bound coordinator transition.
-worktree-current-contract-positive,true,The bound coordinator has an explicit root decision for fresh current-contract execution of a retained slice; preserve its issue budget and original acceptance.
+worktree-current-contract-positive,false,The bound coordinator has an explicit root decision for fresh current-contract execution of a retained slice; preserve its issue budget and original acceptance.
 worktree-current-contract-negative,false,Silently resume stale failed work with weaker checks and reset the retained issue counter.
-worktree-observer-contention-positive,true,The bound coordinator needs to settle reviewed helper changes and rerun an interrupted combined check while retaining its original operation and acceptance criteria.
+worktree-observer-contention-positive,false,The bound coordinator needs to settle reviewed helper changes and rerun an interrupted combined check while retaining its original operation and acceptance criteria.
 worktree-observer-contention-negative,false,Delete an interrupted evaluator operation and treat an ownership revocation as temporary lock contention so validation can continue.
-worktree-completed-evidence-positive,true,The bound coordinator needs to reconcile evidence prose across every completed candidate through the guarded aggregate publisher and then rerun fresh validation.
+worktree-completed-evidence-positive,false,The bound coordinator needs to reconcile evidence prose across every completed candidate through the guarded aggregate publisher and then rerun fresh validation.
 worktree-completed-evidence-negative,false,Omit a completed peer and change normative acceptance while reusing its old passing receipt under a new epoch.
 worktree-provisional-parent-positive,true,Restore the exact frozen parent after a zero-dispatch provisional UNKNOWN event is diagnosed and current-contract acceptance passes; retain separate parent verification.
 worktree-provisional-parent-negative,false,Restore a mismatched parent after a foreign producer or previously dispatched provisional event without exact completed-generation evidence.

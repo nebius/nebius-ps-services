@@ -53,26 +53,6 @@
     "./research",
     "./review-pr",
     "./scaffold-project",
-    "./sdlc-auto-steering",
-    "./sdlc-classify-failure",
-    "./sdlc-commit",
-    "./sdlc-create-design",
-    "./sdlc-create-plan",
-    "./sdlc-create-requirements",
-    "./sdlc-evaluate",
-    "./sdlc-gather-context",
-    "./sdlc-gui-test",
-    "./sdlc-implement-plan",
-    "./sdlc-merge-pr",
-    "./sdlc-prepare-execution",
-    "./sdlc-start",
-    "./sdlc-tdd",
-    "./sdlc-tui-test",
-    "./sdlc-uat-tests",
-    "./sdlc-unit-tests",
-    "./sdlc-update-documents",
-    "./sdlc-validate-codes",
-    "./sdlc-workflow-test",
     "./shell-scripting",
     "./system-design-rules",
     "./terraform",
@@ -92,6 +72,15 @@
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/global-context-management/scripts/hook_runtime.py\" --agent claude --hook pre_tool_use_nebius_auth.py --plugin-root \"${CLAUDE_PLUGIN_ROOT}\"",
             "timeout": 30
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/global-context-management/scripts/hook_runtime.py\" --agent claude --hook session_start_local_workflow.py --plugin-root \"${CLAUDE_PLUGIN_ROOT}\"",
+            "timeout": 10
           }
         ]
       },
@@ -148,6 +137,15 @@
         "hooks": [
           {
             "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/global-context-management/scripts/hook_runtime.py\" --agent claude --hook session_start_local_workflow.py --plugin-root \"${CLAUDE_PLUGIN_ROOT}\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/global-context-management/scripts/hook_runtime.py\" --agent claude --hook remediation_attempt_guard.py --plugin-root \"${CLAUDE_PLUGIN_ROOT}\"",
             "timeout": 30
           }
@@ -172,6 +170,15 @@
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/global-context-management/scripts/hook_runtime.py\" --agent claude --hook project_specs_lifecycle.py --plugin-root \"${CLAUDE_PLUGIN_ROOT}\"",
             "timeout": 30
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/global-context-management/scripts/hook_runtime.py\" --agent claude --hook session_start_local_workflow.py --plugin-root \"${CLAUDE_PLUGIN_ROOT}\"",
+            "timeout": 10
           }
         ]
       }

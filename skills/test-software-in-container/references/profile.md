@@ -216,5 +216,5 @@ planning and runtime admission; native suites cannot silently run in ordinary
 mode. The native runtime freezes nonsecret settings, exact fixtures and adapter
 code into existing harness/suite/bundle identities, then uses neutral v2 inventory
 and receipt shapes. Models/settings/usage belong in attached native evidence,
-not extra fields in the neutral `runner` identity. The networkless SDLC adapter
-and ordinary suite execution stay unchanged.
+not extra fields in the neutral `runner` identity. Ordinary suite execution stays unchanged. The old networkless SDLC adapter is
+historical and must not be selected for a new trial.

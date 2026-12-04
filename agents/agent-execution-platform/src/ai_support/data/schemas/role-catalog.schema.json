@@ -1,0 +1,204 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 3
+    },
+    "status": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "bundle_version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "limits": {
+      "type": "object",
+      "properties": {
+        "max_depth": {
+          "const": 1
+        },
+        "max_concurrent_children": {
+          "const": 3
+        },
+        "max_total_children": {
+          "const": 6
+        }
+      },
+      "required": [
+        "max_depth",
+        "max_concurrent_children",
+        "max_total_children"
+      ],
+      "additionalProperties": false
+    },
+    "roles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "role_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "execution_mode": {
+            "const": "application-managed"
+          },
+          "workspace": {
+            "type": "string",
+            "enum": [
+              "read-only",
+              "isolated-write"
+            ]
+          },
+          "required_skills": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "maxItems": 20
+          },
+          "required_references": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "maxItems": 20
+          },
+          "tool_profiles": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "maxItems": 20
+          },
+          "independent_root_required": {
+            "type": "boolean"
+          },
+          "may_request_children_when_root": {
+            "type": "boolean"
+          },
+          "diagnostic_profile": {
+            "type": "object",
+            "properties": {
+              "version": {
+                "const": 1
+              },
+              "domain": {
+                "type": "string",
+                "enum": [
+                  "general",
+                  "compute",
+                  "network",
+                  "storage",
+                  "gpu",
+                  "kubernetes",
+                  "workload"
+                ]
+              },
+              "mission": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "scope_boundary": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "input_definition": {
+                "const": "DiagnosticContext"
+              },
+              "output_definition": {
+                "const": "DiagnosticTaskResult"
+              },
+              "method_version": {
+                "const": 1
+              }
+            },
+            "required": [
+              "version",
+              "domain",
+              "mission",
+              "scope_boundary",
+              "input_definition",
+              "output_definition",
+              "method_version"
+            ],
+            "additionalProperties": false
+          },
+          "optional_skills": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "minItems": 0,
+            "maxItems": 100,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "role_id",
+          "execution_mode",
+          "workspace",
+          "required_skills",
+          "required_references",
+          "tool_profiles",
+          "independent_root_required",
+          "may_request_children_when_root",
+          "optional_skills"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "role_id": {
+                  "pattern": "-troubleshooter$"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "diagnostic_profile"
+              ],
+              "properties": {
+                "workspace": {
+                  "const": "read-only"
+                }
+              }
+            },
+            "else": {
+              "not": {
+                "required": [
+                  "diagnostic_profile"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "maxItems": 32
+    }
+  },
+  "required": [
+    "schema_version",
+    "status",
+    "bundle_version",
+    "limits",
+    "roles"
+  ],
+  "additionalProperties": false
+}

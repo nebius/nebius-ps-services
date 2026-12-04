@@ -42,9 +42,9 @@ mode-`0600` receipt uses schema
 - relative requirements/design paths and full-file SHA-256 digests; and
 - a deterministic traceability-validation digest.
 
-Implement and Agentic SDLC are authoring adapters. They invoke the same
-shared validator after checking their workflow-specific refinement or phase
-contracts. During every inspection and replay, the helper reruns the fixed
+Ordinary root sessions and current Implement use the same spec owner and shared
+validator. Historical SDLC callers retained their own phase contracts; those
+callers are archived. During every inspection and replay, the helper reruns the fixed
 `maintain-project-specs` validator and requires its complete output to equal the supplied
 receipt. Marker presence or a caller-named validator is never sufficient.
 
@@ -369,9 +369,10 @@ the current session's `ownership.json` from exact workspace-registry authority
 or unanimous sealed-history bootstrap; the command never accepts a
 prior-session ownership path from the caller.
 
-Both Implement and Agentic SDLC use the same spec owner. The runtime declaration
-is always required so that the active profile and discovery-sensitive CLI
-overrides are explicit. Declare the base profile and no overrides as:
+Current root-owned instruction workflows use the same spec owner. Archived
+SDLC callers are historical only. The runtime declaration remains required so
+that the active profile and discovery-sensitive CLI overrides are explicit.
+Declare the base profile and no overrides as:
 
 ```json
 {

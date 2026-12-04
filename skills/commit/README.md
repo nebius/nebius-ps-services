@@ -1,8 +1,8 @@
 # Commit
 
 `commit` creates a fast local Git commit on the current branch without pushing.
-It is intentionally smaller than `commit-push`, `create-pr`, and
-`sdlc-commit`: it only inspects, stages, validates, commits, and reports status.
+It inspects, stages, validates, commits, and reports status. Publishing belongs
+to `commit-push` or `create-pr`.
 It may also execute one exact commit delegated by a fresh explicit
 `$worktree integrate` after that workflow proves the checkout is eligible.
 
@@ -69,10 +69,10 @@ and observe a real prompt produce fresh receipt context before publication.
 The parent task's authorization can cover a call to this shared skill; users
 need not repeat a standalone commit phrase. Worktree integration delegation
 stays exact; Implement workers use their coordinator's `task-finish` owner.
-Agentic SDLC also retains its admission, branch preparation and commit owners.
-A request to run that workflow through commit and UAT does not request a
-standalone commit or require root `begin` before `sdlc-start`. The prompt hook
-states this distinction while still recording nonauthorizing turn metadata.
+Retained historical SDLC records keep their admission, branch preparation and
+commit ownership constraints. Archived skills are unavailable in this catalog;
+their absence never authorizes ordinary commits over retained claims. The
+prompt hook still records nonauthorizing turn metadata.
 An authorized unmanaged `create-pr` task
 uses its own private continuation grant for successive independently reviewed
 commits and safe failed-hook retries. The PR skill owns pushes and checks;
@@ -175,9 +175,10 @@ Final status report
   same source ref. Authenticated automatic candidates do not reserve human refs;
   final promotion and ordinary commit share the brief repository lock. Malformed
   ownership or coordination records fail closed
-  before staging. Active Agentic SDLC runs continue to own commits through
-  `sdlc-commit`.
-- Implement and Agentic SDLC workers leave changes uncommitted. The shared
+  before staging. Retained historical SDLC claims keep their original commit
+  ownership even though their skills are archived.
+- Implement workers and retained historical SDLC worker contracts leave changes
+  uncommitted. The shared
   coordinator-owned `task-finish` validates assignment identity, scoped changes
   and evidence before committing. Root commit transactions reject obsolete
   worker authorization and claim formats without modifying their history.
@@ -217,6 +218,14 @@ not change standalone commit-push or SDLC ownership. See the
 [publication contract](../create-pr/references/pr-publication.md) for task v3
 cutover, fork aliases and recovery. Install the complete trusted skill folder;
 do not copy the entrypoint without its sibling module.
+
+When a single-branch clone lacks the publication branch's remote-tracking ref,
+the owner may establish that baseline only from a live remote head equal to
+the immutable local intake head, before any publication attempt. A different
+remote head remains a reconciliation blocker; non-force and advertised-head
+checks still apply.
+This recovery applies only to ordinary existing branches. Isolated new-PR
+preparation retains its explicit requirement that the remote branch stay absent.
 
 ## Historical transaction administration
 

@@ -1317,7 +1317,7 @@ class CommitTransactionTest(TransactionFixture):
         result = intent.evaluate({**base, "prompt": "hello", "cwd": str(self.base)})
         self.assert_capture_unavailable(result, "REPOSITORY_UNAVAILABLE")
 
-    def test_sdlc_intake_receipt_keeps_commit_ownership_with_workflow(self) -> None:
+    def test_retired_workflow_intake_never_grants_root_commit_authority(self) -> None:
         self.configure_origin()
         git(self.root, "switch", "-C", "main")
         head = git(self.root, "rev-parse", "HEAD")
@@ -1328,8 +1328,9 @@ class CommitTransactionTest(TransactionFixture):
         })
         context = result["hookSpecificOutput"]["additionalContext"]
         self.assertIn("standalone root commit", context)
-        self.assertIn("Agentic SDLC owns its admission and commits", context)
-        self.assertIn("do not call root begin for its eventual commit phase", context)
+        self.assertIn("Retained historical workflow claims do not authorize", context)
+        self.assertIn("archived SDLC skills are unavailable and must not be resumed", context)
+        self.assertNotIn("sdlc-commit", context)
         path = transaction.expected_authorization_path(self.root, "session-1")
         self.assertTrue(path.with_name("intent.json").is_file())
         self.assertFalse(path.exists())

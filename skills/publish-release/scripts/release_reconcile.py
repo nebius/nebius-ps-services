@@ -9,6 +9,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from release_checkpoint import SHA, ReleaseError
+from release_version import committed_contract, require_contract, reviewed_contract
 
 
 def reconcile_successor(value, github, *, expected_merge, pr, branch, head, review_id, review_task):
@@ -158,6 +159,7 @@ def reconcile_successor(value, github, *, expected_merge, pr, branch, head, revi
     if retry:
         if previous["evidence"] != record:
             raise ReleaseError("Conflicting successor retry")
+        require_contract(value, committed_contract(Path(proof["repo_root"]), value["scope"]["project"], head))
         return copy.deepcopy(value)
     replaced = (
         "pr",
@@ -168,12 +170,15 @@ def reconcile_successor(value, github, *, expected_merge, pr, branch, head, revi
         "head_reconciliations",
         "merged_reconciliation",
         "observed_queue_entry",
+        "version_contract",
+        "version_contract_reconciliations",
     )
     prior_selection = {key: copy.deepcopy(value[key]) for key in replaced if key in value}
     result = copy.deepcopy(value)
     for key in replaced:
         result.pop(key, None)
     result.update(pr=pr, branch=branch, head=head, merge=None)
+    result.update(reviewed_contract(value, Path(proof["repo_root"]), head))
     result["successor_reconciliations"] = [
         *history,
         {
@@ -287,7 +292,10 @@ def reconcile_merged(value, github, *, expected_head, head, review_task):
             raise ReleaseError("A remote tag or release appeared during merged recovery")
     except (owner.Blocked, owner.ApiFailure, KeyError, TypeError, ValueError) as exc:
         raise ReleaseError("Authoritative merged recovery evidence is unavailable") from exc
-    return {**value, "head": head, "merge": record["merge"],
+    if previous is not None:
+        require_contract(value, committed_contract(Path(proof["repo_root"]), value["scope"]["project"], head))
+    return {**value, **reviewed_contract(value, Path(proof["repo_root"]), head),
+            "head": head, "merge": record["merge"],
             "merged_reconciliation": previous if previous is not None else record}
 
 
@@ -379,6 +387,7 @@ def reconcile_pr(value, github, git, *, expected_head, head, review_id, review_t
         ) from exc
     return {
         **value,
+        **reviewed_contract(value, root, head),
         "head": head,
         "head_reconciliations": [
             *history,

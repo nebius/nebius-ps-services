@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from types import SimpleNamespace
 
 import pytest
 from test_rolling_upgrade import OWNER, RESTORED, STAGED, STANDBY, rolling_state
 
 from nebius_vpngw.deploy import rolling_executor, rolling_upgrade
+from nebius_vpngw.deploy.apply_diagnostics import VerificationFailure
+from nebius_vpngw.deploy.vm_ha_cloud import AllocationOwner, InstanceCloudState
 
 PASSIVE_UNDER_OWNER = {
     "data_plane_mode": "passive",
@@ -20,6 +23,136 @@ PROMOTED_STANDBY = {
     "pending_operation_id": None,
 }
 LOCK_EFFECT = rolling_upgrade.leg_effect("standby", "lock", STANDBY)
+
+
+def restored_cloud(state=InstanceCloudState.RUNNING):
+    former = AllocationOwner("former", "eth0")
+    candidate = AllocationOwner("candidate", "eth0")
+    observation = SimpleNamespace(
+        allocation=SimpleNamespace(allocation_id="allocation", owner=candidate),
+        former=SimpleNamespace(
+            instance_id="former", state=state, has_alias_allocation=lambda *_: False
+        ),
+        candidate=SimpleNamespace(
+            instance_id="candidate",
+            state=InstanceCloudState.RUNNING,
+            has_alias_allocation=lambda *_: True,
+        ),
+    )
+    return former, candidate, observation
+
+
+def test_restore_cloud_waits_for_running_before_authority_refresh():
+    former, candidate, observation = restored_cloud(InstanceCloudState.STOPPED)
+    clock = [0.0]
+    revisions = []
+
+    def read():
+        revisions.append("starting-A" if clock[0] == 0 else "running-B")
+        if clock[0]:
+            observation.former.state = InstanceCloudState.RUNNING
+        return observation
+
+    rolling_executor.wait_for_restored_cloud(
+        read=read,
+        former_owner=former,
+        candidate_owner=candidate,
+        allocation_id="allocation",
+        deadline=600,
+        clock=lambda: clock[0],
+        sleeper=lambda seconds: clock.__setitem__(0, clock[0] + seconds),
+    )
+    assert revisions == ["starting-A", "running-B"]
+    assert clock[0] == 1
+
+
+@pytest.mark.parametrize("drift", ["owner", "alias", "former-alias", "instance", "allocation"])
+def test_restore_cloud_drift_fails_before_ssh_refresh(drift):
+    former, candidate, observation = restored_cloud()
+    if drift == "owner":
+        observation.allocation.owner = former
+    elif drift == "alias":
+        observation.candidate.has_alias_allocation = lambda *_: False
+    elif drift == "former-alias":
+        observation.former.has_alias_allocation = lambda *_: True
+    elif drift == "instance":
+        observation.former.instance_id = "foreign"
+    else:
+        observation.allocation.allocation_id = "foreign"
+    with pytest.raises(VerificationFailure):
+        rolling_executor.wait_for_restored_cloud(
+            read=lambda: observation,
+            former_owner=former,
+            candidate_owner=candidate,
+            allocation_id="allocation",
+            deadline=600,
+            clock=lambda: 0,
+            sleeper=lambda _: pytest.fail("identity drift must not be retried"),
+        )
+
+
+@pytest.mark.parametrize("late_running", [False, True])
+def test_restore_cloud_budget_rejects_pending_or_late_observation(late_running):
+    former, candidate, observation = restored_cloud(InstanceCloudState.STOPPED)
+    clock = [0.0]
+
+    def read():
+        if late_running:
+            clock[0] = 3
+            observation.former.state = InstanceCloudState.RUNNING
+        return observation
+
+    with pytest.raises(VerificationFailure) as error:
+        rolling_executor.wait_for_restored_cloud(
+            read=read,
+            former_owner=former,
+            candidate_owner=candidate,
+            allocation_id="allocation",
+            deadline=3,
+            clock=lambda: clock[0],
+            sleeper=lambda seconds: clock.__setitem__(0, clock[0] + seconds),
+        )
+    assert error.value.first.predicate == "restoration-cloud-deadline-exceeded"
+    assert clock[0] == 3
+
+
+@dataclass(frozen=True)
+class RestoreContext:
+    wait_member: object
+    host: object
+    ssh: object = None
+    ssh_policy: object = None
+
+
+@pytest.mark.parametrize("refresh_seconds", [470, 601])
+def test_restore_cloud_refresh_and_guest_share_one_deadline(monkeypatch, refresh_seconds):
+    clock = [0.0]
+    calls = []
+    monkeypatch.setattr(rolling_executor.time, "monotonic", lambda: clock[0])
+
+    def refresh(**kwargs):
+        assert kwargs["deadline"] == 600
+        clock[0] += refresh_seconds
+        return "fresh-ssh", "fresh-policy"
+
+    def wait(*_args, **kwargs):
+        calls.append(kwargs["timeout_seconds"])
+        return {}
+
+    journal = SimpleNamespace(begin=lambda _: None, complete=lambda _: calls.append("complete"))
+    ctx = RestoreContext(wait, SimpleNamespace(_refresh_vm_ha_rolling_ssh=refresh))
+    if refresh_seconds > 600:
+        with pytest.raises(rolling_executor._VMHARollingRestorationIncomplete):
+            rolling_executor._vm_ha_rolling_wait_restored(
+                ctx, journal, owner=OWNER, standby=STANDBY, restore="restore"
+            )
+        assert calls == []
+    else:
+        fresh = rolling_executor._vm_ha_rolling_wait_restored(
+            ctx, journal, owner=OWNER, standby=STANDBY, restore="restore"
+        )
+        assert calls == [130, "complete"]
+        assert fresh.ssh == "fresh-ssh" and fresh.ssh_policy == "fresh-policy"
 
 
 class FakeJournal:
@@ -144,9 +277,7 @@ def test_postlock_promotion_on_the_owner_leg_is_a_typed_refusal():
     ctx, journal, calls = leg_ctx(
         rolling_state(completed=RESTORED), [passive_under_standby, promoted_owner]
     )
-    with pytest.raises(
-        rolling_upgrade.RollingTargetPromoted, match="promoted before fencing"
-    ):
+    with pytest.raises(rolling_upgrade.RollingTargetPromoted, match="promoted before fencing"):
         rolling_executor._run_vm_ha_rolling_leg(
             ctx, role="owner", node_id=OWNER, expected_owner=STANDBY
         )
@@ -198,9 +329,7 @@ def test_transition_refreshes_roles_and_restarts_legs(monkeypatch):
         "_run_vm_ha_rolling_transfer",
         lambda ctx, view: _raise(_LegStop()),
     )
-    ctx = SimpleNamespace(
-        lifecycle_journal=journal, artifact=SimpleNamespace(sha256="a" * 64)
-    )
+    ctx = SimpleNamespace(lifecycle_journal=journal, artifact=SimpleNamespace(sha256="a" * 64))
     with pytest.raises(_LegStop):
         rolling_executor._run_vm_ha_rolling_transition(ctx)
     assert leg_calls == [("standby", STANDBY, OWNER), ("standby", OWNER, STANDBY)]
@@ -248,9 +377,7 @@ def admission_ctx(generations, planned="g" * 64):
     )
     ctx = SimpleNamespace(
         staged=staged,
-        artifact=SimpleNamespace(
-            dependency_plans={item[0].hostname: package for item in staged}
-        ),
+        artifact=SimpleNamespace(dependency_plans={item[0].hostname: package for item in staged}),
         ssh=SimpleNamespace(require_vm_ha_heartbeat_v6=lambda *a, **k: None),
         local_cfg={},
         runtime_binding=SimpleNamespace(cluster_id="cluster-1"),
@@ -357,9 +484,7 @@ def test_second_contradiction_after_refresh_is_a_typed_refusal(monkeypatch):
         raise rolling_executor._RollingRolesContradiction(node_id)
 
     monkeypatch.setattr(rolling_executor, "_run_vm_ha_rolling_leg", fake_leg)
-    ctx = SimpleNamespace(
-        lifecycle_journal=journal, artifact=SimpleNamespace(sha256="a" * 64)
-    )
+    ctx = SimpleNamespace(lifecycle_journal=journal, artifact=SimpleNamespace(sha256="a" * 64))
     with pytest.raises(rolling_upgrade.RollingTargetPromoted, match="promoted again"):
         rolling_executor._run_vm_ha_rolling_transition(ctx)
     assert len(leg_calls) == 2

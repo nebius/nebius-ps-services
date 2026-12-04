@@ -1,0 +1,1706 @@
+"""Current local-run hook checks with disposable SQLite state and real hooks."""
+
+from __future__ import annotations
+
+from contextlib import closing
+
+import builtins
+import hashlib
+import importlib.util
+import json
+import os
+from pathlib import Path
+import sqlite3
+import stat
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+
+HOOKS = Path(__file__).resolve().parents[1]
+SCRIPTS = HOOKS.parents[2] / "worktree/scripts"
+sys.path.insert(0, str(SCRIPTS))
+from local_workflow.store import Store  # noqa: E402
+
+
+def load_hook(name):
+    spec = importlib.util.spec_from_file_location(
+        "local_test_" + name, HOOKS / (name + ".py")
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+PRE = load_hook("pre_tool_use_sdlc_policy")
+STOP = load_hook("stop_sdlc_continue")
+CONTEXT = sys.modules["lib.local_workflow_context"]
+
+
+class LocalHookTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory(prefix="local-hook-test-")
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name).resolve()
+        self.home = self.root / "agent"
+        self.state = self.home / "local-workflows"
+        self.run = self.state / "runs/run"
+        for path in (
+            self.home,
+            self.state,
+            self.state / "runs",
+            self.run,
+            self.run / "workspace",
+            self.run / "workspace/tasks",
+            self.state / "projects",
+        ):
+            path.mkdir(mode=0o700)
+        self.project = self.root / "project"
+        self.project.mkdir()
+        self.task = self.run / "workspace/tasks/task-1"
+        self.task.mkdir()
+        (self.task / "src").mkdir()
+        (self.task / "src/a.py").write_text("pass\n")
+        self.environment = mock.patch.dict(
+            os.environ,
+            {"CODEX_HOME": str(self.home), "CODEX_THREAD_ID": "fixture-native"},
+        )
+        self.environment.start()
+        self.addCleanup(self.environment.stop)
+        self.store = Store(self.state / "state.sqlite")
+        self.store.create_run(
+            "run",
+            "sdlc",
+            str(self.project),
+            "Fixture objective",
+            {
+                "tasks": [
+                    {
+                        "id": "task",
+                        "goal": "Fixture change",
+                        "write_paths": ["src/**", "README.md"],
+                        "procedures": ["code-review"],
+                    }
+                ]
+            },
+            {"host": "codex", "run_dir": str(self.run)},
+        )
+        (self.reservation,) = self.store.reserve_ready("run", 1)
+        self.stage = self.native_stage("worker", self.task)
+        key = hashlib.sha256(
+            json.dumps(str(self.project), separators=(",", ":")).encode()
+        ).hexdigest()
+        self.pointer = self.state / "projects" / (key + ".json")
+        self.pointer.write_text(
+            json.dumps({"run_id": "run", "run_dir": str(self.run), "profile": "sdlc"})
+        )
+        self.pointer.chmod(0o600)
+
+    def native_stage(
+        self,
+        role,
+        cwd,
+        *,
+        parent=None,
+        delivery=False,
+        changes=None,
+        identifier="stage",
+    ):
+        artifacts = self.run / (identifier + "-artifacts")
+        artifacts.mkdir(mode=0o700)
+        payload = {
+            "cwd": str(cwd),
+            "role": role,
+            "write_paths": [] if role == "reviewer" else ["src/**", "README.md"],
+            "procedures": ["code-review"] if role == "worker" else [],
+            "task_id": None if delivery else "task",
+            "attempt": None if delivery else self.reservation["attempt"],
+            "reservation_nonce": None
+            if delivery
+            else self.reservation["reservation_nonce"],
+            "artifacts": str(artifacts),
+            "parent_operation_id": parent,
+        }
+        payload.update(changes or {})
+        self.store.begin_operation("run", identifier, "native_stage", payload)
+        return payload
+
+    def end_stage(self, identifier="stage"):
+        self.store.finish_operation("run", identifier, {"quiescent": True})
+
+    def migrated_root(self):
+        self.pointer.unlink()
+        root = self.home / "sdlc-runs"
+        index = root / "project-index"
+        old_run = index / "run-legacy"
+        evidence = self.root / "migration"
+        for path in (root, index, old_run, evidence):
+            path.mkdir(mode=0o700)
+
+        def write(path, value):
+            data = json.dumps(value, sort_keys=True).encode()
+            path.write_bytes(data)
+            path.chmod(0o600)
+            return data
+
+        write(
+            index / "project.json",
+            {
+                "schema": "workflow/project-v2",
+                "owner": "agentic-sdlc",
+                "project_root": str(self.project),
+            },
+        )
+        write(
+            index / "active-run.json",
+            {"schema": "workflow/active-run-v1", "run_id": old_run.name},
+        )
+        prepared = "a" * 64
+        data = write(
+            old_run / "run.json",
+            {
+                "schema": "workflow/run-v4",
+                "owner": "agentic-sdlc",
+                "run_id": old_run.name,
+                "project_root": str(self.project),
+                "status": "migrated",
+                "fence": "migrated",
+                "migration": {
+                    "prepared_sha256": prepared,
+                    "receipt": str(evidence / "complete.json"),
+                },
+            },
+        )
+        write(
+            evidence / "complete.json",
+            {
+                "schema": "local-workflow/migration-complete-v1",
+                "status": "migrated",
+                "old_run": str(old_run),
+                "prepared_sha256": prepared,
+                "journal_sha256": "b" * 64,
+                "run_sha256": hashlib.sha256(data).hexdigest(),
+                "acceptance_credit": False,
+                "budget_reset": False,
+                "legacy_claims_released": False,
+                "retained_budget_ids": ["budget"],
+                "outstanding_obligation_ids": ["obligation"],
+            },
+        )
+        return old_run, evidence / "complete.json"
+
+    def integration_stage(self, role="resolver"):
+        self.end_stage()
+        candidate = self.run / "workspace/integration"
+        candidate.mkdir()
+        (candidate / "src").mkdir()
+        (candidate / "src/a.py").write_text("pass\n")
+        finished = {
+            "task_id": "task",
+            "attempt": 1,
+            "status": "committed",
+            "claims": ["src/**", "README.md"],
+            "commit": "a" * 40,
+        }
+        self.store.begin_operation(
+            "run",
+            "integrate",
+            "integration",
+            {
+                "task_id": "task",
+                "attempt": 1,
+                "candidate": finished,
+            },
+        )
+        intent = self.run / "workspace/integration-intent.json"
+        intent.write_text(json.dumps({"task_result": finished, "before_manifest": {}}))
+        intent.chmod(0o600)
+        info = intent.stat()
+        self.native_stage(
+            role,
+            candidate,
+            parent="integrate",
+            identifier="integration-stage",
+            changes={
+                "write_paths": ["src/a.py"] if role == "resolver" else [],
+                "integration_intent": {
+                    "path": str(intent),
+                    "identity": {
+                        "device": info.st_dev,
+                        "inode": info.st_ino,
+                        "size": info.st_size,
+                        "mtime_ns": info.st_mtime_ns,
+                        "ctime_ns": info.st_ctime_ns,
+                    },
+                },
+            },
+        )
+        return candidate, intent
+
+    def delivery_stage(self, role="resolver"):
+        self.end_stage()
+        self.store.record_launch("run", "task", 1, {"fixture": "launch"})
+        self.store.complete_task("run", "task", 1, "succeeded", {"fixture": "accepted"})
+        deliveries = self.run / "workspace/deliveries"
+        deliveries.mkdir(mode=0o700)
+        directory = deliveries / ("a" * 32)
+        directory.mkdir(mode=0o700)
+        candidate = directory / "candidate"
+        candidate.mkdir()
+        (candidate / "src").mkdir()
+        (candidate / "src/a.py").write_text("pass\n")
+        prepared = {
+            "id": directory.name,
+            "directory": str(directory),
+            "candidate_path": str(candidate),
+            "task_paths": ["src/a.py"],
+            "conflict_paths": ["src/a.py"],
+        }
+        self.store.begin_operation(
+            "run",
+            "delivery",
+            "delivery_resolution" if role == "resolver" else "delivery_checks",
+            {"prepared": prepared},
+        )
+        self.native_stage(
+            role,
+            candidate,
+            parent="delivery",
+            delivery=True,
+            identifier="delivery-stage",
+            changes={"write_paths": ["src/a.py"] if role == "resolver" else []},
+        )
+        return candidate
+
+    def payload(self, tool="Write", *, cwd=None, values=None):
+        return {
+            "hook_event_name": "PreToolUse",
+            "cwd": str(cwd or self.task),
+            "tool_name": tool,
+            "tool_input": values
+            if values is not None
+            else {"file_path": "src/a.py", "content": "pass\n"},
+        }
+
+    def denied(self, value):
+        self.assertEqual(value["hookSpecificOutput"]["permissionDecision"], "deny")
+
+    def schema_version(self, version):
+        with closing(sqlite3.connect(self.store.path)) as connection, connection:
+            connection.execute(f"PRAGMA user_version={version:d}")
+
+    def amendment(self, state, *, run_id="run"):
+        with closing(sqlite3.connect(self.store.path)) as connection, connection:
+            connection.execute(
+                "INSERT OR REPLACE INTO amendments VALUES (?,?,?,?,?,?)",
+                ("fixture-amendment", run_id, "{}", state, 1.0, 1.0),
+            )
+
+    def test_current_store_schema_two_root_and_worker_are_authenticated(self):
+        with closing(sqlite3.connect(self.store.path)) as connection, connection:
+            self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], 2)
+        self.assertEqual(CONTEXT.lookup(self.project).role, "root")
+        self.assertEqual(CONTEXT.lookup(self.task).role, "worker")
+        self.assertEqual(PRE.evaluate(self.payload()), {})
+
+    def metadata_fixture(self, value, *, raw=False):
+        data = value if raw else json.dumps(value, sort_keys=True)
+        with closing(sqlite3.connect(self.store.path)) as connection, connection:
+            connection.execute(
+                "UPDATE runs SET metadata_json=? WHERE run_id='run'", (data,)
+            )
+        return data
+
+    def test_large_recovery_metadata_projects_only_current_root_and_worker_identity(
+        self,
+    ):
+        metadata = self.store.get_run("run")["metadata"]
+        metadata["task_recovery"] = {
+            task: {"seed": {"files": {"src/a.py": "a" * 302000}}, "attempt": 1}
+            for task in ("task", "other-task")
+        }
+        data = self.metadata_fixture(metadata)
+        self.assertGreater(len(data.encode()), 600000)
+        original = CONTEXT._mapping
+
+        def bounded(value, label):
+            self.assertNotEqual(label, "run metadata")
+            return original(value, label)
+
+        before = hashlib.sha256(self.store.path.read_bytes()).hexdigest()
+        with mock.patch.object(CONTEXT, "_mapping", side_effect=bounded):
+            self.assertEqual(CONTEXT.lookup(self.project).role, "root")
+            self.assertEqual(CONTEXT.lookup(self.task).role, "worker")
+            self.assertEqual(PRE.evaluate(self.payload()), {})
+        self.assertEqual(
+            hashlib.sha256(self.store.path.read_bytes()).hexdigest(), before
+        )
+        self.amendment("prepared")
+        self.assertEqual(CONTEXT.lookup(self.project).role, "root")
+        with self.assertRaisesRegex(
+            CONTEXT.LocalContextError, "unfinished local amendment"
+        ):
+            CONTEXT.lookup(self.task)
+
+    def test_projected_metadata_wrong_identity_is_denied(self):
+        base = {
+            "run_dir": str(self.run),
+            "host": "codex",
+            "task_recovery": "x" * 604000,
+        }
+        for replacement in ({"run_dir": str(self.project)}, {"host": "claude"}):
+            self.metadata_fixture({**base, **replacement})
+            for cwd in (self.project, self.task):
+                with self.subTest(replacement=replacement, cwd=cwd):
+                    with self.assertRaises(CONTEXT.LocalContextError):
+                        CONTEXT.lookup(cwd)
+
+    def test_projected_metadata_requires_object_with_bounded_text_identity(self):
+        base = {"run_dir": str(self.run), "host": "codex"}
+        for value in (
+            None,
+            [],
+            "codex",
+            1,
+            {},
+            {"run_dir": str(self.run)},
+            {"host": "codex"},
+            {**base, "host": None},
+            {**base, "host": ["codex"]},
+            {**base, "run_dir": {"path": str(self.run)}},
+            {**base, "run_dir": "x" * 4097},
+            {**base, "host": "x" * 7},
+        ):
+            self.metadata_fixture(value)
+            for cwd in (self.project, self.task):
+                with self.subTest(kind=type(value).__name__, cwd=cwd):
+                    with self.assertRaises(CONTEXT.LocalContextError):
+                        CONTEXT.lookup(cwd)
+
+    def test_projected_metadata_malformed_json_is_denied_without_fallback(self):
+        for value in ('{"host":"codex",', "not-json", '{"host":NaN}', ""):
+            self.metadata_fixture(value, raw=True)
+            with mock.patch.object(
+                PRE, "load_active_state", side_effect=AssertionError("legacy")
+            ):
+                for cwd in (self.project, self.task):
+                    with self.subTest(value=value, cwd=cwd):
+                        with self.assertRaises(CONTEXT.LocalContextError):
+                            CONTEXT.lookup(cwd)
+                        self.denied(PRE.evaluate(self.payload(cwd=cwd)))
+
+    def test_projected_metadata_duplicate_identity_keys_are_denied(self):
+        base = json.dumps({"run_dir": str(self.run), "host": "codex"})
+        for duplicate in (
+            '"host":"claude"',
+            '"host":"codex"',
+            '"host":null',
+            '"run_dir":' + json.dumps(str(self.run)),
+        ):
+            self.metadata_fixture(base[:-1] + "," + duplicate + "}", raw=True)
+            for cwd in (self.project, self.task):
+                with self.subTest(duplicate=duplicate, cwd=cwd):
+                    with self.assertRaises(CONTEXT.LocalContextError):
+                        CONTEXT.lookup(cwd)
+
+    def test_stopped_schema_upgrade_preserves_root_and_enables_new_current_stage(self):
+        self.end_stage()
+        self.store.record_launch("run", "task", 1, {"fixture": "launch"})
+        self.store.complete_task("run", "task", 1, "blocked", {"fixture": "stopped"})
+        with closing(sqlite3.connect(self.store.path)) as connection, connection:
+            connection.execute("DROP TABLE amendments")
+            connection.execute("PRAGMA user_version=1")
+        self.assertEqual(CONTEXT.lookup(self.project).role, "root")
+        with self.assertRaisesRegex(
+            CONTEXT.LocalContextError, "stopped schema upgrade"
+        ):
+            CONTEXT.lookup(self.task)
+        self.store = Store(self.store.path, create=False)
+        self.store.upgrade_schema()
+        self.store.retry_task("run", "task")
+        (self.reservation,) = self.store.reserve_ready("run", 1)
+        self.task = self.run / "workspace/tasks/task-2"
+        self.task.mkdir()
+        self.native_stage("worker", self.task, identifier="upgraded-stage")
+        self.assertEqual(CONTEXT.lookup(self.project).role, "root")
+        self.assertEqual(CONTEXT.lookup(self.task).attempt, 2)
+
+    def test_schema_one_root_identity_never_grants_candidate_roles(self):
+        for role in ("worker", "reviewer", "resolver"):
+            with self.subTest(role=role):
+                if role == "reviewer":
+                    self.end_stage()
+                    self.native_stage(role, self.task, identifier="review")
+                elif role == "resolver":
+                    self.end_stage("review")
+                    self.task, _intent = self.integration_stage()
+                self.assertEqual(CONTEXT.lookup(self.task).role, role)
+                self.schema_version(1)
+                try:
+                    root = CONTEXT.lookup(self.project)
+                    self.assertEqual(root.role, "root")
+                    self.assertEqual(root.procedures, ())
+                    with self.assertRaisesRegex(
+                        CONTEXT.LocalContextError, "stopped schema upgrade"
+                    ):
+                        CONTEXT.lookup(self.task)
+                    self.denied(PRE.evaluate(self.payload()))
+                finally:
+                    self.schema_version(2)
+
+    def test_unknown_schema_denies_root_and_candidate(self):
+        for version in (0, 3, 99):
+            self.schema_version(version)
+            for cwd in (self.project, self.task):
+                with self.subTest(version=version, cwd=cwd):
+                    with self.assertRaisesRegex(
+                        CONTEXT.LocalContextError, "unsupported local state version"
+                    ):
+                        CONTEXT.lookup(cwd)
+                    self.denied(PRE.evaluate(self.payload(cwd=cwd)))
+
+    def test_unfinished_amendment_fences_stage_before_scope_but_preserves_root(self):
+        for state in ("prepared", "applied", "unknown"):
+            self.amendment(state)
+            with (
+                self.subTest(state=state),
+                mock.patch.object(
+                    CONTEXT, "_native_stage", side_effect=AssertionError("stage lookup")
+                ),
+            ):
+                self.assertEqual(CONTEXT.lookup(self.project).role, "root")
+                with self.assertRaisesRegex(
+                    CONTEXT.LocalContextError, "unfinished local amendment"
+                ):
+                    CONTEXT.lookup(self.task)
+                self.denied(PRE.evaluate(self.payload()))
+
+    def test_unfinished_amendment_also_fences_reviewer_and_resolver(self):
+        self.end_stage()
+        self.native_stage("reviewer", self.task, identifier="review")
+        self.amendment("prepared")
+        with self.assertRaisesRegex(
+            CONTEXT.LocalContextError, "unfinished local amendment"
+        ):
+            CONTEXT.lookup(self.task)
+        self.amendment("aborted")
+        self.end_stage("review")
+        candidate, _intent = self.integration_stage()
+        self.assertEqual(CONTEXT.lookup(candidate).role, "resolver")
+        self.amendment("applied")
+        with self.assertRaisesRegex(
+            CONTEXT.LocalContextError, "unfinished local amendment"
+        ):
+            CONTEXT.lookup(candidate)
+        self.assertEqual(CONTEXT.lookup(self.project).role, "root")
+
+    def test_terminal_or_other_run_amendment_does_not_fence_current_stage(self):
+        for state, run_id in (
+            ("completed", "run"),
+            ("aborted", "run"),
+            ("prepared", "other-run"),
+        ):
+            with self.subTest(state=state, run_id=run_id):
+                self.amendment(state, run_id=run_id)
+                self.assertEqual(CONTEXT.lookup(self.task).role, "worker")
+
+    def test_schema_two_missing_amendment_table_fails_candidate_closed(self):
+        with closing(sqlite3.connect(self.store.path)) as connection, connection:
+            connection.execute("DROP TABLE amendments")
+        with self.assertRaises(CONTEXT.LocalContextError):
+            CONTEXT.lookup(self.task)
+        self.assertEqual(CONTEXT.lookup(self.project).role, "root")
+
+    def test_authenticated_worker_avoids_all_legacy_discovery_and_subprocesses(self):
+        with (
+            mock.patch.object(
+                PRE, "load_active_state", side_effect=AssertionError("legacy discovery")
+            ),
+            mock.patch.object(
+                sys.modules["lib.sdlc_state"], "load_active_run", side_effect=AssertionError("legacy discovery")
+            ),
+            mock.patch.object(
+                __import__("subprocess"), "run", side_effect=AssertionError("subprocess")
+            ),
+        ):
+            self.assertEqual(PRE.evaluate(self.payload()), {})
+            self.assertEqual(
+                STOP.evaluate({"hook_event_name": "Stop", "cwd": str(self.task)}),
+                {"continue": True},
+            )
+        self.assertEqual(CONTEXT.lookup(self.task / "src").task_id, "task")
+
+    def test_task_procedure_is_exact_and_does_not_grant_new_workflow(self):
+        self.assertEqual(
+            PRE.evaluate(
+                self.payload("Skill", values={"skill": "code-review"})
+            ),
+            {},
+        )
+        for selected in (
+            "sdlc-create-plan",
+            "sdlc-start",
+            "implement",
+            "worktree",
+            "create-pr",
+        ):
+            with self.subTest(selected=selected):
+                self.denied(
+                    PRE.evaluate(self.payload("Skill", values={"skill": selected}))
+                )
+        self.assertEqual(PRE.evaluate(self.payload(
+            "Skill", cwd=self.project, values={"skill": "code-review"}
+        )), {})
+
+    def test_worker_paths_deny_state_other_checkout_and_undeclared_file(self):
+        for target in (
+            self.state / "state.sqlite",
+            self.run / "workspace/integration/a.py",
+            self.project / "src/a.py",
+            self.task / "elsewhere.py",
+            self.task / ".git/config",
+        ):
+            with self.subTest(target=target):
+                self.denied(
+                    PRE.evaluate(
+                        self.payload(values={"file_path": str(target), "content": "x"})
+                    )
+                )
+        link = self.task / "src/link"
+        link.symlink_to(self.project, target_is_directory=True)
+        self.denied(
+            PRE.evaluate(
+                self.payload(values={"file_path": str(link / "x.py"), "content": "x"})
+            )
+        )
+
+    def test_native_patch_paths_and_move_destination_are_scoped(self):
+        patch = "*** Begin Patch\n*** Add File: src/new.py\n+pass\n*** End Patch\n"
+        self.assertEqual(
+            PRE.evaluate(self.payload("apply_patch", values={"patch": patch})), {}
+        )
+        patch = "*** Begin Patch\n*** Update File: src/a.py\n*** Move to: outside.py\n@@\n-a\n+b\n*** End Patch\n"
+        self.denied(
+            PRE.evaluate(self.payload("apply_patch", values={"command": patch}))
+        )
+        self.denied(
+            PRE.evaluate(self.payload("apply_patch", values={"patch": "not a patch"}))
+        )
+
+    def test_paused_worker_drains_but_cancelled_and_stale_attempts_fail_closed(self):
+        self.store.set_run_state("run", "paused")
+        self.assertEqual(PRE.evaluate(self.payload()), {})
+        self.store.cancel_run("run")
+        with mock.patch.object(
+            PRE, "load_active_state", side_effect=AssertionError("legacy")
+        ):
+            self.denied(PRE.evaluate(self.payload()))
+        self.assertFalse(
+            STOP.evaluate({"hook_event_name": "Stop", "cwd": str(self.task)})[
+                "continue"
+            ]
+        )
+
+    def test_owner_change_and_old_attempt_cannot_grant_scope(self):
+        self.store.claim_owner("run", "one")
+        self.store.claim_owner("run", "two", expected_generation=1)
+        self.denied(PRE.evaluate(self.payload()))
+        wrong = self.run / "workspace/tasks/task-2"
+        wrong.mkdir()
+        self.denied(PRE.evaluate(self.payload(cwd=wrong)))
+
+    def test_exact_root_registration_remains_local_when_terminal(self):
+        self.end_stage()
+        self.store.record_launch("run", "task", 1, {"fixture": "launch"})
+        self.store.complete_task("run", "task", 1, "succeeded", {"fixture": "accepted"})
+        self.store.set_run_state("run", "completed")
+        with (
+            mock.patch.object(
+                PRE, "load_active_state", side_effect=AssertionError("legacy")
+            ),
+            mock.patch.object(
+                sys.modules["lib.sdlc_state"], "load_active_run", side_effect=AssertionError("legacy")
+            ),
+        ):
+            self.assertEqual(
+                PRE.evaluate(
+                    self.payload(
+                        cwd=self.project,
+                        values={"file_path": "a.py", "content": "pass\n"},
+                    )
+                ),
+                {},
+            )
+            self.assertEqual(
+                STOP.evaluate({"hook_event_name": "Stop", "cwd": str(self.project)}),
+                {"continue": True},
+            )
+        child = self.project / "sub"
+        child.mkdir()
+        self.assertIsNone(CONTEXT.lookup(child))
+
+    def complete_root(self):
+        self.end_stage()
+        self.store.record_launch("run", "task", 1, {"fixture": "launch"})
+        self.store.complete_task("run", "task", 1, "succeeded", {"fixture": "accepted"})
+        self.store.set_run_state("run", "completed")
+
+    def test_stopped_primary_lead_procedures_do_not_require_runner_grants(self):
+        self.complete_root()
+        before = self.store.path.read_bytes()
+        with mock.patch.object(PRE, "load_active_state", side_effect=AssertionError("legacy")):
+            for selected in ("research", "design", "code-review", "align"):
+                payload = self.payload("Skill", cwd=self.project, values={"skill": selected})
+                with self.subTest(selected=selected):
+                    self.assertEqual(PRE.evaluate(payload), {})
+                    self.assertEqual(PRE.evaluate({**payload, "is_subagent": True}), {})
+            for selected in ("sdlc-commit", "sdlc-prepare-execution", "sdlc-auto-steering"):
+                self.denied(PRE.evaluate(self.payload(
+                    "Skill", cwd=self.project, values={"skill": selected},
+                )))
+        self.assertEqual(self.store.path.read_bytes(), before)
+
+    def test_paused_root_requires_no_pending_or_unknown_operations(self):
+        self.store.set_run_state("run", "paused")
+        payload = self.payload("Bash", cwd=self.project, values={"command": "git add -A"})
+        self.assertFalse(CONTEXT.lookup(self.project).quiescent)
+        self.denied(PRE.evaluate(payload))
+        self.denied(PRE.evaluate(self.payload(
+            "Bash", cwd=self.project, values={"command": "git add -A"},
+        )))
+        self.end_stage()
+        self.assertTrue(CONTEXT.lookup(self.project).quiescent)
+        self.assertEqual(PRE.evaluate(payload), {})
+        with closing(sqlite3.connect(self.store.path)) as connection, connection:
+            connection.execute("UPDATE operations SET state='unknown' WHERE operation_id='stage'")
+        self.assertFalse(CONTEXT.lookup(self.project).quiescent)
+        self.denied(PRE.evaluate(payload))
+
+    def test_completed_lead_git_uses_existing_policy_without_legacy_grants(self):
+        self.complete_root()
+        git_policy = sys.modules["lib.sdlc_policy"]
+        with (
+            mock.patch.object(git_policy, "detect_current_branch", return_value="feature"),
+            mock.patch.object(git_policy, "detect_default_branch", return_value="main"),
+            mock.patch.object(PRE, "git_policy_reason", wraps=git_policy.git_policy_reason) as guard,
+            mock.patch.object(PRE, "load_active_state", side_effect=AssertionError("legacy")),
+        ):
+            for command in ("git add -A", "git commit -m change", "git push origin HEAD:feature"):
+                with self.subTest(command=command):
+                    self.assertEqual(PRE.evaluate(self.payload(
+                        "Bash", cwd=self.project, values={"command": command},
+                    )), {})
+                    guard.assert_called_with(command, self.project, None)
+            for command in (
+                "git reset --hard HEAD", "git push --force origin HEAD",
+                "git branch -D feature", "git worktree remove --force other",
+                "git -C other commit -m change", "git -c alias.x=commit x",
+                "git --bare commit -m change", "git --namespace=test push origin HEAD",
+                "git commit -m change && echo done", "echo ready; git commit -m change",
+                "sudo git add -A", "gh pr create && echo done",
+            ):
+                with self.subTest(command=command):
+                    self.denied(PRE.evaluate(self.payload(
+                        "Bash", cwd=self.project, values={"command": command},
+                    )))
+            with mock.patch.object(git_policy, "detect_current_branch", return_value="main"):
+                for command in ("git commit -m change", "git push origin HEAD:main"):
+                    self.denied(PRE.evaluate(self.payload(
+                        "Bash", cwd=self.project, values={"command": command},
+                    )))
+            with mock.patch.object(git_policy, "detect_default_branch", return_value=None):
+                self.denied(PRE.evaluate(self.payload(
+                    "Bash", cwd=self.project, values={"command": "git commit -m change"},
+                )))
+        with mock.patch.object(PRE, "secret_finding", return_value={"kind": "fixture"}):
+            self.denied(PRE.evaluate(self.payload(
+                "Bash", cwd=self.project, values={"command": "printf value"},
+            )))
+        self.denied(PRE.evaluate(self.payload(
+            cwd=self.project,
+            values={"file_path": str(self.store.path), "content": "changed"},
+        )))
+
+    def test_missing_sqlite_fails_closed_only_for_retained_registration(self):
+        original = builtins.__import__
+
+        def without_sqlite(name, *args, **kwargs):
+            if name == "sqlite3":
+                raise ModuleNotFoundError("SQLite unavailable")
+            return original(name, *args, **kwargs)
+
+        fresh = self.root / "fresh"
+        fresh.mkdir()
+        with (
+            mock.patch.object(builtins, "__import__", side_effect=without_sqlite),
+            mock.patch.object(PRE, "load_active_state", return_value=(None, {}, {}, {})) as legacy,
+        ):
+            self.assertIsNone(CONTEXT.lookup(fresh))
+            self.assertEqual(PRE.evaluate(self.payload(
+                "Skill", cwd=fresh, values={"skill": "design"},
+            )), {})
+            legacy.reset_mock()
+            for cwd in (self.project, self.task):
+                with self.subTest(cwd=cwd):
+                    with self.assertRaisesRegex(CONTEXT.LocalContextError, "requires SQLite"):
+                        CONTEXT.lookup(cwd)
+                    self.denied(PRE.evaluate(self.payload(cwd=cwd)))
+            legacy.assert_not_called()
+
+    def test_completed_migration_routes_root_without_database_or_legacy_callbacks(self):
+        old_run, receipt = self.migrated_root()
+        with (
+            mock.patch.object(
+                sqlite3, "connect", side_effect=AssertionError("database")
+            ),
+            mock.patch.object(
+                PRE, "load_active_state", side_effect=AssertionError("legacy discovery")
+            ),
+            mock.patch.object(
+                sys.modules["lib.sdlc_state"], "load_active_run", side_effect=AssertionError("legacy discovery")
+            ),
+            mock.patch.object(
+                __import__("subprocess"), "run", side_effect=AssertionError("legacy callback")
+            ),
+        ):
+            context = CONTEXT.lookup(self.project)
+            self.assertEqual(
+                (context.role, context.state, context.run_dir),
+                ("root", "migrated", old_run),
+            )
+            self.assertIsNone(context.task_id)
+            self.assertEqual(context.procedures, ())
+            self.assertEqual(
+                PRE.evaluate(
+                    self.payload(
+                        "Skill", cwd=self.project, values={"skill": "implement"}
+                    )
+                ),
+                {},
+            )
+            self.assertEqual(
+                STOP.evaluate({"hook_event_name": "Stop", "cwd": str(self.project)}),
+                {"continue": True},
+            )
+            self.assertEqual(
+                PRE.evaluate(
+                    self.payload(
+                        "Skill",
+                        cwd=self.project,
+                        values={"skill": "implement"},
+                    )
+                ), {}
+            )
+        for path in (old_run / "run.json", receipt, self.state / "state.sqlite"):
+            self.denied(
+                PRE.evaluate(
+                    self.payload(
+                        cwd=self.project,
+                        values={"file_path": str(path), "content": "x"},
+                    )
+                )
+            )
+
+    def test_migration_tamper_or_incomplete_fence_never_calls_old_owners(self):
+        old_run, receipt = self.migrated_root()
+        original = receipt.read_text()
+        for change in (
+            {"old_run": str(self.run)},
+            {"run_sha256": "0" * 64},
+            {"prepared_sha256": "0" * 64},
+            {"status": "prepared"},
+            {"budget_reset": True},
+            {"acceptance_credit": True},
+            {"legacy_claims_released": True},
+        ):
+            with (
+                self.subTest(change=change),
+                mock.patch.object(
+                    PRE, "load_active_state", side_effect=AssertionError("legacy")
+                ),
+                mock.patch.object(
+                    sys.modules["lib.sdlc_state"], "load_active_run", side_effect=AssertionError("legacy")
+                ),
+            ):
+                receipt.write_text(json.dumps({**json.loads(original), **change}))
+                self.denied(PRE.evaluate(self.payload(cwd=self.project)))
+                self.assertFalse(
+                    STOP.evaluate(
+                        {"hook_event_name": "Stop", "cwd": str(self.project)}
+                    )["continue"]
+                )
+        receipt.write_text(original)
+        run_file = old_run / "run.json"
+        record = json.loads(run_file.read_text())
+        run_file.write_text(json.dumps({**record, "objective": "drift"}))
+        self.denied(PRE.evaluate(self.payload(cwd=self.project)))
+        run_file.write_text(json.dumps({**record, "fence": None}))
+        self.denied(PRE.evaluate(self.payload(cwd=self.project)))
+        run_file.write_text(json.dumps(record, sort_keys=True))
+        receipt.unlink()
+        self.denied(PRE.evaluate(self.payload(cwd=self.project)))
+
+    def test_migrated_route_requires_exact_root_and_safe_receipt(self):
+        old_run, receipt = self.migrated_root()
+        child = self.project / "child"
+        child.mkdir()
+        self.assertIsNone(CONTEXT.lookup(child))
+        self.assertIsNone(CONTEXT.lookup(self.root))
+        alias = self.root / "root-alias"
+        alias.symlink_to(self.project)
+        self.denied(PRE.evaluate(self.payload(cwd=alias)))
+        original = receipt.read_bytes()
+        saved = receipt.with_name("saved.json")
+        receipt.rename(saved)
+        receipt.symlink_to(saved)
+        self.denied(PRE.evaluate(self.payload(cwd=self.project)))
+        receipt.unlink()
+        receipt.write_bytes(original)
+        receipt.chmod(0o644)
+        self.denied(PRE.evaluate(self.payload(cwd=self.project)))
+        receipt.chmod(0o600)
+        record = json.loads((old_run / "run.json").read_text())
+        (old_run / "run.json").write_text(
+            json.dumps({**record, "project_root": str(self.root)})
+        )
+        self.denied(PRE.evaluate(self.payload(cwd=self.project)))
+
+    def test_local_registration_supersedes_migration_and_selected_home_is_respected(
+        self,
+    ):
+        _, receipt = self.migrated_root()
+        receipt.unlink()
+        self.pointer.write_text(
+            json.dumps({"run_id": "run", "run_dir": str(self.run), "profile": "sdlc"})
+        )
+        self.pointer.chmod(0o600)
+        with mock.patch.object(
+            CONTEXT, "_migrated_root", side_effect=AssertionError("old route")
+        ):
+            self.assertEqual(CONTEXT.lookup(self.project).state, "active")
+        self.pointer.unlink()
+        other_home = self.root / "other-home"
+        other_home.mkdir(mode=0o700)
+        with mock.patch.dict(
+            os.environ,
+            {
+                "CODEX_THREAD_ID": "",
+                "SKILLS_AGENT": "claude",
+                "CLAUDE_CONFIG_DIR": str(other_home),
+            },
+        ):
+            self.assertIsNone(CONTEXT.lookup(self.project))
+
+    def test_flags_or_missing_registration_cannot_skip_legacy_discovery(self):
+        other = self.root / "unregistered"
+        other.mkdir()
+        with (
+            mock.patch.dict(
+                os.environ,
+                {"LOCAL_WORKFLOW_RUN_ID": "run", "LOCAL_WORKFLOW_AUTHORIZED": "1"},
+            ),
+            mock.patch.object(
+                PRE, "load_active_state", return_value=(None, None, {}, None)
+            ) as old_pre,
+            mock.patch.object(sys.modules["lib.sdlc_state"], "load_active_run", return_value=None) as old_stop,
+        ):
+            self.assertEqual(PRE.evaluate(self.payload(cwd=other)), {})
+            self.assertEqual(
+                STOP.evaluate({"hook_event_name": "Stop", "cwd": str(other)}),
+                {"continue": True},
+            )
+            old_pre.assert_called_once()
+            old_stop.assert_not_called()
+        self.pointer.unlink()
+        self.assertIsNone(CONTEXT.lookup(self.project))
+
+    def test_forged_registration_or_missing_task_state_is_not_authority(self):
+        self.pointer.write_text(
+            json.dumps({"run_id": "run", "run_dir": str(self.root), "profile": "sdlc"})
+        )
+        self.denied(PRE.evaluate(self.payload(cwd=self.project)))
+        with self.store._connection() as connection:
+            connection.execute(
+                "UPDATE tasks SET reservation_nonce=NULL WHERE run_id='run'"
+            )
+        self.denied(PRE.evaluate(self.payload()))
+
+    def test_symlink_database_or_directory_and_public_files_are_rejected(self):
+        database = self.state / "state.sqlite"
+        original = self.state / "original.sqlite"
+        database.rename(original)
+        database.symlink_to(original)
+        self.denied(PRE.evaluate(self.payload()))
+        database.unlink()
+        original.rename(database)
+        database.chmod(0o644)
+        self.denied(PRE.evaluate(self.payload()))
+        database.chmod(0o600)
+        self.run.chmod(0o755)
+        self.denied(PRE.evaluate(self.payload()))
+        self.run.chmod(0o700)
+        alias = self.root / "alias"
+        alias.symlink_to(self.task, target_is_directory=True)
+        # An alias must not acquire task authority from path resolution.
+        with self.assertRaises(CONTEXT.LocalContextError):
+            CONTEXT.lookup(alias)
+        self.denied(PRE.evaluate(self.payload(cwd=alias)))
+
+    def test_optional_sidecar_unlink_is_bounded_and_does_not_block_context(self):
+        sidecar = self.state / "state.sqlite-shm"
+        unlinked = mock.Mock(
+            st_mode=stat.S_IFREG | 0o600, st_uid=os.getuid(), st_nlink=0
+        )
+        live = mock.Mock(st_mode=stat.S_IFREG | 0o600, st_uid=os.getuid(), st_nlink=1)
+        for observations in (
+            [FileNotFoundError()],
+            [unlinked, FileNotFoundError()],
+            [unlinked, unlinked],
+            [unlinked, live],
+            [live],
+        ):
+            with (
+                self.subTest(observations=len(observations)),
+                mock.patch.object(Path, "lstat", side_effect=observations) as sample,
+            ):
+                CONTEXT._optional_sidecar(sidecar)
+                self.assertEqual(sample.call_count, len(observations))
+        original = Path.lstat
+        samples = iter([unlinked, FileNotFoundError()])
+
+        def racing(path):
+            if path == sidecar:
+                result = next(samples)
+                if isinstance(result, Exception):
+                    raise result
+                return result
+            return original(path)
+
+        with mock.patch.object(Path, "lstat", racing):
+            self.assertEqual(CONTEXT.lookup(self.task).role, "worker")
+
+    def test_sidecar_replacements_and_zero_link_database_keep_security_checks(self):
+        sidecar = self.state / "state.sqlite-wal"
+        unlinked = mock.Mock(
+            st_mode=stat.S_IFREG | 0o600, st_uid=os.getuid(), st_nlink=0
+        )
+        invalid = (
+            mock.Mock(st_mode=stat.S_IFLNK | 0o600, st_uid=os.getuid(), st_nlink=1),
+            mock.Mock(st_mode=stat.S_IFREG | 0o600, st_uid=os.getuid(), st_nlink=2),
+            mock.Mock(st_mode=stat.S_IFREG | 0o644, st_uid=os.getuid(), st_nlink=1),
+            mock.Mock(st_mode=stat.S_IFREG | 0o600, st_uid=os.getuid() + 1, st_nlink=1),
+            mock.Mock(st_mode=stat.S_IFDIR | 0o700, st_uid=os.getuid(), st_nlink=0),
+            mock.Mock(st_mode=stat.S_IFREG | 0o644, st_uid=os.getuid(), st_nlink=0),
+            mock.Mock(st_mode=stat.S_IFREG | 0o600, st_uid=os.getuid() + 1, st_nlink=0),
+        )
+        for replacement in invalid:
+            with (
+                self.subTest(mode=replacement.st_mode, links=replacement.st_nlink),
+                mock.patch.object(
+                    Path, "lstat", side_effect=[unlinked, replacement]
+                ) as sample,
+            ):
+                with self.assertRaises(CONTEXT.LocalContextError):
+                    CONTEXT._optional_sidecar(sidecar)
+                self.assertEqual(sample.call_count, 2)
+        with mock.patch.object(Path, "lstat", return_value=unlinked) as sample:
+            with self.assertRaises(CONTEXT.LocalContextError):
+                CONTEXT._regular(self.state / "state.sqlite")
+            sample.assert_called_once()
+
+    def test_claude_uses_selected_native_home_and_registered_host(self):
+        with self.store._connection() as connection:
+            metadata = {"host": "claude", "run_dir": str(self.run)}
+            connection.execute(
+                "UPDATE runs SET metadata_json=? WHERE run_id='run'",
+                (json.dumps(metadata),),
+            )
+        with mock.patch.dict(
+            os.environ,
+            {
+                "CODEX_THREAD_ID": "",
+                "SKILLS_AGENT": "claude",
+                "CLAUDE_CONFIG_DIR": str(self.home),
+                "CODEX_HOME": str(self.root / "other"),
+            },
+        ):
+            self.assertEqual(CONTEXT.lookup(self.task).role, "worker")
+        self.denied(PRE.evaluate(self.payload()))
+
+    def test_secret_dangerous_shell_and_publication_guards_remain(self):
+        commands = (
+            "sudo touch src/x",
+            "git commit -am test",
+            "git push origin HEAD",
+            "gh pr create",
+            "touch ../other/file",
+            f"printf hi > {self.state}/state.sqlite",
+            "touch unclaimed.py",
+            'python -c \'from pathlib import Path; Path("src/a").write_text("x")\'',
+            "cd src && touch src/a.py",
+            "cd src; printf hi > README.md",
+            "cd src\ntouch README.md",
+        )
+        for command in commands:
+            with self.subTest(command=command):
+                self.denied(
+                    PRE.evaluate(self.payload("Bash", values={"command": command}))
+                )
+        for command in (
+            "git status --porcelain",
+            "python -m unittest",
+            "touch src/a.py",
+            "printf hi > src/a.py",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(
+                    PRE.evaluate(self.payload("Bash", values={"command": command})), {}
+                )
+        with mock.patch.object(PRE, "secret_finding", return_value={"kind": "fixture"}):
+            self.denied(PRE.evaluate(self.payload()))
+        self.denied(
+            PRE.evaluate(
+                self.payload("mcp__github__create_pull_request", values={"title": "x"})
+            )
+        )
+
+    def test_root_readonly_git_options_accept_either_order_without_mutation_grant(self):
+        for options in (
+            f"--no-optional-locks -C {self.task}",
+            f"-C {self.task} --no-optional-locks",
+            f"--no-pager -C {self.task} --no-optional-locks",
+            f"--no-optional-locks --no-pager -C {self.task} --no-optional-locks",
+        ):
+            with self.subTest(options=options):
+                self.assertEqual(
+                    PRE.evaluate(
+                        self.payload(
+                            "Bash",
+                            cwd=self.project,
+                            values={
+                                "command": f"git {options} show HEAD:.markdownlint.json"
+                            },
+                        )
+                    ),
+                    {},
+                )
+                for mutation in (
+                    "commit -am change",
+                    "push origin HEAD",
+                    "reset --soft HEAD~1",
+                ):
+                    self.denied(
+                        PRE.evaluate(
+                            self.payload(
+                                "Bash",
+                                cwd=self.project,
+                                values={"command": f"git {options} {mutation}"},
+                            )
+                        )
+                    )
+        self.denied(
+            PRE.evaluate(
+                self.payload(
+                    "Bash",
+                    cwd=self.project,
+                    values={"command": "git --no-optional-locks -C"},
+                )
+            )
+        )
+
+    def test_root_inline_git_is_unclassifiable_but_private_evidence_write_is_permitted(
+        self,
+    ):
+        for subcommand in ("show", "commit"):
+            command = (
+                "python3 - <<'PY'\nimport subprocess\nsubprocess.check_output(['git','-C',str(i),'"
+                + subcommand
+                + "','HEAD:.markdownlint.json'])\nPY"
+            )
+            result = PRE.evaluate(
+                self.payload("Bash", cwd=self.project, values={"command": command})
+            )
+            self.denied(result)
+            self.assertIn(
+                "Inline Git invocation cannot be classified",
+                result["hookSpecificOutput"]["permissionDecisionReason"],
+            )
+        evidence = self.root / "private-evidence.json"
+        command = (
+            "python3 - <<'PY'\nfrom pathlib import Path\nimport json\nPath("
+            + repr(str(evidence))
+            + ").write_text(json.dumps({'observed': True}))\nPY"
+        )
+        self.assertEqual(
+            PRE.evaluate(
+                self.payload("Bash", cwd=self.project, values={"command": command})
+            ),
+            {},
+        )
+        self.assertFalse(
+            evidence.exists()
+        )  # This tests classification, never executes the command.
+        self.assertEqual(
+            PRE.evaluate(
+                self.payload(
+                    cwd=self.project,
+                    values={"file_path": str(evidence), "content": "{}"},
+                )
+            ),
+            {},
+        )
+        self.denied(
+            PRE.evaluate(
+                self.payload(
+                    cwd=self.project,
+                    values={
+                        "file_path": str(self.state / "state.sqlite"),
+                        "content": "x",
+                    },
+                )
+            )
+        )
+
+    def test_lookup_is_read_only_and_does_not_read_historical_tables(self):
+        original = sqlite3.connect
+        observed = []
+
+        def guarded(*args, **kwargs):
+            self.assertIn("mode=ro", args[0])
+            connection = original(*args, **kwargs)
+
+            def authorize(action, name, _column, _database, _source):
+                if action in {
+                    sqlite3.SQLITE_INSERT,
+                    sqlite3.SQLITE_UPDATE,
+                    sqlite3.SQLITE_DELETE,
+                }:
+                    return sqlite3.SQLITE_DENY
+                if action == sqlite3.SQLITE_READ:
+                    observed.append(name)
+                    if name in {"events", "attempts"}:
+                        return sqlite3.SQLITE_DENY
+                return sqlite3.SQLITE_OK
+
+            connection.set_authorizer(authorize)
+            return connection
+
+        before = hashlib.sha256((self.state / "state.sqlite").read_bytes()).hexdigest()
+        with mock.patch.object(sqlite3, "connect", side_effect=guarded):
+            self.assertEqual(CONTEXT.lookup(self.task).role, "worker")
+            self.assertEqual(CONTEXT.lookup(self.project).role, "root")
+        self.assertEqual(
+            hashlib.sha256((self.state / "state.sqlite").read_bytes()).hexdigest(),
+            before,
+        )
+        self.assertEqual(
+            set(observed), {"runs", "tasks", "operations", "amendments", "json_each"}
+        )
+
+    def test_missing_completed_or_ambiguous_native_stage_cannot_grant_scope(self):
+        self.native_stage("worker", self.task, identifier="duplicate")
+        self.denied(PRE.evaluate(self.payload()))
+        self.end_stage("duplicate")
+        self.assertEqual(PRE.evaluate(self.payload()), {})
+        self.end_stage()
+        with mock.patch.object(
+            PRE, "load_active_state", side_effect=AssertionError("legacy")
+        ):
+            self.denied(PRE.evaluate(self.payload()))
+
+    def test_task_reviewer_has_no_mutation_or_procedure_authority(self):
+        self.end_stage()
+        self.native_stage("reviewer", self.task, identifier="review")
+        for tool, values in (
+            ("Write", {"file_path": "src/a.py", "content": "x"}),
+            ("Bash", {"command": "git status"}),
+            ("Skill", {"skill": "code-review"}),
+            ("mcp__filesystem__write_file", {"path": "src/a.py"}),
+        ):
+            with self.subTest(tool=tool):
+                self.denied(PRE.evaluate(self.payload(tool, values=values)))
+        self.assertEqual(
+            PRE.evaluate(self.payload("Read", values={"file_path": "src/a.py"})), {}
+        )
+        self.assertEqual(
+            STOP.evaluate({"hook_event_name": "Stop", "cwd": str(self.task)}),
+            {"continue": True},
+        )
+
+    def test_stage_scope_cannot_expand_task_claims_or_procedures(self):
+        for changes in (
+            {"write_paths": ["outside.py"]},
+            {"procedures": ["sdlc-create-plan"]},
+            {"reservation_nonce": "b" * 32},
+            {"role": "reviewer"},
+        ):
+            with self.subTest(changes=changes), self.store._connection() as connection:
+                connection.execute(
+                    "UPDATE operations SET payload_json=? WHERE operation_id='stage'",
+                    (json.dumps({**self.stage, **changes}),),
+                )
+                self.denied(PRE.evaluate(self.payload()))
+
+    def test_reviewer_literal_inspection_commands_are_usable_without_mutation(self):
+        self.end_stage()
+        self.native_stage("reviewer", self.task, identifier="review")
+        (self.task / "src/a.py").write_text("first\nsecond\n")
+        for command in (
+            "pwd",
+            "cat src/a.py",
+            "head -n 20 src/a.py",
+            "tail src/a.py",
+            "sed -n '1,20p' src/a.py",
+            "rg --files src",
+            "rg -n -m 20 first src/a.py",
+            "rg -F --max-count 2 first src/a.py",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(
+                    PRE.evaluate(self.payload("Bash", values={"command": command})), {}
+                )
+
+    def test_reviewer_reads_only_selected_installed_engineering_instruction_files(self):
+        self.end_stage()
+        self.native_stage("reviewer", self.task, identifier="review")
+        catalog = self.root / "catalog"
+        permitted = []
+        for skill in (
+            "global-context-management",
+            "code-review",
+            "align",
+            "apply-security",
+            "linter",
+        ):
+            directory = catalog / skill
+            (directory / "references").mkdir(parents=True)
+            for path in (directory / "SKILL.md", directory / "references/guide.md"):
+                path.write_text("# Operator engineering instructions\n")
+                path.chmod(0o644)
+                permitted.append(path)
+        instructions = self.home / "AGENTS.md"
+        instructions.write_text("# Operator instructions\n")
+        permitted.append(instructions)
+        with mock.patch.object(
+            CONTEXT, "installed_skills_dir", return_value=catalog
+        ) as selected:
+            for path in permitted:
+                with self.subTest(path=path):
+                    self.assertEqual(
+                        PRE.evaluate(
+                            self.payload("Bash", values={"command": f"cat {path}"})
+                        ),
+                        {},
+                    )
+                    self.assertEqual(
+                        PRE.evaluate(
+                            self.payload("Read", values={"file_path": str(path)})
+                        ),
+                        {},
+                    )
+                    self.assertEqual(
+                        PRE.evaluate(
+                            self.payload(
+                                "Grep",
+                                values={"path": str(path), "pattern": "Operator"},
+                            )
+                        ),
+                        {},
+                    )
+                    self.denied(
+                        PRE.evaluate(
+                            self.payload(
+                                values={"file_path": str(path), "content": "change"}
+                            )
+                        )
+                    )
+            selected.assert_called_with("codex")
+            private = self.home / "private.json"
+            private.write_text("{}")
+            extra = catalog / "code-review/scripts/owner.md"
+            extra.parent.mkdir()
+            extra.write_text("# Script instructions are not approved\n")
+            other = catalog / "other/SKILL.md"
+            other.parent.mkdir()
+            other.write_text("# Unselected skill\n")
+            for path in (private, extra, other, catalog):
+                with self.subTest(denied=path):
+                    self.denied(
+                        PRE.evaluate(
+                            self.payload("Bash", values={"command": f"cat {path}"})
+                        )
+                    )
+                    self.denied(
+                        PRE.evaluate(
+                            self.payload("Read", values={"file_path": str(path)})
+                        )
+                    )
+            self.denied(
+                PRE.evaluate(
+                    self.payload("Bash", values={"command": f"rg --files {catalog}"})
+                )
+            )
+            self.denied(
+                PRE.evaluate(
+                    self.payload(
+                        "Glob", values={"path": str(catalog), "pattern": "**/*.md"}
+                    )
+                )
+            )
+            self.denied(
+                PRE.evaluate(self.payload("Glob", values={"pattern": "../../*.json"}))
+            )
+            approved = permitted[0]
+            alias = self.root / "instruction-alias"
+            alias.symlink_to(approved)
+            self.denied(
+                PRE.evaluate(self.payload("Bash", values={"command": f"cat {alias}"}))
+            )
+            approved.chmod(0o664)
+            self.denied(
+                PRE.evaluate(self.payload("Read", values={"file_path": str(approved)}))
+            )
+            approved.chmod(0o644)
+            os.link(approved, self.root / "linked-instruction")
+            self.denied(
+                PRE.evaluate(self.payload("Read", values={"file_path": str(approved)}))
+            )
+
+    def test_reviewer_uses_configured_claude_instruction_locations(self):
+        self.end_stage()
+        self.native_stage("reviewer", self.task, identifier="review")
+        with self.store._connection() as connection:
+            connection.execute(
+                "UPDATE runs SET metadata_json=? WHERE run_id='run'",
+                (json.dumps({"host": "claude", "run_dir": str(self.run)}),),
+            )
+        skill = self.home / "skills/code-review/SKILL.md"
+        skill.parent.mkdir(parents=True)
+        skill.write_text("# Code review\n")
+        global_file = self.home / "CLAUDE.md"
+        global_file.write_text("# Operator instructions\n")
+        other = self.home / "AGENTS.md"
+        other.write_text("# Other host\n")
+        with mock.patch.dict(
+            os.environ,
+            {
+                "CODEX_THREAD_ID": "",
+                "SKILLS_AGENT": "claude",
+                "CLAUDE_CONFIG_DIR": str(self.home),
+            },
+        ):
+            for path in (skill, global_file):
+                self.assertEqual(
+                    PRE.evaluate(
+                        self.payload("Bash", values={"command": f"cat {path}"})
+                    ),
+                    {},
+                )
+            self.denied(
+                PRE.evaluate(self.payload("Read", values={"file_path": str(other)}))
+            )
+
+    def test_reviewer_can_read_real_installed_global_context_instructions(self):
+        self.end_stage()
+        self.native_stage("reviewer", self.task, identifier="review")
+        path = (
+            CONTEXT.installed_skills_dir("codex") / "global-context-management/SKILL.md"
+        )
+        if not path.exists():
+            self.skipTest("native installed instruction catalog is unavailable")
+        self.assertEqual(
+            PRE.evaluate(
+                self.payload("Bash", values={"command": f"head -n 20 {path}"})
+            ),
+            {},
+        )
+
+    def test_reviewer_rejects_composition_writers_exec_flags_and_unbounded_reads(self):
+        self.end_stage()
+        self.native_stage("reviewer", self.task, identifier="review")
+        (self.task / "src/a.py").write_text("first\nsecond\n")
+        (self.task / "src/outside").symlink_to(self.pointer)
+        for command in (
+            "cat src/a.py > src/new.py",
+            "cat src/a.py; touch src/new.py",
+            "cat $(pwd)/src/a.py",
+            "cat `pwd`/src/a.py",
+            "cat src/*.py",
+            "cat src/outside",
+            "head -n 201 src/a.py",
+            "tail -f src/a.py",
+            "head -n ² src/a.py",
+            "head -n " + "1" * 4500 + " src/a.py",
+            "sed -i 's/a/b/' src/a.py",
+            "sed -n '1,201p' src/a.py",
+            "sed -n '1e touch src/new.py' src/a.py",
+            "rg first src/a.py",
+            "rg --pre touch -m 10 first src/a.py",
+            "rg --pre-glob '*' --files src",
+            "rg --no-ignore -m 10 first src/a.py",
+            "rg -m 10 first src",
+            "env cat src/a.py",
+            "/bin/cat src/a.py",
+            "cd src",
+            "python -m unittest",
+            "git --no-pager diff --no-ext-diff --no-textconv",
+            "pwd\ncat src/a.py",
+        ):
+            with self.subTest(command=command):
+                self.denied(
+                    PRE.evaluate(self.payload("Bash", values={"command": command}))
+                )
+        (self.task / "src/large").write_bytes(b"x" * (1024 * 1024 + 1))
+        self.denied(
+            PRE.evaluate(self.payload("Bash", values={"command": "cat src/large"}))
+        )
+
+    def test_reviewer_bounded_projection_of_large_candidate_file(self):
+        self.end_stage()
+        self.native_stage("reviewer", self.task, identifier="review")
+        path = self.task / "src/domain.schema.json"
+        data = (b"x" * 99 + b"\n") * 12000
+        path.write_bytes(data)
+        before = (hashlib.sha256(data).hexdigest(), path.stat().st_mode)
+        self.assertGreater(path.stat().st_size, 1024 * 1024)
+        self.assertEqual(
+            PRE.evaluate(
+                self.payload(
+                    "Read",
+                    values={
+                        "file_path": "src/domain.schema.json",
+                        "offset": 11990,
+                        "limit": 10,
+                    },
+                )
+            ),
+            {},
+        )
+        for command in (
+            "sed -n '11990,11999p' src/domain.schema.json",
+            "head -n 20 src/domain.schema.json",
+            "tail -n 20 src/domain.schema.json",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(
+                    PRE.evaluate(self.payload("Bash", values={"command": command})), {}
+                )
+        self.assertEqual(
+            (hashlib.sha256(path.read_bytes()).hexdigest(), path.stat().st_mode), before
+        )
+
+    def test_reviewer_large_file_requires_valid_bounded_projection(self):
+        self.end_stage()
+        self.native_stage("reviewer", self.task, identifier="review")
+        (self.task / "src/large").write_bytes((b"x" * 99 + b"\n") * 12000)
+        for fields in (
+            {},
+            {"offset": 1},
+            {"limit": 10},
+            {"offset": 0, "limit": 10},
+            {"offset": 1, "limit": 0},
+            {"offset": 1, "limit": 201},
+            {"offset": True, "limit": 10},
+            {"offset": 1, "limit": "10"},
+        ):
+            with self.subTest(fields=fields):
+                self.denied(
+                    PRE.evaluate(
+                        self.payload(
+                            "Read", values={"file_path": "src/large", **fields}
+                        )
+                    )
+                )
+        for command in ("cat src/large", "rg -n -m 10 x src/large"):
+            self.denied(PRE.evaluate(self.payload("Bash", values={"command": command})))
+        self.denied(
+            PRE.evaluate(
+                self.payload(
+                    "Read",
+                    values={
+                        "file_path": str(self.pointer),
+                        "offset": 1,
+                        "limit": 10,
+                    },
+                )
+            )
+        )
+
+    def test_reviewer_projection_rejects_oversized_lines_and_aggregate_output(self):
+        self.end_stage()
+        self.native_stage("reviewer", self.task, identifier="review")
+        (self.task / "src/large").write_bytes(b"x" * (1024 * 1024 + 1) + b"\n")
+        for command in (
+            "head -n 1 src/large",
+            "tail -n 1 src/large",
+            "sed -n '1p' src/large",
+        ):
+            self.denied(PRE.evaluate(self.payload("Bash", values={"command": command})))
+        self.denied(
+            PRE.evaluate(
+                self.payload(
+                    "Read", values={"file_path": "src/large", "offset": 1, "limit": 1}
+                )
+            )
+        )
+        for name in ("first", "second"):
+            (self.task / "src" / name).write_bytes(b"x" * 600000 + b"\n")
+        self.denied(
+            PRE.evaluate(
+                self.payload(
+                    "Bash", values={"command": "head -n 1 src/first src/second"}
+                )
+            )
+        )
+
+    def test_reviewer_projection_scan_is_bounded(self):
+        self.end_stage()
+        self.native_stage("reviewer", self.task, identifier="review")
+        (self.task / "src/large").write_bytes((b"x" * 99 + b"\n") * 12000)
+        with mock.patch.object(PRE, "REVIEW_SCAN_BYTES", 4096):
+            self.denied(
+                PRE.evaluate(
+                    self.payload("Bash", values={"command": "head -n 2 src/large"})
+                )
+            )
+            self.denied(
+                PRE.evaluate(
+                    self.payload(
+                        "Read",
+                        values={"file_path": "src/large", "offset": 11990, "limit": 10},
+                    )
+                )
+            )
+            self.denied(
+                PRE.evaluate(
+                    self.payload("Bash", values={"command": "tail -n 20 src/large"})
+                )
+            )
+
+    def test_reviewer_small_prefix_cannot_bypass_whole_input_scan_bound(self):
+        self.end_stage()
+        self.native_stage("reviewer", self.task, identifier="review")
+        path = self.task / "src/large"
+        path.write_bytes(b"short prefix\n")
+        with path.open("r+b") as stream:
+            stream.truncate(PRE.REVIEW_SCAN_BYTES + 1)
+        for command in ("head -n 1 src/large", "sed -n '1p' src/large"):
+            self.denied(PRE.evaluate(self.payload("Bash", values={"command": command})))
+        self.denied(
+            PRE.evaluate(
+                self.payload(
+                    "Read",
+                    values={
+                        "file_path": "src/large",
+                        "offset": 1,
+                        "limit": 1,
+                    },
+                )
+            )
+        )
+        for name in ("first", "second"):
+            path = self.task / "src" / name
+            path.write_bytes(b"short prefix\n")
+            with path.open("r+b") as stream:
+                stream.truncate(PRE.REVIEW_SCAN_BYTES // 2 + 1)
+        self.denied(
+            PRE.evaluate(
+                self.payload(
+                    "Bash",
+                    values={
+                        "command": "head -n 1 src/first src/second",
+                    },
+                )
+            )
+        )
+
+    def test_exact_integration_resolver_and_intent_identity(self):
+        candidate, intent = self.integration_stage()
+        with mock.patch.object(
+            PRE, "load_active_state", side_effect=AssertionError("legacy")
+        ):
+            self.assertEqual(PRE.evaluate(self.payload(cwd=candidate)), {})
+        self.denied(
+            PRE.evaluate(
+                self.payload(
+                    cwd=candidate, values={"file_path": "src/b.py", "content": "x"}
+                )
+            )
+        )
+        self.denied(
+            PRE.evaluate(
+                self.payload(
+                    cwd=candidate,
+                    values={"file_path": str(self.task / "src/a.py"), "content": "x"},
+                )
+            )
+        )
+        intent.write_text(intent.read_text() + " ")
+        self.denied(PRE.evaluate(self.payload(cwd=candidate)))
+
+    def test_integration_review_is_readonly_and_requires_pending_parent(self):
+        candidate, _ = self.integration_stage("reviewer")
+        self.assertEqual(
+            PRE.evaluate(
+                self.payload("Read", cwd=candidate, values={"file_path": "src/a.py"})
+            ),
+            {},
+        )
+        self.denied(PRE.evaluate(self.payload(cwd=candidate)))
+        self.store.finish_operation("run", "integrate", {"quiescent": True})
+        self.denied(
+            PRE.evaluate(
+                self.payload("Read", cwd=candidate, values={"file_path": "src/a.py"})
+            )
+        )
+
+    def test_delivery_resolver_requires_exact_parent_scope_and_admitted_tasks(self):
+        candidate = self.delivery_stage()
+        with mock.patch.object(
+            PRE, "load_active_state", side_effect=AssertionError("legacy")
+        ):
+            self.assertEqual(PRE.evaluate(self.payload(cwd=candidate)), {})
+        self.denied(
+            PRE.evaluate(
+                self.payload(
+                    cwd=candidate, values={"file_path": "README.md", "content": "x"}
+                )
+            )
+        )
+        with self.store._connection() as connection:
+            connection.execute("UPDATE tasks SET status='blocked' WHERE run_id='run'")
+        self.denied(PRE.evaluate(self.payload(cwd=candidate)))
+
+    def test_delivery_review_does_not_grant_writes_and_parent_generation_must_match(
+        self,
+    ):
+        candidate = self.delivery_stage("reviewer")
+        self.assertEqual(
+            PRE.evaluate(
+                self.payload("Read", cwd=candidate, values={"file_path": "src/a.py"})
+            ),
+            {},
+        )
+        self.denied(PRE.evaluate(self.payload(cwd=candidate)))
+        with self.store._connection() as connection:
+            connection.execute(
+                "UPDATE operations SET owner_generation=999 WHERE operation_id='delivery'"
+            )
+        self.denied(
+            PRE.evaluate(
+                self.payload("Read", cwd=candidate, values={"file_path": "src/a.py"})
+            )
+        )
+
+    def test_completed_operation_volume_does_not_affect_current_stage_lookup(self):
+        with self.store._connection() as connection:
+            connection.executemany(
+                "INSERT INTO operations VALUES('run',?,'native_stage',1,'completed','{}','{}',0,0)",
+                ((f"old-{index}",) for index in range(5000)),
+            )
+        self.assertEqual(CONTEXT.lookup(self.task).role, "worker")
+
+
+if __name__ == "__main__":
+    unittest.main()

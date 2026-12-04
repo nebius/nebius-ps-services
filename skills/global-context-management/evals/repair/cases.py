@@ -25,6 +25,7 @@ SHARED = (
     "trusted_runtime.py",
     "task_state_permissions.py",
     "git_environment.py",
+    "preflight_hook_support.py",
 )
 
 HELPER = """import json, sys

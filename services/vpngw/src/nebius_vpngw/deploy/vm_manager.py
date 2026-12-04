@@ -3156,30 +3156,38 @@ class VMManager:
     def _get_vm_by_name_for_vm_ha_preflight(self, client: t.Any, name: str) -> t.Any | None:
         if not self.project_id:
             raise RuntimeError("VM-HA member discovery requires an exact project ID")
+        from .authority_observation import AuthorityUnavailable, read_compute
         from .replacement_binding import admit, admit_absence
 
         try:
             from nebius.api.nebius.common.v1 import GetByNameRequest  # type: ignore
             from nebius.api.nebius.compute.v1 import InstanceServiceClient  # type: ignore
 
-            response = (
-                InstanceServiceClient(client)
-                .get_by_name(GetByNameRequest(parent_id=self.project_id, name=name))
-                .wait()
+            response = read_compute(
+                lambda options: (
+                    InstanceServiceClient(client)
+                    .get_by_name(GetByNameRequest(parent_id=self.project_id, name=name), **options)
+                    .wait()
+                )
             )
         except Exception as error:
-            if nebius_request_error_code_is(error, "NOT_FOUND"):
+            cause = (
+                error.__cause__
+                if isinstance(error, AuthorityUnavailable) and error.__cause__ is not None
+                else error
+            )
+            if nebius_request_error_code_is(cause, "NOT_FOUND"):
                 admit_absence(client, self.project_id, name)
                 return None
             if nebius_request_error_code_is(
-                error, "UNAUTHENTICATED"
+                cause, "UNAUTHENTICATED"
             ) or error_chain_has_cli_authentication_failure(error):
                 raise RuntimeError(
                     "VM-HA cloud authentication failed while discovering gateway members"
-                ) from error
+                ) from cause
             raise RuntimeError(
                 f"VM-HA member {name} could not be classified as existing or fresh"
-            ) from error
+            ) from cause
         if response is None:
             raise RuntimeError(f"VM-HA member discovery returned no result for {name}")
         metadata = getattr(response, "metadata", None)
@@ -4125,6 +4133,8 @@ class VMManager:
     ) -> None:
         """Verify every existing member's exact pin without changing remote state."""
 
+        from .vm_ha_cloud import vm_ha_observation_remaining
+
         if not math.isfinite(probe_timeout) or probe_timeout <= 0:
             raise ValueError("VM-HA SSH probe timeout must be finite and positive")
         selected_policy = policy or self._ssh_policy
@@ -4144,8 +4154,9 @@ class VMManager:
                 result = subprocess.run(
                     ssh_base + [f"{username}@{public_ip}", "true"],
                     capture_output=True,
-                    timeout=probe_timeout,
+                    timeout=min(probe_timeout, vm_ha_observation_remaining(default=probe_timeout)),
                 )
+                vm_ha_observation_remaining(default=probe_timeout)
             except Exception as error:
                 raise RuntimeError(
                     f"Existing VM-HA member {name} is unreachable before cloud mutation"

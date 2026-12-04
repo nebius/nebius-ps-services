@@ -18,7 +18,18 @@ from pathlib import Path
 from urllib.parse import quote, urlsplit
 
 from release_checkpoint import SCHEMA, SHA, ReleaseError, Store, state_home
-from release_reconcile import execution_proof, reconcile_merged, reconcile_pr, reconcile_successor
+from release_reconcile import (
+    execution_proof,
+    reconcile_merged,
+    reconcile_pr,
+    reconcile_successor,
+)
+from release_version import (
+    committed_contract,
+    read_contract,
+    require_contract,
+    run_adapter,
+)
 
 PHASE_SECONDS = 28800
 POLL_SECONDS = 15
@@ -494,8 +505,8 @@ def qualify(store, tag):
     if not (helper / "release_qualification.py").is_file():
         raise ReleaseError("Install the sibling github-workflows qualification owner")
     sys.path.insert(0, str(helper))
-    import release_qualification as qualification
     import publication
+    import release_qualification as qualification
     with store.locked(effect=True):
         with store.locked():
             value = store.load(tag)
@@ -644,6 +655,8 @@ def parser() -> argparse.ArgumentParser:
             "record-tag",
             "restore-tag",
             "prepare",
+            "check-version",
+            "reconcile-version",
             "complete",
         ),
     )
@@ -660,6 +673,7 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--pr", type=int)
     p.add_argument("--expected-head", help="Frozen PR head before an authorized repair")
     p.add_argument("--expected-merge", help="Frozen merged result before a follow-up repair")
+    p.add_argument("--expected-contract", help="Prior version contract SHA256 or absent for an unbound repair")
     p.add_argument("--head", help="Exact newly reviewed PR head")
     p.add_argument("--review-task", type=Path, help="Canonical private review execution manifest")
     p.add_argument(
@@ -725,6 +739,8 @@ def main() -> int:
                         raise ReleaseError(
                             "Release inputs differ from the existing checkpoint"
                         )
+                    if not value["pr"]:
+                        require_contract(value, read_contract(args.project_dir.resolve()))
                 else:
                     if not re.fullmatch(r"[A-Za-z0-9_.-]+\.ya?ml", args.workflow):
                         raise ReleaseError("Use a release workflow filename")
@@ -765,6 +781,7 @@ def main() -> int:
                         run=None,
                         waits={},
                         complete=False,
+                        version_contract=read_contract(args.project_dir.resolve()),
                     )
                     store.save(value)
                 result = value
@@ -778,7 +795,7 @@ def main() -> int:
                 elif args.action == "verification-budget":
                     result = verification_budget(value, time.time())
                     store.save(value)
-                elif args.action == "prepare":
+                elif args.action in {"prepare", "reconcile-version"}:
                     store.require_preparation_available(value["tag"])
                     if (
                         value["pr"]
@@ -788,6 +805,17 @@ def main() -> int:
                         raise ReleaseError(
                             "Prepare requires the selected unbound PR branch"
                         )
+                    project = args.project_dir.resolve()
+                    contract = read_contract(project)
+                    if args.action == "reconcile-version":
+                        if any(value.get(key) for key in ("head", "merge", "tag_object", "tag_payload", "run", "complete")):
+                            raise ReleaseError("Version preparation repair requires an unpublished unbound checkpoint")
+                        prior = value.get("version_contract")
+                        expected = prior["sha256"] if prior is not None else "absent"
+                        if args.expected_contract != expected:
+                            raise ReleaseError("Unbound version repair requires the exact prior contract identity")
+                    else:
+                        require_contract(value, contract)
                     helper = Path(__file__).with_name("publish-release-doer.sh")
                     output = command(
                         [
@@ -806,6 +834,18 @@ def main() -> int:
                         ],
                         Path(scope["root"]),
                     )
+                    # The shell's live enrollment/branch/tag checks must precede
+                    # any project-owned adapter mutation.
+                    if args.action == "reconcile-version" and value.get("version_contract") != contract:
+                        value["version_contract_reconciliations"] = [
+                            *value.get("version_contract_reconciliations", []),
+                            {"previous": value.get("version_contract"), "next": contract,
+                             "branch": value["branch"], "phase": "preparation"},
+                        ]
+                        value["version_contract"] = contract
+                        store.save(value)
+                    run_adapter(project, contract, "prepare", value["tag"])
+                    run_adapter(project, contract, "check", value["tag"])
                     result = {
                         "status": "prepared",
                         "next": "create-pr validates and commits the complete repository candidate",
@@ -815,9 +855,13 @@ def main() -> int:
                     if not args.pr or (value["pr"] and value["pr"] != args.pr):
                         raise ReleaseError("Expected the same positive PR number")
                     pr = github.pr(args.pr)
+                    proof = (
+                        execution_proof({**value, "pr": args.pr}, review_task=args.review_task)
+                        if args.review_task else None
+                    )
+                    candidate_root = Path(proof["repo_root"]) if proof else Path(scope["root"])
                     head = (
-                        execution_proof({**value, "pr": args.pr}, review_task=args.review_task)["head"]
-                        if args.review_task else git(
+                        proof["head"] if proof else git(
                             Path(scope["root"]), "rev-parse", f"refs/heads/{value['branch']}",
                         )
                     )
@@ -827,6 +871,14 @@ def main() -> int:
                         )
                     value.update(pr=args.pr, head=head)
                     check_pr(value, pr)
+                    contract = committed_contract(candidate_root, scope["project"], head)
+                    require_contract(value, contract)
+                    if contract is not None:
+                        if git(candidate_root, "rev-parse", "HEAD") != head or git(
+                            candidate_root, "status", "--porcelain", "--untracked-files=all"
+                        ):
+                            raise ReleaseError("Version check requires the clean reviewed candidate")
+                        run_adapter(candidate_root / scope["project"], contract, "check", value["tag"])
                     store.save(value)
                     result = value
                 elif args.action == "reconcile-pr":
@@ -874,10 +926,10 @@ def main() -> int:
                         "tag": value["tag"],
                     }
                     store.save(value)
-                elif args.action in {"record-tag", "restore-tag"}:
+                elif args.action in {"check-version", "record-tag", "restore-tag"}:
                     if not args.checkout or not value["merge"]:
                         raise ReleaseError(
-                            "record-tag requires isolated checkout and observed merged commit"
+                            "Version/tag verification requires isolated checkout and observed merged commit"
                         )
                     checkout = args.checkout.resolve(strict=True)
                     if (
@@ -899,6 +951,14 @@ def main() -> int:
                         raise ReleaseError(
                             "Tag checkout must be clean at the frozen merged commit"
                         )
+                    project = checkout / scope["project"]
+                    contract = committed_contract(checkout, scope["project"], value["merge"])
+                    require_contract(value, contract)
+                    run_adapter(project, contract, "check", value["tag"])
+                    if args.action == "check-version":
+                        print(json.dumps({"status": "version_verified", "tag": value["tag"],
+                                          "merge": value["merge"], "adapter": contract is not None}))
+                        return 0
                     ref = f"refs/tags/{value['tag']}"
                     if args.action == "restore-tag":
                         payload = value.get("tag_payload")

@@ -44,8 +44,8 @@ def contains_sensitive(value: str, *, reference_spans=frozenset()) -> bool:
         for match in GENERIC_ASSIGNMENT.finditer(line):
             if match.group("value").lower() in PLACEHOLDERS:
                 continue
-            if (match.group("separator") == "=" and not match.group("quote")
-                    and (number, match.start("value"), match.end("value")) in reference_spans):
+            if (not match.group("quote") and (number, match.start("value"), match.end("value"),
+                    match.group("separator")) in reference_spans):
                 continue
             # RFC 6749 names this exact field. A colon-labeled prose list of
             # that field plus another snake_case field is not its value.
@@ -80,8 +80,8 @@ def contains_sensitive(value: str, *, reference_spans=frozenset()) -> bool:
     return False
 
 
-def python_keyword_references(source):
-    """Exact Name spans in complete Python call syntax, never bare assignments."""
+def python_reference_spans(source):
+    """Exact symbolic spans in complete Python syntax, never a value allowlist."""
     if len(source.encode()) > 1024 * 1024 or any(char in source for char in
             ("\v", "\f", "\x1c", "\x1d", "\x1e", "\x85", "\u2028", "\u2029")):
         return set()
@@ -90,19 +90,32 @@ def python_keyword_references(source):
     except (SyntaxError, ValueError, RecursionError):
         return set()
     lines, spans = source.split("\n"), set()
-    for call in ast.walk(tree):
-        if not isinstance(call, ast.Call):
-            continue
-        for keyword in call.keywords:
-            value = keyword.value
-            if (keyword.arg not in {"password", "secret", "token"} or not isinstance(value, ast.Name)
-                    or value.lineno != value.end_lineno or not value.id.isascii()):
-                continue
-            raw = lines[value.lineno - 1].encode()
-            start = len(raw[:value.col_offset].decode())
-            end = len(raw[:value.end_col_offset].decode())
-            if lines[value.lineno - 1][start:end] == value.id:
-                spans.add((value.lineno, start, end))
+    def record(value, separator):
+        if (not isinstance(value, ast.Name) or value.lineno != value.end_lineno
+                or not value.id.isascii()):
+            return
+        raw = lines[value.lineno - 1].encode()
+        start = len(raw[:value.col_offset].decode())
+        end = len(raw[:value.end_col_offset].decode())
+        if lines[value.lineno - 1][start:end] == value.id:
+            spans.add((value.lineno, start, end, separator))
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            for keyword in node.keywords:
+                if keyword.arg in {"password", "secret", "token"}:
+                    record(keyword.value, "=")
+        elif (isinstance(node, ast.AnnAssign) and node.value is None
+                and node.lineno == node.end_lineno and isinstance(node.target, ast.Name)
+                and node.target.id.lower() in {"password", "secret", "token"}):
+            # A type declaration without an initializer assigns no credential.
+            # Quoted, compound and initialized annotations retain screening.
+            annotation = node.annotation
+            if (isinstance(annotation, ast.BinOp) and isinstance(annotation.op, ast.BitOr)
+                    and isinstance(annotation.left, ast.Name)
+                    and isinstance(annotation.right, ast.Constant) and annotation.right.value is None):
+                annotation = annotation.left
+            record(annotation, ":")
     return spans
 
 
@@ -196,10 +209,11 @@ class GitSensitiveTextStream(SensitiveTextStream):
                         except UnicodeDecodeError:
                             source = ""
                         self.source = source.split("\n")
-                        self.spans = python_keyword_references(source)
+                        self.spans = python_reference_spans(source)
                 if (self.source is not None and 1 <= self.line <= len(self.source)
                         and self.source[self.line - 1] == line[1:]):
-                    spans = {(1, start + 1, end + 1) for row, start, end in self.spans if row == self.line}
+                    spans = {(1, start + 1, end + 1, separator)
+                             for row, start, end, separator in self.spans if row == self.line}
             self.line += 1
             self.remaining -= 1
         elif self.line is not None and not line.startswith(("-", "\\ No newline")):

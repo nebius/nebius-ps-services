@@ -239,7 +239,6 @@ jobs:
           set -euo pipefail
           python -B global-context-management/scripts/test-trusted-runtime.py
           python -B config-codex/scripts/test-check-local-idempotency.py CheckLocalIdempotencyTest.test_modified_installed_audit_code_never_executes
-          python -B sdlc-workflow-test/scripts/test_verify_agentic_sdlc.py VerifierContractTests.test_payload_parity_requires_two_successful_regular_file_digests
 
   verify:
     needs: [merge-inputs]
@@ -301,11 +300,6 @@ jobs:
           for skill in \
             maintain-project-specs \
             implement \
-            sdlc-create-requirements \
-            sdlc-create-design \
-            sdlc-start \
-            sdlc-prepare-execution \
-            sdlc-implement-plan \
             project-agent-instructions; do
             python -B align-skill/scripts/validate-skill-structure.py \
               --require-evals "$skill"
@@ -314,6 +308,7 @@ jobs:
             maintain-project-specs/scripts/project_specs_lib \
             maintain-project-specs/assets/hooks/project_specs_lifecycle.py \
             worktree/scripts/workflow_*.py \
+            worktree/scripts/local_workflow \
             implement/scripts/test_implement_contract.py \
             implement-test/scripts/public_workflow_trial.py
 
@@ -381,12 +376,17 @@ jobs:
           set -euo pipefail
           python -B global-context-management/scripts/check-plugin-manifests.py --catalogs
           python -B global-context-management/scripts/test-agent-installation.py
+          python -B global-context-management/scripts/test_implement_independence.py
+          python -B global-context-management/scripts/test_remove_sdlc_hooks.py
+          python -B global-context-management/scripts/test_current_catalog.py
           python -B global-context-management/evals/repair/test_repair.py
           python -B global-context-management/scripts/test_host_memory.py
           python -B config-codex/scripts/test-check-local-idempotency.py
           python -B config-claude/scripts/test-check-local-idempotency.py
           python -B global-context-management/scripts/test-claude-roles.py
           python -B worktree/scripts/test-worktree-manager.py WorktreeManagerTest.test_worktree_and_commit_share_selected_agent_lock
+          python -B worktree/scripts/test_lead_workflow_install.py
+          python -B global-context-management/scripts/test_preflight_hook_support.py
           python -B align-skill/scripts/test-validate-skill-structure.py
           python -B align-skill/scripts/test-skill-frontmatter.py
           python -B align-skill/scripts/test-npx-compatibility.py
@@ -395,9 +395,15 @@ jobs:
           python -B align-skill/scripts/validate-skill-structure.py --policy repository --agent claude --require-evals .
           ruff check --no-cache global-context-management/scripts/agent_runtime.py \
             global-context-management/scripts/trusted_runtime.py \
+            global-context-management/scripts/preflight_hook_support.py \
+            global-context-management/scripts/test_preflight_hook_support.py \
             global-context-management/scripts/task_state_permissions.py \
             global-context-management/scripts/test-trusted-runtime.py \
             global-context-management/scripts/hook_runtime.py \
+            global-context-management/scripts/remove_sdlc_hooks.py \
+            global-context-management/scripts/test_implement_independence.py \
+            global-context-management/scripts/test_remove_sdlc_hooks.py \
+            global-context-management/scripts/test_current_catalog.py \
             global-context-management/scripts/check-plugin-manifests.py \
             global-context-management/scripts/test-agent-installation.py \
             global-context-management/scripts/test-claude-roles.py config-claude/scripts \
@@ -408,6 +414,7 @@ jobs:
           set -euo pipefail
           python -B maintain-project-specs/scripts/test_project_specs.py
           python -B maintain-project-specs/scripts/test_project_specs_transaction.py
+          python -B maintain-project-specs/scripts/test_publication_independence.py
           python -B maintain-project-specs/scripts/test_project_specs_filesystem.py
           python -B -m unittest discover \
             -s maintain-project-specs/assets/hooks/tests -p 'test_*.py'
@@ -482,26 +489,12 @@ jobs:
           python -B -m unittest discover -s publish-release/scripts -p 'test_release_*.py'
           python -B -m unittest discover -s withdraw-release/scripts -p 'test_*.py'
           python -B implement/scripts/test_implement_contract.py
-          python -B sdlc-start/scripts/test_validate_project_specs.py
-          python -B sdlc-start/scripts/test_sdlc_start_contract.py
-          python -B sdlc-start/scripts/test_initialize_phase.py
-          python -B -m unittest discover \
-            -s sdlc-start/assets/hooks/tests -p 'test_*.py'
-          python -B -m unittest discover -s implement-test/scripts -p 'test_*.py'
+          python -B implement-test/scripts/test_verify_implement.py
+          python -B implement-test/scripts/test_implement_test_contract.py
           python -B project-agent-instructions/scripts/test_project_agent_instructions.py
           python -B project-agent-instructions/scripts/test_project_specs_retention.py
           python -B agent-nebius-auth-setup/scripts/test_install_hook_registration.py
           python -B agent-nebius-auth-setup/scripts/test_pre_tool_use_nebius_auth.py
-          python -B sdlc-classify-failure/scripts/test_repair_control.py
-          python -B sdlc-classify-failure/scripts/test_repair_initial_setup.py
-          python -B sdlc-classify-failure/scripts/test_repair_source.py
-          python -B sdlc-classify-failure/scripts/test_repair_helper_cursor.py
-          python -B sdlc-classify-failure/scripts/test_repair_helper_continuation.py
-          python -B sdlc-classify-failure/scripts/test_repair_recurrence.py
-          python -B sdlc-classify-failure/scripts/test_repair_stopped.py
-          python -B sdlc-classify-failure/scripts/test_repair_pending_source.py
-          python -B sdlc-classify-failure/scripts/test_repair_authored_source.py
-          python -B sdlc-classify-failure/scripts/test_repair_post_source.py
           python -B agent-nebius-auth-setup/scripts/test_agent_nebius_auth_setup.py
           python -B agent-nebius-auth-setup/scripts/test_agent_nebius_auth_contract.py
 
@@ -559,14 +552,17 @@ jobs:
           set -euo pipefail
           python -m pip install ruff==0.14.11 pytest==8.4.2 -r align-skill/scripts/requirements.txt
 
-      - name: Run complete Worktree test partition
+      # Retired runner tests require the archived SDLC bundle. Keep shared
+      # policy and reporting checks active without that bundle.
+      - name: Run shared Worktree hook test partition
         env:
           SHARD_INDEX: ${{ matrix.shard }}
         run: |
           set -euo pipefail
           python -B ../.github/scripts/run_unittest_shard.py \
-            --start-directory worktree/scripts --pattern 'test_workflow_*.py' \
+            --start-directory worktree/assets/hooks/tests --pattern 'test_*.py' \
             --shard-index "$SHARD_INDEX" --shard-count 4
+
 
   native-harness:
     needs: [merge-inputs]
@@ -617,22 +613,14 @@ jobs:
           set -euo pipefail
           python -m pip install ruff==0.14.11 pytest==8.4.2 -r align-skill/scripts/requirements.txt
 
-      - name: Run native workflow harness regressions
+      - name: Verify current standalone Implement closure
         env:
           PYTHONDONTWRITEBYTECODE: "1"
           # Disposable Git fixtures must not inherit runner-installed LFS filters.
           GIT_CONFIG_NOSYSTEM: "1"
         run: |
           set -euo pipefail
-          python -B sdlc-workflow-test/scripts/test_three_tier_browser.py
-          python -B sdlc-workflow-test/scripts/test_owned_git_origin.py
-          python -B sdlc-workflow-test/scripts/test_three_tier_target.py
-          python -B sdlc-workflow-test/scripts/test_collect_live_evidence.py
-          python -B sdlc-workflow-test/scripts/test_three_tier_lifecycle.py
-          python -B sdlc-workflow-test/scripts/test_three_tier_objective.py
-          python -B sdlc-workflow-test/scripts/test_three_tier_statistics.py
-          python -B sdlc-workflow-test/scripts/test_three_tier_task_acceptance.py
-          python -B sdlc-workflow-test/scripts/test_verify_agentic_sdlc.py
+          python -B implement-test/scripts/verify_implement.py
 
   npx-installation:
     needs: [merge-inputs]

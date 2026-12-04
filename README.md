@@ -93,14 +93,15 @@ from source tests, CI and live completion.
 
 ## Reusable Skill CI
 
-Changes to the canonical project-spec owner and its ordinary-session, Task
-Implementer, Agentic SDLC, hook-installer, and project-instruction adapters run
+Changes to the canonical project-spec owner and its ordinary-session,
+Implement, shared-hook installer, and project-instruction adapters run
 the focused `skills-project-specs-ci.yml` contract suite. The workflow validates
 the single v2 parser/publisher contract, nonblocking intake hooks, worker
 intent/spec inheritance, typed spec-gap reporting, and safe hook retirement.
 
-Source checks, workflow adapters, native harness regressions and four Worktree
-test shards run independently after checkout identity validation. Shards keep
+Source checks, current workflow adapters, standalone Implement verification and
+four shared Worktree hook test shards run independently after checkout identity
+validation. Shards keep
 whole test classes together and cover every discovered test exactly once;
 failures remain blocking. Candidate and post-merge evidence wait for all lanes.
 Document dependency installation and rendering validation each have a separate
