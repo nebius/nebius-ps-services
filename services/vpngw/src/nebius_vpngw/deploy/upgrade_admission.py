@@ -182,6 +182,8 @@ def admit(
             return None
     artifact.verify_current()
     ssh_policy.assert_current()
+    from .vm_ha_approval_view import approval_view
+
     return validate(
         {
             "schema": SCHEMA,
@@ -190,7 +192,8 @@ def admit(
             "predecessor": digest(previous),
             "lifecycle": state.record_sha256,
             "desired": digest(local),
-            "resources": digest(observation),
+            # Bound less the live owner's BGP route churn, as the apply approval.
+            "resources": digest(approval_view(observation, cluster_id=state.cluster_id)),
             "trust": ssh_policy.known_hosts_sha256,
             "credentials": digest(credentials.credentials.resource_bindings()),
             "artifact": artifact.sha256,

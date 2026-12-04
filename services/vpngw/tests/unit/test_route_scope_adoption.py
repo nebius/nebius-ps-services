@@ -8,6 +8,7 @@ from dataclasses import replace
 import pytest
 from test_vm_ha_lifecycle import _missing_standby_state
 
+from nebius_vpngw.deploy.apply_diagnostics import PreparationBlocked
 from nebius_vpngw.deploy.vm_ha_lifecycle import VMHALifecycleStatus, _validate_successor
 from nebius_vpngw.deploy.vm_ha_prehost import (
     ADOPTION,
@@ -116,6 +117,78 @@ class TestRouteScopeTransition:
         blind = {"route_targets": observation(("subnet-a",))["route_targets"]}
         with pytest.raises(RetainedRouteScopeChanged, match="observed routes are"):
             route_scope_transition(state, blind)
+
+
+class TestApplyObservation:
+    """Apply rereads the reviewed retained tables, proves the removal again, drops them."""
+
+    @staticmethod
+    def apply(state, observed: dict, adoption) -> dict:
+        from types import SimpleNamespace
+
+        from nebius_vpngw import cli
+
+        reads: list[tuple[str, ...]] = []
+
+        def observer(_spec, _prefixes, *, retained_route_tables=()):
+            reads.append(tuple(retained_route_tables))
+            return observed
+
+        result = cli._vm_ha_apply_observation(
+            observer,
+            SimpleNamespace(gateway_group="group", gateway={"local_prefixes": []}),
+            retained_route_tables=("table-subnet-b",),
+            lifecycle_state=state,
+            adoption=adoption,
+            fallback={},
+        )
+        assert reads == [("table-subnet-b",)]
+        return result
+
+    def test_clean_removal_keeps_the_review_and_drops_the_retained_rows(self):
+        state = active_state(("subnet-a", "subnet-b"))
+        egress = {
+            "route_table_id": "table-subnet-b",
+            "prefix": "0.0.0.0/0",
+            "allocation_id": "",
+            "authority_labels": {},
+        }
+        reviewed = observation(("subnet-a",), routes=[egress])
+        adoption = route_scope_transition(state, reviewed)
+        assert adoption is not None
+
+        assert self.apply(state, reviewed, adoption) == observation(("subnet-a",))
+
+    @pytest.mark.parametrize(
+        "marker",
+        [
+            {"allocation_id": "allocation-1"},
+            {"authority_labels": {"nebius-vpngw-managed": "true"}},
+        ],
+    )
+    def test_a_managed_route_written_after_review_refuses(self, marker):
+        state = active_state(("subnet-a", "subnet-b"))
+        adoption = route_scope_transition(state, observation(("subnet-a",)))
+        lingering = observation(
+            ("subnet-a",),
+            routes=[{"route_table_id": "table-subnet-b", "prefix": "10.1.0.0/24", **marker}],
+        )
+        with pytest.raises(RetainedRouteScopeChanged, match="remain in a route table"):
+            self.apply(state, lingering, adoption)
+
+    def test_a_different_scope_at_apply_refuses(self):
+        state = active_state(("subnet-a", "subnet-b"))
+        adoption = route_scope_transition(state, observation(("subnet-a",)))
+        with pytest.raises(PreparationBlocked, match="approval-state-changed"):
+            self.apply(state, observation(("subnet-a", "subnet-c")), adoption)
+
+    def test_without_an_adoption_only_retained_rows_are_dropped(self):
+        state = active_state(("subnet-a",))
+        own = {"route_table_id": "table-subnet-a", "prefix": "10.2.0.0/24"}
+        stale = {"route_table_id": "table-subnet-b", "prefix": "10.3.0.0/24"}
+        observed = observation(("subnet-a",), routes=[own, stale])
+
+        assert self.apply(state, observed, None) == observation(("subnet-a",), routes=[own])
 
 
 class TestValidateRetainedRouteScope:
@@ -415,23 +488,34 @@ def test_destroyed_lifecycle_table_journal_is_history_not_authority(monkeypatch)
     )
     manifests = SimpleNamespace(static_routes_json="[]", bgp_policy_json="[]")
     spec = SimpleNamespace(
-        name="gw", vm_ha=SimpleNamespace(generation=SimpleNamespace(logical_manifests=manifests))
+        name="gw",
+        vm_ha=SimpleNamespace(
+            cluster_id="cluster",
+            generation=SimpleNamespace(logical_manifests=manifests),
+        ),
+    )
+    monkeypatch.setattr(inventory, "list_subnets_on", lambda *_a, **_k: ())
+    import nebius_vpngw.deploy.vm_ha_routes as vm_ha_routes
+
+    monkeypatch.setattr(
+        vm_ha_routes,
+        "LogicalStaticRouteManifest",
+        SimpleNamespace(from_generation=lambda _g: SimpleNamespace(prefixes=frozenset())),
     )
     manager = SimpleNamespace(
         project_id="project-test",
         _vm_ha_journal=SimpleNamespace(
             state=SimpleNamespace(status=VMHALifecycleStatus.DESTROYED, transaction=None)
         ),
+        _resolve_gateway_network=lambda *_a, **_k: (None, "network", "network", None),
+        _gateway_subnet_settings=lambda _spec: {"name": "gateway-subnet"},
     )
-    # The destroyed gate must ignore the saved journal entirely: with no
-    # declared policies the observation is absent, and no cloud client is
-    # touched (the fake manager has no resolver and client is None).
-    assert (
-        inventory.observe(
-            manager, None, spec, ["10.0.0.0/8"], allocation="vpcallocation-retained"
-        )
-        is None
-    )
+    # The destroyed gate must ignore the saved journal entirely. Plain VM-HA
+    # still observes its tables (REQ-048), but the old enforced history
+    # neither audits, nor demands its retained subnet, nor resumes.
+    assert inventory.observe(
+        manager, None, spec, ["10.0.0.0/8"], allocation="vpcallocation-retained"
+    ) == {"targets": (), "plan": None, "audit": None, "sources": {}}
 
 
 def test_nebius_route_next_hop_admits_only_allocation_variants():

@@ -1495,8 +1495,22 @@ def _vm_ha_migration_approval_document(
 ) -> dict[str, object]:
     if approval_kind not in {"migration", "recovery"}:
         raise ValueError("VM-HA approval kind is invalid")
+    from .deploy.vm_ha_approval_view import approval_view
+
+    # The cloud observation is the state itself or, for a recovery, nested in
+    # it. Either way the approval binds it less the live owner's route churn.
+    state = dict(current_state)
+    if plan.vm_ha is not None:
+        cluster_id = plan.vm_ha.cluster_id
+        if isinstance(state.get("current_observation"), t.Mapping):
+            state["current_observation"] = approval_view(
+                t.cast(t.Mapping[str, object], state["current_observation"]),
+                cluster_id=cluster_id,
+            )
+        elif "routes" in state:
+            state = approval_view(state, cluster_id=cluster_id)
     return {
-        "current_state": dict(current_state),
+        "current_state": state,
         "desired_state": _vm_ha_desired_approval_state(plan),
         "domain": f"nebius-vpngw/vm-ha-{approval_kind}-approval-v1",
         "schema": "nebius-vpngw/vm-ha-approval-document-v1",
@@ -2095,10 +2109,14 @@ def _vm_ha_missing_standby_replacement_plan(
         if ssh_identity_rotation.hostname != target.instance_name:
             raise ValueError("VM-HA replacement SSH rotation target changed")
         actions = (*actions, "generate-and-rotate-missing-non-owner-ssh-identity")
+    from .deploy.vm_ha_approval_view import approval_view
+
     approval_digest = _canonical_digest(
         {
             "actions": actions,
-            "current_observation": dict(observation),
+            "current_observation": approval_view(
+                observation, cluster_id=lifecycle_state.cluster_id
+            ),
             "domain": "nebius-vpngw/active-missing-standby-replacement-v1",
             "lifecycle_record_sha256": lifecycle_state.record_sha256,
             "retired_compute_id": retired_compute_id,
@@ -5743,6 +5761,41 @@ def _vm_ha_retained_route_tables(lifecycle_state: t.Any) -> tuple[str, ...]:
     return tuple(sorted(tables))
 
 
+def _vm_ha_apply_observation(
+    observer: t.Any,
+    plan: ResolvedDeploymentPlan,
+    *,
+    retained_route_tables: tuple[str, ...],
+    lifecycle_state: t.Any,
+    adoption: t.Mapping[str, t.Any] | None,
+    fallback: t.Mapping[str, object],
+) -> dict[str, object]:
+    """Reread the cloud at apply over the reviewed scope, less retained tables.
+
+    Review read the retained route tables to prove that no managed route lingers
+    in a table an approved route-scope adoption removes. Apply rereads the same
+    tables and proves it again, so a managed route written there since the review
+    refuses. The returned observation leaves those rows out, as every later
+    observation does, so the transaction it starts compares byte-stably.
+    """
+
+    from .deploy.vm_ha_approval_view import without_retained_rows
+
+    if not callable(observer):
+        return without_retained_rows(fallback)
+    observed = observer(
+        plan.gateway_group,
+        plan.gateway.get("local_prefixes"),
+        retained_route_tables=retained_route_tables,
+    )
+    if adoption is not None and lifecycle_state is not None:
+        from .deploy.vm_ha_prehost import route_scope_transition
+
+        if route_scope_transition(lifecycle_state, observed) != adoption:
+            raise PreparationBlocked("approval-state-changed")
+    return without_retained_rows(observed)
+
+
 def _vm_ha_release_record_update(
     artifact: t.Any,
     hostname: str,
@@ -5849,6 +5902,7 @@ def _vm_ha_apply_plan_impact(
     has_destructive_changes: bool,
     owner_refresh_required: bool = False,
     private_route_tables: int = 0,
+    table_review: tuple[str, ...] = (),
     installed_releases: t.Mapping[str, str | None] | None = None,
     selected_release: str | None = None,
     rolling_transition: "tuple[str, str] | None" = None,
@@ -5861,6 +5915,8 @@ def _vm_ha_apply_plan_impact(
             destructive=True,
             vpn_traffic_interruption=True,
             resource_creation=True,
+            # A pending route table conversion still shows its review and quota.
+            review=table_review if private_route_tables else (),
         )
     impacts = {
         "security-groups": VMHACommandImpact(
@@ -6019,6 +6075,7 @@ def _vm_ha_apply_plan_impact(
             )
     if private_route_tables:
         table_label = "table" if private_route_tables == 1 else "tables"
+        # Creating the tables makes the plan need approval (``resource_creation``).
         return replace(
             impact,
             resource_creation=True,
@@ -6026,8 +6083,65 @@ def _vm_ha_apply_plan_impact(
                 f"{impact.summary}. Prepares {private_route_tables} private workload route "
                 f"{table_label} and switches the corresponding subnet attachments"
             ),
+            review=table_review,
         )
     return impact
+
+
+def _vm_ha_table_conversion_review(
+    manager: t.Any,
+    local: t.Mapping[str, t.Any],
+    observation: t.Mapping[str, t.Any],
+    *,
+    project: str,
+    gateway: str,
+) -> tuple[str, ...]:
+    """Review lines for a pending private route table conversion (REQ-048), quota included.
+
+    As the ordinary preview does (``ordinary_route_command``), the quota for the
+    route tables and routes the plan still has to create is read, and a plan it
+    cannot hold is refused with the typed ``route-table-quota`` or
+    ``route-quota`` cause, dry-run included, before approval and before any
+    effect. A quota that cannot be read never refuses; the review says so. A
+    pending table transaction's receipts count as already submitted.
+    """
+    from .deploy.ha_enforced_inventory import (
+        conversion_review,
+        pending_table_plan,
+        source_defaults,
+    )
+
+    plan = pending_table_plan(observation)
+    if plan is None:
+        return ()
+    if not callable(getattr(manager, "_get_client", None)):
+        # Injected offline managers have no cloud client to read quota or
+        # each source table's ``status.default`` with.
+        return conversion_review(observation)
+    lines = list(
+        conversion_review(observation, default_tables=source_defaults(manager._get_client(), plan))
+    )
+    from rich.markup import escape
+
+    from .deploy.ha_enforced_tables import TableJournal
+    from .deploy.ordinary_route_command import _quota_review
+
+    saved = TableJournal(project, gateway).snapshot()
+    transaction = saved["transaction"] if saved else None
+    operations = (
+        transaction["operations"]
+        if transaction is not None and transaction["plan"] == plan
+        else None
+    )
+    quota = _quota_review(manager, dict(local), plan, operations)
+    if quota is not None:
+        lines.extend(quota.lines())
+        refusal = quota.blocked()
+        if refusal is not None:
+            for line in lines:
+                print("  - " + escape(line))
+            raise refusal
+    return tuple(lines)
 
 
 class _VMHAApplyPlanCaptured(RuntimeError):
@@ -7236,7 +7350,7 @@ def _prepare_ordinary_apply(
     )
 
     def predecessor_routes(journal):
-        from .deploy.ordinary_route_discovery import Discovery
+        from .deploy.ordinary_route_discovery import Discovery, bound_subnets
         from .deploy.route_manager import RouteManager
 
         transaction = journal.transaction()
@@ -7250,6 +7364,7 @@ def _prepare_ordinary_apply(
             ),
             summarize=transaction["intent"]["policy"].get("summarize", False),
             force_copy=transaction["intent"]["options"]["force_copy"],
+            admitted_foreign=bound_subnets(transaction["intent"]["infrastructure"]),
         )
         return manager._get_client(), discovery.observe
 
@@ -7376,12 +7491,16 @@ def _prepare_ordinary_apply(
             ssh_policy=ssh._ssh_policy,
             runtime_changes=any(not item.noop for item in plans.values()),
             publication=publication,
+            check_quota=True,
         )
         if routes is not None and routes.required:
             from rich.markup import escape
 
             for line in routes.review_lines():
                 print("  - " + escape(line))
+            # A plan the quota cannot hold is refused here, dry-run included,
+            # before the approval prompt and before any cloud effect.
+            routes.require_quota()
     command: t.Any
     if fresh_names and deployment is not None and not recreate:
         command = provisioning_command.inspect(
@@ -7400,6 +7519,13 @@ def _prepare_ordinary_apply(
         )
         for child_effect in command.plan.effects:
             print(f"  - {child_effect.action} {child_effect.key} through {child_effect.owner}")
+        for line in command.route_quota_lines():
+            from rich.markup import escape
+
+            print("  - " + escape(line))
+        # As for an existing deployment: refused here, dry-run included, before
+        # the approval prompt and before any VM is created.
+        command.require_route_quota()
     else:
         command = inspect_command(
             command_journal,
@@ -9087,14 +9213,17 @@ def _apply_impl(
     vm_ha_approval_observation: dict[str, object] | None = None
     vm_ha_approval_current_state: dict[str, object] | None = None
     vm_ha_approval_kind: str | None = None
+    # Apply rereads exactly the retained tables this review read.
+    vm_ha_approval_retained_tables: tuple[str, ...] = ()
     if plan.vm_ha is not None:
         assert vm_ha_credential_plan is not None
         observer = getattr(discovery_manager, "observe_vm_ha_migration_state", None)
         if callable(observer):
+            vm_ha_approval_retained_tables = _vm_ha_retained_route_tables(lifecycle_state)
             vm_ha_approval_observation = observer(
                 plan.gateway_group,
                 plan.gateway.get("local_prefixes"),
-                retained_route_tables=_vm_ha_retained_route_tables(lifecycle_state),
+                retained_route_tables=vm_ha_approval_retained_tables,
             )
         else:
             # Bounded compatibility for injected offline managers. The real
@@ -10154,6 +10283,14 @@ def _apply_impl(
                 )
         from .deploy.ha_enforced_inventory import private_table_creations
 
+        # Refuses a conversion its quota cannot hold before approval or any effect.
+        table_review = _vm_ha_table_conversion_review(
+            discovery_manager,
+            local_cfg,
+            vm_ha_approval_observation or {},
+            project=proj_id or "",
+            gateway=gateway_name,
+        )
         vm_ha_route_scope_adoption: dict[str, t.Any] | None = None
         if plan_kind == "apply-convergence" and not has_destructive and lifecycle_state is not None:
             from .deploy.vm_ha_prehost import route_scope_transition
@@ -10173,6 +10310,7 @@ def _apply_impl(
             has_destructive_changes=has_destructive,
             owner_refresh_required=owner_refresh_required,
             private_route_tables=private_table_creations(vm_ha_approval_observation or {}),
+            table_review=table_review,
             installed_releases=installed_releases,
             selected_release=__version__,
         )
@@ -10282,6 +10420,7 @@ def _apply_impl(
                     has_destructive_changes=has_destructive,
                     owner_refresh_required=owner_refresh_required,
                     private_route_tables=private_table_creations(vm_ha_approval_observation or {}),
+                    table_review=table_review,
                     installed_releases=installed_releases,
                     selected_release=__version__,
                     rolling_transition=rolling_transition,
@@ -10703,6 +10842,11 @@ def _apply_impl(
             )
         ):
             print(f"[yellow]{apply_report.impact.summary}[/yellow]")
+            if apply_report.impact.review:
+                from rich.markup import escape
+
+                for line in apply_report.impact.review:
+                    print("  - " + escape(line))
             for effect in apply_report.effects:
                 print(f"  - {effect}")
             vm_ha_disruption_approved = _approve_disruption(
@@ -11323,10 +11467,13 @@ def _apply_impl(
         assert vm_ha_approval_kind is not None
         assert migration_plan_digest is not None
         observer = getattr(discovery_manager, "observe_vm_ha_migration_state", None)
-        fresh_observation = (
-            observer(plan.gateway_group, plan.gateway.get("local_prefixes"))
-            if callable(observer)
-            else vm_ha_approval_observation
+        fresh_observation = _vm_ha_apply_observation(
+            observer,
+            plan,
+            retained_route_tables=vm_ha_approval_retained_tables,
+            lifecycle_state=lifecycle_state,
+            adoption=vm_ha_route_scope_adoption,
+            fallback=vm_ha_approval_observation,
         )
         if lifecycle_state is not None:
             validate_retained_route_scope(
@@ -13237,6 +13384,11 @@ def _activate_bound_vm_ha(
                     for node in vm_ha_runtime_binding.nodes
                 },
             )
+        if enforced_table_transition is not None:
+            # A copy the platform has not yet populated is refused here, before
+            # the next lock or writer stop: refusing inside the stopped-pair
+            # window would leave both writers stopped. A rerun resumes.
+            enforced_table_transition.require_copies_populated()
         stopped_readbacks: set[str] = set()
         lifecycle_journal.begin("prepare-heartbeat-upgrade")
         lifecycle_journal.complete(
@@ -13305,6 +13457,10 @@ def _activate_bound_vm_ha(
     else:
         # Fresh hosts have no installed predecessor agent; ordinary conversion
         # already holds its product-owned stopped-writer handoff reservation.
+        if enforced_table_transition is not None:
+            # As on the coordinated path: refuse an unpopulated copy before
+            # any lock or writer stop, with nothing journaled.
+            enforced_table_transition.require_copies_populated()
         lifecycle_journal.begin("prepare-heartbeat-initial")
         lifecycle_journal.complete(
             "prepare-heartbeat-initial",
@@ -14376,6 +14532,28 @@ def _activate_bound_vm_ha(
         failure = _VMHAActivationFailed("required activation verification failed")
         failure.__cause__ = error
         raise typer.Exit(code=1) from failure
+    # ACTIVE is durable and both writers run. Retire vpngw's routes from any
+    # conversion source no subnet uses any more (REQ-048). This repeats after
+    # every ACTIVE commit, so a later activating apply retries an interrupted
+    # or failed retirement; a failure never reopens the committed conversion.
+    from .deploy.ha_enforced_activation import retire_after_active
+    from .deploy.recovery import RouteConversionBlocked
+
+    try:
+        retired = retire_after_active(vm_manager, lifecycle_journal.state)
+    except RouteConversionBlocked:
+        print(
+            "[yellow]Activation is complete, but vpngw routes remain in a route table "
+            "no subnet uses any more; forwarding is unchanged.[/yellow]"
+        )
+        # Finish this apply's own work before reporting the typed cause.
+        finish_attachments()
+        raise
+    if retired:
+        print(
+            f"[green]✓ Retired {len(retired)} vpngw route(s) from route tables "
+            "no subnet uses any more[/green]"
+        )
     return False
 
 
@@ -24245,6 +24423,8 @@ def _confirm_vm_ha_apply_plan(result: VMHACommandResult) -> bool:
     if approval.artifact_sha256 is not None:
         typer.echo(f"Artifact SHA-256: {approval.artifact_sha256}", err=True)
     typer.echo(f"Impact: {impact.summary}.", err=True)
+    for line in impact.review:
+        typer.echo(f"  - {line}", err=True)
     typer.echo("Planned effects:", err=True)
     for effect in approval.effects:
         typer.echo(f"  - {effect.replace('-', ' ')}", err=True)

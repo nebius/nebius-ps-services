@@ -4505,6 +4505,82 @@ def test_periodic_routing_preserves_active_and_lock_contention_paths(
     assert calls == ["active"]
 
 
+def test_periodic_routing_skips_while_another_ha_writer_owns_the_node(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The fix-routes timer skips (exit 0) during a restoration, like a held lock.
+
+    A failover leaves an exact standby restoration active for minutes; the
+    timer firing then used to exit 1 and leave the unit failed until its next
+    run. An unreadable or invalid record still raises.
+    """
+    import contextlib
+
+    from nebius_vpngw.agent.vm_ha import auto_healing, restoration
+
+    @contextlib.contextmanager
+    def writer_locks(*args, **kwargs):
+        yield
+
+    monkeypatch.setattr("nebius_vpngw.ha_repair.writer_locks", writer_locks)
+    monkeypatch.setattr(
+        "nebius_vpngw.agent.main._vm_ha_writer_inhibition_operation_id",
+        lambda **kwargs: pytest.fail("a skipped run read no further authority"),
+    )
+    monkeypatch.setattr(
+        "nebius_vpngw.agent.routing_guard._enforce_routing_invariants_locked",
+        lambda _cfg: pytest.fail("a skipped run repaired routes"),
+    )
+    monkeypatch.setattr(
+        "nebius_vpngw.agent.routing_guard.enforce_vm_ha_passive_routing_hygiene_locked",
+        lambda _cfg: pytest.fail("a skipped run repaired routes"),
+    )
+    cfg = {
+        "vm_ha": {
+            "cluster_id": "cluster",
+            "node": {"node_id": "a"},
+            "generation": {"generation_id": "a" * 64},
+        }
+    }
+    for active in (
+        restoration.StandbyRestorationActive("a standby restoration is active"),
+        auto_healing.AutoHealingWriterActive("a standby auto-healing recovery is active"),
+    ):
+
+        def raise_active(state, error=active):
+            raise error
+
+        monkeypatch.setattr(auto_healing, "require_auto_healing_writer_quiescent", raise_active)
+        enforce_periodic_routing_invariants(cfg)
+        assert f"HA writer active ({active}); skipping" in capsys.readouterr().out
+
+    for invalid in (
+        restoration.StandbyRestorationError("restoration record is invalid"),
+        auto_healing.AutoHealingPolicyError("policy record is invalid"),
+    ):
+
+        def raise_invalid(state, error=invalid):
+            raise error
+
+        monkeypatch.setattr(auto_healing, "require_auto_healing_writer_quiescent", raise_invalid)
+        with pytest.raises(type(invalid), match="invalid"):
+            enforce_periodic_routing_invariants(cfg)
+
+
+def test_standby_restoration_quiescence_raises_the_active_type(tmp_path: Path) -> None:
+    """Only an active restoration record is ``StandbyRestorationActive``."""
+    from nebius_vpngw.agent.vm_ha import restoration
+
+    record = SimpleNamespace(phase=next(iter(restoration._ACTIVE_PHASES)))
+    store = SimpleNamespace(load=lambda: record)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(restoration, "StandbyRestorationStore", lambda state_dir: store)
+        with pytest.raises(restoration.StandbyRestorationActive, match="is active"):
+            restoration.require_standby_restoration_writer_quiescent(tmp_path)
+        record.phase = None
+        restoration.require_standby_restoration_writer_quiescent(tmp_path)
+
+
 def test_remove_table_220_flushes_route_only_state(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
