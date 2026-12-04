@@ -1,5 +1,16 @@
 # Agentic SDLC Design
 
+> **Deprecated:** The `sdlc-*` skill catalog has been retired and archived
+> outside this repository. This document is historical design evidence, not an
+> active installation or execution guide. REQ-100 and FEAT-100 in the canonical
+> requirements/design pair define retirement. Shared hooks remain maintained
+> under Worktree for retained non-SDLC consumers.
+>
+> Historical engine design. New delivery follows the
+> [lead workflow](../implement/references/lead-workflow.md) and REQ-095 through
+> REQ-098. The machinery below is retained for old-run evidence and bounded
+> handoff only; it must not restart alongside the lead.
+
 Independent project objectives use automatic outers on eligible feature branches,
 shared logical-scope admission and selected-home worker capacity. Original-folder
 status/continuation resolves their durable ownership; users need not track generated

@@ -3,6 +3,11 @@ global-exclude *
 include pyproject.toml MANIFEST.in README.md
 include LICENSE LICENSE.* COPYING COPYING.* NOTICE NOTICE.*
 recursive-include src/ai_support *.py *.pyi py.typed
+include src/ai_support/data/human-access.json
+include src/ai_support/data/agent-templates.json
+include src/ai_support/data/schemas/capabilities.schema.json
+include src/ai_support/data/schemas/domain.schema.json
+include src/ai_support/data/schemas/role-catalog.schema.json
 recursive-include tests *.py
 include scripts/smoke-wheel.py
 global-exclude *.py[cod] .DS_Store

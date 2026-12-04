@@ -1,6 +1,6 @@
 ---
 name: maintain-project-specs
-description: "Maintain canonical requirements and design when direct root-user intent or proven delivery changes project truth, across ordinary sessions, Implement, and Agentic SDLC. Hooks never gate tools, Stop, or workflow completion."
+description: "Maintain canonical requirements and design when direct root-user intent or proven delivery changes project truth, across ordinary sessions and Implement. Hooks never gate tools, Stop, or workflow completion."
 ---
 
 # Maintain Project Specs
@@ -34,7 +34,7 @@ never permission to bypass a guard or claim unobserved behavior.
 ## Purpose
 
 Keep canonical `docs/requirements.md` and `docs/design.md` useful and current
-for ordinary root-agent sessions, Implement, and Agentic SDLC. The root
+for ordinary root-agent sessions and Implement. The root
 agent classifies every direct user prompt at statement level, including steering
 and clarification answers. Durable product
 intent is reconciled into requirements and a ready design before
@@ -52,8 +52,8 @@ not a hook, performs semantic classification and repository writes.
   returns `continue:false`, blocks Stop, or prevents session completion.
 - Missing, stale, malformed, contended, locked, unsafe, or unavailable private
   lifecycle state produces at most a bounded advisory message.
-- Implement and Agentic SDLC own their objective-impact, plan, execution,
-  cleanup, finalization, and recovery gates. Their root coordinators use this
+- Ordinary Implement uses current-checkout development; existing Agentic SDLC
+  bindings keep their own execution and recovery gates. Their lead agents use this
   owner contract for canonical spec parsing, paired publication, and receipts;
   those receipts describe project truth but never authorize workflow actions.
 - Project-instruction creation or mutation is a separate explicit workflow. It
@@ -254,9 +254,9 @@ Legacy migration in a plain folder remains unsupported and is reported explicitl
 `check-candidates --requirements-candidate PATH --design-candidate PATH` is a
 read-only canonical pair check. Workflow-owned publication may return structured
 `correction_pending` or `classification_required` before repository effects, after
-authority and predecessor checks. See
-the bounded input-correction contract supplied by `sdlc-classify-failure`.
-These results are not paired publication receipts or spec authority.
+authority and predecessor checks. Preserve the rejection and report its owner
+without invoking an archived classifier. These results are not paired publication
+receipts or spec authority.
 
 1. Resolve the exact selected project and Git root. Explicit scope supplied by
    the current user or its root PR coordinator wins; otherwise use the startup cwd. If multiple plausible
@@ -404,23 +404,26 @@ URLs, customer data, raw logs, or one-off local state.
 
 ## Source-Package Coverage
 
-For document-driven SDLC and standalone design extraction, own the pure source inventory and canonical mapping
+For standalone design extraction, own the pure source inventory and canonical mapping
 validator in `scripts/project_specs_lib/source_bundle.py`. Read the shared
 `../worktree/references/document-delivery.md` contract.
 Source-bundle-v2 carries reviewed supplied/derived planning provenance and
-normalized phases. Permit null during early inventory; the program owner requires
-a complete matching plan before admission. This owner checks source references,
+normalized phases. Permit null during early inventory. Historical program
+admission required a complete matching plan; standalone extraction does not
+activate those runtime gates. This owner checks source references,
 not the semantic correctness of phase extraction or derivation.
 Portable normative snapshots live under target `docs/contracts`; requirements
 and design stay concise. Preserve original IDs, explicit dispositions and exact
 source digests. Distinguish reviewed prose inventory from mechanically extracted
 catalog completeness, and source coverage from implementation/test completion.
-The SDLC root owns program/slice state and stages only the exact admitted input
-paths. Canonical pair publication remains this skill's sole responsibility.
+Historical program/slice records retain their original ownership and are not
+execution instructions. Canonical pair publication remains this skill's sole
+responsibility.
 
 Standalone `design --extract-once` may prepare immutable supplementary artifacts
 and a reviewed roadmap without SDLC program state. Reuse the pure `roadmap.py`
-checks; Worktree retains program admission, UAT policy and execution checks.
+checks. Worktree preserves historical program admission, UAT and execution
+contracts; those are not prerequisites for standalone extraction.
 Keep unresolved extraction inventories separate from source-bundle-v2, which
 continues to require no unresolved normative conflicts. Design owns research and
 semantic coverage; this owner remains the only canonical pair publisher.

@@ -7,11 +7,11 @@ user a complete handoff before more time is spent.
 
 ## Shared policy and defaults
 
-Use [the SDLC continuation policy](../../sdlc-start/references/continuation-policy.md).
+Use [the troubleshooting continuation policy](continuation-policy.md).
 The default is ten repair attempts per distinct issue within a feature. There is
 no implicit elapsed-time deadline. `active_seconds` remains factual evidence.
-Nested SDLC troubleshooting uses the classifier's existing dispatch and ledger;
-never create a second standalone marker, allowance, or unresolved queue there.
+Archived classifier ledgers remain historical evidence; they do not supply
+a current repair route or a fresh budget.
 
 Standalone troubleshooting persists issue history under the private workspace
 `remediation-issues` directory. The hook serializes updates across sessions and
@@ -102,8 +102,7 @@ not exhaustion. Diagnostic observations and elapsed time are distinct from
 counted repairs; zero repairs does not mean zero investigation. Ten is a ceiling,
 not a target. Use the [blocked handoff](report-delivery.md#blocked-handoff) to
 explain why another attempt is not justified and what input changes that decision.
-Nested SDLC reports use the caller's canonical dispatch accounting, not a new
-standalone ledger or a total borrowed from unrelated workflow repairs.
+Use the current issue marker and preserve consumed accounting across callers.
 
 The attempt's `distinct_key` combines its hypothesis, changed variable, and
 target. Attempt labels are derived from list order as `attempt-1` through the

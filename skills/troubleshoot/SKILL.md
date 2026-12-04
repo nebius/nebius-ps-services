@@ -42,11 +42,6 @@ Use normal implementation for a known mechanical fix, setup, lint, or features; 
 `research` for standalone due diligence. Use `design` directly if the cause is already proven and only a
 contract-changing design is requested. Domain skills own known platform implementation.
 
-An explicit SDLC caller still invokes this skill for bounded issue triage, including a mechanical failure.
-Confirm the existing evidence and return the supported classifier route; a full diagnostic investigation is
-conditional. The caller must use this skill's existing accounting and stop contracts, not introduce another
-attempt definition, allowance or time limit.
-
 ## Inputs
 
 - `$troubleshoot --attempt-limit=N --time-limit-minutes=N <problem>`; no `--` separator. Omitted flags retain
@@ -54,13 +49,11 @@ attempt definition, allowance or time limit.
   deadline. Explicit numeric profiles remain bounded to ten attempts and 180 active minutes.
 - Expected behavior, actual symptom, target identity, time window, affected and unaffected cases, prior
   interventions, permitted actions, and success criteria.
-- In Agentic SDLC: immutable `failure-event-v2`, exact integration commit and worktree, accepted criteria,
-  fingerprints, `repair-control-v3`, and route.
 
 ## Required Reads
 
-- Read the shared continuation policy owned by `sdlc-start`. Nested SDLC uses its classifier ledger only;
-  standalone issue history survives fresh sessions. Queue the tenth failed repair and continue independent work.
+- Read [continuation-policy.md](references/continuation-policy.md). Issue history survives fresh sessions;
+  archived classifier ledgers never authorize a fresh repair. Queue the tenth failed repair and continue independent work.
 
 - Read applicable project instructions, current changes, and the narrow execution path. Preserve unrelated work.
   Read nearby tests and configuration as implicated.
@@ -85,7 +78,7 @@ attempt definition, allowance or time limit.
   blocker. Read [lifecycle-contract.md](references/lifecycle-contract.md) before marker changes or resuming
   interrupted actions. Never extend a budget by changing localization technique or rebuilding the hypothesis
   set.
-- Read [workflow-handoffs.md](references/workflow-handoffs.md) immediately on an SDLC route, or after proof when
+- Read [workflow-handoffs.md](references/workflow-handoffs.md) after proof when
   a remedy changes a system contract.
 - Read [live-product-validation.md](references/live-product-validation.md) before live verification or target
   recovery that could contaminate verification.
@@ -104,11 +97,8 @@ raw logs, secrets, customer data, or private endpoints.
 
 ## Process
 
-In SDLC diagnostic mode, use the bounded shared admission and reconciliation contract in [workflow
-handoffs](references/workflow-handoffs.md). Unsupported native tool restriction controls require serial
-diagnosis, regardless of role names. Diagnostic observation identity, exact time charge and exhaustion outcome
-persist atomically; malformed time and changed replay are rejected, and overlapping helper intervals are charged
-as a union. Never add overlapping parent time again.
+Unsupported native tool restriction controls require serial diagnosis, regardless
+of role names. Preserve exact issue accounting across sessions and helpers.
 
 Preserve the existing states; revisit an earlier state when evidence invalidates it:
 
@@ -156,12 +146,9 @@ reconcile outstanding evidence before concluding.
    alternatives and establish a safe authorized counterfactual. One fault does not exclude contributors or
    independent faults. Use `proven`, `high confidence`, `probable` or `unknown`; retain all contradictions.
    Exit: justified confidence and no concealed contradictions.
-   - Keep repairs within an existing private boundary in `troubleshoot`. Outside SDLC, use `design` after proof
+   - Keep repairs within an existing private boundary in `troubleshoot`. Use `design` after proof
      and before contract-changing remedies: topology, responsibilities, public interfaces, data
      ownership/lifecycle, migrations or cross-component workflows. Size alone is not a design change.
-   - In SDLC diagnostic mode, return one `diagnosis-v3` to `sdlc-classify-failure`, remove temporary
-     instrumentation and stop at the causal handoff. Do not commit, change acceptance/specs or route directly to
-     design or implementation.
 6. **Repair the owner — REMEDIATED.** Apply the smallest authorized durable correction at the demonstrated
    causal owner. Record effects and rollback. Exit: owner-correct repair and meaningful regression oracle
    address the mechanism.

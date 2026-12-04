@@ -113,8 +113,10 @@ Sources: [Codex skills](https://learn.chatgpt.com/docs/build-skills),
 
 ## Workflow-owned source and runtime versions
 
-Within Implement or SDLC, allocate a registered support repair checkout before
-editing source. Seal only exact reviewed file claims at its retained revision.
+For an already-retained registered workflow binding, preserve its required
+support repair ownership before editing source. Ordinary Implement repairs use
+the current authorized checkout and scoped installer; no historical runtime is
+created. Seal only exact reviewed file claims at its retained revision.
 The supported installer builds an immutable run bundle; ordinary repairs cannot
 overwrite global helpers used by other sessions. Adopt at quiescence after tests
 and compatibility review, retaining previous versions, pause and all evidence.

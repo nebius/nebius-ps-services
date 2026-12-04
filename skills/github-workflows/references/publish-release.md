@@ -60,6 +60,15 @@ are not additional maintainer entry points for enrolled repositories.
 
 ## Shared implementation
 
+For ordinary projects declaring `.release-version.json`, include their explicit
+project-owned `check --version <tag-version> --tag <tag>` command before artifact
+build/publication. Validate the declaration during setup and generate a concrete
+step with argument-safe inputs; do not introduce generic privileged command
+dispatch or copy the release skill runner into CI. Do not run `prepare` after
+merge/tag. Preserve SCM runtime checks, non-Python artifact checks and existing
+enrolled coordinator ownership. See the publish-release
+[version contract](../../publish-release/references/version-contract.md).
+
 `github-workflows` is the sole owner of the release YAML template. Copy its
 `scripts/publication.py` to `.github/scripts/publication.py` when adopting the
 standalone template and replace `__WORKFLOW_FILE__` with the selected filename.

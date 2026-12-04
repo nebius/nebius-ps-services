@@ -34,7 +34,7 @@ capabilities remain visible limitations.
 
 ## Purpose
 
-For optional UAT during Implement or SDLC, follow
+For explicitly requested optional UAT during current work, follow
 `../worktree/references/optional-uat.md`: wait for the requested meaningful scope,
 record unavailable prerequisites as pending, and leave eligible implementation
 and publication unblocked. This skill still owns its actual trial and cleanup.

@@ -279,8 +279,7 @@ recorded before or after state. Never auto-rollback a partial apply.
 - Invoke `$align` in audit-only mode. If it proposes an in-scope content change, regenerate the affected
   bundle and validate its new digest under existing task authority; never patch
   authored scaffold bytes behind the executor.
-- Never automatically start Agentic SDLC. The user may invoke it separately
-  after scaffold validation.
+- The SDLC catalog is archived; do not start or route to its former workflows.
 
 ## Idempotency
 

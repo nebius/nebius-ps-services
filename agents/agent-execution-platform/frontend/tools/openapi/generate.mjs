@@ -1,0 +1,163 @@
+import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import openapiTS, { astToString } from "openapi-typescript";
+import { format } from "prettier";
+
+const arguments_ = process.argv.slice(2);
+if (
+  arguments_.length > 1 ||
+  (arguments_.length === 1 && arguments_[0] !== "--check")
+) {
+  throw new Error("Usage: node tools/openapi/generate.mjs [--check]");
+}
+const check = arguments_[0] === "--check";
+const cacheNames = [
+  "CacheWriteUsage",
+  "ModelUsage",
+  "PromptCacheCapabilities",
+  "PromptCacheChoice",
+  "PromptCacheOption",
+  "PromptCacheOptionsView",
+  "PromptCachePolicy",
+  "ResolvedPromptCache",
+  "ServiceModelBinding",
+  "ServiceModelCacheAdmission",
+];
+const specialistNames = [
+  "AgentSettings",
+  "AgentDefinitionCreate",
+  "AgentDefinitionRevision",
+  "AgentDefinitionCommand",
+  "AgentDefinition",
+  "AgentDefinitionPage",
+  "AgentProfileReference",
+  "AgentProfile",
+  "AgentProfilePage",
+  "RequestedModelBinding",
+  "ResolvedModelBinding",
+  "ModelBindingReference",
+  "SpecialistAssessment",
+  "DecisionTaskInput",
+  "DecisionTaskResult",
+  "TroubleshootingTaskInput",
+  "TroubleshootingTaskResult",
+  "JudgeTaskInput",
+  "JudgeTaskResult",
+  "WorkspaceAgentAttachmentCreate",
+  "WorkspaceAgentAttachmentUpdate",
+  "WorkspaceAgentAttachment",
+  "WorkspaceAgentAttachmentPage",
+  "RunCreate",
+  "RunExecutionSnapshot",
+  "TaskLaunch",
+  "TaskResult",
+];
+
+const source = new URL("../../../docs/contracts/openapi.json", import.meta.url);
+const schema = new URL(
+  "../../../docs/contracts/schemas/domain.schema.json",
+  import.meta.url,
+);
+const destination = new URL("../../src/lib/generated/", import.meta.url);
+const bytes = await readFile(source);
+const domain = await readFile(schema);
+const formatting = JSON.parse(
+  await readFile(new URL("../../.prettierrc.json", import.meta.url), "utf8"),
+);
+const all = JSON.parse(domain.toString());
+const names = new Set([
+  "RunEvent",
+  "SessionView",
+  "AccessProject",
+  "AccessProjectPage",
+  "ProjectProvisioningReceipt",
+  "ModelConnection",
+  "ModelConnectionPage",
+  "ModelConnectionCreate",
+  "ModelConnectionRevision",
+  ...cacheNames,
+  ...specialistNames,
+]);
+const pending = [...names];
+while (pending.length) {
+  const name = pending.pop();
+  const visit = (value) => {
+    if (value === null || typeof value !== "object") return;
+    if (typeof value.$ref === "string" && value.$ref.startsWith("#/$defs/")) {
+      const referenced = value.$ref.slice(8);
+      if (!names.has(referenced)) {
+        names.add(referenced);
+        pending.push(referenced);
+      }
+    }
+    for (const child of Object.values(value)) visit(child);
+  };
+  if (!Object.hasOwn(all.$defs, name))
+    throw new Error("Missing canonical definition");
+  visit(all.$defs[name]);
+}
+
+// Internal records need generated types without becoming public API routes.
+// Augment only this in-memory document; source identity uses the original bytes.
+const document = JSON.parse(bytes.toString());
+document.components.schemas = {
+  ...document.components.schemas,
+  ...Object.fromEntries(
+    [
+      ...cacheNames,
+      "DecisionTaskResult",
+      "TroubleshootingTaskResult",
+      "JudgeTaskResult",
+    ].map((name) => [
+      name,
+      { $ref: `schemas/domain.schema.json#/$defs/${name}` },
+    ]),
+  ),
+};
+const ast = await openapiTS(document, { cwd: source });
+const sha = (value) => createHash("sha256").update(value).digest("hex");
+const json = (value) =>
+  format(JSON.stringify(value), { ...formatting, parser: "json" });
+const outputs = {
+  "api.ts": await format(astToString(ast), {
+    ...formatting,
+    parser: "typescript",
+  }),
+  "runtime.schema.json": await json({
+    $schema: all.$schema,
+    $defs: Object.fromEntries(
+      [...names].sort().map((name) => [name, all.$defs[name]]),
+    ),
+  }),
+  "identity.json": await json({
+    openapi_sha256: sha(bytes),
+    domain_schema_sha256: sha(domain),
+    generator: "openapi-typescript@7.13.0",
+    generator_typescript: "5.9.3",
+  }),
+};
+
+if (check) {
+  const mismatched = [];
+  for (const name of Object.keys(outputs).sort()) {
+    let current;
+    try {
+      current = await readFile(new URL(name, destination));
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+    }
+    if (!current?.equals(Buffer.from(outputs[name]))) mismatched.push(name);
+  }
+  process.stdout.write(
+    JSON.stringify({
+      status: mismatched.length ? "stale" : "current",
+      mismatched,
+    }) + "\n",
+  );
+  process.exitCode = mismatched.length ? 1 : 0;
+} else {
+  await mkdir(destination, { recursive: true });
+  for (const [name, contents] of Object.entries(outputs)) {
+    await writeFile(new URL(name, destination), contents);
+  }
+}

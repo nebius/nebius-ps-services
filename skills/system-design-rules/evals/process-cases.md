@@ -15,7 +15,7 @@ behavior. Static validation does not prove runtime activation.
 - Results must identify risks, alternatives, and decision conditions without
   taking over complete solution design or implementation planning.
 - Negative rows must route to design, research, code review, stack selection,
-  implementation, SDLC, PR review, Terraform, or brainstorming as requested.
+  implementation, PR review, Terraform, or brainstorming as requested.
 
 ## Manual Runtime Check
 

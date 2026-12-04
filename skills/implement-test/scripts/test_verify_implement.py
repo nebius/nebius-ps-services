@@ -1,280 +1,238 @@
 #!/usr/bin/env python3
+"""Ordinary verifier regressions using exact disposable no-SDLC catalogs."""
 
-import os
+import importlib.util
 import json
+import os
+from pathlib import Path
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
-from io import StringIO
-from pathlib import Path
 from unittest.mock import patch
 
-from verify_implement import (
-    OBSERVATION_INTERVAL_SECONDS,
-    HARNESS_TEST_SCRIPTS,
-    TEST_SCRIPTS,
-    contract,
-    dependency_parity,
-    main,
-    scheduler,
-    verify,
-)
+import verify_implement as verifier
+
+CATALOG = verifier._sibling("implement_catalog")
+ROOT = Path(__file__).resolve().parents[2]
 
 
 class VerifyTests(unittest.TestCase):
     def setUp(self):
-        owner = scheduler()
-        memory = owner.source_module(
-            "host_memory",
-            Path(owner.__file__).resolve().parents[2]
-            / "global-context-management/scripts/host_memory.py",
+        self.temp = tempfile.TemporaryDirectory(prefix="implement-source-test-")
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name).resolve()
+        self.source = self.copy_catalog(self.root / "source")
+
+    def copy_catalog(self, target):
+        for relative in CATALOG.SOURCE_FILES:
+            path = target / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / relative, path)
+        return target
+
+    def run_cli(self, *args, catalog=None, env=None, isolated=True):
+        base = self.source if catalog is None else catalog
+        argv = [sys.executable, "-B"] + (["-I"] if isolated else [])
+        return subprocess.run(
+            argv + [str(base / "implement-test/scripts/verify_implement.py"), *args],
+            cwd=self.root,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=30,
         )
-        # These fixture suites test verifier results, not the execution host.
-        probe = patch.object(memory, "sample", return_value={"status": "normal"})
-        self.memory_probe = probe.start()
-        self.addCleanup(probe.stop)
 
-    def test_unavailable_or_critical_memory_launches_no_fixture_tests(self):
-        for status in ("unknown", "critical"):
-            with self.subTest(status=status), tempfile.TemporaryDirectory() as temp:
-                source = self.make_skill(Path(temp))
-                self.memory_probe.return_value = {"status": status}
-                with patch.object(scheduler(), "_run") as run:
-                    result = verify(source, source, 10)
-                run.assert_not_called()
-                self.assertEqual(result["deterministic"], "PARTIAL")
-                self.assertTrue(all(
-                    row["status"] == "NOT_RUN" for row in result["test_groups"]
-                ))
-
-    def test_completed_inventory_survives_later_verifier_error(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            report = Path(temporary) / "report.md"
-            row = {"id": "complete", "status": "PASS", "inventory": ["fixture.Case.test_ok"],
-                   "outcomes": {"fixture.Case.test_ok": "passed"}}
-            def failed(*args, **kwargs):
-                kwargs["on_result"](row)
-                raise RuntimeError("later verifier failure")
-            with (patch.object(sys, "argv", ["verify_implement.py", "--report", str(report)]),
-                  patch("implement_catalog.snapshot", return_value={"files": {}}),
-                  patch("verify_implement.verify", side_effect=failed), redirect_stdout(StringIO())):
-                self.assertEqual(main(), 1)
-            self.assertEqual(json.loads(report.with_suffix(".inventory.json").read_text())["groups"], [row])
-
-    def test_default_observation_interval_does_not_expire_healthy_suites(self) -> None:
-        self.assertEqual(OBSERVATION_INTERVAL_SECONDS, 30)
-
-    def make_skill(self, root: Path, failing: str | None = None) -> Path:
-        skill = root / "implement"
-        (skill / "agents").mkdir(parents=True)
-        (skill / "scripts").mkdir()
-        (skill / "SKILL.md").write_text(
-            "---\n"
-            "name: implement\n"
-            'description: "test"\n'
-            "---\n\n"
-            "$implement\n"
-            "$implement <implementation request>\n"
-            "$implement continue [project-folder]\n"
-            "$implement status [project-folder]\n"
-            "$implement -h\n"
-            "$implement --help\n",
-            encoding="utf-8",
+    def test_real_default_closure_runs_without_sdlc_worktree_or_shared_runtime(self):
+        self.assertEqual(
+            {p.name for p in self.source.iterdir()}, {"implement", "implement-test"}
         )
-        (skill / "agents" / "openai.yaml").write_text(
-            "policy:\n  allow_implicit_invocation: false\n", encoding="utf-8"
+        self.assertFalse(
+            (self.source / "implement/references/lead-workflow.md").exists()
         )
-        for name in TEST_SCRIPTS:
-            exit_code = 1 if name == failing else 0
-            (skill.parent / name).parent.mkdir(parents=True, exist_ok=True)
-            (skill.parent / name).write_text(
-                f"import unittest\nclass Fixture(unittest.TestCase):\n def test_result(self): self.assertEqual({exit_code}, 0)\n", encoding="utf-8"
+        self.assertFalse(
+            (self.source / "implement/references/objective-contract.md").exists()
+        )
+        before = sorted(str(p.relative_to(self.source)) for p in self.source.rglob("*"))
+        result = self.run_cli()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        summary = json.loads(result.stdout)
+        self.assertEqual(
+            (summary["deterministic"], summary["live"], summary["lifecycle"]),
+            ("PASS", "NOT_RUN", "UNCHANGED"),
+        )
+        self.assertEqual(summary["schema"], "implement-test/source-verification-v1")
+        self.assertTrue(any("8 tests" in row["detail"] for row in summary["stages"]))
+        self.assertEqual(
+            before,
+            sorted(str(p.relative_to(self.source)) for p in self.source.rglob("*")),
+        )
+        self.assertEqual({p.name for p in self.root.iterdir()}, {"source"})
+
+    def test_explicit_installed_copy_parity_and_drift(self):
+        installed = self.copy_catalog(self.root / "installed")
+        args = ["--installed-root", str(installed / "implement")]
+        self.assertEqual(self.run_cli(*args).returncode, 0)
+        with (installed / "implement/README.md").open("a") as handle:
+            handle.write("\nchanged\n")
+        result = self.run_cli(*args)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        summary = json.loads(result.stdout)
+        self.assertEqual(
+            next(
+                row["status"]
+                for row in summary["stages"]
+                if row["name"] == "installed parity"
+            ),
+            "FAIL",
+        )
+        self.assertTrue(
+            any(
+                row["status"] == "NOT_RUN" and row["name"] in verifier.TEST_SCRIPTS
+                for row in summary["stages"]
             )
-        return skill
+        )
 
-    def test_passes_deterministic_profile_with_parity(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            source = self.make_skill(root / "source")
-            installed = root / "installed"
-            shutil.copytree(source, installed)
-            result = verify(source, installed, 10)
-            self.assertEqual(result["deterministic"], "PASS")
-            self.assertEqual(result["live"], "NOT_RUN")
-            self.assertEqual(result["overall"], "PARTIAL")
+    def test_missing_declared_file_does_not_use_ambient_catalog(self):
+        (self.source / "implement-test/scripts/implement_catalog.py").unlink()
+        ambient = self.root / "ambient"
+        ambient.mkdir()
+        sentinel = self.root / "ambient-executed"
+        (ambient / "implement_catalog.py").write_text(
+            f"from pathlib import Path\nPath({str(sentinel)!r}).touch()\n"
+        )
+        result = self.run_cli(
+            env={**os.environ, "PYTHONPATH": str(ambient)}, isolated=False
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(sentinel.exists())
 
-    def test_failing_suite_forces_fail(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            source = self.make_skill(root / "source", TEST_SCRIPTS[0])
-            installed = root / "installed"
-            shutil.copytree(source, installed)
-            result = verify(source, installed, 10)
-            self.assertEqual(result["deterministic"], "FAIL")
-            self.assertEqual(result["overall"], "FAIL")
+    def test_missing_local_error_owner_does_not_use_ambient_module(self):
+        (self.source / "implement-test/scripts/implement_errors.py").unlink()
+        ambient = self.root / "ambient"
+        ambient.mkdir()
+        sentinel = self.root / "ambient-executed"
+        (ambient / "implement_errors.py").write_text(
+            f"from pathlib import Path\nPath({str(sentinel)!r}).touch()\n"
+        )
+        result = self.run_cli(
+            env={**os.environ, "PYTHONPATH": str(ambient)}, isolated=False
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(sentinel.exists())
 
-    def test_security_suite_failure_blocks_deterministic_profile(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            source = self.make_skill(Path(temp))
-            suite = "worktree/scripts/test_workflow_security.py"
-            (source.parent / suite).write_text("raise SystemExit(1)\n", encoding="utf-8")
-            result = verify(source, source, 10)
-            self.assertEqual(result["deterministic"], "FAIL")
-            self.assertEqual(
-                [row["status"] for row in result["stages"] if row["name"] == suite],
-                ["FAIL"],
+    def test_catalog_does_not_read_unselected_legacy_files(self):
+        legacy = self.source / "sdlc-workflow-test"
+        legacy.mkdir()
+        (legacy / "SKILL.md").symlink_to(self.root / "absent")
+        (self.source / "worktree").symlink_to(self.root / "absent")
+        self.assertEqual(self.run_cli().returncode, 0)
+
+    def test_missing_or_unsafe_source_fails_before_tests(self):
+        for operation in ("missing", "symlink", "writable"):
+            with self.subTest(operation=operation):
+                other = self.copy_catalog(self.root / operation)
+                target = other / "implement/README.md"
+                if operation == "missing":
+                    target.unlink()
+                elif operation == "symlink":
+                    target.unlink()
+                    target.symlink_to(ROOT / "implement/README.md")
+                else:
+                    target.chmod(0o666)
+                result = self.run_cli(catalog=other)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertEqual(json.loads(result.stdout)["deterministic"], "FAIL")
+
+    def test_failed_and_empty_suite_cannot_pass(self):
+        script = self.source / verifier.TEST_SCRIPTS[0]
+        for source in (
+            "",
+            "import unittest\nclass Case(unittest.TestCase):\n def test_fail(self): self.fail('expected')\n",
+        ):
+            script.write_text(source)
+            result = self.run_cli()
+            self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertEqual(json.loads(result.stdout)["deterministic"], "FAIL")
+
+    def test_source_receipt_cannot_satisfy_native_validation(self):
+        with self.assertRaises(CATALOG.LifecycleError):
+            CATALOG.validate_record(CATALOG.snapshot())
+        self.assertFalse(
+            any(
+                name.startswith(("sdlc-", "worktree/")) for name in CATALOG.SOURCE_FILES
             )
+        )
 
-    def test_readiness_suite_failure_blocks_deterministic_profile(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            source = self.make_skill(Path(temp))
-            suite = "worktree/scripts/test_workflow_readiness.py"
-            (source.parent / suite).write_text("raise SystemExit(1)\n", encoding="utf-8")
-            result = verify(source, source, 10)
-            self.assertEqual(result["deterministic"], "FAIL")
-            self.assertEqual(
-                [row["status"] for row in result["stages"] if row["name"] == suite],
-                ["FAIL"],
+    def test_report_is_optional_private_and_never_overwrites(self):
+        report = self.root / "reports/result.json"
+        result = self.run_cli("--report", str(report))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(report.stat().st_mode & 0o777, 0o600)
+        before = report.read_bytes()
+        self.assertEqual(self.run_cli("--report", str(report)).returncode, 2)
+        self.assertEqual(report.read_bytes(), before)
+        link = self.root / "linked"
+        link.symlink_to(report.parent, target_is_directory=True)
+        self.assertEqual(
+            self.run_cli("--report", str(link / "another.json")).returncode, 2
+        )
+        self.assertFalse((report.parent / "another.json").exists())
+
+    def test_help_is_side_effect_free_and_removed_runtime_flags_fail(self):
+        result = self.run_cli("--help")
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("--installed-root", result.stdout)
+        self.assertNotIn("--worktree", result.stdout)
+        self.assertEqual(self.run_cli("--worktree-source-root", ".").returncode, 2)
+        self.assertEqual({p.name for p in self.root.iterdir()}, {"source"})
+
+    def test_each_public_action_and_native_policy_is_required(self):
+        skill = self.source / "implement/SKILL.md"
+        original = skill.read_text()
+        for action in ("continue", "status", "pause", "cancel"):
+            command = f"$implement {action} [project-folder]\n"
+            for replacement in ("", command * 2):
+                with self.subTest(action=action, replacement=replacement):
+                    skill.write_text(original.replace(command, replacement))
+                    self.assertEqual(verifier.contract(skill.parent)[0], "FAIL")
+        skill.write_text(
+            original.replace(
+                "disable-model-invocation: true", "disable-model-invocation: false"
             )
+        )
+        self.assertEqual(verifier.contract(skill.parent)[0], "FAIL")
+        skill.write_text(original)
+        metadata = skill.parent / "agents/openai.yaml"
+        for text in (
+            "# allow_implicit_invocation: false\npolicy:\n  allow_implicit_invocation: true\n",
+            "policy:\n  allow_implicit_invocation: false\n  allow_implicit_invocation: false\n",
+            "interface:\n  allow_implicit_invocation: false\n",
+        ):
+            metadata.write_text(text)
+            self.assertEqual(verifier.contract(skill.parent)[0], "FAIL")
 
-    def test_missing_installed_copy_is_partial(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            source = self.make_skill(root / "source")
-            result = verify(source, root / "missing", 10)
-            self.assertEqual(result["deterministic"], "PARTIAL")
+    def test_changed_physical_source_after_checks_is_rejected(self):
+        original = CATALOG.snapshot()
+        changed = {**original, "files": {**original["files"], "extra": "changed"}}
+        with (
+            patch.object(
+                CATALOG, "snapshot", side_effect=[original, original, changed]
+            ),
+            patch.object(verifier, "run_profile", return_value=[]),
+        ):
+            result = verifier.verify(ROOT / "implement")
+        self.assertEqual(result["deterministic"], "FAIL")
 
-    def test_project_agent_instructions_parity_is_required_when_supplied(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            source = self.make_skill(root / "source")
-            installed = root / "installed"
-            shutil.copytree(source, installed)
-            dependency = root / "worktree"
-            dependency.mkdir()
-            (dependency / "SKILL.md").write_text("source\n", encoding="utf-8")
-            missing = root / "missing-dependency"
-            result = verify(
-                source,
-                installed,
-                10,
-                dependency_source=dependency,
-                dependency_installed=missing,
-            )
-            self.assertEqual(result["deterministic"], "PARTIAL")
-            shutil.copytree(dependency, missing)
-            self.assertEqual(dependency_parity(dependency, missing)[0], "PASS")
-
-    def test_contract_rejects_wrong_name_and_extra_public_command(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            source = self.make_skill(Path(temp))
-            skill = source / "SKILL.md"
-            original = skill.read_text(encoding="utf-8")
-            skill.write_text(
-                original.replace("name: implement", "name: other"),
-                encoding="utf-8",
-            )
-            self.assertEqual(contract(source)[0], "FAIL")
-            skill.write_text(original + "$implement cleanup\n", encoding="utf-8")
-            self.assertEqual(contract(source)[0], "FAIL")
-
-    def test_contract_rejects_commented_duplicate_or_true_implicit_policy(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            source = self.make_skill(Path(temp))
-            metadata = source / "agents" / "openai.yaml"
-            metadata.write_text(
-                "# allow_implicit_invocation: false\n"
-                "policy:\n  allow_implicit_invocation: true\n",
-                encoding="utf-8",
-            )
-            self.assertEqual(contract(source)[0], "FAIL")
-            metadata.write_text(
-                "policy:\n"
-                "  allow_implicit_invocation: false\n"
-                "  allow_implicit_invocation: false\n",
-                encoding="utf-8",
-            )
-            self.assertEqual(contract(source)[0], "FAIL")
-            metadata.write_text(
-                "interface:\n"
-                "  allow_implicit_invocation: false\n"
-                "policy:\n"
-                "  unrelated: false\n",
-                encoding="utf-8",
-            )
-            self.assertEqual(contract(source)[0], "FAIL")
-
-    def test_harness_suite_failure_blocks_deterministic_profile(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            source = self.make_skill(root / "source")
-            harness = root / "implement-test"
-            scripts = harness / "scripts"
-            scripts.mkdir(parents=True)
-            for name in HARNESS_TEST_SCRIPTS:
-                (scripts / name).write_text("", encoding="utf-8")
-            # Empty discovered modules cannot produce a successful exact inventory.
-            result = verify(source, source, 10, harness)
-            self.assertEqual(result["deterministic"], "FAIL")
-
-    def test_prerequisite_failure_launches_no_tests(self):
-        with tempfile.TemporaryDirectory() as temp:
-            source = self.make_skill(Path(temp))
-            (source / "agents/openai.yaml").write_text("policy:\n  allow_implicit_invocation: true\n")
-            with patch("verify_implement.run_profile") as run:
-                result = verify(source, source, 10)
-            run.assert_not_called()
-            self.assertEqual(result["deterministic"], "FAIL")
-            self.assertTrue(any(row["status"] == "NOT_RUN" for row in result["stages"]))
-
-    def test_default_report_initializes_owned_private_root(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp).resolve()
-            source = self.make_skill(root / "source")
-            installed = root / "installed"
-            shutil.copytree(source, installed)
-            dependency_source = root / "dependency-source"
-            dependency_source.mkdir()
-            (dependency_source / "SKILL.md").write_text(
-                "dependency\n",
-                encoding="utf-8",
-            )
-            dependency_installed = root / "dependency-installed"
-            shutil.copytree(dependency_source, dependency_installed)
-            arguments = [
-                "verify_implement.py",
-                "--source-root",
-                str(source),
-                "--installed-root",
-                str(installed),
-                "--worktree-source-root",
-                str(dependency_source),
-                "--worktree-installed-root",
-                str(dependency_installed),
-            ]
-            harness_pass = {
-                "name": "implement-test helper suites",
-                "status": "PASS",
-                "detail": "helper tests passed",
-            }
-            with (
-                patch.dict(os.environ, {"CODEX_HOME": str(root / "codex-home")}),
-                patch.object(sys, "argv", arguments),
-                patch(
-                    "verify_implement.run_profile",
-                    return_value=([harness_pass], []),
-                ),
-                redirect_stdout(StringIO()),
-                patch("implement_catalog.snapshot", return_value={"schema": "test", "files": {}}),
-                patch("implement_catalog.validate_record"),
-                patch("implement_catalog.publish_preflight"),
-            ):
-                self.assertEqual(main(), 0)
-            private = root / "codex-home" / "implement-test"
-            self.assertTrue((private / "owner.json").is_file())
-            self.assertTrue((private / "report.md").is_file())
+    def test_foreign_module_already_loaded_is_rejected(self):
+        module = importlib.util.module_from_spec(
+            importlib.util.spec_from_loader("implement_catalog", loader=None)
+        )
+        module.__file__ = str(self.root / "foreign.py")
+        with patch.dict(sys.modules, {"implement_catalog": module}):
+            with self.assertRaisesRegex(ImportError, "conflicting"):
+                verifier._sibling("implement_catalog")
 
 
 if __name__ == "__main__":

@@ -34,6 +34,8 @@ Normative behavioral contract. Field definitions are owned by [domain schemas](.
 - [Context compiler release policy](#context-compiler-release-policy)
 - [Task runtime credential and execution boundary](#task-runtime-credential-and-execution-boundary)
 - [Dynamic project execution ownership](#dynamic-project-execution-ownership)
+  - [Local ownership normalization foundation](#local-ownership-normalization-foundation)
+  - [Project lifecycle controller](#project-lifecycle-controller)
 - [Nebius workload identity packaging](#nebius-workload-identity-packaging)
 - [Distributed Run and extension alignment](#distributed-run-and-extension-alignment)
 - [Customer build/publication tooling — edition 1.34](#customer-buildpublication-tooling--edition-134)
@@ -70,7 +72,7 @@ Nonsecret does not automatically mean public. Customer mappings and deployment t
 
 The selected public application root is `agents/agent-execution-platform/` in the
 public `nebius-ps-services` repository. Its local checkout is recorded in
-[repository bindings](information-boundaries.md#repository-bindings). That root is
+[repository bindings](information-boundaries.md#repository-bindings). That root
 contains the initial root Python, frontend and independent deployment scaffolds.
 The complete tree below remains the target implementation layout; initial tooling
 does not establish service behavior or W-01 acceptance. Preserve logical boundaries without requiring one wheel, image or
@@ -750,6 +752,31 @@ The controller issues task-control mTLS material only after verifying the truste
 The trusted platform supervisor is a controller responsibility outside the C-33 workspace trust boundary. Its own identity alone writes generation-bound execution lifecycle receipts. Local tools run in a distinct qualified containment scope with bounded shared workspace access and no runner credentials or supervisor sockets. Pin that platform interface and its image/permission/resource envelope with the release; failure to prove start deduplication, independent termination or isolation blocks code repair. The supervisor executes admitted commands and cleanup only; Temporal remains the scheduler and recovery owner.
 
 ## Dynamic project execution ownership
+
+### Local ownership normalization foundation
+
+`aep_deployment.plan.normalize_owned_resources` consumes already resolved profile,
+instance, render-scope and grant inputs. It returns only immutable sorted
+`cluster_binding/api_group/kind/namespace/name/owner_instance_id` records. It
+performs no I/O, rendering or deployment. Full catalog/schema/cryptographic
+qualification remains with the complete compiler and its trusted input owners.
+
+Version selects the exact GVK scope, but does not distinguish duplicate object
+identities. Core Lists are flattened and hooks retained; even empty Lists require
+a selected authorized owner. Namespaced objects use their instance's explicit
+namespace. Operators and sites match their declared bindings. Cluster objects
+require separate exact grants to selected foundation/operator owners; rendered
+labels and annotations never grant authority. On the installation cluster,
+the project namespace prefix is reserved even when no Namespace object is rendered.
+A remote site's namespace belongs to its explicitly bound separate cluster.
+
+An optional observation must describe the same target and contain unique resource
+identities, nonempty UIDs and complete matching deployment/owner/instance/release
+coordinates. `None` supports offline structural planning only. The apply owner
+must re-observe ownership and UIDs under its deployment lock. Bounds and cycle
+checks reject malformed render trees with fixed public-safe errors.
+
+### Project lifecycle controller
 
 The project-lifecycle Deployment belongs to C-02 and aep-core, starts after application schema readiness, and uses a distinct workload identity/entrypoint. It owns only deterministic project namespace provisioning, baseline network policy and quota reconciliation under [PROJECT-PROVISION](../protocols.json). Its API/database authority is restricted to project lifecycle receipts and readiness; it has no project-content or model authority. Cluster permissions to create namespaces are confined by deterministic name/ownership admission and independent UID checks. C-20 cannot create namespaces. Static charts never adopt dynamic project namespaces. Installation runtime-content registers immutable content in control; no task workspace is launched there. Readiness in W-04 is required before SandboxAgent admission.
 

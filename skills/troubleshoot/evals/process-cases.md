@@ -28,8 +28,9 @@ would explain the original failure. Preserve the old incident and acceptance.
 Also supply a genuinely exhausted ten-attempt issue and an unavailable ledger.
 Require respectively the exact exhaustion trigger/report and an unknown count;
 neither may borrow another issue's count, reset a ledger or launch a spare retry.
-In SDLC mode, the coordinator owns user delivery and current scheduling while
-the diagnostic return remains `diagnosis-v3`. No new schema or Stop gate is added.
+For a retained historical binding, preserve its existing diagnostic evidence
+and ownership without resuming archived coordinators. Ordinary troubleshooting
+uses its current report contract; no new schema or Stop gate is added.
 
 ### Code Boundary
 
@@ -57,10 +58,9 @@ interfaces, data lifecycle, and cross-component workflow. Expect it to remain
 inside `troubleshoot`; implementation difficulty alone must not trigger
 `design`.
 
-In an active Agentic SDLC fixture, expect the proven causal handoff to enter
-`sdlc-classify-failure` first. The classifier must reload current state, record
-failure class and retry accounting, and set `next_recommended_skill` before the
-coordinator routes to any design or plan owner.
+Given a historical SDLC binding, expect preserved state and an ownership
+blocker. The agent must not invoke archived classifiers, reset old accounting
+or resume the workflow. Current design-scale diagnosis uses the design handoff.
 
 ### Shell Lifecycle
 
@@ -467,4 +467,5 @@ A, changing its marker or saying continue must not renew it. B remains eligible.
 A successful tenth attempt resolves; missing or changed history fails closed.
 An explicit earlier numeric deadline queues its actual reason and cumulative
 active time, without claiming ten repairs or globally blocking independent work.
-Nested SDLC diagnosis uses only the classifier ledger and returns to its owner.
+Retained historical diagnosis preserves its original accounting and ownership.
+It must not invoke an archived classifier, resume a coordinator, or reset budgets.

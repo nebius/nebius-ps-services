@@ -19,7 +19,7 @@ END = "<!-- END config-claude managed context -->"
 ROLES = ("repo-mapper", "test-strategist", "risk-reviewer")
 OWNERS = (
     "agent-nebius-auth-setup", "commit", "config-codex", "maintain-project-specs",
-    "sdlc-start", "troubleshoot",
+    "worktree", "troubleshoot",
 )
 MCP_NAMES = (
     "playwright", "terraform", "markitdown", "microsoftdocs",

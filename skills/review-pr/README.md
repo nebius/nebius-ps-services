@@ -21,7 +21,7 @@ root invokes maintain-project-specs for every affected project, then reviews the
 complete final diff again. No docs changes in the diff alone are not a finding; changed docs
 alone are not proof of alignment. See [contribution assessment](references/contribution-assessment.md).
 Normal invocation covers scoped non-destructive fork repairs when GitHub permits;
-report-only and active SDLC stay read-only. Standalone review never merges.
+Report-only and retained historical bindings permit chat findings only. Standalone review never merges.
 
 `review-pr` reviews GitHub pull requests and safely moves them closer to
 merge-readiness when permissions allow.
@@ -77,12 +77,9 @@ applies. An ignored filter does not set a label or change this route. See
 - Inspects base branch, checks, review state, conflicts, and open concerns.
 - Fixes safe issues on writable branches.
 - Resolves straightforward conflicts when safe.
-- For Agentic SDLC PRs, checks requirements, design, validation, tests,
-  evaluation, UAT, and commit evidence when available.
-- For active Agentic SDLC PRs, uses findings-and-readiness-only mode and never
-  mutates the exact promoted PR head.
-- When Agentic SDLC local state is available, records readiness and blocker
-  summaries in run evidence.
+- For retained historical SDLC bindings, inspect existing evidence and report
+  findings in chat only; do not mutate the branch, publish attestations, write
+  run evidence or invoke archived skills.
 - Reports whether the PR is ready to merge and what blockers remain.
 
 ## Architecture
@@ -105,11 +102,10 @@ Review checks, diffs, conflicts, and comments
 1. Resolve the PR target and base branch.
 2. Inspect working tree state and branch ownership.
 3. Review checks, comments, diff, and conflicts.
-4. For Agentic SDLC PRs, inspect local SDLC specs and evidence summaries.
+4. For historical bindings, inspect existing evidence without changing it.
 5. Apply relevant sibling skills for concrete file types.
-6. Fix safe issues and rerun focused validation in generic mode. In active
-   Agentic SDLC mode, route every required branch change through the
-   coordinator instead.
+6. Fix safe issues and rerun focused validation for ordinary work. Report
+   historical ownership blockers without attempting repair.
 7. For an authorized closure, verify PR closure and complete eligible linked
    issues under the shared lifecycle; report each issue's evidence or exact gap.
 8. Report readiness or closure, remaining blockers, and separate issue outcomes.
@@ -120,8 +116,7 @@ Review checks, diffs, conflicts, and comments
 - Do not rewrite externally owned branches without permission.
 - Preserve reviewer concerns as explicit blockers until resolved.
 - Prefer non-destructive updates for shared branches.
-- Preserve the exact promoted SHA in active Agentic SDLC review mode; branch
-  fixes, conflict resolution, and check repairs must re-enter the SDLC gates.
+- Preserve historical branch ownership; archived gates cannot be invoked.
 
 ## Files
 
@@ -135,7 +130,7 @@ pushes to create-pr's private preparation handoff. It revalidates/re-reviews the
 final head/base and returns an authenticated COMMENT attestation. Plain review
 stops there. An explicit root review-and-merge request delegates once to merge-pr;
 its parent-owned review-pr call returns evidence without recursive delegation.
-Unsafe findings or unresolved human objections stop. Agentic SDLC remains read-only.
+Unsafe findings or unresolved human objections stop. Historical bindings permit chat findings only.
 
 ## Fork repair permissions
 
@@ -184,4 +179,4 @@ Ordinary merge returns after confirmed merge and destination containment.
 Use `merge-pr --wait-for-result` to wait for full result CI and Pages. Release
 publication instead verifies its exact-commit service/shared publisher profile.
 Additional live/cloud/UAT campaigns are opt-in; required CI, review, recorded
-failures and cleanup remain binding. SDLC retains its accepted delivery boundary.
+failures and cleanup remain binding. Historical bindings do not authorize ordinary publication.

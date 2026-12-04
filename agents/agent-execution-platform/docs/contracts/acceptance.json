@@ -4370,7 +4370,7 @@
     {
       "id": "CW-01",
       "scenario": "Two product areas without support coupling",
-      "passing_evidence": "Use Agent Execution with support disabled and no Case/Jira/Slack; create workspace and Run. Separately navigate AI Support Agent, preserve linked Case/Run policy and shared models/tools. Cross-area hidden content, counts and artifacts remain unauthorized.",
+      "passing_evidence": "Use Agent Execution with unavailable support connectors and no Case/Jira/Slack; create workspace and Run. Keep AEP and ASA navigation persistently available after login. Area navigation retains tenant/project, pending work and shared models/tools; foreign deep links do not switch scope, and logout clears both areas. Preserve linked Case/Run policy. Hidden content, counts and artifacts remain unauthorized; unavailable workflows never issue unsupported commands.",
       "status": "not-run",
       "owner": "web",
       "contract": "behavior/cloud-workspaces-and-automation.md#operations-and-acceptance",
@@ -4640,7 +4640,7 @@
     {
       "id": "WT-15",
       "scenario": "Complete agent authoring lifecycle",
-      "passing_evidence": "Purpose/Capabilities/Review supports name, instructions/template, eligible model/tools/sources, permission/environment/limits summary, draft persistence and configuration visibility. Manual and assisted editors share one reviewed candidate. Create composes save/validate/activate with durable receipts and no Run/workspace; failed activation preserves draft and prior active revision.",
+      "passing_evidence": "Purpose/Capabilities/Review supports name, instructions/template, eligible model/tools/sources, permission/environment/limits summary, draft persistence and configuration visibility. Manual and assisted editors share one reviewed candidate. Create composes save/validate/activate with durable receipts and no Run/workspace; failed activation preserves draft and prior active revision. Select each of the nine versioned profiles and Custom; resolve the existing templates without granting authority. Prove single-agent, independent Run and bounded root/helper team selection with conserved budgets and independent verification.",
       "status": "not-run",
       "owner": "web",
       "contract": "behavior/workspace-tools-and-sandboxes.md",

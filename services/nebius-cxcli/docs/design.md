@@ -10951,7 +10951,7 @@ Guest MTU/MSS, immutable bootstrap and client verification implemented. Empty pe
 
 <!-- /FEATURE: FEAT-060 -->
 
-<!-- FEATURE: FEAT-061 reqs=REQ-054 status=ready delivery=implemented priority=P1 version=14 -->
+<!-- FEATURE: FEAT-061 reqs=REQ-054 status=ready delivery=implemented priority=P1 version=15 -->
 ### FEAT-061: Tailscale HA gateways
 
 #### Requirements Covered
@@ -10964,7 +10964,21 @@ Source, intent, vendor docs.
 
 #### Design Details
 
-Revision 14 adds one pure human-handoff formatter over the existing request
+Revision 15 shortens the existing pure handoff formatter. Default terminal and
+Markdown output contain one copyable administrator message and a short next
+step; complete machine-readable detail remains in --json and the JSON export.
+Combine identity context, state each exact grant once, and retain tag ownership,
+route approval, applicable OAuth scopes, enrollment-key/API distinctions,
+protected delivery, conditional approvals and approval fingerprint/reference.
+Preserve draft notices, arbitrary configured requirements, terminal escaping and
+literal Markdown rendering. No new flag, schema, credential I/O, cloud operation,
+company-specific defaults or change to request intent/fingerprints is introduced.
+The formatter and CLI/export tests must cover concise output without JSON,
+unchanged complete JSON, all auth/route combinations and safe text rendering.
+Revision 15 is implemented and locally verified; no live approval, credential
+delivery or gateway activation is claimed.
+
+Revision 14 introduced one pure human-handoff formatter over the existing request
 object. Default terminal output and Markdown exports show operator steps and a
 copyable administrator message before the full JSON. Keep explicit JSON output,
 JSON exports and intent fingerprints unchanged. Render exact rule pairings,
@@ -11077,6 +11091,12 @@ Separate local/live proof.
 
 #### Implementation Evidence
 
+Revision 15 removes duplicated operator prose and default/Markdown JSON from
+`handoff()`, `markdown()` and the request CLI handler. It retains one escaped,
+copyable request and a next step. Complete JSON generation and export are
+unchanged. Default output, CLI help/contract, README, guide, changelog and tests
+now describe the same behavior. No company-specific values enter generic source.
+
 Revision 14 adds `handoff()` beside the pure request generator and uses it in
 only the default request terminal output and Markdown export. The request
 object, shared emitter, JSON-only output/export and fingerprint are unchanged.
@@ -11106,6 +11126,16 @@ aligned. Existing command callbacks, parameters and decorators are unchanged.
 Existing tag validation remains implemented. `tailscale_deploy.py` now seeds current member coverage, gates aggregate readiness on exact unique coverage and preserves accumulated client evidence. `tailscale_verify.py` normalizes expected local command/response failures and safely handles absent router addresses. Schema 1, journal ownership and route approvals are unchanged. Regression and transport/CLI coverage lives in `tests/test_tailscale_reporting.py`, `tests/test_tailscale_verify.py` and `tests/test_tailscale_transports.py`, with synthetic vendor fixtures under `tests/fixtures/tailscale/`.
 
 #### Verification Evidence
+
+Revision 15: 65 focused onboarding, admission and CLI-contract tests pass.
+They cover concise default/Markdown output, complete JSON/export fidelity,
+authentication and route modes, exact grants, draft notices, protected exports
+and safe text rendering. Scoped Ruff, Markdown lint, whitespace and the existing
+mypy ratchet pass. A read-only code/security review found no blocking issue.
+The editable-installed public CLI renders both output modes against the selected
+local configuration; native schema and exact access-scope assertions pass.
+This proves local presentation and intent generation, with no cloud/tailnet calls,
+credential reads or activation. Wider live qualification remains separate.
 
 Revision 14: 65 focused onboarding, admission and CLI-contract tests pass,
 including default/JSON output, protected exports, mixed grants, drafts,

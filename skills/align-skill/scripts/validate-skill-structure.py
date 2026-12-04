@@ -67,8 +67,6 @@ STATEFUL_WORKFLOW_REQUIRED_HEADINGS = (
     "## Completion Criteria",
     "## Output Contract",
 )
-SDLC_ONLY_DESCRIPTION_PREFIX = "Use only as part of the Agentic SDLC workflow;"
-SDLC_PREFIX_EXTERNAL_SKILLS = {"sdlc-workflow-test"}
 OPENAI_METADATA_RELATIVE_PATH = "agents/openai.yaml"
 WRONG_OPENAI_METADATA_FILENAME = "agents.openai.yaml"
 TRIGGER_EVAL_RELATIVE_PATH = "evals/trigger-prompts.csv"
@@ -77,6 +75,8 @@ TRIGGER_EVAL_HEADER = ("id", "should_trigger", "prompt")
 MIN_TRIGGER_CASES_PER_LABEL = 3
 SKILL_MD_LINE_BUDGET = 500
 EXPLICIT_INVOCATION_DESCRIPTION_MARKERS = (
+    "use only when explicitly asked",
+    "use only when explicitly invoked",
     "use only when the user explicitly asks",
     "use only when the user explicitly requests",
     "use only when user explicitly asks",
@@ -98,7 +98,6 @@ EXPLICIT_INVOCATION_SECTION_MARKERS = (
 )
 EXPLICIT_ONLY_SKILL_NAMES = {
     "agent-nebius-auth-setup",
-    "sdlc-workflow-test",
     "attach-ubuntu",
     "code-info",
     "config-codex",
@@ -402,8 +401,7 @@ def skill_declares_explicit_invocation(description: str, skill_text: str) -> boo
 
 def expected_implicit_invocation(name: str, description: str, skill_text: str) -> str:
     if (
-        name.startswith("sdlc-")
-        or name in EXPLICIT_ONLY_SKILL_NAMES
+        name in EXPLICIT_ONLY_SKILL_NAMES
         or skill_declares_explicit_invocation(description, skill_text)
     ):
         return "false"
@@ -470,7 +468,7 @@ def validate_openai_metadata_policy(
 def validate_claude_policy(metadata: dict, *, name: str,
                            description: str, skill_text: str,
                            result: SkillResult) -> None:
-    internal = name.startswith("sdlc-") and name not in {"sdlc-start", "sdlc-workflow-test"}
+    internal = metadata.get("user-invocable") is False
     if internal:
         if metadata.get("user-invocable") is not False:
             result.failures.append("coordinator-only skills require user-invocable: false")
@@ -662,21 +660,6 @@ def validate_skill(
         result.failures.append("front matter is missing description")
     elif len(description) > 1024:
         result.failures.append("description exceeds 1024 characters")
-    elif (
-        repository and name.startswith("sdlc-")
-        and name not in SDLC_PREFIX_EXTERNAL_SKILLS
-        and not description.startswith(SDLC_ONLY_DESCRIPTION_PREFIX)
-    ):
-        result.failures.append(
-            "SDLC-only skills must start the description with: "
-            f"{SDLC_ONLY_DESCRIPTION_PREFIX}"
-        )
-    elif repository and description.startswith(SDLC_ONLY_DESCRIPTION_PREFIX) and not name.startswith(
-        "sdlc-"
-    ):
-        result.failures.append(
-            "skills with the SDLC-only description prefix must use an sdlc-* name"
-        )
 
     try:
         skill_text = read_text(skill_md)
@@ -741,13 +724,25 @@ def validate_skill(
         try:
             if Path(ref).is_absolute() or any(ord(char) < 32 or ord(char) == 127 for char in ref):
                 raise ValueError("invalid path")
+            # The lead loop has one canonical owner shared by sibling skills.
+            # This exact reference is the only cross-skill exception; all other
+            # resources retain their skill-local boundary.
+            shared_lead = ref == "../implement/references/lead-workflow.md"
+            allowed_root = skill_dir
+            if shared_lead:
+                allowed_root = skill_dir.parent / "implement"
+                owner = allowed_root / "SKILL.md"
+                if allowed_root.is_symlink() or owner.is_symlink() or not owner.is_file():
+                    raise ValueError("missing shared reference owner")
             candidate = skill_dir
             for part in Path(ref).parts:
                 candidate /= part
                 if candidate.is_symlink():
                     raise ValueError("symlink component")
-            if not candidate.resolve().is_relative_to(skill_dir.resolve()):
+            if not candidate.resolve().is_relative_to(allowed_root.resolve()):
                 raise ValueError("escaped reference")
+            if shared_lead and candidate.exists() and not candidate.is_file():
+                raise ValueError("shared reference is not a regular file")
             if not candidate.exists():
                 result.failures.append(f"referenced local path does not exist: {ref}")
         except (OSError, RuntimeError, ValueError):

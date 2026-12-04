@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-import copy
 import contextlib
+import copy
 import hashlib
 import io
 import json
@@ -792,7 +792,16 @@ class StoreTests(unittest.TestCase):
 class CommandFlowTests(unittest.TestCase):
     """Real local Git, mocked GitHub; fixture commits are not owner-runtime proof."""
 
-    def test_private_cli_preparation_tag_loss_and_resume(self):
+    def test_unbound_version_repair_retains_checkpoint(self):
+        self.test_private_cli_preparation_tag_loss_and_resume(use_adapter=True, repair=True)
+
+    def test_enrollment_blocks_adapter_before_content_changes(self):
+        self.test_private_cli_preparation_tag_loss_and_resume(use_adapter=True, enroll=True)
+
+    def test_optional_version_contract_flow(self):
+        self.test_private_cli_preparation_tag_loss_and_resume(use_adapter=True)
+
+    def test_private_cli_preparation_tag_loss_and_resume(self, use_adapter=False, enroll=False, repair=False):
         import contextlib
         import io
         import sys
@@ -801,6 +810,14 @@ class CommandFlowTests(unittest.TestCase):
 
         fixture = GitFixture()
         self.addCleanup(fixture.close)
+        if use_adapter:
+            from test_release_version import make_adapter
+            make_adapter(fixture.work)
+            if repair:
+                config_path = fixture.work / ".release-version.json"
+                original_config = json.loads(config_path.read_text())
+                broken = {**original_config, "command": ["missing-version-adapter"]}
+                config_path.write_text(json.dumps(broken))
         private = fixture.root / "private"
         private.mkdir(mode=0o700)
         scope = {**SCOPE, "root": str(fixture.work), "project": "."}
@@ -848,6 +865,37 @@ class CommandFlowTests(unittest.TestCase):
         fixture.git(fixture.work, "switch", "-c", "feature/demo")
         (fixture.work / "user.txt").write_text("existing user change")
         head = fixture.git_output(fixture.work, "rev-parse", "HEAD")
+        if repair:
+            checkpoint = json.loads(call("status", "--tag", "demo-v1.2.3"))
+            prior = checkpoint["version_contract"]["sha256"]
+            call("prepare", "--tag", "demo-v1.2.3", expected=2)
+            config_path.write_text(json.dumps(original_config))
+            call("prepare", "--tag", "demo-v1.2.3", expected=2)
+            call("reconcile-version", "--tag", "demo-v1.2.3", "--expected-contract", "absent", expected=2)
+            call("reconcile-version", "--tag", "demo-v1.2.3", "--expected-contract", prior)
+            current = json.loads(call("status", "--tag", "demo-v1.2.3"))
+            self.assertEqual(current["waits"], checkpoint["waits"])
+            self.assertEqual(current["version_contract_reconciliations"][0]["previous"], checkpoint["version_contract"])
+            self.assertEqual((fixture.work / "version.txt").read_text(), "1.2.3")
+            call("prepare", "--tag", "demo-v1.2.3")
+            return
+        if enroll:
+            (fixture.seed / ".github").mkdir()
+            (fixture.seed / ".github/ai-automation.json").write_text('{"authority":"actions"}')
+            fixture.git(fixture.seed, "add", ".github/ai-automation.json")
+            fixture.git(fixture.seed, "commit", "-m", "Enroll fixture")
+            fixture.git(fixture.seed, "push", "origin", "main")
+            before = (fixture.work / "CHANGELOG.md").read_bytes()
+            call("prepare", "--tag", "demo-v1.2.3", expected=2)
+            self.assertEqual((fixture.work / "version.txt").read_text(), "0.1.0")
+            self.assertEqual((fixture.work / "CHANGELOG.md").read_bytes(), before)
+            return
+        if not use_adapter:
+            # A checkpoint written before the optional field existed still resumes.
+            checkpoint_store = rs.Store(private, identify(fixture.work))
+            checkpoint = checkpoint_store.load("demo-v1.2.3")
+            checkpoint.pop("version_contract")
+            checkpoint_store.save(checkpoint)
         call("prepare", "--tag", "demo-v1.2.3")
         self.assertEqual(fixture.git_output(fixture.work, "rev-parse", "HEAD"), head)
         # Simulate the external commit/PR owner in the fixture, then bind its result.
@@ -856,7 +904,7 @@ class CommandFlowTests(unittest.TestCase):
         commit = fixture.git_output(fixture.work, "rev-parse", "HEAD")
         fixture.git(fixture.work, "push", "origin", "HEAD:refs/heads/feature/demo")
         remote.pr.return_value = pr(headRefOid=commit)
-        with patch("release_session.execution_proof", return_value={"head": commit}) as proof:
+        with patch("release_session.execution_proof", return_value={"head": commit, "repo_root": str(fixture.work)}) as proof:
             call("bind-pr", "--tag", "demo-v1.2.3", "--pr", "12", "--review-task", "/private/review/task.json")
             self.assertEqual(proof.call_args.args[0]["scope"]["root"], str(fixture.work.resolve()))
             self.assertEqual(proof.call_args.args[0]["pr"], 12)
@@ -949,6 +997,7 @@ class CommandFlowTests(unittest.TestCase):
         fixture.git(fixture.root, "clone", str(fixture.origin), str(clone))
         fixture._configure_identity(clone)
         fixture.git(clone, "switch", "--detach", commit)
+        call("check-version", "--tag", "demo-v1.2.3", "--checkout", str(clone))
         fixture.git(clone, "tag", "-a", "demo-v1.2.3", "-m", "Release demo-v1.2.3")
         original = fixture.git_output(clone, "rev-parse", "refs/tags/demo-v1.2.3")
         call("record-tag", "--tag", "demo-v1.2.3", "--checkout", str(clone))

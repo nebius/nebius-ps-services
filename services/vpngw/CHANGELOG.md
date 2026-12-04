@@ -11,6 +11,8 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
+## [nebius-vpngw-v0.8.0] - 2026-12-03
+
 - Stop the VM-HA warm-standby rearm service from holding the rearm lock for
   cloud reads every second when it has nothing to do (#305). With the standby
   Running, or with a receipt the peer's ownership has superseded, each pass

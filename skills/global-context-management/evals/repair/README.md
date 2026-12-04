@@ -45,7 +45,8 @@ denial boundaries, and rollback evidence. Keep these separate from the selected
 personal-installation gate; a protocol PASS alone does not authorize rollout.
 
 Freeze working-byte skill payloads and the installer/runtime bundle once for
-paired trials. Pin image, CLI and model identities. Alternate pair order; run
+paired trials, including the installer's preflight helper. Pin image, CLI and
+model identities. Alternate pair order; run
 three pairs for each core case and one for each other case. An explicit single
 case is a smoke run, never complete qualification. Preserve baseline failures.
 Candidate failures or unavailable prerequisites stop expansion. Report source

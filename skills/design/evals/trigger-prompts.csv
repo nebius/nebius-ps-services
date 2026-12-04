@@ -31,7 +31,7 @@ design-positive-15,true,"Design this feature against this project’s design and
 design-positive-16,true,Design the replacement for this unused prototype’s proven anti-pattern; nobody uses it and no other systems depend on it. Plan the refactor without legacy wrappers.
 design-positive-17,true,Use $design to design and implement a new response metadata field in this existing application.
 design-negative-12,false,Use maintain-project-specs to reconcile the already agreed requirements and design records; no new design decisions are needed.
-design-readme-positive-01,true,"Design a new local reporting CLI and plan its project README so a new engineer can understand it and reach the first successful result."
+design-readme-positive-01,true,Design a new local reporting CLI and plan its project README so a new engineer can understand it and reach the first successful result.
 design-readme-positive-02,true,"Design the switch from positional connection settings to a configuration file, including the setup and common-usage documentation affected by the change."
 design-readme-negative-01,false,Fix the grammar and shorten two paragraphs in the README without changing its structure or project behavior.
 design-readme-negative-02,false,Repair the README's broken relative links and update its TOC to match existing headings; no design changes are needed.
@@ -47,7 +47,7 @@ design-specialist-positive-04,true,Design this service even if a relevant specia
 design-specialist-negative-01,false,Use the approved Nebius resource plan to create the VM now; no architecture or technology decisions remain.
 design-specialist-negative-02,false,"Compare Nebius storage service constraints for this workload only; I need provider guidance, not a whole-product design or implementation plan."
 design-positive-doc-routing,true,Design a small SDK integration using current official documentation; use available vendor documentation tools or Tavily and return an implementation-ready plan without coding.
-design-sdlc-advisory,true,The SDLC design adapter requests advisory design reconciliation against its frozen source requirements; return decisions only.
+design-current-advisory,true,Use design to reconcile an existing proposal against reviewed source requirements and return decisions before implementation.
 design-extract-positive-01,true,Use $design --extract-once /path/to/drafts and publish reviewed documentation into the current project.
 design-extract-positive-02,true,Use $design --extract-once /path/to/drafts --project-root /path/to/project and report unresolved decisions at the end.
 design-extract-help,true,Use $design --help to explain the extraction flag without starting work.

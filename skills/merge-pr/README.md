@@ -92,7 +92,8 @@ Read-only wait       Remote destination ancestry
   Actions runs deterministic scripts. See [setup/protocol](references/actions-protocol.md).
 - Required reviews, branch protection, and environment rules are blockers, not
   conditions to bypass.
-- This skill does not write Agentic SDLC state; `sdlc-merge-pr` owns that path.
+- This skill does not write retained Agentic SDLC state; archived workflow
+  ownership remains protected.
 - The guarded PR head and resulting merge SHA can differ, especially for squash
   and rebase. Verification uses GitHub's GraphQL `mergeCommit.oid`, bound to the
   merged PR identity. REST `2026-03-10` has no result SHA field; missing result
@@ -214,7 +215,7 @@ Ordinary merge returns after confirmed merge and destination containment.
 Use `merge-pr --wait-for-result` to wait for full result CI and Pages. Release
 publication instead verifies its exact-commit service/shared publisher profile.
 Additional live/cloud/UAT campaigns are opt-in; required CI, review, recorded
-failures and cleanup remain binding. SDLC retains its accepted delivery boundary.
+failures and cleanup remain binding. Retired SDLC attestations and policy extensions are rejected.
 
 ## Historical recovery supersession
 

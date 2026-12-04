@@ -1,0 +1,1 @@
+{"return":[{"api_group":"","cluster_binding":"fixture-remote-a","kind":"ConfigMap","name":"fixture-site-config","namespace":"fixture-site-a","owner_instance_id":"site-connector-site-a"},{"api_group":"","cluster_binding":"fixture-remote-b","kind":"ConfigMap","name":"fixture-site-config","namespace":"fixture-site-b","owner_instance_id":"site-connector-site-b"}]}

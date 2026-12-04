@@ -50,7 +50,7 @@ def contents(path):
 
 def require_closure(files):
     for relative in ("worktree/scripts/workflow_intake.py", "global-context-management/scripts/trusted_runtime.py",
-                     "sdlc-start/assets/hooks/lib/sdlc_state.py", "implement/SKILL.md",
+                     "worktree/assets/hooks/lib/sdlc_state.py", "implement/SKILL.md",
                      "worktree/references/test-verification-continuation.md"):
         require(relative in files, "runtime dependency closure is incomplete")
 

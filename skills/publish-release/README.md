@@ -117,7 +117,20 @@ project copies in non-enrolled repositories require explicit regeneration to
 adopt this contract. The template remains a private implementation resource;
 do not generate a project-local publisher in an enrolled repository.
 
-## Validation
+## Optional version synchronization
+
+Projects can declare a content-only adapter in `.release-version.json` to prepare
+related version fields from the version selected once by the release owner.
+The project owns file formats; Python, SCM, npm and other release methods remain
+supported. No contract means existing behavior. The session checks prepared and
+reviewed metadata, then the exact merged source before tagging and resumed push.
+See [the contract and example](references/version-contract.md).
+
+Enrolled repositories retain their Actions coordinator; this local extension
+does not run there. Public flags are unchanged. The private shell primitives
+remain self-contained; adapter enforcement belongs to session orchestration.
+
+## Validation commands
 
 ```bash
 python3 -B -m unittest discover -s publish-release/scripts -p 'test*.py'

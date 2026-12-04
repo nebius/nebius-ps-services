@@ -99,7 +99,7 @@ jobs:
   contracts:
     needs: [merge-inputs]
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     permissions:
       contents: read
       pull-requests: read
@@ -109,6 +109,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+          fetch-depth: 0
       - name: Check out the authoritative merged result
         if: needs.merge-inputs.outputs.post_merge == 'true'
         shell: bash
@@ -147,18 +148,25 @@ jobs:
           version: "0.13.10"
           python-version: "3.12.16"
           enable-cache: true
-          cache-dependency-glob: agents/agent-execution-platform/tools/design-validation/uv.lock
-      - name: Install locked design validation dependencies
+          cache-dependency-glob: |
+            agents/agent-execution-platform/uv.lock
+            agents/agent-execution-platform/deployment/uv.lock
+            agents/agent-execution-platform/tools/design-validation/uv.lock
+      - name: Install frontend toolchain
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: "26"
+          package-manager-cache: false
+      - name: Install pinned npm
+        run: npm install --global npm@11.20.0
+      - name: Install all locked component dependencies
         working-directory: agents/agent-execution-platform
-        run: uv sync --project tools/design-validation --locked
-      - name: Validate design and synthetic contracts offline
+        run: make sync
+      - name: Check portable components, artifacts and design
         working-directory: agents/agent-execution-platform
-        run: |
-          set -euo pipefail
-          uv run --offline --project tools/design-validation --locked python tools/design-validation/validate.py --project-root . --json-output "$RUNNER_TEMP/aep-design-validation.json"
-          uv run --offline --project tools/design-validation --locked ruff check tools/design-validation
-          uv run --offline --project tools/design-validation --locked ruff format --check tools/design-validation
-          uv run --offline --project tools/design-validation --locked pytest tools/design-validation/tests
+        # Docker/local-network acceptance needs separately qualified fixture images.
+        # This portable lane does not establish full W-01 or live qualification.
+        run: make check-offline DESIGN_REPORT="$RUNNER_TEMP/aep-design-validation.json"
       - name: Preserve design validation evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

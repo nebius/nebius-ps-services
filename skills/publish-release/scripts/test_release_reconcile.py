@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-import copy
 import contextlib
+import copy
 import io
 import json
 import unittest
@@ -16,6 +16,12 @@ BASE = "e" * 40
 
 class ReconcileTests(unittest.TestCase):
     def setUp(self):
+        contract = patch.object(rr, "committed_contract", return_value=None)
+        self.addCleanup(contract.stop)
+        contract.start()
+        reviewed = patch.object(rr, "reviewed_contract", return_value={})
+        self.addCleanup(reviewed.stop)
+        reviewed.start()
         self.value = state()
         self.value["waits"] = {"phase:pr": 3600}
         self.pr = {
@@ -217,6 +223,12 @@ class ReconcileTests(unittest.TestCase):
 
 class MergedRecoveryTests(unittest.TestCase):
     def setUp(self):
+        contract = patch.object(rr, "committed_contract", return_value=None)
+        self.addCleanup(contract.stop)
+        contract.start()
+        reviewed = patch.object(rr, "reviewed_contract", return_value={})
+        self.addCleanup(reviewed.stop)
+        reviewed.start()
         self.value = state()
         self.value["waits"] = {"phase:verification": 12345}
         self.merged = "b" * 40
@@ -439,6 +451,12 @@ class MergedRecoveryCommandTests(unittest.TestCase):
 
 class SuccessorTests(unittest.TestCase):
     def setUp(self):
+        contract = patch.object(rr, "committed_contract", return_value=None)
+        self.addCleanup(contract.stop)
+        contract.start()
+        reviewed = patch.object(rr, "reviewed_contract", return_value={})
+        self.addCleanup(reviewed.stop)
+        reviewed.start()
         self.value = state()
         self.merged = "b" * 40
         self.value.update(

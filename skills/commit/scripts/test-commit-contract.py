@@ -1,11 +1,9 @@
-#!/usr/bin/env python3
 """Static contract checks for local and worktree-delegated commits."""
 
 from __future__ import annotations
 
-from pathlib import Path
 import unittest
-
+from pathlib import Path
 
 SKILLS_ROOT = Path(__file__).resolve().parents[2]
 
@@ -71,25 +69,22 @@ class CommitContractTest(unittest.TestCase):
         ):
             self.assertIn(required, readme)
 
-    def test_implement_preserves_dirty_source_and_coordinator_commit_ownership(self) -> None:
+    def test_implement_preserves_unrelated_work_and_explicit_commit_ownership(self) -> None:
         task_skill = " ".join(self.text("implement/SKILL.md").split())
         for required in (
-            "execute committed history and block if the task depends",
-            "on uncommitted product/spec content",
-            "Never copy source dirt into a worker",
-            "Both `implemented` and `verified_no_change` proposals may proceed after native termination.",
-            "The former requires one direct-child commit; the latter requires independent task acceptance",
-            "through `validate-target --task` at its exact clean base and creates no commit.",
-            "`task-result --result <private-json> --termination <observation>`",
-            "`task-finish --receipt`",
-            "Never project summary, validation or review into a second completion path",
+            "Implement is ordinary coding in the current checkout",
+            "Preserve unrelated files, Git history, staging, failed evidence and explicit limits",
+            "Do not reset, stash, switch or absorb unrelated work",
+            "Manual `$worktree` actions remain explicit-only",
+            "Local integration does not authorize commits, push, PRs, merge, release,",
+            "deployment or cloud changes beyond existing task authority",
         ):
             self.assertIn(required, task_skill)
         self.assertNotIn("invokes `$commit` exactly once", task_skill)
         loop = " ".join(self.text("implement/references/implementation-loop.md").split())
-        self.assertIn("Preserve source HEAD and source dirt.", loop)
+        self.assertIn("Preserve unrelated edits, branch history and staging.", loop)
         self.assertIn(
-            "preserve dirty human files and defer final promotion when necessary.",
+            "Commits, publication, deployment and remote changes use their existing authority and owning workflow.",
             loop,
         )
 

@@ -25,8 +25,10 @@ Keep stable protocol names such as `CODEX_NEBIUS_*`, `.codex/project-specs.json`
 branch prefixes and `codex-remediation-budget:v1`; their spelling does not
 select the executing host.
 
-Install the full catalog and reviewed hooks using the selected native plugin
-or `install-skills.sh --agent codex|claude` before stateful workflows. Skills-only
+Install the selected workflow's complete dependency closure and reviewed hooks
+using the selected native plugin or `install-skills.sh --agent codex|claude`
+before stateful workflows. The installer supports repeated `--skill NAME`
+selections from the canonical catalog and validates their closure. Skills-only
 `npx skills` copying does not register hooks. Single copied script skills may
 need sibling owners and the shared runtime; missing dependencies fail clearly.
 Source and plugin caches are source artifacts, not private runtime state.

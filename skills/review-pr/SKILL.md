@@ -1,6 +1,6 @@
 ---
 name: review-pr
-description: "Use only when explicitly asked to review a GitHub PR by --pr, number, URL, branch, or a bounded exact-label batch: coordinate code-review, safe repairs, checks and linked-issue assessment. Plain review never merges; combined review-and-merge delegates to merge-pr. In Agentic SDLC, report only."
+description: "Use only when explicitly asked to review a GitHub PR by --pr, number, URL, branch, or a bounded exact-label batch: coordinate code-review, safe repairs, checks and linked-issue assessment. Plain review never merges; combined review-and-merge delegates to merge-pr. For retained historical workflow bindings, inspect and report in chat only."
 disable-model-invocation: true
 ---
 
@@ -71,7 +71,7 @@ audit-only even with combined merge wording. For other selections, a root reques
 to review **and merge** delegates once per selected PR to merge-pr. Its parent-owned
 review-pr call returns evidence to merge-pr without delegating again, even
 when the original prompt includes merge intent. This is calling context, not
-a public mode flag. Help, report-only and active SDLC limits take precedence.
+a public mode flag. Help, report-only and retained historical ownership limits take precedence.
 
 An explicit review-and-close request includes independently resolved directly
 closing-linked issues unless the user excludes issue changes. “Only PR #N”
@@ -114,30 +114,14 @@ This release grants no push, PR or merge authority. On an explicit publication
 request, retain ordinary selected-branch reuse, repository-root `git add -A`,
 current-base review and protected merge rules. Do not collect other worktrees.
 
-## Active Agentic SDLC Review Mode
+## Retained Historical Ownership
 
-When the PR maps to a matching active Agentic SDLC run, this mode overrides the
-generic review-and-fix behavior below. Review is findings-and-readiness-only:
-
-- Reload the active run, current checkpoint, execution coordinator, commit
-  evidence, UAT evidence, recorded PR evidence, and current GitHub PR state.
-- Require the local clean `HEAD`, recorded `promoted_head`, and PR head SHA to
-  be identical before calling the handoff reviewable. Disagreement maps to
-  `PR_HEAD_DRIFT`.
-- Read the base/head diff, checks, review decision, comments, conflicts, specs,
-  and SDLC evidence. Record a concise local readiness result when private run
-  state is writable.
-- Do not check out or switch branches, edit files, run mutating formatters,
-  commit, amend, merge, rebase, update the branch, resolve conflicts, push, or
-  otherwise change the PR head.
-
-Any finding that requires a branch change is a coordinator input, not a repair
-inside `review-pr`. Classify it with `sdlc-classify-failure`, route it through
-`sdlc-start`, and invalidate every affected downstream gate. The workflow must
-validate, test, evaluate, update documentation, align, seal/promote, re-evaluate optional UAT obligations,
-and republish a new exact SHA before review resumes. `sdlc-merge-pr` remains the
-only Agentic SDLC merge path and requires explicit merge authority, including an already accepted run-level
-merge completion boundary. Do not ask again for that existing authority.
+For a PR bound to archived SDLC state, inspect only the diff, existing evidence
+and remote status, then report findings in chat. Do not change local or remote
+state, publish attestations, write historical run evidence or delegate merge.
+Preserve the recorded ownership and exact head; archived coordinator/classifier
+skills cannot be invoked. Ordinary repair or publication requires a supported,
+owner-verified resolution of the historical binding.
 
 ## Sibling Skill Routing
 
@@ -215,7 +199,7 @@ first; repair proven defects, then reconcile canonical specs before final review
    before delegating any selected PR. The actual issue skill advises read-only;
    incomplete supporting discovery keeps dependent effects pending.
    Route terminal audits to completion-only assessment before local or
-   enrolled dispatch, never new repair or merge admission. Active Agentic SDLC
+   enrolled dispatch, never new repair or merge admission. Retained historical SDLC
    retains its read-only mode. For other ordinary root combined review-and-merge
    requests, delegate once per PR to merge-pr with the original intent/receipt
    and supported shared-issue context. Collect each outcome into the same batch
@@ -321,9 +305,9 @@ URLs, customer data, raw logs, or one-off local state.
 - A private Git repository is not a security sandbox for contributor programs.
   Preserve the restricted test boundary in contribution assessment.
 - Default behavior is review-and-fix, not report-only, unless the user asks for
-  audit-only output or active Agentic SDLC review mode applies.
-- In active Agentic SDLC review mode, never mutate the exact promoted PR head;
-  findings that require changes must return to `sdlc-classify-failure`.
+  audit-only output or a retained historical binding applies.
+- For retained historical bindings, never mutate the exact PR head or invoke
+  archived classifiers; report the ownership blocker in chat.
 - A PR link or number is authoritative. Do not ignore it and review the current
   branch instead.
 - Use sibling skills selectively by changed surface; do not turn every PR review

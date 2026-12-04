@@ -4,7 +4,70 @@ All notable changes to the reusable Agent Skills are tracked here.
 
 ## [Unreleased]
 
-### Changed
+- Run auth-hook installation and secret-scanner regressions against the retained
+  Worktree hook owner and current installation inventory after SDLC retirement.
+
+- Align the commit contract regression with current-checkout Implement while
+  retaining unrelated-work preservation and explicit commit/publication ownership.
+
+- Freeze the installer preflight dependency in repair-evaluation snapshots so
+  scoped native installation trials use the complete reviewed installer bundle.
+
+- Preserve the absent-branch guard for isolated new-PR preparation when repairing
+  missing tracking references in ordinary existing-branch publication.
+
+- Reject scoped shared-support and hook-only upgrades before writes when a
+  retained hook would lose a required dependency. Require the explicit owning
+  hook bundle instead of silently expanding the selected installation.
+
+- Repair scoped installer regression fixtures after SDLC retirement and run
+  the current Worktree hook installation checks in CI for both supported hosts.
+
+- Add optional project-owned release version preparation/checks with frozen
+  contract identity, bounded execution and exact merged-source verification.
+  Preserve existing no-contract, SCM, non-Python and enrolled release workflows.
+
+- Ignore retained SDLC project registrations in passive session reporting, so
+  archived watcher snapshots no longer trigger recurring stale-report warnings.
+  Preserve historical records and current Implement reporting safeguards.
+
+- Detach all current skill guidance and CI fixtures from archived SDLC owners;
+  reject retired phase/merge admission and remove automatic SDLC continuation
+  while preserving shared hooks, ownership guards and historical evidence.
+
+- Align remaining skill evaluation and authoring guidance with SDLC retirement;
+  preserve historical ownership without advertising archived callers or gates.
+
+- Deprecate and remove all twenty `sdlc-*` skills from the active source and
+  plugin catalogs after uninstalling both host copies. Preserve complete source
+  folders externally, including existing edits. Keep shared workflow hooks,
+  libraries and historical state; Worktree now owns their source. Make the
+  troubleshooting continuation policy self-contained and retire obsolete
+  SDLC examples and CI invocations.
+
+- Separate Implement from SDLC: use self-contained current-checkout coding
+  guidance and independent installation, verification and generic support.
+  Preserve the existing SDLC skills and their behavior; qualify independence
+  using disposable catalogs with every SDLC skill absent.
+
+- Allow the commit publication owner to verify a missing remote-tracking
+  baseline against the exact local intake head in single-branch clones,
+  preserving remote-drift rejection and guarded non-force updates.
+
+- Make Implement and SDLC use one lead, bounded verified increments and optional
+  independent native workers up to eight. Keep engineering skills on demand and
+  preserve acceptance, candidates, failures and remaining budgets.
+- Remove mandatory runner/SQLite and full-phase installation prerequisites.
+  Keep prior runtime records historical, with a quiescent one-off handoff.
+- Replace SessionStart reconnect with bounded report-only session/tool hooks.
+  Remove desktop transport; validate safe reports, mark staleness and deduplicate
+  for sixty seconds per session. No hook dispatch or idle wake.
+- Align entry prompts, phase contracts, installation checks and documentation
+  with lead-owned assignment, review, integration and continuation.
+- Allow ordinary paired specification publication after an authenticated,
+  quiescent migration retires the old workflow lease. Preserve current-proof
+  checks, known worker exclusions and document/Git comparisons without restarting
+  the former coordinator.
 
 - Include initial phase and setup-recovery regressions in CI and qualify setup
   recovery in the verification catalog. Keep shared HQ fixtures out of unittest

@@ -55,8 +55,7 @@ matter?".
   diligence on one focal technology or recommendation-changing claim to either
   workflow.
 - `system-design-rules` owns checklist-style review of an existing proposal.
-- `$sdlc-start <objective>` and the relevant `sdlc-*` skills own Agentic SDLC context packs
-  and committed SDLC artifacts.
+- `maintain-project-specs` owns canonical requirements and design publication.
 
 ## Design evidence coverage
 

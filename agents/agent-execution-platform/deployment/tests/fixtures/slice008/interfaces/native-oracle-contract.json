@@ -1,0 +1,89 @@
+{
+  "status": "proposed executable harness design; not implemented or qualified",
+  "proposed_paths": {
+    "driver": "tests/fixtures/slice008/check.py",
+    "supervisor": "tests/fixtures/slice008/supervision.py",
+    "inventory": "tests/fixtures/slice008/inventory.json",
+    "support": "deployment/tests/slice008_crypto_support.py",
+    "protected_probe": "deployment/tests/fixtures/slice008/crypto_probe.py"
+  },
+  "claim_note": "Coordinator initial-TDD exact claims must cover the root tests/fixtures/slice008 prefix separately from deployment/tests/fixtures/slice008; they are not interchangeable. Workers do not modify these oracles.",
+  "existing_evidence": {
+    "cosign_version": "3.1.6",
+    "platform": "Darwin arm64 only",
+    "binary_sha256": "0ce6045c42e9f21427b3a8b70d54b130ca35cdd88a38358cc303fc6fec7366ba",
+    "binary_bytes": 99904258,
+    "qualification_receipt_sha256": "d5f947a3a4d48f6d18315c53c5decc407d140a88a53603bd089330af33ae4235",
+    "five_observed_trials": [
+      "valid:0",
+      "altered-payload:1",
+      "wrong-key:1",
+      "malformed-bundle:1",
+      "valid-recheck:0"
+    ],
+    "distinct_outcome_categories": 4,
+    "boundary": "Reuse authentication and five bounded tool trials only. They do not qualify this new child-stop/reap protocol or Linux execution."
+  },
+  "actual_tool_profile": {
+    "signature_mode": "protected-key offline",
+    "verify_argv_tokens": [
+      "PINNED_EXECUTABLE",
+      "verify-blob",
+      "--key",
+      "PUBLIC_KEY_FILE",
+      "--bundle",
+      "BUNDLE_FILE",
+      "--insecure-ignore-tlog=true",
+      "PAYLOAD_FILE"
+    ],
+    "tokens_are": "Names of protected runtime input fields, not literal executable placeholders; owner resolves them before trial and binds exact bytes/modes/paths privately.",
+    "public_fingerprint": "lowercase SHA256 of DER SubjectPublicKeyInfo; reject malformed/private/key-digest mismatch",
+    "service_roots": "explicitly absent for this fixed key profile; bootstrap TUF authenticity is not a product service-root prerequisite",
+    "claims_excluded": [
+      "transparency",
+      "timestamp",
+      "public Rekor/registry writes",
+      "fallback crypto",
+      "Linux native execution"
+    ]
+  },
+  "supervisor": {
+    "owner": "Root driver owns disposable probe process group. Only the probe leader starts a new session; its actual Cosign children inherit it. Register ownership before permitting probe effects.",
+    "lifetime": "Retain the unreaped leader identity and exact owned membership until native descendants and leader are reconciled. Healthy leader waits for parent release after safe result. Unexpected leader exit is not proof descendants are gone.",
+    "monitor": "Use a qualified platform-specific process-membership observation; establish it before acceptance. Group identity plus unreaped leader protects signalling from PID reuse. No broad process-name kills.",
+    "healthy_work_timeout_seconds": null,
+    "failure_cleanup_grace_seconds": 5,
+    "output_limit_bytes": 65536,
+    "cancellation": "Forward caller cancellation first. Product gets its own five-second owned-child cleanup bound. If it fails, freeze trial as failed, then outer fixture gets a separate five-second exact-group cleanup grace. Cleanup cannot convert the product result to pass.",
+    "unreconciled": "Keep lease/custody and resource evidence, stop dependent trials; never declare cleanup merely from kill exit status.",
+    "external_resources": "Native groups do not own Kubernetes objects, containers, databases or remote services. Each resource owner uses its exact declared cleanup path and independent baseline reconciliation.",
+    "sensitive_output": "Probe sends only bounded safe enum/count/elapsed report <=1024 bytes through a dedicated pipe. Discard stdout/stderr while counting <=65536 combined bytes. Never persist full argv, environment, exceptions/tracebacks, private PEM or password. Source failures outside protected probes use ordinary bounded sanitized reports."
+  },
+  "actual_child_protocol": [
+    "Independently verify frozen positive payload/bundle/key with authenticated pinned Cosign under actual OS network denial before starting product trial.",
+    "Start disposable probe, lazy-import product, pass a real initially unset Event. Keep one strong reference to real Popen; disable no production behavior.",
+    "Only at product _process subprocess.Popen lookup, forward exact executable/argv/env/options to real Popen. Immediately SIGSTOP the actual returned child, then waitpid(child_pid, WUNTRACED). Record STOPPED only if actual stopped state is observed. Return the real handle; do not throw inside constructor after child creation.",
+    "Forward _process._own_child(real_handle); only after actual custody registration returns signal READY to probe main thread. Main sets Event and starts cancellation clock. The separate during-spawn unit case signals between STOPPED and READY intentionally. Fixture sends no SIGCONT/TERM/KILL and performs no reaping before product outcome.",
+    "Require exact CancelledError with no cleanup failure cause within five seconds, empty scratch and unchanged writable input byte/mode/path inventory.",
+    "Before fixture cleanup, independently call waitpid(child_pid, WNOHANG): ChildProcessError proves already reaped; zero means live failure; returned pid means observer reaped a zombie and product failed. No competing SIGCHLD reaper, Popen.poll or Popen.wait is allowed in observer.",
+    "No stop observation, child exit before stop, unavailable OS primitive or startup/tool problem is setup_inconclusive/setup_error, never passing refusal. Preserve evidence; no automatic retry or fake child fallback.",
+    "Freeze outcome before any exact-owned fixture recovery. After actual cleanup and restored baseline, independent positive recheck is mandatory. Direct-child proof and outer group proof are separate."
+  ],
+  "private_key_probe": "Use agents/agent-execution-platform/deployment/tests/fixtures/slice008/interfaces/private-key-test-design.md with SHA256 6b6a7ec2eef80530bc1cc51604f83f338d9aaef10dd8283f6835203f44aab8f6. Generate only in later authorized protected runtime, derive matching public DER-SPKI fingerprint, feed actual private bytes as trusted public material, require ValueError(\"trust_key\") and zero native verification calls; protected cleanup precedes safe report. No fixture materialization in this proposal.",
+  "qualification_plan": {
+    "ordered_trials": [
+      "native positive control with actual OS no-network",
+      "supervisor normal child and leader reconciliation",
+      "forwarding observer proves exact native identity",
+      "fast-exit race classified setup_inconclusive",
+      "actual stopped-child cancellation/reaping protocol",
+      "failure cleanup leaves failed outcome and reconciles exact group",
+      "post-trial native positive control"
+    ],
+    "must_freeze": "Exact platform primitives, process observation, OS deny policy, supervisor source/hash and source-to-report schema before any product acceptance.",
+    "existing_helpers_not_sufficient": [
+      "tools/foundation-validation/check.py:145 uses subprocess.run capture_output and has no SLICE008 mode at467-481",
+      "bootstrap qualification_process.py uses direct-child Popen/default30s timeout, no group reconciliation and unsuitable sensitive argv/output receipt path"
+    ]
+  }
+}

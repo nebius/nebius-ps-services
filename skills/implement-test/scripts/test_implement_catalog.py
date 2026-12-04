@@ -35,7 +35,7 @@ class CatalogTests(unittest.TestCase):
             self.addCleanup(patcher.stop)
 
     def test_changed_deleted_and_symlink_inputs_invalidate_next_boundary(self):
-        frozen = catalog.snapshot()
+        frozen = catalog.native_snapshot()
         catalog.validate_record(frozen)
         self.file.write_text("changed\n")
         with self.assertRaises(LifecycleError):
@@ -54,7 +54,7 @@ class CatalogTests(unittest.TestCase):
         with self.assertRaises(LifecycleError):
             catalog.preflight(private)
         value = catalog.publish_preflight(
-            private, catalog.snapshot(), {"deterministic": "PASS", "stages": [], "verification": successful_verification()}
+            private, catalog.native_snapshot(), {"deterministic": "PASS", "stages": [], "verification": successful_verification()}
         )
         run = private / "runs/generation"
         (run / "evidence").mkdir(parents=True)
@@ -75,7 +75,7 @@ class CatalogTests(unittest.TestCase):
     def test_failing_preflight_cannot_issue_binding(self):
         with self.assertRaises(LifecycleError):
             catalog.publish_preflight(
-                self.root / "owner", catalog.snapshot(), {"deterministic": "FAIL"}
+                self.root / "owner", catalog.native_snapshot(), {"deterministic": "FAIL"}
             )
         self.assertFalse((self.root / "owner/preflight.json").exists())
 

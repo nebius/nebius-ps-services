@@ -17,7 +17,7 @@ The skill never installs or configures the MCP server, repairs authentication,
 changes IAM, issues static keys, or mutates Grafana. Missing server,
 configuration, or authentication belongs to the explicit
 `$install-grafana-mcp-for-nebius` workflow for direct user queries. When
-embedded by `troubleshoot` or `sdlc-evaluate`, the same failure returns
+embedded by `troubleshoot`, it returns
 `unavailable` and disables observability for that workflow run without setup or
 retry.
 
@@ -49,8 +49,9 @@ or retry policy.
 
 ## Evidence Provider
 
-`troubleshoot` and `sdlc-evaluate` may invoke this skill as a bounded evidence
-provider after they establish that runtime telemetry can change a named
+`troubleshoot` uses this skill as a bounded evidence provider. Archived SDLC
+consumers are rejected before queries. The current consumer must
+establish that runtime telemetry can change a named
 hypothesis or predefined operational criterion. Both consumers record
 non-Grafana provenance for one matching signal and pass one structured
 `signal_fit`; evaluation also passes one `criterion_fit` with the exact

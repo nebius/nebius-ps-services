@@ -807,7 +807,7 @@ class AgentNebiusAuthHookInstallRegistrationTest(unittest.TestCase):
         self.assertEqual(entry["target_sha"], self.file_sha256(target))
 
     def test_install_all_hooks_overwrites_existing_nested_hook_file(self) -> None:
-        target = self.installed_hook_target("tests/test_sdlc_hooks.py")
+        target = self.installed_hook_target("tests/test_local_workflow_hooks.py")
         target.parent.mkdir(parents=True, exist_ok=True)
         custom_hook = "# local nested hook customization\n"
         target.write_text(custom_hook, encoding="utf-8")
@@ -817,18 +817,18 @@ class AgentNebiusAuthHookInstallRegistrationTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         source_hook = (
             self.repo_root
-            / "sdlc-start"
+            / "worktree"
             / "assets"
             / "hooks"
             / "tests"
-            / "test_sdlc_hooks.py"
+            / "test_local_workflow_hooks.py"
         )
         self.assertEqual(
             target.read_text(encoding="utf-8"), source_hook.read_text(encoding="utf-8")
         )
         backups = list(
             (self.codex_home / ".install-hooks-state" / "backups").glob(
-                "*/tests/test_sdlc_hooks.py"
+                "*/tests/test_local_workflow_hooks.py"
             )
         )
         self.assertEqual(len(backups), 1)
@@ -899,17 +899,17 @@ class AgentNebiusAuthHookInstallRegistrationTest(unittest.TestCase):
         self.assertIn("unchanged config-codex/assets/hooks", second.stdout)
         self.assertIn("unchanged maintain-project-specs/assets/hooks", second.stdout)
         self.assertNotIn("prompt-session-intake/assets/hooks", second.stdout)
-        self.assertIn("unchanged sdlc-start/assets/hooks", second.stdout)
+        self.assertIn("unchanged worktree/assets/hooks", second.stdout)
         self.assertIn("unchanged troubleshoot/assets/hooks", second.stdout)
         self.assertIn("unchanged shared runtime", second.stdout)
         self.assertIn("files: unchanged 3", second.stdout)
         self.assertIn("files: unchanged 4", second.stdout)
         self.assertIn("files: unchanged 5", second.stdout)
-        self.assertIn("files: unchanged 9", second.stdout)
+        self.assertIn("files: unchanged 13", second.stdout)
         self.assertIn("registrations: unchanged 1", second.stdout)
         self.assertIn("registrations: unchanged 2", second.stdout)
         self.assertIn(
-            "Summary: files updated 0, unchanged 30; registrations unchanged 11",
+            "Summary: files updated 0, unchanged 34; registrations unchanged 14",
             second.stdout,
         )
         self.assertTrue(
@@ -1248,14 +1248,14 @@ class AgentNebiusAuthHookInstallRegistrationTest(unittest.TestCase):
         self.assertNotIn("fake-token", updated_command)
         self.assertFalse(call_log.exists())
 
-        sdlc_hook_dir = self.repo_root / "sdlc-start" / "assets" / "hooks"
+        policy_hook_dir = self.repo_root / "worktree" / "assets" / "hooks"
         scanner_result = subprocess.run(
             [
                 sys.executable,
                 "-c",
                 (
                     "import sys; "
-                    f"sys.path.insert(0, {str(sdlc_hook_dir)!r}); "
+                    f"sys.path.insert(0, {str(policy_hook_dir)!r}); "
                     "from lib.sdlc_policy import secret_finding; "
                     "raise SystemExit(1 if secret_finding(sys.stdin.read()) else 0)"
                 ),

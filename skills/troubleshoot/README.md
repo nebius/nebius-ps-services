@@ -100,12 +100,17 @@ existing private boundary does not make a repair design-scale.
 The handoff supplies the proven causal chain, violated invariant, requirements,
 constraints, non-goals, fixed technologies, and regression oracle. `design`
 owns the solution design and `/plan` handoff; `troubleshoot` retains causal
-proof, post-implementation verification, and final reporting. Inside Agentic
-SDLC, the causal handoff goes first to `sdlc-classify-failure`, which records
+proof, post-implementation verification, and final reporting. In the archived
+Agentic SDLC integration, the causal handoff went first to
+`sdlc-classify-failure`, which records
 the failure class, retry state, and `next_recommended_skill`; the coordinator
 then routes to the recorded design, plan, or other owning phase.
 
-## Agentic SDLC Diagnostic Mode
+## Historical Agentic SDLC Diagnostic Mode
+
+This section documents archived integration contracts. The SDLC classifier and
+coordinator skills are unavailable in the current catalog; these are not current
+invocation instructions.
 
 `troubleshoot` is absent from the happy path. Every distinct coordinator, wave
 or task issue receives bounded skill triage. An already proven mechanical cause
@@ -143,7 +148,7 @@ persists privately across marker replacement; the tenth failed repair enters
 Unresolved-queue. Select independent work and perform unresolved review at the
 end. A fresh session or routine continuation does not renew exhausted attempts.
 Nested SDLC Troubleshoot uses the classifier's existing allowance and queue.
-See [the shared continuation policy](../sdlc-start/references/continuation-policy.md).
+See [the shared continuation policy](references/continuation-policy.md).
 
 Optional numeric session-profile flags remain explicit user constraints, up to
 ten attempts and 180 active minutes. Existing numeric deadlines remain binding;
@@ -349,8 +354,8 @@ activation. Use fresh Codex sessions for positive and negative trigger checks.
 
 ## Adaptive Refactor Qualification
 
-The core guide is 288 logical lines (baseline: 629). Detailed SDLC handoffs,
-marker lifecycle and report delivery have explicit conditional references;
+The core guide keeps detailed design handoffs, marker lifecycle and report
+delivery in explicit conditional references;
 provider admission remains in the observability adapter. Hook state schemas,
 public budget flags, report classes, shared Stop arbitration and trusted-loader
 ownership are unchanged. Hooks do not prove semantic causality or novelty.

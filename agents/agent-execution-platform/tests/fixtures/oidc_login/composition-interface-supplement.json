@@ -1,0 +1,65 @@
+{
+  "schema": "private/slice006-composition-interface-supplement-v1",
+  "status": "root_selected_private_details_pending_tdd_source_review",
+  "observed_at": "2026-11-29T18:50:14.642966+00:00",
+  "plan": {
+    "path": "plans/SLICE-006.plan.v3.md",
+    "sha256": "7eecd9845dccc3b6049e371264942eb4af06c3724e42d3ef8533d7af76a76983"
+  },
+  "interface": {
+    "path": "evidence/SLICE-006/interfaces-0003.json",
+    "sha256": "545975804cc490708f761d6043a889a0729484d8a8a6ffe24e85f900ad12e6fb"
+  },
+  "boundary": "Private implementation and oracle wiring within existing TASK-005 and initial TDD claims. No public field, accepted criterion, locked plan or earlier evidence changed. No implementation/runtime authority from this record.",
+  "session_metadata": {
+    "closed_keys": [
+      "authorization_revision",
+      "recovery_generation",
+      "sensitive_authentication_proof"
+    ],
+    "ordinary_proof": null,
+    "sensitive_proof": "Exact canonical 15-field SensitiveAuthenticationProof; no added public SessionView field.",
+    "revision": "Actual current product-resolved principal authorization revision at session creation."
+  },
+  "construction": {
+    "signature": "Authentication(domain, issuer)",
+    "login_context": [
+      "credential_resolver",
+      "recovery"
+    ],
+    "recovery_type": "PinnedRecoveryGeneration",
+    "owner": "create_app constructs resolver and reads/pins recovery internally, attaches required private Domain context before serving. No public resolver injection, ambient guess or credential fallback.",
+    "guards": "Unsupported-provider refusal precedes custody access; supported login requires the context."
+  },
+  "transaction_payload": {
+    "closed_keys": [
+      "purpose",
+      "tenant_id",
+      "provider_id",
+      "provider_revision",
+      "authorization_revision",
+      "credential_generation",
+      "recovery_generation",
+      "client_id",
+      "redirect_uri",
+      "nonce",
+      "verifier",
+      "transaction_started_at",
+      "expires_at",
+      "predecessor"
+    ],
+    "purpose": [
+      "login",
+      "sensitive_reauthentication"
+    ],
+    "time": "Strict aware UTC RFC3339 strings with canonical serialization.",
+    "predecessor": "Null ordinary; sensitive closed principal_id, session_id, issuer, subject.",
+    "authorization_revision": "Null ordinary, because principal is unresolved until verified identity; strict exact live predecessor revision for sensitive purpose. Never infer tenant revision equals principal revision.",
+    "cross_checks": "Immutable DB tenant/provider/revision/state/browser columns and current credential/recovery/authorization must agree before effects; no old material unseal fallback."
+  },
+  "early_callback_regression": "Preserve existing two DB calls and DELETE-before-provider SELECT, with RETURNING payload,provider_revision then SELECT connection,profile,credential_location; preserve cardinality-before-key-decode and no identity effects.",
+  "profile_lookup": "Use same-tenant server-owned approved canonical profile selected by request canonical profile ID. Require one distinct complete canonical value; identical stored copies may coalesce, conflicting values deny before effects. No browser profile bytes, inferred approval, new public registry or ambient lookup. A deployment-seeded approved profile is an explicit prerequisite.",
+  "private_identifiers": "Use existing SHA256 of actual opaque state and session cookie as transaction_id/state_hash and session_id/session_hash; independent fixture computation, no production decoder callback.",
+  "rollback_trial": "One explicitly declared isolated tenant-bound pre-freeze database trigger and nontransactional hit counter may reject only proof-bearing successor writes. Verify actual trigger hit and authoritative predecessor/proof/CSRF preservation, no successor. No post-freeze fixture writes; clean happy-path trials separate; exact cleanup. This is fault-injection rollback evidence, not product success or deployed qualification.",
+  "review": "Full-login author confirmed profile lookup and ordinary-null revision against current canonical schemas; adapter author supplied exact payload/context proposal. Independent source review and runtime qualification remain mandatory."
+}

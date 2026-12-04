@@ -49,7 +49,7 @@ declared scope.` under `Not verified`.
 ## Blocked Handoff
 
 Apply this contract when work remains blocked, unresolved, or needs human input,
-including an SDLC coordinator's final incomplete response. Keep the four report
+including a parent agent's final incomplete response. Keep the four report
 sections; use one compact entry per blocker rather than a raw investigation log.
 
 - **Outcome:** Say whether the workflow is running, paused or stopped and what
@@ -127,6 +127,5 @@ verbatim. An exhausted issue remains in Unresolved-queue for final review; selec
 independent work without renewing its allowance. Explicit earlier user
 constraints queue their actual reason without resetting issue history.
 
-In Agentic SDLC diagnostic mode, return the required `diagnosis-v3` to
-`sdlc-classify-failure`, including the result, confidence, owner handoff or
-exact missing evidence, instrumentation cleanup, and return route.
+Report ordinary diagnosis through this report contract. Archived classifier
+routes cannot be invoked; preserve historical ownership and explain any blocker.

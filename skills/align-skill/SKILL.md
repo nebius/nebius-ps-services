@@ -322,17 +322,11 @@ contract:
 - Use `false` when the skill must be explicitly invoked by the user or
   coordinator, such as Git commit/push/PR/merge flows, release/publish flows,
   ordinary auth or local setup, high-risk security mutation, container attachment,
-  external MCP installation, workflow test harnesses, or any `sdlc-*` Agentic
-  SDLC phase.
+  external MCP installation, or workflow test harnesses.
 - A narrowly scoped setup skill may use `true` only when implicit selection is
   read-only diagnosis/planning and a machine-checkable `## Invocation Policy`
   requires a displayed plan plus explicit current-turn confirmation before
   every IAM, credential, profile, hook, or equivalent mutation.
-- For Agentic SDLC phase skills, keep the description prefix
-  `Use only as part of the Agentic SDLC workflow;` and set
-  `allow_implicit_invocation: false`. The explicit external
-  `sdlc-workflow-test` verifier keeps an outside-workflow description and also
-  sets `allow_implicit_invocation: false`.
 - If a skill's front matter, Non-Goals, Guardrails, or workflow says it should
   run only after an explicit request, encode that requirement in
   `agents/openai.yaml` instead of relying on prose alone.

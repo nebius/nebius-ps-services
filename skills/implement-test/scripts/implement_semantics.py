@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import importlib
 import json
 import os
 import re
@@ -26,17 +25,17 @@ TOP_KEYS = {
     "artifacts",
 }
 ORCHESTRATION_KEYS = {
-    "dependency_waves",
+    "dependency_graph",
     "worker_isolation",
     "reviewed_commits",
-    "ordered_integration",
+    "checked_integration",
     "local_delivery",
     "direct_intake",
-    "immutable_basis",
+    "pinned_runner",
     "slot_refill",
     "native_overlap",
     "final_alignment",
-    "already_complete",
+    "completed_continuation",
 }
 APPLICATION_KEYS = {
     "frontend",
@@ -57,118 +56,46 @@ APPLICATION_EVIDENCE_KEYS = {
     "database_task",
     "persisted_after_restart",
 }
-ASSIGNMENT_CONTEXT_KEYS = (
-    "dependencies",
-    "goal",
-    "validation",
-    "done_criteria",
-    "requirements",
-    "write_claims",
-    "conflict_domains",
-)
-
-
-def _assignment_context_errors(
-    task: dict[str, Any],
-    assignment: dict[str, Any],
-    liveness: dict[str, object],
-) -> list[str]:
-    errors = [
-        f"assignment {key} does not match its canonical task"
-        for key in ASSIGNMENT_CONTEXT_KEYS
-        if assignment.get(key) != task.get(key)
-    ]
-    if assignment.get("worker_profile") != liveness["worker_profile"]:
-        errors.append("assignment worker profile does not match its canonical task")
-    if assignment.get("health_policy") != liveness["health_policy"]:
-        errors.append("assignment health policy does not match its canonical task")
+def _dependency_contract_errors(tasks: Any) -> list[str]:
+    if not isinstance(tasks, list) or not all(isinstance(task, dict) for task in tasks):
+        return ["runner tasks are missing"]
+    scripts = str(Path(__file__).resolve().parents[2] / "worktree/scripts")
+    if scripts not in sys.path:
+        sys.path.insert(0, scripts)
+    from local_workflow.store import paths_conflict
+    first = [task for task in tasks if not task.get("depends_on")]
+    errors = []
+    for index, left in enumerate(first):
+        for right in first[index + 1:]:
+            if any(paths_conflict(a, b) for a in left["write_paths"] for b in right["write_paths"]):
+                errors.append("independent tier write paths overlap")
+    owners = set()
+    for tier in ("app/frontend", "app/api", "app/database"):
+        selected = [task["id"] for task in first if tier + "/**" in task["write_paths"]]
+        if len(selected) != 1:
+            errors.append("each tier requires one independent owner")
+        owners.update(selected)
+    if len(owners) != 3:
+        errors.append("three distinct tier owners are required")
+    integration = [task for task in tasks if "compose.yaml" in task["write_paths"]]
+    if len(integration) != 1 or not owners.issubset(set(integration[0]["depends_on"])):
+        errors.append("compose integration must depend on all tier owners")
     return errors
 
 
-def _claims_overlap(left: dict[str, Any], right: dict[str, Any]) -> bool:
-    left_kind, right_kind = left.get("kind"), right.get("kind")
-    left_path, right_path = left.get("path"), right.get("path")
-    if left_kind not in {"exact", "prefix"} or right_kind not in {
-        "exact",
-        "prefix",
-    }:
-        return True
-    if not isinstance(left_path, str) or not isinstance(right_path, str):
-        return True
-    if left_kind == right_kind == "exact":
-        return left_path == right_path
-    if left_kind == right_kind == "prefix":
-        return (
-            left_path == right_path
-            or left_path.startswith(right_path + "/")
-            or right_path.startswith(left_path + "/")
-        )
-    if left_kind == "prefix":
-        return right_path == left_path or right_path.startswith(left_path + "/")
-    return left_path == right_path or left_path.startswith(right_path + "/")
-
-
-def _claim_covers(claim: dict[str, Any], required: str) -> bool:
-    path = claim.get("path")
-    if not isinstance(path, str):
-        return False
-    if claim.get("kind") == "prefix":
-        return required == path or required.startswith(path + "/")
-    return required == path or path.startswith(required + "/")
-
-
-def _dependency_contract_errors(wave_index: Any) -> list[str]:
-    if not isinstance(wave_index, list) or len(wave_index) < 2:
-        return ["at least two dependency waves are required"]
-    first_tasks = wave_index[0].get("tasks")
-    if not isinstance(first_tasks, list) or not first_tasks:
-        return ["first dependency wave has no tasks"]
-    errors: list[str] = []
-    for index, left in enumerate(first_tasks):
-        left_claims = left.get("write_claims")
-        if not isinstance(left_claims, list):
-            errors.append("first-wave task has invalid write claims")
-            continue
-        for right in first_tasks[index + 1 :]:
-            right_claims = right.get("write_claims")
-            if not isinstance(right_claims, list):
-                errors.append("first-wave task has invalid write claims")
-                continue
-            if any(
-                _claims_overlap(left_claim, right_claim)
-                for left_claim in left_claims
-                for right_claim in right_claims
-            ):
-                errors.append("first-wave task write claims overlap")
-    tier_task_ids: set[str] = set()
-    for required in ("project-a/app/frontend", "project-a/app/api", "project-a/app/database"):
-        owners = {
-            str(task.get("task_id"))
-            for task in first_tasks
-            if isinstance(task.get("write_claims"), list)
-            and any(_claim_covers(claim, required) for claim in task["write_claims"])
-        }
-        owners.discard("None")
-        if len(owners) != 1:
-            errors.append(f"first wave must have one owner for {required}")
-        tier_task_ids.update(owners)
-    if len(tier_task_ids) != 3:
-        errors.append("first wave must have three distinct tier task owners")
-    integration_tasks = [
-        task
-        for wave in wave_index[1:]
-        for task in wave.get("tasks", [])
-        if isinstance(task.get("write_claims"), list)
-        and any(
-            claim.get("kind") == "exact" and claim.get("path") == "project-a/compose.yaml"
-            for claim in task["write_claims"]
-        )
-    ]
-    if len(integration_tasks) != 1:
-        errors.append("later waves must have one exact compose.yaml owner")
-    elif not tier_task_ids.issubset(set(integration_tasks[0].get("dependencies", []))):
-        errors.append("integration task must depend on every first-wave tier task")
-    return errors
+def _project_tasks(observed):
+    """Namespace finite graphs and retain the project's serial batch boundary."""
+    tasks, previous = [], []
+    for batch in observed["runs"]:
+        prefix = batch["run"]["run_id"] + ":"
+        current = []
+        for task in batch["run"]["plan"]["tasks"]:
+            identity = prefix + task["id"]
+            tasks.append({**task, "id": identity,
+                          "depends_on": previous + [prefix + item for item in task["depends_on"]]})
+            current.append(identity)
+        previous = previous + current
+    return tasks
 
 
 def _boolean_map(value: Any, keys: set[str], label: str, errors: list[str]) -> None:
@@ -285,324 +212,43 @@ def _git(project: Path, *arguments: str) -> str:
     return completed.stdout.strip()
 
 
-def _validate_admission_basis(run_dir, assignment, admission, basis, impact, state):
-    """Bind completed work to its basis and the final owner reconciliation chain."""
-    fingerprint = assignment["basis_sha256"]
-    if admission.get("basis_sha256") != fingerprint:
-        raise ValueError("admission does not bind the assignment basis")
-    historical = state.read(
-        run_dir / "bases" / assignment["execution_id"] / (fingerprint + ".json")
-    )
-    if impact.canonical_digest(historical) != fingerprint:
-        raise ValueError("historical assignment basis was modified")
-    lineage = {"impact_sha256", "spec_receipt_sha256", "spec_transition_sha256", "plan_action"}
-    if any(value.get("plan_action") not in {"retain_plan", "replan_required"}
-           for value in (historical, basis)):
-        raise ValueError("completed assignment has a different execution contract")
-    if ({k: v for k, v in historical.items() if k not in lineage}
-            != {k: v for k, v in basis.items() if k not in lineage}):
-        raise ValueError("completed assignment has a different execution contract")
-    if historical == basis:
-        return
-
-    # Final owner reconciliation may advance spec receipts after all workers
-    # finish. It must not change any task, objective, helper or input identity.
-    paths = list((run_dir / "objective-impact").glob("attempt-*.json"))
-    if not 1 <= len(paths) <= 256 or sum(p.lstat().st_size for p in paths) > 16 * 1024 * 1024:
-        raise ValueError("impact history exceeds verifier bounds")
-    receipts = {}
-    for path in paths:
-        receipt = impact._read(path, "historical objective impact receipt")
-        generation = receipt.get("generation")
-        if type(generation) is not int or generation < 1 or path.name != f"attempt-{generation:04d}.json":
-            raise ValueError("impact history has an invalid generation")
-        receipts[impact.canonical_digest(receipt)] = receipt
-
-    def bound_receipt(value):
-        receipt = receipts.get(value["impact_sha256"])
-        if receipt is None or any(receipt.get(k) != value.get(k) for k in lineage - {"impact_sha256"}):
-            raise ValueError("execution basis lacks its hash-bound impact receipt")
-        return receipt
-
-    previous = bound_receipt(historical)
-    current = bound_receipt(basis)
-    receipt_changes = {
-        "generation", "prior_impact_sha256", "requirements_sha256", "design_sha256",
-        "spec_receipt_sha256", "spec_transition", "spec_transition_sha256",
-        "coverage", "effects", "plan_action",
-    }
-    identity = {k: v for k, v in previous.items() if k not in receipt_changes}
-    visited = set()
-    while impact.canonical_digest(current) != historical["impact_sha256"]:
-        digest = impact.canonical_digest(current)
-        if digest in visited or {k: v for k, v in current.items() if k not in receipt_changes} != identity:
-            raise ValueError("impact ancestry changes the accepted execution contract")
-        visited.add(digest)
-        transition = current.get("spec_transition")
-        parent = receipts.get(current.get("prior_impact_sha256"))
-        if (
-            not isinstance(transition, dict)
-            or set(transition) != {"reason", "prior_impact_sha256", "prior_spec_receipt_sha256", "next_spec_receipt_sha256"}
-            or impact.canonical_digest(transition) != current.get("spec_transition_sha256")
-            or transition["reason"] != "owner_reconciliation"
-            or parent is None
-            or parent["generation"] >= current["generation"]
-            or transition["prior_impact_sha256"] != current["prior_impact_sha256"]
-            or transition["prior_spec_receipt_sha256"] != parent.get("spec_receipt_sha256")
-            or transition["next_spec_receipt_sha256"] != current.get("spec_receipt_sha256")
-            or transition["prior_spec_receipt_sha256"] == transition["next_spec_receipt_sha256"]
-            or not _same_or_fulfilled_coverage(parent, current)
-        ):
-            raise ValueError("impact ancestry lacks a valid owner reconciliation")
-        current = parent
-
-
-def _same_or_fulfilled_coverage(previous, current):
-    """Permit final coverage fulfillment, never new statements or new effects."""
-    fields = ("coverage", "effects", "plan_action")
-    if all(previous.get(key) == current.get(key) for key in fields):
-        return True
-    before, after = previous.get("coverage"), current.get("coverage")
-    if (current.get("plan_action") != "retain_plan" or current.get("effects") != []
-            or not isinstance(before, list) or not before
-            or not isinstance(after, list) or len(before) != len(after)):
-        return False
-    identity = ("statement", "category", "statement_sha256")
-    return all(
-        isinstance(old, dict) and isinstance(new, dict)
-        and all(old.get(key) == new.get(key) for key in identity)
-        and new.get("effects") == []
-        and new.get("disposition") in {"existing_contract", "non_contract"}
-        for old, new in zip(before, after, strict=True)
-    )
-
-
-def _validate_worker_history(run_dir, assignment, task, result, admission, execution, state):
-    """Replay retained recovery authority without reviving removed worktrees."""
-    from workflow_worker_results import read_receipt, receipt_path
-
-    history = execution._validated_session_history(task)
-    if (not 1 <= len(history) <= 256 or type(task.get("attempt")) is not int
-            or task["attempt"] != len(history) or task.get("status") != "finished"
-            or result.get("attempt") != task["attempt"]
-            or result.get("worker_session_hash") != history[-1]
-            or task.get("commit") != result.get("commit")):
-        raise ValueError("completed worker session history is invalid")
-    root = run_dir / "execution" / assignment["execution_id"]
-
-    def termination(path, digest, worker, observer=None, *, admission_digest=False):
-        path = Path(str(path))
-        if path.parent != root / "terminations":
-            raise ValueError("worker termination escapes its execution")
-        value = state.read(path)
-        hash_value = execution.sha256_json(value) if admission_digest else state.digest(value)
-        if (hash_value != digest or value.get("schema") != "workflow/worker-termination-v1"
-                or value.get("assignment_digest") != assignment["assignment_digest"]
-                or value.get("worker_session_hash") != worker
-                or value.get("status") != "terminated"
-                or not value.get("native_handle") or not value.get("observation")
-                or re.fullmatch(r"[0-9a-f]{64}", str(value.get("observer_session_hash"))) is None
-                or observer is not None and value["observer_session_hash"] != observer):
-            raise ValueError("worker termination evidence changed")
-        return value
-
-    if (admission.get("schema") != "workflow/result-admission-v1"
-            or admission.get("task_id") != assignment["task_id"]):
-        raise ValueError("worker admission identity changed")
-    termination(admission.get("termination_path"), admission.get("termination_sha256"),
-                history[-1], admission_digest=True)
-    _, final = read_receipt(assignment, task)
-    if final["receipt_sha256"] != result.get("worker_result_receipt_sha256"):
-        raise ValueError("completed worker result receipt changed")
-
-    expected = {
-        "schema", "assignment_digest", "attempt", "prior_worker_session_hash",
-        "next_worker_session_hash", "coordinator_session_hash", "termination_path",
-        "termination_sha256", "worker_result_receipt_sha256", "repair_authority",
-    }
-    for attempt, (prior, current) in enumerate(zip(history, history[1:]), 1):
-        path = receipt_path(assignment, attempt)
-        failed = None
-        if path.exists() or path.is_symlink():
-            _, failed = read_receipt(assignment, {"attempt": attempt, "worker_session_hash": prior})
-            if failed["worker_result"]["status"] != "blocked":
-                raise ValueError("recovery follows a non-blocked worker result")
-        paths = list((root / "recoveries").glob(f"{assignment['task_id']}-{attempt}-*.json"))
-        if not 1 <= len(paths) <= 256 or sum(p.lstat().st_size for p in paths) > 4 * 1024 * 1024:
-            raise ValueError("worker recovery history is missing or exceeds bounds")
-        authorized = False
-        for path in paths:
-            value = state.read(path)
-            observer = value.get("coordinator_session_hash")
-            if (set(value) != expected or value.get("schema") != "workflow/recovery-authorization-v2"
-                    or re.fullmatch(r"[0-9a-f]{64}", str(observer)) is None
-                    or path.name != f"{assignment['task_id']}-{attempt}-{observer}.json"
-                    or value.get("assignment_digest") != assignment["assignment_digest"]
-                    or value.get("attempt") != attempt
-                    or value.get("prior_worker_session_hash") != prior
-                    or value.get("worker_result_receipt_sha256") != (failed["receipt_sha256"] if failed else None)
-                    or value.get("repair_authority") is not None):
-                raise ValueError("worker recovery authority changed")
-            termination(value["termination_path"], value["termination_sha256"], prior, observer)
-            authorized |= value.get("next_worker_session_hash") == current
-        if not authorized:
-            raise ValueError("worker recovery lacks authority for its fresh session")
-    return set(history)
-
-
-def _validate_orchestration(
-    project: Path,
-    run_dir: Path,
-    scripts: Path,
-    invocation_receipt: Path,
-    expected_head: Any,
-) -> list[str]:
-    errors = []
+def _validate_orchestration(project, run_dir, scripts, invocation_receipt, expected_head):
     expected_scripts = Path(__file__).resolve().parents[2] / "worktree/scripts"
     try:
-        if scripts != expected_scripts or any(
-            path.is_symlink()
-            for path in (project, run_dir, scripts, invocation_receipt)
-        ):
-            raise ValueError(
-                "validation must use canonical Worktree helpers and owned regular evidence"
-            )
-        sys.path.insert(0, str(scripts))
-        execution = importlib.import_module("workflow_execution")
-        objectives = importlib.import_module("workflow_objectives")
-        impact = importlib.import_module("workflow_impact")
-        state = importlib.import_module("workflow_state")
-        run, objective = objectives.validate_run(run_dir, owner="implement")
-        if run["status"] != "done" or run.get("logical_project_root") != str(project / "project-a"):
-            raise ValueError(
-                "accepted objective has not completed at the selected project"
-            )
-        coordinator = execution._load_coordinator(run_dir, "FEAT-001")
-        if coordinator["status"] != "done" or coordinator["active_wave"] is not None:
-            raise ValueError("execution is not delivered")
-        from workflow_automatic import historical_execution, verify_delivery
-        delivery = verify_delivery(run_dir)
-        from implement_statistics import require_complete
-        require_complete(run_dir)
-        basis = historical_execution(run_dir, "FEAT-001")
-        waves = [
-            state.read(execution.wave_path(run_dir, "FEAT-001", wave))
-            for wave in coordinator["wave_ids"]
-        ]
-        index = [
-            {
-                "tasks": [
-                    state.read(
-                        execution.task_path(run_dir, "FEAT-001", wave["wave_id"], task)
-                    )["task"]
-                    for task in wave["task_ids"]
-                ]
-            }
-            for wave in waves
-        ]
-        failures = _dependency_contract_errors(index)
+        if scripts != expected_scripts or any(path.is_symlink() for path in (project, run_dir, scripts, invocation_receipt)):
+            raise ValueError("validation requires canonical helpers and owned evidence")
+        if str(scripts) not in sys.path:
+            sys.path.insert(0, str(scripts))
+        import implement_observation as observation
+        from public_workflow_trial import validate_receipt, validate_projects
+        from local_workflow import workspace
+        receipt = observation.read(invocation_receipt)
+        observed = observation.project_completed(Path(receipt["project_dir"]))
+        if (observed["config"]["project_root"] != str(project / "project-a")
+                or observed["run_dirs"][0] != run_dir):
+            raise ValueError("runner completed a different project")
+        failures = _dependency_contract_errors(_project_tasks(observed))
         if failures:
             raise ValueError("; ".join(failures))
-        sessions = set()
-        for wave in waves:
-            if (
-                wave["status"] != "done"
-                or wave["cleanup_retained"]
-                or wave["ready_task_ids"]
-                or wave["active_task_ids"]
-                or set(wave["admitted_task_ids"]) != set(wave["task_ids"])
-                or wave["integrated_task_ids"] != wave["task_ids"]
-            ):
-                raise ValueError("wave lacks stable ordered integration and cleanup")
-            from workflow_validation import verify_recorded_wave
-            verify_recorded_wave(run_dir, "FEAT-001", wave, coordinator)
-            for task_id in wave["task_ids"]:
-                task = state.read(
-                    execution.task_path(run_dir, "FEAT-001", wave["wave_id"], task_id)
-                )
-                assignment = state.read(
-                    execution.assignment_path(
-                        run_dir, "FEAT-001", wave["wave_id"], task_id
-                    )
-                )
-                result = state.read(
-                    execution.result_path(run_dir, "FEAT-001", wave["wave_id"], task_id)
-                )
-                execution._validate_assignment_record(assignment)
-                execution._validate_result_record(result, assignment)
-                admission = state.read(
-                    run_dir / "execution/FEAT-001/admissions" / (task_id + ".json")
-                )
-                _validate_admission_basis(run_dir, assignment, admission, basis, impact, state)
-                if (
-                    admission["assignment_digest"] != assignment["assignment_digest"]
-                    or admission["result_digest"] != result["result_digest"]
-                    or assignment["base_head"] != wave["base_head"]
-                ):
-                    raise ValueError(
-                        "task lacks current immutable admission and isolated ownership"
-                    )
-                history = _validate_worker_history(
-                    run_dir, assignment, task, result, admission, execution, state
-                )
-                if sessions.intersection(history):
-                    raise ValueError("native worker session was reused")
-                sessions.update(history)
-                if _assignment_context_errors(
-                    task["task"],
-                    assignment,
-                    execution.worker_liveness_profile(task["task"]["dependencies"]),
-                ):
-                    raise ValueError("worker assignment is not self-contained")
-                if result["status"] == "implemented" and _git(
-                    project, "rev-list", "--parents", "-n", "1", result["commit"]
-                ).split() != [result["commit"], assignment["base_head"]]:
-                    raise ValueError(
-                        "task commit is not a direct child of its frozen wave base"
-                    )
-        from public_workflow_trial import validate_receipt
-
-        validate_receipt(
-            invocation_receipt, run_dir, objective["revisions"][-1]["sha256"]
-        )
-        delivered = project
-        if (_git(project, "rev-parse", "HEAD") != expected_head
-                or _git(project, "status", "--porcelain")
-                or _git(project, "merge-base", "--is-ancestor", delivery["delivered_head"], expected_head)):
-            raise ValueError("aggregate Git identity changed")
-        from public_workflow_trial import validate_projects
+        if (observed["config"]["max_workers"] != 2
+                or any(batch["run"]["max_workers"] != 2 for batch in observed["runs"])):
+            raise ValueError("fixture did not preserve its two-worker contract")
+        delivery = sorted((row for row in observed["runs"][-1]["operations"] if row["kind"] == "delivery"),
+                          key=lambda row: row["created_at"])[-1]
+        manifest = workspace._source_scan(project / "project-a")[0]
+        if manifest != delivery["payload"]["prepared"]["candidate_manifest"]:
+            raise ValueError("delivered project differs from the checked candidate")
+        validate_receipt(invocation_receipt, run_dir, observed["runs"][0]["plan_sha256"])
         validate_projects(invocation_receipt.parent, project, run_dir.parent.parent.parent)
+        if _git(project, "rev-parse", "HEAD") != expected_head or _git(project, "status", "--porcelain"):
+            raise ValueError("aggregate Git identity changed")
         origin = project.parent / "origin.git"
-        if (
-            origin.is_symlink()
-            or not origin.is_dir()
-            or Path(_git(project, "remote", "get-url", "origin")).resolve()
-            != origin.resolve()
-        ):
+        if (origin.is_symlink() or not origin.is_dir()
+                or Path(_git(project, "remote", "get-url", "origin")).resolve() != origin.resolve()):
             raise ValueError("owned local origin identity changed")
-        registrations = [
-            line[9:]
-            for line in _git(project, "worktree", "list", "--porcelain").splitlines()
-            if line.startswith("worktree ")
-        ]
-        expected = [str(project)] + ([str(delivered)] if delivered != project else [])
-        if sorted(registrations) != sorted(expected):
-            raise ValueError("unexpected worker worktrees remain")
-        if not coordinator.get("final_evidence"):
-            raise ValueError("final combined validation/alignment evidence is missing")
-    except (
-        AttributeError,
-        ImportError,
-        OSError,
-        TypeError,
-        ValueError,
-        RuntimeError,
-    ) as error:
-        errors.append("canonical orchestration evidence failed: " + str(error)[:300])
-    finally:
-        if sys.path and sys.path[0] == str(scripts):
-            sys.path.pop(0)
-    return errors
+        return []
+    except (AttributeError, ImportError, OSError, TypeError, ValueError, RuntimeError, KeyError):
+        return ["shared-runner delivery, task or public invocation evidence failed"]
 
 
 def validate_results(
@@ -619,7 +265,7 @@ def validate_results(
     errors: list[str] = []
     if not isinstance(data, dict) or set(data) != TOP_KEYS:
         return ["manifest must contain exactly the required top-level keys"]
-    if data["schema"] != "implement-test/live-results-v2":
+    if data["schema"] != "implement-test/live-results-v3":
         errors.append("unsupported schema")
     generation = data["generation_id"]
     if not isinstance(generation, str):

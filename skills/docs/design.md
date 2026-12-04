@@ -9771,6 +9771,11 @@ continuity and hosted publication remain unverified.
 <!-- FEATURE: FEAT-045 reqs=REQ-046 status=ready delivery=implemented priority=P0 version=13 -->
 ### FEAT-045: Shared objective and run execution boundary
 
+Current applicability: new delivery follows REQ-095 through REQ-098 and
+their features. The engine/coordinator rules below describe retained prior
+runs and historical evidence, without reactivating old owners. Original
+acceptance and consumed budgets remain binding.
+
 #### Requirements Covered
 
 - REQ-046: Direct intake, immutable execution basis, run-owned worktrees and aligned verification/installation.
@@ -19184,6 +19189,11 @@ source-seal evidence above remains valid within its own scope.
 <!-- FEATURE: FEAT-089 reqs=REQ-046,REQ-056,REQ-079,REQ-089 status=ready delivery=not-started priority=P0 version=16 -->
 ### FEAT-089: Dependency-aware concurrent slice execution
 
+Current applicability: new delivery follows REQ-095 through REQ-098 and
+their features. The engine/coordinator rules below describe retained prior
+runs and historical evidence, without reactivating old owners. Original
+acceptance and consumed budgets remain binding.
+
 #### Requirements Covered
 
 - REQ-046: One authoritative coordinator and canonical worker adapters.
@@ -20797,6 +20807,11 @@ remain unknown, and normal product implementation has not resumed.
 <!-- FEATURE: FEAT-093 reqs=REQ-093 status=ready delivery=implemented priority=P0 version=1 -->
 ### FEAT-093: Owned execution, pinned runtime and delivery generations
 
+Current applicability: new delivery follows REQ-095 through REQ-098 and
+their features. The engine/coordinator rules below describe retained prior
+runs and historical evidence, without reactivating old owners. Original
+acceptance and consumed budgets remain binding.
+
 #### Requirements Covered
 
 - REQ-093: Isolate authorship, repair and runtime; reconcile current delivery safely.
@@ -20957,8 +20972,11 @@ application run was resumed.
 <!-- /FEATURE: FEAT-093 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-094 reqs=REQ-094 status=ready delivery=implemented priority=P0 version=1 -->
+<!-- FEATURE: FEAT-094 reqs=REQ-094 status=superseded delivery=unassessed priority=P0 version=1 -->
 ### FEAT-094: Independent HQ and coordinator continuation
+
+Superseded by FEAT-095 for new execution. Prior implemented evidence below is
+retained as history; it does not qualify the replacement engine.
 
 #### Requirements Covered
 
@@ -21247,5 +21265,834 @@ claim completion of the application's remaining repair or delivery work.
 
 <!-- /FEATURE: FEAT-094 -->
 
+<!-- markdownlint-disable-next-line MD013 -->
+<!-- FEATURE: FEAT-095 reqs=REQ-095 status=ready delivery=implemented priority=P0 version=4 -->
+### FEAT-095: Deliver software with one lead and bounded increments
+
+#### Requirements Covered
+
+- REQ-095: All current acceptance criteria.
+
+#### Context Evidence
+
+The user selected one lead, bounded increments and optional workers after
+repeated local-runner coordination stalls. Exact predecessor contracts and
+evidence remain in [local runner history](history/local-runner-contracts.md).
+They do not qualify this replacement or require reactivating old owners.
+
+#### Design Details
+
+The retained SDLC contract uses implement/references/lead-workflow.md and
+requirement/design/test traceability. FEAT-099 supersedes this feature's shared
+Implement entry: standalone Implement has its own ordinary coding procedure and
+does not load that SDLC contract. Existing phase skills consume lead-issued scope
+on demand rather than calling execution owners. Prior implementation and test
+evidence below remains historical evidence for the shared version.
+Install only the selected instruction/resource closure. Neither SQLite nor the
+complete runtime and phase bundle is a prerequisite for new delivery.
+
+#### Selected Option
+
+One lead-owned delivery loop on existing Codex or Claude tools.
+
+#### Alternatives Considered
+
+Keeping the automatic runner retains the coordination burden the user chose
+to remove. Cloud workflow infrastructure is outside the laptop scope.
+
+#### Implementation Boundaries
+
+Entry/phase instructions, shared lead reference, existing installer and reporting
+surfaces. Preserve manual Worktree invocation and security controls. Each product
+increment retains its original checks and acceptance.
+
+#### Test-First Success Criteria
+
+- TDD-001: Entry and installation do not require or invoke the retired runner,
+  database or reconnect path.
+- TDD-002: Reporting is bounded and nonblocking, with no desktop/process effects,
+  correct staleness and per-session deduplication.
+- TDD-003: Handoff preserves candidates, evidence and budgets; resumed work uses
+  original product criteria.
+
+#### Validation Plan
+
+Run scoped source, documentation, portability and installer checks.
+
+#### Test Plan
+
+Test changed hook/installer behavior and the resumed increment's original checks.
+
+#### Evaluation Plan
+
+Verify installed host parity separately from activation and actual product work.
+Do not claim whole-backlog delivery from a fixture or one increment.
+
+#### Rollout And Rollback
+
+Publish, align, install through the existing owner, read installed instructions,
+then continue the preserved increment. Keep old automation paused. On failure
+preserve effects and repair the causal owner, without resetting obligations.
+
+#### Done Definition
+
+Lead instructions are installed, obsolete routing removed and retained product
+work resumes with truthful evidence.
+
+#### Implementation Evidence
+
+The shared lead contract, both entry skills, ten engineering procedures, installer closure and retained-work policy are implemented. Scoped Codex and Claude installation passed with exact parity for 614 selected files. Two independent bounded product increments resumed under one lead; their original product checks remain outstanding.
+
+#### Verification Evidence
+
+Disposable installation tests: 38 passed, including both complete host hook bundles with SQLite unavailable. Installed payload parity passed for both hosts. Phase/context checks: 85 focused passes; broader suite 256/257 followed by a passing focused rerun after a diagnostic-only wording fix. No new strict-validator failures; inherited warnings remain. Original product validation is separate and pending.
+
+<!-- /FEATURE: FEAT-095 -->
+
+<!-- FEATURE: FEAT-096 reqs=REQ-096 status=ready delivery=implemented priority=P0 version=5 -->
+### FEAT-096: Continue active lead delivery with safe session reporting
+
+#### Requirements Covered
+
+- REQ-096: All current acceptance criteria.
+
+#### Context Evidence
+
+The user selected one lead, bounded increments and optional workers after
+repeated local-runner coordination stalls. Exact predecessor contracts and
+evidence remain in [local runner history](history/local-runner-contracts.md).
+They do not qualify this replacement or require reactivating old owners.
+
+#### Design Details
+
+Remove desktop transport from the watcher and reconnect from the session
+hook. The same bounded report-only handler runs on supported SessionStart,
+UserPromptSubmit and PreToolUse events. Independently validate current projection
+fields, render fixed text and expose stale/partial coverage. Hook-private
+deduplication is its only write; no database, owner, process or model launch.
+Historical paused projections are not live lead status. The active lead reports
+its work directly. Event-driven reminders are not a deterministic minute timer
+and cannot wake an idle model. This explicitly supersedes automatic watcher
+execution requirements for the selected new delivery mode.
+
+#### Selected Option
+
+One lead-owned delivery loop on existing Codex or Claude tools.
+
+#### Alternatives Considered
+
+Keeping the automatic runner retains the coordination burden the user chose
+to remove. Cloud workflow infrastructure is outside the laptop scope.
+
+#### Implementation Boundaries
+
+Entry/phase instructions, shared lead reference, existing installer and reporting
+surfaces. Preserve manual Worktree invocation and security controls. Each product
+increment retains its original checks and acceptance.
+
+#### Test-First Success Criteria
+
+- TDD-001: Entry and installation do not require or invoke the retired runner,
+  database or reconnect path.
+- TDD-002: Reporting is bounded and nonblocking, with no desktop/process effects,
+  correct staleness and per-session deduplication.
+- TDD-003: Handoff preserves candidates, evidence and budgets; resumed work uses
+  original product criteria.
+
+#### Validation Plan
+
+Run scoped source, documentation, portability and installer checks.
+
+#### Test Plan
+
+Test changed hook/installer behavior and the resumed increment's original checks.
+
+#### Evaluation Plan
+
+Verify installed host parity separately from activation and actual product work.
+Do not claim whole-backlog delivery from a fixture or one increment.
+
+#### Rollout And Rollback
+
+Publish, align, install through the existing owner, read installed instructions,
+then continue the preserved increment. Keep old automation paused. On failure
+preserve effects and repair the causal owner, without resetting obligations.
+
+#### Done Definition
+
+Lead instructions are installed, obsolete routing removed and retained product
+work resumes with truthful evidence.
+
+#### Implementation Evidence
+
+The session reporter is report-only on three supported events, with no reconnect or desktop transport. The old scheduler was paused and its notifier stopped. The lead now reports actual worker progress directly; no timer or idle wake is promised.
+
+#### Verification Evidence
+
+Fifteen focused reporter tests and twenty-one watcher tests passed. Both installed reporters and policy handlers ran successfully in explicit subprocess checks; registration contains one reporter on each supported event. Retained project/database/watcher bytes were unchanged. These checks do not certify fresh Claude session activation or uninterrupted background delivery.
+
+<!-- /FEATURE: FEAT-096 -->
+
+<!-- FEATURE: FEAT-097 reqs=REQ-097 status=ready delivery=implemented priority=P0 version=4 -->
+### FEAT-097: Recover retained work through a lead handoff
+
+#### Requirements Covered
+
+- REQ-097: All current acceptance criteria.
+
+#### Context Evidence
+
+The user selected one lead, bounded increments and optional workers after
+repeated local-runner coordination stalls. Exact predecessor contracts and
+evidence remain in [local runner history](history/local-runner-contracts.md).
+They do not qualify this replacement or require reactivating old owners.
+
+#### Design Details
+
+Pause the old scheduler through its supported owner and observe quiescence.
+Record exact candidate locations and hashes, check/input bindings, open failures,
+dependency evidence, remaining allowances and destination in private task state.
+Keep old databases and journals unchanged apart from the legitimate pause.
+Resume the next incomplete increment; rerun only invalidated or outstanding
+checks. No database conversion, old admission fabrication or automatic fallback.
+Incomplete imports remain incomplete.
+
+#### Selected Option
+
+One lead-owned delivery loop on existing Codex or Claude tools.
+
+#### Alternatives Considered
+
+Keeping the automatic runner retains the coordination burden the user chose
+to remove. Cloud workflow infrastructure is outside the laptop scope.
+
+#### Implementation Boundaries
+
+Entry/phase instructions, shared lead reference, existing installer and reporting
+surfaces. Preserve manual Worktree invocation and security controls. Each product
+increment retains its original checks and acceptance.
+
+#### Test-First Success Criteria
+
+- TDD-001: Entry and installation do not require or invoke the retired runner,
+  database or reconnect path.
+- TDD-002: Reporting is bounded and nonblocking, with no desktop/process effects,
+  correct staleness and per-session deduplication.
+- TDD-003: Handoff preserves candidates, evidence and budgets; resumed work uses
+  original product criteria.
+
+#### Validation Plan
+
+Run scoped source, documentation, portability and installer checks.
+
+#### Test Plan
+
+Test changed hook/installer behavior and the resumed increment's original checks.
+
+#### Evaluation Plan
+
+Verify installed host parity separately from activation and actual product work.
+Do not claim whole-backlog delivery from a fixture or one increment.
+
+#### Rollout And Rollback
+
+Publish, align, install through the existing owner, read installed instructions,
+then continue the preserved increment. Keep old automation paused. On failure
+preserve effects and repair the causal owner, without resetting obligations.
+
+#### Done Definition
+
+Lead instructions are installed, obsolete routing removed and retained product
+work resumes with truthful evidence.
+
+#### Implementation Evidence
+
+The one-off handoff preserved all 193 accepted item records, prior candidates, delivered evidence and cumulative allowances. Retained databases and journals remain historical. Exact source preimages and completed leaf checks were carried into two new lead increments without fabricating legacy admission.
+
+#### Verification Evidence
+
+Supported pause returned paused with all 193 accepted items unchanged. Exact preimage and completed-leaf comparisons passed before product work resumed. A private test candidate copied 812 selected inputs without altering the primary environment. Imported incomplete work remains incomplete.
+
+<!-- /FEATURE: FEAT-097 -->
+
+<!-- FEATURE: FEAT-098 reqs=REQ-098 status=ready delivery=implemented priority=P0 version=3 -->
+### FEAT-098: Delegate independent work without a second coordinator
+
+#### Requirements Covered
+
+- REQ-098: All current acceptance criteria.
+
+#### Context Evidence
+
+The user selected one lead, bounded increments and optional workers after
+repeated local-runner coordination stalls. Exact predecessor contracts and
+evidence remain in [local runner history](history/local-runner-contracts.md).
+They do not qualify this replacement or require reactivating old owners.
+
+#### Design Details
+
+The lead is the only coordinating agent. Delegate exact independent work,
+observe actual starts and ends, inspect changes and run relevant checks before
+serial integration. Eight is a ceiling, not a target or fixed pair count.
+Use direct lead work whenever delegation would add more overhead. Workers must
+preserve others' edits; native capacity, host memory and uncertain jobs constrain
+admission. No additional infrastructure or automatic scheduler is introduced.
+
+#### Selected Option
+
+One lead-owned delivery loop on existing Codex or Claude tools.
+
+#### Alternatives Considered
+
+Keeping the automatic runner retains the coordination burden the user chose
+to remove. Cloud workflow infrastructure is outside the laptop scope.
+
+#### Implementation Boundaries
+
+Entry/phase instructions, shared lead reference, existing installer and reporting
+surfaces. Preserve manual Worktree invocation and security controls. Each product
+increment retains its original checks and acceptance.
+
+#### Test-First Success Criteria
+
+- TDD-001: Entry and installation do not require or invoke the retired runner,
+  database or reconnect path.
+- TDD-002: Reporting is bounded and nonblocking, with no desktop/process effects,
+  correct staleness and per-session deduplication.
+- TDD-003: Handoff preserves candidates, evidence and budgets; resumed work uses
+  original product criteria.
+
+#### Validation Plan
+
+Run scoped source, documentation, portability and installer checks.
+
+#### Test Plan
+
+Test changed hook/installer behavior and the resumed increment's original checks.
+
+#### Evaluation Plan
+
+Verify installed host parity separately from activation and actual product work.
+Do not claim whole-backlog delivery from a fixture or one increment.
+
+#### Rollout And Rollback
+
+Publish, align, install through the existing owner, read installed instructions,
+then continue the preserved increment. Keep old automation paused. On failure
+preserve effects and repair the causal owner, without resetting obligations.
+
+#### Done Definition
+
+Lead instructions are installed, obsolete routing removed and retained product
+work resumes with truthful evidence.
+
+#### Implementation Evidence
+
+Two native workers received exact disjoint ownership and bounded checks: one writes the current integration scope and one qualifies tests in a private candidate. The lead retains review and serial integration; neither worker may delegate further. Eight remains a ceiling.
+
+#### Verification Evidence
+
+Both native workers reported actual scoped execution starts and verified their assigned inputs. Heavy workloads remain subject to current CPU and memory headroom. Their final checks and lead integration are pending; creation or progress alone is not product acceptance.
+
+<!-- /FEATURE: FEAT-098 -->
+
+<!-- FEATURE: FEAT-099 reqs=REQ-099 status=ready delivery=implemented priority=P0 version=2 -->
+### FEAT-099: Standalone Implement with deletion-independent support
+
+#### Requirements Covered
+
+- REQ-099: All current acceptance criteria.
+
+#### Context Evidence
+
+At intake, the Implement entry consumed the shared SDLC lead contract. Its old
+verification profile imported runner code; plugin payload collection and
+ordinary specification adapters also contained indirect workflow dependencies.
+
+#### Design Details
+
+Use self-contained Implement instructions and its own short engineering
+reference. Keep shared SDLC references only for existing SDLC consumers.
+Select installer and hook support by actual owner. Move ordinary Git/spec
+plumbing to neutral ownership and import workflow adapters only for genuinely
+active bindings. Explicitly retire proven migrated bindings once, preserving
+their original records. Separate Implement validation from legacy engine tests. The default verifier
+uses an isolated eleven-file source closure; explicit installed parity remains
+separate. Retained runner trials cannot qualify the redesigned skill: reject new
+create/keep trial requests and retain exact historical cleanup only.
+
+Explicit future removal of the SDLC start owner reconciles only its authenticated
+managed hooks. It refuses retained or unknown workflow authority; it does not
+erase historical runs to manufacture quiescence. Ordinary Implement never invokes
+that remover or loads historical state. Current SDLC source and installations
+remain unchanged during this migration.
+
+#### Selected Option
+
+Ordinary active-session coding with optional native workers and existing tools.
+
+#### Alternatives Considered
+
+A renamed shared loop still couples deletion and verification to SDLC. A new
+controller or fleet conflicts with the user's simplicity requirement.
+
+#### Implementation Boundaries
+
+Implement entry/resources, affected generic routing, selected installation,
+generic hook loading, ordinary spec publication and focused tests. Preserve
+unrelated SDLC behavior, historical records and other sessions.
+
+#### Test-First Success Criteria
+
+- TDD-001: No-SDLC source and fresh-home installation work without fallback.
+- TDD-002: Generic hooks and actual ordinary paired publication succeed.
+- TDD-003: Retired bindings work independently; active unknown bindings refuse.
+- TDD-004: Stale SDLC registrations do not disable unrelated safety controls.
+
+#### Validation Plan
+
+Run focused contract, installation, publication, hook and changed-surface checks.
+
+#### Test Plan
+
+Test both hosts, plugin/local hooks, absent source/install/cache directories,
+retained optional legacy files and exact preservation during migration.
+
+#### Evaluation Plan
+
+Separate fixture coverage, installed parity and fresh native behavior.
+
+#### Rollout And Rollback
+
+Preserve current source and registrations, apply scoped changes, validate and
+install the reviewed closure. Keep old automation inactive. Restore only exact
+owned changed bytes if needed; never replace concurrent edits or old evidence.
+
+#### Done Definition
+
+Implement is usable without SDLC directories, independent tests pass, both host
+installations match reviewed source and the migration handoff reports limits.
+
+#### Implementation Evidence
+
+Implemented self-contained entry instructions and verification, scoped installer
+dependencies, optional hook-owner loading, independent ordinary Git/spec
+publication, and explicit one-time migrated-binding retirement. Generic safety
+owners remain enforced. Preserved SDLC contracts and installed skills; no SDLC
+directory was deleted outside disposable test fixtures.
+
+#### Verification Evidence
+
+Focused checks passed: eight standalone instruction cases, thirteen isolated
+verifier cases, seven retained Worktree cases, five native-catalog regression
+cases, five public verifier-contract cases, forty installer cases, seven plugin
+independence cases, five removal/interruption cases, and two final scoped-host
+installation cases. Ordinary publication and retirement tests passed forty-one
+distinct cases. The two-host upgrade-idempotency method passed with frozen
+source after an earlier concurrent-source-drift failure; these are overlapping
+suites, not a summed test total. Two independent removal review findings were
+fixed and re-reviewed without remaining concrete findings.
+
+Installed eight selected skills for Codex and Claude; all 194 selected files per
+host match source bytes and modes. Both installed source verifiers passed with
+explicit parity. All 1,118 recorded SDLC source/installed files are unchanged.
+Real AEP binding retirement succeeded, preserving original history. Disposable
+tests exercised absent SDLC source/install/cache and preserved mandatory generic
+guards; no live SDLC removal was performed. Explicit removal conservatively
+refuses retained authority and requires coordinated updates. Existing unrelated
+whole-catalog plugin-manifest drift was not changed. Fresh native-session
+activation and product acceptance are separate; no new AEP full validation was
+claimed. The user will restart into ordinary Implement after this handoff.
+
+<!-- /FEATURE: FEAT-099 -->
+
+<!-- FEATURE: FEAT-100 reqs=REQ-100 status=ready delivery=implemented priority=P0 version=2 -->
+### FEAT-100: Deprecate and archive SDLC skills with shared-hook preservation
+
+#### Requirements Covered
+
+- REQ-100: All acceptance criteria.
+
+#### Context Evidence
+
+The former catalog contained twenty SDLC skills. Three nominal SDLC hook
+payloads also serve retained local Implement state. The former removal helper
+incorrectly assumed exclusive ownership and refused any retained historical
+state. The setup checker also named the retired hook source owner.
+
+#### Design Details
+
+Use the existing installer for both hosts. Move ownership of shared hook source
+and libraries to Worktree, preserving their names, behavior and installed
+registrations. The remover excludes payloads owned by retained skills before
+considering removal or retained-state guards. Exclusive-hook removal keeps its
+provenance, preimage and unknown-authority checks. Preserve all workflow state.
+Make the troubleshooting continuation reference local to its retained owner.
+Remove deprecated skills from both plugin catalogs and current documentation.
+Retire missing-source CI invocations while retaining checks for current skills.
+After verified uninstall, move complete source directories to an external
+user-selected backup and verify content and mode parity.
+
+#### Selected Option
+
+Explicit retirement with external archival and retained shared-hook ownership.
+
+#### Alternatives Considered
+
+Deleting every hook with SDLC in its name breaks shared consumers. Deleting old
+state to satisfy an emptiness check destroys evidence. Both are rejected.
+
+#### Implementation Boundaries
+
+Installer/remover, retained hook ownership, troubleshooting references, plugin
+catalogs, README, changelog, historical design and directly affected CI/tests.
+No changes to historical run records or unrelated product work.
+
+#### Test-First Success Criteria
+
+- TDD-001: Both host removals preserve shared hooks and non-SDLC settings with
+  retained workflow state present.
+- TDD-002: Shared flat hooks still load without SDLC source or installations.
+- TDD-003: Source archive exactly preserves all pre-move contents and modes.
+
+#### Validation Plan
+
+Run focused syntax, removal, hook, catalog and ordinary-verifier checks.
+
+#### Test Plan
+
+Exercise shared ownership, exclusive removal refusal, both native hosts and
+idempotency in disposable homes; compare real postconditions independently.
+
+#### Evaluation Plan
+
+Separate source tests, installed inventories and fresh native activation.
+
+#### Rollout And Rollback
+
+Preserve shared hooks and historical records. Uninstall first, verify absence,
+then archive source. Restore only task-owned bytes from verified backups when
+needed, without overwriting concurrent changes.
+
+#### Done Definition
+
+Both installed catalogs and the source catalog contain no SDLC skills; the
+backup matches, shared support survives, and documentation records retirement.
+
+#### Implementation Evidence
+
+The repository installer removed all twenty skills from each agent catalog
+before the complete source folders were archived outside Git. Independent
+SHA-256 and mode checks matched all 362 archived files to the pre-move inventory.
+Both source and installed catalogs contain no `sdlc-*` folders or manifest entries.
+
+Worktree now owns shared hooks and libraries; the remover excludes retained
+owners before its exclusive-removal checks. The trusted loader, projector and
+Claude setup checker resolve that owner. Both installed hosts received the
+reviewed shared bundle and repaired owners through the scoped installer; prior
+managed support copies were preserved. Hook registrations and native settings
+remain byte-identical to the pre-task baseline. Historical state was preserved.
+
+Both plugin catalogs, current CI, root and retained-skill READMEs, installer
+help, changelog and the historical design document reflect deprecation.
+Troubleshoot has its own continuation reference.
+
+#### Verification Evidence
+
+Focused checks passed: removal (6), plugin independence (7), shared hooks (113),
+trusted runtime (14), CI wiring (11), ordinary verifier (13), Implement contract
+(8), verifier contract (5), Troubleshoot contract (12), Claude setup checker (35)
+and Git promotion (8). The broad installer run exposed the stale setup-checker
+owner; after the source repair, the original both-host installed-checker test
+passed. Both real installed source bundles load, and the four repaired skill
+owners match reviewed source. Fresh Python processes imported installed hooks
+without any SDLC installation. Changed-scope Ruff, Markdown, shell syntax,
+manifest/catalog validation and independent code/security review passed.
+
+The broader manual Worktree suite retains one unrelated baseline failure: its
+coordinator-policy assertion rejects existing read-only commit-owner queries.
+The changelog also retains a pre-existing duplicate-heading lint finding.
+Neither is attributed to this retirement. Hosted CI and fresh native Codex or
+Claude session activation were not observed; installed-file verification does
+not establish those outcomes.
+
+Earlier SDLC records describe deprecated behavior, not current catalog
+availability. Retained historical cleanup requires its original reviewed bundle.
+
+<!-- /FEATURE: FEAT-100 -->
+
+<!-- FEATURE: FEAT-101 reqs=REQ-101 status=ready delivery=implemented priority=P0 version=2 -->
+### FEAT-101: Detach current skills and CI from retired SDLC execution
+
+#### Requirements Covered
+
+- REQ-101: All acceptance criteria.
+
+#### Context Evidence
+
+The twenty SDLC folders are archived. A broader follow-up found a CI test
+calling the removed validator and active skill instructions routing to archived
+coordinators. Shared runtime and ownership checks require separate treatment.
+
+#### Design Details
+
+Inventory all workflows and retained skills, then trace their current entrypoints,
+required reads, test fixtures and hook ownership. Replace obsolete shared-owner
+paths with their current canonical owner. Remove current invocation routes to
+archived phases. Historical bindings preserve their state and authority checks;
+unsupported archived execution is reported without resuming or bypassing it.
+Retained-only tests use self-contained fixtures and current supported owners.
+Install all remaining sources and hook bundles through the existing installer,
+then verify both catalogs, manifests and projected payloads independently.
+The shared reporting hook validates the nearest project binding, then ignores
+its archived SDLC profile before reading watcher projections or recording a
+session reminder. A retired nearest binding never falls through to an ancestor.
+Keep current Implement reporting, privacy checks and stale-observation warnings;
+never delete or rewrite historical project records to silence a message.
+
+#### Selected Option
+
+Current supported paths depend only on retained owners; historical evidence is
+preserved with explicit ownership boundaries.
+
+#### Alternatives Considered
+
+Restoring retired skills defeats removal. Deleting all historical references or
+shared guards can discard evidence or bypass ownership. Both are rejected.
+
+#### Implementation Boundaries
+
+Repository workflows and directly called helpers; all remaining skill guidance,
+current runtime dependencies, fixtures, hooks, installer and public documentation.
+No commits, publication, historical-state deletion or unrelated product changes.
+
+#### Test-First Success Criteria
+
+- TDD-001: The removed-validator CI reproducer fails before repair and passes
+  using the current canonical validator without archived source.
+- TDD-002: Full installer checks succeed from a catalog with no SDLC folders;
+  installed sources and hooks resolve their complete retained dependency set.
+- TDD-003: A retained SDLC registration emits no current-session report on either
+  host or any reporting event, whether its projection is fresh, stale or absent.
+  Equivalent current Implement state still reports stale or missing evidence.
+
+#### Validation Plan
+
+Review complete inventories, lint affected surfaces and trace changed callers.
+
+#### Test Plan
+
+Run original reproducers and meaningful neighboring suites, workflow validation,
+installer regression and independent real-host postcondition comparisons.
+
+#### Evaluation Plan
+
+Keep each host and each proof boundary explicit; retain baseline failures.
+
+#### Rollout And Rollback
+
+Preserve pre-change source and managed-install baselines. Use canonical installers
+for both hosts, preserve unrelated settings and registrations, and reconcile any
+partial outcome before retrying. Archives remain external and untouched.
+
+#### Done Definition
+
+No supported remaining skill or CI path requires an archived SDLC skill. Both
+hosts have the complete remaining catalog/hooks and no installed SDLC skill.
+
+#### Implementation Evidence
+
+Reviewed all 16 repository workflows and all 59 remaining skills, including
+called helpers and current instruction dependencies. Replaced the removed CI
+validator owner; rejected retired phase and merge admission; removed automatic
+SDLC continuation from the shared Stop delegate. Preserved current Implement
+permissions, shared security/ownership guards and historical evidence.
+Current guidance, fixtures and evaluations use retained owners. Catalog
+regressions now run in skills CI. README and changelog describe retirement.
+
+The canonical installer completed full Codex and Claude installs. Independent
+comparisons confirmed all 59 skill trees (bytes and modes), all 24 unique shared
+hook payloads, projected registrations and no retired skill or manifest entry.
+Operator settings and hook policy bytes remained unchanged. Ten unreferenced,
+unregistered obsolete hook test artifacts were archived outside the repository;
+shared production hooks remain installed. The earlier skill archive is intact.
+
+A later native-session report exposed a missed passive-reporting boundary: an
+archived SDLC project registration still selected an expired watcher projection.
+The hook now excludes that profile after validating the nearest binding, before
+watcher reads, reminder writes or ancestor fallback. Current Implement warnings
+and all retained ownership/privacy checks remain unchanged.
+
+#### Verification Evidence
+
+Local checks passed: project instructions (92 tests), shared hooks (116), merge
+policy (75), skill validator (36), Grafana contract (16), troubleshooting hook
+contracts (102), current catalog (3), and relevant neighboring contracts.
+All 59 skill structures passed for both hosts. Workflow YAML and lint checks
+covered all 16 files. The local actionlint release does not recognize the valid
+GitHub concurrency queue key: only that diagnostic was suppressed, and the four
+queue configurations were checked separately against official constraints.
+
+Installer regression now passes all 45 cases against frozen source. The earlier
+source-parity trial that overlapped an edit remains invalid and is excluded.
+The commit suite passed 97 of 98 cases; an obsolete prompt assertion was repaired,
+and that case plus its neighboring authority test passed. No full commit-suite
+rerun is claimed. Source lint, diff checks, catalog checks, installed Implement
+verification and fresh installed Stop/PreToolUse processes passed.
+
+The subsequent explicit alignment reviewed all 59 entry points and 454 Markdown
+files, finding no broken relative Markdown targets. Eleven focused documentation
+corrections removed remaining positive archived-diagnosis expectations, outdated
+metadata/naming claims and present-tense historical authoring routes. Current
+extraction validation, runtime declarations and historical authority remain
+intact. Final code and security reviews found no substantive issues.
+
+All 59 skills pass standard-field and both native-host structure profiles.
+The pinned skills CLI 1.5.26 passed discovery, copied-file parity, repeat install
+and isolation checks for all 59 skills on both hosts in disposable locations.
+Focused troubleshooting, review and catalog contracts and CI-wiring tests pass.
+After the five affected skills and required support were refreshed through the
+canonical scoped installer, all 59 real installed skill trees and 24 unique
+hook payloads match source. Registrations and operator settings are preserved;
+no retired skill remains in native catalogs, manifests or plugin caches.
+
+The original installed reporting hook reproduced the stale warning against the
+actual retained project registry with disposable reminder storage. A regression
+failed with that exact warning before repair. After repair all 119 shared-hook
+tests pass, including both hosts, all reporting events, fresh/stale/absent
+archived projections, nearest-binding shadowing and unchanged current-profile
+warnings. Focused troubleshooting contracts, structure, lint and catalog checks
+pass; final code/security review found no substantive issue.
+
+Scoped installation refreshed Worktree and shared support on both hosts. All
+three installed reporting entry events now return no message against the same
+retained registry, without creating reminder state. Project records match their
+original bytes, modes and modification times; settings and hook policy remain
+unchanged. The affected native session completed before installation, so a new
+native event in that session remains unobserved.
+
+This proves local source and installation behavior. Hosted CI execution and fresh
+native Codex/Claude session activation were not observed and are not claimed.
+
+<!-- /FEATURE: FEAT-101 -->
+
+<!-- markdownlint-disable-next-line MD013 -->
+<!-- FEATURE: FEAT-102 reqs=REQ-102 status=ready delivery=implemented priority=P1 version=3 -->
+### FEAT-102: Optional project-owned release version preparation
+
+#### Requirements Covered
+
+- REQ-102: Optional project-owned release version preparation.
+
+#### Context Evidence
+
+Accepted version-alignment plan and inspected packaging, session
+orchestration,
+release helpers, plugin manifests and existing regression tests.
+
+#### Design Details
+
+Add a private version-contract runner to publish-release session
+orchestration. Read
+.release-version.json schema_version 1 with command argv and metadata_files.
+Append
+prepare/check and explicit version/tag arguments. Use a 60-second timeout,
+validate
+project-relative paths, detect repository content/index/ref changes, and
+retain contract
+identity. Serialized preparation first runs existing shell preflight/changelog
+work,
+then adapter preparation and read-only checking. Freeze the reviewed candidate
+and check
+its exact merged checkout before tag recording/restoration. Preserve no-
+contract old
+checkpoints only when absence is independently established. Enrolled Actions
+never runs
+the local mutating adapter.
+
+#### Selected Option
+
+An opt-in project adapter keeps format ownership local and preserves existing
+general
+release workflows. Session orchestration owns enforcement; shell primitives
+remain self-
+contained.
+
+#### Alternatives Considered
+
+Hardcoded plugin/JSON/TOML editing limits reuse. Installing a runner alongside
+every
+copied shell template adds an unnecessary deployment contract. Universal local
+preparation would violate enrolled Actions ownership.
+
+#### Implementation Boundaries
+
+Canonical publish-release scripts, instructions, tests/evaluations and release
+setup
+guidance. Existing public flags, SCM semantics, artifact verification and
+enrolled
+coordinator remain supported. No remote publication during implementation.
+
+#### Test-First Success Criteria
+
+- TDD-001: Mismatches and unsupported effects fail before publication.
+- TDD-002: Existing non-participating release paths remain supported.
+
+#### Validation Plan
+
+Run focused source tests, lint and packaging checks, then align changed
+surfaces.
+
+#### Test Plan
+
+Absent/static/SCM/non-Python/nested fixtures; dirty/index preservation;
+failure/timeout/path escape and unexpected writes; contract drift/removal; old
+checkpoints; enrollment rejection; existing release and reconciliation suites.
+
+#### Evaluation Plan
+
+Inspect exact version values and source/install parity; do not infer live
+release
+success or active-host reload from local checks.
+
+#### Rollout And Rollback
+
+Install reviewed source through existing scoped installers. Revert this
+additive
+change through normal review if required; preserve existing release evidence.
+
+#### Done Definition
+
+Implementation and relevant regression checks pass, docs and installed sources
+are aligned, and remaining live verification boundaries are explicit.
+
+#### Implementation Evidence
+
+Implemented optional schema-1 project version contracts in canonical publish-
+release orchestration. Existing shell preflight precedes adapter preparation;
+source snapshots use streaming digests. Added exact merged-source checks and
+guarded unbound reconcile-version with explicit prior-contract CAS, preserved
+history and deadlines. Reviewed repairs can adopt a contract through existing
+reconciliation. Public flags, shell primitives and enrolled Actions authority
+remain unchanged. Updated setup guidance, documentation and evaluation
+scenarios.
+
+#### Verification Evidence
+
+104 release regression tests passed, including no-contract old-checkpoint
+resume, opted-in preparation and tag restoration, SCM tag checks, non-Python
+adapters, unbound recovery and stale-checkout enrollment rejection. The
+expanded 8-test adapter suite additionally passed streaming-read coverage.
+Source structure and Python checks passed. Final code/security review resolved
+archive-resource, recovery and memory findings with no remaining blocker.
+Scoped Codex and Claude installations succeeded; active-host invocation and
+live releases remain separate proof.
+
+The complete installed Codex release suite passed 105 tests. Both Codex and
+Claude installations matched all 23 publish-release and 28 github-workflows
+source files. Four added evaluation scenarios were schema-checked; live model-
+driven publication evaluation was not run.
+
+<!-- /FEATURE: FEAT-102 -->
 <!-- maintain-project-specs:design:end -->
 <!-- markdownlint-enable MD001 MD024 -->

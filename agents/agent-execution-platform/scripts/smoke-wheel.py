@@ -16,9 +16,13 @@ from pathlib import Path, PurePosixPath
 from zipfile import ZipFile
 
 PACKAGE = "ai_support"
-# Populate with exact package-relative files required by the selected profile.
-# For systemd, include each generated unit/timer; do not leave the list empty.
-RESOURCES: tuple[str, ...] = ()
+RESOURCES: tuple[str, ...] = (
+    "data/human-access.json",
+    "data/agent-templates.json",
+    "data/schemas/capabilities.schema.json",
+    "data/schemas/domain.schema.json",
+    "data/schemas/role-catalog.schema.json",
+)
 
 VERIFY = """
 import importlib, importlib.metadata, importlib.resources, json, pathlib, sys
@@ -33,6 +37,35 @@ assert all(pathlib.Path(p).resolve().is_relative_to(pathlib.Path(sys.prefix).res
 assert importlib.metadata.version(name) == version, 'distribution version mismatch'
 for resource in resources:
     assert importlib.resources.files(package).joinpath(resource).is_file(), resource
+from ai_support.agent_profiles import install_routes
+from ai_support.agents.service import install_routes as install_agent_routes
+from ai_support.agents.migration import migrate_agents
+from ai_support.specialist_contracts import SpecialistContracts
+catalog = SpecialistContracts()
+profiles = catalog.profiles()
+assert callable(install_routes) and len(profiles) == 9
+assert callable(install_agent_routes) and callable(migrate_agents)
+assert len({profile['template_id'] for profile in profiles}) == 5
+profiles[0]['examples'].clear()
+assert catalog.profiles()[0]['examples'], 'catalog listing leaked mutable storage'
+from ai_support.model_connections.service import install_routes as install_model_routes
+from ai_support.model_connections.migration import migrate_models
+from ai_support.configuration import compile_agent_configuration, verify_role_artifact
+from ai_support.release_manifest import verify_release_manifest
+assert callable(install_model_routes) and callable(migrate_models)
+assert callable(compile_agent_configuration) and callable(verify_role_artifact)
+assert callable(verify_release_manifest)
+from ai_support.release_inventory import verify_release_inventory
+from ai_support.federation_drafts.service import install_routes as install_federation_routes
+from ai_support.federation_drafts.migration import migrate_federation
+from ai_support.federation_drafts.policy import approved_profiles
+assert callable(verify_release_inventory)
+assert callable(install_federation_routes) and callable(migrate_federation)
+assert callable(approved_profiles)
+from ai_support.release_artifacts import verify_release_artifacts
+assert callable(verify_release_artifacts)
+from ai_support.release_evidence import verify_release_evidence
+assert callable(verify_release_evidence)
 """
 
 
@@ -41,12 +74,8 @@ def run(args: list[str], *, cwd: Path, env: dict[str, str]) -> None:
 
 
 def package_member(path: PurePosixPath) -> bool:
-    return not any(
-        part.startswith(".") or part == "__pycache__" for part in path.parts
-    ) and (
-        path.suffix in {".py", ".pyi"}
-        or path.name == "py.typed"
-        or path.as_posix() in RESOURCES
+    return not any(part.startswith(".") or part == "__pycache__" for part in path.parts) and (
+        path.suffix in {".py", ".pyi"} or path.name == "py.typed" or path.as_posix() in RESOURCES
     )
 
 
@@ -101,9 +130,7 @@ def main() -> None:
         temporary = Path(directory).resolve()
         dist = temporary / "dist"
         # Default build creates an sdist, then a wheel in fresh extracted staging.
-        run(
-            [sys.executable, "-m", "build", "--outdir", str(dist)], cwd=project, env=env
-        )
+        run([sys.executable, "-m", "build", "--outdir", str(dist)], cwd=project, env=env)
         sources = list(dist.glob("*.tar.gz"))
         if len(sources) != 1:
             raise RuntimeError("Expected exactly one freshly built source distribution")
@@ -112,11 +139,7 @@ def main() -> None:
         if len(wheels) != 1:
             raise RuntimeError("Expected exactly one freshly built wheel")
         with ZipFile(wheels[0]) as archive:
-            entries = [
-                name
-                for name in archive.namelist()
-                if name.endswith(".dist-info/METADATA")
-            ]
+            entries = [name for name in archive.namelist() if name.endswith(".dist-info/METADATA")]
             if len(entries) != 1:
                 raise RuntimeError("Expected one wheel METADATA file")
             metadata_root = entries[0].split("/")[0]

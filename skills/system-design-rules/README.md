@@ -24,4 +24,4 @@ so design review stays practical rather than ceremonial.
 - Use `brainstorm` for early open-ended ideation when the user wants discussion
   before a design review.
 - Use `align` for project-wide changed-scope implementation alignment.
-- Use `sdlc-create-design` only inside the explicit Agentic SDLC workflow.
+- Use `design` to author or revise a design; this skill reviews its architecture.

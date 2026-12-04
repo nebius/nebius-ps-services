@@ -1,0 +1,95 @@
+{
+  "cross_slice_coordination": "No SLICE006 dependency inferred. Real overlapping shared source, DB migration and runtime reservations require normal global conflict admission; no root lock is bypassed.",
+  "explicit_nonclaims": [
+    "deployment/src/aep_deployment/artifacts",
+    "canonical docs/contracts files",
+    "docs/design.md",
+    "docs/requirements.md",
+    "docs/implementation-plan.md",
+    "C33 runtime/deployment source",
+    "public schema copies",
+    "shared validation drivers outside the named013 fixture prefix"
+  ],
+  "owners": {
+    "A_registry_compiler": {
+      "conflict_domains": [
+        "code:aep-workload-identity-records",
+        "code:aep-workload-identity-compiler"
+      ],
+      "exact": [
+        "src/ai_support/workload_identity/__init__.py",
+        "src/ai_support/workload_identity/records.py",
+        "src/ai_support/workload_identity/registry.py",
+        "src/ai_support/workload_identity/compiler.py",
+        "src/ai_support/data/workload-identity-adapters.v1.json",
+        "src/ai_support/data/schemas/workload-identity-adapters.v1.schema.json"
+      ],
+      "no_effects": "pure source/structural compiler; no release/evidence authentication credit",
+      "prefix": [
+        "tests/unit/workload_identity_registry"
+      ]
+    },
+    "B_binding_authority": {
+      "conflict_domains": [
+        "code:aep-workload-identity-authority",
+        "database:aep-application-authority"
+      ],
+      "exact": [],
+      "no_effects": "no provider/credential/network work inside transactions; native caller/runtime owner separate",
+      "prefix": [
+        "src/ai_support/workload_identity/authority",
+        "tests/unit/workload_identity_authority",
+        "tests/integration/workload_identity_authority"
+      ]
+    },
+    "C_evidence_catalog": {
+      "conflict_domains": [
+        "code:aep-workload-identity-evidence"
+      ],
+      "exact": [],
+      "no_effects": "consumes exact admitted shared008 verifier; does not implement or own it",
+      "prefix": [
+        "src/ai_support/workload_identity/evidence",
+        "tests/unit/workload_identity_evidence",
+        "tests/integration/workload_identity_evidence"
+      ]
+    },
+    "D_composition_alignment": {
+      "conflict_domains": [
+        "code:aep-configuration-compiler",
+        "code:aep-domain-migration",
+        "dependencies:aep-application",
+        "dependencies:aep-deployment",
+        "docs:aep-root"
+      ],
+      "depends_on": [
+        "A_registry_compiler",
+        "B_binding_authority",
+        "C_evidence_catalog"
+      ],
+      "exact": [
+        "deployment/src/aep_deployment/foundation.py",
+        "src/ai_support/configuration.py",
+        "src/ai_support/db/migrate.py",
+        "pyproject.toml",
+        "uv.lock",
+        "deployment/pyproject.toml",
+        "deployment/uv.lock",
+        "README.md",
+        "CHANGELOG.md",
+        "deployment/README.md",
+        "docs/development/workload-identity.md"
+      ],
+      "note": "Existing shared files serialized after actual current-source aggregation and normal claim admission; optional dependency file edits only if actual integration needs them.",
+      "prefix": [
+        "src/ai_support/workload_identity/composition",
+        "tests/integration/workload_identity_composition",
+        "tests/fixtures/slice013"
+      ]
+    }
+  },
+  "parallelism": "A/B/C path sets are disjoint. Shared records freeze before consumers. P early C33 is separate unadmitted source/program owner, not claimed here. D and later runtime closure join actual prerequisites.",
+  "root": "agents/agent-execution-platform",
+  "schema": "slice013-private-path-claims-v1",
+  "status": "proposed-not-admitted"
+}

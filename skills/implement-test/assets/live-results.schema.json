@@ -15,7 +15,7 @@
   ],
   "properties": {
     "schema": {
-      "const": "implement-test/live-results-v2"
+      "const": "implement-test/live-results-v3"
     },
     "generation_id": {
       "type": "string",
@@ -36,20 +36,20 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "dependency_waves",
+        "dependency_graph",
         "worker_isolation",
         "reviewed_commits",
-        "ordered_integration",
+        "checked_integration",
         "local_delivery",
         "direct_intake",
-        "immutable_basis",
+        "pinned_runner",
         "slot_refill",
         "native_overlap",
         "final_alignment",
-        "already_complete"
+        "completed_continuation"
       ],
       "properties": {
-        "dependency_waves": {
+        "dependency_graph": {
           "type": "boolean"
         },
         "worker_isolation": {
@@ -58,7 +58,7 @@
         "reviewed_commits": {
           "type": "boolean"
         },
-        "ordered_integration": {
+        "checked_integration": {
           "type": "boolean"
         },
         "local_delivery": {
@@ -67,7 +67,7 @@
         "direct_intake": {
           "type": "boolean"
         },
-        "immutable_basis": {
+        "pinned_runner": {
           "type": "boolean"
         },
         "slot_refill": {
@@ -79,7 +79,7 @@
         "final_alignment": {
           "type": "boolean"
         },
-        "already_complete": {
+        "completed_continuation": {
           "type": "boolean"
         }
       }

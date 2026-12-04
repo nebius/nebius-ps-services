@@ -1,554 +1,41 @@
 # Skills
 
-To resume, use `$sdlc-start --continue` in the project. The coordinator discovers
-the run, completed slices, pending tasks and retained branches from the existing
-workspace and execution records, corroborated by Git's worktree registry. Users
-do not need to locate worktrees or provide session identifiers. `--continue`
-selects the same continuation action as `continue`.
+Reusable engineering procedures for Codex and Claude Code. Install the complete
+catalog with the existing installer; no cloud service or background daemon is
+required for local software delivery.
 
-Protected archive verification preserves original proofs across a numeric device
-change while checking original path/inode bindings, current lock identity and all
-payloads. Verification errors retain their precise codec cause. Prepared initial
-TDD setup failures have a counted retry at the same drafts and source checkpoint;
-reassessment appends a route to the original issue without resetting history.
-Failed setup receipts retain the charged attempt and return to diagnosis; reading
-a terminal result never reruns its command or claims successful qualification.
-Prepared setup binds its actual saved basis and locked plan rather than assuming
-later-phase checkpoint fields. Accepted source corrections can publish before a
-new slice has an execution through the coordinator's
-[material publication step](worktree/references/factory-material-inputs.md),
-followed by ordinary steering and fresh qualification.
+## Local software delivery
 
-Sealed dependency pin repair can derive clean driver unions while an unrelated
-document conflict remains pending for normal composition. Full aggregate merging
-and validation remain required. Git screening distinguishes Python keyword variable
-references from literal credentials using the exact complete postimage blob;
-ambiguous fragments and bare assignments retain the original screening rules.
+Use `$implement [request]` for ordinary brownfield changes in the current
+checkout. Its [coding guidance](implement/references/implementation-loop.md) is
+self-contained. Load engineering guidance only when the task needs it.
+All current skills and CI use retained owners. SDLC skill calls are rejected;
+shared Stop hooks do not resume archived work.
 
-SDLC public `continue [project-folder]` binds HQ and reconnects or replaces a
-separate coordinator through local owner journals. The folder defaults to the
-current project; users need no session identifier. See [session recovery](worktree/references/session-renewal.md).
-Recovery preserves the original operation's evidence and uses a reviewed runtime
-bundle. Packaged adoption resolves source provenance through the bundle's
-authenticated logical catalog before checking the installed source and Git metadata.
-Authorized coordinator resume publishes the global running checkpoint through a
-replayable journal, preserving the paused checkpoint and all repair accounting.
-SDLC continuation follows the validated logical/managed checkout binding and
-keeps indexed programs active across individual slice outcomes. Dispatch-cycle
-observations explain unused slots and direct reconciliation, refill and planning.
-Shared host-load admission preserves sampled CPU headroom alongside existing
-memory controls. These are foreground coordination controls, not a daemon or a
-guarantee of eight runnable tasks.
+The `sdlc-*` workflow is deprecated and removed from this catalog; complete
+source folders are retained in an external backup. Historical contracts are
+kept for reference, not as supported invocation instructions.
 
-A counted [completed-candidate TEST revision](worktree/references/completed-test-revision.md)
-can correct an inherited delivered driver without reopening delivered history.
-Its typed helper bridge additionally admits the three named paired-publication
-helpers and the existing exact coordinator skill through reviewed provenance.
-The same typed review can carry the existing Implement skill, its implementation
-loop and SDLC state schema across session recovery. Every changed identity needs
-an exact reviewed link; this preserves provenance and grants no test PASS.
-Ordinary helper restrictions remain unchanged; product instructions are excluded.
-A distinct plan, fresh final validation and the complete original aggregate are
-still required.
+Eight active task workers is a ceiling, not a required count. Dependencies,
+conflicting ownership and host resources determine useful parallelism. The lead
+owns integration and reports actual running work, completed checks and blockers.
+No SQLite installation, background scheduler, cloud fleet or user configuration
+is required. `continue` and `status` use the private lead checkpoint; they do not
+restart a retired runner.
 
-Historical repair events verify their exact selected revision prefix after later
-seals arrive. Current continuation still requires the complete sealed inventory;
-historical replay neither changes that inventory nor grants later acceptance.
+Preserve dirty files, staging, branch changes, candidates, acceptance and consumed
+budgets. A one-off handoff first stops the old owner, then records retained
+evidence and outstanding work. Historical databases and journals remain evidence,
+not an automatic fallback. Commit and remote publication need their own authority.
 
-After a sealed correction, a counted dependency-pin revision can reconcile the
-exact delivered driver changes and update only the incoming driver's literal
-digest spans. It distinguishes the original check owner from the later correction
-owner and derives the result from actual Git merge projections. Fresh final
-validation must pass before the repair owner restores the suspended parent;
-the complete aggregate still needs validation. Unrelated aggregate advances use
-normal reconciliation without automatically charging another repair attempt.
+The session hook is report-only on supported events, with bounded safe text,
+staleness checks and sixty-second per-session deduplication. It never reconnects
+a workflow, dispatches work or sends desktop popups. An idle native session has
+no guaranteed message or autonomous wake. The lead continues active work and
+checkpoints interruptions honestly.
 
-After a completed-candidate TEST seal, a typed repair can remove one extra blank line from an
-unlocked replacement plan. It binds the original Markdown diagnostic, exact
-task and acceptance definitions, current seal and pending TEST repair. The same
-lint command must pass before the owner resumes TEST; formatting grants no plan
-admission or acceptance credit. Unsupported optional plan sidecars fail closed.
-An exact reviewed helper-only delta permits diagnostic intake against the
-retained basis; it grants no helper adoption. The corrected distinct plan must
-still pass the normal replan owner before current helpers become authoritative.
-
-Deferred unresolved work has an explicit coordinator diagnosis and recovery
-path. Frozen diagnosis preserves authored candidates and prior allowances;
-causal classification and counted admission precede ordinary worker recovery or
-integrated-wave correction. Immutable episodes preserve failures through replay,
-re-deferral and handoff. Safe checkpoints use protected references, and hook
-screening reports rule/location metadata without retaining secret input.
-See [deferred recovery](worktree/references/unresolved-recovery.md).
-
-Secret screening distinguishes exact Python name references in complete added
-files only when the native tool is `apply_patch`. Bounded parsing preserves
-literal and provider-pattern checks. Partial edits, raw text and other tools
-retain conservative screening; patch-shaped text cannot assert tool authority.
-
-SDLC milestone notifications include concise, timestamped execution diagrams
-showing the coordinator, current slices, sequential waves, task dependencies and
-recorded worker claims. Completed history is collapsed; native liveness stays
-explicitly unobserved without a separate native observation. Semantic IDs suppress
-unchanged diagrams. Phase labels distinguish active skills, output checkpoints
-and diagnosis. Terminal updates use a compact ASCII tree; Mermaid uses plain
-rectangles, short wrapped labels and bounded graphs without unsupported styling.
-Short task-purpose excerpts explain the work; slice scope is task-derived and
-waves show batch size. Hidden history, deferred details and display-limit records
-are distinguished from delivered or remaining work totals.
-See [factual reporting](worktree/references/statistics.md).
-
-Stable task IDs may retain gaps after ordinary replanning replaces resource-free
-future work. Started history and retained acceptance policies stay exact; genuine
-replacement consumers receive new identities and producer requirements. The
-canonical parser checks positive, ordered IDs without treating them as positions.
-
-Test revision preparation verifies deferred peer evidence before treating
-retained allocations as historical. An exact reviewed helper correction can
-enter the existing stopped test revision without launching an artificial worker;
-original assignments, failures and validation obligations remain preserved.
-Candidate design-impact settlement uses an explicit registered execution selector;
-omission retains aggregate scope, and execution-bound consumers verify the same
-candidate without a fallback to unrelated canonical specs.
-
-Worker launch capacity uses the same verified active inventory as allocation.
-Proven deferred allocations retain their history without consuming native slots;
-dispatched peers still count even before they claim their tasks.
-
-Helper recovery supports the sole remaining stopped task
-after its wave peers have finished and passed ordinary admission. Exact peer
-assignment, result, acceptance and termination proofs remain historical; reviewed
-helper changes must preserve every non-helper input. Normal integration requires
-an explicit complete helper-revision chain for each accepted peer. Eight new
-source cases, existing helper regressions and thirty-two composed classifier
-cases pass. Scoped Codex installation and the original native recovery now pass
-through separate test repair, acceptance, ordinary parent restoration, peer
-integration, combined validation and cleanup, preserving every required gate.
-
-Post-seal plan repair distinguishes a failed resource-review preflight from an
-actual replanning invocation. Typed intake retains the rejected artifacts and
-reproduces only their pure validator; caller code remains inert evidence.
-Missing intake and plan correction retain separate counts and pending parents.
-Unallocated future declarations do not become workers or bypass resource checks.
-Thirty-two focused source tests and exact retained-input compatibility pass.
-Scoped Codex installation, original native intake and ordinary helper completion
-also pass; separate plan correction and product acceptance remain required.
-Three useful product workers have been observed implementing concurrently.
-All three task results passed ordinary admission, integration and combined wave
-validation. Full product delivery, eight active workers and measured throughput
-remain separate claims.
-
-Initial preparation recovery retains the full required-check union when a
-separately counted plan correction interrupts a validation repair. Exact
-immutable lineage carries those obligations through ordinary completion and
-replay; it does not turn rejected inputs into successful evidence.
-Scoped installation and the original native continuation now pass, retaining
-all counted repairs, failed predecessor inputs and eight downstream gates.
-
-Execution preparation resolves omitted worker capacity through the canonical
-run policy. The SDLC default remains eight; actual admission still requires
-ready tasks, available native slots, memory and nonconflicting claims.
-
-The throughput improvements separate physical candidate capacity from current
-task writer claims, so completed tasks do not reserve every future file through
-delivery. Interrupted reservations remain protected; singleton domains, shared
-files and aggregate validation retain their guards. Complete acceptance snapshots
-batch raw Git object reads while checking all bytes and preserving the user index.
-Source timing and native concurrency qualification are reported separately from
-installed workflow activation and product delivery speed.
-The matched 8,061-file source benchmark reduced median snapshot time from
-94.111 seconds to 2.846 seconds with identical content and index state. Eight
-separate native agents claimed disjoint fixture tasks concurrently; all eight
-outputs passed independent admission and aggregate validation, including one
-ordinary recovery after a caller error. This is capacity qualification, not a
-prediction of eightfold project speedup. Dependency and active claim conflicts
-still determine how many workers can run.
-Claim readers preserve completed tasks across reviewed helper revisions by
-checking the selected assignment and immutable admission history. They do not
-replay completed work or reinterpret its old basis as current authority.
-Scoped installation, retained-history verification and the native scheduling
-read passed; the queued candidate then prepared normally. Completed tasks
-were preserved without replay. Actual concurrency still depends on ready work.
-
-Prerequisite refills reuse the basis and readiness verification already performed
-by their authorization owner within the same locked, read-only segment. Reuse ends
-at the first wave write. Preparation, assignment permits and later operations
-still verify their inputs afresh; ordinary allocation and resource denial retain
-their existing checks.
-
-Composition preparation uses the existing combined candidate-admission owner
-once in its unchanged locked scope. Complete basis, delivered-history, Git and
-resource checks still run; no proof survives a later effect or operation. Focused
-source tests establish one canonical-input call instead of two, without an
-end-to-end throughput claim.
-
-Shared worker instructions distinguish optional read-only discovery from failed
-validation checks. Workers can resolve rejected observer arguments before execution
-within the same authorized scope; actual check, runtime and authority failures,
-missing required evidence and uncertain effects retain the blocked handoff.
-Focused recovery regressions, scoped installation and independent parity pass.
-A fresh native worker continued through context-only discovery misses and passed
-the original acceptance check; termination and runtime cleanup were verified.
-
-The [SDLC software factory](worktree/references/software-factory.md) runs
-independent work with a coordinator-owned observe, intake and refill loop.
-A bounded read-only dispatch view distinguishes reserved slots, running task
-records, pending admission, ready queues and capacity blockers. Native liveness
-and launch authority remain separate. Planning lookahead identifies genuinely
-independent tasks; eight configured slots do not imply eight eligible workers.
-When pending repair review leaves a prepared execution without an action, the
-view returns an owner-review hint bound to its wave and repair-record digest.
-Existing blockers, specific actions and independent runnable work keep precedence.
-Statistics observes both helper and baseline assignment revisions. A verified
-blocked receipt ends the corresponding workflow-running projection while its
-reservation remains visible; neither count establishes native liveness.
-Test-only revisions use the same independence boundary: exact stopped target
-writers and disjoint frozen claims, registered checkouts and runtime ownership
-permit a peer to continue. Shared helper adoption and uncertain isolation still
-require global quiescence. Source qualification and installed continuation are
-reported separately.
-The source-qualified dispatch correction adds reviewed resource isolation and a checked
-initial-test authoring lane for separate candidates, so preparation can progress
-beside implementation. Global exclusions remain unless the normal plan owner
-accepts exact isolation evidence. Forty-four joint regression cases and five-skill
-packaging checks passed. Five scoped installations and independent retained-tree,
-installed payload and protected-history checks passed. Native scoped replanning
-and the original initial-test authoring observation pass. Useful product-worker
-overlap and source fixtures do not establish implementation speed.
-
-The typed [initial-TDD custody owner](worktree/references/coordinator-authoring.md)
-binds exact data batches, original child cleanup and native terminal evidence.
-Its preflight permits the exact two-commit ancestry read used by corrected
-delivered-wave history. Rejected commands retain bounded identity evidence;
-authentic cleanup of a failed prefix permits later fresh admission but never
-counts as successful preflight or data publication.
-The executable entry uses the canonical owner module so cross-owner subject and
-custody identities agree. Foreign subjects and native closure still require their
-original checks.
-Native transcript verification streams a fixed initial prefix twice with bounded
-line and selected-output storage, so later archive growth does not invalidate
-retained evidence. Both scans preserve file identity and complete-prefix session,
-call, output and duplicate checks. Historical receipt fields stay unchanged;
-the reader still performs linear I/O and grants no cached authority.
-Reviewed historical authors and a fresh current capture enter the complete
-[material adoption sequence](worktree/references/material-input-adoption.md),
-including normal publication, planning and resumption. Optional
-[final-validation isolation](worktree/references/final-validation-isolation.md)
-requires exact checkout-local proofs and bidirectional admission checks; unknown
-effects retain global exclusion. These contracts do not confer installation,
-native activation or product acceptance from source-only fixtures.
-The next bounded extension permits reviewed future dependency changes across a
-quiescent completed/deferred/unallocated cohort. Existing candidates require
-explicit rebinding and a distinct locked plan; deferred work remains unresolved.
-Eight distinct source cases and a genuine old-layout completion/revision
-fixture pass. Source review, three host profiles and pinned package checks
-also pass. Subsequent installed continuation observed four product workers
-overlapping across two independent slices, with two tasks in each slice.
-That trial exposed shared-lock contention during concurrent acceptance and
-heartbeats; its blocked results and candidates remain retained. This is observed
-concurrency, not passing product acceptance or a measured throughput improvement.
-The source correction also queues distinct acceptance requests while both trial
-slots are occupied, keeping the two-trial limit and rechecking current authority
-before admission. Installed continuation of that correction remains unverified.
-The monitoring extension passes seven focused real-Git cases and 108 neighboring
-checks. Scoped installation and a fresh native dispatch read passed; that read
-completed in 0.187 seconds. Normal unchanged-plan adoption and a fresh combined
-validation also passed while retaining the interrupted trial and completed task
-evidence. Live eight-worker overlap and implementation speedup remain unmeasured.
-
-The software factory runs
-independent slice candidates concurrently while serializing aggregate promotion.
-Headquarters steers the accepted objective; one native coordinator schedules the
-run, and fresh workers implement and test within immutable assignments. Python
-workflow owners enforce identities, resource limits, evidence and transitions.
-Workers do not send every test through headquarters or wait for routine approval.
-Shared contracts use queued epochs and fresh planning; all incorporated checks
-run again on the composed tree. Source qualification, installation, native
-execution and measured throughput remain separate evidence boundaries.
-Scoped installation and native factory activation have passed on the continuing
-run, preserving its completed deliveries. Two future slices reached
-planning readiness under the eight-worker ceiling. Live implementation speedup
-remains unmeasured; readiness and a configured limit are not active worker counts.
-Actual task claims and migration domains may still require serial execution.
-Capacity denial does not admit a candidate or freeze its base. Exact unadmitted
-preparation recovery preserves failed evidence and refuses execution history.
-Scoped installation and native retirement/replay passed; the blocked candidate
-still requires normal preparation after its conflicts are released.
-
-Successful factory candidate admission now verifies canonical inputs once at its
-final binding check. Expected binding failures recheck fresh inputs to preserve
-the original input-fence error precedence; publication, epoch and lock guards
-remain intact, with no reuse across calls or effects. In a disposable real-Git
-fixture, six alternating 20-operation batches reduced median admission time from
-4.731 ms to 4.112 ms (13.08%, 0.619 ms), with matching inputs/results, unchanged
-evidence and matching rejection types/codes. This source-only result does not
-measure live lock latency or product throughput.
-
-Authorized in-place skill updates are adopted at safe operation boundaries using
-their actual installed identities. They do not restart the project or erase
-completed work. A typed impact proof can retain unaffected historical checks;
-the affected operation and dependent assessments still require current evidence.
-The installed phase-checkpoint correction has resumed a live run while preserving
-all seven completed checks and its repair history. Broader or unknown instruction
-changes retain conservative reassessment until their impact
-is established; a changed filename alone does not prove unchanged behavior.
-
-During installed upgrades, caller-only repairs retain their own verification
-obligations. Further helper changes use explicit reviewed completed-basis proof,
-preserving original assignments, phase adoption and every required gate.
-
-HQ also owns shared SDLC workflow maintenance: diagnose installed failures with
-`troubleshoot`, repair canonical source, install at affected-consumer quiescence
-and observe the declared native transitions. Coordinators retain their runs'
-evidence, classification, repair budgets and effects. This division adds no
-approval step to ordinary worker tests and no competing run owner.
-
-Agent messages follow HQ, the current coordinator and assigned workers. Only HQ
-may contact another session to resolve a specific shared-file conflict, with
-exact paths and a clear end condition. Messages never grant workflow authority;
-the host's ability to deliver them is separate from this routing policy.
-
-Steering failures after a sealed source revision retain truthful coordinator
-diagnostics without inventing an active worker or future plan. Historical bases,
-failed evidence and issue allowances stay intact; reviewed helper observations
-grant no execution authority. Readiness retains complete evidence under separate
-4096-file, 4096-traversal-entry and four MiB receipt bounds.
-Installed qualification covers typed intake, normal parent restoration and one
-original retry retaining 303 inputs. A subsequent readiness receipt retained 305
-inputs after completion records were written; later planning supersedes readiness
-normally. These observations do not qualify worker admission or product delivery.
-
-Authored source revisions can receive one counted, immutable amendment for a
-maintained-provenance dependency. Preserve the original preparation/publication
-and failed candidate; relocate only the new manifest and derive bounded active
-digest updates. Normal sealing still verifies the original validator's fresh
-success and all source obligations through the [source owner](worktree/references/source-revision.md).
-Installed qualification now covers counted amendment, the original validator's
-successful retry and native source sealing with preserved obligations. Replacement
-task acceptance and carried verification remain separate, pending gates.
-
-SDLC and nested Troubleshoot share [one issue continuation policy](sdlc-start/references/continuation-policy.md):
-ten repairs per distinct issue within a feature, durable accounting across
-sessions, and a private Unresolved-queue for final review. Independent eligible
-work continues; failed candidates remain isolated and incomplete.
-Exact blocked-result and native-termination proof lets the deferral owner release
-stopped worker slots while preserving historical task membership and physical
-worktree charges. Independent dispatch and validation verify the frozen proof
-and completed release before continuing.
-Scoped installation and native continuation now verify stopped deferral followed
-by independent candidate validation and counted repair completion, preserving
-unresolved work and every downstream gate.
-
-A proven recurrence of a suspended validation issue can enter as a fresh child
-repair under the same lifetime allowance. Its actual new operation and stopped evidence remain
-distinct; old pending repairs and snapshots stay intact. Ordinary child success
-restores its immediate parent. Reviewed helper-only diagnostic proof grants no
-worker authority or product acceptance.
-
-Independent nested repairs use a bounded sixteen-frame suspension stack while
-retaining ten attempts per issue. A worker-authored candidate-test defect can
-recover the same assignment only with exact stopped proof, protected-input
-checks and a fresh counted worker. Frozen acceptance remains independently owned.
-Reviewed helper intake preserves old evidence during source-first bootstrap;
-installation, native recovery and product acceptance remain separate claims.
-That exact review may replace the existing `sdlc-implement-plan/SKILL.md` to
-keep worker recovery instructions consistent. Both file identities are required;
-other skill instructions and product instructions remain outside this extension.
-
-An admitted SDLC helper repair that introduces a regression before its original
-oracle runs can record an exact, unsuccessful qualification. The shared owners
-retain its spent attempt and all parent obligations, then require new diagnosis
-and counted recovery for the same issue; no product pass or renewed budget is inferred.
-Exact stopped qualification evidence can support diagnostic intake after helper
-changes; observed helper drift remains subject to full review before recovery.
-
-Sealed revision candidates use [verified archival or protected retention](worktree/references/revision-retirement.md).
-Sensitive or oversized dependency trees remain in their original checkout with
-digest-only evidence and charged capacity. Replacement and subsequent work may
-continue with sufficient headroom; cleanup remains pending. The classifier
-recognizes actual quiescent between-waves failures without inventing an active
-worker or renewing repair allowances.
-
-Protected-successor readers verify each completed attempt once per traversal
-and recheck phase and history bindings before returning. Archive locks, both
-independent recovery checks and fresh verification on every later call remain.
-An existing verified archive activity lock held by another operation returns
-`WORKFLOW_BUSY`; invalid locks or proofs remain `RETIREMENT_REQUIRED`.
-
-[Guarded mechanical baseline revision](worktree/references/validation-revision.md)
-keeps formatter corrections outside worker claims under counted validation
-authority, preserving failed candidates and requiring fresh corrective execution.
-
-[Journaled source revision](worktree/references/source-revision.md) reconciles
-counted specification gaps without overwriting original inputs or failed work.
-It advances the accepted manifest and objective together, retains all affected
-obligation bases and requires fresh planning. Original environment verification
-binds an actual replacement task and requires producer acceptance plus normal
-completion. Added design gates remain open through every restored ancestor.
-Validated bundle projections preserve all obligation hashes while binding omitted
-manifest collections by digest and count; the private record limit stays fixed.
-
-Prepared source revisions also retain private design-draft lint failures through
-a typed counted child repair. Helper adoption appends exact reviewed receipts;
-the original prepare and basis stay immutable. Restore the specification repair
-before publication or sealing, preserving failed drafts and all parent obligations.
-
-SDLC [new-session continuation](worktree/references/session-renewal.md) discovers
-the run from the project folder, binds HQ and retains a healthy separate coordinator.
-Observed incapacity permits one replacement claim with recovery-only authority.
-Original workers, effects and lifetime repair budgets remain owned by their records.
-Recovery also retains prepared allocations that were never launched: owner checks
-must prove untouched assignments and checkouts, with no native reservations or
-worker effects. Corrective workers retain their original regression evidence.
-
-Implement and SDLC share [workflow invariants](worktree/references/workflow-invariants.md)
-and load detailed contracts when their operation requires them. Statistics reuse
-source reads within one checked observation; execution authority and evidence
-remain freshly checked at effect boundaries. This source update does not activate
-installed catalogs or convert active frozen runs.
-Git content checks stream the complete diff with bounded line storage, preserving
-secret screening and failing closed on malformed or oversized individual lines.
-Worktree and native hooks recognize exact standard OAuth field references only
-in bounded field-list prose, retaining literal and subsequent-match detection.
-Command validation can retain bounded JSON-line ordinals, exit codes and fixed
-outcome enums after process quiescence, without saving raw output. Unavailable
-diagnostics leave acceptance outcomes and complete stream hashes unchanged.
-
-Document-driven SDLC preserves supplied implementation phases or derives
-missing milestones through [phase planning](worktree/references/phase-planning.md).
-A reviewed plan in the source manifest binds phase identity, dependencies and
-exits before slice admission. Source-bundle-v2 rejects old manifests without
-conversion; synthetic planning tests remain separate from native delivery proof.
-Public reports under `docs/reports/` can join the digest-bound input snapshot as
-identifier-free informative context; normative sources stay in `docs/contracts/`.
-
-SDLC worker runtime verification also supports counted same-assignment validation
-recovery through the shared owner's read-only authority check. Exact worker,
-termination, scope and exclusive runtime lease checks remain required.
-
-Implement and Agentic SDLC use [optional UAT](worktree/references/optional-uat.md):
-no UAT by default; requested testing waits for a meaningful ready scope; missing
-optional prerequisites do not block implementation or eligible PR/merge. Required
-development tests and observed product failures retain their existing gates.
-Requested whole-objective UAT uses the combined delivered candidate and includes
-phase-only acceptance criteria; execution IDs do not determine completion order.
-Late-testing handoffs preserve that inventory, and resolving a prior failure
-requires a covering PASS for the same acceptance requirements.
-
-The [shared PR lifecycle](review-pr/references/pr-lifecycle.md) aligns review,
-bounded repair, Nebius validation, protected merge, replacement PRs and independent
-issue completion. Status labels describe evidence; they never grant authority.
-
-Ordinary PR review now assesses accepted behavior, safety and existing-user
-compatibility before safe repairs and root-owned canonical spec reconciliation.
-[The review contract](review-pr/references/contribution-assessment.md) covers
-missing specs and justified no-change outcomes. Fork updates retain the original
-PR through [bound publication](create-pr/references/pr-publication.md). The
-[protected protocol](merge-pr/references/actions-protocol.md) documents the
-coordinated schema cutover; source changes do not activate installed workflows.
-Worker waves now use configurable active-worker, wave-task and retained-worktree
-limits, independently verified no-change results and exact combined-validation
-receipts. See the [shared wave contract](worktree/references/worker-waves.md).
-
-This folder contains public, reusable Agent Skills for common engineering
-workflows. Each skill lives in its own folder and is discovered by the presence
-of `SKILL.md`.
-
-This root README is the concise catalog and install guide. Most skill folders
-also have a local `README.md` that explains architecture, core concepts,
-workflow, and important files. `SKILL.md` remains the concise runtime
-instruction file the agent loads when the skill is used; longer command cookbooks,
-rubrics, standards, and templates live under `references/` or `assets/` and
-are loaded on demand.
-
-Every reusable skill includes a `## Learning Loop` section in `SKILL.md`. When
-durable, public-safe, evidence-backed knowledge is discovered while using a
-skill, the agent should capture it in the narrowest appropriate source material
-for that skill when the task contract allows source edits. For read-only or
-report-only work, the agent should report why source capture was skipped.
-`align-skill` can add or repair this rule during skill alignment.
-
-When `align-skill` completes an authorized writable target, it also creates or
-updates that skill's canonical trigger eval CSV with positive and near-miss
-negative cases. Every source-owned skill in this catalog now carries that
-canonical CSV and passes strict catalog validation. Ordinary validation keeps
-legacy-input compatibility for external or not-yet-migrated targets.
-
-Front matter descriptions stay compact and front-load each skill's job and
-nearest routing boundary because hosts initially discover skill metadata.
-The full `SKILL.md` loads after selection, so
-workflow detail belongs in the body and focused supporting files rather than
-the always-visible description.
-
-Global instruction templates reuse task authorization for necessary skill
-scripts after their effects are inspected, without a separate command approval.
-Their compact self-repair rule routes confirmed encountered skill, hook and
-helper defects to global-context-management, including small tasks and
-non-blocking defects. Repair canonical source, validate, install the selected
-fix and continue within existing authority. Setup owners patch native global
-instructions separately; installation does not apply that policy or prove
-fresh-session activation.
-The [repair and continuation procedure](global-context-management/references/skill-repair.md)
-also covers required workflow gaps, checkpoint compatibility and conditional
-rollback. Optional improvements remain proposals. Its
-[executable repair suite](global-context-management/evals/repair/README.md)
-separates deterministic controls from native repair and continuation evidence.
-Global instruction templates allow necessary credential and secret creation
-within an authorized task, with secure operational storage and no disclosure.
-Explicit restrictive-instruction repair routes through `project-agent-instructions`;
-`maintain-project-specs` records policy without inventing another approval gate.
-
-Issue-plan delivery uses a shared
-[resolution handoff](worktree/references/issue-resolution.md): review saves plans,
-Implement records per-issue acceptance evidence, create-pr adds verified closing
-references when requested, and merge-pr checks actual issue states. GitHub performs
-native closure on default-branch merge; review remains a triage/planning workflow.
-
-Counted SDLC repairs now retain interrupted repair contexts. Successful worker
-recovery can resume the exact parent without another dispatch, while preserving
-all budgets, failed evidence and later validation obligations. See the
-[classifier contract](sdlc-classify-failure/README.md); v3 repair controls require
-a fresh run after installation.
-
-For skill-specific release notes, see [CHANGELOG.md](CHANGELOG.md).
-
-Blocked-worker intake requires the selected canonical basis before publication.
-The counted [binding correction](sdlc-classify-failure/references/worker-binding-correction.md)
-owner can add only that missing identity to an older immutable TEST capture via
-a separate receipt. It preserves original evidence, repair accounting and every
-pending gate, then returns to ordinary test preparation and product verification.
-
-Automatic Implement/SDLC runs share a
-[delivery-target handoff](worktree/references/automatic-projects.md#delivery-target-handoff).
-Product work stays in managed lanes while the human checkout can move on.
-Final delivery selects the current non-default branch; when the default branch
-is checked out, it creates a separate branch from the fresh remote default.
-Automatic destination checks use that remote observation even when the local
-`origin/HEAD` cache is stale; explicit manual integration keeps its source-branch guard.
-It reconciles and validates the full result before releasing it for separately
-requested whole-branch publication. Skill maintenance may use the caller's
-checkout when authorized; validation and scoped installation still apply.
-
-Implement and Agentic SDLC allocate owned execution worktrees before all authored
-files, including specifications and repairs. Human Git work remains independent;
-delivery reconciles the current branch in a validated candidate. Each run pins
-an immutable runtime catalog. Registered repairs use the installer's
-`--build-runtime-bundle --run-dir <private-run> --operation <repair-id>` route;
-the bundle uses the sealed commit's file inventory and modes, excluding ignored
-working files. Interrupted promotion recovery preserves later human commits.
-Initial bundles also bind executable modes. Generated Python helper commands
-disable bytecode writes before importing immutable runtime modules. Delivery
-reselection first completes any reserved destination creation; cleanup checks both
-the filesystem and Git registration before certifying removal.
-Issue handoffs identify the verified combined delivery and evaluate UAT eligibility
-against that commit while retaining the original execution evidence.
-SDLC `continue [project-folder]` binds HQ, reconnects healthy execution or reserves
-one observed replacement coordinator, and reconciles retained effects through
-[the continuation owner](worktree/references/session-renewal.md). HQ replacement
-preserves coordinator and worker grants. Recovery preserves pause and budgets.
-Implement retains its quiescent coordinator continuation path.
-Bundle adoption supports registered owned executions; unmanaged checkpoint
-migration is not implemented. This does not activate global hooks or resume paused runs. See
-[automatic project workspaces](worktree/references/automatic-projects.md).
+See [Implement](implement/README.md) and
+[historical runner contracts](docs/history/local-runner-contracts.md).
 
 ## Table of Contents
 
@@ -562,7 +49,7 @@ migration is not implemented. This does not activate global hooks or resume paus
 
 ## Skill Catalog
 
-The catalog contains 79 flat skill folders with shared execution instructions,
+The catalog contains 59 flat skill folders with shared execution instructions,
 native invocation controls, and separate standard, host and distribution checks.
 Stateful workflows use the selected host's private home, identity and hook
 adapters. Read the [executing-agent contract](global-context-management/references/agent-hosts.md)
@@ -572,59 +59,17 @@ a missing capability is reported explicitly.
 native instructions, settings and roles. Installing either skill does not apply
 personal configuration.
 
-Implement and Agentic SDLC keep separate coordinators over one
-[Worktree execution core](worktree/references/workflow-contract.md). They share
-worker launch contracts, result ingestion, dependency waves, runtime leases and
-recovery. Both use `maintain-project-specs` for canonical requirements/design
-publication. The [portable workflow presentation](docs/parallel-project-workflow.html)
-explains the original → outer → integration → task hierarchy, distinct worktree
-roles, scoped automatic admission and pending-delivery continuation. Committed snapshots
-can start while human files are dirty. Final promotion requires a clean selected
-destination: the current non-default branch, or an owned fresh-default checkout
-that preserves the human default checkout.
-Start independent objectives from `project-a` and `project-b` in separate native
-sessions; both coordinators retain original-folder identities and share admission
-and worker capacity. See the [two-project Implement example](implement/README.md).
-Worker prompts include their exact executable task checks and Git-root working
-directory from the immutable execution basis. Missing or changed validation
-evidence blocks launch; independent acceptance remains with the coordinator.
-Native launch checks happen before arming. Explicit command cwd and verified
-inherited directory grants can satisfy the shared envelope without spawn-level
-setters; sandbox, approval, scope and failure controls remain in force.
-Managed SDLC completion freshly validates separately recorded source-integration
-proof. Seal creation, interrupted recovery and historical verification share
-the execution owner's full-message contract, retaining failed hook-rewrite
-evidence without automatic commit rewriting.
-Workers preserve unexpected failed checks and return to their coordinator before
-repair or rerun. Expected negative test feedback must be declared in advance.
-Known permission prerequisites use supported native approvals. Proven active
-worker environment failures return through the same fresh-worker recovery;
-SDLC additionally requires its classified, counted dispatch and downstream
-revalidation. Recovery never grants permissions or reopens completed work.
-Every blocked SDLC recovery binds active counted classification to the exact
-worker-result receipt, integration commit and current fingerprints. The shared
-v2 authorization and ownership transfer both reject stale or missing authority;
-ordinary Implement and interruption without a result keep their own contracts.
-Worker prompts discover existing project instruction files before reading them.
-Integrated plan-command failures retain their failed receipts and use reviewed,
-counted corrective work before untouched future tasks. Terminal cancellation
-retains unresolved integration evidence without certifying validation success.
-Environment gate records preserve the failed phase while invalidations use the
-existing canonical gate surface. Unsupported phases remain blocked and preserve
-earlier repair obligations.
-The live verifier isolates native configuration and checks project overrides
-within the validated Git checkout boundary.
-Both workflows use observation thresholds to diagnose delayed startup and
-progress without expiring healthy work. Prepare handoffs before arming and
-dispatch immediately afterward.
+Skills are engineering
+guidance, not separate agents or execution owners. Optional workers receive
+exact ownership and checks; the lead preserves candidate history, reviews
+results and serializes integration.
 
 The [catalog alignment report](docs/agent-portability-alignment.md) records each
 skill's preservation inventory and static, installation and runtime evidence.
 Skills-only copying does not register hooks or prove model activation.
 
 The `Invocation` column reflects Codex `agents/openai.yaml`. Claude uses shared
-frontmatter: explicit public skills disable model invocation; internal SDLC
-skills are hidden from the user menu and require verified coordinator context.
+frontmatter: explicit public skills disable model invocation.
 Plugin invocation uses `/skills:skill-name`; local Claude skills use
 `/skill-name`. Codex examples below use `$skill-name`:
 
@@ -650,7 +95,6 @@ Plugin invocation uses `/skills:skill-name`; local Claude skills use
 | --- | --- | --- |
 | `agent-nebius-auth-diagnose` | Implicit allowed | Resolve an explicit or config-owned default-profile Nebius project and diagnose agent-auth or hook failures without mutation. |
 | `agent-nebius-auth-setup` | Explicit only | Converge one service account, one exact-permit group, project-bound auth, or a bounded local-repair lease. |
-| `sdlc-workflow-test` | Explicit only | Run deterministic SDLC checks or explicitly create, keep, resume, and destroy owned lightweight/live fixtures, with three-tier Docker and headless Playwright Test GUI UAT. |
 | `attach-ubuntu` | Explicit only | Launch or reuse a disposable Ubuntu Docker container for the current project and best-effort open it through VS Code Dev Containers. |
 | `code-info` | Explicit only | Produce read-only project descriptions and code statistics for local folders or GitHub repositories without changing files. |
 | `jira-report` | Implicit allowed | Report one person's dated Jira involvement, including Participants additions, through an existing MCP connection; filter by user, start date and title text, with ticket number, title, latest involvement date and current status. |
@@ -667,14 +111,14 @@ Plugin invocation uses `/skills:skill-name`; local Claude skills use
 | `commit` | Implicit allowed | Create one local commit with task-scoped safe retries for the complete repository diff; reports receipt-capture failures, stages with repo-root `git add -A` inside the exact transaction and never pushes. |
 | `commit-push` | Implicit allowed | Commit all current feature-branch changes with safe no-commit retries and push the branch to `origin` without opening a pull request. |
 | `create-branch` | Explicit only | Update origin’s local default safely and switch to a new named or generated branch; preserve previous feature history and local work. |
-| `create-pr` | Explicit only | Create or reuse GitHub pull requests and continue validated repairs across frozen targets with recorded synchronization and explicit task closure; preserve exact-SHA publication-only behavior for active Agentic SDLC runs. |
+| `create-pr` | Explicit only | Create or reuse GitHub pull requests and continue validated repairs across frozen targets with recorded synchronization and explicit task closure. |
 | `merge-pr` | Explicit only | Merge a ready GitHub PR without admin bypass; verify result ancestry, explicit result CI and configured Pages publication. |
 | `publish-helm` | Explicit only | Publish an OCI Helm chart end to end: prepare release changes, PR/merge, tag, wait for workflow, verify the chart, and report the result. |
 | `publish-image` | Explicit only | Publish a container image end to end: prepare release changes, PR/merge, tag, wait for workflow, verify image tags/digest, and report the result. |
 | `withdraw-release` | Explicit only | Withdraw a selected GitHub release; remove mutable assets or warn that immutable downloads remain, preserving the page and tag. |
 | `publish-release` | Explicit only | Publish a GitHub Release in one resumable invocation: commit current work, locally review/fix its PR, use protected Actions merge, tag and verify assets. |
 | `github-issues` | Implicit or explicit | Assess/triage product issues; save requested plans or close justified issues within requested effect authority. |
-| `review-pr` | Explicit only | Review a GitHub pull request, fixing safe issues in generic mode or preserving the exact promoted head in active Agentic SDLC findings-only mode. |
+| `review-pr` | Explicit only | Review a GitHub pull request, fixing safe issues in generic mode. |
 | `update-branch` | Explicit only | Merge origin’s live default into the clean current feature branch without switching or pushing; block linked registrations for this branch, not unrelated worktrees or container folders. |
 | `worktree` | Explicit only | Create full-repository children from the exact clean local feature branch, integrate committed child work through a recoverable validated merge, and remove only with exact local proof. |
 
@@ -711,62 +155,10 @@ measuring performance.
 | `scaffold-project` | Implicit allowed | Own repository topology, exact technology-to-unit binding, per-path routing, candidate validation, digest integrity, validation, and guarded scaffold apply after architecture approval. |
 | `shell-scripting` | Implicit allowed | Create, refactor, or review Bash automation with strict mode, safe argument parsing, idempotency, and readable CLI output. |
 | `system-design-rules` | Implicit allowed | Evaluate system designs, ADRs, architecture options, APIs, data ownership, reliability, security, observability, scale, cost, and team boundaries with a practical design checklist. |
-| `implement` | Explicit only | Implement a conversation objective or current plan with isolated workers, durable dependency waves, verified local delivery, and explicit cross-session continuation. |
-| `implement-test` | Explicit only | Run lightweight Implement verification or own one replaceable disposable multi-tier live fixture. |
+| `implement` | Explicit only | Use only when explicitly invoked to implement a current plan or scoped request through one lead with optional independent workers, focused checks and reviewed integration. Use continue or status by project folder; not remote publication. |
+| `implement-test` | Explicit only | Check standalone Implement source and optional installed parity; clean only an existing historical fixture when explicitly requested. |
 | `terraform` | Implicit allowed | Scaffold, standardize, or improve Terraform repositories and modules with state guidance, validation, security controls, examples, and CI. |
 | `troubleshoot` | Implicit allowed | Trace failures with bounded evidence and causal proof; report blocked state, safe errors, reviewable evidence, actual budget use and concrete operator actions. |
-
-### Agentic SDLC Workflow
-
-SDLC uses [applicable task acceptance](worktree/references/task-acceptance.md),
-explicit deferred obligations and final integrated UAT. Container trials reuse
-verified immutable bases while isolating writable state. Implement remains
-unchanged; provider live tests may be invoked manually before a PR.
-Container receipt retrieval is bounded before host storage, and live catalog
-snapshots freeze the SDLC-specific dependency closure.
-Physical-host memory monitoring remains with the declared caller or outer owner;
-the container adapter owns its client process and exact container cleanup.
-Export permissions support the nonroot container without exposing private host
-temporary directories.
-
-All `sdlc-*` skills are explicit-only. The phase skills run through the
-Agentic SDLC workflow, starting with
-`$sdlc-start <objective>` or a bare invocation with an unambiguous plan;
-resume with `$sdlc-start continue [project-folder]`; the external
-`sdlc-workflow-test` verifier is not a phase. Historical project-phase and
-project-instruction lifecycle status are advisory and are not runtime
-dependencies or golden-path steps. The current canonical v2 spec pair is
-validated before spec-dependent planning and dispatch.
-`maintain-project-specs` remains the canonical semantic spec owner; `align` is
-the pre-commit alignment phase. Each distinct coordinator, wave or task issue
-uses `troubleshoot` triage; deeper diagnosis remains conditional on evidence.
-Its existing repair accounting and stop contracts remain authoritative.
-
-Fresh SDLC phase state is published by the bound coordinator's private
-initialization helper. Hook audit telemetry is preserved separately from phase
-completion; active registration alone never authorizes resetting a checkpoint.
-
-| Skill | Invocation | Description |
-| --- | --- | --- |
-| `sdlc-auto-steering` | Explicit only | Refresh private active-run steering by recording mid-run user prompts, classifying them, and deriving compact reminders before the next SDLC phase. |
-| `sdlc-classify-failure` | Explicit only | Validate normalized failure/diagnosis records, enforce repair budgets and design admission, and route proven causes or conditional troubleshooting. |
-| `sdlc-commit` | Explicit only | Seal final integration changes, ff-only promote the exact verified tip to the unchanged project branch, and non-force-clean integration resources; never pushes. |
-| `sdlc-create-design` | Explicit only | Author canonical `FEAT-*` records as the routed Agentic SDLC design adapter to `maintain-project-specs`, including evidence-gated failure redesign. |
-| `sdlc-create-plan` | Explicit only | Create a locked task graph or append-only corrective plan vN+1 that preserves completed definitions/digests and binds the diagnosis/oracle. |
-| `sdlc-create-requirements` | Explicit only | Author canonical `REQ-*` records as the routed Agentic SDLC requirements adapter to `maintain-project-specs`, preserving stable IDs and safe environment boundaries. |
-| `sdlc-evaluate` | Explicit only | Evaluate acceptance criteria and emit normalized, commit-bound failure events; use Grafana only for a predefined evidenced operational gate. |
-| `sdlc-gather-context` | Explicit only | Build compact feature context packs from product, vendor, internal, codebase, layer-boundary, and test sources. |
-| `sdlc-gui-test` | Explicit only | Evaluate web GUI acceptance with owned headless Playwright Test and optional isolated headless MCP exploration; honor explicit native-desktop requirements separately. |
-| `sdlc-implement-plan` | Explicit only | Coordinate immutable dependency/corrective waves, preserve diagnosis/oracle bindings, integrate in order, rerun invalidated evidence, and clean without force. |
-| `sdlc-merge-pr` | Coordinator only | Complete an opted-in delivery slice through protected admission, direct merge and independent result verification. |
-| `sdlc-prepare-execution` | Explicit only | Prepare or resume the persistent feature integration worktree and deterministic task waves after plan lock and before TDD. |
-| `sdlc-start` | Explicit only | Coordinate accepted objectives, explicit session bindings, authoritative repair-control pointers, conditional diagnosis, and exactly one next phase. |
-| `sdlc-tdd` | Explicit only | Convert acceptance criteria, design success criteria, and any planned end-to-end slice into failing or already-green tests before implementation. |
-| `sdlc-tui-test` | Explicit only | Control and evaluate terminal, CLI wizard, or TUI flows with transcript and exit-code evidence. |
-| `sdlc-update-documents` | Explicit only | Update project-facing README, changelog, usage docs, examples, or generated docs from implemented and evaluated SDLC evidence without editing requirements or design. |
-| `sdlc-uat-tests` | Explicit only | Qualify each promoted delivery slice and inherited product regressions, using authorized live tests or reviewed non-runtime N/A, before PR creation. |
-| `sdlc-unit-tests` | Explicit only | Run behavior, regression, integration, component, contract, or mock-based tests for the current feature and planned slice. |
-| `sdlc-validate-codes` | Explicit only | Run build, parse, lint, type, import, dependency, configuration, and locked-slice boundary validation for the current feature, then use `code-review` as a review-only quality gate. |
 
 ## Using Skills in Codex and Claude
 
@@ -844,18 +236,6 @@ $merge-pr Merge PR #110 with squash after verifying checks, reviews, mergeabilit
 
 $publish-image --mode complete --tag 1.2.3 --image-name ghcr.io/example-org/example-app prep, PR, merge, tag, wait for CI, verify the image digest, and report the published artifact.
 
-$sdlc-workflow-test Verify the Agentic SDLC workflow against docs/agentic-sdlc-design.md and write a safe report.
-
-$sdlc-workflow-test --create-live-test --keep
-
-$sdlc-workflow-test --resume
-
-$sdlc-workflow-test --destroy
-
-$sdlc-start Implement the accepted objective for services/example-app
-
-$sdlc-start continue services/example-app
-
 $align-skill Review and standardize skills/foo against the canonical skill structure and official vendor docs.
 
 $align-skill Harden this scaffolded skill folder into a safe, secure, fast Codex skill, then validate it.
@@ -894,8 +274,6 @@ $implement Add bounded retries to the accepted project scope.
 $implement continue services/example-app
 
 $implement-test
-
-$implement-test --create --keep
 
 $implement-test --destroy
 
@@ -950,8 +328,7 @@ Requires a clean ordinary checkout. The previous feature branch is preserved;
 no commit or push is performed. See [Create Branch](create-branch/README.md).
 
 The catalog above is the complete live index. This section gives extra context
-for the broader, commonly reused skills and groups the Agentic SDLC phases
-together so the workflow reads as one lifecycle.
+for the broader, commonly reused skills.
 
 ### `align`
 
@@ -1003,7 +380,7 @@ major decisions when those skills are installed and accessible, uses bounded
 stops short of editing files, creating tickets, sending messages, or mutating
 external systems. If the user pivots to execution, it should
 summarize the brainstorm and hand off to the appropriate implementation,
-alignment, SDLC, or communication skill.
+alignment or communication skill.
 
 ### `create-document`
 
@@ -1119,9 +496,7 @@ user wants a practical design and implementation-ready plan, not immediate
 coding. Use `brainstorm` for open-ended ideation, `system-design-rules` for
 checklist review of an existing proposal, `app-stack` directly for a
 product-stack-only request, `ai-agent-design` directly for an agent-subsystem-
-only request, `ai-stack` directly for an AI-stack-only request, and
-`sdlc-create-design` as the routed Agentic authoring adapter for canonical
-`docs/design.md` owned by `maintain-project-specs`. It also
+only request, and `ai-stack` directly for an AI-stack-only request. It also
 accepts a proven causal handoff from `troubleshoot`
 when the durable remediation changes a system contract such as a component
 boundary, public interface, data owner, migration, or cross-component workflow.
@@ -1141,12 +516,6 @@ may continue through implementation skills after design when host mode permits;
 actual Plan Mode remains binding. `maintain-project-specs` is the sole owner of
 canonical requirements/design updates, with `design` returning decisions and
 evidence rather than publishing project design documents itself.
-
-The SDLC design adapter checks the complete design candidate's Markdown before
-paired publication and writes source citations as descriptive links. It uses
-the selected project's settings or its private Markdown checker, which exempts
-only machine-marker line length in memory while preserving candidate bytes,
-prose and citation checks, failure classification and shared-owner publication.
 
 For AI applications, `design` identifies the subsystem and delegates its
 behavior, topology, policy, and contract design once to `ai-agent-design`.
@@ -1356,274 +725,28 @@ needs, and open questions instead of treating principles as universal laws.
 
 ### `implement`
 
-`implement` coordinates an accepted implementation request from the conversation.
-Each locked task carries its own concrete interfaces, schema, fixed values,
-constraints and acceptance checks. Missing assignment context blocks dispatch.
-Use `$implement`, `$implement <request>`, or `$implement continue [project-folder]`.
-Bare invocation consumes the current unambiguous plan or this native session's
-bound run. Cross-session resumption is explicit; describe ambiguous projects and
-objectives in readable terms. Help is available with `-h` or `--help`.
-
-The coordinator persists a normalized objective and revision ancestry, never a
-conversation archive. `maintain-project-specs` owns interpretation and paired
-canonical publication; an execution-only task creates no unnecessary specs.
-An immutable execution basis freezes the objective, spec receipts, locked plan,
-committed base, instructions, helpers, ownership, assignments, and validation.
-Mandatory workflow references, supporting owner instructions, and the worker
-result schema are included, so contract drift blocks dispatch.
-Material steering fences dispatch and delivery before affected writers are
-quiesced and work is replanned. Earlier evidence remains intact.
-
-Worktree owns Git transactions and cleanup. Each run has one integration checkout
-and fresh task worktrees. Independent ready tasks fill up to four observed native
-slots, capped by host and configured capacity. A slot refills only after native
-termination and validated result admission; every task in a dependency wave uses
-one frozen base. The full wave integrates in stable task order before combined
-validation. Overlapping paths, lockfiles, generated outputs, ports, databases and
-shared runtime targets constrain scheduling. A shared runtime requires an
-assignment-bound exclusive lease. Unavailable native capacity means one isolated
-worker, with actual concurrency reported honestly.
-
-Native workers distinguish completed implementation, material specification gaps
-and blocked work. A blocked result preserves honest incomplete validation evidence
-without inventing a specification gap. The dispatcher returns `WORKER_BLOCKED`
-and stops later tasks; the coordinator owns diagnosis, and blocked work cannot
-enter completion, admission or integration.
-
-Execution uses retained committed input on supported default, feature and linked
-checkouts. Human working files remain untouched. At delivery, reconcile into the
-current human non-default branch or an owned fresh-default branch/worktree.
-Validate the exact combined commit/tree and runtime version; revalidate after
-destination movement. Dirty final destinations stay pending with retained work
-and the owning continuation command. Detached and unborn starts fail.
-
-The old prompt-file commands, persistent lanes, unrelated-objective queue and
-capture subsystem are retired. Unsupported old state is preserved and rejected;
-there are no aliases or converters. See the
-[shared workflow contract](worktree/references/workflow-contract.md).
+Use `$implement [request]`, `$implement continue [project-folder]` or
+`$implement status [project-folder]`. The lead inspects existing code, selects
+a bounded change, implements directly or delegates independent scope, verifies,
+reviews and integrates before continuing. See the [entry](implement/SKILL.md)
+and [standalone procedure](implement/references/implementation-loop.md).
+Existing requirements and acceptance remain authoritative; an ordinary brownfield
+fix needs no manufactured lifecycle program or new runtime.
 
 ### `implement-test`
 
-`implement-test` verifies Implement without using a real user
-project. With no flags it runs the current explicit-only and exact five-action
-contract checks plus the local temporary-fixture workspace, specification,
-scheduler, Git-wave, sensitive-data, verifier-helper, lifecycle, reporting, and
-semantic suites. It never starts Docker, dispatches implementation workers, or
-creates a persistent application.
+The default check validates standalone Implement instructions and their exact
+local source closure with Python's standard library. Optional helper arguments
+select an installed copy for parity or a fresh private JSON report. No SDLC,
+Worktree, SQLite, native agent, Docker or background service is required; no
+ambient installed fallback or native-preflight authority is created.
 
-The opt-in `--create` mode first replaces any prior exactly owned verifier
-generation, then exercises the real Implement public interface on a
-seeded local-only brownfield task board with an owned bare origin. The target is a browser frontend,
-HTTP API, and PostgreSQL stack with disjoint first-wave tier ownership and a
-dependent integration/runtime task. The verifier checks worker isolation,
-reviewed commits, ordered integration, ff-only promotion, final alignment,
-frontend/API/database semantics, and restart persistence before writing a
-sanitized report and cleaning the fixture. PASS is gated by a generation-bound
-semantic transition over canonical Implement state, Git identity, the
-helper-collected application artifact, and an unchanged post-completion public
-continuation owned exclusively by the verifier.
-Final specification reconciliation preserves completed assignments' historical
-bases; the verifier checks their admission bindings and hash-linked owner
-reconciliation history while rejecting changed execution contracts.
-The public launcher keeps its immutable invocation receipt and native
-observations together in the fixture generation's evidence directory, which
-the lifecycle validator checks before admitting semantic results.
-Bounded native diagnostics distinguish a completed session without accepted
-intake from incomplete observation without retaining commands or output.
-The Codex fixture launcher keeps a native sandbox with explicit access to the
-owned Git metadata and isolated home; effective native configuration is checked
-across all active layers before launch, rejecting legacy settings or profile drift.
-Each Codex invocation owns a foreground App Server; bounded metadata-only reads
-observe ephemeral workers without resuming them. Fresh snapshots must bracket
-stable product state without native status changes to certify overlap or refill.
-Refill evaluation preserves the termination-to-admission interval only while the
-same peer remains active; an extra valid snapshot must not erase that evidence.
-The live verifier checks worker liveness every 30 seconds, stops rather than
-recovering a stalled disposable worker, and proceeds directly from a validated,
-cleaned Implement workspace to runtime evidence and reporting.
-Its generation-fenced stage ledger records deterministic checks, individual
-tier workers, wave integration, finalization, runtime, semantic validation,
-reporting, and cleanup as PASS/PARTIAL/FAIL/NOT_RUN. The preserved report shows
-the complete stage matrix, exact bounded failure analysis, downstream stages
-that did not run, and a minimum next action even when normal report creation
-fails.
-
-Before Docker sees generated configuration, the verifier accepts only the
-fixture's narrow Compose subset and rejects external includes, extends, label
-files, privileged build options, and external build/cache inputs. Runtime
-service networks use the verifier's long-form object-map syntax rather than
-Compose list shorthand. Runtime
-collection stays under one generation lock, and built-image cleanup requires
-both exact generation and verifier project labels.
-
-`--create --keep` retains the one current exact generation for inspection.
-`--destroy` later removes only its ownership-checked project, isolated Implement
-state, raw evidence, and runtime resources while preserving reports
-and lifecycle history. Every create is replace-on-create. Symlink, marker,
-remote, external-worktree, generation, or Docker ambiguity blocks replacement
-rather than creating a second instance. Explicit destroy or replacement also
-removes inspection edits inside the exact disposable owned run.
-
-The Implement verifier freezes a successful deterministic preflight and physical
-installed dependency catalog for each fresh `--create` trial. Its lifecycle owns
-Playwright UI, API/database correlation, restart and browser cleanup evidence;
-prose cannot satisfy browser acceptance. Root ownership and active generation
-versions are checked separately, and observed native failures remain FAIL.
-
-### `sdlc-workflow-test`
-
-The verifier now groups suite failures separately from dependent capability
-impacts and reports bounded progress. Aggregate destroy covers validated
-lightweight and live fixtures, preserves reports and resumes exact cleanup
-checkpoints. Startup source discovery and native hook activation are distinct
-receipts; fresh Codex qualification requires both. See the skill README for
-setup, supported native evidence and ownership limits.
-After completed cleanup and proven native absence, the owner archives terminal
-process registrations before retiring the active ledger. Historical trials
-therefore retain their evidence without consuming a fresh trial's bounded capacity.
-Failed static or fixture prerequisites stop before regression suites launch.
-Changed source or design preserves an existing fixture context for owned cleanup;
-fresh preflight follows cleanup. Recovery of an already replaced context requires
-its original recorded hash, unchanged remaining ownership and an inactive fixture.
-Native lifecycle operations also bind one physical installed catalog. Source
-checks remain separate, and live semantic validation runs in a fresh process
-from the configured installed owner so cached source imports cannot change the
-execution basis.
-Classifier observations can follow an exact pending integrated repair through
-its immutable suspension chain to the current counted child. The repair owner
-validates lineage, commit, obligations and budgets without restoring mutation
-authority; clean target and quiescence checks remain mandatory.
-
-Prepared SDLC execution supports admitted active-task design correction through
-the shared Worktree owners. Failed worker artifacts remain retained; semantic
-publication, exact contract sealing and fresh plan/basis dispatch are distinct
-steps. See the [recovery contract](sdlc-prepare-execution/references/execution-plane.md#recovery).
-
-Runtime inventory is verifier-owned, with immutable safe failure diagnostics
-retained after cleanup and separate development/acceptance authority. See the
-[runtime inventory contract](sdlc-workflow-test/references/runtime-inventory.md).
-Report recommendations follow the observed owner; a generic native-environment
-evidence gap does not imply a Docker failure.
-Shared Git consumers honor the lifecycle's 1 MiB state bound while retaining
-the 64 KiB limit for small profile files and preserving precise rejection causes.
-Sealed checkouts accept the specific editor branch-history hint only when its
-value matches the bound owned origin default; unknown or executable settings
-remain rejected, and ordinary Git configuration stays unchanged.
-Read-only classifier and TDD observations may inspect unsealed registered
-integration files at their matching checkpoints, including documented TDD output
-before sealing. TDD output uses `current_phase: tests_red` or `tests_ready` with
-root `status: running` in both current state and its immutable checkpoint.
-Runtime and acceptance cleanliness gates remain unchanged;
-observation never authorizes a deployment or application test.
-The classifier can observe a pending design or test revision only after Worktree
-validates its active typed authority, immutable preparation, retained
-writer proofs and quiescence. The same owner admits pending test-revision TDD
-output before sealing. After native `wave-fail`, classification can observe the
-clean `repair_required` integration before replanning only with exact failed-wave
-identity, active classified and counted authority, frozen validation binding and
-quiescent workers, validators and runtime leases. Runtime remains blocked.
-Corrective preparation observes a clean repair boundary
-only after the completed owner replan, active failed-wave authority and reviewed
-plan evidence pass; it leaves the corrective tasks untouched and runtime blocked.
-The subsequent corrective TDD observation reuses these proofs at its documented
-checkpoints while execution remains `repair_required`. It requires the clean
-failed commit and existing sealed tests; test authoring still needs typed revision
-authority, and runtime remains blocked.
-A material replan requires fresh observations of invalidated phases after
-revalidation; previous attempts remain immutable.
-Proven test fixtures found during an active unmerged wave use
-[guarded late TDD repair](sdlc-prepare-execution/references/execution-plane.md#late-test-revision):
-retain failed workers, seal only exact reviewed test files, and append fresh
-assignments. Original TDD and independent acceptance harnesses remain intact.
-
-Final certification retains original TDD evidence across appended corrective
-waves only when owner replan records, locked plans, completed task definitions
-and the original seal prove its lineage. A pre-seal observation binds through
-the owner's exact direct-child seal and original wave base, never arbitrary
-ancestry. Later acceptance uses the current basis.
-
-Three-tier test acceptance uses owner-executed result receipts tied to the
-clean promoted image; free-form logs cannot certify PASS. Post-UAT documentation
-assessment is read-only, and required edits use a corrective run with fresh gates.
-The concurrent Implement companion uses available native agent tools for its
-single worker; its frozen request does not equate serial work with nested CLI
-dispatch. CLI fallback requires host support and preserves the same permissions.
-Failed launches remain recorded blockers rather than automatic retries.
-
-Worker runtime teardown uses owned `stop web db` before lease release; final
-resource deletion belongs to lifecycle cleanup. Helper help lists its admitted
-Compose actions. Outer observers preserve named predicates and sanitized values
-before teardown so an observation failure retains usable diagnostic evidence.
-
-`sdlc-workflow-test` verifies the Agentic SDLC workflow from outside the
-workflow. It checks `docs/agentic-sdlc-design.md`, required source-installed
-skill parity, explicit-only invocation policy, prompt/execution/worktree/
-steering regressions, composed managed-outer lease behavior, and disposable
-hook fixtures. It also checks normalized repair-control, conditional
-troubleshooting, positive design admission, and corrective-plan/wave
-contracts. Optional private live-results evidence covers the golden path,
-idempotency, change requests, failure routing, auto-steering, documentation,
-and continuation, plus one explicit evidence row for each of the 20 Agentic
-SDLC skills. Live PASS requires a real selected-scope commit, lane-specific
-private evidence, the exact complete skill matrix, and clean in-scope paths
-across every commit in the supplied history. It writes under
-`<agent-home>/sdlc-verification/` and must not change real projects, installed
-skills, hooks, hook trust, or agent configuration.
-
-Required deterministic coverage includes portable document obligations,
-phase/slice barriers, source freshness, large task graphs, indexed handoffs and
-bounded worktree retention. Parity includes shared specification and protected
-delivery owners. Missing tests fail; skipped tests remain partial. Current live
-profiles do not qualify native multi-slice document delivery or remote merging.
-
-Disposable Git fixtures use one sealed configuration profile bound to their
-owned origin and generation. Startup, workers, commits, evidence and cleanup
-validate that same profile; personal/system settings and global attributes do
-not enter the fixture. Local executable settings, foreign repositories and
-altered profiles fail closed. Ordinary Git configuration and hooks are unchanged.
-
-The rename is an intentional ownership hard cut. Destroy retained live
-verifier environments before installing it; the renamed skill does not read or
-clean old-format ownership markers, labels, or Compose names.
-
-The no-flag invocation remains the lightweight resource-validator verifier and
-does not touch Docker or a browser. Every explicit `--create-live-test` first safely
-destroys the previous active exactly owned environment, then builds and tests a
-fresh browser GUI, Django/Gunicorn web/API server, and PostgreSQL database
-through the normal two-command Agentic SDLC workflow. It runs four fresh owned headless Chrome stages with Playwright Test,
-using two owned Docker Compose containers, a dynamic loopback web port and an
-internal-only database. Assertions, screenshots, traces, exact target SHAs and
-API/database observations are bound to stage receipts. Completion acceptance
-clicks the control once and waits for its saved checked state, including
-asynchronous confirmation and DOM replacement, before independent correlation.
-The interaction helper is frozen with the oracle; incomplete older bundles are
-rejected. The outer verifier restarts Compose between UAT stages while retaining
-the volume and rediscovering
-the port. Every stage closes its owned processes, even with `--keep`.
-
-Native desktop capture, foreground windows, monitor selection and screen unlock
-are not prerequisites for web acceptance. Optional headless isolated Playwright
-MCP exploration is separate. Laptops must remain awake with the agent and Docker
-running. Locked-agent continuity needs a real observed lock-interval trial; a
-headless browser smoke test alone does not certify it. Build-time downloads may
-include fixed public images, pinned Python packages and pinned Playwright npm
-packages. Runtime services remain local.
-
-`--create-live-test --keep` performs the same replacement and then retains the new owned
-project, private state/evidence, running services, database volume, built image. Browser processes are always closed. A later
-`--resume` revalidates and continues that application only after a failed or
-partial kept run. A later `--destroy` closes only that exact verifier-owned
-Chrome process group and removes resources whose canonical identities and two
-ownership labels match the private lifecycle, while retaining sanitized reports
-and lifecycle history. Existing Chrome processes are never targets. One
-active application is allowed per verification root; cleanup ambiguity blocks
-replacement rather than starting a second stack. Cleanup includes resources
-discovered by the exact verification-ID and Compose-project labels even when a
-prior interruption prevented inventory capture. Name/ID aliases are
-canonicalized and deduplicated, and cleanup retries preserve their cumulative
-removed/already-absent ledger. Later helper mutations and
-Compose actions are generation-fenced so a superseded invocation cannot
-continue against the replacement. Repeated destroy returns `ALREADY_DESTROYED`.
+Source checks and installed parity are separate from actual native/product
+behavior. Old runner-based `--create` and `--keep` trials no longer qualify
+Implement and are rejected. Historical helpers and evidence remain for diagnosis
+and exact owner-checked `$implement-test --destroy` cleanup. Cleanup never adopts
+an unrelated project or rewrites a frozen trial to make it pass. See the
+[verification contract](implement-test/SKILL.md).
 
 ### `agent-nebius-auth-diagnose` and `agent-nebius-auth-setup`
 
@@ -1728,85 +851,6 @@ Preview and repair-lease checks remain non-browser. Setup rejects unexpected
 members before adding missing group permissions. A failed human sign-in is
 `blocked-admin-auth`, separate from agent runtime credential failure.
 
-### Agentic SDLC Skills
-
-`$sdlc-start`, `$sdlc-start <objective>`, and
-`$sdlc-start continue [project-folder]` use direct accepted objectives and explicit
-native session bindings. A session-start observer may restore a recorded binding;
-it never selects a sole active run or starts execution. SDLC retains its Git
-prerequisites, feature queue within one objective, specialist phases, remediation
-budgets, and exact remote-action authorization. Greenfield Git bootstrapping is
-outside this workflow.
-
-The coordinator routes intake, context, requirements, design, planning, prepared
-execution, TDD, implementation, validation, tests, evaluation, documentation,
-alignment, commit, UAT, and any separately authorized PR/merge phases. Shared
-Worktree execution uses frozen bases, ready slots, immutable worker evidence,
-and exclusive shared-runtime leases. It never nests another coordinator.
-Healthy worker attempts, builds, tests and external waits have no elapsed-time
-cap. Direct heartbeats target 30 seconds; startup, stale-observation and periodic
-progress thresholds request diagnosis. Unknown health retains ownership.
-Confirmed failures retain their existing time and attempt repair budgets.
-See [execution health](worktree/references/execution-health.md).
-
-Worker output schemas use the native provider's supported subset; local
-validators enforce status-dependent spec gaps and unique typed IDs. Native
-launch failures retain the exit code and safe fixed diagnostics.
-Invalid structured results identify the failed validation guard using fixed
-reason labels, without reflecting rejected content or weakening admission.
-Zero-exit workers still awaiting `task-start` may retain bounded, screened
-blocked/replan diagnostics as `prestart_result`. They remain `WORKER_FAILED`;
-the diagnostic grants no receipt, completion, recovery or replanning authority.
-
-Shared native admission validates the registered project/run, selected home and
-coordinator before granting required project-state and runtime-lease directories.
-Both host adapters preserve sandbox and approval controls; directory access does
-not authorize unrelated state edits. Sequential workers are admitted before
-spawn, and unavailable host capability blocks execution.
-
-SDLC intake registers the accepted objective and ownership before the coordinator
-initializes its first phase checkpoint. Startup observation and phase routing
-follow that initialization. Existing or partial history is reconciled without
-resetting evidence or counters; hooks and verifiers never create phase state.
-
-Hook and worker-evidence secret screening accepts bounded unquoted lookup/call
-expressions, including CSRF DOM access with a trailing JavaScript semicolon.
-Literal credentials and ambiguous syntax remain blocked across write tools.
-
-Proven artifact-validation failures before execution preparation return to the
-exact supported authoring phase through counted repair. They never require a
-fabricated integration checkout or weaken the architectural redesign gate.
-
-`maintain-project-specs` owns canonical requirements/design interpretation. Initial
-requests, clarification answers and steering share its statement-level extraction
-and reconciliation. Execution-only instructions and status questions do not invent
-specification changes. During
-prepared execution the registered integration checkout owns publication; workers
-report gaps to the coordinator. The paired publisher checks the native owner,
-accepted revision, basis and expected document bytes. After delivery, authority
-returns to the delivered checkout. Post-promotion documentation assessment is
-read-only: drift starts a corrective run. General project-spec maintenance remains
-independent of workflow intake, without prompt capture or session-completion gates.
-
-Phase evidence binds the accepted objective and, after preparation, immutable
-execution basis. Three-tier observation inputs use the exact private path
-`<run-root>/evidence/phases/<phase>.json`; the recorder owns attempt archives.
-Canonical acceptance validation failures are immutable and require a fresh
-trial. Repairable authoring and development checks retain their ordinary phase
-evidence and counted repair history instead of becoming acceptance records.
-Classifier receipts distinguish a selected plan from actual
-preparation state; partial or missing prepared execution still fails validation.
-Preserve failed and superseded attempts. Passing deterministic
-checks, installed hooks, fresh native-agent execution, and live application
-behavior are separate evidence layers. The two verification skills use public
-workflow entry points and cannot certify a workflow by performing its private
-transitions. Missing runtime evidence remains `NOT_RUN` or `PARTIAL`.
-
-For phase contracts and failure routing, see
-[Agentic SDLC design](docs/agentic-sdlc-design.md),
-[direct intake](sdlc-start/SKILL.md), and
-[workflow verification](sdlc-workflow-test/SKILL.md).
-
 ### `apply-security`
 
 `apply-security` reviews infrastructure, deployment, Helm, Kubernetes,
@@ -1837,9 +881,8 @@ authorization plus the transaction's Git, branch, Worktree, secret, and
 workflow-conflict checks remain authoritative.
 Repository-shaping Git environment is rejected before discovery or mutation;
 only the transaction-owned preview may select a private index.
-Implement supplies exact worker ownership instead, while active Agentic
-SDLC keeps `sdlc-commit`. The skill stops instead of pushing, creating PRs,
-repairing branches, or writing Agentic SDLC evidence.
+Implement supplies exact worker ownership. The skill stops after the local
+commit; pushing and pull requests retain their own owners and authorization.
 
 ### `commit-push`
 
@@ -1877,55 +920,18 @@ refspecs, wait for available GitHub checks before calling the PR ready, and
 run complete nested code-review before publication, then local review-pr and
 safe repairs. Default completion stops at the reviewed PR; explicit merge intent
 delegates protected Actions merge to merge-pr.
-When a matching active Agentic SDLC run exists, that generic preparation path
-is disabled: `create-pr` requires passing UAT and publishes only the clean exact
-promoted SHA. A conflict, failed check, remote-head mismatch, or required
-change returns through `sdlc-classify-failure` and `sdlc-start`.
 
 ### `worktree`
 
-`worktree` creates full-repository children in a sibling
-`<repo-name>-worktrees/` directory. `add` is the default action and requires the
-complete primary checkout to be clean on a named non-default branch. It freezes
-that exact local `HEAD` and creates a generated no-upstream child without
-fetching. `--project` selects the returned starting directory and label only;
-it does not restrict changed paths or staging.
-
-When no task description is supplied, `add` normalizes the resolved project
-directory basename as the task slug. From `skills/`, bare `$worktree` therefore
-creates `project-skills-<6-hex>` on `feature/skills-<6-hex>` and returns the
-child's `skills/` directory. Explicit task descriptions continue to produce
-their own public-safe slugs.
-
-After creation or exact reuse, the agent verifies the child from that returned
-directory and adopts it for subsequent development commands. This does not
-change a parent shell, the agent workspace, or an editor window; editor
-retargeting remains explicit, and lifecycle actions still run from the primary
-checkout.
-
-`integrate` runs only from the primary checkout. Its read-only preflight may
-delegate one guarded whole-repository commit for an ordinary dirty child and
-then one for a dirty source before freezing their exact clean heads. The first
-commit creates a durable source-scoped preparation claim, and every resulting
-commit tree must match the reviewed staged tree. Nested workflow participation,
-competing attempts, orphan candidates, conflicts, Git operations, and unsafe
-or unclear diffs block automatic commits. It builds one durable private
-candidate, retains merge conflicts for recovery, exposes the exact candidate
-for non-mutating combined validation, and fast-forwards the source checkout
-only to that validated two-parent merge. Successful preparatory commits remain
-local history if a later step fails. Ready candidates must retain their exact
-registration and attached branch before promotion. Active acceptance validators
-retain ownership until termination is proven, including across coordinator handoff.
-Direct managed-child push and PR creation
-are rejected. Implement and Agentic SDLC release into this explicit
-primary-checkout handoff. `remove` remains a separate exact-proof action. The
-skill never fetches for lifecycle decisions, force-removes, mutates remote
-refs, rebases, or cherry-picks.
+Standalone manual Worktree operations retain explicit invocation and Git
+safeguards. They are optional tools, not the execution owner for new delivery.
+A worktree does not authorize publication, branch reset or acceptance claims.
+Retained runner code is for inspection and supported one-off handoff only;
+see its [historical reference](worktree/references/local-workflow.md).
 
 ### `merge-pr`
 
-`merge-pr` verifies and merges a GitHub pull request outside the Agentic SDLC
-workflow. It checks PR metadata, checks, review state, mergeability, base
+`merge-pr` verifies and merges a GitHub pull request. It checks PR metadata, checks, review state, mergeability, base
 branch, and the exact head SHA, waits for pending checks when useful, then
 requires local review-pr attestation for that exact head/base, and dispatches the
 trusted default-branch Actions broker. The built-in token approves and requests
@@ -2060,9 +1066,9 @@ create only an empty private scaffold. Prompt hooks may suggest bounded same-wor
 prior task-state candidate paths for complex prompts without injecting their
 contents; an existing file is meant to be read at task start, resume, or after
 compaction when prior context may matter, then updated with concise decisions,
-validation status, and next action. This non-SDLC setup owns its global-context
-`SessionStart` and `UserPromptSubmit` registrations only. Agentic SDLC skills
-and guardrails own their SDLC-specific `PreToolUse` and `Stop` registrations;
+validation status, and next action. Global context owns its `SessionStart`
+and `UserPromptSubmit` registrations. Worktree retains shared workflow policy
+hooks, and the Stop arbiter preserves independent troubleshooting checks;
 Nebius authentication and `troubleshoot` own separate peer registrations listed
 in the [Source Hook Catalog](#source-hook-catalog).
 
@@ -2151,7 +1157,7 @@ datasource-proxy fallback when those tools are unavailable. Missing server,
 configuration, or authentication routes back to the explicit installer skill.
 
 The same skill is the structured evidence provider for `troubleshoot` and
-`sdlc-evaluate`. Those callers decide whether telemetry can change a named
+the current task lead. Those callers decide whether telemetry can change a named
 hypothesis or operational criterion and supply explicit authority, deployed
 selectors, absolute windows, one evidenced matching signal, and a query budget.
 Evaluation also supplies one exact criterion fit with candidate/control
@@ -2219,6 +1225,8 @@ through `merge-pr`. GitHub approval waits are visible and bounded to ten minutes
 `--resume` continues after timeout. An isolated clone tags the exact verified
 merge result, and the skill verifies the matching workflow and downloaded assets
 before reporting the release URL. See its [README](publish-release/README.md).
+Projects may opt into content-only version synchronization through a declared
+adapter; existing no-contract, SCM and enrolled release workflows are preserved.
 
 ### `python-project`
 
@@ -2320,10 +1328,8 @@ content remains unsupported and stops private review explicitly.
 PR by number, URL, or current branch against its base branch, inspect GitHub
 checks and review state, fix safe issues when the branch can be updated safely,
 resolve straightforward conflicts when possible, and report remaining blockers.
-For a matching active Agentic SDLC run it instead becomes
-findings-and-readiness-only: the PR head must equal the clean exact promoted
-SHA, and every required branch change returns to the coordinator before review
-resumes.
+Retained historical workflow bindings continue to protect their exact candidate
+and publication authority; retirement does not resolve those bindings.
 
 Explicit review-and-close requests include independently resolved directly
 closing-linked issues unless the user excludes issue changes. Selecting only
@@ -2405,7 +1411,7 @@ retains all causal interpretation. Unavailable optional telemetry is skipped;
 decisive missing telemetry becomes `BLOCKED_MISSING_EVIDENCE`.
 
 After causal proof, `troubleshoot` keeps localized invariant-restoring repairs
-inside its own workflow. Outside Agentic SDLC, a durable remedy that changes
+inside its own workflow. A durable remedy that changes
 architecture topology, component or service responsibilities or boundaries, a
 public interface, data ownership or lifecycle, a migration, or a
 cross-component workflow is routed through `design` before implementation.
@@ -2415,31 +1421,13 @@ That handoff receives the proven causal chain, violated invariant,
 requirements, constraints, non-goals, fixed technologies, and regression
 oracle. `design` owns solution design and the `/plan` handoff;
 `troubleshoot` retains post-implementation verification and final causal
-reporting. Active Agentic SDLC work sends the causal handoff first to
-`sdlc-classify-failure`; after it records the failure class, retry accounting,
-and `next_recommended_skill`, the coordinator routes to the recorded owner.
-In that diagnostic mode, `troubleshoot` preserves the failed integration commit
-and accepted criteria. Prepared execution uses the private integration worktree;
-before preparation, validation inspects the phase-owned candidate and read-only
-accepted context without creating an integration checkout. Instrumentation is
-reversible and uncommitted. The diagnostic branch removes it before handoff,
-commits no product
-repair, invokes no design phase, and returns one `diagnosis-v3` to
-classification. A known mechanical owner bypasses this branch. Missing
-decisive evidence, competing hypotheses, and “no implementation bug found”
-stop without speculative redesign.
-
-A complete `validation_defect` diagnosis can return to the same validation
-owner after a failed counted repair. It requires causal proof, bounded scope and
-the original regression check. Active handoffs use only diagnosis v3; earlier
-active records are rejected while historical reports remain intact.
-
-Agentic SDLC uses its own authoritative `repair-control-v3`: two localized
-attempts, one design-scale attempt, three total attempts and 60 active minutes
-per stable blocker tranche, plus four repair dispatches per feature. A failed
-first direct repair requires troubleshooting before attempt two. Each retry
-requires new evidence and a new falsifiable hypothesis; duplicates, permission
-denials, and crash replay do not consume attempts.
+reporting. Local Implement tasks retain the failed candidate, frozen
+checks and diagnostics. A root-owned investigation identifies the causal owner;
+a retry consumes the existing task budget. Authentication, policy and unknown
+writer failures are not blindly retried. Historical repair-control records are
+retained during migration, with consumed and remaining budgets explicitly
+mapped instead of reset. No classifier or phase-coordinator callback is part of
+the lead delivery path.
 
 After one remediation fails against the same blocker, `troubleshoot` starts a
 bounded tranche before another repair. Each session defaults to five attempts
@@ -2487,12 +1475,11 @@ complete repair instruction listing all missing canonical fields.
 
 ## Source Hook Catalog
 
-The current source tree contains seven installer-discovered hook bundles. Their
-13 manifest entries converge to 11 distinct registrations backed by nine
-manifest-referenced Python entrypoints because four bundles carry the same
-single-Stop arbiter entry. This is a current-tree inventory, not a fixed allowlist:
+The current source tree contains six installer-discovered hook bundles. Their
+14 manifest entries converge to 13 distinct registrations backed by nine
+Python entrypoints. Worktree and Troubleshoot share one Stop arbiter entry.
 `--install-all-hooks` discovers each direct child skill that contains both
-`SKILL.md` and `assets/hooks/`.
+`SKILL.md` and `assets/hooks/`. Shared hooks remain available after SDLC retirement.
 
 | Registration | Source entrypoint | Description |
 | --- | --- | --- |
@@ -2502,10 +1489,11 @@ single-Stop arbiter entry. This is a current-tree inventory, not a fixed allowli
 | `UserPromptSubmit` for all prompts | `commit` [`commit_intent.py`](commit/assets/hooks/commit_intent.py) | Records a separate nonauthorizing receipt containing current repository/session/turn/prompt digests for eligible root turns. The root agent interprets action intent semantically, including natural language and skill mentions anywhere, and binds the exact receipt plus a typed action during canonical preparation. Receipt replay, generated origins, raw staging and raw commits remain denied. The hook never stages, commits, pushes, or overwrites active authorization. |
 | `UserPromptSubmit` for all prompts | `troubleshoot` [`remediation_attempt_guard.py`](troubleshoot/assets/hooks/remediation_attempt_guard.py) | Parses only an exact leading `$troubleshoot`, authorizes default or explicitly bounded attempt/time limits, records the private authorization sidecar, and establishes a separate same-session terminal-report obligation without storing the prompt. It supplies bounded profile or repair context and blocks invalid authorization transitions. A resolved marker remains completed evidence: a later bare invocation admits discovery without preemptive next-tranche state, while explicit profile flags preserve the marker through the profile-only handshake. |
 | `UserPromptSubmit` for all prompts | `maintain-project-specs` [`project_specs_lifecycle.py`](maintain-project-specs/assets/hooks/project_specs_lifecycle.py) | For direct root-user turns, stages only prompt/session/turn digests plus unclassified intent metadata and injects statement-level classification guidance. It skips workers, generated/Stop/system/compaction turns, and secret-bearing input; raw prompt text is never persisted. Root agents own semantic classification and paired spec publication. |
+| `SessionStart`, `UserPromptSubmit`, and `PreToolUse` | `worktree` [`session_start_local_workflow.py`](worktree/assets/hooks/session_start_local_workflow.py) | Reports bounded shared workflow status at real host events. It does not launch, reconnect or resume work. Retained Implement contexts still use this hook. |
 | `PreToolUse` matching `^Bash$` | `agent-nebius-auth-setup` [`pre_tool_use_nebius_auth.py`](agent-nebius-auth-setup/assets/hooks/pre_tool_use_nebius_auth.py) | Activates only for Nebius-sensitive Bash commands. It resolves the explicit task project or sanitized default profile, validates the canonical owned mode-`0600` credential, rejects token or environment disclosure and conflicting auth state, and rewrites an allowed command with renewable project/profile/credential context. Unrelated Bash commands pass unchanged; relevant unsafe or internally failing cases are denied. |
-| `PreToolUse` matching `Bash\|apply_patch\|Edit\|Write\|mcp__.*` | `sdlc-start` [`pre_tool_use_sdlc_policy.py`](sdlc-start/assets/hooks/pre_tool_use_sdlc_policy.py) | Applies policy only when an active Agentic SDLC run covers the working directory. It blocks dangerous shell patterns, secret-bearing payloads, unauthorized Git, GitHub, merge, and MCP actions, can warn about spec-phase drift, and records private hook history. No active run passes immediately; corrupt active state or internal failure denies the tool call. |
+| `PreToolUse` matching `Bash\|apply_patch\|Edit\|Write\|mcp__.*` | `worktree` [`pre_tool_use_sdlc_policy.py`](worktree/assets/hooks/pre_tool_use_sdlc_policy.py) | Preserves policy for retained local Implement and historical workflow contexts. It blocks dangerous shell patterns, secret-bearing payloads, unauthorized Git, GitHub, merge, and MCP actions, can warn about spec-phase drift, and records private hook history. No active run passes immediately; corrupt active state or internal failure denies the tool call. |
 | `PreToolUse` matching `*` | `troubleshoot` [`remediation_attempt_guard.py`](troubleshoot/assets/hooks/remediation_attempt_guard.py) | Validates the parent-authored remediation marker and its authorization handshake. A normally missing or resolved marker passes. Pending, invalid, exhausted, or terminally locked state blocks tool use except for one exact `apply_patch` targeting the advertised `current.md`: update when it exists or add only when absent. Delete, delete/add replacement, shell rewrites, and other tools remain denied. Ordinary report-quality and sensitive-detection dispositions never deny later tools; incompatible report state remains a trusted-state boundary requiring a fresh session. |
-| `Stop` for all stops | shared [`stop_lifecycle_arbiter.py`](maintain-project-specs/assets/hooks/stop_lifecycle_arbiter.py), carried byte-identically by `maintain-project-specs`, `sdlc-start`, and `troubleshoot` | Runs troubleshooting and SDLC Stop evaluators sequentially within one bounded budget. Project lifecycle has no Stop delegate and cannot request continuation or terminate a session. Independent workflow-owned terminal decisions retain precedence. |
+| `Stop` for all stops | shared [`stop_lifecycle_arbiter.py`](maintain-project-specs/assets/hooks/stop_lifecycle_arbiter.py), carried byte-identically by `maintain-project-specs`, `worktree`, and `troubleshoot` | Runs troubleshooting and retained workflow Stop evaluators sequentially within one bounded budget. Project lifecycle has no Stop delegate and cannot request continuation or terminate a session. Independent workflow-owned terminal decisions retain precedence. |
 
 Matching event handlers must not rely on ordering. Both hosts can execute
 matching registrations concurrently. One Stop arbiter runs its delegates in
@@ -2517,10 +1505,13 @@ Owner manifests remain in `assets/hooks.json.template`. The shared host adapter
 binds commands, private homes, native prompt/session IDs, and Claude Bash worker
 identities. The authentication adapter owns Claude command rewrites so auth and
 worker bindings cannot overwrite each other. `Edit` and `Write` receive the same
-SDLC write checks as patches. Troubleshooting permits only one exact state edit
-(or initial write) at its advertised safe path. Install all hooks when using
-Implement or Agentic SDLC on Claude; isolated hook bundles do not provide
-the complete workflow runtime.
+shared workflow write checks as patches. Troubleshooting permits only one
+exact state edit (or initial write) at its advertised safe path. Ordinary
+Implement has no SDLC hook prerequisite. Shared ownership guards remain
+installed for their other consumers and do not restart retired workflows.
+Passive reporting ignores retained SDLC project registrations, so archived
+watcher snapshots do not generate current-session warnings. Current Implement
+reporting still checks freshness and reports unavailable observations.
 
 Global context policy can be overridden in the selected home's
 `hooks/global_context_policy.json`; reinstalls preserve this operator-owned
@@ -2723,11 +1714,10 @@ backup until the restarted agent has loaded the intended hooks.
 
 ### Validation and Evidence
 
-The skills CI workflow also runs the Implement and SDLC harness
-regression suites, including Claude home selection, cross-host resume rejection,
-native verification fixtures and the required live-procedure reference. These
-tests use disposable fixtures and mocked Docker/browser operations; they do
-not establish live workflow execution.
+The skills CI workflow runs current Implement, shared-hook, installer and
+publication checks. Retired SDLC and runner qualification lanes are historical.
+Disposable installation and mocked integration checks do not establish fresh
+native-session activation or live product acceptance.
 
 `align-skill` now assesses the Agent Skills format, both native hosts and npx
 installation for every target, with a before/after behavior inventory. Native
@@ -2764,7 +1754,7 @@ See [the protected Actions protocol](merge-pr/references/actions-protocol.md).
 a reviewed PR. Only explicit merge intent continues to merge-pr. `merge-pr` is the only ordinary merge
 owner used by create-pr and all three publish skills. Review agents run locally;
 Actions performs deterministic checks and protected Actions effects. Unsafe findings
-and unresolved human objections stop. Agentic SDLC is excluded.
+and unresolved human objections stop.
 See [Actions protocol](merge-pr/references/actions-protocol.md) and
 [repository setup](../.github/merge-automation.md). Helm/image prep is content-only;
 canonical whole-repository commits are followed by tagging the exact merge result.
@@ -2799,158 +1789,17 @@ existence alone is not success.
 The Nebius skill includes an [SDK-first Kubernetes workload identity workflow](nebius/references/kubernetes-workload-identity.md)
 for direct SecretStash and other IAM APIs, with optional ESO synchronization.
 
-### Document programs and bounded delivery
+### Delivery profiles and continuation
 
-The shared [document delivery contract](worktree/references/document-delivery.md)
-defines portable source coverage, private phase/slice plans, cross-feature tasks,
-independent worker/wave/retained-worktree bounds (Agentic SDLC defaults 8/16/32;
-Implement defaults 4/8/16) and explicit completion policy. Extract
-requirements before reconciling supplied designs; preserve accepted contracts.
-The default stops at a reviewed PR. Opted-in protected direct merge additionally
-requires executed qualification, exact review/CI identity and merged-result checks.
-A cluster alone grants no merge authority. Queue configurations are unsupported.
-An explicitly accepted `local-promoted` policy supports successive local slices
-inside an automatic managed project. Each slice still needs executed admission,
-promotion and cleanup; the outer project stays leased until the whole program
-finishes. Frozen admission commands run from the candidate Git root, preserving
-repository-relative arguments and the selected project's source proofs.
-The [phased three-tier test](sdlc-workflow-test/references/phased-live-qualification.md)
-qualifies supplied and derived plans in separate disposable native runs.
+The [Implement coding guidance](implement/references/implementation-loop.md)
+owns ordinary brownfield work. One lead owns scope, optional delegation, checks,
+review, integration and the next increment.
 
-```mermaid
-flowchart LR
-  A[Source manifest and obligations] --> B[REQ and FEAT reconciliation]
-  B --> C[Phase barriers and frozen slice]
-  C --> D[Bounded parallel task worktrees]
-  D --> E[Task reviews and commits]
-  E --> F[Batch integration and checks]
-  F --> G[Slice review and align]
-  G --> H[Seal and promote]
-  H --> I[Qualification and reviewed PR]
-  I --> J{Accepted merge opt-in}
-  J -->|No| K[Reviewed PR checkpoint]
-  J -->|Yes| L[Protected broker and result verification]
-  L --> C
-```
+Session reporting is advisory and event-driven, not a minute dispatch timer.
+There are no desktop notifications. Sleep or a closed session interrupts work;
+continue from the private checkpoint and actual job state. Explicit
+[`nosleep4mac`](nosleep4mac/README.md) remains separate host policy.
 
-`sdlc-align-specs` is retired without an alias; its advisory traceability checks
-belong to `align`. Reinstall through the existing source-owned installer cleanup;
-unmanaged or other-source installations require explicit owner reconciliation.
-Old active workflow schemas remain on disk and require explicit recovery.
-
-### Repair obligation continuity
-
-Typed design/test/validation revisions free exact stopped worker slots and preserve failed
-candidates through sealing. Fresh wave preparation then verifies a private
-[candidate archive](worktree/references/revision-retirement.md), retires the exact
-checkout and releases physical capacity. Promotion checks that recovery evidence
-again; failed work never becomes an admitted implementation through cleanup.
-
-Eligible original admitted peers can use prospective
-[candidate preservation](worktree/references/candidate-preservation.md) across a
-test revision. Fresh tasks keep their claims and original checks and require new
-acceptance. Protected diagnostic retention remains separate: its explicit
-[successor contract](worktree/references/revision-retirement.md#protected-diagnostic-successor)
-requires independent recovery before and after exact removal, durable attempt
-ownership and bounded retained storage. Neither path resets repair budgets or
-turns historical evidence into current acceptance. Source qualification,
-installation and live activation are separate proof boundaries.
-
-SDLC retains prior invalidations across successive failures and archives earlier
-cursor progress. A new successful repair reruns the combined ordered gates under
-its own authority. The final admitted repair may complete revalidation without
-raising the dispatch ceiling. Both workflows still share the Worktree engine.
-
-When already-planned tasks must first establish the final integration commit,
-SDLC uses a classifier-owned
-[prerequisite-work continuation](sdlc-classify-failure/references/prerequisite-work.md).
-It preserves the untouched cursor and every gate while normal task and wave
-owners complete the frozen remaining work. Fresh revalidation follows at the
-final commit; the continuation grants no gate credit or renewed repair budget.
-
-The direct classifier CLI shares the imported owner's exception identity.
-Expected workflow lock contention returns structured error output and exit code
-2; unexpected implementation errors still propagate for diagnosis.
-
-Shared worker fairness can exclude a same-run wave only when its normal
-allocation completed without worker slots and the classifier proves that further
-allocation is prohibited. Verify the frozen plan, unchanged integration commit,
-complete physical reservation and absence of worker assignments or partial
-effects, including Git branches and registrations. Retain its physical charges
-and queue position for when authority returns. Unknown proof, partial allocation,
-active work and other-run waiters retain existing fairness; every selected wave
-still passes its normal authority and host-resource checks.
-
-After completed promotion and cleanup, every required gate uses the strictly
-verified clean promoted head. Active execution keeps its integration target.
-Fresh gate-specific evidence and current fingerprints remain required in order;
-successful final admission does not replace the other owners' assessments.
-Earlier gate receipts remain historical, and cleanup never removes an obligation.
-A qualified native trial covers removed integration resources, protected retained
-history and an independently completed local delivery slice; broader product
-qualification remains separate.
-
-SDLC recovery distinguishes bounded owner-proven input correction from counted
-feature repair. Known heading, record-terminator and literal-route formatting
-corrections share one checkpoint-bound allowance; classified failures keep their
-original accounting. Coordinator steering receipts gate planning and new dispatch;
-serial wave barriers and the SDLC defaults of 8 workers, 16 tasks per wave and
-32 worker worktrees remain. See
-[the correction contract](sdlc-classify-failure/references/input-correction.md).
-The readiness helper returns the authorized run's selected project as its command
-working directory so the owned Git profile admits the invocation.
-For retained [resource-isolation source](worktree/references/resource-scopes.md),
-readiness verifies the complete owning proof before using exact raw byte digests
-and verifies it again afterward. Narrow syntax checks distinguish runtime
-references and generation from embedded credentials. All other inputs retain
-ordinary document screening; unverified source and actual secrets still fail.
-
-Completed waves retain their original evidence when canonical authoring needs a
-new validation candidate. The execution owner checkpoints the reviewed pair and
-validates the clean candidate before final sealing. Counted browser re-evaluation
-requires a distinct candidate and the current repair gate, retains all attempts,
-and cannot erase a failure. Validation preserves virtualenv interpreter paths.
-
-Material steering and cancellation preserve canonically verified deferred work.
-Retirement and resumption recheck its immutable evidence and retained resources;
-historical candidates keep their original bases and unresolved issues. New
-independent work binds the new accepted epoch. Live writers, missing or damaged
-deferral proof and stale non-deferred candidates still block continuation.
-
-Sealed test repairs retain all inherited gates even when their only pending
-parents are coordinator-caller repairs. Those parents still need their own
-original-operation verification. A reviewed completed-helper basis proof allows
-ordinary helper settlement to preserve exact accepted task evidence without
-replaying workers, migrating phases or treating old assignments as current.
-
-### Factual workflow statistics
-
-Observed tool and lock-wait timings use batched counters with monotonic clock
-provenance and explicit unknown intervals. Overlapping totals are not campaign
-elapsed time. Healthy work remains nonexpiring; clock loss requests observation.
-
-Agentic SDLC and Implement report known architecture before execution, task progress during
-execution and complete or partial terminal outcomes. Named component inventories
-are independent of incremental task planning. Private Markdown/JSON reports and
-`$sdlc-start status` share one read-only projector; no ETA is generated. See the
-[statistics contract](worktree/references/statistics.md).
-The statistics command loads its shared runtime directly, so initial inventory
-capture also works in a fresh process before other workflow helpers have run.
-Progress distinguishes submitted or blocked results from active work and reserved
-slots. Execution milestones such as TDD sealing, pending revisions, promotion and
-cleanup have fixed display labels; they do not imply workers or delivery.
-Terminal summaries retain retired tasks and earlier accepted results,
-while counted repair dispatches remain distinct from worker recovery operations.
-Task definition fingerprints remain stable when an unchanged locked plan enters
-execution preparation, so preparation alone does not report changed scope.
-Peak observed worker count uses coherent owner states even when clocks cannot
-measure overlap duration. A point sample does not fill missing elapsed intervals.
-
-A sole allocated task that has never launched can adopt a reviewed helper fix
-through counted prelaunch intake and an immutable assignment revision. Ordinary
-capacity admission and first native claim remain mandatory.
-The CLI returns the owner-computed context digest separately from its redacted
-display; review and intake bind that digest without exposing private task bodies.
-Scoped installation and native continuation verified the corrected CLI intake,
-reviewed helper adoption, original first arm and first worker claim. The repair
-completed with its immutable claim proof; product acceptance remains separate.
+Preserve old candidates and evidence during quiescent handoff. A mode change
+never completes unfinished work or resets budgets. Old engine contracts and
+verification remain historical only.

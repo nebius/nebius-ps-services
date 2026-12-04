@@ -54,8 +54,10 @@ when it is useful, focused validation, and final risk review.
   final summary.
 - For machine-level Codex installation or local file rendering, use
   `config-codex`; this skill owns the runtime work pattern, not setup.
-- For Agentic SDLC orchestration, use `sdlc-start` and the relevant `sdlc-*`
-  phase skills; this skill may only wrap that work for context management.
+- For explicit `implement`, use its standalone current-checkout coding guidance.
+  It does not require SDLC skills, lifecycle stages or a shared increment
+  contract. The SDLC catalog is archived. This skill supplies concise checkpoints and
+  host-resource support; reporting hooks do not reconnect or execute work.
 
 ## Must Not
 

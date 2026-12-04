@@ -45,7 +45,8 @@ Investigations, Customer Environments and Resolutions. AEP is their shared
 platform, not a third end-user workflow.
 
 Tenant → Project remains the security and administration hierarchy. Within a
-project, the product switcher shows the two areas. Agent Execution contains
+project, persistent navigation keeps both AEP and ASA areas available in one
+authenticated shell. Area navigation preserves the session and project selection. Agent Execution contains
 **Workspaces · Agents · Runs · Automations**. AI Support Agent contains its
 support navigation and links to underlying Runs. **Models · Tools & Connections
 · Knowledge · Activity · Settings** are shared project services. Overview
@@ -55,7 +56,9 @@ The existing `support_agent` and `project_run` protocol identifiers retain their
 meanings; “AI Support Agent” is the human-facing name. A general task has no Case.
 A support Case has a linked Run and its existing support rules; a workspace link
 is optional and cannot bypass case/source access or verified case closure.
-Turning off support must leave general execution usable.
+Unavailable support connectors or case permissions must leave general execution
+usable. The ASA section remains discoverable without exposing unauthorized
+content. General work does not require a support ticket, Case, Jira or Slack.
 
 ```mermaid
 flowchart TB
@@ -94,7 +97,7 @@ obligations in this topic and the shared acceptance catalog.
 
 | Requirement | Durable product obligation | Covering design | Acceptance |
 | --- | --- | --- | --- |
-| REQ-CW-01 | Two visible product areas, one shared platform; support is optional for general work. | Two product areas | CW-01 |
+| REQ-CW-01 | Two persistently visible areas, one shared platform; general work has no support dependency. | Two product areas | CW-01 |
 | REQ-CW-02 | Persistent user workspaces retain authorized files, specifications, Runs and results across browser/process loss. | Workspace and execution model | CW-02, CW-03 |
 | REQ-CW-03 | Users can upload existing inputs or start with a prompt; missing essentials are requested progressively. | What the user supplies; end-to-end journeys | CW-04 |
 | REQ-CW-04 | Accepted requirements/design and execution inputs are revisioned, traceable and conflict-safe. | Documents and specification ownership | CW-05 |

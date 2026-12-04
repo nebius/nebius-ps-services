@@ -13,7 +13,7 @@ Read when resuming an interrupted investigation or before changing a remediation
   telemetry or credentials in task state.
 - Do not chain speculative patches. Revert temporary instrumentation after its
   observation unless it becomes justified production observability.
-- In Agentic SDLC diagnostic mode, temporary instrumentation never becomes a
+- During diagnosis, temporary instrumentation never becomes a
   committed change; product remediation belongs to the classified owner.
 - After three consecutive completed observations that neither distinguish hypotheses
   nor narrow the causal boundary, rebuild the model before another experiment.

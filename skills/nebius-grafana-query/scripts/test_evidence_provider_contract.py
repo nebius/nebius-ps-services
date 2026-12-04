@@ -89,20 +89,19 @@ class EvidenceProviderContractTest(unittest.TestCase):
             normalized,
         )
         self.assertIn('"signal_fit": {', provider)
-        self.assertIn('"criterion_fit": {', provider)
+        self.assertNotIn('"criterion_fit": {', provider)
         self.assertIn('"signals": ["<one-signal-family>"]', provider)
         self.assertNotIn("<ordered-signal-family>", provider)
         self.assertIn(
-            "`signal_fit` is required for both embedded consumers",
+            "`signal_fit` is required for the troubleshooting consumer",
             normalized,
         )
         self.assertIn(
-            "`criterion_fit` is also required for `consumer: sdlc-evaluate`",
+            "Reject any other consumer and any `criterion_fit` before readiness",
             normalized,
         )
         self.assertIn(
-            "for `consumer: sdlc-evaluate`, the baseline/control window is absent "
-            "or not absolute and bounded",
+            "the consumer is unsupported or supplies obsolete `criterion_fit`",
             normalized,
         )
         self.assertIn(
@@ -290,70 +289,11 @@ class EvidenceProviderContractTest(unittest.TestCase):
                             output["rejection_reason"],
                         )
                         self.assertEqual([], calls)
-                    criterion_fit = request.get("criterion_fit")
-                    if consumer == "sdlc-evaluate" and criterion_fit is not None:
-                        self.assertEqual(
-                            {
-                                "criterion_id",
-                                "signal_provenance_ref",
-                                "measurement",
-                                "threshold",
-                                "candidate_attribution",
-                                "baseline_or_control_attribution",
-                                "required_coverage",
-                                "pass_condition",
-                                "fail_condition",
-                                "inconclusive_conditions",
-                                "grade_relation",
-                            },
-                            set(criterion_fit),
-                        )
-                        for field in (
-                            "criterion_id",
-                            "signal_provenance_ref",
-                            "measurement",
-                            "threshold",
-                            "candidate_attribution",
-                            "baseline_or_control_attribution",
-                            "required_coverage",
-                            "pass_condition",
-                            "fail_condition",
-                            "grade_relation",
-                        ):
-                            self.assertTrue(criterion_fit[field])
-                        self.assertIsInstance(
-                            criterion_fit["inconclusive_conditions"],
-                            list,
-                        )
-                        self.assertTrue(criterion_fit["inconclusive_conditions"])
-                        self.assertEqual(
-                            [criterion_fit["criterion_id"]],
-                            request["decision_ids"],
-                        )
-                        if output["status"] != "rejected":
-                            self.assertTrue(request["evidence_question"])
-                            self.assertTrue(request["authority_scope"])
-                            self.assertEqual(
-                                "recorded-sdlc-requirement",
-                                request["authority_provenance"],
-                            )
-                            self.assertTrue(request["selectors"])
-                            for window_name in (
-                                "candidate_window",
-                                "baseline_window",
-                            ):
-                                window = request[window_name]
-                                self.assertEqual({"start", "end"}, set(window))
-                                self.assertTrue(window["start"])
-                                self.assertTrue(window["end"])
-                    elif consumer == "sdlc-evaluate":
+                    if consumer == "sdlc-evaluate":
                         self.assertEqual("rejected", output["status"])
-                        self.assertEqual(
-                            "irrelevant_evidence",
-                            output["rejection_reason"],
-                        )
                         self.assertEqual([], calls)
                     else:
+                        self.assertEqual("troubleshoot", consumer)
                         self.assertNotIn("criterion_fit", request)
                     self.assertIsInstance(output["time_windows"], dict)
                     for field in required_list_fields:
@@ -681,7 +621,7 @@ class EvidenceProviderContractTest(unittest.TestCase):
         provider = self.read(QUERY / "references" / "evidence-provider.md")
         normalized = " ".join(provider.split())
 
-        self.assertIn("user-or-recorded-sdlc-requirement", provider)
+        self.assertIn("current-user-authority", provider)
         self.assertIn("may narrow an already-authorized", normalized)
         self.assertIn("They do not grant authority", normalized)
         self.assertIn("never default to all production", normalized)

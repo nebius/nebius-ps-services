@@ -148,9 +148,9 @@ next skill, owns local run state, writes evidence, handles retries, or routes
 failures. Do not use it for simple instruction-only skills that can run from the
 prompt and current files alone.
 
-Concise example: `sdlc-start` is stateful because it reads the active SDLC run
-state, selects the next `sdlc-*` phase, writes checkpoints, and resumes safely
-after retries or compaction. A simple `.gitignore` cleanup skill is not
+Concise example: `worktree` is stateful because it records child identity and
+checks previous integration or removal before repeating those actions.
+A simple `.gitignore` cleanup skill is not
 stateful if it only inspects files, edits `.gitignore`, and reports the result.
 
 ## Files
@@ -179,7 +179,7 @@ stateful if it only inspects files, edits `.gitignore`, and reports the result.
 Under `--policy repository`, `--agent core` checks the shared skill contract
 without requiring OpenAI metadata; `--agent codex` requires its metadata policy,
 and `--agent claude` checks explicit public invocation and hidden
-coordinator-only SDLC metadata. Standard-only `--policy agentskills` does not
+coordinator-only metadata. Standard-only `--policy agentskills` does not
 require OpenAI metadata for any host. A
 malformed `agents/openai.yaml` still fails when present in any profile. Keep
 intentional product behavior: running `config-codex` from Claude still means

@@ -47,12 +47,13 @@ def test_handoff_explains_oauth_custody_and_admin_managed_tags(monkeypatch):
     request = onboarding.request(value)
     before = copy.deepcopy(request)
     summary = onboarding.handoff(request)
-    assert "Receive an OAuth client_id and client_secret securely" in summary
-    assert "single-use gateway enrollment keys and manage devices" in summary
+    assert "OAuth: provide client_id and client_secret" in summary
+    assert "used for enrollment and device management" in summary
     assert "SecretStash: oauth" in summary
-    assert "storage destination, not a credential" in summary
-    assert "Leave cxcli's tag_owners empty" in summary
-    assert "issue the OAuth credential for those exact tags" in summary
+    assert "storage destination, not credentials" in summary
+    assert "owners: administrator-managed" in summary
+    assert "for the exact gateway tags" in summary
+    assert len(summary.split()) <= 250
     assert "auth_keys, devices:core, devices:routes:read" in summary
     assert "PRIVATE_REFERENCE" not in summary
     assert request == before
@@ -79,12 +80,12 @@ def test_handoff_preserves_explicit_owners_and_individual_grants():
         ]
     )
     summary = onboarding.handoff(onboarding.request(value))
-    assert "Tag owners to approve: group:network-admins" in summary
-    assert "Leave cxcli's tag_owners empty" not in summary
+    assert "owners: group:network-admins" in summary
+    assert "administrator-managed" not in summary
     assert "group:users -> 10.20.0.0/24: tcp:443" in summary
     assert "group:ops -> 10.20.0.5/32: all protocols and ports" in summary
     assert "group:monitoring -> 10.20.0.6/32: icmp:*" in summary
-    assert "protected env:NAME or file:PATH reference" in summary
+    assert "protected env:NAME or file:PATH references" in summary
     assert "SecretStash" not in summary
 
 
@@ -97,13 +98,13 @@ def test_handoff_distinguishes_route_approval_choices(approval, automatic):
     value["tailscale"]["policy"]["auto_approve"] = automatic
     summary = onboarding.handoff(onboarding.request(value))
     if approval == "api":
-        assert "delegate approval of the requested routes to cxcli (devices:routes)" in summary
+        assert "delegate approval to cxcli (devices:routes)" in summary
         assert "devices:routes:read" not in summary
     elif automatic:
-        assert "configure these autoApprovers" in summary
+        assert "configure autoApprovers" in summary
         assert "10.20.0.0/24: tag:router" in summary
     else:
-        assert "manually approve the requested routes on each enrolled gateway" in summary
+        assert "manually approve the advertised subnets on each gateway" in summary
 
 
 def test_auth_key_handoff_does_not_request_oauth_or_secretstash():
@@ -118,7 +119,7 @@ def test_auth_key_handoff_does_not_request_oauth_or_secretstash():
     assert (
         "OAuth" not in summary and "client_secret" not in summary and "SecretStash" not in summary
     )
-    assert "API credentials are still required for retirement" in summary
+    assert "separate API access for retirement" in summary
 
 
 def test_auth_key_api_approval_requests_separate_management_credentials():
@@ -127,9 +128,10 @@ def test_auth_key_api_approval_requests_separate_management_credentials():
     value["tailscale"]["approval"] = "api"
     summary = onboarding.handoff(onboarding.request(value))
     assert "one single-use, non-ephemeral, tagged auth key" in summary
-    assert "Also obtain OAuth client_id and client_secret" in summary
+    assert "OAuth: provide client_id and client_secret" in summary
+    assert "used for API management" in summary
     assert "SecretStash: oauth" in summary
-    assert "OAuth scopes: auth_keys, devices:core, devices:routes" in summary
+    assert "Scopes: auth_keys, devices:core, devices:routes" in summary
     assert "create single-use gateway enrollment keys" not in summary
 
 
@@ -181,7 +183,8 @@ def test_markdown_handoff_renders_literal_text_and_separate_access_rules():
     json_blocks = [
         token.content for token in tokens if token.type == "fence" and token.info == "json"
     ]
-    assert len(json_blocks) == 1 and json.loads(json_blocks[0]) == request
+    assert not json_blocks
+    assert "Complete request JSON" not in onboarding.markdown(request)
 
 
 @pytest.mark.parametrize("json_output", [False, True])
@@ -193,7 +196,7 @@ def test_request_cli_and_exports_preserve_complete_json(tmp_path, monkeypatch, j
 
     commands, value, path, writes = handoff_fixture(tmp_path, monkeypatch)
     monkeypatch.setattr(commands, "emit", emit)
-    # Avoid terminal wrapping when comparing the JSON after the human handoff.
+    # Keep explicit JSON intact when testing the complete structured request.
     monkeypatch.setattr(cli.console, "width", 1000)
     value["tailscale"]["onboarding"]["purpose"] = "[bold]literal[/bold]\n\x1b[31m"
     expected = onboarding.request(value)
@@ -203,21 +206,25 @@ def test_request_cli_and_exports_preserve_complete_json(tmp_path, monkeypatch, j
     assert result.exit_code == 0, result.output
     if json_output:
         assert json.loads(result.output) == expected
-        assert "What to do" not in result.output
+        assert "--- Copy for the Tailscale administrator ---" not in result.output
     else:
-        summary, structured = result.output.split("\nComplete request JSON\n", 1)
-        assert summary.startswith("What to do")
+        summary = result.output
+        assert summary.startswith("--- Copy for the Tailscale administrator ---")
+        assert "Complete request JSON" not in summary
+        assert '"intent_sha256"' not in summary
+        assert expected["intent_sha256"] in summary
         assert "--- Copy for the Tailscale administrator ---" in summary
         assert "[bold]literal[/bold]\\n\\u001b[31m" in summary
         assert "\x1b" not in summary
-        assert json.loads(structured) == expected
+        assert "Full details: --json" in summary
     assert not writes and path.read_text() == "initial"
     exported = out / "tailscale-admin-request.json"
     markdown = out / "tailscale-admin-request.md"
     assert json.loads(exported.read_text()) == expected
     contents = markdown.read_text()
     assert "    " + onboarding.handoff(expected).splitlines()[0] in contents
-    assert json.loads(contents.split("```json\n", 1)[1].rsplit("\n```", 1)[0]) == expected
+    assert "```json" not in contents
+    assert "Complete request JSON" not in contents
     assert exported.stat().st_mode & 0o777 == 0o600
     assert markdown.stat().st_mode & 0o777 == 0o600
     assert out.stat().st_mode & 0o777 == 0o700

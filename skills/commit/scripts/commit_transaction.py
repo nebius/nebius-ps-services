@@ -2472,6 +2472,19 @@ def publish_target(arguments):
         pr_head = _pr.snapshot(binding, root, _run_git) if binding else observed
         pending = publication["pending"]
 
+        # A single-branch clone may have no tracking ref for an existing
+        # publication branch. Only the immutable local intake head can prove
+        # that missing baseline; never adopt a later or repaired remote head.
+        # Private unbound review execution has an explicit absent-branch guard.
+        if (binding is None and expected is None and observed is not None
+                and grant["review_parent"] is None
+                and grant["targets"][ref]["kind"] == "local"
+                and observed == grant["targets"][ref]["head"]
+                and publication["published_head"] is None and pending is None
+                and publication["last_rejected"] is None):
+            publication["remote_head"] = expected = observed
+            _atomic_json(_task_state_path(path), state)
+
         def settled():
             publication.update(remote_head=target["head"], published_head=target["head"], pending=None)
             _atomic_json(_task_state_path(path), state)

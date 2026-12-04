@@ -53,26 +53,6 @@
     "./research",
     "./review-pr",
     "./scaffold-project",
-    "./sdlc-auto-steering",
-    "./sdlc-classify-failure",
-    "./sdlc-commit",
-    "./sdlc-create-design",
-    "./sdlc-create-plan",
-    "./sdlc-create-requirements",
-    "./sdlc-evaluate",
-    "./sdlc-gather-context",
-    "./sdlc-gui-test",
-    "./sdlc-implement-plan",
-    "./sdlc-merge-pr",
-    "./sdlc-prepare-execution",
-    "./sdlc-start",
-    "./sdlc-tdd",
-    "./sdlc-tui-test",
-    "./sdlc-uat-tests",
-    "./sdlc-unit-tests",
-    "./sdlc-update-documents",
-    "./sdlc-validate-codes",
-    "./sdlc-workflow-test",
     "./shell-scripting",
     "./system-design-rules",
     "./terraform",
@@ -94,6 +74,15 @@
               "command": "python3 \"${PLUGIN_ROOT}/global-context-management/scripts/hook_runtime.py\" --agent codex --hook pre_tool_use_nebius_auth.py --plugin-root \"${PLUGIN_ROOT}\"",
               "timeout": 30,
               "statusMessage": "Preparing Nebius auth"
+            }
+          ]
+        },
+        {
+          "hooks": [
+            {
+              "type": "command",
+              "command": "python3 \"${PLUGIN_ROOT}/global-context-management/scripts/hook_runtime.py\" --agent codex --hook session_start_local_workflow.py --plugin-root \"${PLUGIN_ROOT}\"",
+              "timeout": 10
             }
           ]
         },
@@ -155,6 +144,15 @@
           "hooks": [
             {
               "type": "command",
+              "command": "python3 \"${PLUGIN_ROOT}/global-context-management/scripts/hook_runtime.py\" --agent codex --hook session_start_local_workflow.py --plugin-root \"${PLUGIN_ROOT}\"",
+              "timeout": 10
+            }
+          ]
+        },
+        {
+          "hooks": [
+            {
+              "type": "command",
               "command": "python3 \"${PLUGIN_ROOT}/global-context-management/scripts/hook_runtime.py\" --agent codex --hook remediation_attempt_guard.py --plugin-root \"${PLUGIN_ROOT}\"",
               "timeout": 30,
               "statusMessage": "Authorizing troubleshoot budget",
@@ -184,6 +182,15 @@
               "timeout": 30,
               "statusMessage": "Auditing project contracts",
               "additionalContextLimit": 1600
+            }
+          ]
+        },
+        {
+          "hooks": [
+            {
+              "type": "command",
+              "command": "python3 \"${PLUGIN_ROOT}/global-context-management/scripts/hook_runtime.py\" --agent codex --hook session_start_local_workflow.py --plugin-root \"${PLUGIN_ROOT}\"",
+              "timeout": 10
             }
           ]
         }
