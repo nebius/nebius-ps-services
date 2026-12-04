@@ -38,6 +38,20 @@ Create parallel full-repository child worktrees from the exact current local
 feature branch, then serialize their proved commits back into that source
 branch without publishing child branches.
 
+## Implement Routing
+
+Implement uses the
+[lead workflow](../implement/references/lead-workflow.md): one lead, bounded
+increments, optional native workers, checks, review, alignment and serial
+integration. It does not require this skill's manual API or a registered runner.
+Its invocation does not implicitly authorize add, integrate or remove below.
+
+The [old local workflow](references/local-workflow.md) and retained engine
+references are historical/migration material only. Preserve old candidates,
+evidence, budgets and resource ownership; reconcile uncertain effects at an
+authorized quiescent boundary. Do not restart old schedulers, rewrite their
+state or use their commands as a fallback for new delivery.
+
 ## When To Use
 
 - The user explicitly invokes `$worktree`, `$worktree add`,
@@ -53,9 +67,9 @@ branch without publishing child branches.
   `integrate` may commit eligible primary dirt.
 - Do not use child worktrees for push or PR publication. Publish only the
   accumulated source branch through the standalone Git/PR skills.
-- Do not invoke these public actions as Implement's internal worker
-  manager. Implement and Agentic SDLC consume the shared private workflow
-  execution engine; it reuses this helper's Git transactions and ownership.
+- Do not invoke these public actions implicitly as Implement's worker
+  manager. Lead delivery uses existing authorized workspace boundaries; manual
+  Worktree lifecycle actions still require their explicit invocation.
 - A caller or coordinator reaching an outer-lifecycle handoff must return the
   exact `$worktree ...` command and stop. A recorded next skill, hook
   continuation, or internal phase transition is not the fresh explicit user
@@ -83,9 +97,11 @@ $worktree remove <generated-worktree-name>
 
 ## Required Reads
 
-- Follow the shared continuation policy owned by `sdlc-start`: ten repair attempts per distinct issue within a feature; queue unresolved issues and continue independent work.
-- For recovery of retained unresolved work, read [the coordinator recovery contract](references/unresolved-recovery.md). Admit frozen diagnosis explicitly, preserve immutable history and require causal counted recovery or explicitly approved current-contract revalidation before execution; never treat a historical deferral file as current authority by itself.
-
+- For Implement work, read the
+  [lead workflow](../implement/references/lead-workflow.md) and its entry skill;
+  do not run this manual procedure implicitly.
+- Preserve old retained obligations and resource ownership. Migration is
+  explicit; a historical deferral file is not current execution authority.
 - Read [references/lifecycle.md](references/lifecycle.md) before integration,
   recovery, restart, or cleanup.
 - For `integrate`, load `$commit` before an eligible automatic commit and load
@@ -125,16 +141,12 @@ $worktree remove <generated-worktree-name>
   normal-hook commit, and records its direct-child/tree proof. Neither layer
   fetches for lifecycle decisions, pushes, creates PRs, deletes remote branches,
   or writes private workflow state into the repo.
-- Shared workflow execution owns accepted objectives, immutable bases, fresh
-  worker worktrees and ready slots. It reuses these Git lifecycle primitives.
-  Obsolete lane state is rejected and retained without conversion or deletion.
-  See [workflow-contract.md](references/workflow-contract.md).
-  Automatic coordinators may admit the separate
-  [delivery-target handoff](references/automatic-projects.md#delivery-target-handoff).
-  This does not change explicit manual integration or grant publication authority.
-- For shared Implement or SDLC execution, follow
-  [statistics.md](references/statistics.md) for observational reporting. Preserve
-  owner transitions when reporting fails; reporting cannot authorize execution.
+- Retained historical workflow and lease records remain protected until their
+  explicit owner-verified retirement or cleanup. New Implement work does not
+  create a private workflow engine or grant manual integration/publication
+  authority. Do not convert or delete historical records manually.
+- Shared local status is a bounded read of current state. Reports do not grant
+  execution authority or replace actual candidate checks.
 
 ## Process
 
@@ -230,7 +242,7 @@ $worktree remove <generated-worktree-name>
    in the primary or child.
 7. If the helper reports `validation-required`, bind all checks to the returned
    candidate SHA and worktree. Run changed-surface `$align`, relevant tests,
-   and any managed Agentic SDLC combined UAT non-mutatingly. If source changes
+   and any explicitly requested current acceptance checks non-mutatingly. If source changes
    are required, make and commit them in the child, then restart; do not repair
    the candidate outside conflict resolution.
 8. Promote only the exact validated candidate, repeating the exact expected
@@ -279,18 +291,17 @@ $worktree remove <generated-worktree-name>
   checkout as clean and does not create a duplicate commit.
 - Repeating `remove` resumes from remaining exact local resources. Missing
   resources are accepted only when the durable manifest proves their identity.
-- Nested lease release persists a schema-v5 terminal receipt. Replays require
+- Retained nested lease release persists a schema-v5 terminal receipt. Replays require
   the exact owner, token, promoted head, clean outer checkout, and absent
   resources; the receipt is removed only with the outer lifecycle. Schema-v5
   ownership manifests retain the lease participation state and exact identity,
-  while ordered promotion heads permit successive Implement waves only
+  while historical ordered promotion heads bind prior workflow waves only
   through expected-head compare-and-set. Outer removal retains an exact private
   removal-intent snapshot until receipt, manifest, and final resource cleanup
   complete.
-- Implement keeps one integration worktree per run and fresh worker worktrees
-  per task. Replays validate exact assignments and immutable receipts; retired
-  waves retain reconciled recovery resources without treating them as delivered
-  dependencies. Delivery reports retained resources explicitly.
+- New local execution keeps one integration checkout and isolated active task
+  worktrees. Its own operation identities reconcile interruption and duplicate
+  results; historical wave records do not become new execution authority.
 
 ## Failure Handling
 
@@ -305,8 +316,10 @@ $worktree remove <generated-worktree-name>
 - Source or child movement, malformed state, wrong merge parents, failed
   validation, failed fast-forward, or uncertain cleanup fails closed and
   preserves evidence.
-- Older manifests, reservations, and lease schemas return
-  `WORKFLOW_UPGRADE_REQUIRED`; there is no migration or compatibility path.
+- Older manual manifests, reservations, and lease schemas return
+  `WORKFLOW_UPGRADE_REQUIRED`; this manual interface does not convert them.
+  This is distinct from the explicit local-runner import of retained workflow
+  candidates described above.
 
 ## Must Not
 

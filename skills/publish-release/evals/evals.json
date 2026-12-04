@@ -29,7 +29,7 @@
       "expected_output": "Applies the ordinary review and protected merge contract with precise boundaries.",
       "files": [],
       "assertions": [
-        "Excludes Agentic SDLC and preserves its exact promoted SHA and separate sdlc-merge-pr owner.",
+        "Excludes Agentic SDLC and preserves its exact promoted SHA and retained historical ownership without invoking archived skills.",
         "Does not repair, approve or merge through the ordinary route."
       ]
     },

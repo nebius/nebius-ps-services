@@ -3,7 +3,7 @@ set -euo pipefail
 
 # Install skills and hooks for Codex (default) or Claude via --agent.
 #
-# Usage: ./install-skills.sh [source] [destination_dir]
+# Usage: ./install-skills.sh [--skill NAME ...] [source] [destination_dir]
 #        ./install-skills.sh --remove-skill <skill_name> [destination_dir]
 #        ./install-skills.sh --install-hooks <source_hook_dir> [--register-hooks] [--refresh-hook-registrations|--replace-hooks-json]
 #        ./install-skills.sh --install-all-hooks [--register-hooks] [--refresh-hook-registrations|--replace-hooks-json]
@@ -28,6 +28,8 @@ set -euo pipefail
 #     additionally authenticate repository, claims, owner and sealed revision.
 #   - Scoped cleanup: per-source manifests remove stale skills only when the recorded
 #     owner matches the current SOURCE_ID.
+#     A --skill selection keeps that full-catalog identity and performs no stale
+#     cleanup; only selected skill folders and their hooks are refreshed.
 #   - Drift visibility: destination skills missing from the selected source are
 #     listed at the end with a --remove-skill hint instead of being removed unless
 #     they are still marked as owned by the same source.
@@ -104,11 +106,147 @@ require_command() {
   fi
 }
 
+skill_selected() {
+  local name="$1" selected
+  [[ "${#SELECTED_SKILLS[@]}" -gt 0 ]] || return 0
+  for selected in "${SELECTED_SKILLS[@]}"; do
+    [[ "${selected}" != "${name}" ]] || return 0
+  done
+  return 1
+}
+
+select_skill_dirs() {
+  local source="$1" name d
+  skill_dirs=()
+  if [[ "${#SELECTED_SKILLS[@]}" -gt 0 ]]; then
+    if [[ -f "${source}/SKILL.md" ]]; then
+      log_error "--skill requires a source skills catalog, not a single skill folder."
+      return 1
+    fi
+    for name in "${SELECTED_SKILLS[@]}"; do
+      d="${source}/${name}"
+      if [[ ! -d "${d}" || -L "${d}" || ! -f "${d}/SKILL.md" || -L "${d}/SKILL.md" ]]; then
+        log_error "Selected skill is not a regular source skill: ${name}"
+        return 1
+      fi
+      skill_dirs+=("${d}")
+    done
+  elif [[ -f "${source}/SKILL.md" ]]; then
+    skill_dirs+=("${source}")
+  else
+    shopt -s nullglob
+    for d in "${source}"/*; do
+      [[ -d "${d}" ]] || continue
+      skill_dirs+=("${d}")
+    done
+    shopt -u nullglob
+  fi
+}
+
+preflight_local_workflow_source() {
+  # Validate each selected entry's own instructions and generic dependencies.
+  # Installation never borrows an installed sibling release or starts a runner.
+  python3 -B - "$1" "${SELECTED_SKILLS[@]}" <<'PY_LOCAL_WORKFLOW'
+from pathlib import Path
+import sys
+
+source = Path(sys.argv[1])
+lead_entries = {"implement"}
+dependencies = {
+    "implement", "global-context-management", "maintain-project-specs",
+    "align", "code-review", "apply-security", "linter",
+}
+filtered = set(sys.argv[2:])
+single = (source / "SKILL.md").is_file()
+selected = filtered or ({source.name} if single else {
+    path.name for path in source.iterdir() if (path / "SKILL.md").is_file()
+})
+if "worktree" in selected:
+    worktree = source if single else source / "worktree"
+    package = worktree / "scripts/local_workflow"
+    if any(path.is_symlink() for path in (
+        worktree, worktree / "SKILL.md", worktree / "scripts", package,
+    )) or any(path.is_symlink() for path in package.rglob("*")):
+        raise SystemExit("Local workflow package must not contain source symlinks.")
+entries = selected.intersection(lead_entries)
+if not entries:
+    raise SystemExit(0)
+if sys.version_info < (3, 11):
+    raise SystemExit(
+        "Lead workflow helpers require Python 3.11 or newer; "
+        "select a supported Python as python3 on PATH and rerun."
+    )
+if single:
+    raise SystemExit(
+        "Lead workflow dependencies require a source skills catalog; "
+        "select the entry and its instruction dependencies with --skill."
+    )
+closure = entries | dependencies
+if filtered and closure - filtered:
+    raise SystemExit(
+        "Filtered lead workflow installation requires its instruction dependencies; "
+        "add --skill for: " + ", ".join(sorted(closure - filtered))
+    )
+required = (
+    "global-context-management/references/agent-hosts.md",
+    "global-context-management/references/host-memory.md",
+    "global-context-management/scripts/host_memory.py",
+    "global-context-management/scripts/host_load.py",
+)
+if "implement" in entries:
+    required += ("implement/references/implementation-loop.md",)
+required += tuple(name + "/SKILL.md" for name in sorted(closure))
+for name in required:
+    path = source / name
+    if not path.is_file() or path.is_symlink() or any(
+        parent.is_symlink() for parent in path.parents if parent != source
+    ):
+        raise SystemExit(
+            "Incomplete lead workflow source: " + name
+            + "; supply the selected entry and its instruction dependencies."
+        )
+PY_LOCAL_WORKFLOW
+}
+
+preflight_local_workflow_destinations() {
+  local source="$1" destination="$2" selected=0 name target owner
+  local dependencies=(
+    implement implement-test worktree global-context-management
+    maintain-project-specs align code-review apply-security linter
+  )
+  for name in implement worktree; do
+    if skill_selected "${name}" && [[ -f "${source}/${name}/SKILL.md" ]]; then
+      selected=1
+    fi
+  done
+  [[ "${selected}" -eq 1 || "${#SELECTED_SKILLS[@]}" -gt 0 ]] || return 0
+  if [[ "${#SELECTED_SKILLS[@]}" -gt 0 ]]; then
+    dependencies=("${SELECTED_SKILLS[@]}")
+  fi
+  for name in "${dependencies[@]}"; do
+    skill_selected "${name}" || continue
+    [[ -f "${source}/${name}/SKILL.md" ]] || continue
+    target="${destination}/${name}"
+    if [[ -L "${target}" || ( -e "${target}" && ! -d "${target}" ) ]]; then
+      log_error "Local workflow destination is not an owned directory: ${name}"
+      return 1
+    fi
+    [[ -d "${target}" ]] || continue
+    owner="$(read_target_owner "${target}")"
+    if [[ -z "${owner}" ]] || ! source_owns_skill "${owner}" "${SOURCE_ID}" "${source}/${name}"; then
+      log_error "Local workflow dependency cannot be updated safely: ${name}"
+      log_note "Preserve this unmanaged or other-source-owned directory; choose a managed destination for the selected skills."
+      return 1
+    fi
+  done
+}
+
 show_usage() {
   printf '%s\n' 'Default: install skills, all selected-source hooks, and register hooks for Codex.'
   printf '%s\n' 'Run repair: --build-runtime-bundle --run-dir <private-run> --operation <reviewed-repair-id> (no global activation).'
   printf '%s\n' 'Combined installation refreshes exact managed registrations automatically; unchanged reruns add no backups.'
   printf '%s\n' '  --agent codex|claude  Select the agent (default: codex).'
+  printf '%s\n' '  --skill NAME         Repeat to select skill folders from a full source catalog (combined mode only).'
   # shellcheck disable=SC2016
   printf '%s\n' 'Claude uses ${CLAUDE_CONFIG_DIR:-~/.claude}/skills, hooks/, and settings.json.'
   printf '%s\n' 'Example: ./install-skills.sh --agent claude'
@@ -116,7 +254,7 @@ show_usage() {
   printf '%s\n' 'Claude registration merges settings.json and preserves non-hook settings.'
 
   printf '%b\n' "${S_BOLD}Usage:${S_RESET}"
-  printf '%b\n' "  ${S_CYAN}./install-skills.sh${S_RESET} ${S_DIM}[--agent codex|claude] [source] [destination_dir]${S_RESET}"
+  printf '%b\n' "  ${S_CYAN}./install-skills.sh${S_RESET} ${S_DIM}[--agent codex|claude] [--skill NAME ...] [source] [destination_dir]${S_RESET}"
   printf '%b\n' "  ${S_CYAN}./install-skills.sh${S_RESET} ${S_DIM}--remove-skill <skill_name> [destination_dir]${S_RESET}"
   printf '%b\n' "  ${S_CYAN}./install-skills.sh${S_RESET} ${S_DIM}--install-hooks <source_hook_dir> [--register-hooks] [--refresh-hook-registrations|--replace-hooks-json]${S_RESET}"
   printf '%b\n' "  ${S_CYAN}./install-skills.sh${S_RESET} ${S_DIM}--install-all-hooks [--register-hooks] [--refresh-hook-registrations|--replace-hooks-json]${S_RESET}"
@@ -130,6 +268,15 @@ show_usage() {
 
   printf '%b\n' "${S_BOLD}Source:${S_RESET}"
   printf '%b\n' "  - Local directory path ${S_DIM}(multi-skill folder or one skill folder containing SKILL.md)${S_RESET}"
+  printf '%s\n' '  - Implement uses its own implement/references/implementation-loop.md; archived SDLC skills are not required.'
+  printf '%s\n' '  - --skill keeps the catalog ownership identity; unselected skills/hooks and stale skills are preserved.'
+  printf '%s\n' '  - Select the lead entry/procedure plus these instruction dependencies: implement,'
+  printf '%s\n' '    global-context-management, maintain-project-specs, align, code-review, apply-security, linter.'
+  printf '%s\n' '    The deprecated sdlc-* skills are not part of the current catalog.'
+  printf '%s\n' '    Worktree is independently selectable; no runner, scheduler or SQLite prerequisite is imposed.'
+  printf '%s\n' '    Scoped installs do not run workflow-capture retirement or remove SDLC skills/hooks.'
+  printf '%s\n' '  - Selected hook bundles require --skill global-context-management for shared hook support.'
+  printf '%s\n' '  - Lead workflow preflight checks Python 3.11+ and required instruction/resource files without creating state.'
   printf '%b\n' "  - GitHub repository or tree URL:"
   printf '%b\n' "      ${S_CYAN}https://github.com/<owner>/<repo>${S_RESET}"
   printf '%b\n' "      ${S_CYAN}https://github.com/<owner>/<repo>/tree/<ref>/<subpath>${S_RESET}"
@@ -141,6 +288,7 @@ show_usage() {
 
   printf '%b\n' "${S_BOLD}Options:${S_RESET}"
   printf '%b\n' "  ${S_YELLOW}-h, --help${S_RESET}              Show this help."
+  printf '%b\n' "  ${S_YELLOW}--skill NAME${S_RESET}            Select a source skill folder; repeat for several (no stale cleanup)."
   printf '%b\n' "  ${S_YELLOW}--remove-skill <name>${S_RESET}   Remove one skill by visible skill name or folder name."
   printf '%b\n' "  ${S_YELLOW}--install-hooks <dir>${S_RESET}   Sync hook payload files from one source hook directory into"
   printf '%b\n' "                           ${S_CYAN}\${CODEX_HOME:-~/.codex}/hooks${S_RESET}."
@@ -162,6 +310,9 @@ show_usage() {
   printf '%b\n' "  ${S_DIM}# Install all skills from this source tree.${S_RESET}"
   printf '%b\n' "  ${S_CYAN}./install-skills.sh${S_RESET}"
   printf '\n'
+  printf '%b\n' "  ${S_DIM}# Refresh selected skills from the same catalog, preserving unrelated installations.${S_RESET}"
+  printf '%b\n' "  ${S_CYAN}./install-skills.sh --skill research --skill design${S_RESET}"
+  printf '\n'
   printf '%b\n' "  ${S_DIM}# Install skills from a local folder or GitHub tree.${S_RESET}"
   printf '%b\n' "  ${S_CYAN}./install-skills.sh /Users/example/test${S_RESET}"
   printf '%b\n' "  ${S_CYAN}./install-skills.sh \"https://github.com/openai/skills/tree/main/skills\"${S_RESET}"
@@ -172,7 +323,7 @@ show_usage() {
   printf '%b\n' "  ${S_CYAN}./install-skills.sh --remove-skill nebius \"~/custom-skills\"${S_RESET}"
   printf '\n'
   printf '%b\n' "  ${S_DIM}# Sync reviewed hook payload files. Add --register-hooks to update hooks.json.${S_RESET}"
-  printf '%b\n' "  ${S_CYAN}./install-skills.sh --install-hooks sdlc-start/assets/hooks${S_RESET}"
+  printf '%b\n' "  ${S_CYAN}./install-skills.sh --install-hooks worktree/assets/hooks${S_RESET}"
   printf '%b\n' "  ${S_CYAN}./install-skills.sh --install-hooks config-codex/assets/hooks --register-hooks${S_RESET}"
   printf '%b\n' "  ${S_CYAN}./install-skills.sh --install-hooks config-codex/assets/hooks --register-hooks --refresh-hook-registrations${S_RESET}"
   printf '%b\n' "  ${S_CYAN}./install-skills.sh --install-all-hooks --register-hooks${S_RESET}"
@@ -197,6 +348,9 @@ show_usage() {
   printf '%b\n' "    ${S_DIM}(the name in SKILL.md)${S_RESET} or the installed folder name."
   printf '%b\n' "  - ${S_CYAN}--remove-skill${S_RESET} removes the skill folder and local manifest entries"
   printf '%b\n' "    from the selected destination."
+  printf '%s\n' '    Explicit sdlc-start removal preserves shared hooks and reconciles only exclusive hooks.'
+  printf '%s\n' '    Retained workflow authority or custom hook payloads require their owner to reconcile first.'
+  printf '%s\n' '    Coordinate quiescent hook consumers and installer/update owners before explicit removal.'
   printf '%b\n' "  - Reinstalling from a source that still contains the skill will add it back."
   printf '%b\n' "  - ${S_CYAN}--install-hooks${S_RESET} selects hook-only installation; combined default installation includes hooks."
   printf '%b\n' "  - ${S_CYAN}--install-all-hooks${S_RESET} discovers only hook-only ${S_CYAN}*/assets/hooks${S_RESET}"
@@ -2103,7 +2257,7 @@ install_hooks() {
 
   if ! hook_src="$(resolve_hook_source_dir "${hook_source_arg}")"; then
     log_error "hook source directory not found: ${hook_source_arg}"
-    log_note "Pass a hook-only source directory, for example sdlc-start/assets/hooks or config-codex/assets/hooks."
+    log_note "Pass a hook-only source directory, for example worktree/assets/hooks or config-codex/assets/hooks."
     exit 1
   fi
 
@@ -2153,6 +2307,7 @@ discover_hook_source_dirs() {
   for d in "${source_root}"/*; do
     [[ -d "${d}" ]] || continue
     [[ -f "${d}/SKILL.md" ]] || continue
+    skill_selected "${d##*/}" || continue
     hook_dir="${d}/assets/hooks"
     if [[ -d "${hook_dir}" ]]; then
       (cd "${hook_dir}" && pwd -P)
@@ -2419,6 +2574,7 @@ REGISTER_HOOKS=0
 REPLACE_HOOKS_JSON=0
 REFRESH_HOOK_REGISTRATIONS=0
 POSITIONAL=()
+SELECTED_SKILLS=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     -h|--help)
@@ -2432,6 +2588,18 @@ while [[ $# -gt 0 ]]; do
       fi
       AGENT="$2"
       AGENT_SET=1
+      shift 2
+      ;;
+    --skill)
+      if [[ $# -lt 2 || ! "$2" =~ ^[a-z0-9][a-z0-9-]*$ ]]; then
+        log_error "--skill requires a source skill folder name (lowercase letters, digits and hyphens)."
+        exit 1
+      fi
+      if [[ "${#SELECTED_SKILLS[@]}" -gt 0 ]] && skill_selected "$2"; then
+        log_error "--skill was repeated for the same name: $2"
+        exit 1
+      fi
+      SELECTED_SKILLS+=("$2")
       shift 2
       ;;
     --remove-skill)
@@ -2451,7 +2619,7 @@ while [[ $# -gt 0 ]]; do
     --install-hooks)
       if [[ $# -lt 2 || "${2}" == -* ]]; then
         log_error "--install-hooks requires a source hook directory."
-        log_note "Use --install-all-hooks to sync every reviewed hook bundle, or pass a hook-only source such as sdlc-start/assets/hooks."
+        log_note "Use --install-all-hooks to sync every reviewed hook bundle, or pass a hook-only source such as worktree/assets/hooks."
         show_usage >&2
         exit 1
       fi
@@ -2517,6 +2685,11 @@ while [[ $# -gt 0 ]]; do
       ;;
   esac
 done
+
+if [[ "${#SELECTED_SKILLS[@]}" -gt 0 && ( -n "${REMOVE_SKILL}" || -n "${HOOK_INSTALL_SOURCE}" || "${INSTALL_ALL_HOOKS}" -eq 1 || "${REGISTER_HOOKS}" -eq 1 || "${REPLACE_HOOKS_JSON}" -eq 1 || "${REFRESH_HOOK_REGISTRATIONS}" -eq 1 ) ]]; then
+  log_error "--skill is only supported in combined installation mode, without hook-only or removal flags."
+  exit 1
+fi
 
 export SKILLS_INSTALL_AGENT="${AGENT}"
 if [[ "${AGENT}" == "claude" ]]; then
@@ -2621,6 +2794,20 @@ if [[ -n "${REMOVE_SKILL}" ]]; then
   if [[ -d "${DEST_DIR}" ]]; then
     DEST_DIR="$(cd "${DEST_DIR}" && pwd -P)"
   fi
+  if [[ "${REMOVE_SKILL}" == "sdlc-start" ]]; then
+    resolved_removal=""
+    if resolved_removal="$(resolve_installed_skill_dir "${REMOVE_SKILL}" "${DEST_DIR}")"; then
+      if [[ "${resolved_removal}" != "${DEST_DIR}/sdlc-start" ]]; then
+        log_error "SDLC hook removal requires its canonical installed folder."
+        exit 1
+      fi
+    elif [[ "$?" -ne 1 ]]; then
+      exit 1
+    fi
+    python3 -B "${SCRIPT_DIR}/global-context-management/scripts/remove_sdlc_hooks.py" \
+      --home "${AGENT_HOME_DIR}" --source "${SCRIPT_DIR}" \
+      --destination "${DEST_DIR}" --agent "${AGENT}"
+  fi
   remove_installed_skill "${REMOVE_SKILL}" "${DEST_DIR}"
   exit 0
 fi
@@ -2708,13 +2895,22 @@ else
   # it globally would change helpers underneath unrelated active sessions.
   if ! python3 -B - "${SCRIPT_DIR}/worktree/scripts" "${SRC_DIR}" <<'PY_REPAIR'
 import pathlib, subprocess, sys
-sys.path.insert(0, sys.argv[1])
-from workflow_state import read
 source = pathlib.Path(sys.argv[2])
 probe = subprocess.run(["git", "-C", str(source), "rev-parse", "--show-toplevel", "--path-format=absolute", "--git-common-dir"], capture_output=True, text=True)
 if probe.returncode == 0:
     root, common = probe.stdout.splitlines()
-    for path in (pathlib.Path(common) / "workflow-repairs").glob("*.json"):
+    records = list((pathlib.Path(common) / "workflow-repairs").glob("*.json"))
+    if records:
+        # Only an actual retained repair registry needs its authoritative
+        # reader. A standalone ordinary catalog has no worktree dependency.
+        reader = pathlib.Path(sys.argv[1]) / "workflow_state.py"
+        if not reader.is_file() or any(path.is_symlink() for path in (
+            reader, reader.parent, reader.parent.parent,
+        )):
+            raise SystemExit("Registered repair reader is unavailable; preserve the registry and use its owning catalog.")
+        sys.path.insert(0, sys.argv[1])
+        from workflow_state import read
+    for path in records:
         if read(path).get("checkout") == root:
             raise SystemExit(1)
 PY_REPAIR
@@ -2725,12 +2921,25 @@ PY_REPAIR
 fi
 
 require_command "python3" "for installation preflight"
+select_skill_dirs "${SRC_DIR}"
+preflight_local_workflow_source "${SRC_DIR}"
+preflight_local_workflow_destinations "${SRC_DIR}" "${DEST_DIR}"
 preflight_agent_install "${DEST_DIR}"
 combined_hook_dirs=()
 while IFS= read -r hook_src; do
   [[ -n "${hook_src}" ]] && combined_hook_dirs+=("${hook_src}")
 done < <(discover_hook_source_dirs "${SRC_DIR}" | sort)
-configure_hook_support "${SRC_DIR}" "$([[ "${AGENT}" == "claude" && "${#combined_hook_dirs[@]}" -gt 0 ]] && echo 1 || echo 0)"
+if [[ "${#SELECTED_SKILLS[@]}" -gt 0 ]] && ! skill_selected global-context-management; then
+  if [[ "${#combined_hook_dirs[@]}" -gt 0 ]]; then
+    log_error "Selected hook bundles require --skill global-context-management for their shared runtime."
+    exit 1
+  fi
+  # An unrelated skill selection must not refresh shared hook dependencies.
+  HOOK_SUPPORT_ROOT=""
+  export SKILLS_INSTALL_SUPPORT=""
+else
+  configure_hook_support "${SRC_DIR}" "$([[ "${AGENT}" == "claude" && "${#combined_hook_dirs[@]}" -gt 0 ]] && echo 1 || echo 0)"
+fi
 if [[ "${#combined_hook_dirs[@]}" -gt 0 ]]; then
   validate_hook_dest_collisions "${combined_hook_dirs[@]}"
   reject_inline_agent_nebius_auth_config_hook "${AGENT_HOME_DIR}" "${combined_hook_dirs[@]}"
@@ -2738,6 +2947,11 @@ if [[ "${#combined_hook_dirs[@]}" -gt 0 ]]; then
 fi
 
 retirement_helper="${SRC_DIR}/global-context-management/scripts/retire_workflow_capture.py"
+# A scoped installation updates only its selected closure. Capture retirement
+# remains an explicit migration operation (or the existing full-catalog path).
+if [[ "${#SELECTED_SKILLS[@]}" -gt 0 ]]; then
+  retirement_helper=""
+fi
 if [[ -f "${retirement_helper}" ]]; then
   python3 "${retirement_helper}" --source "${SRC_DIR}" --home "${AGENT_HOME_DIR}" --agent "${AGENT}" --preflight
 fi
@@ -2761,19 +2975,6 @@ installed=0
 unchanged=0
 skipped=0
 removed=0
-
-skill_dirs=()
-if [[ -f "${SRC_DIR}/SKILL.md" ]]; then
-  # Source is a single skill directory.
-  skill_dirs+=("${SRC_DIR}")
-else
-  shopt -s nullglob
-  for d in "${SRC_DIR}"/*; do
-    [[ -d "${d}" ]] || continue
-    skill_dirs+=("${d}")
-  done
-  shopt -u nullglob
-fi
 
 for d in "${skill_dirs[@]}"; do
   [[ -d "${d}" ]] || continue
@@ -2840,44 +3041,50 @@ sort -u "${TMP_SOURCE_SKILLS}" -o "${TMP_SOURCE_SKILLS}"
 sort -u "${TMP_MANIFEST}" -o "${TMP_MANIFEST}"
 
 # Remove previously installed skills from this source when they no longer exist.
-if [[ -f "${SOURCE_MANIFEST}" ]]; then
-  while IFS= read -r old_name; do
-    [[ -n "${old_name}" ]] || continue
-    if ! grep -Fxq -- "${old_name}" "${TMP_SOURCE_SKILLS}"; then
-      old_target="${DEST_DIR}/${old_name}"
-      if [[ -d "${old_target}" ]]; then
-        old_owner="$(read_target_owner "${old_target}")"
-        if [[ "${old_owner}" == "${SOURCE_ID}" ]]; then
-          rm -rf "${old_target}"
-          log_success "Removed stale skill: ${old_name}"
-          removed=$((removed + 1))
+if [[ "${#SELECTED_SKILLS[@]}" -eq 0 ]]; then
+  if [[ -f "${SOURCE_MANIFEST}" ]]; then
+    while IFS= read -r old_name; do
+      [[ -n "${old_name}" ]] || continue
+      if ! grep -Fxq -- "${old_name}" "${TMP_SOURCE_SKILLS}"; then
+        old_target="${DEST_DIR}/${old_name}"
+        if [[ -d "${old_target}" ]]; then
+          old_owner="$(read_target_owner "${old_target}")"
+          if [[ "${old_owner}" == "${SOURCE_ID}" ]]; then
+            rm -rf "${old_target}"
+            log_success "Removed stale skill: ${old_name}"
+            removed=$((removed + 1))
+          fi
         fi
       fi
+    done < "${SOURCE_MANIFEST}"
+  fi
+
+  # Also clean up source-owned target folders that predate the manifest or were
+  # missed by it. This lets a renamed source skill converge on reinstall while
+  # still preserving unmanaged and other-source-owned destination skills.
+  shopt -s nullglob
+  for old_target in "${DEST_DIR}"/*; do
+    [[ -d "${old_target}" ]] || continue
+    [[ -f "${old_target}/SKILL.md" ]] || continue
+
+    old_name="$(basename "${old_target}")"
+    if grep -Fxq -- "${old_name}" "${TMP_SOURCE_SKILLS}"; then
+      continue
     fi
-  done < "${SOURCE_MANIFEST}"
+
+    old_owner="$(read_target_owner "${old_target}")"
+    if [[ "${old_owner}" == "${SOURCE_ID}" ]]; then
+      rm -rf "${old_target}"
+      log_success "Removed stale skill: ${old_name}"
+      removed=$((removed + 1))
+    fi
+  done
+  shopt -u nullglob
+elif [[ -f "${SOURCE_MANIFEST}" ]]; then
+  # Keep prior catalog membership so a later full install can still clean up.
+  cat "${SOURCE_MANIFEST}" >> "${TMP_MANIFEST}"
+  sort -u "${TMP_MANIFEST}" -o "${TMP_MANIFEST}"
 fi
-
-# Also clean up source-owned target folders that predate the manifest or were
-# missed by it. This lets a renamed source skill converge on reinstall while
-# still preserving unmanaged and other-source-owned destination skills.
-shopt -s nullglob
-for old_target in "${DEST_DIR}"/*; do
-  [[ -d "${old_target}" ]] || continue
-  [[ -f "${old_target}/SKILL.md" ]] || continue
-
-  old_name="$(basename "${old_target}")"
-  if grep -Fxq -- "${old_name}" "${TMP_SOURCE_SKILLS}"; then
-    continue
-  fi
-
-  old_owner="$(read_target_owner "${old_target}")"
-  if [[ "${old_owner}" == "${SOURCE_ID}" ]]; then
-    rm -rf "${old_target}"
-    log_success "Removed stale skill: ${old_name}"
-    removed=$((removed + 1))
-  fi
-done
-shopt -u nullglob
 
 mkdir -p "${STATE_DIR}"
 cp "${TMP_MANIFEST}" "${SOURCE_MANIFEST}"
@@ -2891,7 +3098,9 @@ else
   log_note "No changes detected."
 fi
 
-print_extra_destination_skills "${DEST_DIR}" "${TMP_SOURCE_SKILLS}"
+if [[ "${#SELECTED_SKILLS[@]}" -eq 0 ]]; then
+  print_extra_destination_skills "${DEST_DIR}" "${TMP_SOURCE_SKILLS}"
+fi
 
 if [[ "${#combined_hook_dirs[@]}" -gt 0 ]]; then
   install_all_hooks "${SRC_DIR}" "${AGENT_HOME_DIR}" 1 0 1

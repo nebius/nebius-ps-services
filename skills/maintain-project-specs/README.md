@@ -24,13 +24,22 @@ checkout, plus `--expected-objective-sha256` and `--expected-basis-sha256`. Thes
 join the existing Git/document compare-and-swap checks at every paired-write
 boundary. Workers report specification gaps. After delivery, the delivered
 checkout owns publication again; unrelated ordinary maintenance stays independent.
-Implement's initial pre-plan checkout requires the accepted objective digest
-without a basis digest. Only a completed integration allocation permits that
-publication; the execution owner commits the pair before freezing the plan.
+These registered-engine rules apply to existing workflow bindings, not ordinary
+Implement sessions. Standalone Implement uses the current checkout and the
+ordinary Git/document comparisons without allocating an integration checkout.
 An unregistered project keeps an unbound publication receipt when no objective
 or basis is supplied, even when a sibling project has registered an owner in
-the same Git repository. The no-op project guard preserves supplied identities;
+the same Git repository. An unbound request must not supply workflow identities;
 registered owners still enforce objective, basis and checkout at every write.
+
+Ordinary Git access and unbound publication do not load Worktree, SDLC or SQLite.
+For a proven migrated workflow, the explicit one-time
+`worktree/scripts/retire_spec_publication.py` owner verifies the original binding,
+migration receipt and quiescence, then writes an adjacent immutable retirement
+receipt. Subsequent ordinary publication verifies that local binding and receipt
+without traversing historical runtime state. The original history and known
+worker exclusions remain intact. An active or unknown binding still requires
+its real owner; missing workflow code never grants publication authority.
 
 ## Plain folders and extraction
 
@@ -82,13 +91,15 @@ controls.
 
 ## Canonical Documents
 
-Document-driven SDLC uses source-bundle-v2 with a reviewed phase-planning record.
+Historical SDLC source bundles used source-bundle-v2 with a reviewed
+phase-planning record. Their retained validation contract follows; it does not
+activate archived workflows or gate standalone design extraction.
 Digest-bound public reports under `docs/reports/` may be included only as
 identifier-free informative context. This supports derived provenance alongside
 the canonical pair; normative sources remain under `docs/contracts/`, and all
 other path, byte, ownership and coverage checks still apply.
-The source owner validates references and structure; the program owner requires
-exact phase agreement before admission and on revalidation. See
+The source owner validates references and structure. Historical program admission
+and revalidation required exact phase agreement. See
 [phase planning](../worktree/references/phase-planning.md) for supplied versus
 derived milestones, early null planning and semantic review limits.
 
@@ -202,17 +213,17 @@ Private retention remains fail-safe and non-authoritative:
 
 ## Workflow Independence
 
-Implement and Agentic SDLC use the same v2 parser, pair validator,
-publisher, and receipt. Their objective-impact schemas, plan bases, dispatch,
-cleanup, finalization, recovery, and Stop behavior remain workflow-owned. Root
-coordinators bind the accepted intent and exact spec receipt before dispatch.
-Workers inherit that evidence, never reclassify user intent or write canonical
-specs, and report typed `spec_gaps` to the coordinator for reconciliation.
+Ordinary root sessions and current Implement use the v2 parser, pair validator,
+publisher and receipt. The root owns intent classification and canonical writes;
+workers report typed `spec_gaps` without reclassifying intent or publishing specs.
+Retained historical workflows keep their original objective-impact, plan,
+dispatch, cleanup, recovery and Stop ownership. Their records never grant a
+current caller authority to resume an archived workflow.
 
-When called inside an owned SDLC verification fixture, specification Git reads
-and paired publication use the same sealed Git profile as the workflow. The
-profile changes configuration isolation only; canonical ownership, exact pair
-receipts and publication comparisons remain authoritative.
+Historical SDLC verification fixtures used a sealed Git profile for specification
+reads and paired publication. Retained fixture evidence keeps its original
+profile, ownership, exact receipts and publication comparisons; it is not a
+current invocation route.
 
 ## Validation
 

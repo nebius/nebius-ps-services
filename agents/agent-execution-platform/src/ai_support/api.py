@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import copy
 import hashlib
 import hmac
@@ -17,16 +18,21 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, ConfigDict, StrictBytes, StrictStr
 from starlette.exceptions import HTTPException as StarletteHTTPException
-from starlette.responses import JSONResponse, RedirectResponse
+from starlette.requests import ClientDisconnect
+from starlette.responses import JSONResponse, Response
 
 from ai_support.access.routes import install_routes
 from ai_support.auth import Authentication
 from ai_support.contracts import ContractRegistry, strict_json
 from ai_support.db.pool import DomainPool
 from ai_support.domain import COOKIE, Domain, fail
+from ai_support.login_credentials import KubernetesCredentialResolver, KubernetesRuntime
+from ai_support.login_freshness import load_recovery_generation
 from ai_support.pagination import Page
 from ai_support.security import IssuerHTTP, digest
 from ai_support.task_permissions.service import TaskPermissions
+
+BODY_TIMEOUT_SECONDS = 10
 
 
 class Settings(BaseModel):
@@ -37,6 +43,8 @@ class Settings(BaseModel):
     database_urls: dict[str, str]
     database_binding: dict
     session_secret: StrictBytes
+    kubernetes_runtime: dict[str, StrictStr]
+    recovery_generation_file: StrictStr
 
 
 def problem(status, *, contract_mismatch=False):
@@ -107,11 +115,13 @@ def create_app(settings, *, oidc_http=None, resolve_host=None):
             (contracts / "behavior/web-ui.md").read_bytes()
         ).hexdigest(),
     }
+    recovery = load_recovery_generation(Path(config.recovery_generation_file))
+    credentials = KubernetesCredentialResolver(KubernetesRuntime(**config.kubernetes_runtime))
     pool = DomainPool(config.database_binding, config.database_urls["application_db"])
-    domain = Domain(pool, registry, config.session_secret, identity)
+    domain = Domain(pool, registry, config.session_secret, identity, recovery)
     task_permissions = TaskPermissions(domain)
     issuer = IssuerHTTP(oidc_http, resolve_host)
-    authentication = Authentication(domain, issuer)
+    authentication = Authentication(domain, issuer, credentials, config.public_origin)
 
     @asynccontextmanager
     async def lifespan(_app):
@@ -120,6 +130,7 @@ def create_app(settings, *, oidc_http=None, resolve_host=None):
             yield
         finally:
             await authentication.jwks_cache.close()
+            await credentials.close()
             pending = issuer.close()
             if pending:
                 logging.getLogger(__name__).warning(
@@ -175,10 +186,14 @@ def create_app(settings, *, oidc_http=None, resolve_host=None):
         ):
             fail(415)
         data = bytearray()
-        async for chunk in request.stream():
-            data.extend(chunk)
-            if len(data) > 1024 * 1024:
-                fail(413)
+        try:
+            async with asyncio.timeout(BODY_TIMEOUT_SECONDS):
+                async for chunk in request.stream():
+                    if len(data) + len(chunk) > 1024 * 1024:
+                        fail(413)
+                    data.extend(chunk)
+        except (TimeoutError, ClientDisconnect):
+            raise HTTPException(400) from None
         try:
             value = strict_json(bytes(data))
         except (ValueError, UnicodeError, RecursionError):
@@ -219,7 +234,7 @@ def create_app(settings, *, oidc_http=None, resolve_host=None):
 
     @app.get("/auth/login", operation_id="auth_login")
     async def login(request: Request):
-        query(request, ("tenant", "connection_id"))
+        query(request, ("tenant", "connection_id", "purpose"))
         return await authentication.login(request)
 
     @app.get("/auth/callback/{connection_id}", operation_id="auth_callback")
@@ -236,10 +251,12 @@ def create_app(settings, *, oidc_http=None, resolve_host=None):
                 fail(403)
             domain.contract_identity(request)
             db.execute(
-                "UPDATE aep.sessions SET revoked=true WHERE session_hash=%s",
+                "UPDATE aep.sessions SET revoked=true, authentication_metadata="
+                "jsonb_set(authentication_metadata, '{sensitive_authentication_proof}', 'null'::jsonb) "
+                "WHERE session_hash=%s",
                 (digest(request.cookies.get(COOKIE, "")),),
             )
-        response = RedirectResponse("/", status_code=303)
+        response = Response(status_code=204)
         response.delete_cookie(COOKIE, path="/", secure=True, httponly=True, samesite="lax")
         return response
 
@@ -441,8 +458,8 @@ def create_app(settings, *, oidc_http=None, resolve_host=None):
 
     async def decide_permission(request, id, definition):
         query(request)
+        value = await body(request, definition)
         with domain.session(request, resource=("approval", id)) as (db, session, _visible):
-            value = await body(request, definition)
             result = task_permissions.admit(db, session, request, id, value, config.public_origin)
         return admitted_response(result)
 

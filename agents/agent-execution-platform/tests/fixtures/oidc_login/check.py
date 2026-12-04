@@ -47,7 +47,7 @@ COLLECTION_SCHEMA = "aep/oidc-login-collection-v1"
 _BASE = None
 BOOTSTRAP_DRIVERS = {
     "tools/foundation-validation/check.py": {
-        "sha256": "6f32272245007a85186f8e081aec09c3a923ca88031af60ffffff6501f0159f0",
+        "sha256": "1115b463a7ef385f360a8d11cf5f2e5139d6387e9e0617624ca879949dc11452",
         "mode": 420,
     },
     "tools/oidc-profile-validation/check.py": {

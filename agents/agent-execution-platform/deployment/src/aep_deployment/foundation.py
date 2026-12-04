@@ -7,18 +7,15 @@ The fixture seed accepts only identity preconditions, never product results.
 from __future__ import annotations
 
 import argparse
-import base64
 import hashlib
 import json
 import os
-import secrets
 import stat
 from pathlib import Path
 from urllib.parse import urlsplit
 
 import psycopg
 import rfc8785
-from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError
 from psycopg.types.json import Jsonb
 
@@ -127,15 +124,7 @@ def _credential(path):
         return value.decode()
 
 
-def _encrypt(key, value):
-    nonce = secrets.token_bytes(12)
-    data = AESGCM(key).encrypt(
-        nonce, json.dumps(value, separators=(",", ":")).encode(), b"issuer-credential"
-    )
-    return base64.urlsafe_b64encode(nonce + data).decode()
-
-
-def seed_identity_fixture(database_urls, records, *, session_secret, bindings):
+def seed_identity_fixture(database_urls, records, *, bindings):
     allowed = {
         "schema_version",
         "tenants",
@@ -145,8 +134,33 @@ def seed_identity_fixture(database_urls, records, *, session_secret, bindings):
         "group_memberships",
         "role_assignments",
     }
-    if set(records) != allowed or records["schema_version"] != 1 or len(session_secret) != 32:
+    if set(records) != allowed or records["schema_version"] != 1:
         raise ValueError("Only explicit identity fixture preconditions are supported")
+    schema = json.loads((DATA / "domain.schema.json").read_text())
+    for item in records["identity_providers"]:
+        if set(item) != {"connection", "profile", "credential_location"}:
+            raise ValueError("Only credential metadata and location may be seeded")
+        Draft202012Validator(
+            {**schema, "$ref": "#/$defs/FederationConnection"}, format_checker=FormatChecker()
+        ).validate(item["connection"])
+        location = item["credential_location"]
+        if location is not None and (
+            not isinstance(location, dict)
+            or set(location) != {"namespace", "name", "uid", "credential_generation", "data_keys"}
+            or any(
+                not isinstance(location[key], str) or not location[key]
+                for key in ("namespace", "name", "uid")
+            )
+            or type(location["credential_generation"]) is not int
+            or location["credential_generation"] < 0
+            or location["credential_generation"]
+            != item["connection"]["credential"]["credential_generation"]
+            or not isinstance(location["data_keys"], dict)
+            or set(location["data_keys"]) != {"client_secret"}
+            or not isinstance(location["data_keys"]["client_secret"], str)
+            or not location["data_keys"]["client_secret"]
+        ):
+            raise ValueError("Invalid credential location metadata")
     bindings = validate_bindings(bindings)
     if set(database_urls) != {"application_db", "knowledge_db", "memory_db"}:
         raise ValueError("Three scoped migration bindings required")
@@ -184,9 +198,10 @@ def seed_identity_fixture(database_urls, records, *, session_secret, bindings):
         for item in records["identity_providers"]:
             connection = item["connection"]
             scope(connection["tenant_id"])
-            encrypted = _encrypt(session_secret, _credential(item["credential_file"]))
             db.execute(
-                "INSERT INTO aep.identity_providers VALUES (%s,%s,%s,%s,%s,%s,%s)",
+                "INSERT INTO aep.identity_providers "
+                "(tenant_id,identity_provider_id,state,revision,connection,profile,credential_location) "
+                "VALUES (%s,%s,%s,%s,%s,%s,%s)",
                 (
                     connection["tenant_id"],
                     connection["identity_provider_id"],
@@ -194,7 +209,9 @@ def seed_identity_fixture(database_urls, records, *, session_secret, bindings):
                     connection["revision"],
                     Jsonb(connection),
                     Jsonb(item["profile"]),
-                    encrypted,
+                    Jsonb(item["credential_location"])
+                    if item["credential_location"] is not None
+                    else None,
                 ),
             )
         for item in records["principals"]:

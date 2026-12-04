@@ -16,9 +16,13 @@ from pathlib import Path, PurePosixPath
 from zipfile import ZipFile
 
 PACKAGE = "ai_support"
-# Populate with exact package-relative files required by the selected profile.
-# For systemd, include each generated unit/timer; do not leave the list empty.
-RESOURCES: tuple[str, ...] = ()
+RESOURCES: tuple[str, ...] = (
+    "data/human-access.json",
+    "data/agent-templates.json",
+    "data/schemas/capabilities.schema.json",
+    "data/schemas/domain.schema.json",
+    "data/schemas/role-catalog.schema.json",
+)
 
 VERIFY = """
 import importlib, importlib.metadata, importlib.resources, json, pathlib, sys

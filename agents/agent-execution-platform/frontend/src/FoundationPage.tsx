@@ -1,10 +1,14 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { App } from "./App";
+import { areaPath } from "./ProductLanding";
 import type { Project, Receipt, SessionView } from "./lib/contracts";
 import { ContractMismatchError, createSessionClient } from "./lib/session";
 
 export function FoundationPage() {
+  const navigate = useNavigate();
+  const location = useLocation();
   const queries = useQueryClient();
   const client = useMemo(() => createSessionClient(queries), [queries]);
   const version = useRef(0);
@@ -49,6 +53,7 @@ export function FoundationPage() {
   async function choose(project: string) {
     const admitted = ++version.current;
     setSelected(project);
+    setReceipt(null);
     setSession(null);
     setMessage("Refreshing access…");
     try {
@@ -56,6 +61,13 @@ export function FoundationPage() {
       if (admitted === version.current) {
         setSession(value);
         setMessage("");
+        void navigate(
+          areaPath(
+            location.pathname.endsWith("/support") ? "support" : "execution",
+            value,
+            project,
+          ),
+        );
       }
     } catch {
       if (admitted === version.current)
@@ -127,6 +139,16 @@ export function FoundationPage() {
   }
   return (
     <App>
+      {session && (
+        <nav className="product-nav" aria-label="Workspace sections">
+          <NavLink to={areaPath("execution", session, selected)}>
+            AEP · Agent Execution
+          </NavLink>
+          <NavLink to={areaPath("support", session, selected)}>
+            ASA · AI Support
+          </NavLink>
+        </nav>
+      )}
       <section aria-label="Current access" className="panel">
         {session && (
           <>
@@ -139,6 +161,12 @@ export function FoundationPage() {
                 setSession(null);
                 setProjects([]);
                 setReceipt(null);
+                setSelected("");
+                setName("");
+                setMessage(
+                  "Signed out. Sign in through your configured identity provider to continue.",
+                );
+                void navigate("/");
                 void client.logout().catch((error: unknown) => {
                   if (!requireReload(error))
                     setMessage(
@@ -210,6 +238,7 @@ export function FoundationPage() {
           )}
         </section>
       )}
+      <Outlet context={{ session, selected, projects }} />
     </App>
   );
 }

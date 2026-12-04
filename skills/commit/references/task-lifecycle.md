@@ -8,10 +8,9 @@ authority; the receipt proves its origin. Delegated Worktree and Implement
 callers retain their existing interfaces and schemas.
 
 This root-task lifecycle applies only to standalone commit, commit-push and
-create-pr requests. Agentic SDLC admission and its eventual commit phase belong
-to the SDLC coordinator and `sdlc-commit`; a workflow objective mentioning commit
-does not require root `begin` before `sdlc-start` or its branch preparation.
-Do not substitute a root grant for SDLC or delegated owner evidence.
+create-pr requests. Retained historical SDLC claims are not new root authority.
+Archived coordinators cannot be invoked; preserve their evidence and do not
+substitute a root grant for historical or delegated ownership.
 
 ## Intake and attempts
 

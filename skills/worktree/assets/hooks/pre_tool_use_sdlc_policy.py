@@ -1,0 +1,662 @@
+#!/usr/bin/env python3
+"""PreToolUse safety hook for Agentic SDLC runs."""
+
+from __future__ import annotations
+
+from collections import deque
+import json
+import os
+from pathlib import Path
+import re
+import shlex
+import stat
+import sys
+from typing import Any
+
+
+
+# BEGIN shared runtime bootstrap
+def _load_skill_support(group, anchor_file, declared_path, *, source_only=False):
+    import hashlib as _hashlib
+    import os as _os
+    from pathlib import Path as _Path
+    import stat as _stat
+    import sys as _sys
+    from types import ModuleType as _ModuleType
+
+    def read_source(path):
+        path = _Path(_os.path.abspath(path))
+        for part in (*reversed(path.parents), path):
+            metadata = part.lstat()
+            if _stat.S_ISLNK(metadata.st_mode):
+                if metadata.st_uid != 0 or part == path:
+                    raise ImportError("shared runtime path contains an unsafe symlink")
+                metadata = part.stat()
+            if part != path:
+                sticky = metadata.st_uid == 0 and metadata.st_mode & _stat.S_ISVTX
+                if (not _stat.S_ISDIR(metadata.st_mode) or metadata.st_uid not in {0, _os.getuid()}
+                        or metadata.st_mode & 0o022 and not sticky):
+                    raise ImportError("unsafe shared runtime ancestry")
+        path = path.resolve(strict=True)
+        descriptor = _os.open(path.anchor, _os.O_RDONLY | _os.O_DIRECTORY)
+        try:
+            for part in path.parts[1:-1]:
+                child = _os.open(part, _os.O_RDONLY | _os.O_DIRECTORY | _os.O_NOFOLLOW, dir_fd=descriptor)
+                _os.close(descriptor)
+                descriptor = child
+                metadata = _os.fstat(descriptor)
+                sticky = metadata.st_uid == 0 and metadata.st_mode & _stat.S_ISVTX
+                if metadata.st_uid not in {0, _os.getuid()} or metadata.st_mode & 0o022 and not sticky:
+                    raise ImportError("unsafe shared runtime ancestry")
+            child = _os.open(path.name, _os.O_RDONLY | _os.O_NOFOLLOW | _os.O_NONBLOCK, dir_fd=descriptor)
+            try:
+                before = _os.fstat(child)
+                if (not _stat.S_ISREG(before.st_mode) or before.st_uid != _os.getuid()
+                        or before.st_mode & 0o022 or before.st_nlink != 1 or before.st_size > 1048576):
+                    raise ImportError("unsafe shared runtime source")
+                data = bytearray()
+                while chunk := _os.read(child, min(65536, 1048577 - len(data))):
+                    data.extend(chunk)
+                    if len(data) > 1048576:
+                        raise ImportError("shared runtime source exceeds size limit")
+                after = _os.fstat(child)
+                bound = _os.stat(path.name, dir_fd=descriptor, follow_symlinks=False)
+                def identity(value):
+                    return (value.st_dev, value.st_ino, value.st_mode, value.st_uid,
+                            value.st_nlink, value.st_size, value.st_mtime_ns, value.st_ctime_ns)
+                if identity(before) != identity(after) or identity(after) != identity(bound):
+                    raise ImportError("shared runtime source changed while reading")
+                return bytes(data), identity(after)
+            finally:
+                _os.close(child)
+        finally:
+            _os.close(descriptor)
+
+    anchor = _Path(_os.path.abspath(anchor_file))
+    declared_paths = (declared_path,) if isinstance(declared_path, str) else declared_path
+    candidates = []
+    for declared in declared_paths:
+        relative = _Path(declared)
+        if tuple(anchor.parts[-len(relative.parts):]) == relative.parts:
+            catalog = anchor.parents[len(relative.parts) - 1]
+            candidates.append(("catalog", catalog, catalog / "global-context-management/scripts"))
+    if not source_only:
+        flat = anchor.parent.parent if anchor.parent.name == "lib" else anchor.parent
+        candidates.append(("flat", flat, flat))
+        agent = "codex" if _os.environ.get("CODEX_THREAD_ID") else _os.environ.get("SKILLS_AGENT", "codex")
+        if agent not in {"codex", "claude"}:
+            raise ImportError("SKILLS_AGENT must be codex or claude")
+        key, default = ("CODEX_HOME", ".codex") if agent == "codex" else ("CLAUDE_CONFIG_DIR", ".claude")
+        home = _Path(_os.environ.get(key, str(_Path.home() / default))).expanduser()
+        if not home.is_absolute():
+            raise ImportError("shared runtime home must be absolute")
+        candidates.append(("flat", home / "hooks", home / "hooks"))
+    for kind, root, support in candidates:
+        loader_path = support / "trusted_runtime.py"
+        if not loader_path.exists() and not loader_path.is_symlink():
+            if ((kind == "catalog" and (support.exists() or support.is_symlink()))
+                    or any((support / name).exists() or (support / name).is_symlink()
+                           for name in ("agent_runtime.py", "hook_runtime.py", "task_state_permissions.py"))):
+                raise ImportError("incomplete shared runtime bundle; reinstall current support")
+            continue
+        data, identity = read_source(loader_path)
+        digest = _hashlib.sha256(data).hexdigest()
+        cache_name = "_skills_trusted_runtime"
+        loader = _sys.modules.get(cache_name)
+        provenance = (str(loader_path), identity, digest)
+        if cache_name in _sys.modules:
+            if (type(loader) is not _ModuleType or getattr(loader, "_bootstrap_provenance", None) != provenance):
+                raise ImportError("conflicting shared runtime loader")
+        else:
+            loader = _ModuleType(cache_name)
+            loader.__file__ = str(loader_path)
+            exec(compile(data, str(loader_path), "exec"), loader.__dict__)
+            loader._bootstrap_provenance = provenance
+            loader._read_source = read_source
+            _sys.modules[cache_name] = loader
+        return loader.load_support(group, anchor=(kind, root), source_only=source_only)
+    raise ImportError("Shared skill runtime unavailable; install the complete current skill support")
+# END shared runtime bootstrap
+_load_skill_support('sdlc-hook-state', __file__, 'worktree/assets/hooks/pre_tool_use_sdlc_policy.py')
+
+from lib.sdlc_policy import (  # noqa: E402 — verified bootstrap precedes runtime imports
+    allow,
+    secret_finding,
+    dangerous_shell_reason,
+    deny,
+    extract_apply_patch_targets,
+    extract_obvious_command_paths,
+    extract_mcp_paths,
+    git_policy_reason,
+    mcp_policy_reason,
+    spec_warning_or_denial,
+    validate_write_targets,
+)
+from lib.local_workflow_context import (  # noqa: E402 — verified bootstrap precedes runtime imports
+    LocalContext,
+    LocalContextError,
+    lookup as local_context,
+    review_read_path,
+    write_target_reason,
+)
+from lib.sdlc_state import (  # noqa: E402 — verified bootstrap precedes runtime imports
+    append_jsonl,
+    load_active_state,
+    now_iso,
+    resolve_path,
+)
+
+
+WRITE_COMMANDS = {"rm", "mv", "cp", "rsync", "chmod", "chown", "mkdir", "touch", "tee"}
+
+
+def _tool_text(tool_input: Any) -> str:
+    if isinstance(tool_input, dict):
+        command = tool_input.get("command")
+        if isinstance(command, str):
+            return command
+    try:
+        return json.dumps(tool_input, sort_keys=True)
+    except TypeError:
+        return str(tool_input)
+
+
+def _command_starts_with_write(command: str) -> bool:
+    first = command.strip().split(maxsplit=1)[0] if command.strip() else ""
+    return first in WRITE_COMMANDS or ">" in command or ">>" in command
+
+
+def _log_event(
+    payload: dict[str, Any], decision: dict[str, Any], reason: str | None, active,
+    screening: dict[str, Any] | None = None,
+) -> None:
+    cwd = payload.get("cwd") or "."
+    if active is None:
+        return
+    event = {
+        "event": "PreToolUse",
+        "tool_name": payload.get("tool_name"),
+        "tool_use_id": payload.get("tool_use_id"),
+        "turn_id": payload.get("turn_id"),
+        "cwd": cwd,
+        "decision": "deny" if reason else ("context" if decision else "allow"),
+        "reason": reason,
+        "project_id": active.project_id,
+        "run_id": active.run_id,
+        "created_at": now_iso(),
+    }
+    if screening is not None:
+        event["screening"] = screening
+    append_jsonl(active.history_dir / "hook-events.jsonl", event)
+
+
+def _deny(payload: dict[str, Any], reason: str, *, active,
+          screening: dict[str, Any] | None = None) -> dict[str, Any]:
+    decision = deny(reason)
+    _log_event(payload, decision, reason, active, screening)
+    return decision
+
+
+def _allow(
+    payload: dict[str, Any], decision: dict[str, Any] | None = None, *, active
+) -> dict[str, Any]:
+    result = decision if decision is not None else allow()
+    _log_event(payload, result, None, active)
+    return result
+
+
+def _local_shell_reason(
+    context: LocalContext, command: str, cwd: Path, *, primary_lead: bool = False,
+) -> str | None:
+    """Retain literal shell guards without invoking a legacy workflow/Git owner."""
+    danger = dangerous_shell_reason(command)
+    if danger:
+        return danger
+    lexer = shlex.shlex(command, posix=True, punctuation_chars=";&|<>()\n")
+    lexer.whitespace = " \t\r"
+    try:
+        tokens = list(lexer)
+    except ValueError:
+        return "Local workflow shell input must be unambiguous."
+    git_reads = {"status", "diff", "log", "show", "ls-files", "ls-tree", "rev-parse", "grep", "blame", "check-ignore", "help"}
+    for index, token in enumerate(tokens):
+        if Path(token).name == "git":
+            tail = tokens[index + 1:]
+            while tail:
+                if tail[0] in {"-C", "-c", "--git-dir", "--work-tree"}:
+                    if len(tail) < 2:
+                        return "Local workflow Git options require explicit arguments."
+                    tail = tail[2:]
+                elif tail[0] in {"--no-pager", "--no-optional-locks"}:
+                    tail = tail[1:]
+                else:
+                    break
+            if tail and tail[0] in {",", "(", ")", "]"}:
+                return "Inline Git invocation cannot be classified; use a direct literal inspection command."
+            if tail and tail[0] not in git_reads:
+                if not primary_lead:
+                    return "Local workflow Git mutations and publication belong to the runner."
+                # The existing Git guard expects a direct literal invocation.
+                # Do not let -C/-c or a wrapper change the repository it checks.
+                if index != 0 or token != "git" or tokens[1:] != tail or tail[0].startswith("-"):
+                    return "Lead Git mutations require a direct git command in the selected cwd."
+                reason = git_policy_reason(command, cwd, None)
+                if reason:
+                    return reason
+        if Path(token).name == "gh" and any(word.lower() in {
+            "create", "merge", "approve", "delete", "edit", "run", "dispatch", "upload", "clone", "fork", "post", "put", "patch"
+        } for word in tokens[index + 1:]):
+            if not primary_lead:
+                return "Local workflow context does not authorize remote publication."
+            reason = git_policy_reason(command, cwd, None)
+            if reason:
+                return reason
+    if context.role in {"worker", "resolver"} and re.search(
+        r"\b(?:workflow_intake|workflow_dispatch|workflow_local)\.py\b|"
+        r"\bwrite_(?:text|bytes)\s*\(|\b(?:remove|unlink|rmdir|rename|replace|chmod|chown)\s*\(|"
+        r"\bopen\s*\([^\n]*?,\s*['\"][wax]", command
+    ):
+        return "Local workers must use scoped file tools for explicit mutations, not workflow owners or inline writers."
+    targets = []
+    for index, token in enumerate(tokens[:-1]):
+        if ">" in token and set(token) <= set("<>&"):
+            destination = tokens[index + 1]
+            if "&" in token and destination.isdigit():
+                continue
+            if destination != "/dev/null":
+                targets.append(destination)
+    segments: list[list[str]] = [[]]
+    for token in tokens:
+        if token in {";", "&&", "||", "|", "\n"}:
+            segments.append([])
+        else:
+            segments[-1].append(token)
+    for segment in segments:
+        while segment and (re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", segment[0]) or segment[0] in {"command", "env"}):
+            segment = segment[1:]
+        if not segment:
+            continue
+        executable = Path(segment[0]).name
+        if executable == "cd" and context.role in {"worker", "resolver"}:
+            if len([part for part in segments if part]) != 1 or targets:
+                return "Local worker compound directory changes cannot grant write scope."
+            if len(segment) != 2 or not resolve_path(segment[1], cwd).is_relative_to(context.task_root):
+                return "Local worker execution must stay in its assigned checkout."
+        if executable in {"sed", "perl"} and any(arg.startswith(("-i", "-pi")) for arg in segment[1:]):
+            return "Use scoped file tools for inline file mutations."
+        if executable not in WRITE_COMMANDS | {"unlink", "rmdir", "truncate"}:
+            continue
+        operands = [arg for arg in segment[1:] if not arg.startswith("-")]
+        if executable in {"chmod", "chown"}:
+            operands = operands[1:]
+        if executable in {"cp", "rsync"}:
+            operands = operands[-1:]
+        if not operands or any(arg.startswith("--") and "=" in arg for arg in segment):
+            return "Local workflow shell writes require explicit simple destinations."
+        targets.extend(operands)
+    if targets:
+        if any(any(char in target for char in "$`*?[]{}") or target in {"(", ")"} for target in targets):
+            return "Dynamic shell write targets cannot grant local task scope."
+        return write_target_reason(context, [resolve_path(target, cwd) for target in targets])
+    return None
+
+
+REVIEW_OUTPUT_BYTES = 1024 * 1024
+REVIEW_SCAN_BYTES = 16 * 1024 * 1024
+
+
+def _review_projection(path: Path, first: int, count: int, *, tail: bool = False,
+                       scan_budget: int = REVIEW_SCAN_BYTES) -> tuple[int, int]:
+    """Measure a bounded line projection without returning or executing file content."""
+    directory = os.open(path.anchor, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        for part in path.parts[1:-1]:
+            child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory)
+            os.close(directory)
+            directory = child
+        fd = os.open(path.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
+        with os.fdopen(fd, "rb") as stream:
+            before = os.fstat(stream.fileno())
+            if (not stat.S_ISREG(before.st_mode) or before.st_uid != os.getuid()
+                    or before.st_nlink != 1 or before.st_size > scan_budget):
+                raise LocalContextError("review projection requires a bounded regular input")
+            selected: deque[int] = deque(maxlen=count)
+            scanned = line_number = 0
+            while tail or line_number < first + count - 1:
+                line = stream.readline(min(REVIEW_OUTPUT_BYTES, scan_budget - scanned) + 1)
+                if not line:
+                    break
+                scanned += len(line)
+                line_number += 1
+                if scanned > scan_budget or len(line) > REVIEW_OUTPUT_BYTES:
+                    raise LocalContextError("review projection exceeds its scan or line bound")
+                if tail or line_number >= first:
+                    selected.append(len(line))
+            after = os.fstat(stream.fileno())
+            bound = os.stat(path.name, dir_fd=directory, follow_symlinks=False)
+            def identity(info):
+                return (info.st_dev, info.st_ino, info.st_mode, info.st_uid, info.st_nlink,
+                        info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+            if identity(before) != identity(after) or identity(after) != identity(bound):
+                raise LocalContextError("review projection input changed during observation")
+            # Reserve bounded per-line decoration for native Read line numbers.
+            # sed and native Read may scan beyond the printed range. Charge the
+            # entire stable file even when this observation stops at its prefix.
+            return sum(selected) + 32 * len(selected), before.st_size
+    finally:
+        os.close(directory)
+
+
+def _local_review_shell_reason(context: LocalContext, command: str, cwd: Path) -> str | None:
+    """Small literal inspection grammar; no interpreters, checks, or shell composition."""
+    denied = "Local review permits only bounded literal file inspection commands."
+    if len(command) > 8192 or any(char in command for char in "$`;|&<>()\n\r\0"):
+        return denied
+    try:
+        words = shlex.split(command)
+    except ValueError:
+        return denied
+    if words == ["pwd"]:
+        return None
+    if not words:
+        return denied
+    executable, arguments = words[0], words[1:]
+    directories = False
+    projection = None
+    if executable == "cat":
+        paths = arguments[1:] if arguments[:1] == ["--"] else arguments
+    elif executable in {"head", "tail"}:
+        count = 10
+        if arguments[:1] == ["-n"]:
+            if len(arguments) < 3 or not re.fullmatch(r"[1-9][0-9]{0,2}", arguments[1]) or int(arguments[1]) > 200:
+                return denied
+            count = int(arguments[1])
+            arguments = arguments[2:]
+        paths = arguments[1:] if arguments[:1] == ["--"] else arguments
+        projection = (1, count, executable == "tail")
+    elif executable == "sed":
+        if len(arguments) != 3 or arguments[0] != "-n":
+            return denied
+        match = re.fullmatch(r"([1-9][0-9]{0,5})(?:,([1-9][0-9]{0,5}))?p", arguments[1])
+        if not match:
+            return denied
+        first, last = int(match[1]), int(match[2] or match[1])
+        if not first <= last < first + 200:
+            return denied
+        paths = arguments[2:]
+        projection = (first, last - first + 1, False)
+    elif executable == "rg":
+        flags = {"-n", "--line-number", "-F", "--fixed-strings", "-i", "--ignore-case", "-s", "--case-sensitive", "-w", "--word-regexp", "-x", "--line-regexp"}
+        bounded = False
+        while arguments and arguments[0].startswith("-"):
+            option = arguments.pop(0)
+            if option == "--":
+                break
+            if option in flags:
+                continue
+            if option == "--files":
+                directories = True
+                continue
+            if option in {"-m", "--max-count"} and arguments:
+                count = arguments.pop(0)
+                if not re.fullmatch(r"[1-9][0-9]{0,2}", count) or int(count) > 200:
+                    return denied
+                bounded = True
+                continue
+            return denied
+        if not directories:
+            if not bounded or not arguments or len(arguments[0]) > 512:
+                return denied
+            arguments = arguments[1:]
+        paths = arguments
+    else:
+        return denied
+    if not paths or len(paths) > 16:
+        return denied
+    total = scanned = 0
+    for target in paths:
+        if target.startswith("-") or any(char in target for char in "*?[]{}"):
+            return denied
+        try:
+            resolved = review_read_path(context, target, cwd, directory=directories)
+            if directories and resolved.is_dir():
+                continue
+            if not resolved.is_file():
+                return denied
+            if projection is not None:
+                first, count, from_end = projection
+                size, consumed = _review_projection(resolved, first, count, tail=from_end,
+                                                    scan_budget=REVIEW_SCAN_BYTES - scanned)
+                scanned += consumed
+                total += size + len(os.fsencode(target)) + 32
+            else:
+                total += resolved.stat().st_size
+        except (OSError, LocalContextError):
+            return denied
+        if total > REVIEW_OUTPUT_BYTES:
+            return "Local review size exceeds its bound; use explicit Read offset/limit or a smaller sed/head/tail range."
+    return None
+
+
+def _evaluate_local(payload: dict[str, Any], context: LocalContext, cwd: Path,
+                    tool_name: str, tool_input: Any, command: str) -> dict[str, Any]:
+    """No legacy discovery, phase routing, owner subprocess or history logging."""
+    primary_lead = context.role == "root" and context.quiescent and not payload.get("is_subagent")
+    if context.role == "reviewer":
+        if tool_name == "Bash":
+            reason = _local_review_shell_reason(context, command, cwd)
+            if reason:
+                return deny(reason)
+            if secret_finding(command):
+                return deny("Blocked: review command appears to contain a secret.")
+            return allow()
+        if tool_name not in {"Read", "Glob", "Grep"}:
+            return deny("Local review stages permit only read-only file inspection tools.")
+        if not isinstance(tool_input, dict):
+            return deny("Local review inspection requires an explicit file scope.")
+        target = tool_input.get("file_path") if tool_name == "Read" else tool_input.get("path", str(cwd))
+        try:
+            path = review_read_path(context, target, cwd, directory=tool_name != "Read")
+            if tool_name == "Glob":
+                pattern = tool_input.get("pattern", "")
+                if not path.is_relative_to(context.task_root) or not isinstance(pattern, str) or Path(pattern).is_absolute() or ".." in Path(pattern).parts or any(char in pattern for char in "\\\0") or pattern.startswith("~"):
+                    return deny("Local review file discovery must stay in its candidate.")
+            projected_size = path.stat().st_size if path.is_file() else 0
+            if tool_name == "Read" and ("offset" in tool_input or "limit" in tool_input):
+                first, count = tool_input.get("offset"), tool_input.get("limit")
+                if (type(first) is not int or not 1 <= first <= 999999
+                        or type(count) is not int or not 1 <= count <= 200):
+                    return deny("Local review Read requires offset 1..999999 and limit 1..200.")
+                projected_size, _ = _review_projection(path, first, count, scan_budget=REVIEW_SCAN_BYTES)
+            if projected_size > REVIEW_OUTPUT_BYTES:
+                return deny("Local review size exceeds its bound; use explicit Read offset/limit or a smaller sed/head/tail range.")
+        except (OSError, LocalContextError):
+            return deny("Local review inspection is outside its candidate or selected instructions.")
+        return allow()
+    if tool_name == "Skill":
+        selected = str(tool_input.get("skill", "")).split(":")[-1]
+        if context.role in {"worker", "resolver"} and selected in {"implement", "sdlc-start", "sdlc-workflow-test", "worktree", "commit", "commit-push", "create-pr", "merge-pr"}:
+            return deny("Local workers cannot start workflows or publish independently.")
+        return allow()
+    if tool_name == "Bash":
+        reason = _local_shell_reason(context, command, cwd, primary_lead=primary_lead)
+        if reason:
+            return deny(reason)
+        if secret_finding(command):
+            return deny("Blocked: shell command appears to contain a secret.")
+    elif tool_name in {"apply_patch", "Edit", "Write"}:
+        if tool_name == "apply_patch":
+            if isinstance(tool_input, str):
+                command = tool_input
+            elif isinstance(tool_input, dict):
+                command = tool_input.get("command", tool_input.get("patch", ""))
+            if not isinstance(command, str):
+                return deny("Patch tool requires explicit patch text.")
+            targets = extract_apply_patch_targets(command, cwd)
+        else:
+            path = tool_input.get("file_path")
+            command = tool_input.get("content" if tool_name == "Write" else "new_string")
+            if not isinstance(path, str) or not path or not isinstance(command, str):
+                return deny("Write tool requires explicit path and text content.")
+            targets = [resolve_path(path, cwd)]
+        reason = write_target_reason(context, targets)
+        if reason:
+            return deny(reason)
+        if secret_finding(command, native_patch=tool_name == "apply_patch"):
+            return deny("Blocked: patch appears to contain a secret.")
+        return spec_warning_or_denial(command, targets, context.project_root, {}) or allow()
+    elif tool_name.startswith("mcp__"):
+        if secret_finding(command):
+            return deny("Blocked: MCP arguments appear to contain a secret.")
+        lower = tool_name.lower()
+        if any(word in lower for word in ("write", "create", "update", "delete", "remove", "move", "rename", "patch", "edit", "dispatch", "approve", "merge", "push")):
+            paths = extract_mcp_paths(tool_input, cwd)
+            if not paths or "github" in lower:
+                return deny("Local workflow context does not authorize external mutations.")
+            reason = write_target_reason(context, paths)
+            if reason:
+                return deny(reason)
+    return allow()
+
+
+def evaluate(payload: dict[str, Any]) -> dict[str, Any]:
+    if payload.get("hook_event_name") != "PreToolUse":
+        return allow()
+
+    selected_input = payload.get("tool_input")
+    if payload.get("tool_name") == "Skill" and isinstance(selected_input, dict):
+        selected = str(selected_input.get("skill", "")).split(":")[-1]
+        if selected.startswith("sdlc-"):
+            return deny("SDLC skills are retired and unavailable; preserve historical ownership and evidence.")
+
+    cwd = resolve_path(payload.get("cwd") or ".")
+    tool_name = str(payload.get("tool_name") or "")
+    tool_input = payload.get("tool_input") or {}
+    command = _tool_text(tool_input)
+
+    try:
+        local = local_context(payload.get("cwd") or ".")
+    except (LocalContextError, OSError, ValueError):
+        return deny("Blocked: retained local workflow state is invalid or stale; preserve it and reconcile with its existing owner.")
+    if local is not None:
+        return _evaluate_local(payload, local, cwd, tool_name, tool_input, command)
+
+    active = None
+    try:
+        execution = None
+        if tool_name == "Skill":
+            import shlex
+            arguments = shlex.split(str(tool_input.get("args") or ""))
+            if "--execution" in arguments:
+                if arguments.count("--execution") != 1 or arguments.index("--execution") + 1 >= len(arguments):
+                    return _deny(payload, "One explicit execution selector is required.", active=None)
+                execution = arguments[arguments.index("--execution") + 1]
+        active, _, current_state, _ = load_active_state(cwd, session_id=payload.get("session_id"), execution_id=execution)
+    except ValueError as error:
+        return _deny(
+            payload,
+            f"Blocked: active SDLC state is corrupt and must be repaired before mutating actions ({error}).",
+            active=active,
+        )
+
+    if tool_name == "Skill":
+        return allow()
+
+    if active is None:
+        return allow()
+
+    project_root = active.project_root
+
+    if tool_name == "Bash":
+        danger = dangerous_shell_reason(command)
+        if danger:
+            return _deny(payload, danger, active=active)
+        git_reason = git_policy_reason(command, project_root, active)
+        if git_reason:
+            return _deny(payload, git_reason, active=active)
+        if _command_starts_with_write(command):
+            targets = extract_obvious_command_paths(command, cwd)
+            target_reason = validate_write_targets(targets, project_root, active)
+            if target_reason:
+                return _deny(payload, target_reason, active=active)
+        finding = secret_finding(command)
+        if finding is not None:
+            representation = ("shell-command" if isinstance(tool_input, dict)
+                              and isinstance(tool_input.get("command"), str) else "tool-json")
+            return _deny(payload, "Blocked: shell command appears to contain a secret.", active=active,
+                         screening={**finding, "representation": representation})
+        return _allow(payload, active=active)
+
+    if tool_name in {"apply_patch", "Edit", "Write"}:
+        if tool_name == "apply_patch":
+            targets = extract_apply_patch_targets(command, cwd)
+        else:
+            path = tool_input.get("file_path")
+            if not isinstance(path, str) or not path:
+                return _deny(payload, "Write tool requires one explicit file path.", active=active)
+            targets = [resolve_path(path, cwd)]
+            field = "content" if tool_name == "Write" else "new_string"
+            if not isinstance(tool_input.get(field), str):
+                return _deny(payload, "Write tool requires explicit text content.", active=active)
+            command = tool_input[field]
+        target_reason = validate_write_targets(
+            targets, project_root, active, allow_global_agents=True
+        )
+        if target_reason:
+            return _deny(payload, target_reason, active=active)
+        finding = secret_finding(command, native_patch=tool_name == "apply_patch")
+        if finding is not None:
+            representation = {"apply_patch": "patch-text", "Write": "write-content", "Edit": "edit-content"}
+            return _deny(payload, "Blocked: patch appears to contain a secret.", active=active,
+                         screening={**finding, "representation": representation[tool_name]})
+        spec_decision = spec_warning_or_denial(
+            command, targets, project_root, current_state
+        )
+        if spec_decision:
+            if (
+                spec_decision.get("hookSpecificOutput", {}).get("permissionDecision")
+                == "deny"
+            ):
+                return _deny(
+                    payload,
+                    spec_decision["hookSpecificOutput"]["permissionDecisionReason"],
+                    active=active,
+                )
+            return _allow(payload, spec_decision, active=active)
+        return _allow(payload, active=active)
+
+    if tool_name.startswith("mcp__"):
+        reason = mcp_policy_reason(tool_name, tool_input, cwd, project_root, active)
+        if reason:
+            return _deny(payload, reason, active=active)
+        return _allow(payload, active=active)
+
+    return _allow(payload, active=active)
+
+
+def main() -> int:
+    try:
+        raw = sys.stdin.read()
+        payload = json.loads(raw) if raw.strip() else {}
+        result = evaluate(payload)
+        if result:
+            print(json.dumps(result, sort_keys=True))
+        return 0
+    except Exception as exc:  # pragma: no cover - fail closed for hook runtime
+        print(
+            json.dumps(
+                {
+                    "hookSpecificOutput": {
+                        "hookEventName": "PreToolUse",
+                        "permissionDecision": "deny",
+                        "permissionDecisionReason": f"Blocked: SDLC PreToolUse hook failed closed: {exc}",
+                    }
+                },
+                sort_keys=True,
+            )
+        )
+        return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

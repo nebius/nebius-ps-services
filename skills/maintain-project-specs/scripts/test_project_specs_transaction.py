@@ -210,12 +210,12 @@ class ProjectSpecTransactionTestCase(unittest.TestCase):
         for field in ("git_head", "project_scope", "before", "after", "contract_status"):
             self.assertEqual(after[field], before[field])
 
-    def test_explicit_publication_identity_survives_noop_project_guard(self):
+    def test_explicit_publication_identity_requires_a_real_binding(self):
         (self.project / ".git/workflow-spec-publication").mkdir()
-        receipt = self.publish(expected_objective_sha256="a" * 64)
-        self.assertEqual(receipt["workflow_identity"], {
-            "objective_sha256": "a" * 64, "basis_sha256": None,
-        })
+        with self.assertRaisesRegex(transaction.ProjectSpecError, "ordinary publication cannot carry workflow authority"):
+            self.publish(expected_objective_sha256="a" * 64)
+        self.assertEqual((self.docs / "requirements.md").read_bytes(), self.old_requirements)
+        self.assertEqual((self.docs / "design.md").read_bytes(), self.old_design)
 
     def test_publish_compares_and_swaps_both_documents(self) -> None:
         receipt = self.publish()

@@ -1,0 +1,2404 @@
+{
+  "status": "recommended component integration and complete inherited phase matrix; no handler executed",
+  "canonical_catalog_exact": {
+    "schema_version": 1,
+    "status": "not-run",
+    "packaging_catalog": "packaging.json",
+    "units": [
+      {
+        "id": "platform",
+        "workload_ids": [
+          "platform",
+          "external"
+        ],
+        "chart_id": null,
+        "phase": 0,
+        "needs": [],
+        "optional_needs": [],
+        "namespace_role": "none",
+        "kind": "binding",
+        "owner": "external",
+        "uninstall": "retain",
+        "multiplicity": "single",
+        "postconditions": [
+          "platform-and-external-bindings-qualified"
+        ]
+      },
+      {
+        "id": "bootstrap-pull-credentials",
+        "workload_ids": [],
+        "chart_id": null,
+        "phase": 1,
+        "needs": [
+          "foundation"
+        ],
+        "optional_needs": [],
+        "namespace_role": "control",
+        "kind": "credential",
+        "owner": "deployment",
+        "uninstall": "retain",
+        "multiplicity": "single",
+        "postconditions": [
+          "namespace-owned-pull-secrets",
+          "installer-artifact-auth-separate"
+        ]
+      },
+      {
+        "id": "installer",
+        "workload_ids": [
+          "installer"
+        ],
+        "chart_id": null,
+        "phase": 0,
+        "needs": [],
+        "optional_needs": [],
+        "namespace_role": "none",
+        "kind": "tool",
+        "owner": "deployment",
+        "uninstall": "retain",
+        "multiplicity": "single",
+        "postconditions": [
+          "toolchain-and-trust-verified"
+        ]
+      },
+      {
+        "id": "foundation",
+        "workload_ids": [
+          "foundation"
+        ],
+        "chart_id": "chart:aep-foundation",
+        "phase": 1,
+        "needs": [
+          "platform",
+          "installer"
+        ],
+        "optional_needs": [],
+        "namespace_role": "control",
+        "kind": "release",
+        "owner": "deployment",
+        "uninstall": "retain",
+        "multiplicity": "single",
+        "postconditions": [
+          "namespace-ownership",
+          "network-policy-enforced"
+        ]
+      },
+      {
+        "id": "certificates",
+        "workload_ids": [
+          "certificates"
+        ],
+        "chart_id": "chart:cert-manager",
+        "phase": 2,
+        "needs": [
+          "foundation",
+          "bootstrap-pull-credentials"
+        ],
+        "optional_needs": [],
+        "namespace_role": "certificate_operator",
+        "kind": "release",
+        "owner": "platform",
+        "uninstall": "retain",
+        "multiplicity": "single",
+        "postconditions": [
+          "crds-established",
+          "certificate-api-ready"
+        ]
+      },
+      {
+        "id": "cnpg",
+        "workload_ids": [
+          "cnpg"
+        ],
+        "chart_id": "chart:cloudnative-pg",
+        "phase": 2,
+        "needs": [
+          "foundation",
+          "bootstrap-pull-credentials"
+        ],
+        "optional_needs": [],
+        "namespace_role": "cnpg_operator",
+        "kind": "release",
+        "owner": "platform",
+        "uninstall": "retain",
+        "multiplicity": "single",
+        "postconditions": [
+          "crds-established",
+          "operator-watch-scope"
+        ]
+      },
+      {
+        "id": "barman",
+        "workload_ids": [
+          "barman"
+        ],
+        "chart_id": "chart:barman-cloud",
+        "phase": 2,
+        "needs": [
+          "cnpg",
+          "certificates"
+        ],
+        "optional_needs": [],
+        "namespace_role": "cnpg_operator",
+        "kind": "release",
+        "owner": "platform",
+        "uninstall": "retain",
+        "multiplicity": "single",
+        "postconditions": [
+          "plugin-certificate-ready",
+          "plugin-registered"
+        ]
+      },
+      {
+        "id": "kafka-operator",
+        "workload_ids": [
+          "kafka-operator"
+        ],
+        "chart_id": "chart:strimzi-kafka-operator",
+        "phase": 2,
+        "needs": [
+          "foundation",
+          "bootstrap-pull-credentials"
+        ],
+        "optional_needs": [],
+        "namespace_role": "kafka_operator",
+        "kind": "release",
+        "owner": "platform",
+        "uninstall": "retain",
+        "multiplicity": "single",
+        "postconditions": [
+          "crds-established",
+          "operator-watch-scope"
+        ]
+      },
+      {
+        "id": "credentials",
+        "workload_ids": [],
+        "chart_id": null,
+        "phase": 3,
+        "needs": [
+          "barman"
+        ],
+        "optional_needs": [],
+        "namespace_role": "control",
+        "kind": "credential",
+        "owner": "deployment",
+        "uninstall": "retain",
+        "multiplicity": "single",
+        "postconditions": [
+          "secret-binding-ownership",
+          "required-keys-resolve"
+        ]
+      },
+      {
+        "id": "app-db",
+        "workload_ids": [
+          "app-db",
+          "app-pooler"
+        ],
+        "chart_id": "chart:cnpg-cluster",
+        "phase": 4,
+        "needs": [
+          "barman",
+          "credentials"
+        ],
+        "optional_needs": [],
+        "namespace_role": "data",
+        "kind": "release",
+        "owner": "deployment",
+        "uninstall": "retain",
+        "multiplicity": "single",
+        "postconditions": [
+          "database-roles-and-tls",
+          "replication-and-pool-budget",
+          "backup-and-wal-configured",
+          "three-domain-databases",
+          "separate-owners-runtime-migration-credentials-pools"
+        ]
+      },
+      {
+        "id": "temporal-db",
+        "workload_ids": [
+          "temporal-db"
+        ],
+        "chart_id": "chart:cnpg-cluster",
+        "phase": 4,
+        "needs": [
+          "barman",
+          "credentials"
+        ],
+        "optional_needs": [],
+        "namespace_role": "temporal",
+        "kind": "release",
+        "owner": "deployment",
+        "uninstall": "retain",
+        "multiplicity": "single",
+        "postconditions": [
+          "database-roles-and-tls",
+          "replication-and-backup-configured"
+        ]
+      },
+      {
+        "id": "redis",
+        "workload_ids": [
+          "redis"
+        ],
+        "chart_id": "chart:redis-ha",
+        "phase": 4,
+        "needs": [
+          "credentials"
+        ],
+        "optional_needs": [],
+        "namespace_role": "data",
+        "kind": "release",
+        "owner": "deployment",
+        "uninstall": "retain",
+        "multiplicity": "single",
+        "postconditions": [
+          "sentinel-tls-discovery",
+          "quorum-and-persistence"
+        ]
+      },
+      {
+        "id": "grafana-db",
+        "workload_ids": [
+          "grafana-db"
+        ],
+        "chart_id": "chart:cnpg-cluster",
+        "phase": 4,
+        "needs": [
+          "barman",
+          "credentials"
+        ],
+        "optional_needs": [],
+        "namespace_role": "observability",
+        "kind": "release",
+        "owner": "deployment",
+        "uninstall": "retain",
+        "multiplicity": "single",
+        "postconditions": [
+          "database-roles-and-tls",
+          "replication-and-backup-configured"
+        ]
+      },
+      {
+        "id": "metrics",
+        "workload_ids": [
+          "metrics"
+        ],
+        "chart_id": "chart:victoriametrics-cluster",
+        "phase": 4,
+        "needs": [
+          "credentials"
+        ],
+        "optional_needs": [],
+        "namespace_role": "observability",
+        "kind": "release",
+        "owner": "deployment",
+        "uninstall": "retain",
+        "multiplicity": "single",
+        "postconditions": [
+          "owned-resources-ready"
+        ]
+      },
+      {
+        "id": "logs",
+        "workload_ids": [
+          "logs"
+        ],
+        "chart_id": "chart:loki",
+        "phase": 4,
+        "needs": [
+          "credentials"
+        ],
+        "optional_needs": [],
+        "namespace_role": "observability",
+        "kind": "release",
+        "owner": "deployment",
+        "uninstall": "retain",
+        "multiplicity": "single",
+        "postconditions": [
+          "owned-resources-ready"
+        ]
+      },
+      {
+        "id": "kafka",
+        "workload_ids": [
+          "kafka"
+        ],
+        "chart_id": "chart:aep-observability-resources",
+        "phase": 4,
+        "needs": [
+          "kafka-operator",
+          "credentials"
+        ],
+        "optional_needs": [],
+        "namespace_role": "observability",
+        "kind": "release",
+        "owner": "deployment",
+        "uninstall": "retain",
+        "multiplicity": "single",
+        "postconditions": [
+          "owned-resources-ready"
+        ]
+      },
+      {
+        "id": "traces",
+        "workload_ids": [
+          "traces"
+        ],
+        "chart_id": "chart:tempo-distributed",
+        "phase": 4,
+        "needs": [
+          "kafka",
+          "credentials"
+        ],
+        "optional_needs": [],
+        "namespace_role": "observability",
+        "kind": "release",
+        "owner": "deployment",
+        "uninstall": "retain",
+        "multiplicity": "single",
+        "postconditions": [
+          "owned-resources-ready"
+        ]
+      },
+      {
+        "id": "grafana",
+        "workload_ids": [
+          "grafana"
+        ],
+        "chart_id": "chart:grafana",
+        "phase": 4,
+        "needs": [
+          "grafana-db",
+          "credentials"
+        ],
+        "optional_needs": [],
+        "namespace_role": "observability",
+        "kind": "release",
+        "owner": "deployment",
+        "uninstall": "retain",
+        "multiplicity": "single",
+        "postconditions": [
+          "owned-resources-ready"
+        ]
+      },
+      {
+        "id": "otel-node",
+        "workload_ids": [
+          "otel-node"
+        ],
+        "chart_id": "chart:opentelemetry-collector",
+        "phase": 4,
+        "needs": [
+          "credentials"
+        ],
+        "optional_needs": [
+          "metrics",
+          "logs",
+          "traces"
+        ],
+        "namespace_role": "observability",
+        "kind": "release",
+        "owner": "deployment",
+        "uninstall": "drain_then_remove",
+        "multiplicity": "single",
+        "postconditions": [
+          "collector-local-ready",
+          "bounded-queue-policy",
+          "remote-outage-degraded"
+        ]
+      },
+      {
+        "id": "otel-cluster",
+        "workload_ids": [
+          "otel-cluster"
+        ],
+        "chart_id": "chart:opentelemetry-collector",
+        "phase": 4,
+        "needs": [
+          "credentials"
+        ],
+        "optional_needs": [
+          "metrics",
+          "logs",
+          "traces"
+        ],
+        "namespace_role": "observability",
+        "kind": "release",
+        "owner": "deployment",
+        "uninstall": "drain_then_remove",
+        "multiplicity": "single",
+        "postconditions": [
+          "collector-local-ready",
+          "bounded-queue-policy",
+          "remote-outage-degraded"
+        ]
+      },
+      {
+        "id": "otel-export",
+        "workload_ids": [
+          "otel-export"
+        ],
+        "chart_id": "chart:opentelemetry-collector",
+        "phase": 4,
+        "needs": [
+          "credentials"
+        ],
+        "optional_needs": [
+          "metrics",
+          "logs",
+          "traces"
+        ],
+        "namespace_role": "observability",
+        "kind": "release",
+        "owner": "deployment",
+        "uninstall": "drain_then_remove",
+        "multiplicity": "single",
+        "postconditions": [
+          "collector-local-ready",
+          "bounded-queue-policy",
+          "remote-outage-degraded",
+          "statefulset-stable-identity",
+          "exclusive-replica-pvc-queues"
+        ]
+      },
+      {
+        "id": "application-schema",
+        "workload_ids": [
+          "lifecycle"
+        ],
+        "chart_id": "chart:aep-lifecycle-jobs",
+        "phase": 5,
+        "needs": [
+          "app-db"
+        ],
+        "optional_needs": [],
+        "namespace_role": "data",
+        "kind": "job",
+        "owner": "deployment",
+        "uninstall": "retain",
+        "multiplicity": "operation",
+        "postconditions": [
+          "migration-lock-and-checksums",
+          "application-schema-ledger"
+        ]
+      },
+      {
+        "id": "knowledge-schema",
+        "workload_ids": [
+          "lifecycle"
+        ],
+        "chart_id": "chart:aep-lifecycle-jobs",
+        "phase": 5,
+        "needs": [
+          "app-db"
+        ],
+        "optional_needs": [],
+        "namespace_role": "data",
+        "kind": "job",
+        "owner": "deployment",
+        "uninstall": "retain",
+        "multiplicity": "operation",
+        "postconditions": [
+          "migration-lock-and-checksums",
+          "knowledge-schema-ledger",
+          "knowledge-database-exclusive-roles"
+        ]
+      },
+      {
+        "id": "memory-schema",
+        "workload_ids": [
+          "lifecycle"
+        ],
+        "chart_id": "chart:aep-lifecycle-jobs",
+        "phase": 5,
+        "needs": [
+          "app-db"
+        ],
+        "optional_needs": [],
+        "namespace_role": "data",
+        "kind": "job",
+        "owner": "deployment",
+        "uninstall": "retain",
+        "multiplicity": "operation",
+        "postconditions": [
+          "migration-lock-and-checksums",
+          "memory-schema-ledger",
+          "memory-database-exclusive-roles"
+        ]
+      },
+      {
+        "id": "temporal-schema",
+        "workload_ids": [
+          "temporal-bootstrap"
+        ],
+        "chart_id": "chart:aep-lifecycle-jobs",
+        "phase": 5,
+        "needs": [
+          "temporal-db"
+        ],
+        "optional_needs": [],
+        "namespace_role": "temporal",
+        "kind": "job",
+        "owner": "deployment",
+        "uninstall": "retain",
+        "multiplicity": "operation",
+        "postconditions": [
+          "temporal-default-schema",
+          "temporal-visibility-schema"
+        ]
+      },
+      {
+        "id": "temporal",
+        "workload_ids": [
+          "temporal",
+          "temporal-ui"
+        ],
+        "chart_id": "chart:temporal",
+        "phase": 6,
+        "needs": [
+          "temporal-schema"
+        ],
+        "optional_needs": [],
+        "namespace_role": "temporal",
+        "kind": "release",
+        "owner": "deployment",
+        "uninstall": "retain",
+        "multiplicity": "single",
+        "postconditions": [
+          "namespace-and-rpc-auth",
+          "schema-compatible-server"
+        ]
+      },
+      {
+        "id": "temporal-bootstrap",
+        "workload_ids": [
+          "temporal-bootstrap"
+        ],
+        "chart_id": "chart:aep-lifecycle-jobs",
+        "phase": 6,
+        "needs": [
+          "temporal"
+        ],
+        "optional_needs": [],
+        "namespace_role": "temporal",
+        "kind": "job",
+        "owner": "deployment",
+        "uninstall": "retain",
+        "multiplicity": "operation",
+        "postconditions": [
+          "namespace-retention",
+          "search-attribute-types",
+          "schedules-paused"
+        ]
+      },
+      {
+        "id": "core",
+        "workload_ids": [
+          "frontend",
+          "api",
+          "slack",
+          "relay",
+          "knowledge",
+          "knowledge-read-mcp",
+          "controller",
+          "model-gateway",
+          "memory",
+          "memory-read-mcp",
+          "memory-submit-mcp",
+          "project-lifecycle"
+        ],
+        "chart_id": "chart:aep-core",
+        "phase": 7,
+        "needs": [
+          "application-schema",
+          "temporal-bootstrap",
+          "redis",
+          "knowledge-schema",
+          "memory-schema"
+        ],
+        "optional_needs": [],
+        "namespace_role": "control",
+        "kind": "release",
+        "owner": "deployment",
+        "uninstall": "drain_then_remove",
+        "multiplicity": "single",
+        "postconditions": [
+          "internal-health",
+          "public-intake-disabled"
+        ]
+      },
+      {
+        "id": "integrations",
+        "workload_ids": [
+          "effect-services",
+          "github",
+          "mcp-adapters",
+          "codec-decoder",
+          "site-gateway"
+        ],
+        "chart_id": "chart:aep-integrations",
+        "phase": 7,
+        "needs": [
+          "application-schema",
+          "temporal-bootstrap"
+        ],
+        "optional_needs": [],
+        "namespace_role": "integrations",
+        "kind": "release",
+        "owner": "deployment",
+        "uninstall": "drain_then_remove",
+        "multiplicity": "single",
+        "postconditions": [
+          "consumer-identities",
+          "effects-disabled"
+        ]
+      },
+      {
+        "id": "configuration-import",
+        "workload_ids": [
+          "lifecycle"
+        ],
+        "chart_id": "chart:aep-lifecycle-jobs",
+        "phase": 7,
+        "needs": [
+          "core",
+          "integrations"
+        ],
+        "optional_needs": [],
+        "namespace_role": "control",
+        "kind": "job",
+        "owner": "deployment",
+        "uninstall": "retain",
+        "multiplicity": "operation",
+        "postconditions": [
+          "candidate-revision-imported",
+          "no-activation"
+        ]
+      },
+      {
+        "id": "workers",
+        "workload_ids": [
+          "workers"
+        ],
+        "chart_id": "chart:aep-workers",
+        "phase": 7,
+        "needs": [
+          "configuration-import"
+        ],
+        "optional_needs": [],
+        "namespace_role": "control",
+        "kind": "release",
+        "owner": "deployment",
+        "uninstall": "drain_then_remove",
+        "multiplicity": "build_role",
+        "postconditions": [
+          "all-required-queues-polling",
+          "build-routing-qualified",
+          "runtime-controller-ready"
+        ]
+      },
+      {
+        "id": "grafana-mcp",
+        "workload_ids": [
+          "grafana-mcp"
+        ],
+        "chart_id": "chart:grafana-mcp",
+        "phase": 7,
+        "needs": [
+          "integrations"
+        ],
+        "optional_needs": [],
+        "namespace_role": "integrations",
+        "kind": "release",
+        "owner": "deployment",
+        "uninstall": "drain_then_remove",
+        "multiplicity": "target",
+        "postconditions": [
+          "read-only-source-authority"
+        ]
+      },
+      {
+        "id": "victoriametrics-mcp",
+        "workload_ids": [
+          "victoriametrics-mcp"
+        ],
+        "chart_id": "chart:victoriametrics-mcp",
+        "phase": 7,
+        "needs": [
+          "integrations"
+        ],
+        "optional_needs": [],
+        "namespace_role": "integrations",
+        "kind": "release",
+        "owner": "deployment",
+        "uninstall": "drain_then_remove",
+        "multiplicity": "target",
+        "postconditions": [
+          "read-only-source-authority"
+        ]
+      },
+      {
+        "id": "observability-provisioning",
+        "workload_ids": [
+          "observability-resources"
+        ],
+        "chart_id": "chart:aep-observability-resources",
+        "phase": 7,
+        "needs": [
+          "configuration-import"
+        ],
+        "optional_needs": [
+          "grafana"
+        ],
+        "namespace_role": "observability",
+        "kind": "job",
+        "owner": "deployment",
+        "uninstall": "retain",
+        "multiplicity": "operation",
+        "postconditions": [
+          "owned-remote-assets",
+          "separate-provisioning-identity"
+        ]
+      },
+      {
+        "id": "runtime-content",
+        "workload_ids": [
+          "runner",
+          "sandbox",
+          "skills"
+        ],
+        "chart_id": null,
+        "phase": 8,
+        "needs": [
+          "workers"
+        ],
+        "optional_needs": [],
+        "namespace_role": "control",
+        "kind": "runtime",
+        "owner": "deployment",
+        "uninstall": "retain",
+        "multiplicity": "single",
+        "postconditions": [
+          "sandbox-digest-and-role-closure",
+          "restricted-workspace-template",
+          "project-namespace-template-qualified",
+          "dedicated-runtime-template",
+          "root-child-independent-runtime-leases"
+        ]
+      },
+      {
+        "id": "site-connector",
+        "workload_ids": [
+          "site-connector"
+        ],
+        "chart_id": "chart:aep-site-connector",
+        "phase": 8,
+        "needs": [
+          "integrations",
+          "configuration-import"
+        ],
+        "optional_needs": [],
+        "namespace_role": "site",
+        "kind": "release",
+        "owner": "deployment",
+        "uninstall": "drain_then_remove",
+        "multiplicity": "site",
+        "postconditions": [
+          "site-protocol-and-fencing"
+        ]
+      },
+      {
+        "id": "verification",
+        "workload_ids": [
+          "lifecycle"
+        ],
+        "chart_id": "chart:aep-lifecycle-jobs",
+        "phase": 9,
+        "needs": [
+          "runtime-content"
+        ],
+        "optional_needs": [
+          "foundation",
+          "certificates",
+          "cnpg",
+          "barman",
+          "kafka-operator",
+          "credentials",
+          "app-db",
+          "temporal-db",
+          "redis",
+          "grafana-db",
+          "metrics",
+          "logs",
+          "kafka",
+          "traces",
+          "grafana",
+          "otel-node",
+          "otel-cluster",
+          "otel-export",
+          "application-schema",
+          "temporal-schema",
+          "temporal",
+          "temporal-bootstrap",
+          "core",
+          "integrations",
+          "configuration-import",
+          "workers",
+          "grafana-mcp",
+          "victoriametrics-mcp",
+          "observability-provisioning",
+          "site-connector",
+          "bootstrap-pull-credentials",
+          "knowledge-schema",
+          "memory-schema"
+        ],
+        "namespace_role": "control",
+        "kind": "job",
+        "owner": "deployment",
+        "uninstall": "retain",
+        "multiplicity": "operation",
+        "postconditions": [
+          "declared-synthetic-trial",
+          "independent-core-postconditions",
+          "exact-candidate-verification-authority",
+          "candidate-results-independent"
+        ]
+      },
+      {
+        "id": "activation",
+        "workload_ids": [
+          "lifecycle"
+        ],
+        "chart_id": "chart:aep-lifecycle-jobs",
+        "phase": 10,
+        "needs": [
+          "verification"
+        ],
+        "optional_needs": [],
+        "namespace_role": "control",
+        "kind": "job",
+        "owner": "deployment",
+        "uninstall": "retain",
+        "multiplicity": "operation",
+        "postconditions": [
+          "exact-revision-active",
+          "routes-and-approved-schedules-enabled",
+          "current-desired-and-review-evidence",
+          "verification-grant-fenced"
+        ]
+      }
+    ],
+    "excluded_workload_ids": [
+      "cnpg-field-gap"
+    ],
+    "required_artifact_dependencies": [
+      {
+        "catalog_id": "image:aep-backend",
+        "requires": [
+          "wheel:aep-python",
+          "schema:aep-schema",
+          "codec:aep-payload-codec"
+        ]
+      },
+      {
+        "catalog_id": "image:aep-integrations",
+        "requires": [
+          "wheel:aep-python",
+          "tool:github-mcp",
+          "schema:aep-schema"
+        ]
+      },
+      {
+        "catalog_id": "image:aep-installer",
+        "requires": [
+          "tool:aep-installer-toolchain",
+          "wheel:aep-python",
+          "schema:aep-schema"
+        ]
+      },
+      {
+        "catalog_id": "image:aep-agent-runner",
+        "requires": [
+          "schema:aep-schema"
+        ]
+      },
+      {
+        "catalog_id": "image:aep-site-connector",
+        "requires": [
+          "schema:aep-schema"
+        ]
+      },
+      {
+        "catalog_id": "image:aep-task-sandbox",
+        "requires": [
+          "schema:aep-schema"
+        ]
+      }
+    ],
+    "evidence_boundary": "Design recipe and static invariants only. No renderer, installer, verified artifacts or runtime evidence. Additional image/base/tool closure must be discovered from exact builds and renders before release. Runtime-content registration is in control; each task namespace is resolved from a ready ProjectExecutionBinding. Project lifecycle controller alone owns dynamic namespace policy; static foundation release never adopts those resources."
+  },
+  "canonical_unit_count": 38,
+  "canonical_phases": [
+    {
+      "id": "I-00",
+      "name": "Validate and plan",
+      "prerequisites": "Independent trust and exact complete signed artifact/configuration closure; target identity, APIs, scopes and supplied bindings.",
+      "source": "docs/contracts/behavior/packaging-configuration-and-deployment.md:639-651"
+    },
+    {
+      "id": "I-01",
+      "name": "Foundations",
+      "prerequisites": "Validated target and exact ownership inventory; protected coordination bootstrap authority; previous writer quiescent.",
+      "source": "docs/contracts/behavior/packaging-configuration-and-deployment.md:639-651"
+    },
+    {
+      "id": "I-02",
+      "name": "Dependency bootstrap",
+      "prerequisites": "Owned foundations and bootstrap pull bindings; explicit install/reuse decision and qualified operator versions; platform-admin boundary.",
+      "source": "docs/contracts/behavior/packaging-configuration-and-deployment.md:639-651"
+    },
+    {
+      "id": "I-03",
+      "name": "Credentials",
+      "prerequisites": "Approved secret stores/imports and exact consumer/namespace bindings; prerequisites established before secret operations.",
+      "source": "docs/contracts/behavior/packaging-configuration-and-deployment.md:639-651"
+    },
+    {
+      "id": "I-04",
+      "name": "Data and telemetry",
+      "prerequisites": "Owned credentials, operator/CRD/certificate prerequisites and exact storage/pool/backup/remote-binding inputs.",
+      "source": "docs/contracts/behavior/packaging-configuration-and-deployment.md:639-651"
+    },
+    {
+      "id": "I-05",
+      "name": "Schemas",
+      "prerequisites": "Actual databases and exclusive migration authority; exact source checksums and no competing migrator.",
+      "source": "docs/contracts/behavior/packaging-configuration-and-deployment.md:639-651"
+    },
+    {
+      "id": "I-06",
+      "name": "Workflow service",
+      "prerequisites": "Successful Temporal persistence/visibility schema observations and exact service identities.",
+      "source": "docs/contracts/behavior/packaging-configuration-and-deployment.md:639-651"
+    },
+    {
+      "id": "I-07",
+      "name": "Application",
+      "prerequisites": "All canonical unit needs, including Temporal bootstrap for core/integrations; complete source and immutable selected worker build.",
+      "source": "docs/contracts/behavior/packaging-configuration-and-deployment.md:639-651"
+    },
+    {
+      "id": "I-08",
+      "name": "Agent/site runtime",
+      "prerequisites": "Verified runtime content and site authority, qualified workers/integrations, constrained project/runtime templates.",
+      "source": "docs/contracts/behavior/packaging-configuration-and-deployment.md:639-651"
+    },
+    {
+      "id": "I-09",
+      "name": "Verification",
+      "prerequisites": "Exact staged candidate and ConfigurationVerificationGrant plus all prerequisites and prior-effects quiescence.",
+      "source": "docs/contracts/behavior/packaging-configuration-and-deployment.md:639-651"
+    },
+    {
+      "id": "I-10",
+      "name": "Activation",
+      "prerequisites": "Independent approved exact-candidate evidence, desired/predecessor revision, current owner authorization and closed production gates.",
+      "source": "docs/contracts/behavior/packaging-configuration-and-deployment.md:639-651"
+    }
+  ],
+  "units": [
+    {
+      "id": "platform",
+      "source_pointer": "docs/contracts/deployment.json#/units/0",
+      "canonical_record_exact": {
+        "id": "platform",
+        "workload_ids": [
+          "platform",
+          "external"
+        ],
+        "chart_id": null,
+        "phase": 0,
+        "needs": [],
+        "optional_needs": [],
+        "namespace_role": "none",
+        "kind": "binding",
+        "owner": "external",
+        "uninstall": "retain",
+        "multiplicity": "single",
+        "postconditions": [
+          "platform-and-external-bindings-qualified"
+        ]
+      },
+      "prerequisite_rule": "Independent trust and exact complete signed artifact/configuration closure; target identity, APIs, scopes and supplied bindings.",
+      "product_action": "Validate supplied platform/external bindings without provisioning them.",
+      "independent_postconditions": "Independently query cluster identity/APIs, network-policy enforcement, storage and supplied binding identities.",
+      "cleanup_owner_and_rule": "Supplied platform/external owner retains all resources; harness only stops its own probes.",
+      "w01_boundary": "component-subset only where declared in component graph; full canonical unit completion is never inferred"
+    },
+    {
+      "id": "bootstrap-pull-credentials",
+      "source_pointer": "docs/contracts/deployment.json#/units/1",
+      "canonical_record_exact": {
+        "id": "bootstrap-pull-credentials",
+        "workload_ids": [],
+        "chart_id": null,
+        "phase": 1,
+        "needs": [
+          "foundation"
+        ],
+        "optional_needs": [],
+        "namespace_role": "control",
+        "kind": "credential",
+        "owner": "deployment",
+        "uninstall": "retain",
+        "multiplicity": "single",
+        "postconditions": [
+          "namespace-owned-pull-secrets",
+          "installer-artifact-auth-separate"
+        ]
+      },
+      "prerequisite_rule": "Validated target and exact ownership inventory; protected coordination bootstrap authority; previous writer quiescent.",
+      "product_action": "Import or verify declared pull Secrets directly in owned operator namespaces before operator launches.",
+      "independent_postconditions": "Observe namespace/consumer refs and actual approved image pull; no credential value in Helm history.",
+      "cleanup_owner_and_rule": "Product lifecycle retains state by canonical policy. Fixture resource owner may dispose only exact declared private trial objects/data after outcome freeze and quiescence; no shared namespace/database deletion.",
+      "w01_boundary": "component-subset only where declared in component graph; full canonical unit completion is never inferred"
+    },
+    {
+      "id": "installer",
+      "source_pointer": "docs/contracts/deployment.json#/units/2",
+      "canonical_record_exact": {
+        "id": "installer",
+        "workload_ids": [
+          "installer"
+        ],
+        "chart_id": null,
+        "phase": 0,
+        "needs": [],
+        "optional_needs": [],
+        "namespace_role": "none",
+        "kind": "tool",
+        "owner": "deployment",
+        "uninstall": "retain",
+        "multiplicity": "single",
+        "postconditions": [
+          "toolchain-and-trust-verified"
+        ]
+      },
+      "prerequisite_rule": "Independent trust and exact complete signed artifact/configuration closure; target identity, APIs, scopes and supplied bindings.",
+      "product_action": "Verify exact toolchain/trust and all local original bytes.",
+      "independent_postconditions": "Independent native identity/signature controls plus source-bound tool digests; no refreshed dependency.",
+      "cleanup_owner_and_rule": "Product lifecycle retains state by canonical policy. Fixture resource owner may dispose only exact declared private trial objects/data after outcome freeze and quiescence; no shared namespace/database deletion.",
+      "w01_boundary": "component-subset only where declared in component graph; full canonical unit completion is never inferred"
+    },
+    {
+      "id": "foundation",
+      "source_pointer": "docs/contracts/deployment.json#/units/3",
+      "canonical_record_exact": {
+        "id": "foundation",
+        "workload_ids": [
+          "foundation"
+        ],
+        "chart_id": "chart:aep-foundation",
+        "phase": 1,
+        "needs": [
+          "platform",
+          "installer"
+        ],
+        "optional_needs": [],
+        "namespace_role": "control",
+        "kind": "release",
+        "owner": "deployment",
+        "uninstall": "retain",
+        "multiplicity": "single",
+        "postconditions": [
+          "namespace-ownership",
+          "network-policy-enforced"
+        ]
+      },
+      "prerequisite_rule": "Validated target and exact ownership inventory; protected coordination bootstrap authority; previous writer quiescent.",
+      "product_action": "Acquire single writer after exact coordination bootstrap; apply approved namespaces, policies, quotas and narrow identities.",
+      "independent_postconditions": "Observe UID/owner, lock holder, resource quotas; active allowed/denied connectivity and authority tests.",
+      "cleanup_owner_and_rule": "Product lifecycle retains state by canonical policy. Fixture resource owner may dispose only exact declared private trial objects/data after outcome freeze and quiescence; no shared namespace/database deletion.",
+      "w01_boundary": "component-subset only where declared in component graph; full canonical unit completion is never inferred"
+    },
+    {
+      "id": "certificates",
+      "source_pointer": "docs/contracts/deployment.json#/units/4",
+      "canonical_record_exact": {
+        "id": "certificates",
+        "workload_ids": [
+          "certificates"
+        ],
+        "chart_id": "chart:cert-manager",
+        "phase": 2,
+        "needs": [
+          "foundation",
+          "bootstrap-pull-credentials"
+        ],
+        "optional_needs": [],
+        "namespace_role": "certificate_operator",
+        "kind": "release",
+        "owner": "platform",
+        "uninstall": "retain",
+        "multiplicity": "single",
+        "postconditions": [
+          "crds-established",
+          "certificate-api-ready"
+        ]
+      },
+      "prerequisite_rule": "Owned foundations and bootstrap pull bindings; explicit install/reuse decision and qualified operator versions; platform-admin boundary.",
+      "product_action": "Explicitly install absent pinned certificate prerequisite or bind compatible existing owner.",
+      "independent_postconditions": "CRDs, webhook/controller readiness, certificate issuance and owner/version unchanged on reuse.",
+      "cleanup_owner_and_rule": "Platform bootstrap owner cleans only trial-created operator/CRD resources after dependents are quiescent and exact disposal authority is recorded. Reused/shared resources are unchanged and retained.",
+      "w01_boundary": "component-subset only where declared in component graph; full canonical unit completion is never inferred"
+    },
+    {
+      "id": "cnpg",
+      "source_pointer": "docs/contracts/deployment.json#/units/5",
+      "canonical_record_exact": {
+        "id": "cnpg",
+        "workload_ids": [
+          "cnpg"
+        ],
+        "chart_id": "chart:cloudnative-pg",
+        "phase": 2,
+        "needs": [
+          "foundation",
+          "bootstrap-pull-credentials"
+        ],
+        "optional_needs": [],
+        "namespace_role": "cnpg_operator",
+        "kind": "release",
+        "owner": "platform",
+        "uninstall": "retain",
+        "multiplicity": "single",
+        "postconditions": [
+          "crds-established",
+          "operator-watch-scope"
+        ]
+      },
+      "prerequisite_rule": "Owned foundations and bootstrap pull bindings; explicit install/reuse decision and qualified operator versions; platform-admin boundary.",
+      "product_action": "Explicitly install absent pinned CNPG operator or bind compatible existing owner.",
+      "independent_postconditions": "CRDs, controller deployment identity, watch scopes and denied takeover; reused bytes/UIDs unchanged.",
+      "cleanup_owner_and_rule": "Platform bootstrap owner cleans only trial-created operator/CRD resources after dependents are quiescent and exact disposal authority is recorded. Reused/shared resources are unchanged and retained.",
+      "w01_boundary": "component-subset only where declared in component graph; full canonical unit completion is never inferred"
+    },
+    {
+      "id": "barman",
+      "source_pointer": "docs/contracts/deployment.json#/units/6",
+      "canonical_record_exact": {
+        "id": "barman",
+        "workload_ids": [
+          "barman"
+        ],
+        "chart_id": "chart:barman-cloud",
+        "phase": 2,
+        "needs": [
+          "cnpg",
+          "certificates"
+        ],
+        "optional_needs": [],
+        "namespace_role": "cnpg_operator",
+        "kind": "release",
+        "owner": "platform",
+        "uninstall": "retain",
+        "multiplicity": "single",
+        "postconditions": [
+          "plugin-certificate-ready",
+          "plugin-registered"
+        ]
+      },
+      "prerequisite_rule": "Owned foundations and bootstrap pull bindings; explicit install/reuse decision and qualified operator versions; platform-admin boundary.",
+      "product_action": "Install/reuse exact Barman plugin after CNPG/certificate prerequisites.",
+      "independent_postconditions": "Actual plugin registration, certificate and namespace/watch-scope bindings.",
+      "cleanup_owner_and_rule": "Platform bootstrap owner cleans only trial-created operator/CRD resources after dependents are quiescent and exact disposal authority is recorded. Reused/shared resources are unchanged and retained.",
+      "w01_boundary": "component-subset only where declared in component graph; full canonical unit completion is never inferred"
+    },
+    {
+      "id": "kafka-operator",
+      "source_pointer": "docs/contracts/deployment.json#/units/7",
+      "canonical_record_exact": {
+        "id": "kafka-operator",
+        "workload_ids": [
+          "kafka-operator"
+        ],
+        "chart_id": "chart:strimzi-kafka-operator",
+        "phase": 2,
+        "needs": [
+          "foundation",
+          "bootstrap-pull-credentials"
+        ],
+        "optional_needs": [],
+        "namespace_role": "kafka_operator",
+        "kind": "release",
+        "owner": "platform",
+        "uninstall": "retain",
+        "multiplicity": "single",
+        "postconditions": [
+          "crds-established",
+          "operator-watch-scope"
+        ]
+      },
+      "prerequisite_rule": "Owned foundations and bootstrap pull bindings; explicit install/reuse decision and qualified operator versions; platform-admin boundary.",
+      "product_action": "Only selected self-hosted profile installs/reuses qualified Strimzi.",
+      "independent_postconditions": "Operator/CRD identity and watch scope; external profile proves absence of optional operator mutation.",
+      "cleanup_owner_and_rule": "Platform bootstrap owner cleans only trial-created operator/CRD resources after dependents are quiescent and exact disposal authority is recorded. Reused/shared resources are unchanged and retained.",
+      "w01_boundary": "component-subset only where declared in component graph; full canonical unit completion is never inferred"
+    },
+    {
+      "id": "credentials",
+      "source_pointer": "docs/contracts/deployment.json#/units/8",
+      "canonical_record_exact": {
+        "id": "credentials",
+        "workload_ids": [],
+        "chart_id": null,
+        "phase": 3,
+        "needs": [
+          "barman"
+        ],
+        "optional_needs": [],
+        "namespace_role": "control",
+        "kind": "credential",
+        "owner": "deployment",
+        "uninstall": "retain",
+        "multiplicity": "single",
+        "postconditions": [
+          "secret-binding-ownership",
+          "required-keys-resolve"
+        ]
+      },
+      "prerequisite_rule": "Approved secret stores/imports and exact consumer/namespace bindings; prerequisites established before secret operations.",
+      "product_action": "Bind/import/generate required exact Secret keys directly; repeat must preserve existing values.",
+      "independent_postconditions": "Consumer authentication/denied-consumer checks plus protected value equality without reporting values.",
+      "cleanup_owner_and_rule": "Product lifecycle retains state by canonical policy. Fixture resource owner may dispose only exact declared private trial objects/data after outcome freeze and quiescence; no shared namespace/database deletion.",
+      "w01_boundary": "component-subset only where declared in component graph; full canonical unit completion is never inferred"
+    },
+    {
+      "id": "app-db",
+      "source_pointer": "docs/contracts/deployment.json#/units/9",
+      "canonical_record_exact": {
+        "id": "app-db",
+        "workload_ids": [
+          "app-db",
+          "app-pooler"
+        ],
+        "chart_id": "chart:cnpg-cluster",
+        "phase": 4,
+        "needs": [
+          "barman",
+          "credentials"
+        ],
+        "optional_needs": [],
+        "namespace_role": "data",
+        "kind": "release",
+        "owner": "deployment",
+        "uninstall": "retain",
+        "multiplicity": "single",
+        "postconditions": [
+          "database-roles-and-tls",
+          "replication-and-pool-budget",
+          "backup-and-wal-configured",
+          "three-domain-databases",
+          "separate-owners-runtime-migration-credentials-pools"
+        ]
+      },
+      "prerequisite_rule": "Owned credentials, operator/CRD/certificate prerequisites and exact storage/pool/backup/remote-binding inputs.",
+      "product_action": "Apply actual app CNPG, pooler, backups and separate application/knowledge/memory domains.",
+      "independent_postconditions": "Independent SQL verifies runtime vs migration owners/roles, TLS, pool budget; live replicas/PVC/backup/WAL configuration.",
+      "cleanup_owner_and_rule": "Product lifecycle retains state by canonical policy. Fixture resource owner may dispose only exact declared private trial objects/data after outcome freeze and quiescence; no shared namespace/database deletion.",
+      "w01_boundary": "component-subset only where declared in component graph; full canonical unit completion is never inferred"
+    },
+    {
+      "id": "temporal-db",
+      "source_pointer": "docs/contracts/deployment.json#/units/10",
+      "canonical_record_exact": {
+        "id": "temporal-db",
+        "workload_ids": [
+          "temporal-db"
+        ],
+        "chart_id": "chart:cnpg-cluster",
+        "phase": 4,
+        "needs": [
+          "barman",
+          "credentials"
+        ],
+        "optional_needs": [],
+        "namespace_role": "temporal",
+        "kind": "release",
+        "owner": "deployment",
+        "uninstall": "retain",
+        "multiplicity": "single",
+        "postconditions": [
+          "database-roles-and-tls",
+          "replication-and-backup-configured"
+        ]
+      },
+      "prerequisite_rule": "Owned credentials, operator/CRD/certificate prerequisites and exact storage/pool/backup/remote-binding inputs.",
+      "product_action": "Apply separately owned Temporal persistence/visibility databases.",
+      "independent_postconditions": "Independent TLS/role checks and replica/backup observations; no application database substitution.",
+      "cleanup_owner_and_rule": "Product lifecycle retains state by canonical policy. Fixture resource owner may dispose only exact declared private trial objects/data after outcome freeze and quiescence; no shared namespace/database deletion.",
+      "w01_boundary": "component-subset only where declared in component graph; full canonical unit completion is never inferred"
+    },
+    {
+      "id": "redis",
+      "source_pointer": "docs/contracts/deployment.json#/units/11",
+      "canonical_record_exact": {
+        "id": "redis",
+        "workload_ids": [
+          "redis"
+        ],
+        "chart_id": "chart:redis-ha",
+        "phase": 4,
+        "needs": [
+          "credentials"
+        ],
+        "optional_needs": [],
+        "namespace_role": "data",
+        "kind": "release",
+        "owner": "deployment",
+        "uninstall": "retain",
+        "multiplicity": "single",
+        "postconditions": [
+          "sentinel-tls-discovery",
+          "quorum-and-persistence"
+        ]
+      },
+      "prerequisite_rule": "Owned credentials, operator/CRD/certificate prerequisites and exact storage/pool/backup/remote-binding inputs.",
+      "product_action": "Apply exact Redis/Sentinel/TLS/persistence configuration.",
+      "independent_postconditions": "Actual authenticated Sentinel discovery, quorum and persistence; not cache-class qualification.",
+      "cleanup_owner_and_rule": "Product lifecycle retains state by canonical policy. Fixture resource owner may dispose only exact declared private trial objects/data after outcome freeze and quiescence; no shared namespace/database deletion.",
+      "w01_boundary": "component-subset only where declared in component graph; full canonical unit completion is never inferred"
+    },
+    {
+      "id": "grafana-db",
+      "source_pointer": "docs/contracts/deployment.json#/units/12",
+      "canonical_record_exact": {
+        "id": "grafana-db",
+        "workload_ids": [
+          "grafana-db"
+        ],
+        "chart_id": "chart:cnpg-cluster",
+        "phase": 4,
+        "needs": [
+          "barman",
+          "credentials"
+        ],
+        "optional_needs": [],
+        "namespace_role": "observability",
+        "kind": "release",
+        "owner": "deployment",
+        "uninstall": "retain",
+        "multiplicity": "single",
+        "postconditions": [
+          "database-roles-and-tls",
+          "replication-and-backup-configured"
+        ]
+      },
+      "prerequisite_rule": "Owned credentials, operator/CRD/certificate prerequisites and exact storage/pool/backup/remote-binding inputs.",
+      "product_action": "Apply exact self-hosted Grafana database only when selected.",
+      "independent_postconditions": "Independent SQL TLS/role checks plus replica/backup observations; external profile has no such workload.",
+      "cleanup_owner_and_rule": "Product lifecycle retains state by canonical policy. Fixture resource owner may dispose only exact declared private trial objects/data after outcome freeze and quiescence; no shared namespace/database deletion.",
+      "w01_boundary": "component-subset only where declared in component graph; full canonical unit completion is never inferred"
+    },
+    {
+      "id": "metrics",
+      "source_pointer": "docs/contracts/deployment.json#/units/13",
+      "canonical_record_exact": {
+        "id": "metrics",
+        "workload_ids": [
+          "metrics"
+        ],
+        "chart_id": "chart:victoriametrics-cluster",
+        "phase": 4,
+        "needs": [
+          "credentials"
+        ],
+        "optional_needs": [],
+        "namespace_role": "observability",
+        "kind": "release",
+        "owner": "deployment",
+        "uninstall": "retain",
+        "multiplicity": "single",
+        "postconditions": [
+          "owned-resources-ready"
+        ]
+      },
+      "prerequisite_rule": "Owned credentials, operator/CRD/certificate prerequisites and exact storage/pool/backup/remote-binding inputs.",
+      "product_action": "Apply selected complete metrics backend from verified artifacts.",
+      "independent_postconditions": "Owned readiness and live ingestion/query of a declared metric; absent in external mode.",
+      "cleanup_owner_and_rule": "Product lifecycle retains state by canonical policy. Fixture resource owner may dispose only exact declared private trial objects/data after outcome freeze and quiescence; no shared namespace/database deletion.",
+      "w01_boundary": "component-subset only where declared in component graph; full canonical unit completion is never inferred"
+    },
+    {
+      "id": "logs",
+      "source_pointer": "docs/contracts/deployment.json#/units/14",
+      "canonical_record_exact": {
+        "id": "logs",
+        "workload_ids": [
+          "logs"
+        ],
+        "chart_id": "chart:loki",
+        "phase": 4,
+        "needs": [
+          "credentials"
+        ],
+        "optional_needs": [],
+        "namespace_role": "observability",
+        "kind": "release",
+        "owner": "deployment",
+        "uninstall": "retain",
+        "multiplicity": "single",
+        "postconditions": [
+          "owned-resources-ready"
+        ]
+      },
+      "prerequisite_rule": "Owned credentials, operator/CRD/certificate prerequisites and exact storage/pool/backup/remote-binding inputs.",
+      "product_action": "Apply selected complete log backend from verified artifacts.",
+      "independent_postconditions": "Owned readiness and live ingestion/query of a declared log; absent in external mode.",
+      "cleanup_owner_and_rule": "Product lifecycle retains state by canonical policy. Fixture resource owner may dispose only exact declared private trial objects/data after outcome freeze and quiescence; no shared namespace/database deletion.",
+      "w01_boundary": "component-subset only where declared in component graph; full canonical unit completion is never inferred"
+    },
+    {
+      "id": "kafka",
+      "source_pointer": "docs/contracts/deployment.json#/units/15",
+      "canonical_record_exact": {
+        "id": "kafka",
+        "workload_ids": [
+          "kafka"
+        ],
+        "chart_id": "chart:aep-observability-resources",
+        "phase": 4,
+        "needs": [
+          "kafka-operator",
+          "credentials"
+        ],
+        "optional_needs": [],
+        "namespace_role": "observability",
+        "kind": "release",
+        "owner": "deployment",
+        "uninstall": "retain",
+        "multiplicity": "single",
+        "postconditions": [
+          "owned-resources-ready"
+        ]
+      },
+      "prerequisite_rule": "Owned credentials, operator/CRD/certificate prerequisites and exact storage/pool/backup/remote-binding inputs.",
+      "product_action": "Apply selected Kafka custom resources after actual Strimzi readiness.",
+      "independent_postconditions": "Observed owner, broker readiness and bounded trace-path connectivity; absent in external mode.",
+      "cleanup_owner_and_rule": "Product lifecycle retains state by canonical policy. Fixture resource owner may dispose only exact declared private trial objects/data after outcome freeze and quiescence; no shared namespace/database deletion.",
+      "w01_boundary": "component-subset only where declared in component graph; full canonical unit completion is never inferred"
+    },
+    {
+      "id": "traces",
+      "source_pointer": "docs/contracts/deployment.json#/units/16",
+      "canonical_record_exact": {
+        "id": "traces",
+        "workload_ids": [
+          "traces"
+        ],
+        "chart_id": "chart:tempo-distributed",
+        "phase": 4,
+        "needs": [
+          "kafka",
+          "credentials"
+        ],
+        "optional_needs": [],
+        "namespace_role": "observability",
+        "kind": "release",
+        "owner": "deployment",
+        "uninstall": "retain",
+        "multiplicity": "single",
+        "postconditions": [
+          "owned-resources-ready"
+        ]
+      },
+      "prerequisite_rule": "Owned credentials, operator/CRD/certificate prerequisites and exact storage/pool/backup/remote-binding inputs.",
+      "product_action": "Apply selected trace backend after Kafka prerequisites.",
+      "independent_postconditions": "Owned readiness and live ingestion/query of a declared trace; absent in external mode.",
+      "cleanup_owner_and_rule": "Product lifecycle retains state by canonical policy. Fixture resource owner may dispose only exact declared private trial objects/data after outcome freeze and quiescence; no shared namespace/database deletion.",
+      "w01_boundary": "component-subset only where declared in component graph; full canonical unit completion is never inferred"
+    },
+    {
+      "id": "grafana",
+      "source_pointer": "docs/contracts/deployment.json#/units/17",
+      "canonical_record_exact": {
+        "id": "grafana",
+        "workload_ids": [
+          "grafana"
+        ],
+        "chart_id": "chart:grafana",
+        "phase": 4,
+        "needs": [
+          "grafana-db",
+          "credentials"
+        ],
+        "optional_needs": [],
+        "namespace_role": "observability",
+        "kind": "release",
+        "owner": "deployment",
+        "uninstall": "retain",
+        "multiplicity": "single",
+        "postconditions": [
+          "owned-resources-ready"
+        ]
+      },
+      "prerequisite_rule": "Owned credentials, operator/CRD/certificate prerequisites and exact storage/pool/backup/remote-binding inputs.",
+      "product_action": "Apply selected Grafana after its database/credential prerequisites.",
+      "independent_postconditions": "Authenticated API/database binding and owned readiness; absent in external mode.",
+      "cleanup_owner_and_rule": "Product lifecycle retains state by canonical policy. Fixture resource owner may dispose only exact declared private trial objects/data after outcome freeze and quiescence; no shared namespace/database deletion.",
+      "w01_boundary": "component-subset only where declared in component graph; full canonical unit completion is never inferred"
+    },
+    {
+      "id": "otel-node",
+      "source_pointer": "docs/contracts/deployment.json#/units/18",
+      "canonical_record_exact": {
+        "id": "otel-node",
+        "workload_ids": [
+          "otel-node"
+        ],
+        "chart_id": "chart:opentelemetry-collector",
+        "phase": 4,
+        "needs": [
+          "credentials"
+        ],
+        "optional_needs": [
+          "metrics",
+          "logs",
+          "traces"
+        ],
+        "namespace_role": "observability",
+        "kind": "release",
+        "owner": "deployment",
+        "uninstall": "drain_then_remove",
+        "multiplicity": "single",
+        "postconditions": [
+          "collector-local-ready",
+          "bounded-queue-policy",
+          "remote-outage-degraded"
+        ]
+      },
+      "prerequisite_rule": "Owned credentials, operator/CRD/certificate prerequisites and exact storage/pool/backup/remote-binding inputs.",
+      "product_action": "Apply verified node collector with bounded local queues.",
+      "independent_postconditions": "Local readiness, node coverage and declared canary; remote outage yields DEGRADED without blocking core admission.",
+      "cleanup_owner_and_rule": "Product lifecycle drains exact owned resources then removes them. Fixture owner independently verifies baseline and retains shared/stateful resources per canonical policy.",
+      "w01_boundary": "component-subset only where declared in component graph; full canonical unit completion is never inferred"
+    },
+    {
+      "id": "otel-cluster",
+      "source_pointer": "docs/contracts/deployment.json#/units/19",
+      "canonical_record_exact": {
+        "id": "otel-cluster",
+        "workload_ids": [
+          "otel-cluster"
+        ],
+        "chart_id": "chart:opentelemetry-collector",
+        "phase": 4,
+        "needs": [
+          "credentials"
+        ],
+        "optional_needs": [
+          "metrics",
+          "logs",
+          "traces"
+        ],
+        "namespace_role": "observability",
+        "kind": "release",
+        "owner": "deployment",
+        "uninstall": "drain_then_remove",
+        "multiplicity": "single",
+        "postconditions": [
+          "collector-local-ready",
+          "bounded-queue-policy",
+          "remote-outage-degraded"
+        ]
+      },
+      "prerequisite_rule": "Owned credentials, operator/CRD/certificate prerequisites and exact storage/pool/backup/remote-binding inputs.",
+      "product_action": "Apply verified cluster collector with bounded local queues.",
+      "independent_postconditions": "Local readiness, cluster signal and declared canary; remote outage yields DEGRADED without blocking core admission.",
+      "cleanup_owner_and_rule": "Product lifecycle drains exact owned resources then removes them. Fixture owner independently verifies baseline and retains shared/stateful resources per canonical policy.",
+      "w01_boundary": "component-subset only where declared in component graph; full canonical unit completion is never inferred"
+    },
+    {
+      "id": "otel-export",
+      "source_pointer": "docs/contracts/deployment.json#/units/20",
+      "canonical_record_exact": {
+        "id": "otel-export",
+        "workload_ids": [
+          "otel-export"
+        ],
+        "chart_id": "chart:opentelemetry-collector",
+        "phase": 4,
+        "needs": [
+          "credentials"
+        ],
+        "optional_needs": [
+          "metrics",
+          "logs",
+          "traces"
+        ],
+        "namespace_role": "observability",
+        "kind": "release",
+        "owner": "deployment",
+        "uninstall": "drain_then_remove",
+        "multiplicity": "single",
+        "postconditions": [
+          "collector-local-ready",
+          "bounded-queue-policy",
+          "remote-outage-degraded",
+          "statefulset-stable-identity",
+          "exclusive-replica-pvc-queues"
+        ]
+      },
+      "prerequisite_rule": "Owned credentials, operator/CRD/certificate prerequisites and exact storage/pool/backup/remote-binding inputs.",
+      "product_action": "Apply verified gateway with stable StatefulSet replicas and exclusive PVC queues.",
+      "independent_postconditions": "Observe actual per-replica identity/PVC ownership, bounded queue behavior, canaries and outage DEGRADED.",
+      "cleanup_owner_and_rule": "Product lifecycle drains exact owned resources then removes them. Fixture owner independently verifies baseline and retains shared/stateful resources per canonical policy.",
+      "w01_boundary": "component-subset only where declared in component graph; full canonical unit completion is never inferred"
+    },
+    {
+      "id": "application-schema",
+      "source_pointer": "docs/contracts/deployment.json#/units/21",
+      "canonical_record_exact": {
+        "id": "application-schema",
+        "workload_ids": [
+          "lifecycle"
+        ],
+        "chart_id": "chart:aep-lifecycle-jobs",
+        "phase": 5,
+        "needs": [
+          "app-db"
+        ],
+        "optional_needs": [],
+        "namespace_role": "data",
+        "kind": "job",
+        "owner": "deployment",
+        "uninstall": "retain",
+        "multiplicity": "operation",
+        "postconditions": [
+          "migration-lock-and-checksums",
+          "application-schema-ledger"
+        ]
+      },
+      "prerequisite_rule": "Actual databases and exclusive migration authority; exact source checksums and no competing migrator.",
+      "product_action": "Execute exact locked application migration job under exclusive authority.",
+      "independent_postconditions": "Independent SQL compares applied checksums/ledger/schema and denies competing migrator; replay never trusts receipt alone.",
+      "cleanup_owner_and_rule": "Product lifecycle retains state by canonical policy. Fixture resource owner may dispose only exact declared private trial objects/data after outcome freeze and quiescence; no shared namespace/database deletion.",
+      "w01_boundary": "component-subset only where declared in component graph; full canonical unit completion is never inferred"
+    },
+    {
+      "id": "knowledge-schema",
+      "source_pointer": "docs/contracts/deployment.json#/units/22",
+      "canonical_record_exact": {
+        "id": "knowledge-schema",
+        "workload_ids": [
+          "lifecycle"
+        ],
+        "chart_id": "chart:aep-lifecycle-jobs",
+        "phase": 5,
+        "needs": [
+          "app-db"
+        ],
+        "optional_needs": [],
+        "namespace_role": "data",
+        "kind": "job",
+        "owner": "deployment",
+        "uninstall": "retain",
+        "multiplicity": "operation",
+        "postconditions": [
+          "migration-lock-and-checksums",
+          "knowledge-schema-ledger",
+          "knowledge-database-exclusive-roles"
+        ]
+      },
+      "prerequisite_rule": "Actual databases and exclusive migration authority; exact source checksums and no competing migrator.",
+      "product_action": "Execute exact locked knowledge migration job with separate domain credentials.",
+      "independent_postconditions": "Independent knowledge SQL checksums/schema/ledger, exclusive roles and application-access denial.",
+      "cleanup_owner_and_rule": "Product lifecycle retains state by canonical policy. Fixture resource owner may dispose only exact declared private trial objects/data after outcome freeze and quiescence; no shared namespace/database deletion.",
+      "w01_boundary": "component-subset only where declared in component graph; full canonical unit completion is never inferred"
+    },
+    {
+      "id": "memory-schema",
+      "source_pointer": "docs/contracts/deployment.json#/units/23",
+      "canonical_record_exact": {
+        "id": "memory-schema",
+        "workload_ids": [
+          "lifecycle"
+        ],
+        "chart_id": "chart:aep-lifecycle-jobs",
+        "phase": 5,
+        "needs": [
+          "app-db"
+        ],
+        "optional_needs": [],
+        "namespace_role": "data",
+        "kind": "job",
+        "owner": "deployment",
+        "uninstall": "retain",
+        "multiplicity": "operation",
+        "postconditions": [
+          "migration-lock-and-checksums",
+          "memory-schema-ledger",
+          "memory-database-exclusive-roles"
+        ]
+      },
+      "prerequisite_rule": "Actual databases and exclusive migration authority; exact source checksums and no competing migrator.",
+      "product_action": "Execute exact locked memory migration job with separate domain credentials.",
+      "independent_postconditions": "Independent memory SQL checksums/schema/ledger, exclusive roles and application-access denial.",
+      "cleanup_owner_and_rule": "Product lifecycle retains state by canonical policy. Fixture resource owner may dispose only exact declared private trial objects/data after outcome freeze and quiescence; no shared namespace/database deletion.",
+      "w01_boundary": "component-subset only where declared in component graph; full canonical unit completion is never inferred"
+    },
+    {
+      "id": "temporal-schema",
+      "source_pointer": "docs/contracts/deployment.json#/units/24",
+      "canonical_record_exact": {
+        "id": "temporal-schema",
+        "workload_ids": [
+          "temporal-bootstrap"
+        ],
+        "chart_id": "chart:aep-lifecycle-jobs",
+        "phase": 5,
+        "needs": [
+          "temporal-db"
+        ],
+        "optional_needs": [],
+        "namespace_role": "temporal",
+        "kind": "job",
+        "owner": "deployment",
+        "uninstall": "retain",
+        "multiplicity": "operation",
+        "postconditions": [
+          "temporal-default-schema",
+          "temporal-visibility-schema"
+        ]
+      },
+      "prerequisite_rule": "Actual databases and exclusive migration authority; exact source checksums and no competing migrator.",
+      "product_action": "Execute separately owned Temporal persistence/visibility schema jobs.",
+      "independent_postconditions": "Independent actual schema versions and compatibility; never claim from application migration success.",
+      "cleanup_owner_and_rule": "Product lifecycle retains state by canonical policy. Fixture resource owner may dispose only exact declared private trial objects/data after outcome freeze and quiescence; no shared namespace/database deletion.",
+      "w01_boundary": "component-subset only where declared in component graph; full canonical unit completion is never inferred"
+    },
+    {
+      "id": "temporal",
+      "source_pointer": "docs/contracts/deployment.json#/units/25",
+      "canonical_record_exact": {
+        "id": "temporal",
+        "workload_ids": [
+          "temporal",
+          "temporal-ui"
+        ],
+        "chart_id": "chart:temporal",
+        "phase": 6,
+        "needs": [
+          "temporal-schema"
+        ],
+        "optional_needs": [],
+        "namespace_role": "temporal",
+        "kind": "release",
+        "owner": "deployment",
+        "uninstall": "retain",
+        "multiplicity": "single",
+        "postconditions": [
+          "namespace-and-rpc-auth",
+          "schema-compatible-server"
+        ]
+      },
+      "prerequisite_rule": "Successful Temporal persistence/visibility schema observations and exact service identities.",
+      "product_action": "Deploy secured Temporal after schema compatibility.",
+      "independent_postconditions": "Actual RPC authentication, namespace boundaries/admin denials and compatible server/schema identity.",
+      "cleanup_owner_and_rule": "Product lifecycle retains state by canonical policy. Fixture resource owner may dispose only exact declared private trial objects/data after outcome freeze and quiescence; no shared namespace/database deletion.",
+      "w01_boundary": "component-subset only where declared in component graph; full canonical unit completion is never inferred"
+    },
+    {
+      "id": "temporal-bootstrap",
+      "source_pointer": "docs/contracts/deployment.json#/units/26",
+      "canonical_record_exact": {
+        "id": "temporal-bootstrap",
+        "workload_ids": [
+          "temporal-bootstrap"
+        ],
+        "chart_id": "chart:aep-lifecycle-jobs",
+        "phase": 6,
+        "needs": [
+          "temporal"
+        ],
+        "optional_needs": [],
+        "namespace_role": "temporal",
+        "kind": "job",
+        "owner": "deployment",
+        "uninstall": "retain",
+        "multiplicity": "operation",
+        "postconditions": [
+          "namespace-retention",
+          "search-attribute-types",
+          "schedules-paused"
+        ]
+      },
+      "prerequisite_rule": "Successful Temporal persistence/visibility schema observations and exact service identities.",
+      "product_action": "Register exact namespace retention/Search Attributes with schedules paused.",
+      "independent_postconditions": "Independent server query of types, retention and paused schedules.",
+      "cleanup_owner_and_rule": "Product lifecycle retains state by canonical policy. Fixture resource owner may dispose only exact declared private trial objects/data after outcome freeze and quiescence; no shared namespace/database deletion.",
+      "w01_boundary": "component-subset only where declared in component graph; full canonical unit completion is never inferred"
+    },
+    {
+      "id": "core",
+      "source_pointer": "docs/contracts/deployment.json#/units/27",
+      "canonical_record_exact": {
+        "id": "core",
+        "workload_ids": [
+          "frontend",
+          "api",
+          "slack",
+          "relay",
+          "knowledge",
+          "knowledge-read-mcp",
+          "controller",
+          "model-gateway",
+          "memory",
+          "memory-read-mcp",
+          "memory-submit-mcp",
+          "project-lifecycle"
+        ],
+        "chart_id": "chart:aep-core",
+        "phase": 7,
+        "needs": [
+          "application-schema",
+          "temporal-bootstrap",
+          "redis",
+          "knowledge-schema",
+          "memory-schema"
+        ],
+        "optional_needs": [],
+        "namespace_role": "control",
+        "kind": "release",
+        "owner": "deployment",
+        "uninstall": "drain_then_remove",
+        "multiplicity": "single",
+        "postconditions": [
+          "internal-health",
+          "public-intake-disabled"
+        ]
+      },
+      "prerequisite_rule": "All canonical unit needs, including Temporal bootstrap for core/integrations; complete source and immutable selected worker build.",
+      "product_action": "Deploy complete canonical core only after every canonical dependency.",
+      "independent_postconditions": "Observe internal health and disabled public intake. W-01 API component projection never marks this complete.",
+      "cleanup_owner_and_rule": "Product lifecycle drains exact owned resources then removes them. Fixture owner independently verifies baseline and retains shared/stateful resources per canonical policy.",
+      "w01_boundary": "component-subset only where declared in component graph; full canonical unit completion is never inferred"
+    },
+    {
+      "id": "integrations",
+      "source_pointer": "docs/contracts/deployment.json#/units/28",
+      "canonical_record_exact": {
+        "id": "integrations",
+        "workload_ids": [
+          "effect-services",
+          "github",
+          "mcp-adapters",
+          "codec-decoder",
+          "site-gateway"
+        ],
+        "chart_id": "chart:aep-integrations",
+        "phase": 7,
+        "needs": [
+          "application-schema",
+          "temporal-bootstrap"
+        ],
+        "optional_needs": [],
+        "namespace_role": "integrations",
+        "kind": "release",
+        "owner": "deployment",
+        "uninstall": "drain_then_remove",
+        "multiplicity": "single",
+        "postconditions": [
+          "consumer-identities",
+          "effects-disabled"
+        ]
+      },
+      "prerequisite_rule": "All canonical unit needs, including Temporal bootstrap for core/integrations; complete source and immutable selected worker build.",
+      "product_action": "Deploy selected integration services with effects disabled.",
+      "independent_postconditions": "Observe distinct consumer identities and refusal of effects before activation.",
+      "cleanup_owner_and_rule": "Product lifecycle drains exact owned resources then removes them. Fixture owner independently verifies baseline and retains shared/stateful resources per canonical policy.",
+      "w01_boundary": "component-subset only where declared in component graph; full canonical unit completion is never inferred"
+    },
+    {
+      "id": "configuration-import",
+      "source_pointer": "docs/contracts/deployment.json#/units/29",
+      "canonical_record_exact": {
+        "id": "configuration-import",
+        "workload_ids": [
+          "lifecycle"
+        ],
+        "chart_id": "chart:aep-lifecycle-jobs",
+        "phase": 7,
+        "needs": [
+          "core",
+          "integrations"
+        ],
+        "optional_needs": [],
+        "namespace_role": "control",
+        "kind": "job",
+        "owner": "deployment",
+        "uninstall": "retain",
+        "multiplicity": "operation",
+        "postconditions": [
+          "candidate-revision-imported",
+          "no-activation"
+        ]
+      },
+      "prerequisite_rule": "All canonical unit needs, including Temporal bootstrap for core/integrations; complete source and immutable selected worker build.",
+      "product_action": "Import exact candidate configuration with no activation.",
+      "independent_postconditions": "Independent durable candidate/digest observation and unchanged active revision.",
+      "cleanup_owner_and_rule": "Product lifecycle retains state by canonical policy. Fixture resource owner may dispose only exact declared private trial objects/data after outcome freeze and quiescence; no shared namespace/database deletion.",
+      "w01_boundary": "component-subset only where declared in component graph; full canonical unit completion is never inferred"
+    },
+    {
+      "id": "workers",
+      "source_pointer": "docs/contracts/deployment.json#/units/30",
+      "canonical_record_exact": {
+        "id": "workers",
+        "workload_ids": [
+          "workers"
+        ],
+        "chart_id": "chart:aep-workers",
+        "phase": 7,
+        "needs": [
+          "configuration-import"
+        ],
+        "optional_needs": [],
+        "namespace_role": "control",
+        "kind": "release",
+        "owner": "deployment",
+        "uninstall": "drain_then_remove",
+        "multiplicity": "build_role",
+        "postconditions": [
+          "all-required-queues-polling",
+          "build-routing-qualified",
+          "runtime-controller-ready"
+        ]
+      },
+      "prerequisite_rule": "All canonical unit needs, including Temporal bootstrap for core/integrations; complete source and immutable selected worker build.",
+      "product_action": "Start every required queue for selected immutable worker build.",
+      "independent_postconditions": "Query every queue/build registration and runtime-controller readiness; no partial queue success.",
+      "cleanup_owner_and_rule": "Product lifecycle drains exact owned resources then removes them. Fixture owner independently verifies baseline and retains shared/stateful resources per canonical policy.",
+      "w01_boundary": "component-subset only where declared in component graph; full canonical unit completion is never inferred"
+    },
+    {
+      "id": "grafana-mcp",
+      "source_pointer": "docs/contracts/deployment.json#/units/31",
+      "canonical_record_exact": {
+        "id": "grafana-mcp",
+        "workload_ids": [
+          "grafana-mcp"
+        ],
+        "chart_id": "chart:grafana-mcp",
+        "phase": 7,
+        "needs": [
+          "integrations"
+        ],
+        "optional_needs": [],
+        "namespace_role": "integrations",
+        "kind": "release",
+        "owner": "deployment",
+        "uninstall": "drain_then_remove",
+        "multiplicity": "target",
+        "postconditions": [
+          "read-only-source-authority"
+        ]
+      },
+      "prerequisite_rule": "All canonical unit needs, including Temporal bootstrap for core/integrations; complete source and immutable selected worker build.",
+      "product_action": "Deploy read-only Grafana source adapter with scoped identity.",
+      "independent_postconditions": "Actual permitted reads and denied provisioning/write authority.",
+      "cleanup_owner_and_rule": "Product lifecycle drains exact owned resources then removes them. Fixture owner independently verifies baseline and retains shared/stateful resources per canonical policy.",
+      "w01_boundary": "component-subset only where declared in component graph; full canonical unit completion is never inferred"
+    },
+    {
+      "id": "victoriametrics-mcp",
+      "source_pointer": "docs/contracts/deployment.json#/units/32",
+      "canonical_record_exact": {
+        "id": "victoriametrics-mcp",
+        "workload_ids": [
+          "victoriametrics-mcp"
+        ],
+        "chart_id": "chart:victoriametrics-mcp",
+        "phase": 7,
+        "needs": [
+          "integrations"
+        ],
+        "optional_needs": [],
+        "namespace_role": "integrations",
+        "kind": "release",
+        "owner": "deployment",
+        "uninstall": "drain_then_remove",
+        "multiplicity": "target",
+        "postconditions": [
+          "read-only-source-authority"
+        ]
+      },
+      "prerequisite_rule": "All canonical unit needs, including Temporal bootstrap for core/integrations; complete source and immutable selected worker build.",
+      "product_action": "Deploy read-only metrics source adapter with scoped identity.",
+      "independent_postconditions": "Actual permitted reads and denied provisioning/write authority.",
+      "cleanup_owner_and_rule": "Product lifecycle drains exact owned resources then removes them. Fixture owner independently verifies baseline and retains shared/stateful resources per canonical policy.",
+      "w01_boundary": "component-subset only where declared in component graph; full canonical unit completion is never inferred"
+    },
+    {
+      "id": "observability-provisioning",
+      "source_pointer": "docs/contracts/deployment.json#/units/33",
+      "canonical_record_exact": {
+        "id": "observability-provisioning",
+        "workload_ids": [
+          "observability-resources"
+        ],
+        "chart_id": "chart:aep-observability-resources",
+        "phase": 7,
+        "needs": [
+          "configuration-import"
+        ],
+        "optional_needs": [
+          "grafana"
+        ],
+        "namespace_role": "observability",
+        "kind": "job",
+        "owner": "deployment",
+        "uninstall": "retain",
+        "multiplicity": "operation",
+        "postconditions": [
+          "owned-remote-assets",
+          "separate-provisioning-identity"
+        ]
+      },
+      "prerequisite_rule": "All canonical unit needs, including Temporal bootstrap for core/integrations; complete source and immutable selected worker build.",
+      "product_action": "Provision only declared remote assets using separate provisioning identity.",
+      "independent_postconditions": "Independent remote asset owner/identity and read-only agent inability to mutate.",
+      "cleanup_owner_and_rule": "Product lifecycle retains state by canonical policy. Fixture resource owner may dispose only exact declared private trial objects/data after outcome freeze and quiescence; no shared namespace/database deletion.",
+      "w01_boundary": "component-subset only where declared in component graph; full canonical unit completion is never inferred"
+    },
+    {
+      "id": "runtime-content",
+      "source_pointer": "docs/contracts/deployment.json#/units/34",
+      "canonical_record_exact": {
+        "id": "runtime-content",
+        "workload_ids": [
+          "runner",
+          "sandbox",
+          "skills"
+        ],
+        "chart_id": null,
+        "phase": 8,
+        "needs": [
+          "workers"
+        ],
+        "optional_needs": [],
+        "namespace_role": "control",
+        "kind": "runtime",
+        "owner": "deployment",
+        "uninstall": "retain",
+        "multiplicity": "single",
+        "postconditions": [
+          "sandbox-digest-and-role-closure",
+          "restricted-workspace-template",
+          "project-namespace-template-qualified",
+          "dedicated-runtime-template",
+          "root-child-independent-runtime-leases"
+        ]
+      },
+      "prerequisite_rule": "Verified runtime content and site authority, qualified workers/integrations, constrained project/runtime templates.",
+      "product_action": "Register verified exact runner/skills/tool closure and constrained templates.",
+      "independent_postconditions": "Independent digest/role closure, per-task/project isolation, distinct root/child runtime lease checks.",
+      "cleanup_owner_and_rule": "Product lifecycle retains state by canonical policy. Fixture resource owner may dispose only exact declared private trial objects/data after outcome freeze and quiescence; no shared namespace/database deletion.",
+      "w01_boundary": "component-subset only where declared in component graph; full canonical unit completion is never inferred"
+    },
+    {
+      "id": "site-connector",
+      "source_pointer": "docs/contracts/deployment.json#/units/35",
+      "canonical_record_exact": {
+        "id": "site-connector",
+        "workload_ids": [
+          "site-connector"
+        ],
+        "chart_id": "chart:aep-site-connector",
+        "phase": 8,
+        "needs": [
+          "integrations",
+          "configuration-import"
+        ],
+        "optional_needs": [],
+        "namespace_role": "site",
+        "kind": "release",
+        "owner": "deployment",
+        "uninstall": "drain_then_remove",
+        "multiplicity": "site",
+        "postconditions": [
+          "site-protocol-and-fencing"
+        ]
+      },
+      "prerequisite_rule": "Verified runtime content and site authority, qualified workers/integrations, constrained project/runtime templates.",
+      "product_action": "Deploy approved site connector under exact binding and fencing.",
+      "independent_postconditions": "Actual protocol/authentication/target identity and stale-generation denial.",
+      "cleanup_owner_and_rule": "Product lifecycle drains exact owned resources then removes them. Fixture owner independently verifies baseline and retains shared/stateful resources per canonical policy.",
+      "w01_boundary": "component-subset only where declared in component graph; full canonical unit completion is never inferred"
+    },
+    {
+      "id": "verification",
+      "source_pointer": "docs/contracts/deployment.json#/units/36",
+      "canonical_record_exact": {
+        "id": "verification",
+        "workload_ids": [
+          "lifecycle"
+        ],
+        "chart_id": "chart:aep-lifecycle-jobs",
+        "phase": 9,
+        "needs": [
+          "runtime-content"
+        ],
+        "optional_needs": [
+          "foundation",
+          "certificates",
+          "cnpg",
+          "barman",
+          "kafka-operator",
+          "credentials",
+          "app-db",
+          "temporal-db",
+          "redis",
+          "grafana-db",
+          "metrics",
+          "logs",
+          "kafka",
+          "traces",
+          "grafana",
+          "otel-node",
+          "otel-cluster",
+          "otel-export",
+          "application-schema",
+          "temporal-schema",
+          "temporal",
+          "temporal-bootstrap",
+          "core",
+          "integrations",
+          "configuration-import",
+          "workers",
+          "grafana-mcp",
+          "victoriametrics-mcp",
+          "observability-provisioning",
+          "site-connector",
+          "bootstrap-pull-credentials",
+          "knowledge-schema",
+          "memory-schema"
+        ],
+        "namespace_role": "control",
+        "kind": "job",
+        "owner": "deployment",
+        "uninstall": "retain",
+        "multiplicity": "operation",
+        "postconditions": [
+          "declared-synthetic-trial",
+          "independent-core-postconditions",
+          "exact-candidate-verification-authority",
+          "candidate-results-independent"
+        ]
+      },
+      "prerequisite_rule": "Exact staged candidate and ConfigurationVerificationGrant plus all prerequisites and prior-effects quiescence.",
+      "product_action": "Execute exact staged synthetic trial under candidate-bound verification grant.",
+      "independent_postconditions": "Independent durable core outcomes, exact candidate results and all effects reconciled; ordinary intake denied this grant.",
+      "cleanup_owner_and_rule": "Product lifecycle retains state by canonical policy. Fixture resource owner may dispose only exact declared private trial objects/data after outcome freeze and quiescence; no shared namespace/database deletion.",
+      "w01_boundary": "component-subset only where declared in component graph; full canonical unit completion is never inferred"
+    },
+    {
+      "id": "activation",
+      "source_pointer": "docs/contracts/deployment.json#/units/37",
+      "canonical_record_exact": {
+        "id": "activation",
+        "workload_ids": [
+          "lifecycle"
+        ],
+        "chart_id": "chart:aep-lifecycle-jobs",
+        "phase": 10,
+        "needs": [
+          "verification"
+        ],
+        "optional_needs": [],
+        "namespace_role": "control",
+        "kind": "job",
+        "owner": "deployment",
+        "uninstall": "retain",
+        "multiplicity": "operation",
+        "postconditions": [
+          "exact-revision-active",
+          "routes-and-approved-schedules-enabled",
+          "current-desired-and-review-evidence",
+          "verification-grant-fenced"
+        ]
+      },
+      "prerequisite_rule": "Independent approved exact-candidate evidence, desired/predecessor revision, current owner authorization and closed production gates.",
+      "product_action": "CAS validated desired revision then fence verification and enable approved intake/schedules.",
+      "independent_postconditions": "Independent current revision/predecessor, fenced grant, exact enabled routes/schedules and approved evidence.",
+      "cleanup_owner_and_rule": "Product lifecycle retains state by canonical policy. Fixture resource owner may dispose only exact declared private trial objects/data after outcome freeze and quiescence; no shared namespace/database deletion.",
+      "w01_boundary": "component-subset only where declared in component graph; full canonical unit completion is never inferred"
+    }
+  ],
+  "w01_source": "docs/contracts/implementation.json:199-209; docs/contracts/behavior/installation-and-upgrades.md:173",
+  "recommended_internal_boundary": {
+    "test_owned_type": "frozen ComponentTrial with exact source/artifact/render inventory, steps, target/owner snapshot and protected binding handles; never parse as ReleaseManifest or CompiledPlan",
+    "product_entrypoint": "aep_deployment.phases.component.execute_component_step(*, step, verified_artifacts, rendered_resources, target, ownership, ledger, cancel_event) -> immutable component receipt",
+    "entrypoint_status": "recommended new internal adapter; no accepted or existing API claimed",
+    "shared_logic": "Calls the same product verify/revalidate/apply/reconcile primitives used by full phase dispatch. No fake chart execution or mock database transition. It does not mark canonical unit state or accept an incomplete full plan.",
+    "production_graph": "Canonical core still depends on application-schema, temporal-bootstrap, redis, knowledge-schema, memory-schema. Temporal additions remain W-02; all catalog edges preserved exactly."
+  },
+  "component_steps": [
+    {
+      "id": "validate",
+      "needs": [],
+      "canonical_relation": [
+        "installer",
+        "platform"
+      ],
+      "action": "Verify exact component artifact inventory, target, tools, declared prerequisites and object owners without producing a complete-release plan."
+    },
+    {
+      "id": "coordination",
+      "needs": [
+        "validate"
+      ],
+      "canonical_relation": [
+        "foundation"
+      ],
+      "action": "Product bootstraps exact owned coordination object and acquires single-writer lock; setup must not precreate successful lock/receipt."
+    },
+    {
+      "id": "foundation",
+      "needs": [
+        "coordination"
+      ],
+      "canonical_relation": [
+        "foundation"
+      ],
+      "action": "Product creates approved private namespaces/default-deny/quota/identity resources."
+    },
+    {
+      "id": "pull-bindings",
+      "needs": [
+        "foundation"
+      ],
+      "canonical_relation": [
+        "bootstrap-pull-credentials"
+      ],
+      "action": "Product directly imports/verifies declared operator image-pull bindings."
+    },
+    {
+      "id": "operators",
+      "needs": [
+        "pull-bindings"
+      ],
+      "canonical_relation": [
+        "certificates",
+        "cnpg",
+        "barman"
+      ],
+      "action": "Product installs absent qualified dependencies; separate reuse trial starts from independently owned compatible baseline and must not mutate it."
+    },
+    {
+      "id": "credentials",
+      "needs": [
+        "operators"
+      ],
+      "canonical_relation": [
+        "credentials"
+      ],
+      "action": "Product imports/generates exact application/knowledge/memory/collector/API bindings; setup supplies protected source values/IdP only."
+    },
+    {
+      "id": "app-db",
+      "needs": [
+        "credentials"
+      ],
+      "canonical_relation": [
+        "app-db"
+      ],
+      "action": "Product creates actual database cluster/pooler/backup/three-domain ownership, not fixture SQL DDL."
+    },
+    {
+      "id": "redis",
+      "needs": [
+        "credentials"
+      ],
+      "canonical_relation": [
+        "redis"
+      ],
+      "action": "Product deploys actual Redis/Sentinel component; broader cache qualification stays outside this trial."
+    },
+    {
+      "id": "collectors",
+      "needs": [
+        "credentials"
+      ],
+      "canonical_relation": [
+        "otel-node",
+        "otel-cluster",
+        "otel-export"
+      ],
+      "action": "Product deploys verified collectors and performs bounded canary path using fixture-owned synthetic sinks; tests separately declare outage."
+    },
+    {
+      "id": "schemas",
+      "needs": [
+        "app-db"
+      ],
+      "canonical_relation": [
+        "application-schema",
+        "knowledge-schema",
+        "memory-schema"
+      ],
+      "action": "Product runs exact migration Jobs; observer reads resulting schema/ledger through separate SQL identity."
+    },
+    {
+      "id": "api-component",
+      "needs": [
+        "schemas",
+        "redis",
+        "collectors"
+      ],
+      "canonical_relation": [
+        "core:api-workload-only"
+      ],
+      "action": "Use actual core chart API workload (packaging workload api, image:aep-backend), implemented server entrypoint and shared product apply handler. Test-owned projection is a separate immutable ComponentTrial input; no canonical core completion or production skip-dependencies flag."
+    },
+    {
+      "id": "authenticated-admission",
+      "needs": [
+        "api-component"
+      ],
+      "canonical_relation": [
+        "core:api-workload-only"
+      ],
+      "action": "Real TLS/OIDC login -> /v1/session -> POST /v1/tenants/{tenant_id}/projects -> 202; independent SQL observes new durable rows. No in-process TestClient/MockTransport is deployed API proof."
+    },
+    {
+      "id": "cleanup",
+      "needs": [
+        "authenticated-admission"
+      ],
+      "canonical_relation": [],
+      "action": "After outcome freeze stop/reconcile exact product jobs/releases; fixture owner disposes only declared trial resources under its existing authority and independently compares retained baseline."
+    }
+  ],
+  "exact_api_postcondition": {
+    "source": [
+      "src/ai_support/api.py:275-294",
+      "src/ai_support/domain.py:211-236",
+      "tests/integration/test_foundation_oracle.py:127-163"
+    ],
+    "action": "Authenticate through real deployed OIDC/TLS; use session CSRF/origin/contract headers and fresh idempotency key; request only project creation.",
+    "sql": "Read aep.project_provisioning_receipts and aep.access_projects by exact tenant/project/receipt; verify two bootstrap role assignments and one matching aep.idempotency_requests row with status202. Compare zero baseline for this new operation before POST.",
+    "forbidden": "Fixture may seed only declared identity/current-grant prerequisites before trial; never sessions, target project, receipt, idempotency or successful migration/handler rows. Independent observer uses SELECT-only separate connection.",
+    "qualification_limit": "Durable admitted/pending request only; no workflow completion, full core, candidate activation or production installation."
+  },
+  "global_failure_rules": [
+    "Lock loss stops new mutations; reconcile in-flight actual Jobs/Helm and prove previous writer quiescent before takeover.",
+    "Record interrupted/uncertain completion; replay queries authoritative state/checksums, never retries blindly or treats local receipt/Helm status alone as success.",
+    "Changed target/plan/artifact/ownership denies before new mutation.",
+    "Recovery is separate from product trial; freeze failure before fixture intervention.",
+    "No blanket rollback of database state; retain canonical data/namespace/platform ownership."
+  ]
+}

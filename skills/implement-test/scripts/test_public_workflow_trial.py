@@ -1,150 +1,23 @@
 #!/usr/bin/env python3
-from test_implement_catalog import successful_verification
-
+"""Public invocation evidence, with fake native processes and private SQLite."""
 import unittest
 import subprocess
 import sys
 import tempfile
-import json
+import time
 import tomllib
-from contextlib import redirect_stdout
-from io import StringIO
 from pathlib import Path
 from unittest import mock
 import public_workflow_trial as trial
-from public_workflow_trial import observe_event, concurrency
+from public_workflow_trial import observe_event
+from test_implement_observation import ProjectFixture
 
 
 class ObservationTests(unittest.TestCase):
-    def test_frozen_guard_blocks_initial_and_continuation_launch(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary).resolve()
-            with mock.patch.object(trial, "invoke") as invoke:
-                with self.assertRaisesRegex(ValueError, "catalog drift"):
-                    trial.run_project(root, root, "codex", "objective", 10, root / "first",
-                                      verify_frozen=mock.Mock(side_effect=ValueError("catalog drift")))
-                invoke.assert_not_called()
-            binding = (root / "run", {"status": "done"}, {"revisions": [{"sha256": "a" * 64}]})
-            with mock.patch.object(trial, "invoke", return_value=({}, "session")) as invoke, \
-                    mock.patch.object(trial, "observe_binding", return_value=binding), \
-                    mock.patch.object(trial, "initial_failure", return_value=None), \
-                    mock.patch.object(trial, "read", return_value={}):
-                guard = mock.Mock(side_effect=[None, ValueError("catalog drift")])
-                with self.assertRaisesRegex(ValueError, "catalog drift"):
-                    trial.run_project(root, root, "codex", "objective", 10, root / "second", verify_frozen=guard)
-                self.assertEqual(invoke.call_count, 1)
-                self.assertEqual(guard.call_count, 2)
-
     def test_failed_native_project_is_not_downgraded_by_incomplete_peer(self):
         self.assertEqual(trial.combined_outcome([{"status": "FAIL"}, {"status": "PARTIAL"}]), "FAIL")
         self.assertEqual(trial.combined_outcome([{"status": "PASS"}, {"status": "PARTIAL"}]), "PARTIAL")
         self.assertEqual(trial.combined_outcome([{"status": "PASS"}, {"status": "PASS"}]), "PASS")
-    def test_multi_project_acceptance_requires_typed_capacity_and_all_cli_cases(self):
-        import workflow_automatic
-        import implement_statistics
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            home, repo, evidence = root / "home", root / "repo", root / "evidence"
-            runs = [home / "implement" / name / ("run-" + name) for name in ("a", "b")]
-            for run in runs:
-                run.mkdir(parents=True)
-            sample = {"shared_admitted": list(map(str, runs)), "shared_workers": 2,
-                      "shared_worktrees": 16}
-            documents = {}
-            for index, folder in enumerate((evidence, evidence / "project-b")):
-                documents[folder / "public-invocations.json"] = {"run_id": runs[index].name}
-                documents[folder / "initial-invocation.json"] = {
-                    "session_sha256": str(index) * 64, "started_monotonic_ns": 1,
-                    "finished_monotonic_ns": 10, "samples": [sample]}
-
-            def context(run):
-                scope = "project-a" if run == runs[0] else "project-b"
-                return ({"logical_project_root": str(repo / scope),
-                         "git_common_dir": str(repo / ".git"), "automatic_outer": True},
-                        {"revisions": [{"sha256": "a" * 64}]})
-
-            with mock.patch.object(trial, "read", side_effect=documents.__getitem__), mock.patch.object(
-                trial, "validate_run", side_effect=context
-            ), mock.patch.object(trial, "validate_receipt"), mock.patch.object(
-                workflow_automatic, "verify_delivery"
-            ), mock.patch.object(implement_statistics, "require_complete") as reporting, mock.patch.object(
-                trial.subprocess, "run"
-            ) as command:
-                for invalid in (None, True, -1, 5):
-                    sample["shared_workers"] = invalid
-                    with self.assertRaisesRegex(ValueError, "capacity proof"):
-                        trial.validate_projects(evidence, repo, home)
-                command.assert_not_called()
-                sample["shared_workers"] = 2
-                command.side_effect = [subprocess.CompletedProcess([], 0, value, "")
-                                       for value in ("hello world\n", "\n", "one two three\n")]
-                self.assertEqual(trial.validate_projects(evidence, repo, home)["status"], "PASS")
-                self.assertEqual(command.call_count, 3)
-                self.assertEqual(reporting.call_args_list[-2:], [mock.call(run) for run in runs])
-                command.reset_mock()
-                reporting.side_effect = [None, implement_statistics.StatisticsError("missing reporting")]
-                with self.assertRaisesRegex(implement_statistics.StatisticsError, "missing reporting"):
-                    trial.validate_projects(evidence, repo, home)
-                command.assert_not_called()
-
-    def test_shared_capacity_requires_all_three_typed_bounds(self):
-        valid = {"shared_admitted": ["a", "b", "c", "d"], "shared_workers": 4,
-                 "shared_worktrees": 16}
-        # Retained trees still count while no workers are active.
-        trial.validate_shared_capacity([valid, {**valid, "shared_workers": 0}], ["a", "b"])
-        for field, invalids in {
-            "shared_admitted": [None, True, "ab", ["a", "b", "c", "d", "e"],
-                                ["a", "b", "a"], ["a", "b", None], ["a", "b", ""]],
-            "shared_workers": [None, True, -1, 5, 1.0, "1"],
-            "shared_worktrees": [None, True, -1, 17, 1.0, "1"],
-        }.items():
-            for invalid in invalids:
-                with self.subTest(field=field, invalid=invalid), self.assertRaisesRegex(ValueError, "capacity proof"):
-                    trial.validate_shared_capacity([{**valid, field: invalid}], ["a", "b"])
-            missing = {key: value for key, value in valid.items() if key != field}
-            with self.assertRaisesRegex(ValueError, "capacity proof"):
-                trial.validate_shared_capacity([missing], ["a", "b"])
-        for samples in ([], None, [None], [{**valid, "shared_admitted": ["a"]}]):
-            with self.assertRaisesRegex(ValueError, "capacity proof"):
-                trial.validate_shared_capacity(samples, ["a", "b"])
-
-    def test_sampler_counts_retained_trees_in_waiting_objectives(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            home = Path(temporary).resolve()
-            run = home / "implement/project/run-test"
-            trial.write(home / "workflow-capacity/reservations.json", {"runs": {
-                "a": {"admitted": True, "workers": ["worker"], "worktrees": ["one"]},
-                "b": {"admitted": True, "workers": [], "worktrees": ["two", "three"]}}})
-            with mock.patch.object(trial, "observe_binding", return_value=(
-                run, {}, {"revisions": [{"sha256": "a" * 64}]}
-            )):
-                observed = trial.sample(home, "session", home / "repo", {}, 1)
-            self.assertEqual(observed["shared_worktrees"], 3)
-            self.assertEqual(observed["shared_workers"], 1)
-            self.assertEqual(observed["shared_admitted"], ["a", "b"])
-
-    def test_forced_cleanup_rejects_either_public_invocation(self):
-        good = {
-            'schema': 'implement-test/native-invocation-v3', 'exit_code': 0,
-            'completed': True, 'timed_out': False, 'observer_complete': True,
-            'cleanup_verified': True, 'forced_cleanup': False,
-            'session_sha256': 'a' * 64,
-        }
-        run = Path('/disposable/run-test')
-        for forced in ('initial', 'continuation'):
-            values = {name: {**good, 'forced_cleanup': name == forced}
-                      for name in ('initial', 'continuation')}
-            receipt = {
-                'schema': 'implement-test/public-invocations-v3', 'skill': 'implement',
-                'run_id': run.name, 'objective_sha256': 'b' * 64,
-                'intervened': False, 'entry': 'direct', 'rerun_status': 'ALREADY_COMPLETE',
-                'delivery_sha256': trial.digest({}),
-                **{name: {'path': name + '-invocation.json', 'sha256': trial.digest(value)}
-                   for name, value in values.items()},
-            }
-            with mock.patch.object(trial, 'read', side_effect=[receipt, {}, values['initial'], values['continuation']]):
-                with self.assertRaisesRegex(ValueError, 'native invocation did not complete'):
-                    trial.validate_receipt(Path('/disposable/public-invocations.json'), run, 'b' * 64)
 
     def test_codex_launcher_allows_only_owned_git_and_private_state(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -185,7 +58,7 @@ class ObservationTests(unittest.TestCase):
     def test_failed_native_commands_keep_only_allowlisted_diagnostics(self):
         event = {'type': 'item.completed', 'item': {
             'type': 'command_execution', 'exit_code': 1,
-            'command': 'python3 /private/skill/workflow_intake.py accept --secret value',
+            'command': 'python3 /private/skill/workflow_local.py execute --secret value',
             'aggregated_output': '{"code":"UNSAFE_STATE","error":"private secret"}\nOperation not permitted',
         }}
         observed = observe_event(event, 'codex')
@@ -209,94 +82,26 @@ class ObservationTests(unittest.TestCase):
         self.assertEqual(trial.initial_failure({**native, 'observer_complete': False}, None)['status'], 'PARTIAL')
         self.assertEqual(trial.initial_failure({**native, 'observer_complete': False, 'exit_code': 1}, None)['status'], 'FAIL')
 
-    def test_public_receipt_is_consumable_by_generation_lifecycle(self):
-        # Exercise the real launcher/lifecycle filesystem boundary. Native
-        # execution and semantic content are separate contracts, stubbed here.
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary).resolve()
-            seed = root / 'seed'
-            seed.mkdir()
-            (seed / 'README.md').write_text('fixture\n')
-            private = root / 'private'
-            with mock.patch.object(trial.lifecycle, "_validate_runtime_preflight"), mock.patch.object(
-                    trial.lifecycle.catalog, "preflight", return_value={
-                        "schema": "implement-test/preflight-v2", "status": "PASS",
-                        "catalog": trial.lifecycle.catalog.snapshot(), "stages_sha256": "a" * 64, "verification": successful_verification(), "verification_sha256": trial.lifecycle.catalog.digest(successful_verification())}):
-                fixture = trial.lifecycle.prepare(private, seed)
-            generation = fixture['generation_id']
-            evidence = Path(fixture['evidence'])
-            run_dir = Path(fixture['agent_home']) / 'implement/runs/test-run'
-            coordinator = run_dir / 'execution/FEAT-001/coordinator.json'
-            trial.write(coordinator, {'status': 'delivered'})
-            objective = root / 'objective.md'
-            objective.write_text('Build the fixture.')
-            objective_state = {'revisions': [{'sha256': 'a' * 64}]}
-            binding = (run_dir, {'status': 'done'}, objective_state)
-            native = {
-                'exit_code': 0, 'completed': True, 'observer_complete': True,
-                'cleanup_verified': True, 'forced_cleanup': False,
-            }
-            output = StringIO()
-            with (
-                mock.patch.object(sys, 'argv', [
-                    'public_workflow_trial.py', '--generation', generation,
-                    '--objective', str(objective),
-                ]),
-                mock.patch.object(trial.lifecycle, 'default_root', return_value=private),
-                mock.patch.object(trial.lifecycle.catalog, 'runtime_hooks', return_value={'fixture': True}),
-                mock.patch('agent_runtime.installed_skills_dir', return_value=trial.lifecycle.catalog.anchor()),
-                mock.patch.object(trial, 'invoke', side_effect=lambda *args: (native, 'fixture-session')) as invoked,
-                mock.patch.object(trial, 'validate_projects', return_value={'status': 'PASS'}),
-                mock.patch.object(trial, 'observe_binding', return_value=binding),
-                mock.patch.object(trial, 'validate_receipt', return_value={}),
-                redirect_stdout(output),
-            ):
-                self.assertEqual(trial.main(), 0)
-            requests = [call.args[3] for call in invoked.call_args_list]
-            initial = [text for text in requests if not text.startswith('$implement continue ')]
-            self.assertEqual(len(initial), 2)
-            self.assertTrue(all(text.endswith(trial.OUTER_MEMORY_HANDOFF) for text in initial))
-            continuations = [text for text in requests if text.startswith('$implement continue ')]
-            self.assertEqual(len(continuations), 2)
-            self.assertTrue(all(trial.OUTER_MEMORY_HANDOFF not in text for text in continuations))
-            receipt = Path(json.loads(output.getvalue())['receipt'])
-            manifest = evidence / 'live-results.json'
-            head = subprocess.check_output(
-                ['git', 'rev-parse', 'HEAD'], cwd=fixture['project'], text=True,
-            ).strip()
-            trial.write(manifest, {'status': 'PASS', 'project_head': head})
-            scripts = Path(trial.__file__).resolve().parents[2] / 'worktree/scripts'
-            with mock.patch('implement_semantics.validate_results', return_value=[]) as semantics, mock.patch('implement_browser.validate') as browser, mock.patch.object(trial.lifecycle.catalog, 'runtime_hooks', return_value={'fixture': True}):
-                result = trial.lifecycle.validate_results(
-                    private, generation, manifest, run_dir, receipt, scripts,
-                )
-            self.assertEqual(result['status'], 'RESULTS_VALID')
-            browser.assert_called_once()
-            self.assertEqual(receipt, evidence / 'public-invocations.json')
-            self.assertEqual(semantics.call_args.kwargs['invocation_receipt'], receipt)
-            self.assertFalse((run_dir / 'evidence').exists())
-            for name in ('initial', 'continuation'):
-                row = trial.read(receipt)[name]
-                self.assertEqual(trial.digest(trial.read(evidence / row['path'])), row['sha256'])
-
     def native_stub(self, code, *, text='fixture', observation_interval=3):
         # Actual process/pipe tests with synthetic events, never native-agent proof.
         original = subprocess.Popen
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary).resolve()
             with (mock.patch.object(trial.subprocess, 'Popen', side_effect=lambda command, **kwargs:
-                                   original([sys.executable, '-c', code], **kwargs))):
+                                   original([sys.executable, '-c', code], **kwargs)),
+                  mock.patch.object(trial, 'PROJECT_WAIT_SECONDS', 5),
+                  mock.patch('builtins.print')):
                 return trial.invoke_stream(root, root, 'claude', text, observation_interval)[0]
 
     def test_drains_buffered_completion_before_return(self):
-        value = self.native_stub("import sys; sys.stdin.read(); print('{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false}')")
+        value = self.native_stub("import sys; sys.stdin.readline(); print('{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false}')")
         self.assertTrue(value['completed'])
         self.assertTrue(value['observer_complete'])
         self.assertTrue(value['cleanup_verified'])
         self.assertFalse(value['forced_cleanup'])
 
     def test_slow_stdin_and_silence_continue_across_observation_intervals(self):
-        value = self.native_stub("import time,sys; time.sleep(.2); sys.stdin.read(); print('{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false}')",
+        value = self.native_stub("import time,sys; time.sleep(.2); sys.stdin.readline(); print('{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false}')",
                                  text='x'*128*1024, observation_interval=.05)
         self.assertFalse(value['timed_out'])
         self.assertFalse(value['forced_cleanup'])
@@ -304,94 +109,183 @@ class ObservationTests(unittest.TestCase):
         self.assertTrue(value['cleanup_verified'])
         self.assertGreaterEqual(value['elapsed_ms'], 200)
 
-    @unittest.skipUnless(hasattr(__import__('os'), 'fork'), 'process-group case requires POSIX')
     def test_descendant_pipe_cannot_certify_clean_completion(self):
-        value = self.native_stub("import os,time,sys; sys.stdin.read(); child=os.fork(); time.sleep(30) if child == 0 else None", observation_interval=.05)
+        value = self.native_stub("import os,time,sys; sys.stdin.readline(); child=os.fork(); time.sleep(30) if child == 0 else None", observation_interval=.05)
         self.assertFalse(value['timed_out'])
         self.assertTrue(value['forced_cleanup'])
         self.assertLess(value['elapsed_ms'], 10000)
-
-    def test_slot_refill_requires_admission_and_surviving_peer(self):
-        def sample(tasks, admitted, ready):
-            return {'waves':[{'wave':'FEAT-001/WAVE-001','native_running':{task:'native-'+task for task in tasks},
-                              'admitted':{task:'receipt-'+task for task in admitted},'ready':ready}]}
-        before=sample(['one','peer'],[],['next'])
-        admitted=sample(['peer'],['one'],['next'])
-        refilled=sample(['peer','next'],['one'],[])
-        self.assertEqual(concurrency([before,admitted,refilled]),(2,True))
-        self.assertEqual(concurrency([before, sample(['peer','next'],[],[])]),(2,False))
-        self.assertEqual(concurrency([sample(['one'],[],['next']), sample(['next'],['one'],[])]),(1,False))
-
-    def test_refill_survives_termination_before_admission(self):
-        def snap(running, admitted=(), ready=()):
-            return {'waves': [{'wave': 'w', 'native_running': running,
-                               'admitted': dict.fromkeys(admitted, 'receipt'), 'ready': list(ready)}]}
-        before = snap({'one': 'n1', 'peer': 'n2'}, ready=['next'])
-        terminated = snap({'peer': 'n2'}, ready=['next'])
-        admitted = snap({'peer': 'n2'}, admitted=['one'])
-        refilled = snap({'peer': 'n2', 'next': 'n3'}, admitted=['one'])
-        self.assertEqual(concurrency([before, terminated, admitted, refilled]), (2, True))
-        self.assertEqual(concurrency([before, terminated, terminated, admitted, refilled]), (2, True))
-        # An interrupted/restarted peer cannot bridge the gap. Neither can a
-        # replacement which started before the departed result was admitted.
-        for gap in (snap({}), snap({'peer': 'different'}), snap({'peer': 'n2', 'next': 'n3'})):
-            self.assertEqual(concurrency([before, terminated, gap, admitted, refilled]), (2, False))
-
-    def test_restarted_peer_and_duplicate_native_sessions_cannot_prove_refill(self):
-        def snap(running, admitted=(), ready=()):
-            return {'waves':[{'wave':'w', 'native_running':running,
-                              'admitted':dict.fromkeys(admitted,'receipt'), 'ready':list(ready)}]}
-        before = snap({'one':'n1', 'peer':'n2'}, ready=['next'])
-        restarted = snap({'peer':'n3', 'next':'n4'}, admitted=['one'])
-        self.assertEqual(concurrency([before,restarted]), (2,False))
-        with self.assertRaisesRegex(ValueError, 'one native worker'):
-            concurrency([snap({'one':'n1','two':'n1'})])
-
-    def test_recovered_peer_can_survive_the_actual_admission_release(self):
-        def snap(running, admitted=(), ready=('next',)):
-            return {'waves': [{'wave': 'w', 'native_running': running,
-                               'admitted': dict.fromkeys(admitted, 'receipt'), 'ready': list(ready)}]}
-        # Native departure does not release the occupied slot. Recovery can
-        # finish before admission, with its fresh peer spanning the release.
-        history = [snap({'one': 'n1', 'peer': 'n2'}), snap({'one': 'n1'}),
-                   snap({}), snap({'peer': 'n3'}),
-                   snap({'peer': 'n3'}, admitted=['one']),
-                   snap({'peer': 'n3', 'next': 'n4'}, admitted=['one'], ready=[])]
-        self.assertEqual(concurrency(history), (2, True))
-        self.assertEqual(concurrency(history[:3] + [history[3]] * 3 + history[4:]), (2, True))
-
-    def test_admission_release_needs_a_prior_peer_and_later_replacement(self):
-        def snap(running, admitted=(), ready=('next',)):
-            return {'waves': [{'wave': 'w', 'native_running': running,
-                               'admitted': dict.fromkeys(admitted, 'receipt'), 'ready': list(ready)}]}
-        before = snap({'one': 'n1', 'peer': 'n2'})
-        departed = snap({'peer': 'n2'})
-        admitted = snap({'peer': 'n2'}, admitted=['one'])
-        refilled = snap({'peer': 'n2', 'next': 'n4'}, admitted=['one'], ready=[])
-        cases = {
-            'peer starts at admission': [before, snap({}), admitted, refilled],
-            'replacement starts at admission': [before, departed, refilled],
-            'peer disappears after admission': [before, departed, admitted,
-                                                snap({}, admitted=['one']), refilled],
-            'peer restarts after admission': [before, departed, admitted,
-                                             snap({'peer': 'n3'}, admitted=['one']),
-                                             snap({'peer': 'n3', 'next': 'n4'}, admitted=['one'])],
-            'replacement starts before admission': [before,
-                snap({'peer': 'n2', 'next': 'n4'}), admitted, refilled],
-        }
-        for name, history in cases.items():
-            with self.subTest(name=name):
-                self.assertEqual(concurrency(history), (2, False))
 
     def test_agent_message_does_not_certify_completed_continuation(self):
         value = observe_event({'item':{'type':'agent_message','text':'ALREADY_COMPLETE was not reached'}}, 'codex')
         self.assertNotIn('already_complete', value)
         self.assertFalse(value['complete'])
 
-    def test_non_native_task_declarations_cannot_prove_concurrency(self):
-        self.assertEqual(observe_event({'tasks':[{'status':'running'}]},'codex')['children'],{})
-        self.assertEqual(observe_event({'type':'assistant','parent_tool_use_id':'tool'},'claude')['children'],{})
+
+    def test_public_continue_preserves_current_sqlite_delivery(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            fixture = ProjectFixture(root)
+            fixture.finish()
+            native = {"schema": "implement-test/native-invocation-v3", "exit_code": 0,
+                      "completed": True, "timed_out": False, "observer_complete": True,
+                      "cleanup_verified": True, "forced_cleanup": False, "samples": []}
+            invocations = [({**native, "session_sha256": "1" * 64}, "first"),
+                           ({**native, "session_sha256": "2" * 64}, "second")]
+            original_discover = trial.observation.discover
+            calls = 0
+            def discover(*args):
+                nonlocal calls
+                calls += 1
+                return None if calls == 1 else original_discover(*args)
+            with mock.patch.object(trial, "invoke", side_effect=invocations) as invoked, mock.patch.object(
+                    trial.observation, "discover", side_effect=discover):
+                result = trial.run_project(fixture.project, fixture.home, "codex", "fixture", 30, root / "evidence")
+            self.assertEqual(result["status"], "PASS")
+            self.assertEqual(invoked.call_args_list[1].args[3], "$implement continue " + str(fixture.project))
+            receipt = trial.read(root / "evidence/public-invocations.json")
+            self.assertEqual(receipt["rerun_status"], "completed_unchanged")
+            self.assertNotIn("objective_sha256", receipt)
+            self.assertEqual(trial.validate_receipt(root / "evidence/public-invocations.json", fixture.run,
+                             receipt["plan_sha256"])["observed_max_workers"], 0)
+            terminal = root / "evidence/continuation-invocation.json"
+            trial.write(terminal, {**trial.read(terminal), "forced_cleanup": True})
+            with self.assertRaisesRegex(ValueError, "native invocation"):
+                trial.validate_receipt(root / "evidence/public-invocations.json", fixture.run, receipt["plan_sha256"])
+
+    def test_frozen_guard_blocks_initial_and_continuation_launch(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            fixture = ProjectFixture(root)
+            fixture.finish()
+            native = {"exit_code": 0, "forced_cleanup": False, "observer_complete": True,
+                      "cleanup_verified": True, "completed": True}
+            for count in (0, 1):
+                original_discover = trial.observation.discover
+                calls = 0
+                def discover(*args):
+                    nonlocal calls
+                    calls += 1
+                    return None if calls == 1 else original_discover(*args)
+                with mock.patch.object(trial, "invoke", return_value=(native, "fixture")) as invoke, mock.patch.object(
+                        trial.observation, "discover", side_effect=discover):
+                    guard = mock.Mock(side_effect=[None] * count + [ValueError("catalog drift")])
+                    with self.assertRaisesRegex(ValueError, "catalog drift"):
+                        trial.run_project(fixture.project, fixture.home, "codex", "objective", 30,
+                                          root / str(count), verify_frozen=guard)
+                    self.assertEqual(invoke.call_count, count)
+
+    def test_current_shared_capacity_limit_and_missing_observation(self):
+        valid = {"shared_admitted": ["a", "b"], "shared_workers": 8}
+        trial.validate_shared_capacity([valid], [["a"], ["b"]])
+        trial.validate_shared_capacity([valid], [["earlier-a", "a"], ["b", "later-b"]])
+        for invalid in (True, -1, 9, 1.0, "1"):
+            with self.assertRaisesRegex(ValueError, "capacity proof"):
+                trial.validate_shared_capacity([{**valid, "shared_workers": invalid}], [["a"], ["b"]])
+        with self.assertRaises(trial.observation.ObservationIncomplete):
+            trial.validate_shared_capacity([], [["a"], ["b"]])
+        with self.assertRaises(trial.observation.ObservationIncomplete):
+            trial.validate_shared_capacity([{**valid, "shared_admitted": ["a"]}], [["a"], ["b"]])
+
+    def test_sampler_observes_current_registry_not_old_bindings(self):
+        with tempfile.TemporaryDirectory() as directory:
+            fixture = ProjectFixture(Path(directory).resolve())
+            fixture.bind()
+            fixture.store.reserve_ready(fixture.run.name, 1)
+            observed = trial.sample(fixture.home, "outer-session", fixture.project, {}, 1)
+            self.assertEqual(observed["shared_workers"], 1)
+            self.assertEqual(observed["tasks"][0]["status"], "reserved")
+            self.assertNotIn("native_running", observed)
+            self.assertNotIn("shared_worktrees", observed)
+
+    def test_claude_stream_keeps_real_owned_process_until_project_quiescence(self):
+        # Fake CLI protocol only: a result does not close this input session.
+        original = subprocess.Popen
+        processes, commands, environments = [], [], []
+        terminal_checks = 0
+        code = ("import json,sys; frame=json.loads(sys.stdin.readline()); "
+                "assert frame['type']=='user' and frame['message']['content']=='fixture'; "
+                "print(json.dumps({'type':'result','subtype':'success','is_error':False}),flush=True); "
+                "sys.stdin.read()")
+        def launch(command, **kwargs):
+            commands.append(command)
+            environments.append(kwargs['env'])
+            process = original([sys.executable, '-c', code], **kwargs)
+            processes.append(process)
+            return process
+        def terminal(_):
+            nonlocal terminal_checks
+            terminal_checks += 1
+            self.assertIsNone(processes[0].poll())
+            return terminal_checks >= 2
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            with (mock.patch.object(trial.subprocess, 'Popen', side_effect=launch),
+                  mock.patch.object(trial.observation, 'discover', return_value={'project': 'fixture'}),
+                  mock.patch.object(trial.observation, 'project_terminal', side_effect=terminal),
+                  mock.patch.object(trial, 'PROJECT_WAIT_SECONDS', 5)):
+                result, _ = trial.invoke_stream(root, root, 'claude', 'fixture', 30)
+            self.assertEqual(commands[0][commands[0].index('--input-format') + 1], 'stream-json')
+            self.assertEqual(environments[0]['LOCAL_WORKFLOW_STATE_HOME'], str(root / 'agent-workflows'))
+            self.assertEqual(terminal_checks, 2)
+            self.assertTrue(result['completed'])
+            self.assertTrue(result['cleanup_verified'])
+            self.assertFalse(result['forced_cleanup'])
+            self.assertFalse(result['timed_out'])
+
+    def test_codex_owning_app_stays_open_after_turn_until_project_quiescence(self):
+        import hashlib
+        import native_app_server
+        from types import SimpleNamespace
+        checks = []
+        class Server:
+            def __init__(self, command, project, environment, notify, **kwargs):
+                self.process = SimpleNamespace(pid=999999, returncode=None)
+                self.stdout_hash = hashlib.sha256()
+                self.stderr_hash = hashlib.sha256()
+                self.cleanup_verified, self.forced_cleanup = True, False
+                self.notify, self.closed = notify, False
+            def request(self, method, params, **kwargs):
+                if method == 'config/read':
+                    return {'config': {}}
+                if method == 'thread/start':
+                    return {'thread': {'id': 'fixture-native'}}
+                if method == 'turn/start':
+                    self.notify({'method':'turn/completed', 'params': {
+                        'threadId':'fixture-native', 'turn': {'status':'completed'}}})
+                return {}
+            def send(self, value):
+                pass
+            def receive(self, timeout):
+                pass
+            def close(self):
+                checks.append('closed')
+                self.process.returncode = 0
+        def terminal(_):
+            self.assertNotIn('closed', checks)
+            checks.append('observed')
+            return len(checks) == 2
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            with (mock.patch.object(native_app_server, 'NativeServer', Server),
+                  mock.patch.object(native_app_server, 'child_snapshot', return_value={}),
+                  mock.patch.object(trial, 'codex_command', return_value=['fixture']),
+                  mock.patch.object(trial, 'validate_codex_permissions'),
+                  mock.patch.object(trial, 'sample', return_value=None),
+                  mock.patch.object(trial.observation, 'discover', return_value={}),
+                  mock.patch.object(trial.observation, 'project_terminal', side_effect=terminal)):
+                result, _ = trial.invoke_codex(root, root, 'fixture', 30)
+            self.assertEqual(checks, ['observed', 'observed', 'closed'])
+            self.assertTrue(result['completed'])
+            self.assertTrue(result['cleanup_verified'])
+
+    def test_project_wait_is_bounded_read_only_observation(self):
+        with (mock.patch.object(trial.observation, 'discover', return_value={'state': 'active'}),
+              mock.patch.object(trial.observation, 'project_terminal', return_value=False),
+              mock.patch.object(trial, 'invoke') as invoke):
+            with self.assertRaises(trial.observation.ObservationIncomplete):
+                trial.wait_project(Path('/fixture'), Path('/project'), time.monotonic() + .01)
+            invoke.assert_not_called()
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

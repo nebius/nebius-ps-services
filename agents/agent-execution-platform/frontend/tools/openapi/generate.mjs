@@ -23,6 +23,35 @@ const cacheNames = [
   "ServiceModelBinding",
   "ServiceModelCacheAdmission",
 ];
+const specialistNames = [
+  "AgentSettings",
+  "AgentDefinitionCreate",
+  "AgentDefinitionRevision",
+  "AgentDefinitionCommand",
+  "AgentDefinition",
+  "AgentDefinitionPage",
+  "AgentProfileReference",
+  "AgentProfile",
+  "AgentProfilePage",
+  "RequestedModelBinding",
+  "ResolvedModelBinding",
+  "ModelBindingReference",
+  "SpecialistAssessment",
+  "DecisionTaskInput",
+  "DecisionTaskResult",
+  "TroubleshootingTaskInput",
+  "TroubleshootingTaskResult",
+  "JudgeTaskInput",
+  "JudgeTaskResult",
+  "WorkspaceAgentAttachmentCreate",
+  "WorkspaceAgentAttachmentUpdate",
+  "WorkspaceAgentAttachment",
+  "WorkspaceAgentAttachmentPage",
+  "RunCreate",
+  "RunExecutionSnapshot",
+  "TaskLaunch",
+  "TaskResult",
+];
 
 const source = new URL("../../../docs/contracts/openapi.json", import.meta.url);
 const schema = new URL(
@@ -44,6 +73,7 @@ const names = new Set([
   "ProjectProvisioningReceipt",
   "ModelConnection",
   ...cacheNames,
+  ...specialistNames,
 ]);
 const pending = [...names];
 while (pending.length) {
@@ -70,7 +100,12 @@ const document = JSON.parse(bytes.toString());
 document.components.schemas = {
   ...document.components.schemas,
   ...Object.fromEntries(
-    cacheNames.map((name) => [
+    [
+      ...cacheNames,
+      "DecisionTaskResult",
+      "TroubleshootingTaskResult",
+      "JudgeTaskResult",
+    ].map((name) => [
       name,
       { $ref: `schemas/domain.schema.json#/$defs/${name}` },
     ]),

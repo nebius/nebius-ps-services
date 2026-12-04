@@ -2,6 +2,47 @@
 
 ## [Unreleased]
 
+- Align the local development quickstart with the portable CI check target and
+  document the separate Docker fixture requirements for full integration checks.
+- Align AEP and ASA as two persistent sections of one authenticated WebUI, with
+  shared project context, explicit scoped routes and truthful pending workflows.
+  Clarify profile-based agents, independent Runs and bounded root/helper teams.
+- Bound JSON request bodies to 1 MiB and ten seconds; read approval input before
+  acquiring mutation authority or database locks, then check current access.
+- Include the deployment schema in source and wheel artifacts and exercise its
+  installed consumer. Repair locked setup, recovered fixture lint and portable CI
+  coverage while retaining separate Docker/runtime qualification.
+- Implement pure deployment resource ownership normalization, including explicit
+  target/namespace bindings, cluster-owner grants, version-independent collisions,
+  immutable results and strict observed ownership. Reserve central dynamic project
+  namespaces and validate owners even for empty resource lists.
+- Reconcile existing provider-rejection fixtures and browser schema-closure checks
+  with recovered login/specialist interfaces; allow asyncio's local Unix self-pipe
+  while retaining the portable test lane's TCP denial.
+
+- Consolidate retained development work into the current checkout, with a
+  visible WIP notice, an honest continuation handoff and a small inactive
+  archive of useful unfinished design proposals. Preserve existing partial
+  validation results without claiming whole-project completion.
+- Recover JavaScript prompt-cache regression cases for non-finite values,
+  inherited required fields and independent copies of frozen inputs; reconcile
+  their expected error message with the current validator.
+- Wire OIDC-01 connection selection, protected Kubernetes Secret resolution and
+  sensitive reauthentication into API/session storage, with an appended session
+  metadata migration and atomic predecessor/session/proof rotation. Full local
+  integration/runtime qualification remains pending.
+- Refresh the OIDC-01 foundation-driver binding for the previously delivered
+  locked generator dependency setup; preserve all 669 collected case identities.
+- Restore the protected database credential reader used by domain-storage
+  validation, and align two OIDC fixture wrappers without changing their
+  historical product bundle or collected cases. Full integration remains pending.
+- Add the specialist catalog, strict backend binding evaluation and frontend
+  contract consumers. The backend task checks pass; frontend and combined
+  qualification remain incomplete. Isolated frontend builds and generator
+  probes now prepare both locked dependency sets through one setup path.
+- Correct the specialist-contract JSON size-limit oracle to reject a valid
+  oversized value and accept an exact-limit value; preserve the frozen case
+  identities and distinguish initial test qualification from product completion.
 - Document local OIDC-02 approved profiles, exact metadata and endpoint binding,
   bounded JWKS retention and signing-key rotation, public HTTPS transport limits
   and fail-closed refusals; include component and complete conformance commands

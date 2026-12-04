@@ -17,6 +17,7 @@ from psycopg.types.json import Jsonb
 from ai_support.access.journal import access_change
 from ai_support.contracts import DATA, canonical_json
 from ai_support.db.transaction import tenant_transaction
+from ai_support.login_freshness import CurrentSession
 from ai_support.security import digest, unseal
 
 COOKIE = "__Host-aep-session"
@@ -31,11 +32,12 @@ def fail(status):
 
 
 class Domain:
-    def __init__(self, pool, registry, secret, identity):
+    def __init__(self, pool, registry, secret, identity, recovery):
         self.pool = pool
         self.registry = registry
         self.secret = secret
         self.identity = identity
+        self.recovery = recovery
         self.roles = {
             r["role_id"]: r
             for r in json.loads((DATA / "human-access.json").read_text())["builtin_roles"]
@@ -43,6 +45,52 @@ class Domain:
 
     def csrf(self, token):
         return hmac.new(self.secret, ("csrf:" + token).encode(), hashlib.sha256).hexdigest()
+
+    def current_session(self, db, tenant, session_id, *, lock=False):
+        """Resolve private session authority in the caller's tenant transaction.
+
+        The caller locks the tenant guard first. Final reauthentication also
+        locks the predecessor so logout and competing rotations serialize.
+        Missing creation metadata never acquires authority from current rows.
+        """
+        row = db.execute(
+            "SELECT s.principal_id,s.identity_provider_id,s.provider_revision,"
+            "p.authorization_revision,p.issuer,p.subject,s.expires_at,s.authentication_metadata "
+            "FROM aep.sessions s JOIN aep.principals p USING (tenant_id,principal_id) "
+            "JOIN aep.identity_providers i ON i.tenant_id=s.tenant_id "
+            "AND i.identity_provider_id=s.identity_provider_id "
+            "WHERE s.tenant_id=%s AND s.session_hash=%s AND NOT s.revoked "
+            "AND s.expires_at>now() AND i.state='active' AND i.revision=s.provider_revision "
+            "AND p.identity_provider_id=s.identity_provider_id "
+            "AND p.issuer=i.connection->>'issuer' "
+            "AND p.access_state IN ('active','awaiting_assignment')"
+            + (" FOR UPDATE OF s FOR SHARE OF p,i" if lock else ""),
+            (tenant, session_id),
+        ).fetchone()
+        if row is None:
+            fail(401)
+        person, provider, revision, authorization, issuer, subject, expires, metadata = row
+        if (
+            not isinstance(metadata, dict)
+            or set(metadata)
+            != {"authorization_revision", "recovery_generation", "sensitive_authentication_proof"}
+            or type(metadata["authorization_revision"]) is not int
+            or metadata["authorization_revision"] != authorization
+            or metadata["recovery_generation"] != self.recovery.recovery_generation
+        ):
+            fail(401)
+        return CurrentSession(
+            tenant,
+            person,
+            session_id,
+            provider,
+            revision,
+            authorization,
+            metadata["recovery_generation"],
+            issuer,
+            subject,
+            expires,
+        )
 
     @contextmanager
     def session(
@@ -81,6 +129,7 @@ class Domain:
                 "SELECT tenant_id FROM aep.tenants WHERE tenant_id=%s " + guard,
                 (own_tenant,),
             ).fetchone()
+            self.current_session(connection, own_tenant, digest(token))
             row = connection.execute(
                 "SELECT s.principal_id, s.identity_provider_id, s.expires_at, s.validated_at, p.display_name, p.access_state, t.display_name, t.authorization_revision FROM aep.sessions s JOIN aep.principals p USING (tenant_id, principal_id) JOIN aep.identity_providers i ON i.tenant_id=s.tenant_id AND i.identity_provider_id=s.identity_provider_id JOIN aep.tenants t ON t.tenant_id=s.tenant_id WHERE s.session_hash=%s AND NOT s.revoked AND s.expires_at>now() AND i.state='active' AND i.revision=s.provider_revision AND p.access_state IN ('active','awaiting_assignment')",
                 (digest(token),),

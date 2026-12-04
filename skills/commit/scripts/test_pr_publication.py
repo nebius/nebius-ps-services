@@ -518,6 +518,27 @@ class OrdinaryPublicationTests(fixture.TransactionFixture):
         self.run_helper(*self.task_args('complete-checkout'), '--mode', 'finalize')
         self.run_helper(*self.task_args('finish'), '--outcome', 'completed')
 
+    def test_existing_branch_without_tracking_ref_uses_exact_intake_head(self):
+        initial = git(self.root, 'rev-parse', 'HEAD')
+        git(self.root, 'config', 'remote.origin.fetch',
+            '+refs/heads/trunk:refs/remotes/origin/trunk')
+        git(self.root, 'push', str(self.origin), 'HEAD:refs/heads/' + self.alias)
+        self.assertEqual(git(self.root, 'for-each-ref', '--format=%(refname)',
+                             'refs/remotes/origin/' + self.alias), '')
+        self.intake()
+        repaired = self.repair()
+        self.assertNotEqual(initial, repaired)
+        self.assertEqual(self.publish()['head'], repaired)
+        self.assertEqual(git(self.origin, 'rev-parse', 'refs/heads/' + self.alias), repaired)
+
+    def test_missing_tracking_ref_never_adopts_a_different_remote_head(self):
+        self.intake()
+        repaired = self.repair()
+        git(self.root, 'push', str(self.origin), repaired + ':refs/heads/' + self.alias)
+        with patch.object(tx._pr, 'push') as push:
+            self.assertEqual(self.publish(expected=2)['code'], 'history_changed')
+            push.assert_not_called()
+
     def test_bound_same_repository_repair_publishes_original_pr(self):
         (self.root / 'contribution.txt').write_text('accepted contribution\n')
         git(self.root, 'add', '-A')

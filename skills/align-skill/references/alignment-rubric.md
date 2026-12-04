@@ -20,7 +20,6 @@ Source basis:
 | Native extensions | Retain native controls and disclose standard-only conformity exceptions; unsupported capability is not repaired by deleting behavior. |
 | Structure profile | Review distinguishes Agent Skills portable minimum requirements from local repo-specific standards. |
 | Name and folder consistency | `name` is lowercase hyphenated, valid, and matches the parent folder. |
-| SDLC-only naming | Skills used only inside the Agentic SDLC state machine use `sdlc-*` names and start descriptions with `Use only as part of the Agentic SDLC workflow;`. |
 | Description specificity | Description concisely communicates the job and outcome, triggering intent, routing-relevant inputs or mode, and adjacent negative boundaries without formulaic keyword stuffing. |
 | Trigger quality | Description includes realistic user intent terms and avoids over-broad claims. |
 | Authoring helper fit | For scaffolded skill folders or draft skill content, guidance defers initial scaffolding to `skill-creator` and then hardens trigger, structure, safety, speed, and validation. |

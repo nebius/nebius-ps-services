@@ -53,14 +53,12 @@ starts.
 - Do not use for direct implementation, refactoring, debugging, test fixing,
   code review, commits, PRs, publishing, or SDLC execution.
 - Do not use when the user asks for a concrete code/doc change now; use the
-  appropriate implementation, review, alignment, or SDLC skill instead.
+  appropriate implementation, review, or alignment skill instead.
 - Do not create durable requirements, design docs, locked plans, context packs,
   tickets, Slack messages, Confluence pages, commits, or PRs.
 - Do not replace `global-context-management`; use that skill for long-running
   implementation context hygiene after the user switches from brainstorming to
   execution.
-- Do not replace `sdlc-gather-context`; that skill is explicit-only and writes
-  Agentic SDLC context packs for an active SDLC feature.
 
 ## Inputs
 

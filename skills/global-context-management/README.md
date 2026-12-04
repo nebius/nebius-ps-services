@@ -295,11 +295,9 @@ lightweight context hints. Do not use it to route `sdlc-start`, parse
 requirements, select workflow skills, create run state, or inject large
 documents.
 
-If an Agentic SDLC task also needs long-task context management, use
-`global-context-management` only to manage parent-thread noise, task-state
-continuity, and optional read-only helpers. Keep phase selection, SDLC run
-state, requirements and design updates, authorization files, and SDLC write
-policy in the `sdlc-*` skills and their dedicated hooks.
+Retained historical workflow records keep their original ownership and budgets.
+`global-context-management` manages parent-thread noise, task-state continuity
+and optional read-only helpers; it does not execute or resume archived workflows.
 
 ### Parent/Subagent Lifecycle
 

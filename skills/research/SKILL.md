@@ -30,10 +30,6 @@ never permission to bypass a guard or claim unobserved behavior.
 
 ## Purpose
 
-When called by `sdlc-gather-context`, answer only its bounded unresolved evidence
-question after its local-source review. Return source-ranked facts and uncertainty;
-the SDLC adapter owns its context pack and phase transition.
-
 Use this skill to produce technical due diligence for engineering decisions.
 The goal is not to stop at answering "what is X"; it is to build enough
 understanding to explain why it exists, how it works, when to use it, when not
@@ -65,8 +61,8 @@ to use it, and what tradeoffs matter for a real project.
   technology or recommendation-changing claim needs depth.
 - Do not use for checklist-only review of an existing design; use
   `system-design-rules`.
-- Do not use for Agentic SDLC-owned context packs or committed design docs; use
-  the relevant `sdlc-*` skill through `$sdlc-start <objective>` or `$sdlc-start continue [project-folder]`.
+- Use `design` for design authoring and `maintain-project-specs` for canonical
+  requirements/design publication.
 
 ## Design Caller Contract
 

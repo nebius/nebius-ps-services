@@ -7,6 +7,7 @@ from psycopg import sql
 
 from ai_support.access.migration import migrate_access
 from ai_support.db.binding import check_identity, validate_binding, validate_connection
+from ai_support.db.login_migration import migrate_login
 from ai_support.task_permissions.migration import migrate_permissions
 
 DOMAINS = {"application_db", "knowledge_db", "memory_db"}
@@ -151,3 +152,4 @@ def migrate(database_urls, bindings):
                         "DROP COLUMN credential_ciphertext, ADD COLUMN credential_location jsonb"
                     )
                     connection.execute(sql.SQL("INSERT INTO {}(version) VALUES (4)").format(ledger))
+                migrate_login(connection, ledger)

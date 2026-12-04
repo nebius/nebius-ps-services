@@ -8,32 +8,38 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class ContractTests(unittest.TestCase):
-    def test_liveness_uses_owner_status_without_a_second_start_deadline(self):
-        for name in ("SKILL.md", "README.md", "references/live-app-test.md", "references/verification-checklist.md"):
+    def test_docs_separate_source_checks_from_historical_native_evidence(self):
+        for name in ("SKILL.md", "README.md", "references/verification-checklist.md"):
             with self.subTest(name=name):
                 text = " ".join((ROOT / name).read_text().split())
-                for contract in ("task-watch", "QUEUED", "PENDING_START"):
-                    self.assertIn(contract, text)
-                self.assertNotIn("WORKER_PRESTART_TIMEOUT", text)
-                self.assertRegex(text, r"without (?:expiring|duration-only)|no duration-only|do not expire|never expires")
-                self.assertNotRegex(text, r"(?:within|misses) 60 seconds|60-second dispatch-to-start")
+                self.assertIn("source", text.lower())
+                self.assertIn("NOT_RUN", text)
+                self.assertIn("preflight", text)
+                self.assertIn("historical", text.lower())
+        readme = (ROOT / "README.md").read_text()
+        self.assertIn("eleven-file closure", readme)
+        self.assertIn("refuses", readme)
+        self.assertIn("overwrite an existing file", readme)
+        live = (ROOT / "references/live-app-test.md").read_text()
+        self.assertIn("Historical reference only", live.split("## Ownership model", 1)[0])
+        self.assertIn("source PASS", live.split("## Ownership model", 1)[0])
 
     def test_modes_and_explicit_policy(self) -> None:
+        import re
+
         skill = (ROOT / "SKILL.md").read_text(encoding="utf-8")
-        metadata = (ROOT / "agents" / "openai.yaml").read_text(encoding="utf-8")
-        for invocation in (
-            "$implement-test",
-            "$implement-test --create",
-            "$implement-test --create --keep",
-            "$implement-test --destroy",
-        ):
-            self.assertIn(invocation, skill)
-        self.assertNotIn("$implement-test --resume", skill)
+        metadata = (ROOT / "agents/openai.yaml").read_text(encoding="utf-8")
+        commands = re.findall(r"(?m)^\$implement-test[^\n]*$", skill)
+        self.assertEqual(commands, ["$implement-test", "$implement-test --destroy",
+                                    "$implement-test -h", "$implement-test --help"])
+        self.assertIn("disable-model-invocation: true", skill)
         self.assertIn("allow_implicit_invocation: false", metadata)
-        self.assertIn("embedded helper/workspace paths", skill)
-        self.assertIn("digest unchanged", skill)
-        self.assertIn("JSON recomputation is forbidden", skill)
-        self.assertIn("container-port-80 contract", skill)
+        self.assertIn("Reject --create and --keep before mutation", metadata)
+        self.assertIn("existing historical fixture", metadata)
+        self.assertIn("Reject unknown flags", skill)
+        self.assertIn("before mutation", " ".join(skill.split()))
+        self.assertIn("does not modify a real project", skill)
+
 
     def test_referenced_files_exist(self) -> None:
         for relative in (

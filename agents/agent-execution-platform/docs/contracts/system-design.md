@@ -138,8 +138,9 @@ product contract. Stable component and acceptance identities remain in use.
 
 ## 1. Product structure
 
-Within explicit tenant/project context, users choose **Agent Execution** or
-**AI Support Agent**. Agent Execution contains Workspaces, Agents, Runs and
+Within explicit tenant/project context, persistent navigation exposes both
+**AEP · Agent Execution** and **ASA · AI Support** under one login. Area changes
+retain the shared session and project context; no product switch is required. Agent Execution contains Workspaces, Agents, Runs and
 Automations. AI Support Agent contains Cases, Investigations, Customer
 Environments and Resolutions. Overview, Models, Tools & Connections, Knowledge,
 Activity and Settings remain shared platform services. Onboarding starts with
@@ -1368,7 +1369,8 @@ The [implementation catalog](implementation.json) remains authoritative for the 
 | **8B / W-08 — Production qualification and launch** | Operator supplies production infrastructure after 8A → validate actual target/configuration bindings → rerun target-dependent and invalidated evidence → close applicable inherited acceptance, provider/skill matrices and support gates → bounded activation and observation against numeric stop/expansion criteria and qualified rollback/recovery → operational handoff. | **All W-08 completion checks and the complete release gate.** Close complete platform and support journeys, target capacity, isolated runtime/build demand, recovery, alerts and ownership. Freeze I-06/I-07/I-09/I-10 before their stated boundaries. Disruptive trials stay within authorized scope. Expand only after the bounded rollout passes; only then close W-08. |
 
 This sequence covers the whole platform: general agents and Runs are baseline;
-support is an optional subsystem on the same owners. The [whole-design handoff](behavior/qualification-and-delivery.md#whole-design-phase-alignment--edition-135)
+ASA is an integrated section on the same owners; support-case involvement is
+optional for general AEP Runs. The [whole-design handoff](behavior/qualification-and-delivery.md#whole-design-phase-alignment--edition-135)
 maps AEP first-owner checks and the UI/native prerequisites. The
 [readiness register](design-readiness.json) covers every behavior topic;
 its qualification owner is not a reason to postpone prerequisites assigned to an

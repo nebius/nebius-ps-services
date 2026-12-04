@@ -8,6 +8,18 @@ Run `uv sync --locked --python 3.12 --group dev` for local development, and
 `uv run --locked python -m aep_deployment.foundation --help` for the pure compiler
 interface. The packaged schema is an exact copy of the canonical domain schema.
 
+`make smoke-wheel` builds an sdist, builds its wheel and installs it outside the
+checkout. It verifies the packaged schema through its actual consumer and checks
+the installed ownership normalizer. Both artifacts include `data/domain.schema.json`.
+
+`aep_deployment.plan.normalize_owned_resources` is a pure ownership planning
+function for resolved inputs. It preserves explicit namespace, operator and site
+bindings; requires separate cluster-owner grants; rejects identity collisions and
+foreign observed owners; and returns sorted immutable resource identities.
+Central project namespaces remain reserved for the project lifecycle controller.
+It does not render charts, verify releases, query clusters or apply changes.
+Full compiler integration and live ownership rechecks remain pending.
+
 `aep_deployment.domain_storage` owns dedicated-cluster SQL provisioning,
 bounded transaction-pool configuration, scoped S3 policy generation and read-only
 storage diagnostics. Inputs contain protected credential-file references;
@@ -22,8 +34,12 @@ provisioning boundary, failure handling and local validation command.
 
 `seed_identity_fixture` is an explicit scoped-migration local development adapter.
 Its login assumes only the application's non-login owner within the transaction.
-It accepts identity preconditions only and encrypts issuer credential material
-from protected runtime files. It cannot create authenticated sessions or pending
-project results. The independent parent-owned fixture controls labelled bounded
+It accepts identity preconditions and `credential_location` metadata only. It
+does not read a credential seed file, accept a `client_secret` value, or encrypt
+issuer material into the database. The application resolves the exact declared
+Kubernetes Secret at the protected credential boundary. `private_key_jwt` remains
+unsupported by this local client-secret profile. The adapter cannot create
+authenticated sessions or pending project results. The independent parent-owned
+fixture controls labelled bounded
 PostgreSQL resources and their cleanup. No live profile activation, production
 infrastructure, CNPG or HA behavior is claimed by this package.

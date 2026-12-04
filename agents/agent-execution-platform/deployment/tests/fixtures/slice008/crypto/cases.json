@@ -1,0 +1,257 @@
+{
+  "already_observed_native_controls": [
+    "Q-01-valid",
+    "Q-02-altered-payload",
+    "Q-03-wrong-key",
+    "Q-04-malformed-bundle",
+    "Q-05-valid-recheck"
+  ],
+  "binary_sha256": "0ce6045c42e9f21427b3a8b70d54b130ca35cdd88a38358cc303fc6fec7366ba",
+  "qual_receipt_sha256": "d5f947a3a4d48f6d18315c53c5decc407d140a88a53603bd089330af33ae4235",
+  "runtime_only_cases": [
+    {
+      "expected": {
+        "code": "trust_key",
+        "exception": "ValueError"
+      },
+      "id": "CRYPTO-PRIVATE-AS-PUBLIC",
+      "recipe": "Normal TDD fixture owner creates ephemeral protected key with already qualified Cosign only for this case; passes bytes directly to kernel; destroys exact private files; never saves key in corpus/logs. No key was created here."
+    },
+    {
+      "expected": "Cancellation propagates; owned native child reaped under frozen process-owner protocol",
+      "id": "CRYPTO-CANCELLATION",
+      "recipe": "Normal TDD author must freeze deterministic cancellation entry/observation with actual delegated child lifecycle. Never count an unrelated setup kill or substitute process as actual Cosign product proof. Not executed/materialized here."
+    }
+  ],
+  "scope": "Fixtures and expected results only; no new Cosign or product execution.",
+  "static_cases": [
+    {
+      "basis": "Copied exact Q-01 and Q-05 native positive control bytes; product kernel not executed.",
+      "expected": {
+        "return": null
+      },
+      "id": "CRYPTO-VALID",
+      "inputs": {
+        "bundle": "payload.sigstore.json",
+        "expected_bundle_sha256": "65650505b66a12497e6c233989749671d7315ff262d74ba7bdd6a3d652e7703b",
+        "expected_payload_sha256": "a56106d99c3ce63930882639860e93498230e2ab91dc7455f5103ccc3c956f1a",
+        "expected_spki_sha256": "f2c1801eb41ea5e7ed38f5939e176ed63707f523ec53ebcca7be0ab10d24e818",
+        "payload": "payload.bin",
+        "public_key": "public-a.pem",
+        "signer_identity": "fixture-release",
+        "trust_policy": "trusted-a.policy.json"
+      },
+      "product_executed": false
+    },
+    {
+      "basis": "Original expected digest differs from actual changed bytes.",
+      "expected": {
+        "code": "byte_digest",
+        "exception": "ValueError"
+      },
+      "id": "CRYPTO-PAYLOAD-DIGEST",
+      "inputs": {
+        "bundle": "payload.sigstore.json",
+        "expected_bundle_sha256": "65650505b66a12497e6c233989749671d7315ff262d74ba7bdd6a3d652e7703b",
+        "expected_payload_sha256": "a56106d99c3ce63930882639860e93498230e2ab91dc7455f5103ccc3c956f1a",
+        "expected_spki_sha256": "f2c1801eb41ea5e7ed38f5939e176ed63707f523ec53ebcca7be0ab10d24e818",
+        "payload": "changed-payload.bin",
+        "public_key": "public-a.pem",
+        "signer_identity": "fixture-release",
+        "trust_policy": "trusted-a.policy.json"
+      },
+      "product_executed": false
+    },
+    {
+      "basis": "Same parsed JSON; different original bytes. Source original passed v2 real Cosign; new denial is an expected oracle, not a rerun.",
+      "expected": {
+        "code": "signature",
+        "exception": "ValueError"
+      },
+      "id": "CRYPTO-RESERIALIZED",
+      "inputs": {
+        "bundle": "manifest.sigstore.json",
+        "expected_bundle_sha256": "f824b037689901a539d79918f73457a3be445c4147999ea9d07e5efd85894d1e",
+        "expected_payload_sha256": "cf9031310a034ff86f18421a5b89b7908f54262de9ea1de63424d10669d0fdd2",
+        "expected_spki_sha256": "37dc89966aec31ffb6e0a7fdd443fcfaf4d57425b225aff767aef24ee214e3d7",
+        "payload": "reserialized-manifest.json",
+        "public_key": "manifest-public.pem",
+        "signer_identity": "fixture-release",
+        "trust_policy": "manifest.policy.json"
+      },
+      "product_executed": false
+    },
+    {
+      "basis": "Changed bundle bytes retain old expected bundle digest.",
+      "expected": {
+        "code": "byte_digest",
+        "exception": "ValueError"
+      },
+      "id": "CRYPTO-BUNDLE-DIGEST",
+      "inputs": {
+        "bundle": "bundle-byte-changed.json",
+        "expected_bundle_sha256": "65650505b66a12497e6c233989749671d7315ff262d74ba7bdd6a3d652e7703b",
+        "expected_payload_sha256": "a56106d99c3ce63930882639860e93498230e2ab91dc7455f5103ccc3c956f1a",
+        "expected_spki_sha256": "f2c1801eb41ea5e7ed38f5939e176ed63707f523ec53ebcca7be0ab10d24e818",
+        "payload": "payload.bin",
+        "public_key": "public-a.pem",
+        "signer_identity": "fixture-release",
+        "trust_policy": "trusted-a.policy.json"
+      },
+      "product_executed": false
+    },
+    {
+      "basis": "Exact copied Q-02 bytes and actual prior exit1 payload-denial; expected product code independently frozen.",
+      "expected": {
+        "code": "signature",
+        "exception": "ValueError"
+      },
+      "id": "CRYPTO-WRONG-SIGNATURE",
+      "inputs": {
+        "bundle": "payload.sigstore.json",
+        "expected_bundle_sha256": "65650505b66a12497e6c233989749671d7315ff262d74ba7bdd6a3d652e7703b",
+        "expected_payload_sha256": "c3a7d1ae01a141c83069439ace04422597f38623fc265400602aa3d5c78bb83f",
+        "expected_spki_sha256": "f2c1801eb41ea5e7ed38f5939e176ed63707f523ec53ebcca7be0ab10d24e818",
+        "payload": "changed-payload.bin",
+        "public_key": "public-a.pem",
+        "signer_identity": "fixture-release",
+        "trust_policy": "trusted-a.policy.json"
+      },
+      "product_executed": false
+    },
+    {
+      "basis": "Exact copied Q-03 inputs and actual prior exit1 wrong-key-denial; product not executed.",
+      "expected": {
+        "code": "signature",
+        "exception": "ValueError"
+      },
+      "id": "CRYPTO-WRONG-KEY",
+      "inputs": {
+        "bundle": "payload.sigstore.json",
+        "expected_bundle_sha256": "65650505b66a12497e6c233989749671d7315ff262d74ba7bdd6a3d652e7703b",
+        "expected_payload_sha256": "a56106d99c3ce63930882639860e93498230e2ab91dc7455f5103ccc3c956f1a",
+        "expected_spki_sha256": "be28d09c19a730968d1fe5a68badbd058bc9cc9bdbed009ad7ff37c12335c2d2",
+        "payload": "payload.bin",
+        "public_key": "public-b.pem",
+        "signer_identity": "fixture-release",
+        "trust_policy": "trusted-b.policy.json"
+      },
+      "product_executed": false
+    },
+    {
+      "basis": "Requested identity absent in independently supplied current trust policy.",
+      "expected": {
+        "code": "trust_identity",
+        "exception": "ValueError"
+      },
+      "id": "CRYPTO-UNKNOWN-SIGNER",
+      "inputs": {
+        "bundle": "payload.sigstore.json",
+        "expected_bundle_sha256": "65650505b66a12497e6c233989749671d7315ff262d74ba7bdd6a3d652e7703b",
+        "expected_payload_sha256": "a56106d99c3ce63930882639860e93498230e2ab91dc7455f5103ccc3c956f1a",
+        "expected_spki_sha256": "f2c1801eb41ea5e7ed38f5939e176ed63707f523ec53ebcca7be0ab10d24e818",
+        "payload": "payload.bin",
+        "public_key": "public-a.pem",
+        "signer_identity": "fixture-release",
+        "trust_policy": "other-only.policy.json"
+      },
+      "product_executed": false
+    },
+    {
+      "basis": "Current policy omits A after an independently frozen earlier trusted-A policy; no network revocation claim.",
+      "expected": {
+        "code": "trust_identity",
+        "exception": "ValueError"
+      },
+      "id": "CRYPTO-REVOKED-SIGNER",
+      "inputs": {
+        "bundle": "payload.sigstore.json",
+        "expected_bundle_sha256": "65650505b66a12497e6c233989749671d7315ff262d74ba7bdd6a3d652e7703b",
+        "expected_payload_sha256": "a56106d99c3ce63930882639860e93498230e2ab91dc7455f5103ccc3c956f1a",
+        "expected_spki_sha256": "f2c1801eb41ea5e7ed38f5939e176ed63707f523ec53ebcca7be0ab10d24e818",
+        "payload": "payload.bin",
+        "public_key": "public-a.pem",
+        "signer_identity": "fixture-release",
+        "trust_policy": "other-only.policy.json"
+      },
+      "product_executed": false
+    },
+    {
+      "basis": "Known valid B public DER differs from expected A fingerprint.",
+      "expected": {
+        "code": "trust_key",
+        "exception": "ValueError"
+      },
+      "id": "CRYPTO-SPKI-MISMATCH",
+      "inputs": {
+        "bundle": "payload.sigstore.json",
+        "expected_bundle_sha256": "65650505b66a12497e6c233989749671d7315ff262d74ba7bdd6a3d652e7703b",
+        "expected_payload_sha256": "a56106d99c3ce63930882639860e93498230e2ab91dc7455f5103ccc3c956f1a",
+        "expected_spki_sha256": "f2c1801eb41ea5e7ed38f5939e176ed63707f523ec53ebcca7be0ab10d24e818",
+        "payload": "payload.bin",
+        "public_key": "public-b.pem",
+        "signer_identity": "fixture-release",
+        "trust_policy": "trusted-a.policy.json"
+      },
+      "product_executed": false
+    },
+    {
+      "basis": "Malformed nonsecret public input; native verification must not turn setup into denial.",
+      "expected": {
+        "code": "trust_key",
+        "exception": "ValueError"
+      },
+      "id": "CRYPTO-MALFORMED-KEY",
+      "inputs": {
+        "bundle": "payload.sigstore.json",
+        "expected_bundle_sha256": "65650505b66a12497e6c233989749671d7315ff262d74ba7bdd6a3d652e7703b",
+        "expected_payload_sha256": "a56106d99c3ce63930882639860e93498230e2ab91dc7455f5103ccc3c956f1a",
+        "expected_spki_sha256": "f2c1801eb41ea5e7ed38f5939e176ed63707f523ec53ebcca7be0ab10d24e818",
+        "payload": "payload.bin",
+        "public_key": "malformed-public.pem",
+        "signer_identity": "fixture-release",
+        "trust_policy": "trusted-a.policy.json"
+      },
+      "product_executed": false
+    },
+    {
+      "basis": "Intentional setup classification case; no native child launched during materialization.",
+      "expected": {
+        "code": "verifier_unavailable",
+        "exception": "RuntimeError"
+      },
+      "id": "CRYPTO-TOOL-UNAVAILABLE",
+      "inputs": {
+        "bundle": "payload.sigstore.json",
+        "expected_bundle_sha256": "65650505b66a12497e6c233989749671d7315ff262d74ba7bdd6a3d652e7703b",
+        "expected_payload_sha256": "a56106d99c3ce63930882639860e93498230e2ab91dc7455f5103ccc3c956f1a",
+        "expected_spki_sha256": "f2c1801eb41ea5e7ed38f5939e176ed63707f523ec53ebcca7be0ab10d24e818",
+        "payload": "payload.bin",
+        "public_key": "public-a.pem",
+        "signer_identity": "fixture-release",
+        "trust_policy": "trusted-a.policy.json",
+        "verifier_override": "exact-owned-nonexistent-path"
+      },
+      "product_executed": false
+    },
+    {
+      "id": "CRYPTO-MALFORMED-BUNDLE",
+      "inputs": {
+        "bundle": "malformed.sigstore.json",
+        "expected_bundle_sha256": "47947cdcafe890e4c4e5415c04db14370d32818324b1a687a0ad7b6878e9456e",
+        "expected_payload_sha256": "a56106d99c3ce63930882639860e93498230e2ab91dc7455f5103ccc3c956f1a",
+        "expected_spki_sha256": "f2c1801eb41ea5e7ed38f5939e176ed63707f523ec53ebcca7be0ab10d24e818",
+        "payload": "payload.bin",
+        "public_key": "public-a.pem",
+        "signer_identity": "fixture-release",
+        "trust_policy": "trusted-a.policy.json"
+      },
+      "expected": {
+        "exception": "ValueError",
+        "code": "json_shape"
+      },
+      "basis": "Exact Q-04 malformed bytes are frozen. Proposed strict-JSON earliest boundary precedes real verification; the prior native malformed-bundle category does not force a tool call or count as a new product pass.",
+      "product_executed": false
+    }
+  ]
+}

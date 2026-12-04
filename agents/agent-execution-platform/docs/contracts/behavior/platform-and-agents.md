@@ -6,13 +6,14 @@ Edition 1.37. This is the normative product and hosted-agent contract, not evide
 of deployed behavior. [Schemas](../schemas/domain.schema.json),
 [APIs](../openapi.json), [protocols](../protocols.json),
 [agent templates](../agent-templates.json) and [acceptance](../acceptance.json)
-define the machine-readable design surface. The [cloud workspace amendment](cloud-workspaces-and-automation.md), [workspace lifecycle and schedules](workspace-lifecycle-and-schedules.md), and [SMTP contract](smtp-email.md) define the materialized workspace, sharing, automation and email interfaces in the active revision. Application delivery remains not-started; runtime qualification remains not-run.
+define the machine-readable design surface. The [cloud workspace amendment](cloud-workspaces-and-automation.md), [workspace lifecycle and schedules](workspace-lifecycle-and-schedules.md), and [SMTP contract](smtp-email.md) define the materialized workspace, sharing, automation and email interfaces in the active revision. Local identity, authorization, admission and shared WebUI foundations are partially implemented. Complete agent execution and support workflows remain pending; runtime qualification remains not-run.
 
 ## Product and subsystem ownership
 
 Agent Execution Platform (AEP) hosts configured agents for authenticated users in
-explicit tenants and application projects. The first-party **support agent**
-subsystem handles support cases, customer investigations, resolutions, escalation,
+explicit tenants and application projects. AEP and **AI Support Agent (ASA)** are
+two integrated sections of one system under one login. ASA handles support
+tickets/cases, customer investigations, resolutions, escalation,
 code fixes and permitted infrastructure remediation. It consumes AEP services;
 it is not a second control plane, deployment, permission system or model gateway.
 
@@ -37,9 +38,10 @@ with explicit model steps. Dynamic investigation and repair use bounded agents.
 
 ## Experience and project onboarding
 
-The project switcher exposes **Agent Execution** (Workspaces, Agents, Runs,
-Automations) and **AI Support Agent** (Cases, Investigations, Customer Environments,
-Resolutions). Shared Models, Tools & Connections, Knowledge, Activity and Settings
+Persistent navigation exposes **AEP · Agent Execution** (Workspaces, Agents, Runs,
+Automations) and **ASA · AI Support** (Cases, Investigations, Customer Environments,
+Resolutions) together. There is no product switcher or second login. Navigation
+between the areas preserves the shared session, selected project and pending work. Shared Models, Tools & Connections, Knowledge, Activity and Settings
 retain their platform owners. Keep tenant/project context visible. Permissions,
 not navigation visibility, authorize access.
 
@@ -58,6 +60,14 @@ Identity, Connections and Tenant Foundation administration remains under Setting
 or Tools, with separate tenant and project permission checks.
 
 ## Agent definitions and templates
+
+Users start from the nine versioned profiles in the release-owned profile catalog
+or Custom (blank General). Profiles resolve to the existing five core templates;
+they grant no tools or authority. One agent runs one task; multiple independent
+agents use separate Runs. A coordinated team uses the existing root agent and
+explicit bounded helper bindings (at most six), immutable execution snapshots and
+conserved aggregate budgets. Independent review and verification remain mandatory
+where required. No separate team runtime or team entity is introduced.
 
 `AgentDefinition` is a project-owned immutable configuration revision with an
 active head. It contains a name, bounded instructions, a release-owned template,

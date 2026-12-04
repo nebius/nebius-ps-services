@@ -1,0 +1,1 @@
+{"return":[{"api_group":"","cluster_binding":"fixture-cluster","kind":"ConfigMap","name":"fixture-hook","namespace":"fixture-control","owner_instance_id":"core"},{"api_group":"","cluster_binding":"fixture-cluster","kind":"ConfigMap","name":"fixture-ordinary","namespace":"fixture-control","owner_instance_id":"core"}]}

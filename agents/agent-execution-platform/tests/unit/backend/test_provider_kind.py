@@ -34,8 +34,9 @@ def reject_before_await(coroutine: Coroutine[Any, Any, object]) -> Never:
 def test_login_denies_before_issuer_transaction_or_credential_use(connection, monkeypatch):
     domain = SimpleNamespace(pool=Mock(), secret=object())
     issuer = SimpleNamespace(request=AsyncMock())
-    authentication = auth.Authentication(domain, issuer)
-    authentication.lookup = Mock(return_value=("tenant", connection, {}, object()))
+    credentials = SimpleNamespace(borrow=Mock())
+    authentication = auth.Authentication(domain, issuer, credentials, "https://example.invalid")
+    authentication.lookup = Mock(return_value=("tenant", (connection, {}, object())))
     seal = Mock()
     unseal = Mock()
     monkeypatch.setattr(auth, "seal", seal)
@@ -47,6 +48,7 @@ def test_login_denies_before_issuer_transaction_or_credential_use(connection, mo
 
     assert rejected.value.status_code == 503
     issuer.request.assert_not_awaited()
+    credentials.borrow.assert_not_called()
     domain.pool.connection.assert_not_called()
     seal.assert_not_called()
     unseal.assert_not_called()
@@ -61,6 +63,7 @@ def test_callback_independently_denies_before_credential_or_identity_use(connect
         Mock(fetchone=Mock(return_value=(connection, {}, object()))),
     ]
     issuer = SimpleNamespace(request=AsyncMock())
+    credentials = SimpleNamespace(borrow=Mock())
     unseal = Mock(return_value={"tenant_id": "tenant"})
     seal = Mock()
     monkeypatch.setattr(auth, "unseal", unseal)
@@ -72,10 +75,15 @@ def test_callback_independently_denies_before_credential_or_identity_use(connect
     )
 
     with pytest.raises(HTTPException) as rejected:
-        reject_before_await(auth.Authentication(domain, issuer).callback(request, "provider"))
+        reject_before_await(
+            auth.Authentication(domain, issuer, credentials, "https://example.invalid").callback(
+                request, "provider"
+            )
+        )
 
     assert rejected.value.status_code == 503
     issuer.request.assert_not_awaited()
+    credentials.borrow.assert_not_called()
     unseal.assert_called_once_with(domain.secret, "state", "state-envelope")
     seal.assert_not_called()
     assert db.execute.call_count == 2

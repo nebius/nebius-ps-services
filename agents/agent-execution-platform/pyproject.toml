@@ -77,7 +77,7 @@ ignore = ["B008", "E501"]
 [tool.pytest.ini_options]
 addopts = [
   "-ra", "--strict-config", "--strict-markers", "--import-mode=importlib",
-  "--disable-socket", "-m", "not slow and not e2e and not external",
+  "--disable-socket", "--allow-unix-socket", "-m", "not slow and not e2e and not external",
 ]
 strict_xfail = true
 required_plugins = ["pytest-socket>=0.8.1,<0.9"]

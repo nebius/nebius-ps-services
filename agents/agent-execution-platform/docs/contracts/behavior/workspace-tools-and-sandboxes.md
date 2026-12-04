@@ -668,8 +668,9 @@ Knowledge and Data Analyst reuse General. Custom is blank General authoring,
 not a tenth template. Profile recommendations remain **not evaluated** until
 representative exact-release trials pass; no profile is called safe or expert
 merely because it is listed. A suggested tool must be selected and authorized.
-Organization-authored publishing, marketplace discovery and arbitrary team
-orchestration are separate future work.
+One agent, separate independent Runs and bounded root/helper teams use the
+existing execution contracts. Organization-authored publishing, marketplace
+discovery, reusable team entities and arbitrary peer orchestration are future work.
 
 ### Safeguards
 

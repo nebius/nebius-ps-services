@@ -7,7 +7,7 @@ grafana-query-positive-05,true,"List monitoring, logging, and tracing datasource
 grafana-query-positive-06,true,Count GPU XID errors for the last seven days and ask me for scope if it is missing.
 grafana-query-positive-07,true,Query all projects I can observe for this metric within the skill's normal bounds.
 grafana-query-positive-08,true,Troubleshoot supplied a scoped runtime hypothesis and a valid evidence-provider request for Grafana facts.
-grafana-query-positive-09,true,SDLC evaluation supplied a complete criterion fit and asks the Grafana evidence provider for one bounded measurement.
+grafana-query-positive-09,true,Troubleshoot supplies a fully admitted scoped hypothesis and asks the Grafana evidence provider for one bounded measurement.
 grafana-query-negative-01,false,Install Grafana MCP and register it with Codex.
 grafana-query-negative-02,false,Refresh the Nebius Grafana token and repair MCP configuration.
 grafana-query-negative-03,false,Query Nebius Control Plane Audit Logs.

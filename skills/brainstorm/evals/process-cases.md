@@ -15,7 +15,7 @@ behavior. Static validation does not prove runtime activation.
   or turn it into a final design or implementation plan.
 - Bounded research may resolve a source conflict, after which control returns
   to the brainstorming discussion.
-- Negative rows must route to the requested implementation, SDLC, review,
+- Negative rows must route to the requested implementation, review,
   publication, communication, research, design, or commit owner.
 
 ## Manual Runtime Check

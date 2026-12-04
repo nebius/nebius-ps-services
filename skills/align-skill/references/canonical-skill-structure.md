@@ -269,18 +269,8 @@ For this profile:
 - Keep the folder name and front matter `name` identical.
 - Prefer specific names that describe the job, not broad names such as
   `helper`, `tools`, or `automation`.
-- For skills that are only valid inside the Agentic SDLC state machine, use an
-  `sdlc-` prefix in the folder and front matter name. The coordinator uses
-  `sdlc-start`, and phase skills use names such as `sdlc-commit` instead of
-  broad generic names like `commit`.
-- SDLC-only skill descriptions must start with
-  `Use only as part of the Agentic SDLC workflow;` so tool discovery makes the
-  workflow boundary explicit.
-- `sdlc-workflow-test` is the explicit external-verifier exception to the
-  prefix convention: its description must state that it runs outside the
-  Agentic SDLC workflow.
-- Do not keep unprefixed aliases or compatibility wrapper folders for renamed
-  SDLC-only skills unless the user explicitly requests a compatibility layer.
+- Coordinator-only skills must name their actual owner and required context.
+  Keep native invocation restrictions explicit; do not invent name-based aliases.
 
 ## Content Placement
 
@@ -366,9 +356,10 @@ changes.
 
 ## Executable Policy Selection
 
-`--policy agentskills` checks standard fields without Help, Learning Loop,
-SDLC naming conventions or mandatory OpenAI metadata. `--policy repository`
-(the default) retains those local contracts. Select the host independently with
+`--policy agentskills` checks standard fields without the repository Help,
+Learning Loop or mandatory OpenAI metadata conventions. `--policy repository`
+(the default) retains those local contracts. Coordinator-only invocation checks
+use explicit metadata, not an archived workflow naming convention. Select the host independently with
 `--agent core|codex|claude`; adding `--require-evals` explicitly requires our
 canonical trigger CSV on either policy. Use the matrix and npx checks in
 [agent portability](agent-portability.md) on every alignment.

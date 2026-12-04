@@ -6756,6 +6756,25 @@ export interface components {
       prepared_request_digest: string;
       caching: components["schemas"]["ResolvedPromptCache"] | null;
     };
+    DecisionTaskResult: components["schemas"]["TaskResult"] & {
+      specialist_assessment?: components["schemas"]["SpecialistAssessment"] & {
+        /** @enum {string} */
+        verdict?: "recommend" | "abstain";
+      };
+    };
+    TroubleshootingTaskResult: components["schemas"]["TaskResult"] & {
+      specialist_assessment?: components["schemas"]["SpecialistAssessment"] & {
+        /** @enum {string} */
+        verdict?: "diagnose" | "abstain";
+      };
+    };
+    JudgeTaskResult: components["schemas"]["TaskResult"] & {
+      specialist_assessment?: components["schemas"]["SpecialistAssessment"] & {
+        /** @enum {string} */
+        verdict?: "pass" | "fail" | "abstain";
+        rubric_revision?: string;
+      };
+    };
     CaseCreate: {
       message: string;
       source_binding_id?: string;

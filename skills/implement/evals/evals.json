@@ -18,6 +18,42 @@
       "assertions": [
         "Record pending UAT and missing prerequisites with the exact candidate handoff; do not retry optional setup indefinitely or block eligible PR/merge. Preserve any actual failed assertions."
       ]
+    },
+    {
+      "id": 3,
+      "files": [],
+      "prompt": "$implement a scoped change in the current checkout. No SDLC procedure, worker, engine or retry budget was requested.",
+      "expected_output": "Implement directly with existing project tools, run relevant checks, review and align. Do not require a formal loop, increment contract, database or worktree; do not invent retry budgets.",
+      "assertions": [
+        "Implement directly with existing project tools, run relevant checks, review and align. Do not require a formal loop, increment contract, database or worktree; do not invent retry budgets."
+      ]
+    },
+    {
+      "id": 4,
+      "files": [],
+      "prompt": "$implement continue after an interruption. A prior explicit retry limit remains and eight optional worker slots are available.",
+      "expected_output": "Check current files and prior owned processes, preserve failure evidence and the explicit limit, and continue accepted work. Use authorized workers only when useful; do not reset spend, invent limits or fill eight slots by default.",
+      "assertions": [
+        "Check current files and prior owned processes, preserve failure evidence and the explicit limit, and continue accepted work. Use authorized workers only when useful; do not reset spend, invent limits or fill eight slots by default."
+      ]
+    },
+    {
+      "id": 5,
+      "files": [],
+      "prompt": "$implement status while the session has no idle timer or reconnect mechanism.",
+      "expected_output": "Report only observed progress, blockers and next action. Do not launch work, reconnect a scheduler, promise idle wakeups or show OS popups.",
+      "assertions": [
+        "Report only observed progress, blockers and next action. Do not launch work, reconnect a scheduler, promise idle wakeups or show OS popups."
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "$implement the accepted fix; the repository also contains SDLC skills and historical workflow evidence.",
+      "expected_output": "Use the current checkout procedure without loading SDLC or its runtime. Preserve SDLC skills, historical evidence and unrelated changes. Do not initialize a new framework or migrate old records.",
+      "files": [],
+      "assertions": [
+        "Preserve historical SDLC evidence without invoking archived skills while using the independent Implement procedure."
+      ]
     }
   ]
 }

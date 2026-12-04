@@ -1,28 +1,25 @@
-# Accepted objective contract
+# Compact change contract
 
-Normalize outcome, scope, constraints, acceptance_criteria, clarifications
-and provenance (kind and source_sha256). For a referenced issue batch plan,
-include optional issue_resolution using the strict
-[handoff contract](../../worktree/references/issue-resolution.md). Its separate
-closure request comes only from direct user intent. Ordinary objectives omit
-this field. Document-delivery inputs/completion remain their owning workflow
-contracts; issue metadata never changes Implement into remote publication. Lists contain accepted statements;
-outcome is one string. Provenance kind is direct_request, current_plan or
-steering. Never persist the source turn. The coordinator supplies these fields
-through the shared Worktree intake helper; a user never edits a managed prompt.
+The lead derives a bounded increment from the accepted outcome, scope,
+constraints and acceptance criteria. Use a concise plan or checkpoint in the
+existing permitted location; no runner schema, private ID or user-authored JSON
+is required. Do not copy raw conversation or sensitive data.
 
-Private entry points are `worktree/scripts/workflow_intake.py --owner implement`
-with accept, observe or continue. They are not public skill actions. Acceptance
-requires an owner-private normalized JSON candidate. Shared transitions live in
-`worktree/scripts/workflow_transition.py`; inspect its help for exact arguments.
-State and result schemas reject obsolete predecessors without conversion.
+Record the goal, candidate/cwd, relevant inputs and interfaces, allowed paths,
+dependencies, done criteria, exact relevant checks, stop conditions and
+remaining time/attempt budget. Include shared generated files and lockfiles
+under their actual owner. A worker assignment must be sufficient without
+inventing interfaces, expanding authority or weakening acceptance.
 
-Before preparing execution, derive a complete objective-impact claim through
-Maintain Project Specs: each normalized statement occurrence maps to changed or
-existing contract records, execution_only, or a justified non_contract outcome.
-Use settle-objective with that claim. Requirements readiness alone is not an
-execution basis. Missing specs are allowed only when no statement maps to specs.
+The lead uses `maintain-project-specs` for applicable canonical updates before
+code when accepted intent changes project truth. Do not create a formal pair
+merely to satisfy Implement. Workers return spec gaps to the lead.
 
-Prepared publication resolves to the registered integration checkout; delivered
-publication resolves to the delivered checkout. Expected HEAD and paired prior
-digests remain mandatory. Worker gaps return to the coordinator for replanning.
+Continuation preserves accepted criteria, prior failures and consumed budget.
+Material scope changes require the lead's decision within user authority;
+missing authority returns to the user. A new session or renamed issue does not
+replenish limits. Links and saved plans are context, not permission to publish,
+comment or close remote work.
+
+Use the [lead workflow](lead-workflow.md) to execute the increment. Retained
+engine records are evidence only and must not be rewritten to fit this plan.

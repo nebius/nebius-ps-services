@@ -3993,6 +3993,11 @@ Docker/browser application qualification and hosted publication evidence.
 <!-- REQUIREMENT: REQ-046 status=active priority=P0 type=feature -->
 ### REQ-046: Direct objective implementation and SDLC workflows
 
+Current applicability: new delivery follows REQ-095 through REQ-098 and
+their features. The engine/coordinator rules below describe retained prior
+runs and historical evidence, without reactivating old owners. Original
+acceptance and consumed budgets remain binding.
+
 #### User Story
 
 Users need explicit workflows to consume conversation intent and deliver verified local changes without prompt files or persistent implementation lanes.
@@ -6648,6 +6653,11 @@ fixture result establishes weeks-long unattended operation or product acceptance
 <!-- REQUIREMENT: REQ-089 status=active priority=P0 type=feature -->
 ### REQ-089: Concurrent SDLC software factory with one authoritative run owner
 
+Current applicability: new delivery follows REQ-095 through REQ-098 and
+their features. The engine/coordinator rules below describe retained prior
+runs and historical evidence, without reactivating old owners. Original
+acceptance and consumed budgets remain binding.
+
 #### User Story
 
 As an operator, I need the coordinator to implement independent sections in
@@ -7074,6 +7084,11 @@ hypotheses; report fixed, unresolved and unverified boundaries separately.
 <!-- REQUIREMENT: REQ-093 status=active priority=P0 type=feature -->
 ### REQ-093: Isolate all workflow authorship and reconcile current delivery
 
+Current applicability: new delivery follows REQ-095 through REQ-098 and
+their features. The engine/coordinator rules below describe retained prior
+runs and historical evidence, without reactivating old owners. Original
+acceptance and consumed budgets remain binding.
+
 #### User Story
 
 Developers continue normal Git work while Implement and Agentic SDLC author
@@ -7137,7 +7152,7 @@ application run merely to qualify workflow changes.
 
 <!-- /REQUIREMENT: REQ-093 -->
 
-<!-- REQUIREMENT: REQ-094 status=active priority=P0 type=feature -->
+<!-- REQUIREMENT: REQ-094 status=superseded priority=P0 type=feature -->
 ### REQ-094: Continue SDLC from a new laptop session without session identifiers
 
 #### User Story
@@ -7227,6 +7242,321 @@ separately authorized retained-project recovery. A retained application is not a
 release fixture; unobserved native behavior remains unqualified.
 
 <!-- /REQUIREMENT: REQ-094 -->
+
+<!-- REQUIREMENT: REQ-095 status=active priority=P0 type=feature -->
+### REQ-095: Deliver software with one lead and bounded increments
+
+#### User Story
+
+A laptop user delivers software with Codex or Claude: speed first, simple
+installation and usage second, code quality third. Required correctness checks,
+privacy and preservation remain mandatory.
+
+#### Acceptance Criteria
+
+- AC-001: Both entry skills use one active lead. Implement is independent of SDLC under REQ-099; SDLC retains its own instruction contract. New delivery requires no runner, SQLite database, daemon or cloud infrastructure.
+- AC-002: The lead owns dependency order and integration. Direct implementation is the default; optional independent native workers may overlap within eight active task workers and actual host capacity.
+- AC-003: Use concise private checkpoints of scope, candidates, checks, remaining work and budgets. Routine status must not recursively verify historical archives.
+- AC-004: Accept scoped clean, dirty, detached, unborn or non-Git inputs without changing unrelated files or staging. Isolate conflicting concurrent writes and Git operations.
+- AC-005: Integrate reviewed deltas against the actual destination and recheck concurrent changes. Preserve unrelated work and default/protected-branch safeguards. Commit and publication require their own authority.
+- AC-006: Workers preserve assigned scope, original acceptance and remaining budgets. Distinguish setup, harness, product and unknown-effect failures.
+- AC-007: Track actual native tasks and owned jobs; reconcile uncertain effects and prove affected writers stopped before handoff or retry. A final message alone is not cleanup proof.
+- AC-008: SDLC retains lifecycle traceability; Implement uses ordinary scoped coding guidance without a mandatory change contract. Load matching engineering skills on demand without user-supplied private IDs or mandatory configuration.
+- AC-009: One-off quiescent handoff preserves candidates, completed checks, failures, open obligations and remaining allowances. Old scheduler state stays paused evidence, never an automatic fallback.
+- AC-010: Use scoped installation and distinguish source, installed, active and product verification. Continue actual product work after the instructions are installed.
+
+#### Negative Criteria
+
+- NC-001: No fleet, second scheduler, desktop popup or automatic legacy fallback.
+- NC-002: Never reset budgets, weaken acceptance, overwrite unrelated work or
+  claim unobserved activity.
+
+#### Validation Method
+
+Inspect current contracts, scoped installation and preserved evidence bindings.
+
+#### Test Method
+
+Use focused installer/hook tests and original bounded product checks, including
+staleness, no reconnect effects and preserved failure accounting.
+
+#### Evaluation Method
+
+Observe resumed product work separately from source and installation checks.
+Do not infer whole-project delivery or unattended execution.
+
+<!-- /REQUIREMENT: REQ-095 -->
+
+<!-- REQUIREMENT: REQ-096 status=active priority=P0 type=feature -->
+### REQ-096: Continue active lead delivery with safe session reporting
+
+#### User Story
+
+A laptop user delivers software with Codex or Claude: speed first, simple
+installation and usage second, code quality third. Required correctness checks,
+privacy and preservation remain mandatory.
+
+#### Acceptance Criteria
+
+- AC-001: Entry resumes the accepted lead checkpoint without starting or reconnecting a background supervisor.
+- AC-002: Assign ready independent tasks when useful; keep dependent tasks serial. Eight is a ceiling, not a required worker count.
+- AC-003: Continue bounded increments during active execution, retaining blocked work while progressing independent work. Increment completion is not backlog completion.
+- AC-004: One lead owns assignment and destination integration. The old scheduler cannot compete. Explicit pause/cancel takes precedence.
+- AC-005: After interruption reconcile native jobs and partial effects before resuming. SessionStart is advisory and cannot restart work.
+- AC-006: Report actual workers, useful progress, blockers and next action inside the active session. Process liveness is not accepted product progress.
+- AC-007: Preserve delivered work and historical evidence with original limits. Do not replay completed coding or reset attempts.
+- AC-008: Hooks may give bounded report-only reminders on supported events; they never plan, check products, dispatch workers or create periodic model prompts.
+- AC-009: The lead derives order from accepted dependencies and nonconflicting ownership. Hooks cannot clear holds, grant scope or retry blocked work.
+- AC-010: Never send desktop popups. Validate bounded reports, fixed categories/actions, per-session sixty-second deduplication and staleness. Without a hook event there is no guaranteed message or autonomous wake.
+- AC-011: Sleep suspends execution. Resume from current observations without replaying missed notifications. Optional nosleep4mac remains separate and explicitly invoked.
+
+#### Negative Criteria
+
+- NC-001: No fleet, second scheduler, desktop popup or automatic legacy fallback.
+- NC-002: Never reset budgets, weaken acceptance, overwrite unrelated work or
+  claim unobserved activity.
+
+#### Validation Method
+
+Inspect current contracts, scoped installation and preserved evidence bindings.
+
+#### Test Method
+
+Use focused installer/hook tests and original bounded product checks, including
+staleness, no reconnect effects and preserved failure accounting.
+
+#### Evaluation Method
+
+Observe resumed product work separately from source and installation checks.
+Do not infer whole-project delivery or unattended execution.
+
+<!-- /REQUIREMENT: REQ-096 -->
+
+<!-- REQUIREMENT: REQ-097 status=active priority=P0 type=feature -->
+### REQ-097: Recover retained work through a lead handoff
+
+#### User Story
+
+A laptop user delivers software with Codex or Claude: speed first, simple
+installation and usage second, code quality third. Required correctness checks,
+privacy and preservation remain mandatory.
+
+#### Acceptance Criteria
+
+- AC-001: The lead records task, candidate, failure, authorized correction and next stage. Workers propose gaps but cannot expand their own scope. Reuse existing authority.
+- AC-002: Retain identities, failures, criteria, candidate locations and cumulative ceilings. A delivery-mode change never replenishes budgets or erases rejected proposals.
+- AC-003: Reuse checks only when relevant candidate and validation inputs remain exact. Validation-only recovery skips completed coding but not invalidated or pending checks.
+- AC-004: Prove affected writers quiescent and reconcile partial effects before replacing the owner. Preserve old histories without fabricated legacy admission receipts.
+- AC-005: Record one-off migration inputs and hashes, completed evidence, outstanding checks, dependencies, consumed budgets and destination; preserve originals until verified integration.
+- AC-006: Items blocked before a run exists may continue under the lead with their planning findings and consumed allowance retained. Real delivery in another mode is dependency evidence, not an invented old receipt.
+
+#### Negative Criteria
+
+- NC-001: No fleet, second scheduler, desktop popup or automatic legacy fallback.
+- NC-002: Never reset budgets, weaken acceptance, overwrite unrelated work or
+  claim unobserved activity.
+
+#### Validation Method
+
+Inspect current contracts, scoped installation and preserved evidence bindings.
+
+#### Test Method
+
+Use focused installer/hook tests and original bounded product checks, including
+staleness, no reconnect effects and preserved failure accounting.
+
+#### Evaluation Method
+
+Observe resumed product work separately from source and installation checks.
+Do not infer whole-project delivery or unattended execution.
+
+<!-- /REQUIREMENT: REQ-097 -->
+
+<!-- REQUIREMENT: REQ-098 status=active priority=P0 type=feature -->
+### REQ-098: Delegate independent work without a second coordinator
+
+#### User Story
+
+A laptop user delivers software with Codex or Claude: speed first, simple
+installation and usage second, code quality third. Required correctness checks,
+privacy and preservation remain mandatory.
+
+#### Acceptance Criteria
+
+- AC-001: The lead evaluates accepted dependencies and conflicts across increments. No separate conversational coordinator or scheduling service is required.
+- AC-002: Keep at most eight active task workers or the lower accepted/runtime/resource limit. Include other owned calls in capacity assessment; unknown jobs are not free slots.
+- AC-003: Each worker receives exact ownership, bounded context, inputs, checks, remaining budget and return criteria. Use isolated candidates for conflicting operations.
+- AC-004: The lead reviews deltas and serializes integration, rechecking destination preimages and relevant combined checks while preserving user edits.
+- AC-005: Refill useful independent work during active execution without repeated permission or waiting for a watcher. Do not promise execution while the native session is idle or closed.
+- AC-006: Distinguish assigned, running, checked, integrated and blocked work. Worker creation or a candidate alone never satisfies a delivery dependency.
+
+#### Negative Criteria
+
+- NC-001: No fleet, second scheduler, desktop popup or automatic legacy fallback.
+- NC-002: Never reset budgets, weaken acceptance, overwrite unrelated work or
+  claim unobserved activity.
+
+#### Validation Method
+
+Inspect current contracts, scoped installation and preserved evidence bindings.
+
+#### Test Method
+
+Use focused installer/hook tests and original bounded product checks, including
+staleness, no reconnect effects and preserved failure accounting.
+
+#### Evaluation Method
+
+Observe resumed product work separately from source and installation checks.
+Do not infer whole-project delivery or unattended execution.
+
+<!-- /REQUIREMENT: REQ-098 -->
+
+<!-- REQUIREMENT: REQ-099 status=active priority=P0 type=feature -->
+### REQ-099: Implement independently of every SDLC skill
+
+#### User Story
+
+A laptop user can remove every SDLC skill and still use Implement for ordinary
+brownfield development in the current checkout with Codex or Claude.
+
+#### Acceptance Criteria
+
+- AC-001: Implement has no required SDLC instruction, script, hook, runtime,
+  registry, database, controller, worktree or cached-runtime dependency.
+- AC-002: Existing public session actions remain explicit-only instructions;
+  they require no lifecycle stages, formal increment contracts or invented
+  retry budgets. Respect explicit limits and preserve real failure evidence.
+- AC-003: Direct current-checkout editing is the default. Optional independent
+  workers retain the soft ceiling of eight and actual host/resource limits.
+- AC-004: Installation, generic hooks, ordinary spec publication and default
+  Implement verification operate with all sdlc-* source and installed folders
+  absent, with no ambient or cached fallback.
+- AC-005: Shared safety checks retain their behavior under neutral owners.
+  Missing optional SDLC owners cannot break unrelated selected hooks.
+- AC-006: Explicit migration retires proven inactive legacy publication
+  authority while preserving history. Missing code never resolves active or
+  uncertain ownership; ordinary subsequent work requires no historical engine.
+- AC-007: Retain required engineering checks, scoped review, alignment, source
+  preservation and separate publication authority. Keep legacy engine tests
+  separate from the ordinary Implement verification profile.
+- AC-008: Scoped installations preserve unrelated skills and hooks. Distinguish
+  source checks, installation parity and actual fresh-session evidence.
+
+#### Negative Criteria
+
+- NC-001: No hidden SDLC adapter fallback, copied execution engine or scheduler.
+- NC-002: No weakened security controls or fabricated product acceptance.
+
+#### Validation Method
+
+Inspect the full selected dependency closure and migration dispositions.
+
+#### Test Method
+
+Exercise source/install/cache deletion, both host installations, generic hooks,
+ordinary and retired-binding spec publication, stale registrations and retained
+unrelated security controls in disposable fixtures.
+
+#### Evaluation Method
+
+Use scoped native invocations separately from deterministic fixture tests;
+report unavailable activation rather than infer it from copied files.
+
+<!-- /REQUIREMENT: REQ-099 -->
+
+<!-- REQUIREMENT: REQ-100 status=active priority=P0 type=constraint -->
+### REQ-100: Retire the SDLC skill catalog without removing shared support
+
+#### User Story
+
+Users who no longer use the SDLC workflow can remove its skills from both
+agent hosts and retain their complete source in an external backup.
+
+#### Acceptance Criteria
+
+- AC-001: Remove every `sdlc-*` skill using the repository installer on both
+  Codex and Claude. Verify installed directories and manifests are absent
+  before moving the source folders outside Git to the selected backup.
+- AC-002: Preserve existing edits and verify archived file bytes and modes.
+  Never overwrite an existing backup or delete retained workflow evidence.
+- AC-003: Remove only exclusive SDLC hooks. Preserve hooks, registrations and
+  libraries used by other workflows, even when their filenames contain SDLC.
+  Retained shared sources have a maintained owner outside the retired folders.
+- AC-004: Remove active SDLC catalog entries, examples and missing-source CI
+  commands. Record deprecation in the canonical pair and historical design.
+- AC-005: Troubleshooting and ordinary Implement remain usable without any
+  archived source or installed SDLC skill. Preserve historical evidence and
+  distinguish installed-file checks from fresh native-session activation.
+
+#### Negative Criteria
+
+- NC-001: No workflow-state deletion, budget reset, unrelated hook removal,
+  publication or automatic restoration of deprecated skills.
+- NC-002: Historical records do not authorize restarting retired workflows.
+
+#### Validation Method
+
+Inspect both hosts, source catalogs, registrations and shared dependency owners.
+
+#### Test Method
+
+Use disposable installer removal and shared-hook checks, then independently
+compare the real installed inventory and archived source digests.
+
+#### Evaluation Method
+
+Report source and installation proof separately from native runtime activation.
+This retirement supersedes earlier promises to retain the SDLC installation;
+older SDLC-only design and requirement records are historical. Shared contracts
+continue to apply to retained skills.
+
+<!-- /REQUIREMENT: REQ-100 -->
+
+<!-- REQUIREMENT: REQ-101 status=active priority=P0 type=constraint -->
+### REQ-101: Remaining skills and CI operate independently of archived SDLC
+
+#### User Story
+
+Users can install and use the entire remaining skill catalog on either host
+without restoring archived SDLC skills or following unavailable SDLC routes.
+
+#### Acceptance Criteria
+
+- AC-001: Review every repository CI workflow and its relevant called helpers
+  for archived skill paths and active SDLC execution dependencies; repair them
+  at the maintained owner and retain meaningful regression coverage.
+- AC-002: Review every remaining skill and its runtime/instruction dependencies.
+  Current guidance does not invoke archived skills or require their sources.
+  Historical records remain protected, without resuming unavailable workflows.
+  Passive reporting ignores validated historical SDLC project registrations;
+  current Implement reports retain freshness checks and useful warnings.
+- AC-003: Install the complete remaining catalog and hooks through the canonical
+  installer on Codex and Claude; verify source parity, registrations and absence
+  of every `sdlc-*` skill from installed catalogs and manifests.
+- AC-004: Preserve unrelated work, operator settings, shared hooks and historical
+  evidence. Keep source/static, installation and native activation proof separate.
+
+#### Negative Criteria
+
+- NC-001: Do not restore archived skills, invent replacement SDLC coordinators,
+  delete historical state or weaken retained ownership/security guards.
+- NC-002: Do not infer hosted CI or fresh native activation from local checks.
+
+#### Validation Method
+
+Inventory all workflows and remaining skills; trace active dependency edges.
+
+#### Test Method
+
+Reproduce discovered failures, run focused regressions and current CI checks,
+then independently compare installed source, projected hooks and manifests.
+
+#### Evaluation Method
+
+Report reviewed coverage, repaired findings and unobserved execution boundaries.
+
+<!-- /REQUIREMENT: REQ-101 -->
 
 <!-- maintain-project-specs:requirements:end -->
 <!-- markdownlint-enable MD001 MD024 -->

@@ -67,8 +67,9 @@ substitutes for AI quality, containment or effect verification.
 
 ## Information architecture
 
-Edition 1.37 uses an explicit **Agent Execution / AI Support Agent** product
-switcher within the selected tenant/project. Agent Execution contains Workspaces,
+The integrated AEP+ASA system keeps **AEP · Agent Execution** and **ASA · AI Support**
+persistently reachable within one authenticated shell and selected tenant/project.
+Neither section requires a product switch or another login. Agent Execution contains Workspaces,
 Agents, Runs and Automations; AI Support Agent contains its case navigation.
 Overview, Models, Tools & Connections, Knowledge, Activity and Settings remain
 shared. The [workspace contract](cloud-workspaces-and-automation.md) owns the new
@@ -77,6 +78,14 @@ architecture; existing synthetic HTML previews retain that earlier study and
 are not implementations of this amendment. No runtime route alias is introduced.
 Tenant/project/environment context remains visible; platform administration
 visibly leaves project scope.
+
+The shared foundation mounts one session owner with nested area routes.
+`/execution` and `/support` are project-selection overviews with no project data.
+Project areas use `/t/:tenantId/p/:projectId/execution` and
+`/t/:tenantId/p/:projectId/support`; switching
+areas preserves current scope, while foreign deep links require explicit project
+selection. Logout clears both areas. Unavailable workflows show truthful pending
+capability states without calling unimplemented APIs.
 
 Frontend routes use `/t/:tenantId/p/:projectId/...`; these are browser routes,
 not API aliases. A deep link always checks the session and stored object scope.
@@ -467,7 +476,8 @@ the full UI exit. Early receipt/projection tests never substitute for observed
 input application or complete browser qualification.
 Keep unavailable capabilities visibly unavailable. Changes update the main
 design, README, contracts and release notes when application delivery begins;
-this standalone package has no CHANGELOG. W-01–W-08 remain not-started.
+the application CHANGELOG records scoped delivery. W-01 has partial local
+foundations; W-01–W-08 whole-package completion and live qualification remain pending.
 No infrastructure sizing, provider selection, agent runtime replacement or live
 deployment is part of this amendment. Unmeasured scale, usability and package
 compatibility remain explicit qualification work rather than unresolved owners.

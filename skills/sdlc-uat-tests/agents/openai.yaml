@@ -1,6 +1,0 @@
-interface:
-  display_name: "SDLC UAT Tests"
-  short_description: "Run evidence-backed product-level UAT"
-  default_prompt: "Use $sdlc-uat-tests only from the verified coordinator for explicitly requested UAT. Follow the shared optional-UAT policy, wait for a meaningful ready scope, record pending prerequisites without blocking eligible delivery, and retain exact-candidate assertions, observations, failures and cleanup evidence."
-policy:
-  allow_implicit_invocation: false

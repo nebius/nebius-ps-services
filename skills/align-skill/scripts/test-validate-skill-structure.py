@@ -148,6 +148,66 @@ def assert_contains(text: str, expected: str) -> None:
         raise AssertionError(f"expected output to contain {expected!r}\n{text}")
 
 
+def test_canonical_sibling_lead_reference_only() -> None:
+    with TemporaryDirectory(prefix="skill-lead-reference-") as temporary:
+        catalog = Path(temporary)
+        target = catalog / "example"
+        reference = "../implement/references/lead-workflow.md"
+        write_skill(target, "example", f"Read [lead workflow]({reference}).")
+        owner = catalog / "implement"
+        write_skill(owner, "implement")
+        references = owner / "references"
+        references.mkdir()
+        loop = references / "lead-workflow.md"
+        loop.write_text("# Lead workflow\n", encoding="utf-8")
+        result = run_validator(target)
+        assert result.returncode == 0, result.stdout + result.stderr
+
+        loop.unlink()
+        result = run_validator(target)
+        assert result.returncode == 1
+        assert_contains(result.stdout, "referenced local path does not exist")
+
+        loop.mkdir()
+        result = run_validator(target)
+        assert result.returncode == 1
+        assert_contains(result.stdout, "referenced local path must be valid")
+        loop.rmdir()
+
+        outside = catalog / "outside.md"
+        outside.write_text("outside\n", encoding="utf-8")
+        loop.symlink_to(outside)
+        result = run_validator(target)
+        assert result.returncode == 1
+        assert_contains(result.stdout, "referenced local path must be valid")
+        loop.unlink()
+
+        references.rmdir()
+        external = catalog / "external"
+        external.mkdir()
+        (external / "lead-workflow.md").write_text("outside\n", encoding="utf-8")
+        references.symlink_to(external, target_is_directory=True)
+        result = run_validator(target)
+        assert result.returncode == 1
+        assert_contains(result.stdout, "referenced local path must be valid")
+        references.unlink()
+        references.mkdir()
+        loop.write_text("# Lead workflow\n", encoding="utf-8")
+
+        (owner / "SKILL.md").unlink()
+        result = run_validator(target)
+        assert result.returncode == 1
+        assert_contains(result.stdout, "referenced local path must be valid")
+
+        write_skill(owner, "implement", allow_implicit_invocation=None)
+        content = (target / "SKILL.md").read_text()
+        for other in ("../outside.md", "../implement/SKILL.md", "../implement/references/other.md"):
+            (target / "SKILL.md").write_text(content.replace(reference, other))
+            result = run_validator(target)
+            assert result.returncode == 1
+            assert_contains(result.stdout, "referenced local path must be valid")
+
+
 def assert_not_contains(text: str, unexpected: str) -> None:
     if unexpected in text:
         raise AssertionError(f"did not expect output to contain {unexpected!r}\n{text}")
@@ -644,42 +704,13 @@ def test_stateful_workflow_profile_missing_heading_fails() -> None:
         )
 
 
-def test_sdlc_only_name_and_description_contract() -> None:
+def test_workflow_names_do_not_imply_invocation_authority() -> None:
     with TemporaryDirectory() as tmp:
         root = Path(tmp)
-        prefix = "Use only as part of the Agentic SDLC workflow;"
-
-        write_skill(
-            root / "sdlc-good",
-            "sdlc-good",
-            description=f"{prefix} use for a workflow phase.",
-            allow_implicit_invocation="false",
-        )
-        write_skill(
-            root / "plain-skill",
-            "plain-skill",
-            description=f"{prefix} use for a workflow phase.",
-        )
-        write_skill(
-            root / "sdlc-missing-prefix",
-            "sdlc-missing-prefix",
-            description="Use for a workflow phase.",
-        )
-
+        write_skill(root / "workflow-step", "workflow-step", description="Explain a scoped workflow record.")
         result = run_validator(root)
-        output = result.stdout + result.stderr
-        if result.returncode == 0:
-            raise AssertionError(f"expected validator failure\n{output}")
-
-        assert_contains(
-            output,
-            "skills with the SDLC-only description prefix must use an sdlc-* name",
-        )
-        assert_contains(
-            output,
-            "SDLC-only skills must start the description with: "
-            "Use only as part of the Agentic SDLC workflow;",
-        )
+        if result.returncode != 0:
+            raise AssertionError(result.stdout + result.stderr)
 
 
 def test_real_source_catalog_passes() -> None:
@@ -692,14 +723,14 @@ def test_real_source_catalog_passes() -> None:
     assert_contains(output, "0 failure(s)")
 
 
-def test_sdlc_workflow_test_external_verifier_exception() -> None:
+def test_explicit_external_verifier_policy() -> None:
     with TemporaryDirectory() as tmp:
         root = Path(tmp)
         write_skill(
-            root / "sdlc-workflow-test",
-            "sdlc-workflow-test",
+            root / "fixture-verifier",
+            "fixture-verifier",
             description=(
-                "Use only when explicitly asked, outside the Agentic SDLC "
+                "Use only when explicitly asked, outside the target "
                 "workflow, to verify the workflow."
             ),
             allow_implicit_invocation="false",
@@ -927,13 +958,13 @@ def test_guardrail_text_does_not_make_whole_skill_explicit_only() -> None:
         assert_contains(output, "Validated 1 skill(s): 0 failure(s), 0 warning(s)")
 
 
-def test_sdlc_invocation_policy_must_be_explicit_only() -> None:
+def test_explicit_invocation_description_is_enforced() -> None:
     with TemporaryDirectory() as tmp:
         root = Path(tmp)
-        prefix = "Use only as part of the Agentic SDLC workflow;"
+        prefix = "Use only when explicitly asked;"
         write_skill(
-            root / "sdlc-plan",
-            "sdlc-plan",
+            root / "fixture-plan",
+            "fixture-plan",
             description=f"{prefix} use for a workflow phase.",
             allow_implicit_invocation="true",
         )
@@ -945,7 +976,7 @@ def test_sdlc_invocation_policy_must_be_explicit_only() -> None:
 
         assert_contains(
             output,
-            "policy.allow_implicit_invocation must be false for sdlc-plan",
+            "policy.allow_implicit_invocation must be false for fixture-plan",
         )
 
 
@@ -1052,6 +1083,7 @@ def test_long_skill_quality_fixture_integrity() -> None:
 
 def main() -> int:
     tests = [
+        test_canonical_sibling_lead_reference_only,
         test_evals_folder_and_unknown_folder_warning,
         test_eval_contract_cases,
         test_missing_evals_reference_fails,
@@ -1072,9 +1104,9 @@ def main() -> int:
         test_help_must_stay_concise,
         test_stateful_workflow_profile_passes_complete_sections,
         test_stateful_workflow_profile_missing_heading_fails,
-        test_sdlc_only_name_and_description_contract,
+        test_workflow_names_do_not_imply_invocation_authority,
         test_real_source_catalog_passes,
-        test_sdlc_workflow_test_external_verifier_exception,
+        test_explicit_external_verifier_policy,
         test_agent_profiles,
         test_missing_openai_metadata_policy_fails,
         test_wrong_openai_metadata_path_fails,
@@ -1085,7 +1117,7 @@ def main() -> int:
         test_agent_nebius_auth_setup_is_explicit_only,
         test_apply_security_policy_can_be_implicit,
         test_guardrail_text_does_not_make_whole_skill_explicit_only,
-        test_sdlc_invocation_policy_must_be_explicit_only,
+        test_explicit_invocation_description_is_enforced,
         test_long_skill_quality_fixture_integrity,
     ]
     for test in tests:

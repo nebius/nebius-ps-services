@@ -55,11 +55,9 @@ Agentic SDLC checkpoints.
 
 - Do not push; use `commit-push` when the user explicitly asks to push.
 - Do not create, open, update, review, merge, or close pull requests.
-- Do not replace `sdlc-commit`; that skill is only for Agentic SDLC feature
-  checkpoints with SDLC evidence and local run state.
-  An SDLC objective mentioning its eventual commit phase does not request a
-  standalone root transaction. Do not call root `begin` before SDLC admission
-  or its branch preparation; preserve the coordinator's own commit authority.
+- Retained historical workflow claims do not authorize a standalone root
+  transaction. Preserve their ownership and evidence; archived SDLC skills
+  cannot be invoked or resumed.
 - Do not create branches, switch branches, pull, merge, rebase, cherry-pick,
   revert, stash, reset, amend, squash, or repair divergence.
 - Do not stage a partial pathspec or project-scoped path. This skill always
@@ -336,8 +334,8 @@ commit authority or permit raw Git fallback.
 - Stop on known default branch unless the user explicitly authorized committing
   there.
 - Never write Agentic SDLC evidence, permissions files, run state, or
-  checkpoints. An active Agentic SDLC run rejects the direct helper; use
-  `sdlc-commit` inside the SDLC workflow instead.
+  checkpoints. A retained SDLC claim rejects the direct helper; report the
+  ownership blocker without invoking an archived skill.
 - In delegated worktree mode, stop if the observed branch or head differs from
   preflight. Never commit a nested/coordinated child or any dirty checkout after
   an integration reservation exists.

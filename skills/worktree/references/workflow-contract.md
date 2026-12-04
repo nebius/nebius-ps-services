@@ -14,7 +14,7 @@ The semantic owner retains publication authority, while Worktree commits only
 the validated pair with exact parent/tree crash recovery. Pending revisions
 block new dispatch/replanning. Fresh impact and appended tasks replace the old
 basis without rewriting failed work, original TDD or started task definitions.
-See [the private recovery sequence](../../sdlc-prepare-execution/references/execution-plane.md).
+See the private recovery sequence (archived SDLC contract; unavailable in this catalog).
 Typed design, test, [source-input](source-revision.md) and
 [mechanical validation](validation-revision.md) revisions
 release proven-stopped worker slots at reconciliation. Validation revision keeps

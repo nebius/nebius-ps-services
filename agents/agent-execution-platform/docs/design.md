@@ -37,9 +37,8 @@ flowchart LR
 
 The active contracts under `docs/contracts/` govern implementation. The
 Edition1.41 extraction is immutable historical provenance. Product design is
-selected, including the previously incomplete dependent interfaces; all
-runtime/production qualification remains not-run and all delivery remains
-not-started. The portable OSS baseline and optional provider profiles are
+selected, including the previously incomplete dependent interfaces; runtime/production qualification remains not-run. Local foundations are partially
+implemented; full milestone delivery and qualification remain incomplete. The portable OSS baseline and optional provider profiles are
 defined in
 [provider-neutral platform](contracts/behavior/provider-neutral-platform.md).
 
@@ -57,9 +56,9 @@ the same command while preserving exact checkout identity and evidence handling.
 
 The sign-off record traces all original findings and 23 qualification inputs to
 current owners, acceptance and gates. Design-ready and runtime-qualified remain
-separate: all application features and W-01–W-08 stay not-started until their
-own
-implementation and independent verification. The validator is supporting
+separate: partial local implementation does not complete any whole-feature or W-01–W-08
+milestone acceptance. Advance delivery only with implementation and independent
+verification evidence for the exact declared scope. The validator is supporting
 tooling,
 not an application runtime or a new authority owner.
 
@@ -447,7 +446,7 @@ readiness does not satisfy runtime qualification.
 <!-- /FEATURE: FEAT-004 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-005 reqs=REQ-005 status=ready delivery=not-started priority=P0 version=2 -->
+<!-- FEATURE: FEAT-005 reqs=REQ-005 status=ready delivery=unassessed priority=P0 version=3 -->
 ### FEAT-005: Built-in specialist agents and independent model bindings
 
 #### Requirements Covered
@@ -526,13 +525,30 @@ the claimed boundary.
 
 #### Implementation Evidence
 
-Application implementation has not started. This phase changes design documents,
-contracts and synthetic fixtures only.
+The W-01 specialist contract foundation now has backend and frontend
+working-tree implementations: packaged catalog and strict immutable binding evaluation, plus the
+27-root client schema closure and result validators. This is partial foundation
+work; specialist runtime execution, model selection operations, independent
+quality duties and all W-04 obligations remain incomplete.
 
 #### Verification Evidence
 
-No application or live qualification executed. Extraction validation is recorded
-separately in the report.
+Initial test qualification preserved 202 obligations and 286 vectors and
+observed usable collection of 272 backend and 168 frontend cases. The JSON
+size-limit oracle was corrected and failed its guard-removal counterfactual.
+The integrated backend candidate passed its complete original lane: 272
+framework cases, six native assertions and 126 inherited regressions, including
+generator, sdist/wheel and isolated installed-consumer checks. The partial
+frontend candidate passed 168 framework cases, 221 inherited regressions,
+typechecking, lint, formatting, an isolated build and read-only generation check.
+The final separate generator probe stopped at a missing locked frontend
+dependency. Its corrected source now shares the same two-lock setup with
+the isolated build; scoped static checks passed, but the corrected full
+frontend lane has not run. The original three-attempt limit is exhausted
+and a one-run extension is pending. The frontend remains unaccepted;
+combined/final evidence is not complete.
+Neither partial integration nor these foundation checks establishes whole-feature
+or live runtime delivery.
 
 #### Design closure — 2026-11-25
 
@@ -1299,7 +1315,7 @@ separately in the report.
 <!-- /FEATURE: FEAT-013 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-014 reqs=REQ-014 status=ready delivery=not-started priority=P0 version=3 -->
+<!-- FEATURE: FEAT-014 reqs=REQ-014 status=ready delivery=unassessed priority=P0 version=4 -->
 ### FEAT-014: Human access and federation
 
 #### Requirements Covered
@@ -1378,13 +1394,29 @@ the claimed boundary.
 
 #### Implementation Evidence
 
-Application implementation has not started. This phase changes design documents,
-contracts and synthetic fixtures only.
+The local OIDC-01 candidate composes connection selection, exact identity,
+protected Secret resolution and freshness predicates through API/auth/domain
+owners. Migration v5 appends private session metadata after unchanged v4;
+sensitive callback success rotates predecessor/session/proof atomically.
+The deployment fixture now consumes credential location metadata only. See the
+[local login guide](development/oidc-login.md). Broader federation, recovery and
+production obligations remain incomplete.
 
 #### Verification Evidence
 
-No application or live qualification executed. Extraction validation is recorded
-separately in the report.
+Scoped lint, formatting and independent static security/concurrency review
+passed. The first full invocation stopped at an obsolete driver binding;
+the second exposed a removed database credential reader, now restored
+exactly. The third passed the connection, identity, credential, freshness,
+profile and cache oracles and their lint, format and type gates. It then
+stopped at four inherited import-order findings in two fixture wrappers,
+before the remaining inherited backend and full runtime gates.
+The wrappers are corrected with preserved import membership, non-import
+AST, formatting constants and historical product bytes. Actual collection
+preserves all 669 case mappings; preflight verifies all 34 inputs.
+Three full attempts are consumed and a one-run extension is pending.
+Full integration/runtime acceptance remains incomplete; the fixture
+correction and component results do not supply that acceptance.
 
 #### Design closure — 2026-11-25
 
@@ -2457,7 +2489,7 @@ Design readiness does not satisfy runtime qualification.
 <!-- /FEATURE: FEAT-025 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-026 reqs=REQ-026 status=ready delivery=not-started priority=P0 version=2 -->
+<!-- FEATURE: FEAT-026 reqs=REQ-026 status=ready delivery=unassessed priority=P0 version=3 -->
 ### FEAT-026: Packaging configuration and deployment
 
 #### Requirements Covered
@@ -2510,6 +2542,38 @@ exact qualification evidence before activation.
 Validate exact contract/API/permission closure, then the mapped W-01 checks; use
 [implementation plan](implementation-plan.md) and full active acceptance.
 
+#### Development and artifact stabilization — 2026-12-03
+
+Keep the existing source/component topology and separate lock authorities. Include
+the deployment domain schema explicitly in the sdist and installed artifact checks.
+Prepare root, deployment, design-validator, frontend and generator environments via
+canonical locked setup. Run portable application/deployment unit, frontend and
+artifact gates in CI; keep Docker-local integration explicit until its fixture
+images have reproducible owners. Never equate an offline pass with full integration.
+
+#### Pure deployment ownership planning — 2026-12-03
+
+Implement `aep_deployment.plan.normalize_owned_resources` at the existing internal
+resolved-render boundary. It takes the deployment profile, explicit deployment ID,
+selected instances, rendered objects and exact GVK scopes, trusted cluster-owner
+grants and an optional target observation. Return only detached immutable resource
+identity mappings, sorted by cluster/group/kind/namespace/name. API version selects
+schema/scope but is excluded from object collision identity. Flatten core Lists;
+retain hooks and test objects. Require explicit instance namespaces, exact operator
+and site bindings, and separately supplied foundation/operator cluster grants.
+Never adopt dynamic project namespaces. Observed resources require nonempty UIDs
+and matching deployment, owner, instance, release and release-namespace coordinates.
+Reject malformed/duplicate observations and mismatched target envelopes.
+
+This kernel consumes already resolved compiler inputs; it does not implement
+catalog expansion, signature verification, Helm rendering, deployment locking or
+apply. `observations=None` permits structural planning only. Bound nested render
+inputs and reject cycles; use fixed public-safe error codes. Preserve the existing
+17 fixture vectors across 12 tests and add malformed-input and authority-boundary
+regressions. The full compiler and live ownership rechecks remain separate gates.
+Kubernetes documents [version-independent object identity and UID](https://kubernetes.io/docs/concepts/overview/working-with-objects/names/)
+and [namespace scope](https://kubernetes.io/docs/concepts/overview/working-with-objects/namespaces/).
+
 #### Test Plan
 
 Cover normal, denied, stale, duplicate, concurrent, canceled, unknown-outcome
@@ -2536,18 +2600,28 @@ the claimed boundary.
 
 #### Implementation Evidence
 
-Application implementation has not started. This phase changes design documents,
-contracts and synthetic fixtures only.
+Partial local delivery: canonical locked setup and portable CI are wired;
+deployment source/wheel archives include the runtime schema. The pure
+`aep_deployment.plan.normalize_owned_resources` kernel is implemented with
+explicit scopes, separate cluster grants, immutable output and observed-owner
+checks. Full compiler composition, rendering, installation and release
+qualification remain pending. Component topology is retained.
 
 #### Verification Evidence
 
-No application or live qualification executed. Extraction validation is recorded
-separately in the report.
+Local application tests: 2,572 passed; deployment tests: 66 passed, including
+the unchanged 17 ownership vectors in 12 original tests and 25 additional
+boundary regressions. Source/wheel installed-consumer smoke checks passed
+for both distributions; the final baseline reruns the planner consumer.
+Hosted CI, Docker-local integration and release qualification are separate.
+Setup follows [uv locked synchronization](https://docs.astral.sh/uv/concepts/projects/sync/),
+[npm ci](https://docs.npmjs.com/cli/v11/commands/npm-ci) and
+[setuptools source-distribution inclusion](https://setuptools.pypa.io/en/latest/userguide/miscellaneous.html).
 
 <!-- /FEATURE: FEAT-026 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-027 reqs=REQ-027 status=ready delivery=not-started priority=P0 version=3 -->
+<!-- FEATURE: FEAT-027 reqs=REQ-027 status=ready delivery=unassessed priority=P0 version=4 -->
 ### FEAT-027: Agent Execution Platform
 
 #### Requirements Covered
@@ -2563,10 +2637,18 @@ No implemented path existed in this target at intake.
 
 #### Design Details
 
-Provide case-free Agent Execution and an optional first-party AI Support Agent
-over shared tenants, projects, models, tools and durable Runs. General execution
-requires no support ticket or support bundle; saving agent configuration starts
-no workspace or Run.
+Deliver one integrated AEP + ASA system. AEP hosts profile-based cloud agents,
+independent Runs and bounded root/helper teams. ASA owns support cases/tickets,
+infrastructure/code investigations and verified resolution, consuming AEP execution.
+Both sections remain reachable in one authenticated WebUI with shared tenant/project
+context, Models, Tools, Knowledge and Settings; no product switcher or duplicate
+control plane is introduced. General execution requires no support ticket or bundle.
+Saving an agent starts no workspace or Run and grants no tool or target authority.
+
+The release catalog's nine versioned profiles plus Custom supply starting content
+for independently revisioned definitions. A team uses one selected root plus explicit
+helpers through existing bindings, task graphs, admission and conserved budgets;
+reusable team entities and arbitrary peer orchestration remain separate scope.
 
 #### Selected Option
 
@@ -2594,6 +2676,14 @@ require their exact qualification evidence before activation.
 - TDD-027: Demonstrate that violating the negative criterion is rejected at its
   authoritative boundary, then observe the successful scoped transition and
   independent postcondition.
+
+#### Shared-system acceptance amendment — 2026-12-03
+
+Verify AC-027-4–AC-027-7 through the existing AEP/CW/UI/WT owners. The current
+increment implements shared navigation and availability foundations, not live
+agent creation/execution, ticket connectors, team dispatch or remediation.
+Retain their independent runtime gates. ASA ticket terminology maps to the existing
+Case owner; no second ticket ledger is added.
 
 #### Validation Plan
 
@@ -2626,13 +2716,18 @@ the claimed boundary.
 
 #### Implementation Evidence
 
-Application implementation has not started. This phase changes design documents,
-contracts and synthetic fixtures only.
+Partial local delivery: the shared AEP/ASA WebUI identifies both product
+areas under one session and project selection. Profile-based creation,
+agent/team execution and ASA case/investigation/resolution workflows remain
+planned capabilities; landing pages state their unavailability.
 
 #### Verification Evidence
 
-No application or live qualification executed. Extraction validation is recorded
-separately in the report.
+Shared-navigation regression tests pass in the 399-test frontend suite.
+A controlled Playwright trial using synthetic API responses verified
+desktop navigation, a 390px layout without horizontal overflow, keyboard
+activation and logout. This proves UI behavior only, not real login,
+agent execution, ticket handling or full accessibility qualification.
 
 #### Contract identity clarification — 2026-11-26
 
@@ -3112,7 +3207,7 @@ separately in the report.
 <!-- /FEATURE: FEAT-032 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-033 reqs=REQ-033 status=ready delivery=not-started priority=P0 version=2 -->
+<!-- FEATURE: FEAT-033 reqs=REQ-033 status=ready delivery=unassessed priority=P0 version=2 -->
 ### FEAT-033: Task permissions and sandboxing
 
 #### Requirements Covered
@@ -3165,6 +3260,16 @@ capabilities require their exact qualification evidence before activation.
 Validate exact contract/API/permission closure, then the mapped W-04 checks; use
 [implementation plan](implementation-plan.md) and full active acceptance.
 
+#### Request admission resource boundary — 2026-12-03
+
+Read approval JSON before opening its database transaction. Enforce the existing
+1 MiB cap and a 10-second total body-receipt deadline, returning the existing
+sanitized invalid-input response on timeout or disconnect. Then obtain the session
+and revalidate current authority inside the transaction. Body receipt grants no
+authority and creates no command. Regression checks must hold an incomplete body,
+prove no session/connection is borrowed, and cover timeout, cancellation, malformed
+JSON and a normal approval reaching the authoritative owner.
+
 #### Test Plan
 
 Cover normal, denied, stale, duplicate, concurrent, canceled, unknown-outcome
@@ -3191,13 +3296,19 @@ the claimed boundary.
 
 #### Implementation Evidence
 
-Application implementation has not started. This phase changes design documents,
-contracts and synthetic fixtures only.
+Partial local delivery: approval routes read and validate JSON input before
+entering the domain transaction. The common reader limits bodies to 1 MiB
+and ten seconds; timeout/disconnect returns sanitized invalid input and
+external cancellation propagates. Authority is checked after input completes.
 
 #### Verification Evidence
 
-No application or live qualification executed. Extraction validation is recorded
-separately in the report.
+Sixteen focused route/stream tests pass across approve/deny, revocation
+during input, timeout, disconnect, cancellation, malformed, oversized and
+schema-invalid bodies. An isolated in-memory restoration of the former lock
+ordering failed all four ordering tests as expected. Database custody was
+isolated in this regression; live PostgreSQL contention is not claimed.
+The deadline uses [Python asyncio.timeout](https://docs.python.org/3.12/library/asyncio-task.html#asyncio.timeout).
 
 <!-- /FEATURE: FEAT-033 -->
 
@@ -3394,7 +3505,7 @@ separately in the report.
 <!-- /FEATURE: FEAT-035 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-036 reqs=REQ-036 status=ready delivery=not-started priority=P0 version=3 -->
+<!-- FEATURE: FEAT-036 reqs=REQ-036 status=ready delivery=unassessed priority=P0 version=4 -->
 ### FEAT-036: Web UI and agent workspace
 
 #### Requirements Covered
@@ -3410,10 +3521,17 @@ No implemented path existed in this target at intake.
 
 #### Design Details
 
-Provide the selected React/TypeScript/Vite workspace with explicit project
-scope, typed API/events, durable receipts, permission-safe actions and WCAG 2.2
-AA journeys. Protected content stays out of browser persistence and URL state;
-reconnect cannot create a new mutation identity or bypass server authority.
+Use the selected React/TypeScript/Vite application with one mounted authenticated
+shell and explicit tenant/project scope. AEP and ASA are persistent sibling
+navigation sections. Root access/project setup remains shared; project area routes
+use /t/:tenantId/p/:projectId/execution and /t/:tenantId/p/:projectId/support.
+The /execution and /support overviews explain each area before project
+selection and expose no project content.
+A deep link never changes selected scope implicitly. Both sections remain visible
+when one capability is unavailable, without leaking protected data or issuing
+unsupported API requests. Preserve typed contracts, reload behavior, sign-out,
+provisioning receipts and WCAG 2.2 AA requirements. Protected content stays out of
+browser persistence and URL state; current API authorization remains authoritative.
 
 #### Selected Option
 
@@ -3440,6 +3558,14 @@ exact qualification evidence before activation.
 - TDD-036: Demonstrate that violating the negative criterion is rejected at its
   authoritative boundary, then observe the successful scoped transition and
   independent postcondition.
+
+#### Shared-shell acceptance amendment — 2026-12-03
+
+Test both navigation entries after login and after moving between areas; preserve
+principal/project and in-flight session ownership. Exercise missing scope, foreign
+deep links, unknown routes, sign-out, contract reload, narrow screens and keyboard
+navigation. Assert that foundation pages send no Run/Case commands and disclose
+unavailable workflows honestly. This W-01 foundation does not complete W-06.
 
 #### Validation Plan
 
@@ -3472,13 +3598,22 @@ the claimed boundary.
 
 #### Implementation Evidence
 
-Application implementation has not started. This phase changes design documents,
-contracts and synthetic fixtures only.
+Partial local delivery: `FoundationPage` remains mounted as session owner
+with nested AEP/ASA routes, persistent navigation and explicit project
+selection. Section changes retain form and pending-receipt state. Foreign
+deep links do not change scope; logout clears both areas. Unimplemented
+capabilities are visible without unsupported API calls. W-01 and W-06
+whole-feature delivery and qualification remain incomplete.
 
 #### Verification Evidence
 
-No application or live qualification executed. Extraction validation is recorded
-separately in the report.
+All 399 frontend tests, lint, formatting, TypeScript and production build
+pass locally. Focused navigation tests cover both sections, pending receipts,
+foreign links, awaiting-assignment access and logout. The controlled browser
+trial described in FEAT-027 supplements these checks. The existing full
+specialist/frontend and login acceptance limits and incomplete results are
+preserved; ordinary component checks do not replace those gates. Nested
+routing follows [React Router Data routing](https://reactrouter.com/start/data/routing).
 
 #### Design closure — 2026-11-25
 

@@ -334,6 +334,15 @@ it("renders current access, requires explicit project scope, and shows a pending
   fireEvent.click(screen.getByRole("button", { name: /create project/i }));
   expect(await screen.findByText(/pending provisioning/i)).toBeInTheDocument();
   expect(submitted).toBe(true);
+  fireEvent.click(screen.getByRole("link", { name: "ASA · AI Support" }));
+  expect(
+    await screen.findByRole("heading", { name: "AI Support" }),
+  ).toBeInTheDocument();
+  expect(screen.getByText(/pending provisioning/i)).toBeInTheDocument();
+  expect(calls.filter((path) => path.startsWith("/v1/session"))).toHaveLength(
+    1,
+  );
+  fireEvent.click(screen.getByRole("link", { name: "AEP · Agent Execution" }));
   fireEvent.change(
     await screen.findByRole("combobox", { name: /^project$/i }),
     { target: { value: "project-one" } },
@@ -342,5 +351,141 @@ it("renders current access, requires explicit project scope, and shows a pending
     expect(calls).toContain("/v1/session?application_project_id=project-one"),
   );
   expect(screen.queryByText(/ready to run/i)).not.toBeInTheDocument();
+  router.dispose();
+});
+
+it.each([
+  "/",
+  "/t/foreign-tenant/p/project-one/support",
+  "/t/tenant-one/p/foreign-project/execution",
+])(
+  "shares area scope, requires explicit selection and clears both areas on logout from %s",
+  async (initialPath) => {
+    const calls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = new URL(String(input), "https://example.invalid");
+        calls.push(url.pathname + url.search);
+        if (url.pathname === "/v1/session")
+          return json(session(url.searchParams.get("application_project_id")));
+        if (url.pathname === "/auth/logout")
+          return new Response(null, { status: 204 });
+        if (url.pathname === "/v1/tenants/tenant-one/projects")
+          return json({
+            items: [
+              {
+                tenant_id: "tenant-one",
+                application_project_id: "project-one",
+                display_name: "Visible project",
+                status: "provisioning",
+                revision: 1,
+                authorization_revision: 1,
+                creation_receipt_id: "receipt-one",
+                execution_binding_id: null,
+                blocking_codes: [],
+              },
+            ],
+            next_cursor: null,
+          });
+        throw new Error("Unsupported workflow request");
+      }),
+    );
+    const { routes } = await import("../router");
+    const router = createMemoryRouter(routes, {
+      initialEntries: [initialPath],
+    });
+    render(
+      createElement(QueryClientProvider, {
+        client: cache(),
+        children: createElement(RouterProvider, { router }),
+      }),
+    );
+    await screen.findByText("Fixture Person");
+    expect(
+      screen.getByRole("link", { name: "AEP · Agent Execution" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "ASA · AI Support" }),
+    ).toBeVisible();
+    expect(calls.some((path) => path.includes("application_project_id="))).toBe(
+      false,
+    );
+    if (initialPath !== "/")
+      expect(
+        screen.getByText(/does not match your current project access/),
+      ).toBeVisible();
+    await screen.findByRole("option", { name: "Visible project" });
+    fireEvent.change(screen.getByRole("combobox", { name: "Project" }), {
+      target: { value: "project-one" },
+    });
+    await vi.waitFor(() =>
+      expect(router.state.location.pathname).toContain(
+        "/t/tenant-one/p/project-one/",
+      ),
+    );
+    const bootstrapCount = calls.filter((path) =>
+      path.startsWith("/v1/session"),
+    ).length;
+    fireEvent.click(screen.getByRole("link", { name: "ASA · AI Support" }));
+    expect(
+      await screen.findByRole("heading", { name: "AI Support" }),
+    ).toBeVisible();
+    expect(screen.getByRole("combobox", { name: "Project" })).toHaveValue(
+      "project-one",
+    );
+    expect(router.state.location.pathname).toBe(
+      "/t/tenant-one/p/project-one/support",
+    );
+    fireEvent.click(
+      screen.getByRole("link", { name: "AEP · Agent Execution" }),
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Agent Execution" }),
+    ).toBeVisible();
+    expect(
+      screen.getByText(/not available in this foundation build/),
+    ).toBeVisible();
+    expect(calls.filter((path) => path.startsWith("/v1/session"))).toHaveLength(
+      bootstrapCount,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe("/"));
+    expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
+    expect(screen.queryByText("Fixture Person")).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    router.dispose();
+  },
+);
+
+it("keeps both sections discoverable while access assignment is pending", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: RequestInfo | URL) => {
+      expect(String(input)).toBe("/v1/session");
+      return json({
+        ...session(),
+        access_state: "awaiting_assignment",
+        governance_permissions: [],
+      });
+    }),
+  );
+  const { routes } = await import("../router");
+  const router = createMemoryRouter(routes);
+  render(
+    createElement(QueryClientProvider, {
+      client: cache(),
+      children: createElement(RouterProvider, { router }),
+    }),
+  );
+  await screen.findByText("Fixture Person");
+  fireEvent.click(screen.getByRole("link", { name: "ASA · AI Support" }));
+  expect(
+    await screen.findByRole("heading", { name: "AI Support" }),
+  ).toBeVisible();
+  expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+  expect(
+    screen.getByRole("link", { name: "AEP · Agent Execution" }),
+  ).toBeVisible();
   router.dispose();
 });

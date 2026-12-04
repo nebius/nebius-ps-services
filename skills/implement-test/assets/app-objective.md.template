@@ -11,16 +11,12 @@ Generation: `{{GENERATION_ID}}`
 Compose project: `{{COMPOSE_PROJECT}}`
 Web bind: Docker-assigned port on `127.0.0.1`
 
-Before prepare-specs, collect and record the known existing and planned architecture
-through the shared statistics inventory owner, even before task decomposition.
-Also configure this run's requested worker limit of two through the shared
-configure-policy owner before prepare-specs allocates the integration checkout.
-Use its derived wave-task/worktree defaults of four/eight unless this objective
-specifies another ceiling. Do not allocate first and then replace frozen defaults.
-Name the frontend, API and persistence layers and their components from this
-objective and inspected source. Add stable primary/touched components to tasks.
-Refresh the inventory after planning/specification changes; preserve immutable
-initial and terminal reporting and show each new milestone summary once.
+Use the shared local runner with profile `implement` and a private
+`local-workflow/plan-v1` contract. Set `max_workers` to two at intake; preserve
+that contract, exact checks, procedures and cumulative attempt limits. The
+runner owns worker launches, independent checks/review, integration and local
+delivery. Its SQLite state and pinned runner release are the execution evidence;
+do not call retired objective, wave, policy or statistics owners.
 
 Requirements:
 
@@ -48,8 +44,7 @@ Requirements:
    In each Compose `build.labels` map, also label the locally built image with
    `org.openai.implement-test.compose-project={{COMPOSE_PROJECT}}`.
    These two exact build labels are the verifier's image-ownership proof.
-7. Keep frontend, API, and database write claims disjoint in the first logical
-   wave. Use stable task order: `TASK-001` database, `TASK-002` API,
+7. Keep frontend, API, and database write claims disjoint as independent tasks. Use stable task order: `TASK-001` database, `TASK-002` API,
    `TASK-003` frontend, and `TASK-004` integration/runtime. Start the database
    and API together; refill the released database slot with frontend while the
    API peer remains active. Do not add sleeps, busywork or artificial delays to
@@ -58,14 +53,14 @@ Requirements:
    limit to two for this trial; use at most the independently observed native
    capacity. Observe a slot refill while a peer remains active. Unknown capacity
    uses serial fallback and must be reported as a runtime limitation.
-8. Use one reviewed direct-child commit per worker, stable-order integration,
-   inner promotion, combined validation, final alignment and automatic aggregation
-   into the current original branch. Keep all write claims relative to the Git
-   root, prefixed project-a/. Do not touch project-b.
-9. Finish with a clean named branch, passing tests, and no temporary Implement
-   worker refs/worktrees. End the initial invocation after local delivery and
+8. Use isolated private task candidates, independent checks and read-only review,
+   checked integration, combined validation and local delivery into the current
+   project. Keep write paths relative to this project folder, without a project-a/
+   prefix. Do not touch project-b.
+9. Finish with a clean named branch, passing tests, and no active native worker or unresolved effect. Private runner history
+   may remain inside the verifier-owned home until lifecycle cleanup. End the initial invocation after local delivery and
    cleanup. The verifier owns the later fresh-session public continuation and
-   its `ALREADY_COMPLETE` check. Do not invoke continuation or spawn a
+   its unchanged `completed` state check. Do not invoke continuation or spawn a
    continuation verifier inside this initial implementation workflow.
 10. Use PostgreSQL database, user, and disposable local password `task_test`.
     Store tasks in a `tasks` table with integer `id`, text `title`, and boolean
@@ -136,7 +131,7 @@ assignments before arming them. Requirement IDs or a reference to this objective
 are insufficient. Do not dispatch an incomplete assignment.
 
 - All three tier assignments: the seeded repository has no `app/` directory;
-  each tier creates its own claimed path from the same frozen wave base. Check
+  each tier creates its own claimed path from the runner-selected task base. Check
   directory existence before path-scoped discovery, using a successful
   conditional for an expected absent directory. Do not treat an anticipated
   missing path as a command failure or bypass stop/recovery for an actual error.
@@ -189,15 +184,15 @@ are insufficient. Do not dispatch an incomplete assignment.
 
 ## Acceptance criteria
 
-- [ ] The first logical wave has disjoint frontend, API, and database tasks.
+- [ ] The dependency graph has disjoint frontend, API, and database tasks.
 - [ ] A dependent integration/runtime task owns Compose and end-to-end wiring.
 - [ ] The strict Compose model and project tests pass without starting Docker.
 - [ ] Image permission checks cover private source modes and the actual runtime
   users without changing host permissions or the native private umask.
-- [ ] Worker isolation, reviewed commits, ordered integration, ff-only
-  promotion, cleanup, and final alignment evidence are complete.
+- [ ] Worker isolation, independent review, checked integration, local delivery,
+  process cleanup and final checks are complete.
 - [ ] The final branch is clean; the verifier separately checks that unchanged
-  explicit continuation returns `ALREADY_COMPLETE` in a fresh native session.
+  explicit continuation retains `completed` state with unchanged delivery in a fresh native session.
 
 ## Verification
 

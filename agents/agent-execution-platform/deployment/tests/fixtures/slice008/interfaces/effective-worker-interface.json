@@ -1,0 +1,680 @@
+{
+  "schema": "slice008-frozen-worker-interface-v1",
+  "status": "private candidate for ordinary plan/TDD freeze; no implementation or test result",
+  "execution_id": "SLICE-008",
+  "scope": "Internal Python data/call boundary in existing aep-deployment package; no new public canonical schema, runtime route, credential path or authority.",
+  "verifier_signature": "aep_deployment.artifacts.verify_release(*, raw_manifest: bytes, detached_signature: Mapping, trust_policy: Mapping, trusted_material: TrustedMaterial, local_store: LocalByteStore, catalogs: CatalogBytes, verifier: PinnedVerifier, cancel_event: threading.Event) -> VerifiedReleaseView",
+  "compiler_signature": "compile_plan(*, profile: Mapping, intent: CompileIntent, registries: RegistrySnapshots, release_views: tuple[VerifiedReleaseView, ...], candidate_manifest_sha256: str, catalogs: CatalogBytes, rendered: RenderedSet, observations: TargetObservation | None, upgrade: UpgradeObservation | None) -> CompiledPlan",
+  "exact_views": {
+    "VerifiedReleaseView": {
+      "keys": [
+        "manifest_sha256",
+        "manifest_bytes",
+        "manifest",
+        "signer_identity",
+        "public_key_spki_sha256",
+        "compatibility_record_sha256",
+        "verified_artifacts"
+      ],
+      "rules": [
+        "Deep immutable Mapping; nested maps immutable, arrays tuples, byte payloads bytes. No mutable caller alias.",
+        "manifest_sha256 hashes original manifest_bytes exactly; manifest decoded from those same strict UTF-8 bytes. signer and compatibility identities match the verified objects.",
+        "verified_artifacts maps every exact artifact_id to its verified descriptor; no family-only or count-only closure. Retained releases use separate views keyed by original manifest digest.",
+        "Production provenance comes only from successful verify_release. The record is data, not a serializable proof token: no verified=true, signature_verified, opaque caller receipt or fixture flag grants trust.",
+        "Compiler-only tests use independent expected immutable views from the genuinely signed and independently verified frozen corpus. They do not import or call TASK-001 or count as signature proof.",
+        "The public product plan/apply flow must invoke the actual verifier and cannot deserialize caller-supplied VerifiedReleaseView as an alternative verification path."
+      ]
+    },
+    "VerifiedArtifactDescriptor": {
+      "keys": [
+        "artifact",
+        "digest",
+        "archive_digest",
+        "verified_blob_digests",
+        "verified_evidence_digests"
+      ],
+      "rules": [
+        "artifact is the exact schema-valid ReleaseArtifact mapping from the verified manifest. archive_digest is null when absent.",
+        "verified_blob_digests is a sorted unique tuple covering original OCI manifest/index and selected amd64 children/config/layers, or the original blob; no invented name hashes.",
+        "verified_evidence_digests is the sorted unique complete required evidence closure; mere presence or matching digest does not establish a qualification result."
+      ]
+    },
+    "TrustedMaterial": {
+      "keys": [
+        "public_keys_by_spki_sha256"
+      ],
+      "rules": [
+        "Only independently provisioned public PEM key bytes. Map key is lowercase SHA256 of parsed DER SubjectPublicKeyInfo; decode and re-encode before hashing, never hash the PEM text.",
+        "Reject private material, malformed keys, unsupported public key formats, mismatching fingerprints, unknown signers and trust-policy drift before invoking Cosign. Key provenance is external to the untrusted local store.",
+        "Fixed offline protected-key policy: no Fulcio, Rekor, timestamp, service discovery or TUF service root is needed for product fixture verification. No service-root field is mandatory or added to a public schema. Binary bootstrap TUF authentication is separate tool supply-chain evidence.",
+        "No adjacent-key trust, ambient credential/trust lookup, network fallback or policy negotiation. This profile proves key authenticity only; it does not prove transparency inclusion, timestamp or production qualification."
+      ]
+    },
+    "LocalByteStore": {
+      "interface": "Deep immutable Mapping with root as absolute pathlib.Path, locations and detached_bundles as tuples of deep immutable entry mappings, digest_only_blobs as digest-to-(path,bytes) deep immutable mappings. Exact entry field names are local_store_entry_keys below; paths are relative beneath root. No public contract addition.",
+      "rules": [
+        "For a canonical URL/repository reference, lookup requires both exact declared locator and expected lowercase digest, without URL normalization, prefix matching, basename fallback or search. For canonical digest-only references (for example sbom_digest), use only digest_only_blobs. No URL-bearing field may fall back to the digest-only index. Conflicting duplicate bindings reject; identical entries deduplicate before freezing.",
+        "For OCI repository@sha256 references the internal adapter binds that exact declared locator to original index/manifest bytes and each digest-addressed child; a synthetic auxiliary HTTPS locator does not replace the declared OCI locator.",
+        "Local relative paths resolve below the supplied owned store root. Reject traversal, symlinks, nonregular files and alias/size/digest drift. Stream in 65536-byte chunks under cumulative limits; use one protected immutable snapshot for both verification and consumption. A race cannot verify one set of bytes and consume another.",
+        "Detached bundles are indexed separately; bind actual bundle bytes/digest and payload bytes/digest, independently trusted signer and SPKI fingerprint. Verify all relevant exact mappings and reject missing/conflicting/foreign bindings. A bundle entry is location metadata, not proof.",
+        "No archive execution, network fetch, registry login, dependency installation or mutation of caller source/store/configuration. Archive members receive separate bounded validation before any consumer uses them.",
+        "Evidence payload bytes remain opaque unless the canonical contract supplies a payload schema. Validate canonical reference kind, exact digest, subject digest, issuer, required coverage and actual signature. Do not infer an SBOM format, passing vulnerability assessment, upstream signer identity or production qualification from synthetic document text."
+      ],
+      "keys": [
+        "root",
+        "locations",
+        "digest_only_blobs",
+        "detached_bundles"
+      ]
+    },
+    "CatalogBytes": {
+      "keys": [
+        "domain_schema",
+        "packaging_catalog",
+        "deployment_catalog",
+        "deployment_plan_schema",
+        "acceptance_catalog",
+        "compatibility_catalog"
+      ],
+      "rules": [
+        "Each value contains raw_bytes plus sha256; parse strict JSON, bind to the exact canonical source/catalog digests frozen in the coordinator-owned tests/fixtures/slice008/inventory.json; reject missing, duplicate or unknown keys.",
+        "Any additional bundled API/operator schema has its own exact bytes/digest and group/version/kind/scope entry under RenderedSet."
+      ]
+    },
+    "RenderedSet": {
+      "keys": [
+        "source_bindings",
+        "objects",
+        "kind_scopes"
+      ],
+      "rules": [
+        "source_bindings records each chart archive digest, exact values bytes/digest, release name, namespace, target binding, renderer digest/version, Kubernetes version and API capability set.",
+        "objects is a complete normalized immutable tuple from actual renderer output for composition; compiler tests use explicit independent expected objects and never claim a render.",
+        "kind_scopes is a complete frozen mapping from group/version/kind to namespaced or cluster scope, derived from bundled exact schemas and declared discovery; unknown scope rejects.",
+        "Include hook, test, CRD and List members; exclude API version only from the collision key, never from schema/scope selection."
+      ]
+    },
+    "TargetObservation": {
+      "keys": [
+        "cluster_binding",
+        "observed_resources",
+        "api_capabilities",
+        "schema_digests"
+      ],
+      "rules": [
+        "observed_resources uses canonical ObservedResource, including UID and complete deployment/owner/instance/release coordinates.",
+        "No target query occurs inside compiler. A synthetic snapshot is an explicit test input, not live ownership evidence.",
+        "None permits only offline structural planning; it does not accept live ownership and never authorizes apply. Live phase re-observes target and ownership under the deployment lock."
+      ]
+    },
+    "CompiledPlan": {
+      "keys": [
+        "plan",
+        "canonical_bytes",
+        "sha256"
+      ],
+      "rules": [
+        "plan validates against exact existing closed deployment-plan.schema.json; no qualified_for_runtime or signature flag is added to it.",
+        "Use locked rfc8785 for canonical plan bytes after strict validation. Original release hash stays exact-byte SHA256; compatibility subject/record uses its separately specified bounded encoding.",
+        "Output and inputs remain unchanged by subsequent caller mutation; deterministic ordering is frozen before tests. Do not invent semantic equivalence for order-bearing dependency or upgrade arrays.",
+        "No target, input store, configuration, chart, lockfile, source, credential or service mutation; no jobs, apply, credential creation, hooks or dynamic project namespaces."
+      ]
+    },
+    "PinnedVerifier": {
+      "keys": [
+        "executable",
+        "sha256",
+        "version"
+      ],
+      "rules": [
+        "Deep immutable Mapping: executable absolute pathlib.Path, sha256 lowercase64hex, version exact v3.1.6. No caller-supplied verify callback or arbitrary command arguments. Actual product verifies original bytes with fixed protected-key argv; test preflight validates the pinned executable independently before policy cases.",
+        "The fixture driver runs the actual native process under enforced OS no-network and a clean environment with own protected scratch. Shared pyproject socket denial remains intact; native-child isolation is not inferred from pytest-socket.",
+        "Use private scratch only for exact immutable input snapshots and temporary process output; protected bounded cleanup must finish before success. No public-store mutation, signing keys or credentials belong in verify_release. Cancellation is propagated and owned children are reaped."
+      ]
+    }
+  },
+  "canonical_required_keys": {
+    "ReleaseManifest": [
+      "schema_version",
+      "release_id",
+      "artifacts",
+      "compatibility_record",
+      "configuration_schema_digest",
+      "signer_identity",
+      "sbom_digest",
+      "minimum_supported_data_version",
+      "maximum_supported_data_version",
+      "packaging_catalog_digest",
+      "selected_workload_ids",
+      "platforms",
+      "deployment_catalog_digest",
+      "upgrade_edges"
+    ],
+    "ReleaseArtifact": [
+      "name",
+      "version",
+      "digest",
+      "kind",
+      "source_commit",
+      "license_manifest_digest",
+      "artifact_id",
+      "catalog_id",
+      "origin",
+      "transport",
+      "repository",
+      "digest_kind",
+      "platforms",
+      "dependencies",
+      "evidence"
+    ],
+    "ReleaseSignature": [
+      "manifest_digest",
+      "signer_identity",
+      "bundle_url",
+      "bundle_digest"
+    ],
+    "ReleaseTrustPolicy": [
+      "trusted_keys"
+    ],
+    "ReleaseCompatibilityRecord": [
+      "schema_version",
+      "record_id",
+      "scope",
+      "subject",
+      "acceptance_catalog_digest",
+      "compatibility_catalog_digest",
+      "checks"
+    ],
+    "ReleaseCompatibilitySubject": [
+      "configuration_schema_digest",
+      "packaging_catalog_digest",
+      "deployment_catalog_digest",
+      "minimum_supported_data_version",
+      "maximum_supported_data_version",
+      "selected_workload_ids",
+      "platforms",
+      "artifacts",
+      "upgrade_edges"
+    ],
+    "ReleaseUpgradeEdge": [
+      "from_release_manifest_digest",
+      "from_data_version",
+      "to_data_version",
+      "ordered_unit_ids",
+      "migration_checksums",
+      "retained_build_policy",
+      "compatible_build_manifest_digests",
+      "rollback_policy",
+      "qualification_ref"
+    ],
+    "InstallationSettings": [
+      "operators",
+      "enabled_optional_workload_ids",
+      "kubernetes_sites"
+    ]
+  },
+  "plan_required_keys": [
+    "schema_version",
+    "deployment_id",
+    "cluster_binding",
+    "release_manifest_digest",
+    "configuration_digest",
+    "deployment_catalog_digest",
+    "enabled_workload_ids",
+    "instances",
+    "rendered_resources",
+    "upgrade_from"
+  ],
+  "instance_required_keys": [
+    "instance_id",
+    "unit_id",
+    "mode",
+    "cluster_binding",
+    "namespace",
+    "release_name",
+    "owner_id",
+    "ownership_evidence_ref",
+    "release_manifest_digest",
+    "artifact_bindings",
+    "values_digest",
+    "needs",
+    "postcondition_ids",
+    "site_binding_id",
+    "configuration_digest",
+    "build_id"
+  ],
+  "observed_resource_required_keys": [
+    "cluster_binding",
+    "api_group",
+    "kind",
+    "namespace",
+    "name",
+    "owner_instance_id",
+    "owner_deployment_id",
+    "owner_id",
+    "owner_release_name",
+    "owner_release_namespace",
+    "resource_uid"
+  ],
+  "ownership_identity": [
+    "cluster_binding",
+    "api_group",
+    "kind",
+    "namespace",
+    "name"
+  ],
+  "ownership_rules": [
+    "Every instance expands exact catalog needs, postconditions, family-to-artifact bindings, configuration identity and install/reuse mode.",
+    "Keep all baseline workloads; external excludes self-hosted backends, self_hosted includes all seven; optional selections retain partners and site/build/diagnostic multiplicity.",
+    "Static namespace bindings are distinct; controller/project dynamic namespace ownership is not reassigned to Helm.",
+    "Namespaced kinds require an explicit authorized namespace; cluster-scoped objects require explicit matching ownership. Same local instance name alone never proves ownership.",
+    "Retained workers preserve their original manifest, config, build, namespace/release, values and artifact identities. Upgrade/data/rollback compatibility uses complete original declarations."
+  ],
+  "errors": {
+    "policy_exception": "ValueError",
+    "message_rule": "Exactly one public-safe code from the frozen set below; no input snippets, tool stderr, paths, certificates or key contents in the exception message.",
+    "policy_codes": [
+      "json_encoding",
+      "json_shape",
+      "json_limit",
+      "schema",
+      "catalog_identity",
+      "store_binding",
+      "store_path",
+      "store_limit",
+      "byte_digest",
+      "trust_key",
+      "trust_identity",
+      "signature",
+      "evidence_subject",
+      "evidence_coverage",
+      "artifact_closure",
+      "compatibility",
+      "workload_closure",
+      "plan_shape",
+      "plan_order",
+      "resource_identity",
+      "resource_scope",
+      "resource_ownership",
+      "upgrade_binding"
+    ],
+    "setup_exception": "RuntimeError",
+    "setup_codes": [
+      "verifier_unavailable",
+      "verifier_identity",
+      "verifier_preflight",
+      "verifier_protocol",
+      "verifier_output_limit",
+      "verifier_cleanup"
+    ],
+    "cancellation": {
+      "policy_denial": "Existing fixed ValueError codes preserved. Cancellation observed before terminal linearization wins over an uncommitted policy denial.",
+      "tool_setup": "Existing fixed RuntimeError codes distinguish unavailable/untrusted tool from policy denial. Independent real-tool positive preflight occurs outside negative oracle.",
+      "cleanup_failure": "If cancelling, raise CancelledError from RuntimeError(\"verifier_cleanup\"), retain custody; otherwise raise RuntimeError(\"verifier_cleanup\"). A cause, retained custody or unreconciled group forbids passing cancellation.",
+      "other_interruptions": "KeyboardInterrupt/SystemExit and any genuine asynchronous cancellation must propagate after cleanup. Event trials alone do not qualify those other paths."
+    },
+    "order": [
+      "structure and limits",
+      "exact digests and independently provisioned trust",
+      "real cryptographic verification",
+      "canonical subject and complete closure checks",
+      "deterministic planning"
+    ],
+    "oracle_rule": "Independently preflight exact executable and valid positive control before a denial case. A missing binary, incompatible flag, environment failure or unknown exit is setup failure. Exit1 alone is never a passing denial."
+  },
+  "parallel_safety": "TASK-001 owns artifacts/ only and exports this data shape; TASK-002 owns plan/ only and depends on no artifacts module import. Frozen test-owned expected data creates no runtime production shim. Shared package initialization/dependencies/CLI/rendering are coordinator preparation or TASK-003 ownership, never concurrent edits by both leaves.",
+  "implementation_form": "Private structural immutable Mapping contracts, not a shared production class requiring cross-leaf imports. Each leaf may declare local typing aliases under its own claim; data keys/semantics are frozen once by this declaration. No permissive coordinator-authored production stub.",
+  "limits": {
+    "untrusted_json_bytes": 1048576,
+    "json_max_depth_root_zero": 32,
+    "json_max_value_nodes": 100000,
+    "pinned_catalog_file_bytes": 2097152,
+    "pinned_catalog_total_bytes": 8388608,
+    "local_blob_bytes": 67108864,
+    "local_corpus_total_bytes": 268435456,
+    "read_chunk_bytes": 65536,
+    "tool_stdout_stderr_combined_bytes": 65536,
+    "tool_cleanup_grace_seconds": 5,
+    "tool_fixture_native_call_seconds": null,
+    "scope": "Initial synthetic corpus envelope only. The exact six trusted catalog keys and source-pinned digests remain required. Healthy work deadlines are null; the five-second owned-child cleanup bound is cancellation-specific, not whole-release performance qualification."
+  },
+  "deterministic_order": {
+    "generated_workloads": "Sort exact workload IDs by Unicode code point.",
+    "generated_resources": "Sort full (cluster_binding,api_group,kind,namespace,name) identity tuples. Retain apiVersion in original object/schema selection only; unchanged closed normalized output omits it, as specified by normalized_output and ResourceKey.",
+    "generated_instances": "Stable topological order by exact instance_id among all zero-indegree ties; needs/postconditions derived from catalog retain documented order unless the canonical schema explicitly defines a set.",
+    "order_bearing_arrays": "Preserve declared order of all remaining dependency, migration, upgrade, rollback, retained-build, values and capability arrays. Mapping insertion order may vary without changing canonical output.",
+    "compatibility": "Exact packaging lines399-416 bounded UTF8 encoding: sort object keys by Unicode code point, compact separators, ensure_ascii=False, standard JSON escapes, integer numeric fields, reject duplicates/surrogates/nonfinite; artifact descriptors sorted by artifact_id and workloads sorted, remaining arrays preserved. No RFC8785 substitution.",
+    "plan": "Closed canonical deployment-plan schema then locked rfc8785 serialization, with exact SHA256. Original manifest identity always hashes original bytes."
+  },
+  "cryptographic_profile": {
+    "cosign": "v3.1.6",
+    "native_darwin_arm64_sha256": "0ce6045c42e9f21427b3a8b70d54b130ca35cdd88a38358cc303fc6fec7366ba",
+    "bundle_media_type": "application/vnd.dev.sigstore.bundle.v0.3+json",
+    "zero_services_signing_config": {
+      "mediaType": "application/vnd.dev.sigstore.signingconfig.v0.2+json",
+      "rekorTlogConfig": {},
+      "tsaConfig": {}
+    },
+    "verify_argv_suffix": [
+      "verify-blob",
+      "--key",
+      "PUBLIC_KEY",
+      "--bundle",
+      "DETACHED_BUNDLE",
+      "--insecure-ignore-tlog=true",
+      "ORIGINAL_PAYLOAD"
+    ],
+    "sign_argv_suffix": [
+      "sign-blob",
+      "--key",
+      "PROTECTED_EPHEMERAL_KEY",
+      "--signing-config",
+      "ZERO_SERVICES_CONFIG",
+      "--bundle",
+      "OUTPUT_BUNDLE",
+      "ORIGINAL_PAYLOAD"
+    ],
+    "no_claims": [
+      "transparency",
+      "trusted_timestamp",
+      "production_signer",
+      "production_artifact_qualification",
+      "Linux executable qualification"
+    ],
+    "tool_observations": [
+      {
+        "id": "Q-01-valid",
+        "exit": 0,
+        "category": "valid"
+      },
+      {
+        "id": "Q-02-altered-payload",
+        "exit": 1,
+        "category": "payload-denial"
+      },
+      {
+        "id": "Q-03-wrong-key",
+        "exit": 1,
+        "category": "wrong-key-denial"
+      },
+      {
+        "id": "Q-04-malformed-bundle",
+        "exit": 1,
+        "category": "malformed-bundle-denial"
+      },
+      {
+        "id": "Q-05-valid-recheck",
+        "exit": 0,
+        "category": "valid"
+      }
+    ],
+    "diagnostic_bounds": "Q02/Q03 share the observed invalid ASN.1-encoded-signature verification diagnostic; Q04 reports unexpected end of JSON input. Category is determined by frozen independent setup/input mutation plus observed tool result, never guessed solely from exit1 or one substring. The five trials yield four distinct categories; do not describe five distinct categories."
+  },
+  "source_sha256": {
+    "base": "93fb24adb3ca52208f8d2ea95128aad343dddbc565e3b8c39a1eb3e104a4073b",
+    "compiler": "e2d116b44abd4454cc15fef19b7221edb2f85a8b5798d2150457d59dd7906193",
+    "roles": "f8cb0dd07bd45cb26adc3072551683bcf5ecf6971496b33fc5920f9adfca8a20",
+    "cancellation": "da55fdf51fc1fbe31c6781fdb240f49d21b78bd20b6933e0f694990ef68c514b",
+    "view": "b92093ff059dfccd679a9a323cb783444cd0c11e134c0cd9708ea4103d23bfba",
+    "store_shape": "2f8614bcb6f37058b7bf50c4d199bf820922db190425b318ece2a9827b58ea42"
+  },
+  "kernel_interfaces": {
+    "crypto": "verify_original_bytes(*, payload: bytes, bundle: bytes, expected_payload_sha256: str, expected_bundle_sha256: str, signer_identity: str, trust_policy: Mapping, trusted_material: TrustedMaterial, verifier: PinnedVerifier, cancel_event: threading.Event) -> None",
+    "ownership": "normalize_owned_resources(*, profile: Mapping, deployment_id: str, instances: tuple[Mapping, ...], rendered: ResolvedRenderInventory, cluster_owners: Mapping[ResourceKey,str], observations: TargetObservation | None) -> tuple[Mapping, ...]",
+    "ResolvedRenderInventory": "{objects:tuple[{owner_instance_id,object}],kind_scopes:Mapping[(api_group,version,kind),scope]}; full compiler resolves instance_key before this pure call; this internal sub-boundary is not a second public plan path.",
+    "ResourceKey": "(cluster_binding,api_group,kind,namespace,name); cluster_owners entries have empty namespace. Derive grants outside untrusted rendered object text; exact owner must exist and be an authorized foundation/operator selected instance.",
+    "composition": "Full verify_release uses the crypto kernel; full compile_plan resolves inputs and invokes ownership kernel. No fixture flag, alternate permissive public route or claimed complete compiler from normalized output."
+  },
+  "immutable_rule": "Deep immutable Mapping, tuple arrays and bytes; reject unknown/missing fields and caller mutation aliases. JSON fixture arrays materialize tuple structures at test boundary. No external mapping is a production proof token.",
+  "CompileIntent": {
+    "keys": [
+      "deployment_id",
+      "current_builds",
+      "artifact_selections",
+      "instance_names",
+      "diagnostic_selections"
+    ],
+    "current_builds": "tuple[{build_id,release_manifest_sha256,configuration_sha256,worker_registry_sha256,role_identity_bindings}] where role_identity_bindings is an exact role_id -> workload_identity_binding_id mapping, not arbitrary authority strings. Every registry role present exactly once; each referenced binding exists in profile.spec.workload_identity_bindings and consumer_id equals registry role consumer_id. Distinct roles have distinct bindings/subjects; actual permissions remain separately qualified.",
+    "artifact_selections": "tuple[{instance_key,family_to_artifact_id}]. Exact required families and IDs under that instance verified release; duplicate/missing/extra/wrong-family selections reject.",
+    "instance_names": "tuple[{instance_key,instance_id,release_name}]. Compiler enumerates exact required keys independently; no missing/extra keys, duplicate names, truncation or dictionary-order fallback. Operator and site names/targets must equal explicit installation bindings.",
+    "diagnostic_selections": "tuple[{unit_id,integration_profile_id,source_id}], unit_id exactly grafana-mcp or victoriametrics-mcp. source_id is the existing diagnostic source identity, not implicitly SourceProfile.source_profile_id. Resolve the latter through an explicit source-identity binding from the trusted integration owner; no inference from optional flags/export bindings.",
+    "instance_key": "tagged tuple: (unit_id,single,empty) for single/operation; (workers,build_role,(build_id,role_id)); (diagnostic_unit,target,(integration_profile_id,source_id)); (site-connector,site,site_binding_id). No delimiter concatenation as semantic identity."
+  },
+  "RegistrySnapshots": {
+    "keys": [
+      "runtime_registry",
+      "connections",
+      "identity_bindings",
+      "worker_registries",
+      "source_identity_bindings"
+    ],
+    "shape": "runtime_registry contains original bytes+SHA256 and the existing canonical RegistryBundle: sources, mcp_servers and authentication_profiles are read from that same bundle, not parallel invented registries. connections is an immutable exact snapshot of canonical CredentialConnection rows; identity_bindings contains canonical IntegrationIdentityBinding records from the existing identity-admission owner; worker_registries is the internal signed-build projection. Each snapshot has source-byte identity and custody reference. No new registry database or public schema is introduced.",
+    "worker_registry": "{schema_version:1,deployment_name,build_id,roles:[{role_id,task_queues,consumer_id}]}. Exactly complete selected queue topology, same build across roles; baseline five-role projection is the worker_role_projection field of this same frozen artifact.",
+    "identity_bindings": "Use exact identity_id/generation/intent_digest from canonical IntegrationIdentityBinding and existing protected identity admission evidence. Connection generation, authorization_generation and credential_generation are separate values and must never substitute for identity generation.",
+    "source_identity_bindings": "Internal immutable projection from the existing trusted source-identity mapping owner: {source_id,source_profile_id,connection_id,tenant_id,application_project_id,capability_manifest_digest}. Exact original-byte/custody binding accompanies the snapshot. This is not a new public registry/schema/database. One exact row per selected source_id; no assumption that source ID equals profile ID."
+  },
+  "diagnostic_resolution": [
+    "Resolve one exact IntegrationProfile by profile_id; selected source_id belongs to both source_allowlist and telemetry_query_policy.source_ids. Reject duplicate/missing IDs and absent telemetry policy. No spelling equality between source_id and source_profile_id is assumed.",
+    "Resolve source_id through the existing trusted source-identity binding projection, then source_profile_id through RegistryBundle.sources. Require provider telemetry and exact matching source connection/tenant/project/capability-manifest binding. Preserve acquisition_identity_binding_id. Source and integration connections may differ; never coalesce authority by endpoint or organization string.",
+    "Resolve IntegrationProfile.connection_id to CredentialConnection, requiring exact integration_profile_id, authentication_profile_id, destination_binding_id and target MCP definition. Resolve IntegrationProfile.binding_id to ServiceBinding. Preserve identity binding generation and intent digest through the independent identity-intent record; no connection-generation substitution.",
+    "Resolve mcp_server_id through the same RegistryBundle.mcp_servers and authentication_profile_id through RegistryBundle.authentication_profiles. capabilities.json names exact hosted_http server families grafana and victoriametrics; proposed exact map is grafana -> grafana-mcp, victoriametrics -> victoriametrics-mcp. Reject unknown IDs or incompatible transport/auth. Selected image/chart IDs remain exact ReleaseArtifact bindings; a version string alone is not qualification.",
+    "Resolve allowed source/datasource/backend/query policy through existing trusted connection/source registry. No scopes are inferred from different identity strings. For initial structural compiler fixtures record exact source references without claiming real entitlement/credential verification.",
+    "Unit selection and diagnostic pairs must agree exactly; no unselected server or hidden product telemetry data source creates an instance."
+  ],
+  "UpgradeObservation": {
+    "keys": [
+      "release_manifest_digest",
+      "data_version",
+      "active_build_manifest_digests",
+      "rollback_requested",
+      "retained_worker_instances"
+    ],
+    "shape": "Canonical upgrade_from object exactly; every retained instance validates canonical Instance. Explicit None for initial install, not an empty/missing observation.",
+    "rules": [
+      "Resolve predecessor and every active/retained release view independently. Require exact supported edge, data interval, migration/order/rollback and subject-bound evidence references.",
+      "Preserve each retained build role snapshot and original release/config/values/artifact/namespace/name/owner coordinates. Expand candidate dependencies to every required current and retained role. Missing-role and missing-build are distinct denials.",
+      "Caller observations are pure data. Actual discovery/UID/lineage refresh under lock and authenticated custody belongs to public phase owner; compiler does not create authority."
+    ]
+  },
+  "normalized_output": "Unchanged canonical closed deployment-plan.schema.json. apiVersion remains only in full input objects/scope lookup. No worker role/identity or diagnostic source field added to public plan; exact instance IDs, artifact bindings and private values bind these inputs.",
+  "server_family_to_unit": {
+    "grafana": "grafana-mcp",
+    "victoriametrics": "victoriametrics-mcp"
+  },
+  "worker_role_projection": [
+    {
+      "role_id": "control",
+      "task_queues": [
+        "support-control"
+      ],
+      "consumer_id": "worker:control"
+    },
+    {
+      "role_id": "agent-lifecycle",
+      "task_queues": [
+        "support-agent-lifecycle"
+      ],
+      "consumer_id": "worker:agent-lifecycle"
+    },
+    {
+      "role_id": "effects",
+      "task_queues": [
+        "support-effects"
+      ],
+      "consumer_id": "worker:effects"
+    },
+    {
+      "role_id": "notifications",
+      "task_queues": [
+        "support-notifications"
+      ],
+      "consumer_id": "worker:notifications"
+    },
+    {
+      "role_id": "ingestion",
+      "task_queues": [
+        "support-ingestion"
+      ],
+      "consumer_id": "worker:ingestion"
+    }
+  ],
+  "ArtifactClosureView": {
+    "name": "ArtifactClosureView",
+    "producer": "Verifier-owned pinned adapter running only after exact original evidence bytes, canonical subject/issuer and independent signature/trust checks. Never accept this view from an external caller or deserialize it as a proof token.",
+    "fields": {
+      "subject_digest": "canonical exact enclosing artifact subject",
+      "evidence_digest": "SHA256 of the actual original authenticated evidence bytes",
+      "issuer": "canonical ArtifactEvidence issuer, no relabeling of upstream as release",
+      "dependency_artifact_ids": "immutable resolved IDs from existing ReleaseArtifact.dependencies and required catalog edges",
+      "required_blob_digests": "immutable exact original OCI manifest/index/selected child/config/layer and declared base-byte closure identified by the selected producer adapter",
+      "embedded_members": "immutable entries for existing selected tool artifact ID, exact contained member path/digest/size",
+      "adapter_identity": "internal selected adapter source/version binding; not an evidence issuer or caller-supplied authority"
+    },
+    "binding_rules": [
+      "Every derived value carries provenance to exact authenticated source bytes/field interpretation, not an adjacent locator index or a copied trust assertion.",
+      "Actual local blob/member bytes must be independently read/hashed and checked; immutable view creation alone is not evidence of closure.",
+      "Unknown/missing required producer mapping, mismatched subject, unresolved dependency or missing declared member fails the existing evidence/closure boundary. Tool/setup failures remain distinct.",
+      "No new public profile/schema_version field, ArtifactEvidence property, artifact catalog family, endpoint or mandatory external/upstream payload format.",
+      "Full public composition invokes actual verifier; compiler-only immutable fixture data is not a trust path.",
+      "Build-history/hidden undeclared lineage and production qualification remain separately evidenced obligations; original-byte authenticity does not prove them."
+    ],
+    "task001_prerequisite": "Freeze the exact selected authentic producer specimens, byte-to-field interpretation, adapter identities, independent expected view and raw-byte/member denial cases before TASK001 acceptance. This proposal has not materialized them and cannot claim the full closure positive passes."
+  },
+  "cancellation": {
+    "interface_delta": {
+      "entrypoints": [
+        "verify_original_bytes",
+        "verify_release"
+      ],
+      "parameter": "required keyword-only cancel_event: threading.Event",
+      "event_owner": "Caller creates one fresh Event per operation and may only set it; neither caller nor callee clears/reuses it until the operation and cleanup custody terminate. Full verifier forwards the identical Event to each kernel invocation.",
+      "native_owner": "The calling verification operation owns at most one actual Cosign Popen at a time; only its process adapter terminates/waits it. Caller cancellation does not itself signal or reap native children.",
+      "process_seam": "Single private aep_deployment.artifacts._process module looks up subprocess.Popen at call time. TDD forwarding observer must call and return the real Popen; no supplied fake verifier callback or fake executable.",
+      "ownership_observation": "Private _process._own_child(real_handle) records exclusive cleanup custody and returns the actual lease. A test forwarding observer may acknowledge only after this real function has returned; it cannot replace the lease or complete cleanup. No public observer callback is added."
+    },
+    "states": [
+      {
+        "id": "NEW",
+        "invariant": "No scratch or child. Entry cancellation check precedes native effects."
+      },
+      {
+        "id": "VALIDATING",
+        "invariant": "Bounded structure/digest/trust work; check Event between chunks/subjects and before spawn. Scratch has explicit operation custody."
+      },
+      {
+        "id": "SPAWNING",
+        "invariant": "A signal is pending, never discarded. Popen must return a real handle before cancellation unwinding; no observer exception may hide an already started child."
+      },
+      {
+        "id": "CHILD_OWNED",
+        "invariant": "Handle, PID, execution identity and cleanup obligation registered. Observe output and Event without unbounded communicate/wait."
+      },
+      {
+        "id": "REAPING",
+        "invariant": "Stop new native work; TERM then KILL if needed; wait for exact child, close streams and clean owned scratch."
+      },
+      {
+        "id": "TERMINAL_COMMITTED",
+        "invariant": "All required native work reaped and scratch cleaned; final Event read has linearized success or policy/setup error. Later Event.set cannot rewrite that result."
+      },
+      {
+        "id": "CANCELLED",
+        "invariant": "Only after proven child reaping and owned scratch cleanup; raises concurrent.futures.CancelledError with no cleanup-failure cause."
+      },
+      {
+        "id": "QUARANTINED",
+        "invariant": "Cleanup not established. Preserve child/scratch custody and prevent overlap/reuse; never report quiescence or ordinary cancelled success."
+      }
+    ],
+    "transitions": [
+      [
+        "NEW",
+        "Event already set",
+        "CANCELLED; zero Popen calls, no scratch creation"
+      ],
+      [
+        "VALIDATING",
+        "Event observed set",
+        "REAPING of any owned scratch; then CANCELLED"
+      ],
+      [
+        "SPAWNING",
+        "Event becomes set before Popen returns",
+        "register returned real handle, then REAPING; signal is not lost"
+      ],
+      [
+        "CHILD_OWNED",
+        "Event observed set",
+        "REAPING; discard uncommitted native result"
+      ],
+      [
+        "CHILD_OWNED",
+        "child exits",
+        "reap, inspect exact bounded result, cleanup, perform terminal Event read"
+      ],
+      [
+        "terminal read",
+        "Event true",
+        "CANCELLED wins over any uncommitted success/denial/setup error"
+      ],
+      [
+        "terminal read",
+        "Event false",
+        "linearization point for terminal result; commit and return/raise that result"
+      ],
+      [
+        "REAPING",
+        "cleanup fails or deadline expires",
+        "QUARANTINED; cancellation remains CancelledError raised from fixed RuntimeError(\"verifier_cleanup\")"
+      ]
+    ],
+    "terminal_race": "Event.set is monotonic. The final Event.is_set read after all cleanup is the single linearization point, not wall-clock return time. No claim that cancellation after this read wins. Unit barriers observe this internal boundary without replacing native outcomes.",
+    "exception_policy": {
+      "policy_denial": "Existing fixed ValueError codes preserved. Cancellation observed before terminal linearization wins over an uncommitted policy denial.",
+      "tool_setup": "Existing fixed RuntimeError codes distinguish unavailable/untrusted tool from policy denial. Independent real-tool positive preflight occurs outside negative oracle.",
+      "cleanup_failure": "If cancelling, raise CancelledError from RuntimeError(\"verifier_cleanup\"), retain custody; otherwise raise RuntimeError(\"verifier_cleanup\"). A cause, retained custody or unreconciled group forbids passing cancellation.",
+      "other_interruptions": "KeyboardInterrupt/SystemExit and any genuine asynchronous cancellation must propagate after cleanup. Event trials alone do not qualify those other paths."
+    },
+    "numeric_bounds": {
+      "healthy_work_timeout_seconds": null,
+      "owned_child_cleanup_seconds": 5,
+      "term_grace_seconds": 1,
+      "kill_and_reap_remaining_seconds": 4,
+      "event_poll_max_seconds": 0.05,
+      "combined_child_output_bytes": 65536,
+      "stream_read_chunk_bytes": 65536
+    },
+    "startup_limit": "The five-second positive oracle begins when the fixture sets Event after actual stopped-child ownership. An uninterruptible OS spawn before handle transfer is not claimed preemptible; the outer supervisor retains pending custody and may abort/quarantine the disposable probe. This is an explicit limitation, not a successful cancellation exemption.",
+    "earliest_valid_test_boundary": "After normal design adoption and TDD source materialization, independently qualify supervisor/observer against the authenticated native tool. Then original 13 crypto nodes plus the five added cancellation-state nodes may establish initial red for missing product interfaces; harness/setup failure cannot count as product denial.",
+    "terminal_test_boundary": "Product adapter _commit_terminal performs the final Event read and records its immutable decision before return/raise. Unit instrumentation may hold immediately before that read or immediately after the real recorded decision. It cannot replace Event.is_set results or synthesize a native outcome."
+  },
+  "local_store_entry_keys": {
+    "locations": [
+      "bytes",
+      "kind",
+      "path",
+      "sha256",
+      "url"
+    ],
+    "detached_bundles": [
+      "bundle_path",
+      "bundle_sha256",
+      "bundle_url",
+      "payload_path",
+      "payload_sha256",
+      "public_key_spki_sha256",
+      "signer_identity"
+    ],
+    "digest_only_blobs": [
+      "bytes",
+      "path"
+    ]
+  },
+  "effective_interpretation": [
+    "Compiler inputs and normalized-output rules are the exact selected compiler contract, overriding the historical shorter compiler signature.",
+    "Required per-operation cancel_event and native custody/terminal-race rules apply to both verifier entrypoints; there is no optional default or caller proof callback.",
+    "Private ArtifactClosureView only; no externally mandatory payload/schema field.",
+    "Historical tool qualification timing is not a healthy work deadline.",
+    "No file refers readers to a missing owner-decisions.json or decisions.json for operative behavior."
+  ]
+}

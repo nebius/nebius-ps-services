@@ -43,8 +43,9 @@ IDs. It prints proposed tags, routes, scoped VPN-style or detailed service
 rules, scopes, route auto-approvers, ownership, conditional prerequisites and an
 intent fingerprint. Export outside Git. Incomplete requests are marked `DRAFT`.
 
-Default terminal output and the exported Markdown begin with operator steps and
-a copyable message for the tailnet administrator, followed by the complete JSON.
+Default terminal output and exported Markdown contain a concise, copyable
+administrator message and one next step, without appending JSON. Full detail is
+available through the existing `--json` option and the separate JSON export.
 The Markdown handoff is a literal text block so names, markup-like text and
 separate access rules remain intact when copied. Nonprinting characters are
 escaped in the human summary; printable international text is preserved.

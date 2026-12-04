@@ -872,12 +872,12 @@
       "requests": [
         {
           "provider_invoked": true,
-          "consumer": "sdlc-evaluate",
+          "consumer": "troubleshoot",
           "evidence_question": "Does candidate p95 satisfy AC-7 against stable?",
           "authority_scope": {
             "project": "sanitized"
           },
-          "authority_provenance": "recorded-sdlc-requirement",
+          "authority_provenance": "explicit-user-request",
           "selectors": {
             "service": "sanitized",
             "candidate_version": "sanitized",
@@ -895,28 +895,13 @@
             "metrics"
           ],
           "decision_ids": [
-            "AC-7"
+            "H-7"
           ],
           "signal_fit": {
             "family": "metrics",
             "candidate": "request-latency-p95",
             "provenance_kind": "dashboard-rule",
-            "decision_relation": "can change criterion AC-7"
-          },
-          "criterion_fit": {
-            "criterion_id": "AC-7",
-            "signal_provenance_ref": "repository dashboard latency panel",
-            "measurement": "p95 latency by candidate version in milliseconds",
-            "threshold": "candidate p95 <= 250 ms",
-            "candidate_attribution": "candidate version selector",
-            "baseline_or_control_attribution": "stable version selector",
-            "required_coverage": "at least 95 percent of requests attributed",
-            "pass_condition": "candidate p95 <= 250 ms with complete coverage",
-            "fail_condition": "candidate p95 > 250 ms with complete coverage",
-            "inconclusive_conditions": [
-              "candidate or control attribution is incomplete"
-            ],
-            "grade_relation": "the comparison determines AC-7 pass, fail, or inconclusive"
+            "decision_relation": "can change hypothesis H-7"
           },
           "stage": "fast",
           "connectivity_state": "unknown",
@@ -945,7 +930,7 @@
               "remaining_deep_query_budget": 4
             },
             "scope": {
-              "consumer": "sdlc-evaluate",
+              "consumer": "troubleshoot",
               "attribution": "sanitized"
             },
             "time_windows": {
@@ -970,12 +955,12 @@
         },
         {
           "provider_invoked": true,
-          "consumer": "sdlc-evaluate",
+          "consumer": "troubleshoot",
           "evidence_question": "Is attribution coverage sufficient to grade AC-7?",
           "authority_scope": {
             "project": "sanitized"
           },
-          "authority_provenance": "recorded-sdlc-requirement",
+          "authority_provenance": "explicit-user-request",
           "selectors": {
             "service": "sanitized",
             "candidate_version": "sanitized",
@@ -993,28 +978,13 @@
             "traces"
           ],
           "decision_ids": [
-            "AC-7"
+            "H-7"
           ],
           "signal_fit": {
             "family": "traces",
             "candidate": "candidate-request-trace-selector",
             "provenance_kind": "instrumentation-pipeline",
-            "decision_relation": "resolves AC-7 attribution coverage"
-          },
-          "criterion_fit": {
-            "criterion_id": "AC-7",
-            "signal_provenance_ref": "repository tracing instrumentation",
-            "measurement": "candidate-attributed trace coverage percentage",
-            "threshold": "coverage >= 95 percent",
-            "candidate_attribution": "candidate version trace attribute",
-            "baseline_or_control_attribution": "stable version trace attribute",
-            "required_coverage": "at least 95 percent of requests attributed",
-            "pass_condition": "latency gate met with coverage >= 95 percent",
-            "fail_condition": "latency gate exceeded with coverage >= 95 percent",
-            "inconclusive_conditions": [
-              "trace coverage remains below 95 percent"
-            ],
-            "grade_relation": "coverage decides whether AC-7 can be graded"
+            "decision_relation": "resolves H-7 attribution coverage"
           },
           "stage": "deep",
           "connectivity_state": "available",
@@ -1039,7 +1009,7 @@
               "remaining_deep_query_budget": 3
             },
             "scope": {
-              "consumer": "sdlc-evaluate",
+              "consumer": "troubleshoot",
               "attribution": "sanitized"
             },
             "time_windows": {
@@ -1071,39 +1041,24 @@
       "requests": [
         {
           "provider_invoked": true,
-          "consumer": "sdlc-evaluate",
+          "consumer": "troubleshoot",
           "signals": [
             "metrics"
           ],
           "decision_ids": [
-            "AC-9"
+            "H-9"
           ],
           "signal_fit": {
             "family": "metrics",
             "candidate": "canary-error-rate",
             "provenance_kind": "dashboard-rule",
-            "decision_relation": "can change criterion AC-9"
-          },
-          "criterion_fit": {
-            "criterion_id": "AC-9",
-            "signal_provenance_ref": "repository canary dashboard rule",
-            "measurement": "error ratio by deployment version",
-            "threshold": "candidate error ratio <= 1 percent",
-            "candidate_attribution": "candidate deployment version selector",
-            "baseline_or_control_attribution": "stable deployment version selector",
-            "required_coverage": "at least 99 percent of requests attributed",
-            "pass_condition": "candidate error ratio <= 1 percent with complete coverage",
-            "fail_condition": "candidate error ratio > 1 percent with complete coverage",
-            "inconclusive_conditions": [
-              "version attribution coverage is incomplete"
-            ],
-            "grade_relation": "the comparison determines AC-9 pass, fail, or inconclusive"
+            "decision_relation": "can change hypothesis H-9"
           },
           "evidence_question": "Does candidate error ratio satisfy AC-9 against stable?",
           "authority_scope": {
             "project": "sanitized"
           },
-          "authority_provenance": "recorded-sdlc-requirement",
+          "authority_provenance": "explicit-user-request",
           "selectors": {
             "service": "sanitized",
             "candidate_version": "sanitized",
@@ -1140,7 +1095,7 @@
               "remaining_deep_query_budget": 1
             },
             "scope": {
-              "consumer": "sdlc-evaluate",
+              "consumer": "troubleshoot",
               "attribution": "sanitized"
             },
             "time_windows": {
@@ -1166,39 +1121,24 @@
         },
         {
           "provider_invoked": true,
-          "consumer": "sdlc-evaluate",
+          "consumer": "troubleshoot",
           "signals": [
             "metrics"
           ],
           "decision_ids": [
-            "AC-9"
+            "H-9"
           ],
           "signal_fit": {
             "family": "metrics",
             "candidate": "version-attribution-coverage",
             "provenance_kind": "instrumentation-pipeline",
-            "decision_relation": "resolves AC-9 attribution coverage"
-          },
-          "criterion_fit": {
-            "criterion_id": "AC-9",
-            "signal_provenance_ref": "repository metrics label instrumentation",
-            "measurement": "request attribution coverage by deployment version",
-            "threshold": "coverage >= 99 percent",
-            "candidate_attribution": "candidate deployment version selector",
-            "baseline_or_control_attribution": "stable deployment version selector",
-            "required_coverage": "at least 99 percent of requests attributed",
-            "pass_condition": "error gate met with coverage >= 99 percent",
-            "fail_condition": "error gate exceeded with coverage >= 99 percent",
-            "inconclusive_conditions": [
-              "version attribution coverage remains below 99 percent"
-            ],
-            "grade_relation": "coverage decides whether AC-9 can be graded"
+            "decision_relation": "resolves H-9 attribution coverage"
           },
           "evidence_question": "Is attribution coverage sufficient to grade AC-9?",
           "authority_scope": {
             "project": "sanitized"
           },
-          "authority_provenance": "recorded-sdlc-requirement",
+          "authority_provenance": "explicit-user-request",
           "selectors": {
             "service": "sanitized",
             "candidate_version": "sanitized",
@@ -1235,7 +1175,7 @@
               "remaining_deep_query_budget": 0
             },
             "scope": {
-              "consumer": "sdlc-evaluate",
+              "consumer": "troubleshoot",
               "attribution": "sanitized"
             },
             "time_windows": {
@@ -1261,39 +1201,24 @@
         },
         {
           "provider_invoked": true,
-          "consumer": "sdlc-evaluate",
+          "consumer": "troubleshoot",
           "signals": [
             "metrics"
           ],
           "decision_ids": [
-            "AC-9"
+            "H-9"
           ],
           "signal_fit": {
             "family": "metrics",
             "candidate": "version-attribution-coverage",
             "provenance_kind": "instrumentation-pipeline",
-            "decision_relation": "resolves AC-9 attribution coverage"
-          },
-          "criterion_fit": {
-            "criterion_id": "AC-9",
-            "signal_provenance_ref": "repository metrics label instrumentation",
-            "measurement": "request attribution coverage by deployment version",
-            "threshold": "coverage >= 99 percent",
-            "candidate_attribution": "candidate deployment version selector",
-            "baseline_or_control_attribution": "stable deployment version selector",
-            "required_coverage": "at least 99 percent of requests attributed",
-            "pass_condition": "error gate met with coverage >= 99 percent",
-            "fail_condition": "error gate exceeded with coverage >= 99 percent",
-            "inconclusive_conditions": [
-              "version attribution coverage remains below 99 percent"
-            ],
-            "grade_relation": "coverage decides whether AC-9 can be graded"
+            "decision_relation": "resolves H-9 attribution coverage"
           },
           "evidence_question": "Can another deep query change AC-9?",
           "authority_scope": {
             "project": "sanitized"
           },
-          "authority_provenance": "recorded-sdlc-requirement",
+          "authority_provenance": "explicit-user-request",
           "selectors": {
             "service": "sanitized",
             "candidate_version": "sanitized",
@@ -1323,7 +1248,7 @@
               "remaining_deep_query_budget": 0
             },
             "scope": {
-              "consumer": "sdlc-evaluate"
+              "consumer": "troubleshoot"
             },
             "time_windows": {
               "candidate": "absolute-bounded",

@@ -172,7 +172,7 @@ candidate. Removing it changes the accepted plan and invalidates evidence.
 Use `--execution` for private execution/repair helpers. Execution identities
 are FEAT or SLICE IDs; product mappings remain FEAT IDs. Current state uses
 `current_execution`. Current schemas are enumerated in the
-[execution plane](../../sdlc-prepare-execution/references/execution-plane.md);
+execution plane (archived SDLC contract; unavailable in this catalog);
 obsolete active runs are retained and rejected for explicit recovery. There is
 no automatic conversion or compatibility alias.
 

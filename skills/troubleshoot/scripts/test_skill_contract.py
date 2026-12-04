@@ -42,11 +42,9 @@ class TroubleshootContractTest(unittest.TestCase):
         self.assertIn("codex/troubleshoot-report-obligation-v3", guard_source)
         self.assertIn('"sensitive_detected"', guard_source)
         self.assertNotIn("MAX_REPORT_CORRECTIONS", guard_source)
-        for owner in ("maintain-project-specs", "prompt-session-intake", "sdlc-start"):
-            candidate = ROOT / owner / "assets" / "hooks" / "stop_lifecycle_arbiter.py"
-            if candidate.exists():
-                with self.subTest(shared_arbiter_owner=owner):
-                    self.assertEqual(stop_arbiter, self.read(candidate))
+        candidate = ROOT / "worktree/assets/hooks/stop_lifecycle_arbiter.py"
+        self.assertTrue(candidate.is_file(), "shared Worktree arbiter is required")
+        self.assertEqual(stop_arbiter, self.read(candidate))
         prompt_hook = hooks["hooks"]["UserPromptSubmit"][0]["hooks"][0]
         self.assertEqual(prompt_hook["additionalContextLimit"], 800)
         self.assertEqual(prompt_hook["timeout"], 30)
@@ -230,15 +228,14 @@ class TroubleshootContractTest(unittest.TestCase):
         self.assertIn("troubleshoot-report-obligation.json", report)
         self.assertIn("sensitive_detected", report)
 
-    def test_sdlc_handoff_and_live_proof_stay_owned(self):
+    def test_current_handoff_and_live_proof_stay_owned(self):
         handoff = " ".join(
             self.read(TROUBLESHOOT / "references/workflow-handoffs.md").split()
         )
         for field in (
-            "diagnosis-v3",
-            "sdlc-classify-failure",
-            "next_recommended_skill",
-            "Do not commit product fixes",
+            "archived and cannot be invoked",
+            "Use `design` after causal proof",
+            "final causal reporting",
             "counterfactual",
             "constraints to preserve",
         ):

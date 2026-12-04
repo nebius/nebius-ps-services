@@ -15,7 +15,6 @@ from typing import Any
 
 from .contracts import (
     MAX_SPEC_BYTES,
-    git_environment,
     ProjectSpecError,
     digest,
     inspect_pair_bytes,
@@ -564,12 +563,19 @@ def _publish_spec_pair(
 
 
 def _workflow_candidate(project: Path, requirements: bytes, design: bytes) -> dict | None:
+    project = Path(os.path.abspath(project.expanduser()))
+    from .ownership import snapshot
+    if snapshot(project).kind != "active":
+        return None
     import sys
     scripts = Path(__file__).resolve().parents[3] / "worktree/scripts"
     if str(scripts) not in sys.path:
         sys.path.insert(0, str(scripts))
-    from workflow_corrections import spec_submission
-    from workflow_state import WorkflowError
+    try:
+        from workflow_corrections import spec_submission
+        from workflow_state import WorkflowError
+    except ImportError as error:
+        raise ProjectSpecError("SPEC_CONFLICT", "active workflow candidate requires its original owner support") from error
     try:
         return spec_submission(project, requirements, design)
     except WorkflowError as error:
@@ -578,7 +584,7 @@ def _workflow_candidate(project: Path, requirements: bytes, design: bytes) -> di
 
 def publish_spec_pair(project_root: Path, *, expected_objective_sha256=None,
                       expected_basis_sha256=None, **arguments) -> dict[str, Any]:
-    """Enforce registered workflow ownership without gating unrelated work."""
+    """Keep ordinary publication neutral; load adapters only for active leases."""
     import sys
     from .targets import resolve_target
     target = resolve_target(project_root)
@@ -587,13 +593,12 @@ def publish_spec_pair(project_root: Path, *, expected_objective_sha256=None,
             raise ProjectSpecError("SPEC_CONFLICT", "filesystem publication cannot carry workflow authority")
         return _publish_spec_pair(project_root, **arguments)
     project = target.project
-    from .contracts import _owned_git
-    result = _owned_git(["git", "-C", str(project), "rev-parse", "--path-format=absolute", "--git-common-dir"],
-                        text=True, timeout=30, check=False, env=git_environment(project))
-    common = Path(result.stdout.strip()) if result.returncode == 0 else None
-    registry = common / "workflow-spec-publication" if common is not None else None
-    if registry is None or not (registry.exists() or registry.is_symlink()):
-        return _publish_spec_pair(project_root, **arguments)
+    from .ownership import snapshot, check
+    ownership = snapshot(project)
+    if ownership.kind != "active":
+        if expected_objective_sha256 is not None or expected_basis_sha256 is not None:
+            raise ProjectSpecError("SPEC_CONFLICT", "ordinary publication cannot carry workflow authority")
+        return _publish_spec_pair(project_root, _authority_check=lambda: check(project, ownership), **arguments)
     scripts = Path(__file__).resolve().parents[3] / "worktree" / "scripts"
     if str(scripts) not in sys.path:
         sys.path.insert(0, str(scripts))
@@ -606,11 +611,17 @@ def publish_spec_pair(project_root: Path, *, expected_objective_sha256=None,
     try:
         with publication_guard(project, objective_sha256=expected_objective_sha256,
                                basis_sha256=expected_basis_sha256) as check:
+            # The original active adapter remains responsible for its authority;
+            # the neutral lease CAS also detects retirement/rebinding mid-write.
+            from .ownership import check as check_ownership
+            def authority_check():
+                check_ownership(project, ownership)
+                check()
             identity = None
             if expected_objective_sha256 is not None or expected_basis_sha256 is not None:
                 identity = {"objective_sha256": expected_objective_sha256,
                             "basis_sha256": expected_basis_sha256}
-            return _publish_spec_pair(project_root, _authority_check=check,
+            return _publish_spec_pair(project_root, _authority_check=authority_check,
                                       _workflow_identity=identity,
                                       **arguments)
     except (WorkflowError, SpecCheckoutError) as error:

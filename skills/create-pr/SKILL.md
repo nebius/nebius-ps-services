@@ -1,6 +1,6 @@
 ---
 name: create-pr
-description: "Use only when explicitly asked to create a GitHub PR from unmanaged work: validate, commit, code-review before publication, push, and verify PR readiness. Stop at the reviewed PR by default; explicit merge intent delegates merge-pr. Active Agentic SDLC requires exact promoted SHA, core admission and eligible optional UAT status. Reject managed worktrees."
+description: "Use only when explicitly asked to create a GitHub PR from unmanaged work: validate, commit, code-review before publication, push, and verify PR readiness. Stop at the reviewed PR by default; explicit merge intent delegates merge-pr. Retained historical workflow bindings block ordinary publication. Reject managed worktrees."
 disable-model-invocation: true
 ---
 
@@ -30,10 +30,6 @@ Use available native tools; an unavailable required capability is a blocker,
 never permission to bypass a guard or claim unobserved behavior.
 
 ## Purpose
-
-For SDLC callers, read `../worktree/references/optional-uat.md`. Required
-implementation evidence, CI, review and exact-SHA authority gate publication.
-UAT is opt-in; not-requested/pending UAT does not block eligible PR/merge.
 
 Use this skill to turn local repository work or named branches into GitHub pull
 requests with a safe default-branch workflow. It can prepare a single PR or one
@@ -69,8 +65,6 @@ merge-pr.
 - Honoring an explicit user-provided PR title or body instead of inventing one.
 - Returning PR numbers, URLs, readiness state, and merge order so the user can
   inspect completion evidence or continue an explicitly preparation-only task.
-- In an Agentic SDLC run, publishing or reusing the PR only after
-  required implementation admission passes for the clean exact SHA promoted by `sdlc-commit`; optional UAT may remain pending.
 
 ## When Not To Use
 
@@ -85,8 +79,8 @@ PR without merging. A request such as "create a PR and merge it" additionally
 authorizes delegation to merge-pr, including an action request phrased as
 "Can you create a PR and merge it?" Interpret intent semantically; negation,
 informational questions about skill behavior, quoted examples, discussion and
-merging the base into a branch do not authorize merging the GitHub PR. Active Agentic SDLC
-retains publication-only behavior regardless of the ordinary default.
+merging the base into a branch do not authorize merging the GitHub PR. Retained
+historical bindings remain subject to the refusal boundary below.
 
 - A Git repository with an `origin` remote.
 - GitHub CLI (`gh`) authenticated for the target repository.
@@ -104,7 +98,7 @@ If it reports any managed child, integration candidate, nested worker, or
 inconsistent ownership claim, stop and route to its owning local workflow.
 Only a genuinely unmanaged manual worktree or an authenticated released
 automatic delivery checkout may pass as `unmanaged`. This guard
-also overrides active SDLC publication mode: managed children integrate
+also protects retained historical bindings: managed children integrate
 locally, while only an unmanaged final source branch may use the PR workflow
 below.
 
@@ -119,58 +113,14 @@ This release grants no push, PR or merge authority. On an explicit publication
 request, retain ordinary selected-branch reuse, repository-root `git add -A`,
 current-base review and protected merge rules. Do not collect other worktrees.
 
-## Active Agentic SDLC Publication Mode
+## Retained Historical Ownership
 
-When the current project has a matching active Agentic SDLC run, this mode
-overrides the generic branch-preparation, repair, and base-merge steps below.
-This is publication-only mode: `create-pr` is a handoff, not another
-implementation gate.
-
-Before any push or PR creation/reuse:
-
-- Reload the active run, current checkpoint, feature evidence, execution
-  coordinator, commit evidence, and UAT evidence.
-- Require the run to route to `create-pr`, have no managed outer-integration
-  state, have policy-valid implementation admission, and have a clean current named non-default branch.
-- If managed interop is `leased`, `pending`, or `integrated`, do not publish the
-  child. Route `leased` back through the active SDLC run. For `pending`, stop
-  and tell the user to switch to the recorded primary checkout and invoke the
-  exact `$worktree integrate` handoff; for `integrated`, stop and publish only
-  from the separately selected final source branch. Never invoke the
-  explicit-only `worktree` skill from `create-pr`.
-- Resolve one canonical `promoted_head` from execution and commit evidence.
-  Require current `HEAD`, the recorded promoted HEAD, and any existing remote
-  PR head to equal that exact SHA.
-- Stop on missing, stale, or conflicting evidence. Do not infer a replacement
-  SHA from branch history. Identity disagreement maps to `PR_HEAD_DRIFT`.
-
-In this mode, do not stage, format, edit, commit, amend, merge the base, resolve
-conflicts, switch or create branches, repair checks, or otherwise change the
-promoted commit. Fetching refs and reading PR/check state are allowed. If the
-base moved, the PR conflicts, a branch-owned check fails, or any code/docs/test
-change is needed, record the blocker and route it through
-`sdlc-classify-failure` and `sdlc-start`. The responsible validation,
-evaluation, documentation, alignment, commit, and applicable acceptance gates must produce and
-promote a new exact SHA before publication is retried.
-
-Immediately before each authorized push or GitHub PR creation call, write a
-short-lived `permissions/pr-authorization.json` containing at least
-`allowed: true`, `phase: "create-pr"`, the exact branch,
-`expected_head: <promoted_head>`, the dynamically resolved
-`base_branch: <origin-default>`, `base_head: <recorded-default-head>`,
-`uat_status: <owner-reported status>`, `uat_policy_sha256: <frozen policy digest>`,
-and `expires_at`. Missing optional UAT permits eligible publication; actual
-failed assertions or unproven cleanup do not. Re-resolve the symbolic remote
-default immediately before authorization and reject either branch or HEAD
-drift.
-Publish with one direct `git push origin HEAD:<branch>` action, and create a PR
-with one direct `gh pr create --base <origin-default> --head <branch> ...`
-action or a PR-creation MCP call whose `base` and `head` are those exact
-branches. Do not use a shell wrapper, prepend or append another command, or
-omit either explicit branch. Reuse an existing remote branch or PR only when
-its head is the exact promoted SHA and its base is the recorded remote default;
-any mismatch is a blocker, not permission to update or overwrite it. Remove or
-expire the authorization when publication completes or stops.
+If a project or branch remains bound to archived SDLC state, stop before any
+branch change, push, PR publication or merge. Report the retained ownership
+blocker. Read-only inspection is allowed. Do not invoke archived phases, create
+permission files, update run evidence or substitute ordinary authority for the
+recorded owner. A supported owner-verified retirement must resolve the binding
+before the ordinary publication path applies.
 
 ## Commit Authority
 
@@ -186,7 +136,7 @@ and call the canonical installed shared `commit` helper in `create-pr` mode.
 Each commit gets a fresh exact-tree claim; only the helper runs repo-root
 `git add -A` and normal-hook `git commit`. Staging commands below describe those
 helper-owned effects, not permission for raw Git fallback. Ordinary `commit`
-and `commit-push` permit one actual commit plus safe no-commit retries. Active SDLC remains publication-only.
+and `commit-push` permit one actual commit plus safe no-commit retries. Retained historical bindings remain blocked.
 
 ## Required Reads
 
@@ -223,8 +173,8 @@ validation and terminal checks, with review-pr's current-head/base attestation
 when eligible. Explicit merge intent additionally requires merge-pr's confirmed
 merge, remote destination proof and separately reported result CI. A queued PR
 is pending. Close the continuation grant only at the selected boundary; an
-internal preparation or review handoff keeps it open. Active
-Agentic SDLC ends at its exact promoted PR head and does not use this loop.
+internal preparation or review handoff keeps it open. Retained
+historical SDLC bindings do not use this loop.
 
 ## Branch Preparation
 
@@ -257,11 +207,7 @@ or bypass any other check. Explicit revocation uses the same waiver owner.
    - whether the current branch already has an upstream
    - whether the current branch is ahead of or behind `origin/<base>`
    - whether the user named target branches or expects current-branch fallback
-   - whether an Agentic SDLC UAT report exists for the current run and whether
-     it passed, when this skill is invoked from the SDLC workflow
-   - whether a matching active Agentic SDLC run selects the restricted
-     publication mode above; if so, follow that mode and skip generic
-     branch-preparation, base-merge, repair, and commit steps
+   - whether a retained historical binding blocks mutation or publication
 2. Freeze task scope, then handle the current feature branch.
    - For an unmanaged task, read `references/commit-continuation.md`. Resolve
      all targets, base, dependencies and a new scratch validation ref if needed.
@@ -371,15 +317,9 @@ or bypass any other check. Explicit revocation uses the same waiver owner.
    reuse only the unchanged exact head/base, never stale prior-session evidence.
    This also applies to private preparation handoffs without calling review-pr
    or merge-pr recursively.
-   In an Agentic SDLC run, write
-   `permissions/pr-authorization.json` in the active run directory immediately
-   before pushing or opening/reusing the PR. Follow the stricter active-run
-   publication contract above; missing or failed UAT cannot authorize an
-   Agentic SDLC PR.
    Ordinary publication uses the owner's private `publish-target` operation;
    follow [PR publication](references/pr-publication.md), including bound fork
-   intake and independent readback. Upstream tracking is not required. Active
-   SDLC retains its separately authorized direct explicit-ref push.
+   intake and independent readback. Upstream tracking is not required.
 10. Avoid duplicate PRs.
    Reuse the bound base-repository/PR number and exact head-repository/ref
    identity for existing PRs. For new work, search that full identity before
@@ -412,15 +352,6 @@ or bypass any other check. Explicit revocation uses the same waiver owner.
    renews release budgets. If checks remain pending because external CI is delayed or
    unavailable, report the PR as pending instead of ready and include the last
    observed check state.
-   In an Agentic SDLC run, include requirements covered, feature list,
-   validation, tests, evaluation, and UAT evidence summary in the PR body when
-   that local evidence exists. Optional UAT that was not requested or remains
-   pending does not by itself block an otherwise eligible PR. Route actual
-   failures, active trials, cleanup obligations and independently required
-   acceptance evidence through the coordinator before declaring readiness.
-   Record the PR URL and readiness summary in the active SDLC run evidence
-   when local run state is available; if local state cannot be updated, report
-   the missing write explicitly.
    Remove or expire `permissions/pr-authorization.json` after publishing and
    PR creation/reuse completes.
 12. Finalize issue-plan delivery under the shared contract after current-head readiness.
@@ -430,7 +361,7 @@ or bypass any other check. Explicit revocation uses the same waiver owner.
     merge-pr. For multiple PRs, respect declared dependencies without assuming
     earlier PRs merged; only an authorized merge sequence refreshes each next PR
     against the newly advanced base.
-    Active Agentic SDLC skips this step.
+    Retained historical bindings cannot enter this step.
 13. Return the result.
    Report:
 
@@ -474,10 +405,8 @@ URLs, customer data, raw logs, or one-off local state.
 
 ## Must Not
 
-- In active Agentic SDLC mode, never mutate the clean promoted SHA or publish a
-  different local or remote head.
-- In active Agentic SDLC mode, route any required repair through
-  `sdlc-classify-failure` and the coordinator so all invalidated gates rerun.
+- Retained historical bindings block mutation and publication; report their
+  ownership without invoking archived skills.
 - Never keep new work on the default branch once the user asks to open a PR.
 - Do not create a second feature branch if the current branch is already a
   feature branch. With no user-named branch and a current non-default branch,
@@ -486,7 +415,7 @@ URLs, customer data, raw logs, or one-off local state.
 - Reuse an existing open PR for the same branch instead of creating duplicates.
 - Do not push directly to the default branch.
 - Do not issue merge commands directly. Only explicit merge intent delegates
-  to merge-pr; plain create-pr, report-only and Agentic SDLC do not merge.
+  to merge-pr; plain create-pr, report-only and historical bindings do not merge.
 - Do not open a PR from uncommitted changes alone. Commit first or stop.
 - For local-work PRs, always stage from the repository root with `git add -A`
   so monorepo-wide related changes stay together. Do not path-limit staging; if

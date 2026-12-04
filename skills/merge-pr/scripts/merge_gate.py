@@ -360,27 +360,7 @@ def review_record(review, pr, allowed):
         and all(isinstance(v, str) and 0 < len(v) <= 1000 for v in value["validation"]),
         "Review lacks validation evidence",
     )
-    if "sdlc" in value:
-        delivery = value["sdlc"]
-        require(isinstance(delivery, dict) and set(delivery) == {"schema", "execution_id", "objective_sha256",
-                "basis_sha256", "admission_sha256", "candidate", "uat", "criteria"}
-                and delivery["schema"] == "workflow/sdlc-delivery-v2"
-                and re.fullmatch(r"SLICE-[0-9]{3,}", str(delivery["execution_id"]))
-                and all(re.fullmatch(r"[0-9a-f]{64}", str(delivery[k])) for k in
-                        ("objective_sha256", "basis_sha256", "admission_sha256"))
-                and isinstance(delivery["criteria"], list)
-                and all(isinstance(c, str) and 0 < len(c) <= 128 for c in delivery["criteria"])
-                and len(set(delivery["criteria"])) == len(delivery["criteria"]), "Invalid SDLC admission attestation")
-        candidate = delivery["candidate"]
-        require(isinstance(candidate, dict) and set(candidate) == {"head", "tree"}
-                and candidate["head"] == value["head"]
-                and re.fullmatch(r"[0-9a-f]{40,64}", str(candidate["tree"])), "Invalid SDLC candidate identity")
-        uat = delivery["uat"]
-        require(isinstance(uat, dict) and set(uat) == {"status", "reason", "policy_sha256", "delivery_eligible", "head"}
-                and uat["status"] in {"not_requested", "pending", "passed", "incomplete"}
-                and uat["delivery_eligible"] is True and uat["head"] == value["head"]
-                and isinstance(uat["reason"], str) and 0 < len(uat["reason"]) <= 1024
-                and re.fullmatch(r"[0-9a-f]{64}", str(uat["policy_sha256"])), "Invalid optional UAT disposition")
+    require("sdlc" not in value, "Retired SDLC attestations are not accepted")
     return value
 
 
@@ -603,6 +583,7 @@ def checks_ready(api, pr, files, policy, automation=None):
 
 
 def snapshot(api, number, head, policy, review_id=None, *, allowed_ids=None):
+    require("sdlc_contract" not in policy, "Retired SDLC merge policy is not supported")
     require(
         type(review_id) is int and review_id > 0, "Positive local review ID required"
     )
@@ -631,8 +612,7 @@ def snapshot(api, number, head, policy, review_id=None, *, allowed_ids=None):
             raise Blocked(exc.code) from None
     else:
         evidence = review_record(review, pr, operator_ids() if allowed_ids is None else allowed_ids)
-    if "sdlc" in evidence:
-        require(policy.get("sdlc_contract") == "workflow/sdlc-delivery-v2", "SDLC broker contract is not enabled")
+    require("sdlc" not in evidence, "Retired SDLC attestations are not accepted")
     no_objections(api.pages(f"pulls/{number}/reviews"))
     api.threads(number)
     checks_ready(api, pr, files, policy, evidence.get("automation"))
@@ -681,7 +661,6 @@ def admitted_intent(api, number, head, review_id, method, policy):
     return {
         "schema": INTENT_SCHEMA,
         **({"automation": review["automation"]} if "automation" in review else {}),
-        **({"sdlc": review["sdlc"]} if "sdlc" in review else {}),
         "repository": api.repo,
         "pr": number,
         "head": head,
@@ -786,9 +765,8 @@ def execute(api, number, head, review_id, method, policy, intent=None):
     # Repeat admission/CI/objections after approval. A new push cannot inherit it.
     refreshed, _, refreshed_review = snapshot(api, number, head, policy, review_id)
     require(
-        refreshed_review.get("sdlc") == expected.get("sdlc")
-        and refreshed_review.get("automation") == expected.get("automation"),
-        "SDLC or automation admission evidence changed after approval; qualify and review again",
+        refreshed_review.get("automation") == expected.get("automation"),
+        "Automation admission evidence changed after approval; qualify and review again",
     )
     require(
         refreshed["base"]["sha"] == expected["base_sha"],

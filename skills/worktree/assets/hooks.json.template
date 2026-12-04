@@ -1,0 +1,59 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "SKILLS_AGENT=codex python3 \"${CODEX_HOME:-$HOME/.codex}/hooks/session_start_local_workflow.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "SKILLS_AGENT=codex python3 \"${CODEX_HOME:-$HOME/.codex}/hooks/session_start_local_workflow.py\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|apply_patch|Edit|Write|mcp__.*|Skill",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "SKILLS_AGENT=codex python3 \"${CODEX_HOME:-$HOME/.codex}/hooks/pre_tool_use_sdlc_policy.py\"",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "SKILLS_AGENT=codex python3 \"${CODEX_HOME:-$HOME/.codex}/hooks/stop_lifecycle_arbiter.py\"",
+            "timeout": 30,
+            "statusMessage": "Arbitrating workflow completion"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "SKILLS_AGENT=codex python3 \"${CODEX_HOME:-$HOME/.codex}/hooks/session_start_local_workflow.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

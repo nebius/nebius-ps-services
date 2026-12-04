@@ -1,0 +1,1 @@
+{"return":[{"api_group":"rbac.authorization.k8s.io","cluster_binding":"fixture-cluster","kind":"ClusterRole","name":"fixture-cnpg-role","namespace":"","owner_instance_id":"cnpg"}]}

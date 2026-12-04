@@ -77,3 +77,40 @@ button:disabled {
   margin-top: 1.5rem;
   overflow-wrap: anywhere;
 }
+.product-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.product-nav a {
+  color: var(--accent);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  padding: 0.8rem 1rem;
+  text-decoration: none;
+}
+.product-nav a[aria-current="page"] {
+  background: var(--accent);
+  color: white;
+}
+.area-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 1.5rem;
+}
+.availability {
+  color: var(--muted);
+  font-weight: 600;
+}
+@media (max-width: 36rem) {
+  main {
+    padding: 1.5rem 1rem;
+  }
+  .panel {
+    padding: 1rem;
+  }
+  .product-nav a {
+    flex: 1 1 100%;
+  }
+}

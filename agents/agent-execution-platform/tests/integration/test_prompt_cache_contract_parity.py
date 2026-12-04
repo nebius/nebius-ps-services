@@ -46,6 +46,37 @@ FOUNDATION_ROOTS = (
     "ProjectProvisioningReceipt",
     "ModelConnection",
 )
+# Accepted specialist foundation roots share the generated browser artifact.
+# Keep an independent explicit inventory, rather than reading the generator's list.
+SPECIALIST_ROOTS = (
+    "AgentSettings",
+    "AgentDefinitionCreate",
+    "AgentDefinitionRevision",
+    "AgentDefinitionCommand",
+    "AgentDefinition",
+    "AgentDefinitionPage",
+    "AgentProfileReference",
+    "AgentProfile",
+    "AgentProfilePage",
+    "RequestedModelBinding",
+    "ResolvedModelBinding",
+    "ModelBindingReference",
+    "SpecialistAssessment",
+    "DecisionTaskInput",
+    "DecisionTaskResult",
+    "TroubleshootingTaskInput",
+    "TroubleshootingTaskResult",
+    "JudgeTaskInput",
+    "JudgeTaskResult",
+    "WorkspaceAgentAttachmentCreate",
+    "WorkspaceAgentAttachmentUpdate",
+    "WorkspaceAgentAttachment",
+    "WorkspaceAgentAttachmentPage",
+    "RunCreate",
+    "RunExecutionSnapshot",
+    "TaskLaunch",
+    "TaskResult",
+)
 ENCLOSING_FIELDS = (
     ("ModelProfile", "cache_capabilities", "PromptCacheCapabilities", False),
     ("ModelProfile", "service_cache_policy", "PromptCachePolicy", True),
@@ -341,7 +372,9 @@ def test_runtime_schema_closure_matches_canonical_ten_roots_and_foundation():
     runtime = _schema(FRONTEND / "src/lib/generated/runtime.schema.json")
     roots = set(CACHE_NAMES) - {"ServiceModelBinding"}
     assert _closure(canonical["$defs"], roots) == set(CACHE_NAMES)
-    expected = _closure(canonical["$defs"], set(CACHE_NAMES) | set(FOUNDATION_ROOTS))
+    expected = _closure(
+        canonical["$defs"], set(CACHE_NAMES) | set(FOUNDATION_ROOTS) | set(SPECIALIST_ROOTS)
+    )
     assert set(runtime) == {"$schema", "$defs"}
     assert runtime["$schema"] == canonical["$schema"] == packaged["$schema"]
     assert set(runtime["$defs"]) == expected

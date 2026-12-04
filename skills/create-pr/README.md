@@ -34,14 +34,9 @@ and GitHub steps.
   reporting a PR as ready.
 - Opens or reuses GitHub pull requests.
 - Preserves explicit user-supplied PR titles and bodies.
-- When invoked from Agentic SDLC, checks local UAT evidence and summarizes
-  requirements, features, validation, tests, evaluation, and UAT in the PR body.
-- In an active unmanaged Agentic SDLC run, switches to publication-only mode: it requires
-  a clean exact promoted SHA with verified implementation admission and does not stage, commit, merge,
-  repair, or otherwise change that SHA. Push and CLI PR creation use one direct
-  action with explicit ref and head arguments.
-- When Agentic SDLC local state is available, records the PR URL and readiness
-  summary in run evidence.
+- Retained historical SDLC bindings block mutation and publication. Inspect
+  ownership and report the blocker without invoking archived skills or changing
+  historical state.
 - Reports PR URLs, readiness, and merge order for multi-branch work.
 
 Ordinary completion gives PR readiness, merge settlement and post-merge
@@ -60,7 +55,7 @@ including clean starts, and binds its grant to the selected repository,
 feature branch, native session, origin and base. Each attempt still requires
 whole-repository candidate review and normal hooks. The grant permits corrected
 no-commit retries and closes when the PR task finishes. It does not change
-the one-actual-commit limit for standalone tasks or active SDLC publication-only mode.
+the one-actual-commit limit for standalone tasks or retained historical ownership restrictions.
 See [commit continuation](references/commit-continuation.md) for the private
 protocol and recovery boundaries.
 
@@ -110,16 +105,14 @@ Explicit merge intent only -> merge-pr -> actual merge and result CI
    diff and affected callers before pushing with an explicit refspec. Safe repairs
    require fresh validation and review.
 7. Open or reuse the PR with the requested title and body.
-8. For active Agentic SDLC runs, require implementation admission and honest optional UAT status, reverify the recorded
-   remote-default branch and HEAD, and publish only the exact promoted SHA;
-   route any branch or default drift back through the coordinator.
+8. Stop if retained historical ownership prevents ordinary publication.
 9. Keep repairing available branch-caused check failures when safe, or mark a
    real blocker. If GitHub checks are still pending, report the PR as pending
    instead of ready.
 10. For ordinary work, run local review-pr and safe canonical repairs until the
     final head/base passes, then stop at the reviewed PR by default. Only explicit
     merge intent delegates to merge-pr and observes actual merge and result CI.
-    Agentic SDLC remains publication-only.
+    Historical bindings remain blocked.
 11. Return PR/review identity, selected completion outcome and any blocker.
 
 ## Core Concepts
@@ -138,16 +131,15 @@ Explicit merge intent only -> merge-pr -> actual merge and result CI
 - Refresh base refs, then use the shared helper's private `sync` before PR
   creation. Review/check the actual result and acknowledge its exact tree.
   The helper owns the normal merge without rewriting history.
-- Use the owner's private `publish-target` for ordinary publication. Active
-  SDLC retains its separately scoped direct explicit-ref publication.
+- Use the owner's private `publish-target` for ordinary publication.
 - Do not rebase or force-push inside this skill.
 - Use draft PRs for incomplete work when that better matches readiness.
 - Preserve one PR per branch.
 - Treat a known fixable branch-owned failure as unfinished PR creation, not as
   a successful handoff with a link.
 - Do not call a PR ready while local tests or GitHub checks are still pending.
-- Treat active Agentic SDLC PR creation as publication-only. A different remote
-  head, conflict, failed check, or requested repair returns to the coordinator.
+- Retained historical bindings block ordinary publication and repair; report
+  the ownership constraint without invoking archived skills.
 
 ## Files
 
@@ -173,7 +165,7 @@ An action request such as "Can you create a PR and merge it?" has the same
 meaning; asking whether the skill merges by default does not authorize a merge.
 There is no preparation flag; publication skills retain their own prep modes. Reuse the current feature branch; from default create a feature before the
 canonical whole-repository commit. All agents stay local. Unsafe findings and
-human objections stop. Agentic SDLC remains exact-head publication-only.
+human objections stop. Historical bindings remain blocked.
 See [the completion contract](references/ordinary-completion.md).
 
 ### Local checkout completion
@@ -210,4 +202,4 @@ Ordinary merge returns after confirmed merge and destination containment.
 Use `merge-pr --wait-for-result` to wait for full result CI and Pages. Release
 publication instead verifies its exact-commit service/shared publisher profile.
 Additional live/cloud/UAT campaigns are opt-in; required CI, review, recorded
-failures and cleanup remain binding. SDLC retains its accepted delivery boundary.
+failures and cleanup remain binding. Archived workflow bindings do not authorize ordinary publication.

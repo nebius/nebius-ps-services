@@ -1,0 +1,158 @@
+{
+  "schema": "private-kernel-test-inventory-v4",
+  "commands": [
+    {
+      "kernel": "BYTE-TRUST-KERNEL",
+      "node_cases": {
+        "tests/unit/test_original_byte_crypto_oracle.py::test_valid_original_bytes": [
+          "CRYPTO-VALID"
+        ],
+        "tests/unit/test_original_byte_crypto_oracle.py::test_changed_payload_digest_denied": [
+          "CRYPTO-PAYLOAD-DIGEST"
+        ],
+        "tests/unit/test_original_byte_crypto_oracle.py::test_same_json_reserialized_signature_denied": [
+          "CRYPTO-RESERIALIZED"
+        ],
+        "tests/unit/test_original_byte_crypto_oracle.py::test_altered_bundle_digest_denied": [
+          "CRYPTO-BUNDLE-DIGEST"
+        ],
+        "tests/unit/test_original_byte_crypto_oracle.py::test_wrong_signature_denied": [
+          "CRYPTO-WRONG-SIGNATURE",
+          "CRYPTO-WRONG-KEY"
+        ],
+        "tests/unit/test_original_byte_crypto_oracle.py::test_unknown_signer_denied": [
+          "CRYPTO-UNKNOWN-SIGNER"
+        ],
+        "tests/unit/test_original_byte_crypto_oracle.py::test_revoked_signer_denied": [
+          "CRYPTO-REVOKED-SIGNER"
+        ],
+        "tests/unit/test_original_byte_crypto_oracle.py::test_der_spki_mismatch_denied": [
+          "CRYPTO-SPKI-MISMATCH"
+        ],
+        "tests/unit/test_original_byte_crypto_oracle.py::test_malformed_public_key_denied": [
+          "CRYPTO-MALFORMED-KEY"
+        ],
+        "tests/unit/test_original_byte_crypto_oracle.py::test_private_key_as_public_denied": [
+          "CRYPTO-PRIVATE-AS-PUBLIC"
+        ],
+        "tests/unit/test_original_byte_crypto_oracle.py::test_tool_setup_failure_distinct": [
+          "CRYPTO-TOOL-UNAVAILABLE"
+        ],
+        "tests/unit/test_original_byte_crypto_oracle.py::test_cancellation_propagates_and_reaps": [
+          "CRYPTO-CANCELLATION"
+        ],
+        "tests/unit/test_original_byte_crypto_oracle.py::test_malformed_bundle_rejected_as_input": [
+          "CRYPTO-MALFORMED-BUNDLE"
+        ]
+      },
+      "node_count": 13,
+      "argv": [
+        "python",
+        "-B",
+        "-m",
+        "pytest",
+        "-c",
+        "pyproject.toml",
+        "--strict-config",
+        "--strict-markers",
+        "-q",
+        "tests/unit/test_original_byte_crypto_oracle.py::test_valid_original_bytes",
+        "tests/unit/test_original_byte_crypto_oracle.py::test_changed_payload_digest_denied",
+        "tests/unit/test_original_byte_crypto_oracle.py::test_same_json_reserialized_signature_denied",
+        "tests/unit/test_original_byte_crypto_oracle.py::test_altered_bundle_digest_denied",
+        "tests/unit/test_original_byte_crypto_oracle.py::test_wrong_signature_denied",
+        "tests/unit/test_original_byte_crypto_oracle.py::test_unknown_signer_denied",
+        "tests/unit/test_original_byte_crypto_oracle.py::test_revoked_signer_denied",
+        "tests/unit/test_original_byte_crypto_oracle.py::test_der_spki_mismatch_denied",
+        "tests/unit/test_original_byte_crypto_oracle.py::test_malformed_public_key_denied",
+        "tests/unit/test_original_byte_crypto_oracle.py::test_private_key_as_public_denied",
+        "tests/unit/test_original_byte_crypto_oracle.py::test_tool_setup_failure_distinct",
+        "tests/unit/test_original_byte_crypto_oracle.py::test_cancellation_propagates_and_reaps",
+        "tests/unit/test_original_byte_crypto_oracle.py::test_malformed_bundle_rejected_as_input"
+      ],
+      "cwd": "normal registered candidate deployment directory; python resolved to exact qualified locked environment",
+      "status": "test source unmaterialized and unsealed; never execute these proposals as acceptance yet"
+    },
+    {
+      "kernel": "OWNERSHIP-KERNEL",
+      "node_cases": {
+        "tests/unit/test_resource_ownership_oracle.py::test_own_normalize": [
+          "OWN-NORMALIZE"
+        ],
+        "tests/unit/test_resource_ownership_oracle.py::test_own_empty_namespace": [
+          "OWN-EMPTY-NAMESPACE"
+        ],
+        "tests/unit/test_resource_ownership_oracle.py::test_own_foreign_namespace": [
+          "OWN-FOREIGN-NAMESPACE"
+        ],
+        "tests/unit/test_resource_ownership_oracle.py::test_own_foundation_namespace": [
+          "OWN-FOUNDATION-NAMESPACE"
+        ],
+        "tests/unit/test_resource_ownership_oracle.py::test_own_unknown_scope": [
+          "OWN-UNKNOWN-SCOPE"
+        ],
+        "tests/unit/test_resource_ownership_oracle.py::test_own_version_collision": [
+          "OWN-VERSION-COLLISION"
+        ],
+        "tests/unit/test_resource_ownership_oracle.py::test_own_foreign_owner": [
+          "OWN-FOREIGN-OWNER-owner_deployment_id",
+          "OWN-FOREIGN-OWNER-owner_id",
+          "OWN-FOREIGN-OWNER-owner_release_name",
+          "OWN-FOREIGN-OWNER-owner_release_namespace"
+        ],
+        "tests/unit/test_resource_ownership_oracle.py::test_own_same_owner": [
+          "OWN-SAME-OWNER"
+        ],
+        "tests/unit/test_resource_ownership_oracle.py::test_own_list_hook": [
+          "OWN-LIST-HOOK"
+        ],
+        "tests/unit/test_resource_ownership_oracle.py::test_own_uid_missing": [
+          "OWN-UID-MISSING"
+        ],
+        "tests/unit/test_resource_ownership_oracle.py::test_own_site_target": [
+          "OWN-SITE-TARGET",
+          "OWN-SITE-UNDECLARED"
+        ],
+        "tests/unit/test_resource_ownership_oracle.py::test_own_operator_cluster_grant": [
+          "OWN-OPERATOR-CLUSTER",
+          "OWN-OPERATOR-NO-GRANT"
+        ]
+      },
+      "node_count": 12,
+      "argv": [
+        "python",
+        "-B",
+        "-m",
+        "pytest",
+        "-c",
+        "pyproject.toml",
+        "--strict-config",
+        "--strict-markers",
+        "-q",
+        "tests/unit/test_resource_ownership_oracle.py::test_own_normalize",
+        "tests/unit/test_resource_ownership_oracle.py::test_own_empty_namespace",
+        "tests/unit/test_resource_ownership_oracle.py::test_own_foreign_namespace",
+        "tests/unit/test_resource_ownership_oracle.py::test_own_foundation_namespace",
+        "tests/unit/test_resource_ownership_oracle.py::test_own_unknown_scope",
+        "tests/unit/test_resource_ownership_oracle.py::test_own_version_collision",
+        "tests/unit/test_resource_ownership_oracle.py::test_own_foreign_owner",
+        "tests/unit/test_resource_ownership_oracle.py::test_own_same_owner",
+        "tests/unit/test_resource_ownership_oracle.py::test_own_list_hook",
+        "tests/unit/test_resource_ownership_oracle.py::test_own_uid_missing",
+        "tests/unit/test_resource_ownership_oracle.py::test_own_site_target",
+        "tests/unit/test_resource_ownership_oracle.py::test_own_operator_cluster_grant"
+      ],
+      "cwd": "normal registered candidate deployment directory; python resolved to exact qualified locked environment",
+      "status": "test source unmaterialized and unsealed; never execute these proposals as acceptance yet"
+    }
+  ],
+  "v3_inventory_preserved": "All v3 kernel nodes retained; adds one malformed-bundle crypto node and one explicit operator-cluster-grant ownership node. All original full v2 behavior groups remain separately required.",
+  "case_loader": "Read exact relative paths under frozen fixture root, assert hashes/modes, convert case JSON mappings/lists into declared immutable mappings/tuples. Crypto expected_spki identifies TrustedMaterial.public_keys_by_spki_sha256; it is not an extra API argument. Resolve trust policy and actual public-key bytes separately. Product imports occur inside tests/calls, never collection.",
+  "runtime_assertions": [
+    "Compare exact returned immutable normalized tuple or exact exception class/code; do not accept a collection/setup exception as policy denial.",
+    "Compare complete writable input tree byte/mode/path inventory after success and refusal; process-private scratch has its own bounded cleanup declaration.",
+    "Check caller mutation cannot change returned deep immutable data; do not substitute frozen-input TypeError for policy validation.",
+    "Crypto invokes actual pinned verifier under OS network denial and independent positive preflight; Python socket patch alone is insufficient.",
+    "Cancellation/private-key cases remain explicit runtime-only fixture construction; no private material or fake process proof is included in saved JSON."
+  ]
+}

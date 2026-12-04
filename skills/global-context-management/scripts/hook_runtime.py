@@ -127,13 +127,25 @@ from agent_runtime import agent_home, claude_session_identity, normalize_payload
 
 OWNERS = (
     "agent-nebius-auth-setup", "commit", "config-codex",
-    "maintain-project-specs", "sdlc-start", "troubleshoot",
+    "maintain-project-specs", "worktree", "troubleshoot",
 )
 HOOKS = (
     "pre_tool_use_nebius_auth.py", "commit_intent.py", "session_start_context.py",
     "user_prompt_context.py", "project_specs_lifecycle.py",
     "pre_tool_use_sdlc_policy.py", "remediation_attempt_guard.py", "stop_lifecycle_arbiter.py",
+    "session_start_local_workflow.py",
 )
+HOOK_OWNERS = {
+    "pre_tool_use_nebius_auth.py": ("agent-nebius-auth-setup",),
+    "commit_intent.py": ("commit",),
+    "session_start_context.py": ("config-codex",),
+    "user_prompt_context.py": ("config-codex",),
+    "project_specs_lifecycle.py": ("maintain-project-specs",),
+    "pre_tool_use_sdlc_policy.py": ("worktree",),
+    "session_start_local_workflow.py": ("worktree",),
+    "remediation_attempt_guard.py": ("troubleshoot",),
+    "stop_lifecycle_arbiter.py": ("troubleshoot", "worktree"),
+}
 
 
 def project_hook_entries(hooks: dict, home: Path, agent: str) -> dict:
@@ -165,9 +177,80 @@ def project_hook_entries(hooks: dict, home: Path, agent: str) -> dict:
     return projected
 
 
-def payload_files(root: Path) -> dict[str, bytes]:
-    files: dict[str, bytes] = {}
+def registered_plugin_owners(
+    root: Path, agent: str, hook: str | None = None,
+) -> tuple[tuple[str, ...], set[str]]:
+    """Resolve payload owners from this host's explicit plugin registration."""
+    manifest = root / f".{agent}-plugin/plugin.json"
+    if manifest.is_symlink():
+        raise ValueError("plugin registration must not be a symlink")
+    value = json.loads(manifest.read_text())
+    skills = value.get("skills")
+    if not isinstance(skills, list) or any(
+        not isinstance(name, str) or not name.startswith("./")
+        or Path(name[2:]).name != name[2:] or name[2:] in {"", ".", ".."}
+        for name in skills
+    ):
+        raise ValueError("plugin must declare its selected skill catalog")
+    hooks = value.get("hooks", {})
+    if agent == "codex":
+        hooks = hooks.get("hooks", {})
+    variable = "PLUGIN_ROOT" if agent == "codex" else "CLAUDE_PLUGIN_ROOT"
+    registered: set[str] = set()
+    for entries in hooks.values():
+        for entry in entries:
+            for handler in entry["hooks"]:
+                tokens = shlex.split(handler["command"])
+                if (len(tokens) != 8 or tokens[:5] != [
+                    "python3", f"${{{variable}}}/global-context-management/scripts/hook_runtime.py",
+                    "--agent", agent, "--hook",
+                ] or tokens[5] not in HOOKS
+                        or tokens[6:] != ["--plugin-root", f"${{{variable}}}"]):
+                    raise ValueError("unreviewed plugin hook registration")
+                registered.add(tokens[5])
+    if hook is not None and hook not in registered:
+        raise ValueError("plugin hook is not registered for this host")
+    relevant = {hook} if hook is not None else registered
+    candidates = {owner for name in relevant for owner in HOOK_OWNERS[name]}
+    owners: list[str] = []
+    covered: set[str] = set()
     for owner in OWNERS:
+        if owner not in candidates or "./" + owner not in skills:
+            continue
+        source = root / owner / "assets/hooks.json.template"
+        # A generic Stop owner remains usable after an explicit optional-SDLC
+        # removal. A dispatched SDLC entrypoint still requires its own source.
+        if (hook == "stop_lifecycle_arbiter.py" and owner == "worktree"
+                and not (root / owner).exists() and not (root / owner).is_symlink()
+                and "./troubleshoot" in skills):
+            continue
+        if source.is_symlink():
+            raise ValueError("hook owner registration must not be a symlink")
+        registration = json.loads(source.read_text())
+        declared: set[str] = set()
+        for entries in registration["hooks"].values():
+            for entry in entries:
+                for handler in entry["hooks"]:
+                    tokens = shlex.split(handler["command"])
+                    if tokens and tokens[0] == "SKILLS_AGENT=codex":
+                        tokens = tokens[1:]
+                    if (len(tokens) != 2 or tokens[0] != "python3"
+                            or Path(tokens[1]).name not in HOOKS):
+                        raise ValueError("unreviewed hook owner entrypoint")
+                    declared.add(Path(tokens[1]).name)
+        if declared & relevant:
+            owners.append(owner)
+            covered.update(declared & relevant)
+    if relevant - covered:
+        raise ValueError("registered plugin hook has no selected owner")
+    return tuple(owners), registered
+
+
+def payload_files(root: Path, owners: tuple[str, ...] = OWNERS) -> dict[str, bytes]:
+    files: dict[str, bytes] = {}
+    for owner in owners:
+        if owner not in OWNERS:
+            raise ValueError("unreviewed hook payload owner")
         source = root / owner / "assets/hooks"
         if not source.is_dir():
             raise ValueError(f"missing reviewed hook owner: {owner}")
@@ -216,7 +299,7 @@ def private_directory(path: Path) -> None:
         raise ValueError("runtime directory must be owned by the current user")
 
 
-def plugin_runtime(root: Path, agent: str) -> Path:
+def plugin_runtime(root: Path, agent: str, hook: str | None = None) -> Path:
     settings = agent_home(agent) / ("hooks.json" if agent == "codex" else "settings.json")
     if settings.is_file():
         value = json.loads(settings.read_text())
@@ -232,7 +315,10 @@ def plugin_runtime(root: Path, agent: str) -> Path:
                     )
                     if str(native_home / "hooks/hook_runtime.py") in command or legacy:
                         raise ValueError("local script hooks are registered; choose one installation route")
-    files = payload_files(root)
+    owners, _ = registered_plugin_owners(root, agent, hook)
+    files = payload_files(root, owners)
+    if hook is not None and hook not in files:
+        raise ValueError("registered hook payload is missing")
     digest = hashlib.sha256()
     for name, data in sorted(files.items()):
         digest.update(name.encode() + b"\0" + data + b"\0")
@@ -268,7 +354,7 @@ def plugin_runtime(root: Path, agent: str) -> Path:
         except OSError as error:
             if error.errno not in {errno.EEXIST, errno.ENOTEMPTY}:
                 raise
-            return plugin_runtime(root, agent)
+            return plugin_runtime(root, agent, hook)
     return target
 
 
@@ -356,7 +442,7 @@ def main(argv: list[str] | None = None) -> int:
         if len(raw) > 1024 * 1024:
             raise ValueError("hook input exceeds limit")
         payload = normalize_payload(json.loads(raw), args.agent)
-        directory = (plugin_runtime(args.plugin_root.resolve(strict=True), args.agent)
+        directory = (plugin_runtime(args.plugin_root.resolve(strict=True), args.agent, args.hook)
                      if args.plugin_root else Path(__file__).resolve().parent)
         env = os.environ.copy()
         env["SKILLS_AGENT"] = args.agent
@@ -381,10 +467,10 @@ def main(argv: list[str] | None = None) -> int:
             output = bind_claude_bash(payload, output)
         print(json.dumps(output))
         return 0
-    except (OSError, ValueError, TypeError, AttributeError, subprocess.TimeoutExpired):
+    except (OSError, ValueError, TypeError, AttributeError, KeyError, subprocess.TimeoutExpired):
         # Advisory lifecycle/context hooks must never become blocking hooks.
         advisory = args.hook in {"project_specs_lifecycle.py", "session_start_context.py",
-                                 "user_prompt_context.py"}
+                                 "user_prompt_context.py", "session_start_local_workflow.py"}
         print(json.dumps({"systemMessage": "Skills hook runtime unavailable; review installation."}
                          if advisory else {"continue": False, "stopReason":
                                            "Skills hook runtime unavailable; review installation."}))

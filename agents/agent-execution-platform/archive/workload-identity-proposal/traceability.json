@@ -1,0 +1,258 @@
+{
+  "acceptance_originals": {
+    "RM-05": {
+      "applies_to": "baseline",
+      "contract": "behavior/agent-resource-management.md#acceptance-and-plan-handoff",
+      "id": "RM-05",
+      "owner": "sandbox",
+      "passing_evidence": "In bounded isolated fixtures, exercise CPU throttling/starvation, descendant/PID growth, stdout/log floods, disk bytes, inode exhaustion, tmpfs and deleted-open files. Enforce all descendants and actual local filesystem/volume bounds; prove reserved cancellation/guard capacity and independent stop deadlines under saturation. Ephemeral sizeLimit/measurement alone must not be presented as a synchronous write barrier.",
+      "scenario": "CPU, process and ephemeral-storage containment",
+      "status": "not-run"
+    },
+    "RM-06": {
+      "applies_to": "baseline",
+      "contract": "behavior/agent-resource-management.md#acceptance-and-plan-handoff",
+      "id": "RM-06",
+      "owner": "sandbox",
+      "passing_evidence": "Prove hard per-task byte enforcement on the exact shared-filesystem/CSI profile before admitting arbitrary writers. PVC size/UID/directory isolation cannot pass alone. Fill a bounded fixture volume, interrupt uploads and exhaust reserved artifact capacity; preserve other tasks, protected checkpoints and unknown effects. Account retained versions/multipart uploads and owner-verified cleanup; reject oversized-inline fallback.",
+      "scenario": "Persistent workspace and artifact capacity",
+      "status": "not-run"
+    },
+    "WI-01": {
+      "applies_to": "baseline",
+      "contract": "behavior/nebius-workload-identity.md#acceptance-rollout-and-recovery",
+      "id": "WI-01",
+      "owner": "platform",
+      "passing_evidence": "Compiler/runtime rejects unknown or cross-scope WorkloadIdentityBinding adapters, wrong destination kind/purpose/config-schema digest, mixed credential selectors, changed evidence/generations and ambient fallback. Baseline proves disabled adapters cannot dispatch and generic registry/authority closure; each selected adapter additionally proves its exact target mapping, trust owner, consumer and SDK pin before activation.",
+      "scenario": "Explicit SDK authentication and compiler closure",
+      "status": "not-run"
+    },
+    "WI-05": {
+      "applies_to": "baseline",
+      "contract": "behavior/nebius-workload-identity.md#acceptance-rollout-and-recovery",
+      "id": "WI-05",
+      "owner": "platform",
+      "passing_evidence": "Prove untrusted runtime/sandbox, sibling workload and unapproved sidecar cannot read trusted credentials/assertions, request a trusted KSA token, select its Pod identity or reach node/VM metadata. Exercise actual admission/network/runtime controls; provider-specific token/read trials apply only to enabled profiles. A deployment without Nebius still proves generic credential and metadata denial.",
+      "scenario": "Trusted consumer and metadata containment",
+      "status": "not-run"
+    },
+    "WI-08": {
+      "applies_to": "enabled-nebius-workload-identity",
+      "contract": "behavior/nebius-workload-identity.md#acceptance-rollout-and-recovery",
+      "id": "WI-08",
+      "owner": "platform",
+      "passing_evidence": "Use separate bootstrap authority and one IAM writer; independently read trust, group membership and permits. Inject timeout and partial create/grant failures, preserve operation IDs, reconcile without create-again or foreign deletion. Runtime cannot administer its own trust; Terraform-owned resources remain read-only to SDK bootstrap.",
+      "scenario": "Bootstrap ownership and ambiguous outcomes",
+      "status": "not-run"
+    }
+  },
+  "conditional": "Enabled-provider positives including WI-08; otherwise exact disabled refusal/exclusion, never provider PASS",
+  "criterion": "W-01-C13",
+  "mapping_count": 24,
+  "mappings": [
+    {
+      "canonical_title": "Administrator capabilities and connections",
+      "criterion": "W-01-C13",
+      "feature_id": "FEAT-001",
+      "preservation": "Full canonical requirement remains mapped; this producer contract is not full requirement delivery credit.",
+      "requirement_id": "REQ-001"
+    },
+    {
+      "canonical_title": "Agent execution and skills",
+      "criterion": "W-01-C13",
+      "feature_id": "FEAT-002",
+      "preservation": "Full canonical requirement remains mapped; this producer contract is not full requirement delivery credit.",
+      "requirement_id": "REQ-002"
+    },
+    {
+      "canonical_title": "Agent resource management and self-monitoring",
+      "criterion": "W-01-C13",
+      "feature_id": "FEAT-004",
+      "preservation": "Full canonical requirement remains mapped; this producer contract is not full requirement delivery credit.",
+      "requirement_id": "REQ-004"
+    },
+    {
+      "canonical_title": "Built-in specialist agents and independent model bindings",
+      "criterion": "W-01-C13",
+      "feature_id": "FEAT-005",
+      "preservation": "Full canonical requirement remains mapped; this producer contract is not full requirement delivery credit.",
+      "requirement_id": "REQ-005"
+    },
+    {
+      "canonical_title": "Capability registration and configuration",
+      "criterion": "W-01-C13",
+      "feature_id": "FEAT-007",
+      "preservation": "Full canonical requirement remains mapped; this producer contract is not full requirement delivery credit.",
+      "requirement_id": "REQ-007"
+    },
+    {
+      "canonical_title": "Human access and federation",
+      "criterion": "W-01-C13",
+      "feature_id": "FEAT-014",
+      "preservation": "Full canonical requirement remains mapped; this producer contract is not full requirement delivery credit.",
+      "requirement_id": "REQ-014"
+    },
+    {
+      "canonical_title": "Information boundaries and handling",
+      "criterion": "W-01-C13",
+      "feature_id": "FEAT-016",
+      "preservation": "Full canonical requirement remains mapped; this producer contract is not full requirement delivery credit.",
+      "requirement_id": "REQ-016"
+    },
+    {
+      "canonical_title": "Knowledge retrieval and memory",
+      "criterion": "W-01-C13",
+      "feature_id": "FEAT-019",
+      "preservation": "Full canonical requirement remains mapped; this producer contract is not full requirement delivery credit.",
+      "requirement_id": "REQ-019"
+    },
+    {
+      "canonical_title": "Model provider administration",
+      "criterion": "W-01-C13",
+      "feature_id": "FEAT-020",
+      "preservation": "Full canonical requirement remains mapped; this producer contract is not full requirement delivery credit.",
+      "requirement_id": "REQ-020"
+    },
+    {
+      "canonical_title": "Nebius workload identity and authorization",
+      "criterion": "W-01-C13",
+      "feature_id": "FEAT-021",
+      "preservation": "Full canonical requirement remains mapped; this producer contract is not full requirement delivery credit.",
+      "requirement_id": "REQ-021"
+    },
+    {
+      "canonical_title": "Observability runbooks",
+      "criterion": "W-01-C13",
+      "feature_id": "FEAT-023",
+      "preservation": "Full canonical requirement remains mapped; this producer contract is not full requirement delivery credit.",
+      "requirement_id": "REQ-023"
+    },
+    {
+      "canonical_title": "Observability",
+      "criterion": "W-01-C13",
+      "feature_id": "FEAT-024",
+      "preservation": "Full canonical requirement remains mapped; this producer contract is not full requirement delivery credit.",
+      "requirement_id": "REQ-024"
+    },
+    {
+      "canonical_title": "Operations ha and recovery",
+      "criterion": "W-01-C13",
+      "feature_id": "FEAT-025",
+      "preservation": "Full canonical requirement remains mapped; this producer contract is not full requirement delivery credit.",
+      "requirement_id": "REQ-025"
+    },
+    {
+      "canonical_title": "Qualification and delivery",
+      "criterion": "W-01-C13",
+      "feature_id": "FEAT-030",
+      "preservation": "Full canonical requirement remains mapped; this producer contract is not full requirement delivery credit.",
+      "requirement_id": "REQ-030"
+    },
+    {
+      "canonical_title": "OpenAI Agents SDK integration",
+      "criterion": "W-01-C13",
+      "feature_id": "FEAT-031",
+      "preservation": "Full canonical requirement remains mapped; this producer contract is not full requirement delivery credit.",
+      "requirement_id": "REQ-031"
+    },
+    {
+      "canonical_title": "Web UI and agent workspace",
+      "criterion": "W-01-C13",
+      "feature_id": "FEAT-036",
+      "preservation": "Full canonical requirement remains mapped; this producer contract is not full requirement delivery credit.",
+      "requirement_id": "REQ-036"
+    },
+    {
+      "canonical_title": "Workspace tools, agent assignments and execution environments",
+      "criterion": "W-01-C13",
+      "feature_id": "FEAT-038",
+      "preservation": "Full canonical requirement remains mapped; this producer contract is not full requirement delivery credit.",
+      "requirement_id": "REQ-038"
+    },
+    {
+      "canonical_title": "Wider workspace and environment interfaces",
+      "criterion": "W-01-C13",
+      "feature_id": "FEAT-040",
+      "preservation": "Full canonical requirement remains mapped; this producer contract is not full requirement delivery credit.",
+      "requirement_id": "REQ-040"
+    },
+    {
+      "canonical_title": "User automation and email interfaces",
+      "criterion": "W-01-C13",
+      "feature_id": "FEAT-041",
+      "preservation": "Full canonical requirement remains mapped; this producer contract is not full requirement delivery credit.",
+      "requirement_id": "REQ-041"
+    },
+    {
+      "canonical_title": "Restricted native build qualification",
+      "criterion": "W-01-C13",
+      "feature_id": "FEAT-042",
+      "preservation": "Full canonical requirement remains mapped; this producer contract is not full requirement delivery credit.",
+      "requirement_id": "REQ-042"
+    },
+    {
+      "canonical_title": "Conflict-safe artifact distribution",
+      "criterion": "W-01-C13",
+      "feature_id": "FEAT-043",
+      "preservation": "Full canonical requirement remains mapped; this producer contract is not full requirement delivery credit.",
+      "requirement_id": "REQ-043"
+    },
+    {
+      "canonical_title": "Provider observability activation",
+      "criterion": "W-01-C13",
+      "feature_id": "FEAT-044",
+      "preservation": "Full canonical requirement remains mapped; this producer contract is not full requirement delivery credit.",
+      "requirement_id": "REQ-044"
+    },
+    {
+      "canonical_title": "Conditional native model and scorer adapters",
+      "criterion": "W-01-C13",
+      "feature_id": "FEAT-045",
+      "preservation": "Full canonical requirement remains mapped; this producer contract is not full requirement delivery credit.",
+      "requirement_id": "REQ-045"
+    },
+    {
+      "canonical_title": "Hostile execution and storage containment",
+      "criterion": "W-01-C13",
+      "feature_id": "FEAT-046",
+      "preservation": "Full canonical requirement remains mapped; this producer contract is not full requirement delivery credit.",
+      "requirement_id": "REQ-046"
+    }
+  ],
+  "no_runtime_credit": "Pure fixtures and data snapshots never satisfy signatures, authenticated evidence producer or runtime containment.",
+  "proposed_oracle_groups": {
+    "A": [
+      "exact catalog/member/schema/profile/dependency closure",
+      "unknown adapter/destination/purpose/scope refusal",
+      "mixed credential selectors and cross-scope source-subject reuse",
+      "disabled source registration has no dispatcher",
+      "pure deterministic full immutable closure and no input mutation"
+    ],
+    "B": [
+      "real SQL current-authority/RLS/lock tests",
+      "denial queued/claimed/started race separation",
+      "qualification expiry/revocation and stale completion",
+      "idempotency/lost response/uncertain attempt",
+      "persistent denial restore and reconciliation custody"
+    ],
+    "C": [
+      "actual original-byte shared verifier and independent trust",
+      "authenticated producer provenance + exact subject binding",
+      "forged/missing/failed/expired/revoked evidence",
+      "same-ID different-byte conflicts",
+      "setup/cancellation/cleanup classification"
+    ],
+    "D_and_P": [
+      "actual composed generic WI01 zero disabled dispatch",
+      "mandatory actual WI05 C33/sibling/sidecar credential/KSA/metadata denials",
+      "conditional provider source/mapping/bootstrap/renewal/readback",
+      "full final exact-candidate aep-slice-013-conformance"
+    ]
+  },
+  "required_baseline": [
+    "WI-01",
+    "WI-05"
+  ],
+  "schema": "slice013-private-traceability-v1",
+  "source_program_claim_sha256": "f2592daf3b41b2725c0bb95144a145093b0853adbaf64c4d70ae32957b71877e"
+}

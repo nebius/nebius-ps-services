@@ -3,6 +3,7 @@ import { bytesToHex } from "@noble/hashes/utils.js";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { MemoryRouter } from "react-router";
 import { FoundationPage } from "../FoundationPage";
 import { ContractMismatchError, createSessionClient } from "./session";
 
@@ -170,7 +171,9 @@ it.each(["logout", "mutation"] as const)(
     );
     render(
       <QueryClientProvider client={cache()}>
-        <FoundationPage />
+        <MemoryRouter>
+          <FoundationPage />
+        </MemoryRouter>
       </QueryClientProvider>,
     );
     await screen.findByText("Fixture person");

@@ -132,75 +132,29 @@ def handoff(value: dict[str, Any]) -> str:
     def names(items: list[str]) -> str:
         return ", ".join(text(item) for item in items) or "(not set)"
 
-    lines = ["What to do", ""]
+    lines = []
     if value["missing"]:
         lines.append("DRAFT: complete these fields before sending: " + names(value["missing"]))
-    lines.append("1. Send the administrator message below through your internal approval process.")
-    if oauth:
-        lines.extend(
-            [
-                "2. Receive an OAuth client_id and client_secret securely from the Tailscale administrator.",
-                "   cxcli uses them to create single-use gateway enrollment keys and manage devices.",
-            ]
-        )
-    else:
-        lines.extend(
-            [
-                "2. Receive one single-use, non-ephemeral, tagged auth key and its API key ID per gateway.",
-                "   Keep each key in a protected environment/file reference for enrollment.",
-                "   API credentials are still required for retirement; auth keys only enroll gateways.",
-            ]
-        )
-        if api_credentials:
-            lines.append(
-                "   Also obtain OAuth client_id and client_secret for delegated route approval and API management."
-            )
-    if api_credentials:
-        if delivery["storage"] == "SecretStash":
-            destination = (
-                delivery.get("secret_name") or delivery.get("secret_id") or "(linked secret)"
-            )
-            lines.extend(
-                [
-                    f"   You or an authorized cloud operator stores both fields in SecretStash: {text(destination)}.",
-                    "   This is the storage destination, not a credential supplied by Tailscale.",
-                    "   A container reference does not prove credentials are stored; cxcli needs payload-read access.",
-                ]
-            )
-        else:
-            lines.append(
-                "   Configure client_id and a protected env:NAME or file:PATH reference for client_secret."
-            )
     lines.extend(
         [
-            "3. Record approval with tailscale onboarding configure, then render and deploy this configuration.",
-            "   Complete the infrastructure deployment before activation. Changed intent needs renewed approval.",
-            "Never put secret values in the request, config YAML, chat or command arguments.",
-        ]
-    )
-    if not intent["policy"]["tag_owners"]:
-        lines.append(
-            "Leave cxcli's tag_owners empty and ask the administrator to define the gateway tags"
-            + (" and issue the OAuth credential for those exact tags." if api_credentials else ".")
-        )
-    lines.extend(
-        [
-            "",
             "--- Copy for the Tailscale administrator ---",
             "Draft for review; missing fields must be completed before approval."
             if value["missing"]
             else "Please approve this Tailscale subnet-gateway request.",
-            f"- Owner: {text(intent['ownership']['owner'] or '(not set)')}",
             f"- Purpose: {text(intent['ownership']['purpose'] or '(not set)')}",
-            f"- Environment: {text(intent['ownership']['environment'] or '(not set)')}",
-            f"- Tailnet: {text(intent['tailnet'] or '(not set)')}",
-            f"- Gateways: {text(intent['replicas'])}; name: {text(intent['infrastructure'].get('name') or intent['component'])}",
-            f"- Exact gateway tags: {names(intent['tags'])}",
-            f"- Advertised subnets: {names(intent['routes'])}",
-            "- Tag owners to approve: " + names(intent["policy"]["tag_owners"])
-            if intent["policy"]["tag_owners"]
-            else "- Tag ownership: administrator-managed; define the tags in the tailnet policy.",
-            "- Access requested (confirm each source identity exists in the tailnet policy):",
+            f"- Owner: {text(intent['ownership']['owner'] or '(not set)')}; "
+            f"environment: {text(intent['ownership']['environment'] or '(not set)')}; "
+            f"tailnet: {text(intent['tailnet'] or '(not set)')}",
+            f"- Gateways: {text(intent['replicas'])}; "
+            f"name: {text(intent['infrastructure'].get('name') or intent['component'])}; "
+            f"advertise: {names(intent['routes'])}",
+            f"- Tags: {names(intent['tags'])}; owners: "
+            + (
+                names(intent["policy"]["tag_owners"])
+                if intent["policy"]["tag_owners"]
+                else "administrator-managed"
+            ),
+            "- Access (confirm source identities):",
         ]
     )
     for grant in requested["access_grants"]:
@@ -209,58 +163,58 @@ def handoff(value: dict[str, Any]) -> str:
     if not requested["access_grants"]:
         lines.append("  (not set)")
     if intent["approval"] == "api":
-        lines.append(
-            "- Route approval: delegate approval of the requested routes to cxcli (devices:routes)."
-        )
+        lines.append("- Routes: delegate approval to cxcli (devices:routes).")
     elif requested["route_auto_approvers"]:
-        lines.append("- Route approval: configure these autoApprovers in the tailnet policy:")
+        lines.append("- Routes: configure autoApprovers:")
         for route, tags in requested["route_auto_approvers"].items():
             lines.append(f"  {text(route)}: {names(tags)}")
     else:
-        lines.append(
-            "- Route approval: manually approve the requested routes on each enrolled gateway."
-        )
+        lines.append("- Routes: manually approve the advertised subnets on each gateway.")
     if not oauth:
         lines.append(
-            "- Provide one single-use, non-ephemeral auth key with the exact gateway tags,"
-            " plus its API key ID, for each gateway through an approved secure channel."
-        )
-        lines.append(
-            "- API credentials are still required for retirement; auth keys only enroll gateways."
+            "- Enrollment: provide one single-use, non-ephemeral, tagged auth key and its "
+            "API key ID per gateway through an approved secure channel."
         )
     if api_credentials:
         lines.extend(
             [
-                "- Create an OAuth client for the exact gateway tags above.",
-                "- OAuth scopes: " + names(requested["oauth_scopes"]),
-                "- Deliver client_id and client_secret through an approved secure channel; agree on a rotation owner.",
-                "- Credential destination: "
-                + text(delivery["storage"])
+                "- OAuth: provide client_id and client_secret for the exact gateway tags; "
                 + (
-                    "; secret: "
+                    "used for enrollment and device management."
+                    if oauth
+                    else "used for API management."
+                ),
+                "  Scopes: "
+                + names(requested["oauth_scopes"])
+                + "; these do not limit every API operation to the gateway devices.",
+                "  Deliver securely and agree a rotation owner. Store in "
+                + (
+                    "SecretStash: "
                     + text(
                         delivery.get("secret_name")
                         or delivery.get("secret_id")
                         or "(linked secret)"
                     )
+                    + " (storage destination, not credentials)."
                     if delivery["storage"] == "SecretStash"
-                    else ""
+                    else "protected env:NAME or file:PATH references."
                 ),
-                "- " + text(requested["scope_note"]),
             ]
         )
-    lines.extend(
-        [
-            "- Confirm whether device approval or Tailnet Lock signing requires action after enrollment.",
-            "- " + text(requested["policy_note"]),
-        ]
+    lines.append(
+        "- Confirm any device approval or Tailnet Lock signing"
+        + (" and separate API access for retirement." if not oauth else ".")
     )
-    lines.extend("- Additional requirement: " + text(item) for item in intent["admin_requirements"])
+    lines.append("- Remove existing broader grants when restricting access.")
+    lines.extend("- " + text(item) for item in intent["admin_requirements"])
     lines.extend(
         [
-            "- Request fingerprint (SHA256): " + text(value["intent_sha256"]),
-            "Please return the approval/ticket reference, approved fingerprint and protected credential location.",
+            "- Approval fingerprint (SHA256): " + text(value["intent_sha256"]),
+            "Return the approval/ticket reference, approved fingerprint and protected credential location.",
             "--- End administrator message ---",
+            "",
+            "Next: run tailscale onboarding configure, then render and deploy after infrastructure is ready.",
+            "Full details: --json. Keep secret values out of requests, YAML and command arguments.",
         ]
     )
     return "\n".join(lines)
@@ -272,8 +226,5 @@ def markdown(value: dict[str, Any]) -> str:
         + value["status"]
         + "\n\n"
         + "\n".join("    " + line if line else "" for line in handoff(value).splitlines())
-        + "\n\n## Complete request JSON\n\n"
-        + "```json\n"
-        + json.dumps(value, indent=2)
-        + "\n```\n"
+        + "\n"
     )

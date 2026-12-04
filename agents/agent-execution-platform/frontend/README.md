@@ -1,8 +1,14 @@
-# AEP web foundation
+# AEP + ASA web foundation
 
 The React Router Data-mode application bootstraps current access through the
 same-origin API. Project selection is explicit. Project creation displays a
-pending receipt, without claiming an active execution environment.
+pending receipt, without claiming an active execution environment. One mounted
+foundation owns session and project state for persistent AEP and ASA navigation.
+Project-selection overviews are `/execution` and `/support`; scoped destinations
+are `/t/:tenantId/p/:projectId/execution` and `/t/:tenantId/p/:projectId/support`.
+Foreign deep links do not select a project. Logout clears both areas. Agent
+creation/execution and support workflows are explicitly pending, with no fake data
+or unsupported API commands.
 
 Session credentials remain in Secure HttpOnly cookies; CSRF exists only in
 memory. Query keys include principal, tenant, project and authorization
@@ -20,7 +26,8 @@ any subsequent mutation explicitly. Missing or malformed identity is a separate
 ## Development
 
 Use the exact Node/npm support interval and dependency pins in `package.json`.
-Run `npm ci`, then `npm run dev`. `npm run build` checks TypeScript and builds
+Run `make sync` from the application root (or `npm ci` and
+`npm --prefix tools/openapi ci` here), then `npm run dev`. `npm run build` checks TypeScript and builds
 with Vite. The local development server does not provide a fake login.
 
 `npm run generate:contracts` regenerates the canonical OpenAPI types and the

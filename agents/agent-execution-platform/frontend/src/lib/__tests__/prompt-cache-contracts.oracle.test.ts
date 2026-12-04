@@ -658,7 +658,7 @@ describe("PC20 deterministic client generation", () => {
     expect(generatorTS.version).toBe("5.9.3");
   });
 
-  it("PC20-CLIENT-GEN-002 emits exactly the canonical cache and inherited foundation closure", () => {
+  it("PC20-CLIENT-GEN-002 emits exactly the cache, foundation and accepted specialist closure", () => {
     const canonical = object(
       readJson(join(PROJECT, "docs/contracts/schemas/domain.schema.json")),
     );
@@ -666,9 +666,26 @@ describe("PC20 deterministic client generation", () => {
     expect(referenceClosure(definitions, DEFINITIONS)).toEqual([
       ...DEFINITIONS,
     ]);
+    // Expected roots come from the independently frozen S21 corpus, never
+    // from the generator or its output. Canonical definitions own the closure.
+    const specialistBytes = readFileSync(
+      join(PROJECT, "tests/slice021/corpus.json"),
+    );
+    expect(sha256(specialistBytes)).toBe(
+      "44d26badca0bc48ac72de496c1385e0b6a76419eba942b76c843e7346b0dd2e0",
+    );
+    const roots = object(JSON.parse(specialistBytes.toString("utf8"))).roots;
+    if (!Array.isArray(roots) || roots.length !== 27)
+      throw new Error("Missing accepted specialist roots");
+    const specialistRoots = roots.map((name: unknown) => {
+      if (typeof name !== "string")
+        throw new Error("Invalid accepted specialist root");
+      return name;
+    });
     const expected = referenceClosure(definitions, [
       ...FOUNDATION_ROOTS,
       ...DEFINITIONS,
+      ...specialistRoots,
     ]);
     const generated = object(runtimeSchema.$defs);
     expect(Object.keys(generated).sort()).toEqual(expected);

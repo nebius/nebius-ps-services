@@ -9,6 +9,12 @@ operations separately in its exported schema.
 
 ## Authority and storage
 
+JSON mutation bodies have a 1 MiB limit and a ten-second total receive deadline.
+Approval input is fully read and validated before borrowing a database connection
+or acquiring transaction locks. Timeout/disconnect returns sanitized invalid input;
+external cancellation propagates. Current authority is checked in the subsequent
+mutation transaction, including revocation while the body was arriving.
+
 The API holds only its application-domain runtime credential and one bounded
 `DomainPool`. Knowledge and memory have separate runtime pools and credentials;
 their credentials are rejected by application settings. Dedicated migration

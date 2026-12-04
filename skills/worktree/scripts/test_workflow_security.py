@@ -3,10 +3,22 @@
 import json
 import unittest
 
-from workflow_security import SensitiveTextStream, contains_sensitive
+from workflow_security import SensitiveTextStream, contains_sensitive, python_reference_spans
 
 
 class SensitiveTextTests(unittest.TestCase):
+    def test_annotation_only_symbol_is_not_a_credential_value(self):
+        source = "secret: ProtectedLocation | None\n"
+        self.assertTrue(contains_sensitive(source))
+        self.assertFalse(contains_sensitive(source, reference_spans=python_reference_spans(source)))
+
+    def test_annotation_span_cannot_exempt_initialized_or_other_assignment(self):
+        for source in (
+            "secret: ProtectedLocation = '" + "A" * 24 + "'\n",
+            "secret: ProtectedLocation | None\ntoken = '" + "B" * 24 + "'\n",
+        ):
+            self.assertTrue(contains_sensitive(source, reference_spans=python_reference_spans(source)))
+
     def test_standard_field_list_prose_is_not_a_literal(self):
         field = "client_secret"
         prose = "Secret: " + field + " plus future declared_expires_at, labeled administrator-supplied."

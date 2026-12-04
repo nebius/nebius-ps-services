@@ -6,14 +6,13 @@ use separate SELECT-only access. The caller owns runtime admission and must use
 the locked dependency environment. No allocator/label/cleanup from foundation
 is invoked. Historical upgrade setup is a separately named explicit producer.
 """
+
 from __future__ import annotations
 
-from copy import deepcopy
 import hashlib
 import importlib
 import json
 import os
-from pathlib import Path
 import re
 import secrets
 import stat
@@ -22,11 +21,17 @@ import sys
 import tempfile
 import time
 import uuid
+from copy import deepcopy
+from pathlib import Path
 
 PROJECT = Path(__file__).resolve().parents[3]
 POSTGRES_IMAGE = "postgres@sha256:86c951e05bf56c93d95d397747fb8820ac76cc3bedb78f43abd83eedbe3666ae"
 RUNTIME_ID = "aep-oidc-login-identity-local"
-DOMAINS = {"application_db": "aep_application", "knowledge_db": "aep_knowledge", "memory_db": "aep_memory"}
+DOMAINS = {
+    "application_db": "aep_application",
+    "knowledge_db": "aep_knowledge",
+    "memory_db": "aep_memory",
+}
 
 
 class IdentityFixtureError(RuntimeError):
@@ -43,17 +48,35 @@ def protected_json(path, limit):
     descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     with os.fdopen(descriptor, "rb") as handle:
         before = os.fstat(handle.fileno())
-        if (not stat.S_ISREG(before.st_mode) or before.st_uid != os.getuid()
-                or stat.S_IMODE(before.st_mode) != 0o600 or before.st_nlink != 1
-                or before.st_size > limit):
+        if (
+            not stat.S_ISREG(before.st_mode)
+            or before.st_uid != os.getuid()
+            or stat.S_IMODE(before.st_mode) != 0o600
+            or before.st_nlink != 1
+            or before.st_size > limit
+        ):
             raise IdentityFixtureError("Private report is unsafe")
         raw = handle.read(limit + 1)
         after = os.fstat(handle.fileno())
-        fields = ("st_dev", "st_ino", "st_mode", "st_uid", "st_nlink", "st_size", "st_mtime_ns", "st_ctime_ns")
+        fields = (
+            "st_dev",
+            "st_ino",
+            "st_mode",
+            "st_uid",
+            "st_nlink",
+            "st_size",
+            "st_mtime_ns",
+            "st_ctime_ns",
+        )
 
         def identity(value):
             return tuple(getattr(value, field) for field in fields)
-        if len(raw) > limit or identity(before) != identity(after) or identity(after) != identity(path.lstat()):
+
+        if (
+            len(raw) > limit
+            or identity(before) != identity(after)
+            or identity(after) != identity(path.lstat())
+        ):
             raise IdentityFixtureError("Private report changed")
         return json.loads(raw)
 
@@ -111,7 +134,9 @@ class IdentityDatabaseFixture:
         from psycopg import sql
         from psycopg.conninfo import make_conninfo
 
-        self._image_id = docker("image", "inspect", "--format", "{{.Id}}", POSTGRES_IMAGE).stdout.strip()
+        self._image_id = docker(
+            "image", "inspect", "--format", "{{.Id}}", POSTGRES_IMAGE
+        ).stdout.strip()
         if re.fullmatch(r"sha256:[a-f0-9]{64}", self._image_id) is None:
             raise IdentityFixtureError("Pinned PostgreSQL image identity is invalid")
         self.temporary = tempfile.TemporaryDirectory(prefix="aep-oidc-login-identity-")
@@ -186,7 +211,9 @@ class IdentityDatabaseFixture:
         with admin:
             version = admin.execute("SHOW server_version").fetchone()[0]
             assert version.startswith("18.6")
-            self._system_identifier = admin.execute("SELECT system_identifier::text FROM pg_control_system()").fetchone()[0]
+            self._system_identifier = admin.execute(
+                "SELECT system_identifier::text FROM pg_control_system()"
+            ).fetchone()[0]
             observer_password = secrets.token_urlsafe(32)
             admin.execute(
                 sql.SQL(
@@ -249,7 +276,15 @@ class IdentityDatabaseFixture:
                     }
                 )
             # Declared product workflow: fixture never supplies domain grants.
-            self._targets = deepcopy((self.migration_urls, self.runtime_urls, self.observer_urls, self.bindings, self.admin_url))
+            self._targets = deepcopy(
+                (
+                    self.migration_urls,
+                    self.runtime_urls,
+                    self.observer_urls,
+                    self.bindings,
+                    self.admin_url,
+                )
+            )
             self.assert_owned_targets()
             provision(self.admin_url, self.bindings, self.credential_files)
             for domain in DOMAINS:
@@ -287,16 +322,34 @@ class IdentityDatabaseFixture:
     def _assert_container(self):
         if self.container_id is None or not re.fullmatch(r"[a-f0-9]{64}", self.container_id):
             raise IdentityFixtureError("Exact identity container is missing")
-        label = docker("inspect", "--format", '{{index .Config.Labels "aep.oidc-login-identity.owner"}}', self.container_id).stdout.strip()
-        name = docker("inspect", "--format", '{{.Name}}', self.container_id).stdout.strip()
-        image = docker("inspect", "--format", '{{.Image}}', self.container_id).stdout.strip()
-        mounts = json.loads(docker("inspect", "--format", '{{json .Mounts}}', self.container_id).stdout)
-        ports = json.loads(docker("inspect", "--format", '{{json (index .NetworkSettings.Ports "5432/tcp")}}', self.container_id).stdout)
-        if (label != self.owner or name != "/" + self.owner or image != self._image_id
-                or ports != [{"HostIp": "127.0.0.1", "HostPort": self._port}]
-                or any(row["Type"] != "volume" for row in mounts)
-                or sorted(row["Name"] for row in mounts) != sorted(self.volume_ids)
-                or any(re.fullmatch(r"[a-f0-9]{64}", name) is None for name in self.volume_ids)):
+        label = docker(
+            "inspect",
+            "--format",
+            '{{index .Config.Labels "aep.oidc-login-identity.owner"}}',
+            self.container_id,
+        ).stdout.strip()
+        name = docker("inspect", "--format", "{{.Name}}", self.container_id).stdout.strip()
+        image = docker("inspect", "--format", "{{.Image}}", self.container_id).stdout.strip()
+        mounts = json.loads(
+            docker("inspect", "--format", "{{json .Mounts}}", self.container_id).stdout
+        )
+        ports = json.loads(
+            docker(
+                "inspect",
+                "--format",
+                '{{json (index .NetworkSettings.Ports "5432/tcp")}}',
+                self.container_id,
+            ).stdout
+        )
+        if (
+            label != self.owner
+            or name != "/" + self.owner
+            or image != self._image_id
+            or ports != [{"HostIp": "127.0.0.1", "HostPort": self._port}]
+            or any(row["Type"] != "volume" for row in mounts)
+            or sorted(row["Name"] for row in mounts) != sorted(self.volume_ids)
+            or any(re.fullmatch(r"[a-f0-9]{64}", name) is None for name in self.volume_ids)
+        ):
             raise IdentityFixtureError("Exact identity allocation changed")
 
     def assert_owned_targets(self, *, live=True):
@@ -305,32 +358,52 @@ class IdentityDatabaseFixture:
         Connection reads compare only owned expected targets, not a cached lease
         or mutable product authority. Runtime admission remains caller-owned.
         """
-        from psycopg.conninfo import conninfo_to_dict
         import psycopg
+        from psycopg.conninfo import conninfo_to_dict
 
         if live:
             self._assert_container()
         if any(key.startswith("PG") for key in os.environ):
             raise IdentityFixtureError("Ambient PostgreSQL configuration is forbidden")
-        actual = (self.migration_urls, self.runtime_urls, self.observer_urls, self.bindings, self.admin_url)
+        actual = (
+            self.migration_urls,
+            self.runtime_urls,
+            self.observer_urls,
+            self.bindings,
+            self.admin_url,
+        )
         if self._targets is None or actual != self._targets:
             raise IdentityFixtureError("Identity target bindings changed")
-        if set(self.migration_urls) != set(DOMAINS) or set(self.runtime_urls) != set(DOMAINS) or set(self.observer_urls) != set(DOMAINS):
+        if (
+            set(self.migration_urls) != set(DOMAINS)
+            or set(self.runtime_urls) != set(DOMAINS)
+            or set(self.observer_urls) != set(DOMAINS)
+        ):
             raise IdentityFixtureError("Identity allocation requires exactly three databases")
-        for kind, urls in (("migration", self.migration_urls), ("runtime", self.runtime_urls), ("observer", self.observer_urls)):
+        for kind, urls in (
+            ("migration", self.migration_urls),
+            ("runtime", self.runtime_urls),
+            ("observer", self.observer_urls),
+        ):
             for domain, url in urls.items():
                 fields = conninfo_to_dict(url)
                 binding = self.bindings[domain.removesuffix("_db")]
                 role = "aep_identity_observer" if kind == "observer" else binding[kind + "_role"]
-                if (set(fields) != {"host", "port", "user", "password", "dbname", "connect_timeout"}
-                        or fields["host"] != "127.0.0.1" or fields["port"] != self._port
-                        or fields["dbname"] != domain or fields["user"] != role
-                        or binding["cluster_binding_id"] != self.owner):
+                if (
+                    set(fields) != {"host", "port", "user", "password", "dbname", "connect_timeout"}
+                    or fields["host"] != "127.0.0.1"
+                    or fields["port"] != self._port
+                    or fields["dbname"] != domain
+                    or fields["user"] != role
+                    or binding["cluster_binding_id"] != self.owner
+                ):
                     raise IdentityFixtureError("Database escaped exact identity allocation")
         if live:
             with psycopg.connect(self.admin_url) as connection:
                 connection.read_only = True
-                if connection.execute("SELECT system_identifier::text FROM pg_control_system()").fetchone() != (self._system_identifier,):
+                if connection.execute(
+                    "SELECT system_identifier::text FROM pg_control_system()"
+                ).fetchone() != (self._system_identifier,):
                     raise IdentityFixtureError("Connected PostgreSQL identity changed")
 
     def _initial_migrations(self):
@@ -345,11 +418,15 @@ class IdentityDatabaseFixture:
     def ledger_rows(self):
         from psycopg import sql
 
-        return {name: self.observe(
-            sql.SQL("SELECT version,applied_at FROM {} ORDER BY version").format(
-                sql.Identifier("aep", binding["migration_ledger"].split(".")[-1])),
-            domain=binding["database_name"],
-        ) for name, binding in self.bindings.items()}
+        return {
+            name: self.observe(
+                sql.SQL("SELECT version,applied_at FROM {} ORDER BY version").format(
+                    sql.Identifier("aep", binding["migration_ledger"].split(".")[-1])
+                ),
+                domain=binding["database_name"],
+            )
+            for name, binding in self.bindings.items()
+        }
 
     def connect(self, domain="application_db", *, runtime=False):
         import psycopg
@@ -408,8 +485,8 @@ class IdentityDatabaseFixture:
                 '{{index .Config.Labels "aep.oidc-login-identity.owner"}}',
                 self.container_id,
             ).stdout.strip()
-            name = docker("inspect", "--format", '{{.Name}}', self.container_id).stdout.strip()
-            image = docker("inspect", "--format", '{{.Image}}', self.container_id).stdout.strip()
+            name = docker("inspect", "--format", "{{.Name}}", self.container_id).stdout.strip()
+            image = docker("inspect", "--format", "{{.Image}}", self.container_id).stdout.strip()
             if label != self.owner or name != "/" + self.owner or image != self._image_id:
                 raise RuntimeError("Fixture ownership mismatch; cleanup refused")
             docker("stop", "--time", "10", self.container_id)
@@ -472,23 +549,38 @@ class HistoricalIdentityDatabaseFixture(IdentityDatabaseFixture):
         }
         request = self.directory / "historical-input.json"
         outcome = self.directory / "historical-outcome.json"
-        protected_file(request, json.dumps({
-            "migration_urls": self.migration_urls, "bindings": self.bindings,
-            "legacy_file": str(legacy_file), "key_file": str(key_file),
-            "identity": self.prerequisite, "outcome": str(outcome),
-        }).encode())
+        protected_file(
+            request,
+            json.dumps(
+                {
+                    "migration_urls": self.migration_urls,
+                    "bindings": self.bindings,
+                    "legacy_file": str(legacy_file),
+                    "key_file": str(key_file),
+                    "identity": self.prerequisite,
+                    "outcome": str(outcome),
+                }
+            ).encode(),
+        )
         # Separate -I process prevents reuse of any future-current package module.
         # Protected input paths are the only arguments; no URL/material is logged.
         result = subprocess.run(
             [sys.executable, "-I", "-B", str(root / "produce.py"), str(request)],
-            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
             check=False,
         )
         if result.returncode != 0:
             raise IdentityFixtureError("Historical prerequisite producer failed")
-        if protected_json(outcome, 4096) != {"status": "prepared", "application_versions": [1, 2, 3]}:
+        if protected_json(outcome, 4096) != {
+            "status": "prepared",
+            "application_versions": [1, 2, 3],
+        }:
             raise IdentityFixtureError("Historical prerequisite was not completed")
         self.assert_owned_targets()
         rows = self.ledger_rows()
-        if [r[0] for r in rows["application"]] != [1, 2, 3] or any([r[0] for r in rows[d]] != [1] for d in ("knowledge", "memory")):
+        if [r[0] for r in rows["application"]] != [1, 2, 3] or any(
+            [r[0] for r in rows[d]] != [1] for d in ("knowledge", "memory")
+        ):
             raise IdentityFixtureError("Historical producer did not establish exact prior versions")

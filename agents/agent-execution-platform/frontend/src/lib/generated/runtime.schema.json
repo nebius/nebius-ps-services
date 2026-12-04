@@ -65,6 +65,747 @@
       "required": ["items", "next_cursor"],
       "additionalProperties": false
     },
+    "AgentConnectionBinding": {
+      "type": "object",
+      "properties": {
+        "connection_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "configuration_revision": { "type": "integer", "minimum": 1 },
+        "principal_binding": { "enum": ["current_user", "project_service"] }
+      },
+      "required": [
+        "connection_id",
+        "configuration_revision",
+        "principal_binding"
+      ],
+      "additionalProperties": false
+    },
+    "AgentDefinition": {
+      "type": "object",
+      "properties": {
+        "agent_definition_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "tenant_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "application_project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "revision": { "type": "integer", "minimum": 1 },
+        "active_revision": {
+          "anyOf": [{ "type": "integer", "minimum": 1 }, { "type": "null" }]
+        },
+        "candidate_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "state": {
+          "type": "string",
+          "enum": ["draft", "validated", "active", "disabled", "blocked"]
+        },
+        "settings": { "$ref": "#/$defs/AgentSettings" },
+        "blocking_codes": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "agent_definition_id",
+        "tenant_id",
+        "application_project_id",
+        "revision",
+        "active_revision",
+        "candidate_digest",
+        "state",
+        "settings",
+        "blocking_codes",
+        "created_at"
+      ],
+      "additionalProperties": false
+    },
+    "AgentDefinitionCommand": {
+      "type": "object",
+      "properties": {
+        "expected_revision": { "type": "integer", "minimum": 1 },
+        "candidate_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+      },
+      "required": ["expected_revision", "candidate_digest"],
+      "additionalProperties": false
+    },
+    "AgentDefinitionCreate": {
+      "type": "object",
+      "properties": { "settings": { "$ref": "#/$defs/AgentSettings" } },
+      "required": ["settings"],
+      "additionalProperties": false
+    },
+    "AgentDefinitionPage": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/AgentDefinition" },
+          "maxItems": 100
+        },
+        "next_cursor": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": ["items", "next_cursor"],
+      "additionalProperties": false
+    },
+    "AgentDefinitionRevision": {
+      "type": "object",
+      "properties": {
+        "expected_revision": { "type": "integer", "minimum": 1 },
+        "settings": { "$ref": "#/$defs/AgentSettings" }
+      },
+      "required": ["expected_revision", "settings"],
+      "additionalProperties": false
+    },
+    "AgentHelperSelection": {
+      "type": "object",
+      "properties": {
+        "slot_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "agent_definition_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "agent_revision": { "type": "integer", "minimum": 1 },
+        "model_selection": {
+          "anyOf": [{ "$ref": "#/$defs/ModelSelection" }, { "type": "null" }],
+          "description": "Saved helper-slot Run override. Start preparation copies this complete selection into RequestedModelBinding.selection for the same slot and exact helper revision, then presents it for review. Explicit reviewed changes, including clearing to null, replace it; it is not an additional precedence tier."
+        },
+        "safeguards": { "$ref": "#/$defs/AgentSafeguards" },
+        "max_model_calls": { "type": "integer", "minimum": 1 },
+        "max_cost_microunits": { "type": "integer", "minimum": 1 }
+      },
+      "required": [
+        "slot_id",
+        "agent_definition_id",
+        "agent_revision",
+        "model_selection",
+        "safeguards",
+        "max_model_calls",
+        "max_cost_microunits"
+      ],
+      "additionalProperties": false
+    },
+    "AgentModelSettings": {
+      "type": "object",
+      "properties": {
+        "reasoning_effort": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "temperature": {
+          "anyOf": [
+            { "type": "number", "minimum": 0, "maximum": 2 },
+            { "type": "null" }
+          ]
+        },
+        "max_output_tokens": {
+          "anyOf": [
+            { "type": "integer", "minimum": 1, "maximum": 1000000 },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": ["reasoning_effort", "temperature", "max_output_tokens"],
+      "additionalProperties": false
+    },
+    "AgentProfile": {
+      "type": "object",
+      "properties": {
+        "profile_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "revision": { "type": "integer", "minimum": 1 },
+        "digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "category": {
+          "type": "string",
+          "enum": ["general", "coding", "specialized"]
+        },
+        "template_id": {
+          "type": "string",
+          "enum": [
+            "managed-agent",
+            "support-agent",
+            "decision-advisor",
+            "troubleshooter",
+            "judge"
+          ]
+        },
+        "purpose": { "type": "string", "minLength": 1, "maxLength": 16000 },
+        "instructions": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16000
+        },
+        "examples": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 16000 },
+          "maxItems": 10,
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "requested_capabilities": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 64,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "output_contract_id": {
+          "type": "string",
+          "enum": [
+            "task-result",
+            "diagnostic-task-result",
+            "decision-task-result",
+            "troubleshooting-task-result",
+            "judge-task-result"
+          ]
+        },
+        "model_requirements": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 64,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "evaluation_status": { "const": "not-run" },
+        "origin": { "const": "release_catalog" }
+      },
+      "required": [
+        "profile_id",
+        "revision",
+        "digest",
+        "name",
+        "category",
+        "template_id",
+        "purpose",
+        "instructions",
+        "examples",
+        "requested_capabilities",
+        "output_contract_id",
+        "model_requirements",
+        "evaluation_status",
+        "origin"
+      ],
+      "additionalProperties": false
+    },
+    "AgentProfilePage": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/AgentProfile" },
+          "maxItems": 100,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "next_cursor": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": ["items", "next_cursor"],
+      "additionalProperties": false
+    },
+    "AgentProfileReference": {
+      "type": "object",
+      "properties": {
+        "profile_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "revision": { "type": "integer", "minimum": 1 },
+        "digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+      },
+      "required": ["profile_id", "revision", "digest"],
+      "additionalProperties": false
+    },
+    "AgentReferenceSelection": {
+      "type": "object",
+      "properties": {
+        "source_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "source_revision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "classification": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "purpose": { "type": "string", "enum": ["reference"] },
+        "entitlement_required": { "const": true }
+      },
+      "required": [
+        "source_id",
+        "source_revision",
+        "classification",
+        "purpose",
+        "entitlement_required"
+      ],
+      "additionalProperties": false
+    },
+    "AgentSafeguards": {
+      "type": "object",
+      "properties": {
+        "public_web": { "type": "string", "enum": ["off", "governed"] },
+        "private_connection_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 64,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "workspace_files": {
+          "type": "string",
+          "enum": ["none", "read_selected", "write_selected"]
+        },
+        "code_execution": { "type": "string", "enum": ["off", "isolated"] },
+        "code_egress": { "type": "string", "enum": ["none", "allowlisted"] },
+        "code_destination_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 64,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "external_effects": {
+          "type": "string",
+          "enum": ["none", "propose", "authorized"]
+        },
+        "optional_helpers": { "type": "boolean" },
+        "max_helpers": { "type": "integer", "minimum": 0, "maximum": 6 },
+        "max_parallel_helpers": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6
+        },
+        "max_depth": { "type": "integer", "minimum": 0, "maximum": 1 },
+        "max_model_calls": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "max_cost_microunits": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000000
+        },
+        "max_duration_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 604800
+        },
+        "memory": { "type": "string", "enum": ["off", "project_scoped"] },
+        "background_eligible": { "type": "boolean" }
+      },
+      "required": [
+        "public_web",
+        "private_connection_ids",
+        "workspace_files",
+        "code_execution",
+        "code_egress",
+        "code_destination_ids",
+        "external_effects",
+        "optional_helpers",
+        "max_helpers",
+        "max_parallel_helpers",
+        "max_depth",
+        "max_model_calls",
+        "max_cost_microunits",
+        "max_duration_seconds",
+        "memory",
+        "background_eligible"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": { "properties": { "code_execution": { "const": "off" } } },
+          "then": {
+            "properties": {
+              "code_egress": { "const": "none" },
+              "code_destination_ids": { "maxItems": 0 }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "code_egress": { "const": "none" } } },
+          "then": {
+            "properties": { "code_destination_ids": { "maxItems": 0 } }
+          },
+          "else": {
+            "properties": { "code_destination_ids": { "minItems": 1 } }
+          }
+        },
+        {
+          "if": { "properties": { "optional_helpers": { "const": false } } },
+          "then": {
+            "properties": {
+              "max_helpers": { "const": 0 },
+              "max_parallel_helpers": { "const": 0 },
+              "max_depth": { "const": 0 }
+            }
+          },
+          "else": {
+            "properties": {
+              "max_helpers": { "minimum": 1 },
+              "max_parallel_helpers": { "minimum": 1 },
+              "max_depth": { "minimum": 1 }
+            }
+          }
+        }
+      ]
+    },
+    "AgentSettings": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "instructions": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32768
+        },
+        "template_id": {
+          "type": "string",
+          "enum": [
+            "managed-agent",
+            "support-agent",
+            "decision-advisor",
+            "troubleshooter",
+            "judge"
+          ]
+        },
+        "runtime_profile_id": { "const": "managed-sdk" },
+        "model_selection": {
+          "anyOf": [{ "$ref": "#/$defs/ModelSelection" }, { "type": "null" }]
+        },
+        "extension_installation_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 64,
+          "uniqueItems": true
+        },
+        "output_contract_id": {
+          "type": "string",
+          "enum": [
+            "task-result",
+            "diagnostic-task-result",
+            "decision-task-result",
+            "troubleshooting-task-result",
+            "judge-task-result"
+          ]
+        },
+        "resource_profile_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "budget_profile_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "profile": {
+          "anyOf": [
+            { "$ref": "#/$defs/AgentProfileReference" },
+            { "type": "null" }
+          ]
+        },
+        "description": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 16000 },
+            { "type": "null" }
+          ]
+        },
+        "examples": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 16000 },
+          "maxItems": 10,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "reference_selections": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/AgentReferenceSelection" },
+          "maxItems": 32,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "safeguards": { "$ref": "#/$defs/AgentSafeguards" },
+        "helpers": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/AgentHelperSelection" },
+          "maxItems": 6,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "tool_selections": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/AgentToolComponentSelection" },
+          "maxItems": 256,
+          "uniqueItems": true
+        },
+        "scorer_selection": {
+          "anyOf": [{ "$ref": "#/$defs/ScorerSelection" }, { "type": "null" }]
+        }
+      },
+      "required": [
+        "name",
+        "instructions",
+        "template_id",
+        "runtime_profile_id",
+        "model_selection",
+        "extension_installation_ids",
+        "output_contract_id",
+        "resource_profile_id",
+        "budget_profile_id",
+        "profile",
+        "description",
+        "examples",
+        "reference_selections",
+        "safeguards",
+        "helpers",
+        "tool_selections",
+        "scorer_selection"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": { "template_id": { "const": "managed-agent" } }
+          },
+          "then": {
+            "properties": { "output_contract_id": { "const": "task-result" } }
+          }
+        },
+        {
+          "if": {
+            "properties": { "template_id": { "const": "support-agent" } }
+          },
+          "then": {
+            "properties": {
+              "output_contract_id": { "const": "diagnostic-task-result" }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "template_id": { "const": "decision-advisor" } }
+          },
+          "then": {
+            "properties": {
+              "output_contract_id": { "const": "decision-task-result" }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "template_id": { "const": "troubleshooter" } }
+          },
+          "then": {
+            "properties": {
+              "output_contract_id": { "const": "troubleshooting-task-result" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "template_id": { "const": "judge" } } },
+          "then": {
+            "properties": {
+              "output_contract_id": { "const": "judge-task-result" }
+            }
+          }
+        }
+      ]
+    },
+    "AgentToolComponentSelection": {
+      "type": "object",
+      "properties": {
+        "installation_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "component_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "operation_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 256,
+          "uniqueItems": true
+        },
+        "target_scope_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 256,
+          "uniqueItems": true
+        },
+        "connection_binding": {
+          "anyOf": [
+            { "$ref": "#/$defs/AgentConnectionBinding" },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": [
+        "installation_id",
+        "component_id",
+        "operation_ids",
+        "target_scope_ids",
+        "connection_binding"
+      ],
+      "additionalProperties": false
+    },
+    "Artifact": {
+      "type": "object",
+      "properties": {
+        "artifact_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "tenant_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "object_version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "bytes": { "type": "integer", "minimum": 0 },
+        "media_type": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "classification": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "lineage_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "application_project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      },
+      "required": [
+        "artifact_id",
+        "tenant_id",
+        "object_version",
+        "sha256",
+        "bytes",
+        "media_type",
+        "classification",
+        "lineage_id",
+        "application_project_id"
+      ],
+      "additionalProperties": false
+    },
+    "Binding": {
+      "type": "object",
+      "properties": {
+        "tenant_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "case_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "generation": {
+          "anyOf": [{ "type": "integer", "minimum": 1 }, { "type": "null" }]
+        },
+        "task_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "objective_revision": { "type": "integer", "minimum": 1 },
+        "execution_epoch": { "type": "integer", "minimum": 1 },
+        "recovery_generation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "principal_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "audience_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "application_project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "project_authorization_revision": { "type": "integer", "minimum": 0 },
+        "run_id": { "type": "string", "minLength": 1, "maxLength": 512 }
+      },
+      "required": [
+        "tenant_id",
+        "case_id",
+        "generation",
+        "task_id",
+        "objective_revision",
+        "execution_epoch",
+        "recovery_generation",
+        "principal_id",
+        "audience_id",
+        "application_project_id",
+        "project_authorization_revision",
+        "run_id"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "case_id": { "type": "null" },
+              "run_id": { "type": "string", "minLength": 1, "maxLength": 512 }
+            },
+            "required": ["case_id", "run_id"]
+          },
+          "then": { "properties": { "generation": { "type": "null" } } },
+          "else": {
+            "properties": { "generation": { "type": "integer", "minimum": 1 } }
+          }
+        }
+      ]
+    },
+    "Budget": {
+      "type": "object",
+      "properties": {
+        "reservation_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "root_ledger_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "max_tokens": { "type": "integer", "minimum": 1 },
+        "max_tool_calls": { "type": "integer", "minimum": 1 },
+        "max_cost_microunits": { "type": "integer", "minimum": 0 },
+        "currency": { "const": "USD" },
+        "deadline": { "type": "string", "format": "date-time" },
+        "max_children": { "type": "integer", "minimum": 0, "maximum": 6 },
+        "max_parallel_children": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "max_model_steps": { "type": "integer", "minimum": 1 }
+      },
+      "required": [
+        "reservation_id",
+        "root_ledger_id",
+        "max_tokens",
+        "max_tool_calls",
+        "max_cost_microunits",
+        "currency",
+        "deadline",
+        "max_children",
+        "max_parallel_children",
+        "max_model_steps"
+      ],
+      "additionalProperties": false
+    },
     "CacheWriteUsage": {
       "type": "object",
       "properties": {
@@ -78,6 +819,24 @@
         }
       },
       "required": ["billing_class", "tokens"],
+      "additionalProperties": false
+    },
+    "CheckVerdict": {
+      "type": "object",
+      "properties": {
+        "criterion_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "verdict": {
+          "type": "string",
+          "enum": ["pass", "fail", "not_run", "inconclusive"]
+        },
+        "evidence_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 100
+        },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 16000 }
+      },
+      "required": ["criterion_id", "verdict", "evidence_ids", "reason"],
       "additionalProperties": false
     },
     "ContractIdentity": {
@@ -97,6 +856,793 @@
         "runtime_event_schema_digest",
         "ui_contract_digest"
       ],
+      "additionalProperties": false
+    },
+    "DecisionTaskInput": {
+      "type": "object",
+      "properties": {
+        "kind": { "const": "decision" },
+        "question": { "type": "string", "minLength": 1, "maxLength": 16000 },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "option_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16000
+              },
+              "evidence_ids": {
+                "type": "array",
+                "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+                "maxItems": 30,
+                "minItems": 0,
+                "uniqueItems": true
+              }
+            },
+            "required": ["option_id", "description", "evidence_ids"],
+            "additionalProperties": false
+          },
+          "maxItems": 30,
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "criteria": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "criterion_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16000
+              }
+            },
+            "required": ["criterion_id", "description"],
+            "additionalProperties": false
+          },
+          "maxItems": 30,
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "constraints": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 16000 },
+          "maxItems": 30,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "abstention_conditions": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 16000 },
+          "maxItems": 30,
+          "minItems": 0,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "kind",
+        "question",
+        "options",
+        "criteria",
+        "constraints",
+        "abstention_conditions"
+      ],
+      "additionalProperties": false
+    },
+    "DecisionTaskResult": {
+      "allOf": [
+        { "$ref": "#/$defs/TaskResult" },
+        {
+          "properties": {
+            "specialist_assessment": {
+              "allOf": [
+                { "$ref": "#/$defs/SpecialistAssessment" },
+                {
+                  "properties": {
+                    "verdict": {
+                      "type": "string",
+                      "enum": ["recommend", "abstain"]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "DiagnosticAssessment": {
+      "type": "object",
+      "properties": {
+        "context_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "context_revision": { "type": "integer", "minimum": 1 },
+        "verdict": { "type": "string", "enum": ["supported", "inconclusive"] },
+        "causal_claim": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 4000 },
+            { "type": "null" }
+          ]
+        },
+        "cause_categories": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "resource_limit",
+              "implementation_inefficiency",
+              "technology_mismatch",
+              "system_interaction",
+              "unknown"
+            ]
+          },
+          "maxItems": 5
+        },
+        "observations": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/DiagnosticObservation" },
+          "maxItems": 50
+        },
+        "hypotheses": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Hypothesis" },
+          "maxItems": 20
+        },
+        "technology_assessment": { "$ref": "#/$defs/TechnologyAssessment" },
+        "referrals": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/DiagnosticReferral" },
+          "maxItems": 3
+        },
+        "experiments": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/DiagnosticExperiment" },
+          "maxItems": 3
+        },
+        "mitigation_observed": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 2000 },
+          "maxItems": 20
+        },
+        "next_steps": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 2000 },
+          "maxItems": 20
+        },
+        "verification_criteria": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 2000 },
+          "maxItems": 20
+        }
+      },
+      "required": [
+        "context_id",
+        "context_revision",
+        "verdict",
+        "causal_claim",
+        "cause_categories",
+        "observations",
+        "hypotheses",
+        "technology_assessment",
+        "referrals",
+        "experiments",
+        "mitigation_observed",
+        "next_steps",
+        "verification_criteria"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": { "properties": { "verdict": { "const": "supported" } } },
+          "then": {
+            "properties": {
+              "causal_claim": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4000
+              },
+              "hypotheses": {
+                "contains": {
+                  "properties": {
+                    "status": { "const": "supported" },
+                    "supporting_evidence_ids": { "minItems": 1 }
+                  },
+                  "required": ["status", "supporting_evidence_ids"]
+                },
+                "minContains": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "DiagnosticContext": {
+      "type": "object",
+      "properties": {
+        "schema_version": { "const": 1 },
+        "context_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "revision": { "type": "integer", "minimum": 1 },
+        "intent": {
+          "type": "string",
+          "enum": [
+            "fault",
+            "performance_regression",
+            "optimization",
+            "capacity"
+          ]
+        },
+        "target_kind": {
+          "type": "string",
+          "enum": ["infrastructure", "code", "mixed", "unknown"]
+        },
+        "environment": {
+          "type": "string",
+          "enum": ["production", "nonproduction", "unknown"]
+        },
+        "symptom": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "expected_behavior": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "target_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 30
+        },
+        "window": { "$ref": "#/$defs/DiagnosticWindow" },
+        "workload_summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "technology_facts": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 2000 },
+          "maxItems": 30
+        },
+        "baseline_evidence_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 100
+        },
+        "measurements": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/DiagnosticMeasurement" },
+          "maxItems": 30
+        },
+        "acceptance_criteria": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 2000 },
+          "maxItems": 30
+        },
+        "known_interventions": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 2000 },
+          "maxItems": 30
+        },
+        "missing_facts": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 2000 },
+          "maxItems": 30
+        }
+      },
+      "required": [
+        "schema_version",
+        "context_id",
+        "revision",
+        "intent",
+        "target_kind",
+        "environment",
+        "symptom",
+        "expected_behavior",
+        "target_ids",
+        "window",
+        "workload_summary",
+        "technology_facts",
+        "baseline_evidence_ids",
+        "measurements",
+        "acceptance_criteria",
+        "known_interventions",
+        "missing_facts"
+      ],
+      "additionalProperties": false
+    },
+    "DiagnosticExperiment": {
+      "type": "object",
+      "properties": {
+        "context_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "context_revision": { "type": "integer", "minimum": 1 },
+        "hypothesis_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "target_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 30,
+          "minItems": 1
+        },
+        "controlled_variable": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "baseline_and_controls": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "predicted_outcomes": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 2000 },
+          "maxItems": 10,
+          "minItems": 1
+        },
+        "max_duration_seconds": { "type": "integer", "minimum": 1 },
+        "max_load_description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "max_data_bytes": { "type": "integer", "minimum": 0 },
+        "measurement_effects": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 2000 },
+          "maxItems": 20
+        },
+        "abort_conditions": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 2000 },
+          "maxItems": 20,
+          "minItems": 1
+        },
+        "cleanup_plan": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "verification_criteria": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 2000 },
+          "maxItems": 20,
+          "minItems": 1
+        },
+        "experiment_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "action_template_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "parameters": {
+          "type": "object",
+          "maxProperties": 50,
+          "additionalProperties": {
+            "type": ["string", "number", "boolean", "null"]
+          }
+        }
+      },
+      "required": [
+        "experiment_id",
+        "context_id",
+        "context_revision",
+        "hypothesis_id",
+        "action_template_id",
+        "parameters",
+        "target_ids",
+        "controlled_variable",
+        "baseline_and_controls",
+        "predicted_outcomes",
+        "max_duration_seconds",
+        "max_load_description",
+        "max_data_bytes",
+        "measurement_effects",
+        "abort_conditions",
+        "cleanup_plan",
+        "verification_criteria"
+      ],
+      "additionalProperties": false
+    },
+    "DiagnosticMeasurement": {
+      "type": "object",
+      "properties": {
+        "metric": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "unit": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "statistic": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "population": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "baseline": { "anyOf": [{ "type": "number" }, { "type": "null" }] },
+        "observed": { "anyOf": [{ "type": "number" }, { "type": "null" }] },
+        "evidence_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 100
+        },
+        "missing_reason": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 2000 },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": [
+        "metric",
+        "unit",
+        "statistic",
+        "population",
+        "baseline",
+        "observed",
+        "evidence_ids",
+        "missing_reason"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "anyOf": [
+              { "properties": { "baseline": { "type": "null" } } },
+              { "properties": { "observed": { "type": "null" } } }
+            ]
+          },
+          "then": {
+            "properties": {
+              "missing_reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              }
+            }
+          }
+        }
+      ]
+    },
+    "DiagnosticObservation": {
+      "type": "object",
+      "properties": {
+        "evidence_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "source_revision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "tool_version": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "target_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "window": { "$ref": "#/$defs/DiagnosticWindow" },
+        "collected_at": { "type": "string", "format": "date-time" },
+        "metric": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "unit": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "statistic": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "population": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "value": {
+          "anyOf": [
+            { "type": ["number", "string", "boolean"] },
+            { "type": "null" }
+          ]
+        },
+        "quality": {
+          "type": "string",
+          "enum": [
+            "complete",
+            "partial",
+            "unavailable",
+            "stale",
+            "failed",
+            "not_examined",
+            "clock_uncertain",
+            "empty",
+            "denied",
+            "missing_collection"
+          ],
+          "description": "Distinguish observed empty results, denied access and missing collection from measured zero, unavailable sources, partial coverage and stale evidence. Empty/denied/missing_collection carry null value; a truncated result cannot be complete or establish emptiness."
+        },
+        "clock_uncertainty_ms": {
+          "anyOf": [{ "type": "number", "minimum": 0 }, { "type": "null" }]
+        },
+        "configuration_digest": {
+          "anyOf": [
+            { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+            { "type": "null" }
+          ]
+        },
+        "effects": {
+          "type": "string",
+          "enum": ["passive", "timing_or_state_affecting", "unknown"]
+        },
+        "limitations": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 2000 },
+          "maxItems": 20
+        },
+        "telemetry_context": { "$ref": "#/$defs/TelemetryObservationContext" }
+      },
+      "required": [
+        "evidence_id",
+        "source_revision",
+        "tool_version",
+        "target_id",
+        "window",
+        "collected_at",
+        "metric",
+        "unit",
+        "statistic",
+        "population",
+        "value",
+        "quality",
+        "clock_uncertainty_ms",
+        "configuration_digest",
+        "effects",
+        "limitations"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "quality": { "enum": ["unavailable", "failed", "not_examined"] }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": { "type": "null" },
+              "limitations": { "minItems": 1 }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "quality": { "enum": ["empty", "denied", "missing_collection"] }
+            },
+            "required": ["quality"]
+          },
+          "then": { "properties": { "value": { "type": "null" } } }
+        },
+        {
+          "if": {
+            "properties": { "quality": { "const": "empty" } },
+            "required": ["quality"]
+          },
+          "then": {
+            "properties": {
+              "telemetry_context": {
+                "properties": {
+                  "sample_count": { "const": 0 },
+                  "truncated": { "const": false }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": ["telemetry_context"],
+            "properties": {
+              "telemetry_context": {
+                "required": ["truncated"],
+                "properties": { "truncated": { "const": true } }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "quality": { "not": { "enum": ["complete", "empty"] } }
+            }
+          }
+        }
+      ]
+    },
+    "DiagnosticReferral": {
+      "type": "object",
+      "properties": {
+        "referral_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "context_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "context_revision": { "type": "integer", "minimum": 1 },
+        "requested_domain": {
+          "type": "string",
+          "enum": [
+            "general",
+            "compute",
+            "network",
+            "storage",
+            "gpu",
+            "kubernetes",
+            "workload"
+          ]
+        },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "question": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "next_check": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "evidence_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 100
+        },
+        "remaining_hypothesis_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 30
+        },
+        "eliminated_hypothesis_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 30
+        },
+        "contradictions": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 2000 },
+          "maxItems": 20
+        },
+        "missing_coverage": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 2000 },
+          "maxItems": 20
+        },
+        "denied_scope": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 100
+        },
+        "requested_tool_profile_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 20
+        }
+      },
+      "required": [
+        "referral_id",
+        "context_id",
+        "context_revision",
+        "requested_domain",
+        "reason",
+        "question",
+        "next_check",
+        "evidence_ids",
+        "remaining_hypothesis_ids",
+        "eliminated_hypothesis_ids",
+        "contradictions",
+        "missing_coverage",
+        "denied_scope",
+        "requested_tool_profile_ids"
+      ],
+      "additionalProperties": false
+    },
+    "DiagnosticWindow": {
+      "type": "object",
+      "properties": {
+        "start": { "type": "string", "format": "date-time" },
+        "end": { "type": "string", "format": "date-time" }
+      },
+      "required": ["start", "end"],
+      "additionalProperties": false
+    },
+    "Hypothesis": {
+      "type": "object",
+      "properties": {
+        "hypothesis_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "explanation": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "status": {
+          "type": "string",
+          "enum": ["open", "supported", "refuted", "unresolved"]
+        },
+        "supporting_evidence_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 100
+        },
+        "contradicting_evidence_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 100
+        },
+        "prediction": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "falsifier": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "next_check": { "type": "string", "minLength": 1, "maxLength": 2000 }
+      },
+      "required": [
+        "hypothesis_id",
+        "explanation",
+        "status",
+        "supporting_evidence_ids",
+        "contradicting_evidence_ids",
+        "prediction",
+        "falsifier",
+        "next_check"
+      ],
+      "additionalProperties": false
+    },
+    "JudgeTaskInput": {
+      "type": "object",
+      "properties": {
+        "kind": { "const": "judge" },
+        "candidate_artifact_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "candidate_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "rubric_revision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "criteria": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "criterion_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16000
+              }
+            },
+            "required": ["criterion_id", "description"],
+            "additionalProperties": false
+          },
+          "maxItems": 30,
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "evidence_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 30,
+          "minItems": 0,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "kind",
+        "candidate_artifact_id",
+        "candidate_digest",
+        "rubric_revision",
+        "criteria",
+        "evidence_ids"
+      ],
+      "additionalProperties": false
+    },
+    "JudgeTaskResult": {
+      "allOf": [
+        { "$ref": "#/$defs/TaskResult" },
+        {
+          "properties": {
+            "specialist_assessment": {
+              "allOf": [
+                { "$ref": "#/$defs/SpecialistAssessment" },
+                {
+                  "properties": {
+                    "verdict": {
+                      "type": "string",
+                      "enum": ["pass", "fail", "abstain"]
+                    },
+                    "rubric_revision": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 512
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "ModelBindingReference": {
+      "type": "object",
+      "properties": {
+        "binding_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "binding_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+      },
+      "required": ["binding_id", "binding_digest"],
       "additionalProperties": false
     },
     "ModelConnection": {
@@ -198,6 +1744,33 @@
         "environment_id",
         "provider_profile_id",
         "provider_metadata"
+      ],
+      "additionalProperties": false
+    },
+    "ModelSelection": {
+      "type": "object",
+      "properties": {
+        "configuration_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "caching": {
+          "anyOf": [{ "$ref": "#/$defs/PromptCacheChoice" }, { "type": "null" }]
+        },
+        "settings": { "$ref": "#/$defs/AgentModelSettings" },
+        "settings_capability_digest": {
+          "anyOf": [
+            { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": [
+        "configuration_id",
+        "caching",
+        "settings",
+        "settings_capability_digest"
       ],
       "additionalProperties": false
     },
@@ -684,6 +2257,354 @@
         }
       ]
     },
+    "QualifiedProfileReference": {
+      "type": "object",
+      "properties": {
+        "profile_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "revision": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+        "digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+      },
+      "required": ["profile_id", "revision", "digest"],
+      "additionalProperties": false
+    },
+    "RepositoryTaskResult": {
+      "type": "object",
+      "properties": {
+        "repository_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "assignment_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "base_commit": {
+          "type": "string",
+          "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"
+        },
+        "proposed_commit": {
+          "anyOf": [
+            { "type": "string", "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$" },
+            { "type": "null" }
+          ]
+        },
+        "proposed_tree": {
+          "anyOf": [
+            { "type": "string", "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$" },
+            { "type": "null" }
+          ]
+        },
+        "changed_paths": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.?(?:/|$))(?!.*[\\\\%])[A-Za-z0-9_./-]+$"
+          },
+          "minItems": 0,
+          "maxItems": 10000,
+          "uniqueItems": true
+        },
+        "artifact_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "validation_evidence_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "minItems": 1,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "writer_quiescence_receipt_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "outcome": { "enum": ["change", "verified_no_change"] }
+      },
+      "required": [
+        "repository_id",
+        "assignment_digest",
+        "base_commit",
+        "proposed_commit",
+        "proposed_tree",
+        "changed_paths",
+        "artifact_digest",
+        "validation_evidence_ids",
+        "writer_quiescence_receipt_id",
+        "outcome"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": { "outcome": { "const": "verified_no_change" } }
+          },
+          "then": {
+            "properties": {
+              "proposed_commit": { "type": "null" },
+              "proposed_tree": { "type": "null" },
+              "changed_paths": { "maxItems": 0 }
+            }
+          },
+          "else": {
+            "properties": {
+              "proposed_commit": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "proposed_tree": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "changed_paths": { "minItems": 1 }
+            }
+          }
+        }
+      ]
+    },
+    "RequestedModelBinding": {
+      "type": "object",
+      "properties": {
+        "slot_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "role": {
+          "type": "string",
+          "enum": ["root", "helper", "reviewer", "verifier"]
+        },
+        "agent_definition_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "agent_revision": { "type": "integer", "minimum": 1 },
+        "parent_slot_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "selection": {
+          "anyOf": [{ "$ref": "#/$defs/ModelSelection" }, { "type": "null" }]
+        },
+        "purpose": {
+          "enum": [
+            "general",
+            "code",
+            "investigation",
+            "decision",
+            "troubleshooting",
+            "judging",
+            "review",
+            "verification"
+          ],
+          "description": "Must match the trusted agent profile/template assignment; reviewer is review and verifier is verification. Validate before selecting a purpose default; mismatch fails admission."
+        }
+      },
+      "required": [
+        "slot_id",
+        "role",
+        "agent_definition_id",
+        "agent_revision",
+        "parent_slot_id",
+        "selection",
+        "purpose"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": { "properties": { "role": { "const": "reviewer" } } },
+          "then": { "properties": { "purpose": { "const": "review" } } }
+        },
+        {
+          "if": { "properties": { "role": { "const": "verifier" } } },
+          "then": { "properties": { "purpose": { "const": "verification" } } }
+        }
+      ]
+    },
+    "ResolvedModelBinding": {
+      "type": "object",
+      "properties": {
+        "binding_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "binding_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "slot_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "role": {
+          "type": "string",
+          "enum": ["root", "helper", "reviewer", "verifier"]
+        },
+        "agent_definition_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "agent_revision": { "type": "integer", "minimum": 1 },
+        "parent_binding_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "resolved_model": { "$ref": "#/$defs/ResolvedModelSelection" },
+        "purpose": {
+          "enum": [
+            "general",
+            "code",
+            "investigation",
+            "decision",
+            "troubleshooting",
+            "judging",
+            "review",
+            "verification"
+          ]
+        }
+      },
+      "required": [
+        "binding_id",
+        "binding_digest",
+        "slot_id",
+        "role",
+        "agent_definition_id",
+        "agent_revision",
+        "parent_binding_id",
+        "resolved_model",
+        "purpose"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": { "properties": { "role": { "const": "reviewer" } } },
+          "then": { "properties": { "purpose": { "const": "review" } } }
+        },
+        {
+          "if": { "properties": { "role": { "const": "verifier" } } },
+          "then": { "properties": { "purpose": { "const": "verification" } } }
+        }
+      ]
+    },
+    "ResolvedModelSelection": {
+      "type": "object",
+      "properties": {
+        "selection_source": {
+          "type": "string",
+          "enum": ["run", "agent", "project", "parent"]
+        },
+        "configuration_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "configuration_revision": { "type": "integer", "minimum": 1 },
+        "connection_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "connection_owner_scope": {
+          "type": "string",
+          "enum": ["project", "tenant"]
+        },
+        "connection_grant_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "connection_grant_revision": {
+          "anyOf": [{ "type": "integer", "minimum": 1 }, { "type": "null" }]
+        },
+        "credential_generation": {
+          "anyOf": [{ "type": "integer", "minimum": 1 }, { "type": "null" }]
+        },
+        "provider_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "model_profile_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "model_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "provider_revision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "deployment_mode": {
+          "type": "string",
+          "enum": ["serverless", "dedicated"]
+        },
+        "routing_key": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "environment_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "connection_revision": { "type": "integer", "minimum": 1 },
+        "model_profile_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "provider_binding_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "qualification_record_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "caching": {
+          "anyOf": [
+            { "$ref": "#/$defs/ResolvedPromptCache" },
+            { "type": "null" }
+          ]
+        },
+        "settings": { "$ref": "#/$defs/AgentModelSettings" },
+        "settings_capability_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "provider_metadata": { "$ref": "#/$defs/ProviderMetadata" }
+      },
+      "required": [
+        "selection_source",
+        "configuration_id",
+        "configuration_revision",
+        "connection_id",
+        "connection_owner_scope",
+        "connection_grant_id",
+        "connection_grant_revision",
+        "credential_generation",
+        "provider_id",
+        "model_profile_id",
+        "model_id",
+        "provider_revision",
+        "deployment_mode",
+        "routing_key",
+        "environment_id",
+        "connection_revision",
+        "model_profile_digest",
+        "provider_binding_digest",
+        "qualification_record_id",
+        "caching",
+        "settings",
+        "settings_capability_digest",
+        "provider_metadata"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": { "connection_owner_scope": { "const": "tenant" } }
+          },
+          "then": {
+            "properties": {
+              "connection_grant_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "connection_grant_revision": { "type": "integer", "minimum": 1 }
+            }
+          },
+          "else": {
+            "properties": {
+              "connection_grant_id": { "type": "null" },
+              "connection_grant_revision": { "type": "null" }
+            }
+          }
+        }
+      ],
+      "description": "Immutable admission pins copy ModelConnectionSettings.provider_metadata exactly. A self-hosted endpoint carries locality and budget ownership, never fabricated cloud metadata. credential_generation is null only for an exact qualified authentication profile with auth_profile=none; credentialed profiles require the active promoted generation. Current revocation overlays always apply and cannot rewrite this snapshot."
+    },
     "ResolvedPromptCache": {
       "type": "object",
       "properties": {
@@ -701,6 +2622,257 @@
         "selection_source"
       ],
       "additionalProperties": false
+    },
+    "ResolvedScorerBinding": {
+      "type": "object",
+      "properties": {
+        "scorer_binding_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "binding_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "selecting_model_binding_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "agent_definition_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "agent_revision": { "type": "integer", "minimum": 1 },
+        "resolved_configuration": {
+          "$ref": "#/$defs/ResolvedScorerConfiguration"
+        },
+        "adapter_profile": { "$ref": "#/$defs/QualifiedProfileReference" },
+        "rubric_revision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "rubric_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "evaluation_policy": { "$ref": "#/$defs/QualifiedProfileReference" }
+      },
+      "required": [
+        "scorer_binding_id",
+        "binding_digest",
+        "selecting_model_binding_id",
+        "agent_definition_id",
+        "agent_revision",
+        "resolved_configuration",
+        "adapter_profile",
+        "rubric_revision",
+        "rubric_digest",
+        "evaluation_policy"
+      ],
+      "additionalProperties": false,
+      "description": "Run snapshot-owned subordinate scorer pin for exactly one selecting root/helper/reviewer/verifier model binding. Unique selecting_model_binding_id; absent selection means no record. It grants no independent model dispatch or budget. Configuration protocol must be typed_scoring and purpose scoring, with current connection grants and exact qualified adapter/evaluation policy."
+    },
+    "ResolvedScorerConfiguration": {
+      "type": "object",
+      "properties": {
+        "configuration_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "configuration_revision": { "type": "integer", "minimum": 1 },
+        "connection_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "connection_owner_scope": {
+          "type": "string",
+          "enum": ["project", "tenant"]
+        },
+        "connection_grant_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "connection_grant_revision": {
+          "anyOf": [{ "type": "integer", "minimum": 1 }, { "type": "null" }]
+        },
+        "credential_generation": {
+          "anyOf": [{ "type": "integer", "minimum": 1 }, { "type": "null" }]
+        },
+        "provider_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "model_profile_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "model_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "provider_revision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "deployment_mode": {
+          "type": "string",
+          "enum": ["serverless", "dedicated"]
+        },
+        "routing_key": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "environment_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "connection_revision": { "type": "integer", "minimum": 1 },
+        "model_profile_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "provider_binding_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "qualification_record_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "provider_metadata": { "$ref": "#/$defs/ProviderMetadata" }
+      },
+      "required": [
+        "configuration_id",
+        "configuration_revision",
+        "connection_id",
+        "connection_owner_scope",
+        "connection_grant_id",
+        "connection_grant_revision",
+        "credential_generation",
+        "provider_id",
+        "model_profile_id",
+        "model_id",
+        "provider_revision",
+        "deployment_mode",
+        "routing_key",
+        "environment_id",
+        "connection_revision",
+        "model_profile_digest",
+        "provider_binding_digest",
+        "qualification_record_id",
+        "provider_metadata"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": { "connection_owner_scope": { "const": "tenant" } }
+          },
+          "then": {
+            "properties": {
+              "connection_grant_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "connection_grant_revision": { "type": "integer", "minimum": 1 }
+            }
+          },
+          "else": {
+            "properties": {
+              "connection_grant_id": { "type": "null" },
+              "connection_grant_revision": { "type": "null" }
+            }
+          }
+        }
+      ],
+      "description": "Frozen typed_scoring configuration and provider/credential/qualification pins; same provider metadata and no-credential rules as ResolvedModelSelection. No generative-model settings or prompt-cache fallback. Exact adapter and evaluation policy are bound by ResolvedScorerBinding."
+    },
+    "RunCreate": {
+      "type": "object",
+      "properties": {
+        "objective": { "type": "string", "minLength": 1, "maxLength": 16000 },
+        "entry_point": { "enum": ["support_agent", "project_run"] },
+        "budget_profile_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "description": "Checked expectation: must equal AgentSettings.budget_profile_id on the exact admitted agent revision. Mismatch is a conflict before reservation; no Run override."
+        },
+        "agent_definition_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "agent_revision": { "type": "integer", "minimum": 1 },
+        "support_case": {
+          "anyOf": [
+            { "$ref": "#/$defs/SupportCaseReference" },
+            { "type": "null" }
+          ]
+        },
+        "model_bindings": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/RequestedModelBinding" },
+          "maxItems": 9,
+          "minItems": 3,
+          "uniqueItems": true,
+          "allOf": [
+            {
+              "contains": {
+                "properties": { "role": { "const": "root" } },
+                "required": ["role"]
+              },
+              "minContains": 1,
+              "maxContains": 1
+            },
+            {
+              "contains": {
+                "properties": { "role": { "const": "reviewer" } },
+                "required": ["role"]
+              },
+              "minContains": 1,
+              "maxContains": 1
+            },
+            {
+              "contains": {
+                "properties": { "role": { "const": "verifier" } },
+                "required": ["role"]
+              },
+              "minContains": 1,
+              "maxContains": 1
+            }
+          ]
+        },
+        "workspace": {
+          "anyOf": [{ "$ref": "#/$defs/WorkspaceRunInput" }, { "type": "null" }]
+        }
+      },
+      "required": [
+        "objective",
+        "entry_point",
+        "budget_profile_id",
+        "agent_definition_id",
+        "agent_revision",
+        "support_case",
+        "model_bindings",
+        "workspace"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": { "entry_point": { "const": "support_agent" } }
+          },
+          "then": {
+            "properties": {
+              "support_case": { "$ref": "#/$defs/SupportCaseReference" }
+            }
+          },
+          "else": { "properties": { "support_case": { "type": "null" } } }
+        },
+        {
+          "if": { "properties": { "entry_point": { "const": "project_run" } } },
+          "then": {
+            "properties": {
+              "workspace": { "$ref": "#/$defs/WorkspaceRunInput" }
+            }
+          }
+        }
+      ]
     },
     "RunEvent": {
       "type": "object",
@@ -774,6 +2946,155 @@
       ],
       "additionalProperties": false,
       "description": "Run-scoped durable invalidation/progress event with commit-ordered sequence. Optional case association is not stream ownership; current authorization filters every delivery."
+    },
+    "RunExecutionSnapshot": {
+      "type": "object",
+      "properties": {
+        "snapshot_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "tenant_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "application_project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "run_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "agent_definition_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "agent_revision": { "type": "integer", "minimum": 1 },
+        "effective_bundle_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "resource_profile_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "budget_profile_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "runtime_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "project_authorization_revision": { "type": "integer", "minimum": 0 },
+        "created_at": { "type": "string", "format": "date-time" },
+        "resource_policy_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "SHA-256 of the exact retained canonical ResourceManagementPolicy admitted with this Run. Current stricter policy overlays cannot rewrite this record or enlarge its allowances."
+        },
+        "budget_profile_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "SHA-256 of the exact retained canonical selected AgentBudgetProfile admitted with this Run. Current stricter policy overlays cannot rewrite this record or enlarge its allowances."
+        },
+        "distributed_policy_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "SHA-256 of the exact retained canonical DistributedExecutionPolicy admitted with this Run. Current stricter policy overlays cannot rewrite this record or enlarge its allowances."
+        },
+        "model_bindings": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ResolvedModelBinding" },
+          "maxItems": 9,
+          "minItems": 3,
+          "uniqueItems": true,
+          "allOf": [
+            {
+              "contains": {
+                "properties": { "role": { "const": "root" } },
+                "required": ["role"]
+              },
+              "minContains": 1,
+              "maxContains": 1
+            },
+            {
+              "contains": {
+                "properties": { "role": { "const": "reviewer" } },
+                "required": ["role"]
+              },
+              "minContains": 1,
+              "maxContains": 1
+            },
+            {
+              "contains": {
+                "properties": { "role": { "const": "verifier" } },
+                "required": ["role"]
+              },
+              "minContains": 1,
+              "maxContains": 1
+            }
+          ]
+        },
+        "workspace_execution_binding": {
+          "anyOf": [
+            { "$ref": "#/$defs/WorkspaceExecutionBinding" },
+            { "type": "null" }
+          ]
+        },
+        "scorer_bindings": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ResolvedScorerBinding" },
+          "maxItems": 9,
+          "minItems": 0,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "snapshot_id",
+        "tenant_id",
+        "application_project_id",
+        "run_id",
+        "agent_definition_id",
+        "agent_revision",
+        "effective_bundle_digest",
+        "resource_profile_id",
+        "budget_profile_id",
+        "runtime_digest",
+        "project_authorization_revision",
+        "created_at",
+        "resource_policy_digest",
+        "budget_profile_digest",
+        "distributed_policy_digest",
+        "model_bindings",
+        "workspace_execution_binding",
+        "scorer_bindings"
+      ],
+      "additionalProperties": false
+    },
+    "ScorerSelection": {
+      "type": "object",
+      "properties": {
+        "configuration_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "adapter_profile_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "rubric_revision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "evaluation_policy_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      },
+      "required": [
+        "configuration_id",
+        "adapter_profile_digest",
+        "rubric_revision",
+        "evaluation_policy_id"
+      ],
+      "additionalProperties": false
     },
     "ServiceModelBinding": {
       "type": "object",
@@ -1118,6 +3439,1042 @@
                 "enum": ["awaiting_assignment", "active", "suspended"]
               },
               "identity_provider_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              }
+            }
+          }
+        }
+      ]
+    },
+    "SpecialistAssessment": {
+      "type": "object",
+      "properties": {
+        "verdict": {
+          "type": "string",
+          "enum": ["recommend", "diagnose", "pass", "fail", "abstain"]
+        },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 16000 },
+        "criteria": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 16000 },
+          "maxItems": 30,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "alternatives": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 16000 },
+          "maxItems": 30,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "evidence_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 64,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "uncertainties": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 16000 },
+          "maxItems": 30,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "next_steps": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 16000 },
+          "maxItems": 30,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "rubric_revision": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "input_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+      },
+      "required": [
+        "verdict",
+        "summary",
+        "criteria",
+        "alternatives",
+        "evidence_ids",
+        "uncertainties",
+        "next_steps",
+        "rubric_revision",
+        "input_digest"
+      ],
+      "additionalProperties": false
+    },
+    "SupportCaseReference": {
+      "type": "object",
+      "properties": {
+        "case_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "case_generation": { "type": "integer", "minimum": 1 }
+      },
+      "required": ["case_id", "case_generation"],
+      "additionalProperties": false
+    },
+    "TaskLaunch": {
+      "type": "object",
+      "properties": {
+        "schema_version": { "const": 2 },
+        "binding": { "$ref": "#/$defs/Binding" },
+        "root_task_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "parent_task_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "role_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "objective": { "type": "string", "minLength": 1, "maxLength": 16000 },
+        "input_manifest_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "role_bundle_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "runtime_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "model_profile_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "tool_profile_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 30
+        },
+        "resource_scope_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "result_schema": {
+          "enum": [
+            "TaskResult",
+            "DiagnosticTaskResult",
+            "DecisionTaskResult",
+            "TroubleshootingTaskResult",
+            "JudgeTaskResult"
+          ]
+        },
+        "budget": { "$ref": "#/$defs/Budget" },
+        "cancellation_generation": { "type": "integer", "minimum": 0 },
+        "diagnostic_context": { "$ref": "#/$defs/DiagnosticContext" },
+        "routing_decision_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "role_instruction_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "access_phase": { "enum": ["control_only", "target_enabled"] },
+        "permission_manifest_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "permission_manifest_digest": {
+          "anyOf": [
+            { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+            { "type": "null" }
+          ]
+        },
+        "task_access_lease_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "task_group_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "assignment_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "effective_bundle_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "execution_snapshot_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "runtime_binding_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "resource_policy_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "resource_reservation_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "minItems": 1,
+          "maxItems": 64,
+          "uniqueItems": true
+        },
+        "model_binding": { "$ref": "#/$defs/ModelBindingReference" },
+        "workspace_execution_binding_digest": {
+          "anyOf": [
+            { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+            { "type": "null" }
+          ]
+        },
+        "specialist_input": {
+          "anyOf": [
+            { "$ref": "#/$defs/DecisionTaskInput" },
+            { "$ref": "#/$defs/TroubleshootingTaskInput" },
+            { "$ref": "#/$defs/JudgeTaskInput" },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "binding",
+        "root_task_id",
+        "parent_task_id",
+        "role_id",
+        "objective",
+        "input_manifest_id",
+        "role_bundle_digest",
+        "runtime_digest",
+        "model_profile_id",
+        "tool_profile_ids",
+        "resource_scope_id",
+        "result_schema",
+        "budget",
+        "cancellation_generation",
+        "role_instruction_digest",
+        "access_phase",
+        "permission_manifest_id",
+        "permission_manifest_digest",
+        "task_access_lease_id",
+        "task_group_id",
+        "assignment_digest",
+        "effective_bundle_digest",
+        "execution_snapshot_id",
+        "runtime_binding_id",
+        "resource_policy_digest",
+        "resource_reservation_ids",
+        "model_binding",
+        "workspace_execution_binding_digest",
+        "specialist_input"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": { "role_id": { "pattern": "-troubleshooter$" } }
+          },
+          "then": {
+            "required": ["diagnostic_context", "routing_decision_id"],
+            "properties": {
+              "result_schema": { "const": "DiagnosticTaskResult" }
+            }
+          },
+          "else": {
+            "if": {
+              "properties": {
+                "role_id": {
+                  "enum": ["decision-advisor", "troubleshooter", "judge"]
+                }
+              }
+            },
+            "then": {
+              "allOf": [
+                {
+                  "if": {
+                    "properties": { "role_id": { "const": "decision-advisor" } }
+                  },
+                  "then": {
+                    "properties": {
+                      "result_schema": { "const": "DecisionTaskResult" }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": { "role_id": { "const": "troubleshooter" } }
+                  },
+                  "then": {
+                    "properties": {
+                      "result_schema": { "const": "TroubleshootingTaskResult" }
+                    }
+                  }
+                },
+                {
+                  "if": { "properties": { "role_id": { "const": "judge" } } },
+                  "then": {
+                    "properties": {
+                      "result_schema": { "const": "JudgeTaskResult" }
+                    }
+                  }
+                }
+              ]
+            },
+            "else": {
+              "properties": { "result_schema": { "const": "TaskResult" } },
+              "not": { "required": ["diagnostic_context"] }
+            },
+            "not": { "required": ["diagnostic_context"] }
+          }
+        },
+        {
+          "if": {
+            "properties": { "access_phase": { "const": "target_enabled" } }
+          },
+          "then": {
+            "properties": {
+              "permission_manifest_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "permission_manifest_digest": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "task_access_lease_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              }
+            }
+          },
+          "else": {
+            "properties": { "task_access_lease_id": { "type": "null" } }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "role_id": {
+                "enum": ["decision-advisor", "troubleshooter", "judge"]
+              }
+            }
+          },
+          "then": {
+            "allOf": [
+              {
+                "if": {
+                  "properties": { "role_id": { "const": "decision-advisor" } }
+                },
+                "then": {
+                  "properties": {
+                    "specialist_input": { "$ref": "#/$defs/DecisionTaskInput" }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": { "role_id": { "const": "troubleshooter" } }
+                },
+                "then": {
+                  "properties": {
+                    "specialist_input": {
+                      "$ref": "#/$defs/TroubleshootingTaskInput"
+                    }
+                  }
+                }
+              },
+              {
+                "if": { "properties": { "role_id": { "const": "judge" } } },
+                "then": {
+                  "properties": {
+                    "specialist_input": { "$ref": "#/$defs/JudgeTaskInput" }
+                  }
+                }
+              }
+            ]
+          },
+          "else": { "properties": { "specialist_input": { "type": "null" } } }
+        }
+      ]
+    },
+    "TaskResult": {
+      "type": "object",
+      "properties": {
+        "schema_version": { "const": 3 },
+        "binding": { "$ref": "#/$defs/Binding" },
+        "result_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "input_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "status": {
+          "type": "string",
+          "enum": [
+            "completed",
+            "needs_input",
+            "blocked",
+            "interrupted",
+            "unresolved"
+          ]
+        },
+        "findings": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 16000 },
+          "maxItems": 50
+        },
+        "evidence_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 100
+        },
+        "checks": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/CheckVerdict" },
+          "maxItems": 100
+        },
+        "missing_coverage": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 16000 },
+          "maxItems": 50
+        },
+        "contradictions": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 16000 },
+          "maxItems": 50
+        },
+        "artifact_refs": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Artifact" },
+          "maxItems": 50
+        },
+        "review_binding": {
+          "type": "object",
+          "properties": {
+            "base_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+            "head_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+            "integration_digest": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          "required": ["base_digest", "head_digest", "integration_digest"],
+          "additionalProperties": false
+        },
+        "proposed_action_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 20
+        },
+        "observed_at": { "type": "string", "format": "date-time" },
+        "diagnostic": { "$ref": "#/$defs/DiagnosticAssessment" },
+        "continuity": { "$ref": "#/$defs/TaskResultContinuity" },
+        "repository_results": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/RepositoryTaskResult" },
+          "minItems": 0,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "model_binding": { "$ref": "#/$defs/ModelBindingReference" },
+        "specialist_assessment": {
+          "anyOf": [
+            { "$ref": "#/$defs/SpecialistAssessment" },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "binding",
+        "result_id",
+        "input_digest",
+        "status",
+        "findings",
+        "evidence_ids",
+        "checks",
+        "missing_coverage",
+        "contradictions",
+        "artifact_refs",
+        "proposed_action_ids",
+        "observed_at",
+        "continuity",
+        "model_binding",
+        "specialist_assessment"
+      ],
+      "additionalProperties": false
+    },
+    "TaskResultContinuity": {
+      "type": "object",
+      "properties": {
+        "task_context_manifest_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "maxLength": 128
+        },
+        "constraints_preserved": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 2000 },
+          "maxItems": 50
+        },
+        "negative_findings": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 2000 },
+          "maxItems": 50
+        },
+        "uncertainties": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 2000 },
+          "maxItems": 50
+        }
+      },
+      "required": [
+        "task_context_manifest_id",
+        "constraints_preserved",
+        "negative_findings",
+        "uncertainties"
+      ],
+      "additionalProperties": false
+    },
+    "TechnologyAssessment": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": ["assessed", "insufficient_evidence", "not_applicable"]
+        },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "technology_version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "applicability": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "source_evidence_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 100
+        },
+        "current_approach": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "alternatives": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 2000 },
+          "maxItems": 10
+        },
+        "comparison_criteria": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 2000 },
+          "maxItems": 20
+        }
+      },
+      "required": [
+        "status",
+        "reason",
+        "technology_version",
+        "applicability",
+        "source_evidence_ids",
+        "current_approach",
+        "alternatives",
+        "comparison_criteria"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": { "properties": { "status": { "const": "assessed" } } },
+          "then": {
+            "properties": {
+              "source_evidence_ids": { "minItems": 1 },
+              "comparison_criteria": { "minItems": 1 }
+            }
+          }
+        }
+      ]
+    },
+    "TelemetryObservationContext": {
+      "type": "object",
+      "properties": {
+        "signal": { "type": "string", "enum": ["metrics", "logs", "traces"] },
+        "query_binding_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,127}$"
+        },
+        "query_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "sample_count": {
+          "anyOf": [{ "type": "integer", "minimum": 0 }, { "type": "null" }]
+        },
+        "expected_sample_count": {
+          "anyOf": [{ "type": "integer", "minimum": 0 }, { "type": "null" }]
+        },
+        "sampling_ratio": {
+          "anyOf": [
+            { "type": "number", "minimum": 0, "maximum": 1 },
+            { "type": "null" }
+          ]
+        },
+        "truncated": { "type": "boolean" },
+        "gaps": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "minItems": 0,
+          "maxItems": 32
+        }
+      },
+      "required": [
+        "signal",
+        "query_binding_id",
+        "query_digest",
+        "sample_count",
+        "expected_sample_count",
+        "sampling_ratio",
+        "truncated",
+        "gaps"
+      ],
+      "additionalProperties": false
+    },
+    "TroubleshootingTaskInput": {
+      "type": "object",
+      "properties": {
+        "kind": { "const": "troubleshooting" },
+        "symptom": { "type": "string", "minLength": 1, "maxLength": 16000 },
+        "authorized_scope_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 30,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "evidence_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 30,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "hypotheses": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "hypothesis": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16000
+              },
+              "predicted_observation": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16000
+              },
+              "falsification": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16000
+              }
+            },
+            "required": [
+              "hypothesis",
+              "predicted_observation",
+              "falsification"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 30,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "mode": { "const": "diagnose_and_propose" }
+      },
+      "required": [
+        "kind",
+        "symptom",
+        "authorized_scope_ids",
+        "evidence_ids",
+        "hypotheses",
+        "mode"
+      ],
+      "additionalProperties": false
+    },
+    "TroubleshootingTaskResult": {
+      "allOf": [
+        { "$ref": "#/$defs/TaskResult" },
+        {
+          "properties": {
+            "specialist_assessment": {
+              "allOf": [
+                { "$ref": "#/$defs/SpecialistAssessment" },
+                {
+                  "properties": {
+                    "verdict": {
+                      "type": "string",
+                      "enum": ["diagnose", "abstain"]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "WorkspaceAgentAttachment": {
+      "type": "object",
+      "properties": {
+        "tenant_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "application_project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "cloud_workspace_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "attachment_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "revision": { "type": "integer", "minimum": 1 },
+        "agent_definition_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "agent_revision": { "type": "integer", "minimum": 1 },
+        "installation_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 64,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "safeguards": { "$ref": "#/$defs/AgentSafeguards" },
+        "is_default": { "type": "boolean" },
+        "state": {
+          "type": "string",
+          "enum": ["active", "detached", "blocked"]
+        },
+        "digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "tool_selections": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/AgentToolComponentSelection" },
+          "maxItems": 256,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "tenant_id",
+        "application_project_id",
+        "cloud_workspace_id",
+        "attachment_id",
+        "revision",
+        "agent_definition_id",
+        "agent_revision",
+        "installation_ids",
+        "safeguards",
+        "is_default",
+        "state",
+        "digest",
+        "tool_selections"
+      ],
+      "additionalProperties": false
+    },
+    "WorkspaceAgentAttachmentCreate": {
+      "type": "object",
+      "properties": {
+        "agent_definition_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "agent_revision": { "type": "integer", "minimum": 1 },
+        "installation_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 64,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "safeguards": { "$ref": "#/$defs/AgentSafeguards" },
+        "is_default": { "type": "boolean" },
+        "tool_selections": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/AgentToolComponentSelection" },
+          "maxItems": 256,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "agent_definition_id",
+        "agent_revision",
+        "installation_ids",
+        "safeguards",
+        "is_default",
+        "tool_selections"
+      ],
+      "additionalProperties": false
+    },
+    "WorkspaceAgentAttachmentPage": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/WorkspaceAgentAttachment" },
+          "maxItems": 100,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "next_cursor": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": ["items", "next_cursor"],
+      "additionalProperties": false
+    },
+    "WorkspaceAgentAttachmentUpdate": {
+      "type": "object",
+      "properties": {
+        "agent_definition_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "agent_revision": { "type": "integer", "minimum": 1 },
+        "installation_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 64,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "safeguards": { "$ref": "#/$defs/AgentSafeguards" },
+        "is_default": { "type": "boolean" },
+        "expected_revision": { "type": "integer", "minimum": 1 },
+        "tool_selections": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/AgentToolComponentSelection" },
+          "maxItems": 256,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "agent_definition_id",
+        "agent_revision",
+        "installation_ids",
+        "safeguards",
+        "is_default",
+        "expected_revision",
+        "tool_selections"
+      ],
+      "additionalProperties": false
+    },
+    "WorkspaceExecutionBinding": {
+      "type": "object",
+      "properties": {
+        "tenant_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "application_project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "cloud_workspace_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "run_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "objective_revision": { "type": "integer", "minimum": 1 },
+        "input_revision_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "input_manifest_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "input_manifest_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "specification_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "specification_digest": {
+          "anyOf": [
+            { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+            { "type": "null" }
+          ]
+        },
+        "environment_revision": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "execution_mode": {
+          "type": "string",
+          "enum": ["interactive", "background", "test"]
+        },
+        "work_authorization_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "capability_binding_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "capability_binding_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+      },
+      "required": [
+        "tenant_id",
+        "application_project_id",
+        "cloud_workspace_id",
+        "run_id",
+        "objective_revision",
+        "input_revision_id",
+        "input_manifest_id",
+        "input_manifest_digest",
+        "specification_id",
+        "specification_digest",
+        "environment_revision",
+        "execution_mode",
+        "work_authorization_id",
+        "capability_binding_id",
+        "capability_binding_digest",
+        "digest"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": { "execution_mode": { "const": "background" } }
+          },
+          "then": {
+            "properties": {
+              "work_authorization_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              }
+            }
+          }
+        }
+      ]
+    },
+    "WorkspaceRunInput": {
+      "type": "object",
+      "properties": {
+        "cloud_workspace_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "attachment_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "attachment_revision": { "type": "integer", "minimum": 1 },
+        "input_revision_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "specification_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "specification_digest": {
+          "anyOf": [
+            { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+            { "type": "null" }
+          ]
+        },
+        "environment_revision": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "execution_mode": {
+          "type": "string",
+          "enum": ["interactive", "background", "test"]
+        },
+        "work_kind": {
+          "type": "string",
+          "enum": ["general", "implementation"]
+        },
+        "work_authorization_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": [
+        "cloud_workspace_id",
+        "attachment_id",
+        "attachment_revision",
+        "input_revision_id",
+        "specification_id",
+        "specification_digest",
+        "environment_revision",
+        "execution_mode",
+        "work_kind",
+        "work_authorization_id"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": { "execution_mode": { "const": "background" } }
+          },
+          "then": {
+            "properties": {
+              "work_authorization_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "work_kind": { "const": "implementation" } }
+          },
+          "then": {
+            "properties": {
+              "specification_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "specification_digest": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "environment_revision": {
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 512

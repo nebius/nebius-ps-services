@@ -27,8 +27,8 @@ from project_agent_instructions_lib import workflow
 
 
 SCRIPT = Path(__file__).resolve().with_name("project_agent_instructions.py")
-AGENTIC_VALIDATOR = (
-    SCRIPT.parents[2] / "sdlc-start" / "scripts" / "validate_project_specs.py"
+SPEC_VALIDATOR = (
+    SCRIPT.parents[2] / "maintain-project-specs" / "scripts" / "validate_project_specs.py"
 )
 REQUIREMENTS = """<!-- maintain-project-specs:requirements:start schema=maintain-project-specs/requirements-v2 -->
 ---
@@ -202,7 +202,7 @@ class ProjectAgentInstructionsTests(unittest.TestCase):
     def receipt(self, project: Optional[Path] = None) -> dict[str, object]:
         selected = (project or self.repo).resolve()
         result = subprocess.run(
-            [sys.executable, str(AGENTIC_VALIDATOR), "--project-root", str(selected)],
+            [sys.executable, str(SPEC_VALIDATOR), "--project-root", str(selected)],
             check=True,
             text=True,
             stdout=subprocess.PIPE,
