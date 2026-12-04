@@ -28,6 +28,7 @@ from nebius_vpngw.agent.vm_ha.runtime import (
     LocalDataPlaneObservation,
     RuntimeStateStore,
     SystemDataPlaneRuntime,
+    VMHARuntimePorts,
     _advertised_bgp_prefixes,
     _bgp_export_diagnostic,
     _bgp_export_state,
@@ -51,9 +52,15 @@ from nebius_vpngw.agent.vm_ha_controller import (
     ActionKind,
     CloudObservation,
     ComputeState,
+    ConfiguredRole,
     ControllerAction,
+    ControllerCheckpoint,
+    ControllerSnapshot,
     DataPlaneMode,
+    HAState,
     LocalReadiness,
+    RecoverableController,
+    VMHAController,
 )
 from nebius_vpngw.deploy.route_manager import NebiusSDKRouteBackend
 from nebius_vpngw.deploy.vm_ha_cloud import (
@@ -2830,6 +2837,7 @@ def test_factory_builds_every_runtime_port_and_closes_one_sdk(tmp_path: Path) ->
         "routes",
         "route_refresh_required",
         "established_routes",
+        "pending_route_mutation",
     }
     assert set(ports.handlers()) == set(ActionKind)
     assert ports.local.node_id == "node-a"
@@ -6451,6 +6459,7 @@ class _RouteTableBackend(FakeRouteBackend):
         super().__init__()
         self.routes: dict[str, tuple[str, str]] = {}
         self.effects: list[RouteMutation] = []
+        self.fail_next_delete = False
         self._sequence = 0
 
     def list_routes(self, target, ownership):
@@ -6470,6 +6479,9 @@ class _RouteTableBackend(FakeRouteBackend):
         self.effects.append(mutation)
         if mutation.kind is RouteMutationKind.DELETE:
             assert mutation.route_id is not None
+            if self.fail_next_delete:
+                self.fail_next_delete = False
+                raise TimeoutError("route deletion timed out")
             del self.routes[mutation.route_id]
             return None
         assert mutation.kind is RouteMutationKind.CREATE
@@ -6485,16 +6497,22 @@ class _RouteTableBackend(FakeRouteBackend):
         return self.routes.get(binding.route_id) == (binding.prefix, binding.allocation_id)
 
 
-@pytest.mark.parametrize("approved_routes", [False, True])
-def test_active_owner_route_refresh_follows_learned_bgp_prefixes(
-    tmp_path: Path, approved_routes: bool
-) -> None:
-    """A required prefix plus one optional learned prefix that is withdrawn and relearned.
+@dataclass
+class _BGPRefreshLab:
+    """A real route runtime for one owner with an exact in-memory route table."""
 
-    With ``approved_routes`` the deployment approved the existing routes as
-    migration routes: the owner adopts them, deletes the withdrawn one, and
-    must still publish a fresh route when the prefix is learned again.
-    """
+    ports: VMHARuntimePorts
+    backend: _RouteTableBackend
+    learned: set[str]
+    sessions: set[str]
+    now: list[float]
+    policy_digest: str
+
+
+def _bgp_refresh_lab(
+    tmp_path: Path, *, approved_routes: bool = False, cloud: CloudObservation | None = None
+) -> _BGPRefreshLab:
+    """A required prefix plus one optional learned prefix, both currently learned."""
 
     config = _runtime_config(tmp_path)
     policy_json = json.dumps(
@@ -6551,16 +6569,19 @@ def test_active_owner_route_refresh_follows_learned_bgp_prefixes(
         data_plane_factory=FakeDataPlane,
         clock=lambda: now[0],
     )
-    ports.cloud.observe = lambda: CloudObservation(
-        authoritative=True,
-        allocation_id="allocation-a",
-        observed_owner_node_id="node-a",
-        former_owner_node_id="node-b",
-        former_owner_compute_state=ComputeState.RUNNING,
-        former_attachment_absent=True,
-        candidate_attachment_exact=True,
-        ownership_re_read_exact=True,
-        ownership_epoch="7",
+    ports.cloud.observe = lambda: (
+        cloud
+        or CloudObservation(
+            authoritative=True,
+            allocation_id="allocation-a",
+            observed_owner_node_id="node-a",
+            former_owner_node_id="node-b",
+            former_owner_compute_state=ComputeState.RUNNING,
+            former_attachment_absent=True,
+            candidate_attachment_exact=True,
+            ownership_re_read_exact=True,
+            ownership_epoch="7",
+        )
     )
     baseline = ports.data_plane.observe()
     learned = {"10.20.0.0/16", "192.168.101.0/24"}
@@ -6579,6 +6600,24 @@ def test_active_owner_route_refresh_follows_learned_bgp_prefixes(
     ports.data_plane.observe = observe
     # The takeover hold-down ended long ago.
     ports.routes.store.save_transition(RouteTransitionState(takeover_started_at=0.0))
+    return _BGPRefreshLab(ports, backend, learned, sessions, now, policy_digest)
+
+
+@pytest.mark.parametrize("approved_routes", [False, True])
+def test_active_owner_route_refresh_follows_learned_bgp_prefixes(
+    tmp_path: Path, approved_routes: bool
+) -> None:
+    """A required prefix plus one optional learned prefix that is withdrawn and relearned.
+
+    With ``approved_routes`` the deployment approved the existing routes as
+    migration routes: the owner adopts them, deletes the withdrawn one, and
+    must still publish a fresh route when the prefix is learned again.
+    """
+
+    lab = _bgp_refresh_lab(tmp_path, approved_routes=approved_routes)
+    ports = lab.ports
+    backend, learned, sessions, now = lab.backend, lab.learned, lab.sessions, lab.now
+    policy_digest = lab.policy_digest
     sequence = [0]
 
     def refresh() -> None:
@@ -6644,5 +6683,174 @@ def test_active_owner_route_refresh_follows_learned_bgp_prefixes(
         learned.discard("192.168.101.0/24")
         ports.routes.receipt_context()
         assert ports.routes.route_refresh_required() is False
+    finally:
+        ports.close()
+
+
+def test_unfinished_owner_route_mutation_is_recovered_without_fencing(tmp_path: Path) -> None:
+    """Carry the real route journal through a failed DELETE, the next tick and recovery.
+
+    The route runtime records each mutation before its backend call. A DELETE
+    that times out leaves that record, so neither the live receipt nor the
+    retained publication can be proven. The controller must keep the owner
+    forwarding (and quiescent for apply admission), then finish the recorded
+    mutation with a fresh refresh instead of fencing.
+    """
+
+    from tests.unit.test_vm_ha_controller import _peer, _proven_transfer_checkpoint
+
+    cloud = CloudObservation(
+        authoritative=True,
+        allocation_id="allocation-a",
+        observed_owner_node_id="node-a",
+        former_owner_node_id="node-b",
+        former_owner_compute_state=ComputeState.STOPPED,
+        former_attachment_absent=True,
+        candidate_attachment_exact=True,
+        ownership_re_read_exact=True,
+        ownership_epoch="7",
+    )
+    lab = _bgp_refresh_lab(tmp_path, cloud=cloud)
+    ports, backend, now = lab.ports, lab.backend, lab.now
+    generation = "a" * 64
+    digests = DigestSet(generation, ports.binding.static_routes_digest, lab.policy_digest)
+    peer = replace(
+        _peer(node_id="node-b", configured_role="passive"),
+        cluster_id=ports.binding.cluster_id,
+        observed_owner_id="node-a",
+        generation_id=generation,
+        digests=digests,
+        health_valid_until=now[0] + 10_000,
+        service_valid_until=now[0] + 10_000,
+    )
+
+    def observe() -> ControllerSnapshot:
+        context = ports.routes.receipt_context()
+        refresh_required = bool(context is None and ports.routes.route_refresh_required())
+        established = ports.routes.established_context()
+        pending = (
+            ports.routes.pending_mutation_context()
+            if context is None and established is None
+            else None
+        )
+        return ControllerSnapshot(
+            now=now[0],
+            boot_id="local-boot",
+            cluster_id=ports.binding.cluster_id,
+            local_node_id="node-a",
+            peer_node_id="node-b",
+            configured_role=ConfiguredRole.ACTIVE,
+            local_generation_id=generation,
+            local_digests=digests,
+            peer_heartbeat=peer,
+            peer_received_at=now[0] - 1.0,
+            apply_locked=False,
+            emergency_active_only=False,
+            readiness=LocalReadiness(True, True, True, True, protection_ready=True),
+            cloud=cloud,
+            guard_boot_id="local-boot",
+            data_plane_mode=DataPlaneMode.ACTIVE,
+            routes_reconciled_context=context,
+            established_routes_context=established,
+            route_refresh_required=refresh_required,
+            pending_route_mutation_context=pending,
+            route_runtime_id=ports.binding.route_runtime_id,
+        )
+
+    policy = VMHAController(peer_timeout_seconds=10.0, suspicion_seconds=5.0)
+    applied: list[ControllerAction] = []
+    try:
+        # The owner published its routes at promotion and has settled.
+        initial = ControllerAction(
+            ActionKind.RECONCILE_ROUTES,
+            "local-boot:0:reconcile-routes:node-a",
+            "local-boot",
+            "node-a",
+            "allocation-a",
+            "7",
+            generation,
+            digests,
+            takeover_fence_required=False,
+        )
+        assert ports.routes.reconcile(initial) is None
+        first = observe()
+        settled = policy.decide(first, _proven_transfer_checkpoint(first))
+        assert settled.state is HAState.ACTIVE and settled.forwarding_enabled
+        saved = [settled.checkpoint]
+
+        class Snapshots:
+            def observe(self) -> ControllerSnapshot:
+                return observe()
+
+        class Checkpoints:
+            def load(self) -> ControllerCheckpoint:
+                return saved[0]
+
+            def save(self, checkpoint: ControllerCheckpoint) -> None:
+                saved[0] = checkpoint
+
+        class Effects:
+            def apply(self, action: ControllerAction) -> None:
+                applied.append(action)
+                if action.kind is ActionKind.RECONCILE_ROUTES:
+                    assert ports.routes.reconcile(action) is None
+
+        controller = RecoverableController(
+            policy=policy,
+            snapshots=Snapshots(),
+            checkpoints=Checkpoints(),
+            effects=Effects(),
+        )
+
+        def step(seconds: float = 1.0):
+            now[0] += seconds
+            return controller.step()
+
+        # The peer withdraws the optional prefix: two refreshes record absences.
+        lab.learned.discard("192.168.101.0/24")
+        for _ in range(2):
+            step()
+            assert "192.168.101.0/24" in backend.prefixes()
+
+        # The third refresh records its DELETE, then the backend call times out.
+        backend.fail_next_delete = True
+        failed = step()
+        assert failed.action is None
+        assert failed.reasons == ("owner-route-refresh-deferred",)
+        assert failed.forwarding_enabled
+        assert saved[0].pending_action is None
+        recorded = ports.routes.store.load_pending_mutation()
+        assert recorded is not None and recorded.mutation.kind is RouteMutationKind.DELETE
+        assert "192.168.101.0/24" in backend.prefixes()
+        assert ports.routes.receipt_context() is None
+        assert ports.routes.established_context() is None
+        assert ports.routes.pending_mutation_context() is not None
+
+        # The next tick, inside the backoff: still forwarding, still quiescent.
+        waiting = step()
+        assert waiting.action is None
+        assert waiting.state is HAState.DEGRADED
+        assert waiting.reasons == ("owner-route-refresh-deferred",)
+        assert waiting.forwarding_enabled
+        assert saved[0].pending_action is None
+        attempts = len(applied)
+
+        # After the backoff a fresh refresh finishes the recorded DELETE.
+        step(5.0)
+        assert len(applied) == attempts + 1
+        assert applied[-1].operation_id != recorded.context.operation_id
+        assert ports.routes.store.load_pending_mutation() is None
+        assert backend.prefixes() == {"10.20.0.0/16"}
+        recovered = step()
+        assert recovered.action is None
+        assert recovered.state is HAState.ACTIVE and recovered.forwarding_enabled
+        assert recovered.reasons == ("authoritative-owner-active",)
+
+        # A relearned prefix is published again by an ordinary refresh.
+        lab.learned.add("192.168.101.0/24")
+        step()
+        assert backend.prefixes() == {"10.20.0.0/16", "192.168.101.0/24"}
+        assert step().state is HAState.ACTIVE
+        assert all(action.kind is ActionKind.RECONCILE_ROUTES for action in applied)
     finally:
         ports.close()

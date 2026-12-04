@@ -3652,6 +3652,50 @@ class BoundRouteRuntime:
         except (RuntimeError, ValueError, OSError):
             return None
 
+    def pending_mutation_context(self) -> ControllerRouteContext | None:
+        """Return the authority of this binding's unfinished route mutation.
+
+        ``reconcile`` records each mutation before calling the backend. If that
+        call fails or times out, the record stays and ``established_context``
+        cannot prove the publication until a later ``reconcile`` finishes it.
+        The record is returned only when it belongs to this binding and its
+        context still matches the current exact allocation ownership; anything
+        else returns None, so the controller keeps its fail-closed path. This
+        observation proves no publication and authorizes no mutation by itself.
+        """
+        try:
+            pending = self.store.load_pending_mutation()
+            if pending is None:
+                return None
+            mutation = pending.mutation
+            context = pending.context
+            if not (
+                context.cluster_id == self.binding.cluster_id
+                and mutation.cluster_id == self.binding.cluster_id
+                and mutation.allocation_id == self.binding.shared_allocation_id
+                and mutation.route_target in self.binding.route_targets
+            ):
+                return None
+            ownership = self._current_ownership(require_takeover_fence=False)
+            if ownership is None or not context.matches(ownership):
+                return None
+            return ControllerRouteContext(
+                owner_node_id=context.owner_node_id,
+                allocation_id=context.allocation_id,
+                ownership_epoch=context.ownership_epoch,
+                generation_id=context.generation_id,
+                digests=DigestSet(
+                    context.configuration_digest,
+                    context.static_routes_digest,
+                    context.bgp_policy_digest,
+                ),
+                route_runtime_id=self.binding.route_runtime_id,
+                ownership_incarnation=context.ownership_incarnation,
+                operation_id=context.operation_id,
+            )
+        except (RuntimeError, ValueError, OSError):
+            return None
+
     def route_refresh_required(self) -> bool:
         """Return whether the last receipt sample proved a learned-route change.
 
@@ -3917,6 +3961,7 @@ class VMHARuntimePorts:
             "routes": self.routes.receipt_context,
             "route_refresh_required": self.routes.route_refresh_required,
             "established_routes": self.routes.established_context,
+            "pending_route_mutation": self.routes.pending_mutation_context,
         }
 
     def _require_action_identity(self, action: ControllerAction) -> None:

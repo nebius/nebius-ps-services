@@ -325,6 +325,7 @@ class VMHASnapshotProviders:
     established_routes: Callable[[], RouteReconciliationContext | None] = lambda: None
     # Evidence from the same sample as ``routes``; read immediately after it.
     route_refresh_required: Callable[[], bool] = lambda: False
+    pending_route_mutation: Callable[[], RouteReconciliationContext | None] = lambda: None
 
 
 def _strict_boolean_record(path: Path, *, schema: str, field: str) -> bool:
@@ -1077,6 +1078,11 @@ class VMHASnapshotAdapter:
             include_routes and routes_context is None and self.providers.route_refresh_required()
         )
         established_context = self.providers.established_routes() if include_routes else None
+        pending_route_context = (
+            self.providers.pending_route_mutation()
+            if include_routes and routes_context is None and established_context is None
+            else None
+        )
         snapshot = ControllerSnapshot(
             now=self.clock(),
             boot_id=self.boot_id(),
@@ -1097,6 +1103,7 @@ class VMHASnapshotAdapter:
             routes_reconciled_context=routes_context,
             established_routes_context=established_context,
             route_refresh_required=route_refresh_required,
+            pending_route_mutation_context=pending_route_context,
             route_runtime_id=self.route_runtime_id,
             completed_effect_operation_id=(
                 completed_effect[0] if completed_effect is not None else None
@@ -3438,6 +3445,7 @@ def build_default_vm_ha_controller_runtime(
                 routes=ports.routes.receipt_context,
                 route_refresh_required=ports.routes.route_refresh_required,
                 established_routes=ports.routes.established_context,
+                pending_route_mutation=ports.routes.pending_mutation_context,
                 apply_lock_operation_id=lambda: _vm_ha_apply_lock_operation_id(
                     state_dir=state_dir,
                     cluster_id=str(config.get("cluster_id") or ""),
