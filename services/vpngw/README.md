@@ -2853,6 +2853,19 @@ exceptions, and paths other than that already-supplied local config remain
 hidden. Other config-bearing actions replace the complete shell-parsed path
 argument with `<file>`, including paths containing spaces or apostrophes.
 
+The active owner publishes BGP-learned route changes into the VPC route tables
+in place while it keeps forwarding. If the two members disagree (for example,
+different configuration after an interrupted apply), the owner defers those
+changes rather than fencing itself: status reports `DEGRADED` with
+`owner-route-refresh-deferred-member-mismatch` and the mismatch reason, the
+Owner row says routing is degraded, and Action is the `apply` command that
+reconciles both members. Until then the VPC routes keep the last published set,
+and the agent journal logs a `routing degraded` warning. If publishing itself
+fails (for example a cloud API error), the owner keeps forwarding and retries
+with backoff: status reports `DEGRADED` with `owner-route-refresh-deferred`,
+the journal warning names the error, and an `apply` stays admitted to
+reconcile the routes if the failure persists.
+
 The primary tunnel table uses the mode-neutral `Uptime` heading. BGP gateways
 show BGP-session uptime when that peer evidence is available and otherwise
 fall back to IPsec SA uptime; Static gateways show IPsec SA uptime. A failed

@@ -81,7 +81,7 @@ from nebius_vpngw.deploy.vm_ha_routes import (
     VerifiedAllocationOwnership,
 )
 from nebius_vpngw.ipsec_observation import ConfigurationInventory, Inventory
-from nebius_vpngw.schema import VMHARouteTarget, VMHARuntimeBinding
+from nebius_vpngw.schema import VMHAMigrationRouteBinding, VMHARouteTarget, VMHARuntimeBinding
 
 
 def build_runtime_ports(*args, **kwargs):
@@ -1803,17 +1803,19 @@ def test_cold_standby_cannot_bypass_routing_hygiene() -> None:
 
 
 @pytest.mark.parametrize(
-    ("route_allocation_id", "exact_route"),
+    ("route_allocation_id", "exact_route", "route_present"),
     [
-        ("primary-allocation", True),
-        ("allocation-a", True),
-        ("allocation-a", False),
+        ("primary-allocation", True, True),
+        ("allocation-a", True, True),
+        ("allocation-a", False, True),
+        ("allocation-a", False, False),
     ],
 )
 def test_route_plan_adopts_only_an_exact_approval_bound_route(
     tmp_path: Path,
     route_allocation_id: str,
     exact_route: bool,
+    route_present: bool,
 ) -> None:
     config = _runtime_config(tmp_path)
     static_json = json.dumps(
@@ -1854,10 +1856,16 @@ def test_route_plan_adopts_only_an_exact_approval_bound_route(
         def verify_migration_route(self, _binding: object) -> bool:
             return exact_route
 
-        def list_routes(self, _target, ownership):
+        def list_routes(self, target, ownership):
+            if not route_present:
+                return ()
             owner = ownership.get("route-old")
             if owner is None:
-                return ()
+                return (
+                    RouteOccupancySnapshot(
+                        "route-old", "10.20.0.0/16", route_allocation_id, target
+                    ),
+                )
             return (
                 ManagedRouteSnapshot(
                     route_id="route-old",
@@ -1885,7 +1893,19 @@ def test_route_plan_adopts_only_an_exact_approval_bound_route(
         ownership_epoch="7",
     )
 
-    if not exact_route:
+    if not route_present:
+        # The approved route is gone (for example the owner deleted it after a
+        # stable BGP withdrawal): nothing is adopted and a fresh route is planned.
+        plan = ports.routes._plan(
+            ownership,
+            RouteTransitionState(0.0),
+            prepare_authority=True,
+        )
+        assert ports.routes.store.load_ledger() == {}
+        assert [(m.kind, m.prefix, m.route_id) for m in plan.mutations] == [
+            (RouteMutationKind.CREATE, "10.20.0.0/16", None)
+        ]
+    elif not exact_route:
         with pytest.raises(RuntimeError, match="changed before adoption"):
             ports.routes._plan(
                 ownership,
@@ -2808,6 +2828,7 @@ def test_factory_builds_every_runtime_port_and_closes_one_sdk(tmp_path: Path) ->
         "cloud",
         "data_plane",
         "routes",
+        "route_refresh_required",
         "established_routes",
     }
     assert set(ports.handlers()) == set(ActionKind)
@@ -6336,3 +6357,292 @@ def test_local_sampler_does_not_wait_for_blocked_controller_diagnostics(tmp_path
     monkeypatch.setattr(diagnostics, "_write", lambda event, fields: writes.append(event) or True)
     diagnostics.diagnostic("routing-safety-observation", scope="sampler-regression", reason="ready")
     assert writes == ["routing-safety-observation"]
+
+
+@pytest.mark.parametrize(
+    ("blockers", "mutations", "digest", "refresh"),
+    [
+        # A withdrawn optional prefix advances only its durable absence counter.
+        ((), (), "e" * 64, True),
+        # A newly learned prefix needs a route.
+        ((), ("create-learned-route",), "e" * 64, True),
+        ((), (), "d" * 64, False),
+        # Incomplete BGP evidence never proves a route change.
+        (("configured-bgp-sessions-not-established",), (), "e" * 64, False),
+        (("required-bgp-prefixes-not-learned",), (), "e" * 64, False),
+        (("bgp-import-policy-mismatch",), (), "e" * 64, False),
+        (("foreign-route-conflict:table:10.0.0.0/24",), (), "e" * 64, False),
+    ],
+)
+def test_owner_route_refresh_requires_a_complete_unblocked_route_change(
+    tmp_path: Path, blockers, mutations, digest, refresh
+) -> None:
+    ports = build_runtime_ports(
+        _runtime_config(tmp_path),
+        state_dir=tmp_path / "state",
+        replay_store=MemoryReplayStore(),
+        sdk_factory=lambda **_kwargs: FakeSDK(),
+        credential_bundle_factory=_fake_credential_bundle,
+        route_backend_factory=lambda _sdk: FakeRouteBackend(),
+        data_plane_factory=FakeDataPlane,
+    )
+    context = RouteReconciliationContext(
+        operation_id="route-op",
+        cluster_id="cluster-a",
+        owner_node_id="node-a",
+        allocation_id="allocation-a",
+        ownership_epoch="7",
+        generation_id="a" * 64,
+        configuration_digest="a" * 64,
+        static_routes_digest=ports.binding.static_routes_digest,
+        bgp_policy_digest=ports.binding.bgp_policy_digest,
+        ownership_incarnation=1,
+    )
+    ports.routes.store.save_route_reconciliation_receipt(
+        RouteReconciliationReceipt(context=context, plan_digest="d" * 64).to_dict()
+    )
+    owner = CloudObservation(
+        authoritative=True,
+        allocation_id="allocation-a",
+        observed_owner_node_id="node-a",
+        former_owner_node_id="node-b",
+        former_owner_compute_state=ComputeState.STOPPED,
+        former_attachment_absent=True,
+        candidate_attachment_exact=True,
+        ownership_re_read_exact=True,
+        ownership_epoch="7",
+    )
+    ports.cloud.observe = lambda: owner
+    plan = SimpleNamespace(blocked_reasons=blockers, mutations=mutations)
+    ports.routes._plan = (  # type: ignore[method-assign]
+        lambda _ownership, _state, **_kwargs: plan
+    )
+    ports.routes._plan_digest = lambda _plan: digest  # type: ignore[method-assign]
+    try:
+        current = ports.routes.receipt_context()
+        assert (current is not None) is (digest == "d" * 64 and not blockers and not mutations)
+        assert ports.routes.route_refresh_required() is refresh
+
+        # The evidence belongs to one sample; unavailable native observation,
+        # a foreign receipt or lost ownership never carry it forward.
+        def unavailable() -> LocalDataPlaneObservation:
+            raise RuntimeError("local FRR is not materialized")
+
+        observe = ports.data_plane.observe
+        ports.data_plane.observe = unavailable
+        assert ports.routes.receipt_context() is None
+        assert ports.routes.route_refresh_required() is False
+        ports.data_plane.observe = observe
+
+        ports.cloud.observe = lambda: replace(owner, ownership_epoch="8")
+        assert ports.routes.receipt_context() is None
+        assert ports.routes.route_refresh_required() is False
+        ports.cloud.observe = lambda: replace(owner, observed_owner_node_id="node-b")
+        assert ports.routes.receipt_context() is None
+        assert ports.routes.route_refresh_required() is False
+    finally:
+        ports.close()
+
+
+class _RouteTableBackend(FakeRouteBackend):
+    """One exact in-memory route table holding only ledger-managed routes."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.routes: dict[str, tuple[str, str]] = {}
+        self.effects: list[RouteMutation] = []
+        self._sequence = 0
+
+    def list_routes(self, target, ownership):
+        return tuple(
+            ManagedRouteSnapshot(
+                route_id=route_id,
+                prefix=prefix,
+                allocation_id=allocation_id,
+                ownership=ownership[route_id],
+            )
+            if route_id in ownership
+            else RouteOccupancySnapshot(route_id, prefix, allocation_id, target)
+            for route_id, (prefix, allocation_id) in sorted(self.routes.items())
+        )
+
+    def apply_mutation(self, mutation: RouteMutation) -> str | None:
+        self.effects.append(mutation)
+        if mutation.kind is RouteMutationKind.DELETE:
+            assert mutation.route_id is not None
+            del self.routes[mutation.route_id]
+            return None
+        assert mutation.kind is RouteMutationKind.CREATE
+        self._sequence += 1
+        route_id = f"route-{self._sequence}"
+        self.routes[route_id] = (mutation.prefix, mutation.allocation_id)
+        return route_id
+
+    def prefixes(self) -> set[str]:
+        return {prefix for prefix, _allocation in self.routes.values()}
+
+    def verify_migration_route(self, binding: VMHAMigrationRouteBinding) -> bool:
+        return self.routes.get(binding.route_id) == (binding.prefix, binding.allocation_id)
+
+
+@pytest.mark.parametrize("approved_routes", [False, True])
+def test_active_owner_route_refresh_follows_learned_bgp_prefixes(
+    tmp_path: Path, approved_routes: bool
+) -> None:
+    """A required prefix plus one optional learned prefix that is withdrawn and relearned.
+
+    With ``approved_routes`` the deployment approved the existing routes as
+    migration routes: the owner adopts them, deletes the withdrawn one, and
+    must still publish a fresh route when the prefix is learned again.
+    """
+
+    config = _runtime_config(tmp_path)
+    policy_json = json.dumps(
+        [{"connection": "site-a", "remote_prefixes": ["10.20.0.0/16"]}],
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    policy_digest = hashlib.sha256(policy_json.encode()).hexdigest()
+    generation = config["generation"]
+    readiness = config["readiness"]
+    runtime_binding = config["runtime_binding"]
+    assert isinstance(generation, dict)
+    assert isinstance(readiness, dict)
+    assert isinstance(runtime_binding, dict)
+    generation["logical_manifests"]["bgp_policy_json"] = policy_json
+    generation["digests"]["bgp_policy"] = policy_digest
+    readiness["digests"]["bgp_policy"] = policy_digest
+    runtime_binding["bgp_policy_digest"] = policy_digest
+    config["gateway"] = {"local_prefixes": ["10.96.0.0/13"]}
+    config["connections"] = [
+        {
+            "name": "site-a",
+            "routing_mode": "bgp",
+            "tunnels": [{"name": "peer", "inner_remote_ip": "169.254.10.2", "ha_role": "active"}],
+        }
+    ]
+    now = [1000.0]
+    backend = _RouteTableBackend()
+    if approved_routes:
+        target = runtime_binding["route_targets"][0]
+        runtime_binding["migration_routes"] = []
+        for route_id, prefix in (
+            ("approved-10-20", "10.20.0.0/16"),
+            ("approved-101", "192.168.101.0/24"),
+        ):
+            backend.routes[route_id] = (prefix, "allocation-a")
+            runtime_binding["migration_routes"].append(
+                {
+                    "allocation_id": "allocation-a",
+                    "name": f"vpngw-{prefix.replace('/', '-')}",
+                    "prefix": prefix,
+                    "resource_revision": "1",
+                    "route_id": route_id,
+                    "route_target": target,
+                }
+            )
+    ports = build_runtime_ports(
+        config,
+        state_dir=tmp_path / "state",
+        replay_store=MemoryReplayStore(),
+        sdk_factory=lambda **_kwargs: FakeSDK(),
+        credential_bundle_factory=_fake_credential_bundle,
+        route_backend_factory=lambda _sdk: backend,
+        data_plane_factory=FakeDataPlane,
+        clock=lambda: now[0],
+    )
+    ports.cloud.observe = lambda: CloudObservation(
+        authoritative=True,
+        allocation_id="allocation-a",
+        observed_owner_node_id="node-a",
+        former_owner_node_id="node-b",
+        former_owner_compute_state=ComputeState.RUNNING,
+        former_attachment_absent=True,
+        candidate_attachment_exact=True,
+        ownership_re_read_exact=True,
+        ownership_epoch="7",
+    )
+    baseline = ports.data_plane.observe()
+    learned = {"10.20.0.0/16", "192.168.101.0/24"}
+    sessions = {"peer"}
+
+    def observe() -> LocalDataPlaneObservation:
+        return replace(
+            baseline,
+            configured_bgp_sessions=frozenset({"peer"}),
+            established_bgp_sessions=frozenset(sessions),
+            learned_bgp_prefixes=frozenset(learned),
+            usable_xfrm_prefixes=frozenset(learned),
+            observed_bgp_policy_digest=ports.routes.expected_import_policy_digest,
+        )
+
+    ports.data_plane.observe = observe
+    # The takeover hold-down ended long ago.
+    ports.routes.store.save_transition(RouteTransitionState(takeover_started_at=0.0))
+    sequence = [0]
+
+    def refresh() -> None:
+        sequence[0] += 1
+        now[0] += 1.0
+        action = ControllerAction(
+            ActionKind.RECONCILE_ROUTES,
+            f"boot-a:{sequence[0]}:reconcile-routes:node-a",
+            "boot-a",
+            "node-a",
+            "allocation-a",
+            "7",
+            "a" * 64,
+            DigestSet("a" * 64, ports.binding.static_routes_digest, policy_digest),
+            takeover_fence_required=False,
+        )
+        assert ports.routes.reconcile(action) is None
+        receipt = ports.routes.store.load_route_reconciliation_receipt()
+        assert receipt is not None
+        assert RouteReconciliationReceipt.from_mapping(receipt).context.operation_id == (
+            action.operation_id
+        )
+
+    try:
+        refresh()
+        assert backend.prefixes() == {"10.20.0.0/16", "192.168.101.0/24"}
+        if approved_routes:
+            # Adopted in place, not duplicated.
+            assert backend.effects == []
+            assert set(ports.routes.store.load_ledger()) == {"approved-10-20", "approved-101"}
+        assert ports.routes.receipt_context() is not None
+        assert ports.routes.route_refresh_required() is False
+
+        # The peer withdraws the optional prefix. Each complete observation is
+        # one more stable absence observation; the route survives two of them.
+        learned.discard("192.168.101.0/24")
+        for observation in range(1, 4):
+            assert ports.routes.receipt_context() is None
+            assert ports.routes.route_refresh_required() is True
+            refresh()
+            expected = {"10.20.0.0/16"}
+            if observation < 3:
+                expected.add("192.168.101.0/24")
+            assert backend.prefixes() == expected
+        assert ports.routes.receipt_context() is not None
+        assert ports.routes.route_refresh_required() is False
+
+        if approved_routes:
+            assert "approved-101" not in backend.routes
+
+        # The prefix is learned again.
+        learned.add("192.168.101.0/24")
+        assert ports.routes.receipt_context() is None
+        assert ports.routes.route_refresh_required() is True
+        refresh()
+        assert backend.prefixes() == {"10.20.0.0/16", "192.168.101.0/24"}
+        assert backend.effects[-1].kind is RouteMutationKind.CREATE
+        assert ports.routes.receipt_context() is not None
+        assert ports.routes.route_refresh_required() is False
+
+        # A session outage is unknown evidence: it holds routes and proves no change.
+        sessions.clear()
+        learned.discard("192.168.101.0/24")
+        ports.routes.receipt_context()
+        assert ports.routes.route_refresh_required() is False
+    finally:
+        ports.close()

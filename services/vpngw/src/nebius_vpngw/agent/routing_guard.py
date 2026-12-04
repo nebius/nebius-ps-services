@@ -104,6 +104,38 @@ def _vm_ha_enabled(cfg: dict[str, Any]) -> bool:
 
 
 VM_HA_WRITER_READY_STATES = frozenset({"active", "degraded", "degraded-path"})
+# States in which the controller keeps owner forwarding enabled (its
+# ``forwarding_enabled`` result). Retention never admits a forwarding writer.
+VM_HA_FORWARDING_RETAINED_STATES = VM_HA_WRITER_READY_STATES | {"repairing"}
+
+
+class VMHAWriterNotReady(RuntimeError):
+    """This boot's controller currently withholds writer readiness."""
+
+
+def vm_ha_controller_retains_forwarding(status: object, guard: object, *, boot_id: str) -> bool:
+    """Return whether this boot's controller currently retains owner forwarding.
+
+    This is not writer readiness and never admits a writer. It distinguishes a
+    controller-authorized recovery (for example a route refresh or a native
+    path repair) from stale or absent authority, so that a writer deferring on
+    readiness does not fence the owner its own controller is retaining.
+    """
+
+    return bool(
+        boot_id
+        and isinstance(status, dict)
+        and isinstance(guard, dict)
+        and status.get("schema") == "nebius-vpngw/vm-ha-status-v1"
+        and status.get("guard_boot_id") == boot_id
+        and status.get("data_plane_mode") == "active"
+        and status.get("state") in VM_HA_FORWARDING_RETAINED_STATES
+        and isinstance(status.get("node_id"), str)
+        and bool(status["node_id"])
+        and status.get("observed_owner_node_id") == status["node_id"]
+        and guard.get("guard_boot_id") == boot_id
+        and guard.get("data_plane_mode") == "active"
+    )
 
 
 def require_vm_ha_current_boot_ready(
@@ -142,7 +174,7 @@ def require_vm_ha_current_boot_ready(
         and guard.get("guard_boot_id") == boot_id
         and guard.get("data_plane_mode") == "active"
     ):
-        raise RuntimeError("VM-HA controller is not ready for forwarding on the current boot")
+        raise VMHAWriterNotReady("VM-HA controller is not ready for forwarding on the current boot")
 
 
 def _ipv4_forwarding_disabled() -> bool:
