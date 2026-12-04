@@ -188,9 +188,10 @@ def case_file(case, name):
 
 def case_id_from_host(host):
     host = host.rstrip(".").lower()
-    suffix = ".issuer.example.invalid"
-    if host.endswith(suffix) and host[: -len(suffix)] in {*CASE_IDS, "preflight"}:
-        return host[: -len(suffix)]
+    # Return the declared case, never request-derived bytes used in a path.
+    for case in (*CASE_IDS, "preflight"):
+        if host == case + ".issuer.example.invalid":
+            return case
     return None
 
 

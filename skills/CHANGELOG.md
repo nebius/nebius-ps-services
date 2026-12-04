@@ -4,6 +4,9 @@ All notable changes to the reusable Agent Skills are tracked here.
 
 ## [Unreleased]
 
+- Run auth-hook installation and secret-scanner regressions against the retained
+  Worktree hook owner and current installation inventory after SDLC retirement.
+
 - Align the commit contract regression with current-checkout Implement while
   retaining unrelated-work preservation and explicit commit/publication ownership.
 

@@ -4,7 +4,10 @@ SETUP owns an isolated labelled Docker network/cluster, initial approved active
 connection metadata, Secret HTTPS custody, protected recovery generation and
 initial administrator grants. These are not OIDC-03 activation/recovery proof.
 The delivered OIDC-02 topology/cleanup is reused in a separately loaded fixture
-module. Its source and its original 33-case inventory are never changed.
+module. Its original 33-case inventory remains unchanged. The reviewed fixture
+hardening returns catalog case constants for host lookup; its source and this
+module are pinned in inventory.json. Prior runtime evidence does not qualify
+these revised fixture bytes.
 
 WORKFLOW uses actual HTTPS API routes, signed RSA ID tokens, DNS, public-address
 pinning, TLS, code/S256 and client authentication. It never injects an issuer,

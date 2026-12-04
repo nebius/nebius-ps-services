@@ -115,7 +115,8 @@ cache. The [OIDC profile guide](docs/development/oidc-profile.md) describes the
 supported generic OIDC capability set, refusal behavior, key rotation, resource
 limits and complete local conformance command. Entra, outbound certificate
 assertions, provider activation and live external-provider qualification remain
-outside this implemented scope.
+outside this implemented scope. Offline fixture path checks cover canonical
+host-to-case selection; they do not qualify the revised runtime fixture.
 
 The OIDC-01 integration now connects sanitized tenant connection selection,
 protected Secret resolution and sensitive reauthentication through the existing
