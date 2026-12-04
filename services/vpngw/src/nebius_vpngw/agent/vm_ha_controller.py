@@ -322,6 +322,9 @@ class ControllerSnapshot:
     wall_time: float | None = None
     established_routes_context: RouteReconciliationContext | None = None
     restoration_route_authority: RestorationRouteAuthority | None = None
+    # The same complete, unblocked route observation that invalidated the live
+    # receipt proved a legitimate BGP-learned route change for this owner.
+    route_refresh_required: bool = False
 
     def __post_init__(self) -> None:
         if not all(
@@ -690,6 +693,24 @@ class VMHAController:
                         established_ownership_context=snapshot.ownership_context,
                         ownership_continuity_invalidated=False,
                     )
+            elif self.owner_route_refresh(pending, snapshot):
+                # The forwarding owner refreshes its own BGP-learned routes in
+                # place. Replay only under unchanged settled authority and
+                # complete health; otherwise retire the intent so the ordinary
+                # owner decision re-derives retention or fencing afresh.
+                if (
+                    self._owner_route_refresh_admissible(snapshot, checkpoint)
+                    and self._pending_action_context_matches(pending, snapshot, checkpoint)
+                    and not self._routes_current(snapshot, checkpoint)
+                ):
+                    return self._result(
+                        checkpoint.state,
+                        ("replaying-checkpointed-action",),
+                        snapshot,
+                        checkpoint,
+                        pending,
+                    )
+                checkpoint = replace(checkpoint, pending_action=None)
             elif (
                 pending.kind in _PASSIVE_REPLAY_ACTIONS
                 and snapshot.data_plane_mode is not DataPlaneMode.PASSIVE
@@ -1005,6 +1026,25 @@ class VMHAController:
         routes_current = self._routes_current(snapshot, checkpoint)
         category = snapshot.readiness.fault_category
         retained_routes = self._retained_routes_current(snapshot, checkpoint)
+        if (
+            snapshot.route_refresh_required
+            and not routes_current
+            and retained_routes
+            and not parity_reasons
+            and self._owner_route_refresh_admissible(snapshot, checkpoint)
+        ):
+            # The owner reconciles BGP routes from its own FRR RIB. The same
+            # complete route observation that invalidated the live receipt
+            # proved a learned-route change (a new prefix, or another stable
+            # absence observation toward withdrawal), so refresh in place while
+            # the retained publication keeps proving forwarding authority.
+            return self._action(
+                HAState.ACTIVE,
+                ("owner-learned-routes-require-reconciliation",),
+                snapshot,
+                checkpoint,
+                ActionKind.RECONCILE_ROUTES,
+            )
         if category is FaultCategory.NONE and not routes_current and retained_routes:
             # Readiness and the live route receipt are sampled separately. A
             # daemon can fail between them; verified retained publication proves
@@ -2239,6 +2279,43 @@ class VMHAController:
         return bool(snapshot.transfer_intent is not None or checkpoint.suspect_since is not None)
 
     @staticmethod
+    def owner_route_refresh(action: ControllerAction, snapshot: ControllerSnapshot) -> bool:
+        """Return whether an action refreshes the forwarding owner's routes in place."""
+
+        return bool(
+            action.kind is ActionKind.RECONCILE_ROUTES
+            and not action.takeover_fence_required
+            and action.target_node_id == snapshot.local_node_id
+            and snapshot.data_plane_mode is DataPlaneMode.ACTIVE
+        )
+
+    def _owner_route_refresh_admissible(
+        self, snapshot: ControllerSnapshot, checkpoint: ControllerCheckpoint
+    ) -> bool:
+        """Admit an in-place route refresh only for a settled, unfenced owner.
+
+        A consumed local repair does not block it: the repair restarts daemons
+        and BGP relearns its prefixes, and the repair's health verification
+        can only resume once the owner's routes are current again.
+        """
+
+        return bool(
+            snapshot.data_plane_mode is DataPlaneMode.ACTIVE
+            and snapshot.guard_boot_id == snapshot.boot_id
+            and snapshot.cloud.authoritative
+            and not snapshot.apply_locked
+            and not snapshot.emergency_active_only
+            and not snapshot.transfer_inhibited
+            and not snapshot.standby_replacement_inhibited
+            and not snapshot.transfer_effect_started
+            and not self._transfer_in_progress(snapshot, checkpoint)
+            and not self._parity_reasons(snapshot)
+            and self._local_ownership_safe(snapshot, checkpoint)
+            and snapshot.readiness.protection_ready
+            and snapshot.readiness.fault_category is FaultCategory.NONE
+        )
+
+    @staticmethod
     def _planned_transfer_requested(snapshot: ControllerSnapshot) -> bool:
         return snapshot.transfer_intent in {
             TransferIntent.PLANNED_FAILBACK,
@@ -2380,6 +2457,10 @@ class VMHAController:
         )
 
 
+_OWNER_REFRESH_INITIAL_BACKOFF_SECONDS = 5.0
+_OWNER_REFRESH_MAX_BACKOFF_SECONDS = 60.0
+
+
 class AutomaticStopCancelled(RuntimeError):
     """Admission durably retired an exact, uncommitted automatic Stop."""
 
@@ -2419,6 +2500,8 @@ class RecoverableController:
             lambda _snapshot, _checkpoint, _decision: None
         )
         self.decision_preflight = decision_preflight
+        self._owner_refresh_retry_at: float | None = None
+        self._owner_refresh_backoff = 0.0
 
     def step(self) -> ControllerResult:
         checkpoint = self.checkpoints.load()
@@ -2441,6 +2524,13 @@ class RecoverableController:
             self.checkpoints.save(decision.checkpoint)
         self.decision_observer(snapshot, checkpoint, decision)
         if decision.action is not None:
+            owner_refresh = VMHAController.owner_route_refresh(decision.action, snapshot)
+            if (
+                owner_refresh
+                and self._owner_refresh_retry_at is not None
+                and snapshot.now < self._owner_refresh_retry_at
+            ):
+                return self._owner_refresh_deferred(snapshot, decision)
             try:
                 self.effects.apply(decision.action)
             except FormerOwnerStopPending:
@@ -2456,7 +2546,33 @@ class RecoverableController:
                     checkpoint=cancelled.checkpoint,
                     forwarding_enabled=False,
                 )
+            except Exception:
+                if not owner_refresh:
+                    raise
+                # A failed in-place refresh proves nothing about ownership or
+                # forwarding safety. Keep the checkpointed intent and retry
+                # after a bounded backoff; each later step re-derives authority
+                # from fresh evidence and fences if it no longer holds.
+                self._owner_refresh_backoff = min(
+                    _OWNER_REFRESH_MAX_BACKOFF_SECONDS,
+                    max(_OWNER_REFRESH_INITIAL_BACKOFF_SECONDS, self._owner_refresh_backoff * 2),
+                )
+                self._owner_refresh_retry_at = snapshot.now + self._owner_refresh_backoff
+                return self._owner_refresh_deferred(snapshot, decision)
+            if owner_refresh:
+                self._owner_refresh_retry_at = None
+                self._owner_refresh_backoff = 0.0
         return decision
+
+    def _owner_refresh_deferred(
+        self, snapshot: ControllerSnapshot, decision: ControllerResult
+    ) -> ControllerResult:
+        return VMHAController._result(
+            HAState.DEGRADED,
+            ("owner-route-refresh-deferred",),
+            snapshot,
+            decision.checkpoint,
+        )
 
     @staticmethod
     def _waiting_for_stop(

@@ -29,12 +29,14 @@ from .firewall_manager import update_firewall_from_config
 from .frr_renderer import FRRRenderer
 from .routing_guard import (
     VM_HA_WRITER_READY_STATES,
+    VMHAWriterNotReady,
     acquire_routing_lock,
     enforce_routing_invariants,
     enforce_routing_invariants_locked,
     enforce_vm_ha_passive_routing_hygiene_locked,
     require_vm_ha_current_boot_ready,
     require_vm_ha_route_maintenance_ready,
+    vm_ha_controller_retains_forwarding,
 )
 from .state_store import StateStore
 from .strongswan_renderer import StrongSwanRenderer
@@ -318,6 +320,8 @@ class VMHASnapshotProviders:
     transfer_intent: Callable[[], tuple[TransferIntent | None, bool]] = lambda: (None, False)
     completed_effect: Callable[[], tuple[str, str] | None] = lambda: None
     established_routes: Callable[[], RouteReconciliationContext | None] = lambda: None
+    # Evidence from the same sample as ``routes``; read immediately after it.
+    route_refresh_required: Callable[[], bool] = lambda: False
 
 
 def _strict_boolean_record(path: Path, *, schema: str, field: str) -> bool:
@@ -1066,6 +1070,9 @@ class VMHASnapshotAdapter:
         # maintenance removing a DHCP APIPA route). Sample native readiness
         # afterward so decisions do not use health from before those reads.
         routes_context = self.providers.routes() if include_routes else None
+        route_refresh_required = bool(
+            include_routes and routes_context is None and self.providers.route_refresh_required()
+        )
         established_context = self.providers.established_routes() if include_routes else None
         snapshot = ControllerSnapshot(
             now=self.clock(),
@@ -1086,6 +1093,7 @@ class VMHASnapshotAdapter:
             data_plane_mode=self.providers.data_plane(),
             routes_reconciled_context=routes_context,
             established_routes_context=established_context,
+            route_refresh_required=route_refresh_required,
             route_runtime_id=self.route_runtime_id,
             completed_effect_operation_id=(
                 completed_effect[0] if completed_effect is not None else None
@@ -1354,6 +1362,16 @@ def _record_transfer_effect_lineage(
         raise RuntimeError("VM-HA transfer effect has no observed snapshot")
     existing = _read_transfer_lineage(path, config=config)
     intent = snapshot.transfer_intent
+    if (
+        intent is None
+        and existing is None
+        and not snapshot.transfer_effect_started
+        and VMHAController.owner_route_refresh(action, snapshot)
+        and snapshot.cloud.local_attachment_exact(snapshot.local_node_id)
+    ):
+        # The forwarding owner refreshing routes from its own FRR RIB is not an
+        # ownership transfer and must not manufacture transfer lineage.
+        return
     promotion_receipt_path = path.parent / VM_HA_PROMOTION_RECEIPT_PATH.name
     try:
         promotion_receipt = _read_promotion_receipt(
@@ -3361,6 +3379,7 @@ def build_default_vm_ha_controller_runtime(
                 cloud=ports.cloud.observe,
                 data_plane=ports.data_plane.mode,
                 routes=ports.routes.receipt_context,
+                route_refresh_required=ports.routes.route_refresh_required,
                 established_routes=ports.routes.established_context,
                 apply_lock_operation_id=lambda: _vm_ha_apply_lock_operation_id(
                     state_dir=state_dir,
@@ -5603,7 +5622,13 @@ def _run_vm_ha_controller(
                 return
             state = str(status.get("state") or "")
             pending = status.get("pending_operation_id")
-            if "former-owner-stop-pending" in status.get("reasons", ()):
+            reasons = status.get("reasons", ())
+            if "former-owner-stop-pending" in reasons or "owner-route-refresh-deferred" in reasons:
+                delay = 1.0
+            elif pending and state == HAState.ACTIVE.value:
+                # Only an in-place owner route refresh is pending while ACTIVE.
+                # Forwarding is retained, so pace its stable-absence
+                # observations at the ordinary cadence.
                 delay = 1.0
             elif pending:
                 delay = 0.05
@@ -5778,6 +5803,16 @@ class Agent:
                                     "[Agent] Owner origination is controlled by the fenced HA phase"
                                 )
                                 return
+                        if not force_reconcile and _vm_ha_controller_retains_forwarding(guard):
+                            # The controller withheld writer readiness while it
+                            # retains owner forwarding (route refresh, native
+                            # path recovery). It requests a reload when ready;
+                            # fencing here would fail over a healthy owner.
+                            print(
+                                "[Agent] Deferred VM-HA reload while the controller "
+                                "retains owner forwarding"
+                            )
+                            return
                         if isinstance(guard, dict) and guard.get("data_plane_mode") in {
                             "active",
                             "originating",
@@ -5874,10 +5909,9 @@ class Agent:
                 if interface_endpoints:
                     print("[Agent] Ensuring XFRM interfaces are present...")
                     self.xfrm.setup_interfaces(interface_endpoints, persist_sysctl=False)
-                if lock_fd is not None:
-                    enforce_routing_invariants_locked(cfg)
-                else:
-                    enforce_routing_invariants(cfg)
+                _enforce_vm_ha_reload_invariants(
+                    cfg, locked=lock_fd is not None, force_reconcile=force_reconcile
+                )
                 return
 
             interface_endpoints = self.ss.render_and_apply(cfg)
@@ -5888,10 +5922,9 @@ class Agent:
             self.state.save_last_applied(configured)
             print("[Agent] Applied and persisted new configuration")
 
-            if lock_fd is not None:
-                enforce_routing_invariants_locked(cfg)
-            else:
-                enforce_routing_invariants(cfg)
+            _enforce_vm_ha_reload_invariants(
+                cfg, locked=lock_fd is not None, force_reconcile=force_reconcile
+            )
         finally:
             if activation_token is not None:
                 CURRENT.reset(activation_token)
@@ -5910,6 +5943,37 @@ class Agent:
                     os.close(rearm_lock_fd)
                 except Exception:
                     pass
+
+
+def _vm_ha_controller_retains_forwarding(guard: object) -> bool:
+    try:
+        status = json.loads((VM_HA_STATE_DIR / VM_HA_STATUS_PATH.name).read_text(encoding="utf-8"))
+        boot_id = _boot_id()
+    except (OSError, RuntimeError, json.JSONDecodeError):
+        return False
+    return vm_ha_controller_retains_forwarding(status, guard, boot_id=boot_id)
+
+
+def _enforce_vm_ha_reload_invariants(
+    cfg: dict[str, Any], *, locked: bool, force_reconcile: bool
+) -> None:
+    """Enforce reload routing invariants behind the current-boot writer gate.
+
+    Readiness can change between the reload's initial check and this late
+    check, for example when a BGP flap makes the controller refresh owner
+    routes. The controller then fences, or requests another reload when ready;
+    an ordinary reload defers instead of crashing the agent.
+    """
+
+    try:
+        if locked:
+            enforce_routing_invariants_locked(cfg)
+        else:
+            enforce_routing_invariants(cfg)
+    except VMHAWriterNotReady:
+        if force_reconcile:
+            raise
+        print("[Agent] Deferred routing invariants; VM-HA writer readiness was withdrawn")
 
 
 def _run_agent() -> None:

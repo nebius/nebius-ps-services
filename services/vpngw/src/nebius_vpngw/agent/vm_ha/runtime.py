@@ -2924,6 +2924,7 @@ class BoundRouteRuntime:
         self.static_readiness_provider: Callable[[], bool] | None = None
         self.bgp_override_readiness_provider: Callable[[], bool] | None = None
         self.passive_bgp_policy_provider: Callable[[], bool | None] | None = None
+        self._route_refresh_required = False
         self.reconciler = VMHARouteReconciler(
             cluster_id=binding.cluster_id,
             node_id=local_node_id,
@@ -3644,7 +3645,18 @@ class BoundRouteRuntime:
         except (RuntimeError, ValueError, OSError):
             return None
 
+    def route_refresh_required(self) -> bool:
+        """Return whether the last receipt sample proved a learned-route change.
+
+        True only when that same complete, unblocked observation for the
+        receipt's own current ownership differed from the receipt in desired
+        routes or withdrawal counters. Unknown evidence never sets it.
+        """
+
+        return self._route_refresh_required
+
     def receipt_context(self) -> ControllerRouteContext | None:
+        self._route_refresh_required = False
         value = self.store.load_route_reconciliation_receipt()
         if value is None:
             return None
@@ -3667,6 +3679,9 @@ class BoundRouteRuntime:
             # this blocks promotion without blocking the materialization step.
             return None
         current_plan = self._plan(ownership, state, observed=observed)
+        changed = bool(
+            current_plan.mutations or receipt.plan_digest != self._plan_digest(current_plan)
+        )
         if (
             set(current_plan.blocked_reasons)
             - {
@@ -3674,10 +3689,12 @@ class BoundRouteRuntime:
                 "required-bgp-prefixes-not-learned",
                 "required-bgp-prefixes-lack-usable-xfrm-next-hop",
             }
-            or current_plan.mutations
+            or changed
             or not receipt.context.matches(ownership)
-            or receipt.plan_digest != self._plan_digest(current_plan)
         ):
+            self._route_refresh_required = bool(
+                changed and not current_plan.blocked_reasons and receipt.context.matches(ownership)
+            )
             return None
         context = receipt.context
         return ControllerRouteContext(
@@ -3891,6 +3908,7 @@ class VMHARuntimePorts:
             "cloud": self.cloud.observe,
             "data_plane": self.data_plane.mode,
             "routes": self.routes.receipt_context,
+            "route_refresh_required": self.routes.route_refresh_required,
             "established_routes": self.routes.established_context,
         }
 

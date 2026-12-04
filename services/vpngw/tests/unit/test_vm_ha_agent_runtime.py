@@ -1458,6 +1458,7 @@ def test_configured_active_owner_reconciliation_does_not_create_transfer_lineage
             cluster_id="cluster-a",
             local_node_id="node-a",
             peer_node_id="node-b",
+            data_plane_mode=DataPlaneMode.PASSIVE,
             cloud=SimpleNamespace(
                 allocation_id="allocation-a",
                 local_attachment_exact=lambda node_id: node_id == "node-a",
@@ -1607,6 +1608,7 @@ def test_promoted_passive_owner_reconciliation_uses_exact_receipt_without_lineag
             cluster_id="cluster-a",
             local_node_id="node-b",
             peer_node_id="node-a",
+            data_plane_mode=DataPlaneMode.PASSIVE,
             cloud=cloud,
             local_generation_id="a" * 64,
             local_digests=DigestSet("a" * 64, "b" * 64, "c" * 64),
@@ -5574,6 +5576,9 @@ def test_default_factory_two_node_transfer_restarts_after_every_effect(
         def established_context(self) -> RouteReconciliationContext | None:
             return self.receipt_context()
 
+        def route_refresh_required(self) -> bool:
+            return False
+
         def receipt_context(self) -> RouteReconciliationContext | None:
             receipts = shared["receipts"]
             assert isinstance(receipts, dict)
@@ -7388,3 +7393,102 @@ def test_snapshot_native_readiness_reflects_changes_during_route_collection(
     assert snapshot.readiness.routing_hygiene_ready is (after is True)
     assert snapshot.readiness.sample_complete is (after is not None)
     assert snapshot.readiness.promotion_ready is (after is True)
+
+
+def test_snapshot_adapter_carries_route_refresh_evidence_from_the_route_sample(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "guard.json").write_text(json.dumps({"guard_boot_id": "boot-a"}), encoding="utf-8")
+    cloud = CloudObservation(
+        True, "allocation-a", "node-a", "node-b", ComputeState.STOPPED, True, True, True, "7"
+    )
+    order: list[str] = []
+    receipt: list[RouteReconciliationContext | None] = [None]
+
+    def routes() -> RouteReconciliationContext | None:
+        order.append("routes")
+        return receipt[0]
+
+    def refresh() -> bool:
+        order.append("refresh")
+        return True
+
+    def readiness() -> LocalReadiness:
+        order.append("readiness")
+        return LocalReadiness(True, True, True, True, protection_ready=True)
+
+    adapter = VMHASnapshotAdapter(
+        config=_runtime_config(),
+        providers=VMHASnapshotProviders(
+            peer=lambda: (None, None),
+            readiness=readiness,
+            cloud=lambda: cloud,
+            data_plane=lambda: DataPlaneMode.ACTIVE,
+            routes=routes,
+            route_refresh_required=refresh,
+        ),
+        state_dir=tmp_path,
+        clock=lambda: 10.0,
+        boot_id=lambda: "boot-a",
+    )
+
+    snapshot = adapter.observe()
+    assert snapshot.route_refresh_required is True
+    # The evidence belongs to the route sample, read before native readiness.
+    assert order.index("refresh") == order.index("routes") + 1
+    assert order.index("refresh") < order.index("readiness")
+
+    # A current receipt never also requests a refresh.
+    receipt[0] = replace(snapshot.route_reconciliation_context, operation_id="route-op")
+    assert adapter.observe().route_refresh_required is False
+
+
+@pytest.mark.parametrize("prior_receipt", [False, True])
+def test_owner_route_refresh_never_manufactures_transfer_lineage(
+    tmp_path: Path, prior_receipt: bool
+) -> None:
+    # A passive-configured owner that took over by automatic failover. Its
+    # in-place route refresh is not a transfer, even without a current receipt.
+    if prior_receipt:
+        receipt = _promotion_receipt(owner="node-b", epoch="9")
+        receipt["generation_id"] = "f" * 64
+        (tmp_path / "promotion-receipt.json").write_text(json.dumps(receipt), encoding="utf-8")
+    action = ControllerAction(
+        ActionKind.RECONCILE_ROUTES,
+        "boot-a:7:reconcile-routes:node-b",
+        "boot-a",
+        "node-b",
+        "allocation-a",
+        "9",
+        "a" * 64,
+        DigestSet("a" * 64, "b" * 64, "c" * 64),
+        takeover_fence_required=False,
+    )
+    owner = CloudObservation(
+        True, "allocation-a", "node-b", "node-a", ComputeState.RUNNING, True, True, True, "9"
+    )
+    snapshots = SimpleNamespace(
+        last_snapshot=SimpleNamespace(
+            transfer_intent=None,
+            transfer_effect_started=False,
+            configured_role=ConfiguredRole.PASSIVE,
+            cluster_id="cluster-a",
+            local_node_id="node-b",
+            peer_node_id="node-a",
+            data_plane_mode=DataPlaneMode.ACTIVE,
+            cloud=owner,
+            local_generation_id="a" * 64,
+            local_digests=DigestSet("a" * 64, "b" * 64, "c" * 64),
+        )
+    )
+    lineage_path = tmp_path / "transfer-lineage.json"
+
+    _record_transfer_effect_lineage(
+        action=action,
+        snapshots=snapshots,
+        config=_passive_runtime_config(),
+        path=lineage_path,
+    )
+
+    assert not lineage_path.exists()
+    assert (tmp_path / "promotion-receipt.json").exists() is prior_receipt
