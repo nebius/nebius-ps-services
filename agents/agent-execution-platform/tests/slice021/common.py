@@ -55,10 +55,12 @@ def corpus():
 def frozen_contract(name, original_name):
     data = (FIXTURES / name).read_bytes()
     # Public test-data projections retain the exact frozen commands and wheels.
+    # The build binding includes the committed Unix-socket pytest option; the
+    # dependency lock and seven wheel identities are unchanged by that amendment.
     # Private workflow status, timestamps and planning history stay outside Git.
     projected = {
         "native-check-commands-candidate-0005.json": "2ece00c8d793e7932e873edd1c52788ff1bbb2a76967c8f487baa603f8960d21",
-        "build-dependencies-candidate-0001.json": "687ed10662f25de7140be7f5626f10d9c34694e7eb233e2da882a0ca4d01c240",
+        "build-dependencies-candidate-0001.json": "d603b95cc6d36c0b231a4511cc2df72cbc0c5ffe4f8bcd8ed61882d64b98fdc2",
     }
     assert digest(data) == projected[original_name]
     return json.loads(data)

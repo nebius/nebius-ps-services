@@ -8,12 +8,10 @@ import os
 import stat
 from pathlib import PurePosixPath
 
-from cryptography.exceptions import InvalidSignature
-from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from jsonschema import Draft202012Validator, ValidationError
 
-from ai_support.contracts import DATA, ContractRegistry, canonical_json
+from ai_support.contracts import DATA, ContractRegistry, canonical_json, strict_json
+from ai_support.release_manifest import verify_release_manifest
 
 
 def compile_tenant_budget(policy):
@@ -137,21 +135,27 @@ def compile_tool_definitions(definitions):
 
 
 def verify_role_artifact(
-    *, artifact_root, relative_path, release_manifest, artifact_id, signature, public_key_pem
+    *,
+    artifact_root,
+    relative_path,
+    raw_manifest,
+    artifact_id,
+    detached_signature,
+    trust_policy,
+    public_key_pem,
+    bundle_bytes,
+    cosign_executable,
 ):
-    ContractRegistry().validate("ReleaseManifest", release_manifest)
-    key = serialization.load_pem_public_key(public_key_pem)
-    if not isinstance(key, rsa.RSAPublicKey) or key.key_size < 2048:
-        raise ValueError("Unsupported signing key")
-    try:
-        key.verify(
-            signature,
-            canonical_json(release_manifest),
-            padding.PSS(mgf=padding.MGF1(hashes.SHA256()), salt_length=32),
-            hashes.SHA256(),
-        )
-    except InvalidSignature as exc:
-        raise ValueError("Invalid release signature") from exc
+    """Consume a local instruction blob only after canonical manifest verification."""
+    verified = verify_release_manifest(
+        raw_manifest=raw_manifest,
+        detached_signature=detached_signature,
+        trust_policy=trust_policy,
+        public_key_pem=public_key_pem,
+        bundle_bytes=bundle_bytes,
+        cosign_executable=cosign_executable,
+    )
+    release_manifest = strict_json(verified.manifest_bytes)
     path = safe_path(relative_path)
     artifacts = unique(release_manifest["artifacts"], "artifact_id")
     artifact = artifacts.get(artifact_id)
@@ -190,5 +194,77 @@ def verify_role_artifact(
     return {
         "artifact_digest": digest,
         "release_id": release_manifest["release_id"],
+        "manifest_sha256": verified.manifest_sha256,
+        "qualified_for_runtime": False,
+    }
+
+
+def compile_agent_configuration(settings, deployment_profile):
+    """Resolve exact references without authenticating or activating configuration.
+
+    Both deployment-owned records come from the one supplied profile. The caller
+    still owns signature verification, revision admission, grants, model readiness
+    and activation. Canonical source digests identify content, not authority.
+    """
+    registry = ContractRegistry()
+    registry.validate("AgentSettings", settings)
+    registry.validate("DeploymentProfile", deployment_profile)
+    try:
+        catalog = strict_json((DATA / "agent-templates.json").read_bytes())
+        rows = catalog["templates"]
+        allowed = registry.schema["$defs"]["AgentSettings"]["properties"]["template_id"]["enum"]
+        if (
+            type(rows) is not list
+            or len(rows) != len(allowed)
+            or any(type(row) is not dict for row in rows)
+            or {row["template_id"] for row in rows} != set(allowed)
+            or catalog["runtime_profile_id"] != "managed-sdk"
+        ):
+            raise ValueError("Invalid release template catalog")
+        templates = unique(rows, "template_id")
+        template = templates[settings["template_id"]]
+        if (
+            settings["runtime_profile_id"] != catalog["runtime_profile_id"]
+            or settings["output_contract_id"] != template["output_contract_id"]
+        ):
+            raise ValueError("Release template references differ")
+    except (OSError, KeyError, TypeError, ValueError, RecursionError):
+        raise ValueError("Agent release catalog rejected") from None
+
+    spec = deployment_profile["spec"]
+    resources = unique(spec["resource_management"]["workload_profiles"], "profile_id")
+    budgets = unique(spec["agent_budget_profiles"], "profile_id")
+    for budget in budgets.values():
+        if any(
+            type(value) is not int
+            for key, value in budget.items()
+            if key not in {"profile_id", "currency"}
+        ):
+            raise ValueError("Finite integer agent budgets required")
+        if budget["max_parallel_children"] > budget["max_children"]:
+            raise ValueError("Parallel children exceed total child budget")
+    for resource in resources.values():
+        for key, value in resource.items():
+            if key in {"profile_id", "workload_class"}:
+                continue
+            quantities = value.values() if isinstance(value, dict) else (value,)
+            if any(type(quantity) is not int for quantity in quantities):
+                raise ValueError("Finite integer resource quantities required")
+
+    resource = resources.get(settings["resource_profile_id"])
+    budget = budgets.get(settings["budget_profile_id"])
+    if resource is None or budget is None:
+        raise ValueError("Unknown agent configuration profile")
+    if resource["workload_class"] != "runtime":
+        raise ValueError("Agent resource profile must have runtime workload class")
+    return {
+        "settings_sha256": hashlib.sha256(canonical_json(settings)).hexdigest(),
+        "deployment_profile_sha256": hashlib.sha256(canonical_json(deployment_profile)).hexdigest(),
+        "catalog_sha256": hashlib.sha256(canonical_json(catalog)).hexdigest(),
+        "template_id": settings["template_id"],
+        "runtime_profile_id": settings["runtime_profile_id"],
+        "output_contract_id": settings["output_contract_id"],
+        "resource_profile": json.loads(canonical_json(resource)),
+        "budget_profile": json.loads(canonical_json(budget)),
         "qualified_for_runtime": False,
     }

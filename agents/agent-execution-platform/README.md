@@ -15,10 +15,45 @@ share one login, project context and persistent WebUI navigation. The applicatio
 ## Development status
 
 The shared AEP/ASA WebUI foundation includes persistent area navigation and
-explicit project-scoped routes. Profile selection, agent execution, case intake
-and ticket resolution are not yet available in this build. Existing package
-boundaries remain: `src/ai_support`, `deployment`, `frontend`, and independent
+explicit project-scoped routes. Authorized project users can browse the nine
+release profiles and preview their starting content, or choose Custom in AEP.
+The API supports durable agent draft creation, listing and revision with current
+authority and retry checks. The WebUI lists saved drafts and revises their purpose
+through Purpose → Capabilities → Review, preserving existing capability settings.
+Profile previews remain read-only. New draft creation in the UI, configuration
+checks, activation, execution, case intake and ticket resolution are pending. See the
+[profile catalog guide](docs/development/agent-profile-catalog.md) and
+[agent draft guide](docs/development/agent-drafts.md).
+
+The [agent configuration compiler](docs/development/agent-configuration.md)
+resolves exact resource and budget references from one supplied deployment
+profile. It is a pure validation dependency; signed current configuration,
+grants, model readiness and activation still require their authoritative owners.
+Existing package boundaries remain: `src/ai_support`, `deployment`, `frontend`, and independent
 design-validation tooling.
+
+The [release manifest verifier](docs/development/release-manifest-verification.md)
+authenticates exact supplied bytes using independently trusted keys and a pinned
+local Cosign executable. Artifact evidence, desired-state import and deployment
+activation remain separate obligations.
+The composed [inventory verifier](docs/development/release-inventory.md) binds
+catalog/schema bytes and declared dependencies. The
+[local payload verifier](docs/development/release-artifacts.md) additionally
+hashes blobs and retained OCI descriptor contents, including chart archive
+identity. It does not unpack artifacts or qualify their evidence or execution.
+The [evidence byte binder](docs/development/release-evidence.md) checks declared
+subjects, required report kinds and exact files, keeping issuer authenticity and
+qualification conclusions separate.
+
+The [model draft workflow](docs/development/model-connection-drafts.md) supports
+tenant and project metadata in the WebUI and API with immutable revisions,
+current permissions and atomic CAS/retries. Revision requires both model and
+credential management authority.
+Saving creates no credentials, grants, provider requests or active configuration.
+
+[Federation drafts](docs/development/federation-drafts.md) reserve an inert callback
+and revise metadata using an explicitly supplied platform-approved profile catalog.
+They preserve active login configuration and never create credentials or grants.
 
 The deployment ownership planning component now rejects cross-scope resources,
 conflicting ownership and duplicate identities while producing immutable plans.
@@ -30,9 +65,17 @@ lockfiles. `make check-offline` checks portable components, both installed Pytho
 artifacts, frontend and design tooling. It excludes local-network/Docker trials;
 `make check` retains those integration checks and needs qualified local fixture
 images. Dependency setup and artifact build isolation may use package indexes.
+Run `make prepare-domain-fixture` explicitly to build the pinned local Linux/arm64
+PgBouncer/S3 fixture. Ordinary tests verify its protected source/image binding and
+do not build or pull it implicitly. See the
+[domain storage guide](docs/development/domain-storage.md).
 
 Continue from the current checkout using the
-[development handoff](docs/development/current-status.md). Selected unfinished
+[development handoff](docs/development/current-status.md). Ordinary implementation
+has no inherited three-attempt cap on validation runs; preserve failed evidence
+and apply the current issue-specific troubleshooting budget. See the
+[development retry policy](docs/development/current-status.md#development-retry-policy).
+Selected unfinished
 designs are retained in [archive](archive/README.md); they are not application
 code or evidence of completed functionality.
 
@@ -78,11 +121,10 @@ complete integration/runtime check remains pending; source and component checks
 do not establish external-provider or production readiness.
 
 The specialist contract foundation now includes a packaged template catalog,
-strict backend binding evaluation and generated frontend validators. Backend
-task checks passed, including an installed-package consumer. Ordinary frontend
-tests and generator checks now pass with both locked dependency sets installed.
-The complete specialist frontend/combined qualification and agent execution
-remain incomplete; the baseline checks do not replace those acceptance gates.
+strict backend binding evaluation and generated frontend validators. The complete
+local acceptance lane passes 453 results, including backend/frontend checks,
+generator controls and installed-package consumers. This closes the specialist
+contract foundation gate; agent execution and provider qualification remain open.
 
 Local TEN-02 project access administration adds project-owned groups, membership
 and role assignments, atomic creator bootstrap, bounded member-candidate search
@@ -177,6 +219,12 @@ mirror/environment comparisons and retained validation reports. It includes the
 full local conformance command and P-01–P-06/W-01-C8 coverage. Passing synthetic
 checks does not replace human classification and rights review or qualify runtime
 custody, deployment, final artifacts or public release.
+
+## Specialist contract foundation
+
+The [specialist contract guide](docs/development/specialist-contracts.md) describes
+backend/client validation, immutable binding choices, generation and the complete
+local specialist acceptance lane. These checks grant no runtime authority.
 
 ## Prompt-cache contract foundation
 

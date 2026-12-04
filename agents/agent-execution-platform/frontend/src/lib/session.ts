@@ -13,6 +13,75 @@ export class ContractMismatchError extends Error {
   }
 }
 
+export type RetryWindow = {
+  monotonicStart: number;
+  wallStart: number;
+  duration: number;
+};
+
+export function isRetryWindowOpen(window: RetryWindow | null): boolean {
+  if (!window) return false;
+  const monotonicElapsed = performance.now() - window.monotonicStart;
+  const wallElapsed = Date.now() - window.wallStart;
+  return (
+    [monotonicElapsed, wallElapsed, window.duration].every(Number.isFinite) &&
+    monotonicElapsed >= 0 &&
+    wallElapsed >= 0 &&
+    Math.max(monotonicElapsed, wallElapsed) < window.duration
+  );
+}
+
+export class RequestError extends Error {
+  constructor(
+    readonly status: number | null,
+    readonly retryWindow: RetryWindow | null,
+  ) {
+    super("Request denied or unavailable");
+    this.name = "RequestError";
+  }
+}
+
+export type MutationResult<T> = {
+  value: T;
+  retryWindow: RetryWindow | null;
+};
+
+function advertisedRetryWindow(
+  response: Response,
+  started: Omit<RetryWindow, "duration">,
+): RetryWindow | null {
+  if (
+    !Number.isFinite(started.monotonicStart) ||
+    !Number.isFinite(started.wallStart)
+  )
+    return null;
+  const value = response.headers.get("Idempotency-Key-Expires-At");
+  if (
+    !value ||
+    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|\+00:00)$/.test(
+      value,
+    )
+  )
+    return null;
+  const parsed = Date.parse(value);
+  if (!Number.isFinite(parsed)) return null;
+  // UTC round-trip rejects normalized invalid dates such as February 30.
+  if (new Date(parsed).toISOString().slice(0, 19) !== value.slice(0, 19))
+    return null;
+  const serverDate = response.headers.get("Date");
+  if (!serverDate) return null;
+  const serverTime = Date.parse(serverDate);
+  if (
+    !Number.isFinite(serverTime) ||
+    new Date(serverTime).toUTCString() !== serverDate
+  )
+    return null;
+  // Both elapsed clocks start before transit; static browser clock lag cancels.
+  // Wall elapsed time also counts sleep when a browser pauses its monotonic clock.
+  // Subtract HTTP Date's one-second precision rather than extending its window.
+  return { ...started, duration: parsed - serverTime - 1000 };
+}
+
 function stale(): Error {
   return new Error("Session scope changed");
 }
@@ -91,6 +160,28 @@ export function createSessionClient(
   let epoch = 0;
   const controllers = new Set<AbortController>();
   const teardowns = new Set<() => void>();
+  // Outcome metadata only: draft contents and retry payloads stay in the editor.
+  // Access refresh/teardown must not turn an unknown create into a fresh create.
+  const modelCreates = new Map<string, symbol>();
+  const modelCreateListeners = new Set<() => void>();
+  function modelCreateScope(owner: "tenant" | "project"): string | null {
+    const project = current?.project_permissions?.application_project_id;
+    if (
+      !current?.principal_id ||
+      !current.tenant_id ||
+      (owner === "project" && !project)
+    )
+      return null;
+    return JSON.stringify([
+      current.principal_id,
+      current.tenant_id,
+      owner,
+      owner === "project" ? project : null,
+    ]);
+  }
+  function notifyModelCreates(): void {
+    for (const listener of modelCreateListeners) listener();
+  }
 
   function clear(): void {
     epoch += 1;
@@ -108,10 +199,15 @@ export function createSessionClient(
     init: RequestInit,
     admittedEpoch: number,
     readBody = true,
-  ): Promise<unknown> {
+  ): Promise<MutationResult<unknown>> {
     const controller = new AbortController();
     controllers.add(controller);
+    const started = {
+      monotonicStart: performance.now(),
+      wallStart: Date.now(),
+    };
     let response: Response | undefined;
+    let retryWindow: RetryWindow | null = null;
     try {
       if (epoch !== admittedEpoch) throw stale();
       // Even a custom transport ignoring AbortSignal cannot install a late body.
@@ -129,6 +225,7 @@ export function createSessionClient(
       );
       response = await abortable(pending, controller.signal);
       if (epoch !== admittedEpoch || controller.signal.aborted) throw stale();
+      retryWindow = advertisedRetryWindow(response, started);
       if (!response.ok) {
         if (
           response.status === 409 &&
@@ -156,7 +253,7 @@ export function createSessionClient(
         if (response.status === 401 || response.status === 403) clear();
         throw new Error("Request denied or unavailable");
       }
-      if (!readBody) return undefined;
+      if (!readBody) return { value: undefined, retryWindow };
       if (
         !response.headers
           .get("content-type")
@@ -166,7 +263,13 @@ export function createSessionClient(
         throw new Error("Unexpected response type");
       const value = await consume(response, controller.signal);
       if (epoch !== admittedEpoch || controller.signal.aborted) throw stale();
-      return value;
+      return { value, retryWindow };
+    } catch (error) {
+      if (error instanceof ContractMismatchError) throw error;
+      throw new RequestError(
+        response?.status ?? null,
+        epoch === admittedEpoch ? retryWindow : null,
+      );
     } finally {
       controllers.delete(controller);
       if (response?.body && !response.body.locked)
@@ -183,7 +286,7 @@ export function createSessionClient(
         (project
           ? "?application_project_id=" + encodeURIComponent(project)
           : "");
-      const value = validateSession(await request(path, {}, admitted));
+      const value = validateSession((await request(path, {}, admitted)).value);
       if (epoch !== admitted) throw stale();
       if (
         (value.project_permissions?.application_project_id ?? null) !==
@@ -191,7 +294,31 @@ export function createSessionClient(
       )
         throw new Error("Wrong project bootstrap");
       current = value;
+      notifyModelCreates();
       return value;
+    },
+    hasUnconfirmedModelCreate(owner: "tenant" | "project"): boolean {
+      const scope = modelCreateScope(owner);
+      return scope !== null && modelCreates.has(scope);
+    },
+    beginModelCreate(owner: "tenant" | "project"): () => void {
+      const scope = modelCreateScope(owner);
+      if (scope === null || modelCreates.has(scope))
+        throw new Error("Model create outcome must be resolved first");
+      const operation = Symbol();
+      modelCreates.set(scope, operation);
+      notifyModelCreates();
+      return () => {
+        if (modelCreates.get(scope) !== operation) return;
+        modelCreates.delete(scope);
+        notifyModelCreates();
+      };
+    },
+    subscribeModelCreates(listener: () => void): () => void {
+      modelCreateListeners.add(listener);
+      return () => {
+        modelCreateListeners.delete(listener);
+      };
     },
     async query<T = unknown>(
       key: readonly unknown[],
@@ -208,7 +335,7 @@ export function createSessionClient(
       ];
       return queries.fetchQuery({
         queryKey: ["aep", ...identity, ...key],
-        queryFn: async () => (await request(path, {}, admitted)) as T,
+        queryFn: async () => (await request(path, {}, admitted)).value as T,
         retry: false,
       });
     },
@@ -216,7 +343,7 @@ export function createSessionClient(
       path: string,
       value: unknown,
       retryKey: string,
-    ): Promise<T> {
+    ): Promise<MutationResult<T>> {
       if (!current) throw new Error("Session required");
       if (!/^[A-Za-z0-9_.~-]{16,128}$/.test(retryKey))
         throw new Error("Invalid retry identity");
@@ -236,11 +363,13 @@ export function createSessionClient(
           body: JSON.stringify(value),
         },
         admitted,
-      )) as T;
+      )) as MutationResult<T>;
     },
     async logout(): Promise<void> {
       const session = current;
       clear();
+      modelCreates.clear();
+      notifyModelCreates();
       if (!session) return;
       await request(
         "/auth/logout",
@@ -265,6 +394,8 @@ export function createSessionClient(
     },
     dispose(): void {
       clear();
+      modelCreates.clear();
+      notifyModelCreates();
     },
   };
 }

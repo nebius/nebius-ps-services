@@ -1723,6 +1723,41 @@
         }
       ]
     },
+    "ModelConnectionCreate": {
+      "type": "object",
+      "properties": {
+        "settings": { "$ref": "#/$defs/ModelConnectionSettings" }
+      },
+      "required": ["settings"],
+      "additionalProperties": false
+    },
+    "ModelConnectionPage": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ModelConnection" },
+          "maxItems": 100
+        },
+        "next_cursor": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": ["items", "next_cursor"],
+      "additionalProperties": false
+    },
+    "ModelConnectionRevision": {
+      "type": "object",
+      "properties": {
+        "expected_revision": { "type": "integer", "minimum": 1 },
+        "settings": { "$ref": "#/$defs/ModelConnectionSettings" }
+      },
+      "required": ["expected_revision", "settings"],
+      "additionalProperties": false
+    },
     "ModelConnectionSettings": {
       "type": "object",
       "properties": {

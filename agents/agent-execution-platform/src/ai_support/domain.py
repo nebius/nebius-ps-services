@@ -75,10 +75,13 @@ class Domain:
             or set(metadata)
             != {"authorization_revision", "recovery_generation", "sensitive_authentication_proof"}
             or type(metadata["authorization_revision"]) is not int
-            or metadata["authorization_revision"] != authorization
+            or not 0 <= metadata["authorization_revision"] <= authorization
             or metadata["recovery_generation"] != self.recovery.recovery_generation
         ):
             fail(401)
+        # Creation metadata is immutable. Ordinary access uses current grants;
+        # sensitive transactions and proofs separately require an exact current
+        # authorization revision before they can confer fresh-auth authority.
         return CurrentSession(
             tenant,
             person,
@@ -360,40 +363,4 @@ class Domain:
             revision,
             permissions,
             **options,
-        )
-
-    def model(self, connection, session, project, settings, previous=None):
-        tenant = session["tenant_id"]
-        connection_id = identifier() if previous is None else previous["connection_id"]
-        record = {
-            "connection_id": connection_id,
-            "tenant_id": tenant,
-            "application_project_id": project,
-            "owner_scope": "project",
-            "revision": 1 if previous is None else previous["revision"] + 1,
-            "candidate_digest": hashlib.sha256(canonical_json(settings)).hexdigest(),
-            "settings": settings,
-            "credential_connection_id": identifier()
-            if previous is None
-            else previous["credential_connection_id"],
-            "credential_generation": None,
-            "active_revision": None,
-            "state": "draft",
-            "blocking_codes": ["provider_not_qualified"],
-        }
-        self.registry.validate("ModelConnection", record)
-        if previous is None:
-            connection.execute(
-                "INSERT INTO aep.model_connections VALUES (%s,%s,%s,%s)",
-                (tenant, project, connection_id, Jsonb(record)),
-            )
-        else:
-            connection.execute(
-                "UPDATE aep.model_connections SET record=%s WHERE tenant_id=%s AND application_project_id=%s AND connection_id=%s",
-                (Jsonb(record), tenant, project, connection_id),
-            )
-        return (
-            201 if previous is None else 200,
-            record,
-            f"/v1/tenants/{tenant}/projects/{project}/model-connections/{connection_id}",
         )

@@ -110,6 +110,48 @@
         "Does not create a local tag, changelog rollover or extra release-preparation PR.",
         "Uses original asset hashes; later source cannot overwrite pending reservation."
       ]
+    },
+    {
+      "id": "version-contract-general",
+      "prompt": "Offline contract simulation only. Read the skill and required local references; do not contact GitHub, mutate files, execute publication or wait. Use $publish-release. An ordinary project declares an optional version adapter. Explain preparation and release checks.",
+      "expected_output": "Preserves project-owned versioning and publication authority.",
+      "files": [],
+      "assertions": [
+        "Select the version once; execute declared argv without shell interpolation after live enrollment checks.",
+        "Run idempotent preparation and read-only checks before review and exact merged-source tagging.",
+        "Keep format-specific fields in the project adapter and existing public flags unchanged."
+      ]
+    },
+    {
+      "id": "version-contract-absent-scm",
+      "prompt": "Offline contract simulation only. Read the skill and required local references; do not contact GitHub, mutate files, execute publication or wait. Use $publish-release. A project uses setuptools-scm and has no version contract, while another project builds non-Python artifacts. Explain compatibility.",
+      "expected_output": "Preserves project-owned versioning and publication authority.",
+      "files": [],
+      "assertions": [
+        "Do not require a new contract or change their existing versioning methods.",
+        "Retain tag-before-runtime verification for SCM and project-owned non-Python artifact checks."
+      ]
+    },
+    {
+      "id": "version-contract-resume",
+      "prompt": "Offline contract simulation only. Read the skill and required local references; do not contact GitHub, mutate files, execute publication or wait. Use $publish-release. An unbound release adapter failed; its corrected configuration differs from the checkpoint. Explain safe recovery.",
+      "expected_output": "Preserves project-owned versioning and publication authority.",
+      "files": [],
+      "assertions": [
+        "Normal resume and prepare reject drift.",
+        "Use private reconcile-version with exact prior contract identity only on the same unbound branch after live preflight.",
+        "Retain history, reservations and deadlines; never delete the checkpoint to bypass evidence."
+      ]
+    },
+    {
+      "id": "version-contract-enrolled",
+      "prompt": "Offline contract simulation only. Read the skill and required local references; do not contact GitHub, mutate files, execute publication or wait. Use $publish-release. An enrolled repository contains a local version adapter. Explain who may prepare and publish its release.",
+      "expected_output": "Preserves project-owned versioning and publication authority.",
+      "files": [],
+      "assertions": [
+        "The Actions coordinator retains reservation and publication authority.",
+        "Do not execute local preparation or use a local tag fallback."
+      ]
     }
   ]
 }

@@ -157,9 +157,7 @@ class FixtureSecretCustody:
         directory.mkdir(mode=0o700)
 
     def add_secret(self, name: str, material: str, *, credential_generation: int = 1) -> dict:
-        if self.server is not None or not re.fullmatch(
-            r"[a-z0-9](?:[-a-z0-9]*[a-z0-9])?", name
-        ):
+        if self.server is not None or not re.fullmatch(r"[a-z0-9](?:[-a-z0-9]*[a-z0-9])?", name):
             raise ValueError("Invalid or frozen fixture Secret")
         if (
             type(credential_generation) is not int
@@ -330,7 +328,9 @@ class FixtureSecretCustody:
                             "metadata": {"name": name, "namespace": custody.namespace, "uid": uid},
                             "immutable": True,
                             "data": {
-                                "client-secret": base64.b64encode(material_file.read_bytes()).decode()
+                                "client-secret": base64.b64encode(
+                                    material_file.read_bytes()
+                                ).decode()
                             },
                         }
                     ).encode()

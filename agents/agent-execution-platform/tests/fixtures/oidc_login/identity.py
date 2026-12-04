@@ -409,6 +409,61 @@ class IdentityDatabaseFixture:
     def _initial_migrations(self):
         self.migrate_current()
 
+    @staticmethod
+    def provider_snapshot(tenant, provider, issuer, *, revision, state):
+        """Canonical synthetic prerequisites, never activation or login evidence."""
+        from ai_support.contracts import ContractRegistry
+
+        registry = ContractRegistry()
+        profile = registry.validate(
+            "OIDCProviderProfile",
+            {
+                "profile_id": "identity-only-profile",
+                "issuer": issuer,
+                "authorization_endpoint": issuer + "/authorize",
+                "token_endpoint": issuer + "/token",
+                "jwks_uri": issuer + "/jwks",
+                "client_auth_method": "client_secret_basic",
+                "id_token_algorithms": ["RS256"],
+                "authorization_response_iss_supported": True,
+                "pkce_s256": True,
+                "auth_time_max_age": True,
+                "metadata_digest": hashlib.sha256(b"identity-only-fixture-metadata").hexdigest(),
+                "client_assertion_algorithm": None,
+            },
+        )
+        connection = registry.validate(
+            "FederationConnection",
+            {
+                "tenant_id": tenant,
+                "identity_provider_id": provider,
+                "display_name": "Identity-only fixture connection",
+                "entra_directory_id": None,
+                "client_id": "identity-only-client",
+                "issuer": issuer,
+                "redirect_uri": "https://identity.example.invalid/auth/callback/" + provider,
+                "scopes": ["openid", "profile", "email"],
+                "revision": revision,
+                "draft_digest": hashlib.sha256(b"identity-only-fixture-draft").hexdigest(),
+                "active_revision": revision if state == "active" else None,
+                "state": state,
+                "credential": {
+                    "credential_generation": 0,
+                    "status": "absent",
+                    "expires_at": None,
+                    "method": "client_secret",
+                    "expires_at_source": "unknown",
+                    "certificate_sha256": None,
+                },
+                "test_receipt_id": None,
+                "provider_kind": "oidc",
+                "provider_profile_id": profile["profile_id"],
+                "metadata_digest": profile["metadata_digest"],
+                "first_activated_at": "2026-01-01T00:00:00Z" if state == "active" else None,
+            },
+        )
+        return connection, profile
+
     def migrate_current(self):
         """Canonical product migration; never fixture DDL or schema adaptation."""
         self.assert_owned_targets()
@@ -523,7 +578,54 @@ class IdentityDatabaseFixture:
 
 
 class HistoricalIdentityDatabaseFixture(IdentityDatabaseFixture):
-    """Explicit immutable version1-3 prerequisite; never auto-detect/fallback."""
+    """Canonical declared snapshot produced by retained version1-3 product code."""
+
+    producer = "historical_canonical.py"
+
+    def _producer_request(self, request):
+        identity = self.prerequisite
+        connection, profile = self.provider_snapshot(
+            identity["tenant_id"],
+            identity["provider_id"],
+            identity["issuer"],
+            revision=7,
+            state="disabled",
+        )
+        request["records"] = {
+            "schema_version": 1,
+            "tenants": [
+                {
+                    "tenant_id": identity["tenant_id"],
+                    "slug": identity["tenant_id"],
+                    "display_name": "Declared historical prerequisite",
+                    "authorization_revision": 31,
+                }
+            ],
+            "identity_providers": [
+                {
+                    "connection": connection,
+                    "profile": profile,
+                    "credential_file": request["legacy_file"],
+                }
+            ],
+            "principals": [
+                {
+                    "tenant_id": identity["tenant_id"],
+                    "principal_id": identity["principal_id"],
+                    "identity_provider_id": identity["provider_id"],
+                    "issuer": identity["issuer"],
+                    "subject": identity["subject"],
+                    "email": "",
+                    "display_name": "Historical preservation only",
+                    "access_state": "suspended",
+                    "authorization_revision": 29,
+                }
+            ],
+            "groups": [],
+            "group_memberships": [],
+            "role_assignments": [],
+        }
+        return request
 
     def _initial_migrations(self):
         self.assert_owned_targets()
@@ -552,20 +654,22 @@ class HistoricalIdentityDatabaseFixture(IdentityDatabaseFixture):
         protected_file(
             request,
             json.dumps(
-                {
-                    "migration_urls": self.migration_urls,
-                    "bindings": self.bindings,
-                    "legacy_file": str(legacy_file),
-                    "key_file": str(key_file),
-                    "identity": self.prerequisite,
-                    "outcome": str(outcome),
-                }
+                self._producer_request(
+                    {
+                        "migration_urls": self.migration_urls,
+                        "bindings": self.bindings,
+                        "legacy_file": str(legacy_file),
+                        "key_file": str(key_file),
+                        "identity": self.prerequisite,
+                        "outcome": str(outcome),
+                    }
+                )
             ).encode(),
         )
         # Separate -I process prevents reuse of any future-current package module.
         # Protected input paths are the only arguments; no URL/material is logged.
         result = subprocess.run(
-            [sys.executable, "-I", "-B", str(root / "produce.py"), str(request)],
+            [sys.executable, "-I", "-B", str(root.parent / self.producer), str(request)],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
@@ -584,3 +688,12 @@ class HistoricalIdentityDatabaseFixture(IdentityDatabaseFixture):
             [r[0] for r in rows[d]] != [1] for d in ("knowledge", "memory")
         ):
             raise IdentityFixtureError("Historical producer did not establish exact prior versions")
+
+
+class MalformedHistoricalIdentityDatabaseFixture(HistoricalIdentityDatabaseFixture):
+    """Unchanged sparse historical producer, only for atomic rejection trials."""
+
+    producer = "historical_v1_3/produce.py"
+
+    def _producer_request(self, request):
+        return request

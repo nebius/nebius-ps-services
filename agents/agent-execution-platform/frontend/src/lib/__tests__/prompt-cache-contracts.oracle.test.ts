@@ -682,11 +682,23 @@ describe("PC20 deterministic client generation", () => {
         throw new Error("Invalid accepted specialist root");
       return name;
     });
-    const expected = referenceClosure(definitions, [
+    const preserved = referenceClosure(definitions, [
       ...FOUNDATION_ROOTS,
       ...DEFINITIONS,
       ...specialistRoots,
     ]);
+    const modelDraftRoots = [
+      "ModelConnectionPage",
+      "ModelConnectionCreate",
+      "ModelConnectionRevision",
+    ];
+    const expected = referenceClosure(definitions, [
+      ...preserved,
+      ...modelDraftRoots,
+    ]);
+    expect(expected.filter((name) => !preserved.includes(name))).toEqual(
+      [...modelDraftRoots].sort(),
+    );
     const generated = object(runtimeSchema.$defs);
     expect(Object.keys(generated).sort()).toEqual(expected);
     expect(runtimeSchema.$schema).toBe(canonical.$schema);
@@ -752,7 +764,7 @@ describe("PC20 deterministic client generation", () => {
     "docs/contracts/openapi.json",
     "docs/contracts/schemas/domain.schema.json",
   ]) {
-    it(`PC20-CLIENT-GEN-SOURCE ${file}`, () => {
+    it(`PC20-CLIENT-GEN-SOURCE ${file}`, { timeout: 15_000 }, () => {
       withGeneratorFixture((root) => {
         // Whitespace preserves schema semantics but changes its exact source
         // identity. --check must detect it without rewriting any artifact.

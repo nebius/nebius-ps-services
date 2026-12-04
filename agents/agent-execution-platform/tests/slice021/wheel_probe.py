@@ -32,6 +32,14 @@ from common import (
 
 
 def unchanged_archive_owner(copy):
+    baseline = (copy / "tests/slice021/previous-smoke.txt").read_text()
+    baseline_verify = next(
+        ast.parse(node.value.value).body
+        for node in ast.parse(baseline).body
+        if isinstance(node, ast.Assign)
+        and any(isinstance(target, ast.Name) and target.id == "VERIFY" for target in node.targets)
+    )
+
     def shape(data):
         tree = ast.parse(data)
         for node in tree.body:
@@ -41,12 +49,22 @@ def unchanged_archive_owner(copy):
                 and node.target.id == "RESOURCES"
             ):
                 node.value = ast.Constant(value="DECLARED_RESOURCE_INVENTORY")
+            if isinstance(node, ast.Assign) and any(
+                isinstance(target, ast.Name) and target.id == "VERIFY" for target in node.targets
+            ):
+                # New installed-consumer assertions may follow the original
+                # probe, but cannot replace or modify any original statement.
+                probe = ast.parse(node.value.value).body
+                assert ast.dump(
+                    ast.Module(body=probe[: len(baseline_verify)], type_ignores=[])
+                ) == ast.dump(ast.Module(body=baseline_verify, type_ignores=[])), (
+                    "Original installed-consumer checks changed"
+                )
+                node.value = ast.Constant(value="APPENDED_CONSUMER_CHECKS")
         return ast.dump(tree, include_attributes=False)
 
     current = copy / "scripts/smoke-wheel.py"
-    assert shape(current.read_text()) == shape(
-        (copy / "tests/slice021/previous-smoke.txt").read_text()
-    )
+    assert shape(current.read_text()) == shape(baseline)
     owner = runpy.run_path(str(current), run_name="s21_original_archive_owner")
     assert tuple(owner["RESOURCES"]) == RESOURCES
     return owner

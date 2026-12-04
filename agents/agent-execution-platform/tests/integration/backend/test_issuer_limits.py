@@ -472,9 +472,8 @@ def test_callback_key_cardinality_precedes_key_decode_and_identity_effects(monke
         assert binding.secret.uid == location["uid"]
         yield SimpleNamespace(client_secret="material")
 
-    domain.login_context = SimpleNamespace(
-        credential_resolver=SimpleNamespace(borrow=borrow, close=AsyncMock()), recovery=recovery
-    )
+    credentials = SimpleNamespace(borrow=borrow, close=AsyncMock())
+    domain.recovery = recovery
     transaction = foundation.ordinary_login_payload(
         connection,
         nonce="nonce",
@@ -485,7 +484,7 @@ def test_callback_key_cardinality_precedes_key_decode_and_identity_effects(monke
     )
     configuration = (connection, profile, location)
     db.execute.side_effect = [
-        Mock(fetchone=Mock(return_value=("transaction", 1))),
+        Mock(fetchone=Mock(return_value=("transaction", 1, now + timedelta(minutes=5)))),
         Mock(fetchone=Mock(return_value=configuration)),
     ]
     keys = [{"kid": "selected", "kty": "RSA"}] + [{"kid": str(i)} for i in range(count - 1)]
@@ -516,7 +515,9 @@ def test_callback_key_cardinality_precedes_key_decode_and_identity_effects(monke
     expected = ReachedKeyDecode if count == 32 else HTTPException
 
     async def trial():
-        authentication = auth.Authentication(domain, issuer)
+        authentication = auth.Authentication(
+            domain, issuer, credentials, "https://application.example.invalid"
+        )
         try:
             await authentication.callback(request, "provider")
         finally:

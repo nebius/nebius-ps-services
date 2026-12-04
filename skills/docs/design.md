@@ -21976,5 +21976,123 @@ native Codex/Claude session activation were not observed and are not claimed.
 
 <!-- /FEATURE: FEAT-101 -->
 
+<!-- markdownlint-disable-next-line MD013 -->
+<!-- FEATURE: FEAT-102 reqs=REQ-102 status=ready delivery=implemented priority=P1 version=3 -->
+### FEAT-102: Optional project-owned release version preparation
+
+#### Requirements Covered
+
+- REQ-102: Optional project-owned release version preparation.
+
+#### Context Evidence
+
+Accepted version-alignment plan and inspected packaging, session
+orchestration,
+release helpers, plugin manifests and existing regression tests.
+
+#### Design Details
+
+Add a private version-contract runner to publish-release session
+orchestration. Read
+.release-version.json schema_version 1 with command argv and metadata_files.
+Append
+prepare/check and explicit version/tag arguments. Use a 60-second timeout,
+validate
+project-relative paths, detect repository content/index/ref changes, and
+retain contract
+identity. Serialized preparation first runs existing shell preflight/changelog
+work,
+then adapter preparation and read-only checking. Freeze the reviewed candidate
+and check
+its exact merged checkout before tag recording/restoration. Preserve no-
+contract old
+checkpoints only when absence is independently established. Enrolled Actions
+never runs
+the local mutating adapter.
+
+#### Selected Option
+
+An opt-in project adapter keeps format ownership local and preserves existing
+general
+release workflows. Session orchestration owns enforcement; shell primitives
+remain self-
+contained.
+
+#### Alternatives Considered
+
+Hardcoded plugin/JSON/TOML editing limits reuse. Installing a runner alongside
+every
+copied shell template adds an unnecessary deployment contract. Universal local
+preparation would violate enrolled Actions ownership.
+
+#### Implementation Boundaries
+
+Canonical publish-release scripts, instructions, tests/evaluations and release
+setup
+guidance. Existing public flags, SCM semantics, artifact verification and
+enrolled
+coordinator remain supported. No remote publication during implementation.
+
+#### Test-First Success Criteria
+
+- TDD-001: Mismatches and unsupported effects fail before publication.
+- TDD-002: Existing non-participating release paths remain supported.
+
+#### Validation Plan
+
+Run focused source tests, lint and packaging checks, then align changed
+surfaces.
+
+#### Test Plan
+
+Absent/static/SCM/non-Python/nested fixtures; dirty/index preservation;
+failure/timeout/path escape and unexpected writes; contract drift/removal; old
+checkpoints; enrollment rejection; existing release and reconciliation suites.
+
+#### Evaluation Plan
+
+Inspect exact version values and source/install parity; do not infer live
+release
+success or active-host reload from local checks.
+
+#### Rollout And Rollback
+
+Install reviewed source through existing scoped installers. Revert this
+additive
+change through normal review if required; preserve existing release evidence.
+
+#### Done Definition
+
+Implementation and relevant regression checks pass, docs and installed sources
+are aligned, and remaining live verification boundaries are explicit.
+
+#### Implementation Evidence
+
+Implemented optional schema-1 project version contracts in canonical publish-
+release orchestration. Existing shell preflight precedes adapter preparation;
+source snapshots use streaming digests. Added exact merged-source checks and
+guarded unbound reconcile-version with explicit prior-contract CAS, preserved
+history and deadlines. Reviewed repairs can adopt a contract through existing
+reconciliation. Public flags, shell primitives and enrolled Actions authority
+remain unchanged. Updated setup guidance, documentation and evaluation
+scenarios.
+
+#### Verification Evidence
+
+104 release regression tests passed, including no-contract old-checkpoint
+resume, opted-in preparation and tag restoration, SCM tag checks, non-Python
+adapters, unbound recovery and stale-checkout enrollment rejection. The
+expanded 8-test adapter suite additionally passed streaming-read coverage.
+Source structure and Python checks passed. Final code/security review resolved
+archive-resource, recovery and memory findings with no remaining blocker.
+Scoped Codex and Claude installations succeeded; active-host invocation and
+live releases remain separate proof.
+
+The complete installed Codex release suite passed 105 tests. Both Codex and
+Claude installations matched all 23 publish-release and 28 github-workflows
+source files. Four added evaluation scenarios were schema-checked; live model-
+driven publication evaluation was not run.
+
+<!-- /FEATURE: FEAT-102 -->
 <!-- maintain-project-specs:design:end -->
 <!-- markdownlint-enable MD001 MD024 -->

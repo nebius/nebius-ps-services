@@ -1238,6 +1238,7 @@ Use Purpose → Capabilities → Review, nine profiles plus Custom, independent 
 
 - AC-038-1: Preserve every item mapped to this requirement in the [item crosswalk](reports/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/traceability.csv), using the complete associated behavior and failure clauses in the [owning reference](contracts/behavior/workspace-tools-and-sandboxes.md). Other sections of that reference retain their separately mapped owners and gates.
 - AC-038-2: Execute WT-01, WT-02, WT-03, WT-04, WT-05, WT-06, WT-07, WT-08, WT-09, WT-10, WT-11, WT-12 and remaining mapped criteria with retained exact-candidate evidence before claiming the corresponding outcome.
+- AC-038-3: Authorized project users can browse and preview the versioned release profile catalog through the existing list_agent_profiles API and AEP area. Current project.agents.read is required; pagination is bound to current scope and catalog revision. Selection grants no capabilities, stores no agent and starts no work; Custom is a blank General starting point.
 
 #### Negative Criteria
 

@@ -72,6 +72,9 @@ const names = new Set([
   "AccessProjectPage",
   "ProjectProvisioningReceipt",
   "ModelConnection",
+  "ModelConnectionPage",
+  "ModelConnectionCreate",
+  "ModelConnectionRevision",
   ...cacheNames,
   ...specialistNames,
 ]);

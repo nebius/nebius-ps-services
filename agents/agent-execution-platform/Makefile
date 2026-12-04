@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := all
 
-.PHONY: all sync check check-offline check-backend check-deployment check-frontend check-design
+.PHONY: all sync check check-offline check-backend check-deployment check-frontend check-design prepare-domain-fixture
 
 all: check
 
@@ -12,6 +12,10 @@ sync:
 	npm --prefix frontend/tools/openapi ci
 
 check: check-backend check-deployment check-frontend check-design
+
+# Explicit networked preparation; ordinary tests never build or pull this image.
+prepare-domain-fixture:
+	python3 tests/fixtures/domain_image/prepare.py prepare
 
 # Portable checks; Docker/local-network integration remains part of `check`.
 check-offline:

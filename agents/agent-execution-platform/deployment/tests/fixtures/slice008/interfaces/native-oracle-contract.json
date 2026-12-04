@@ -69,7 +69,7 @@
     "No stop observation, child exit before stop, unavailable OS primitive or startup/tool problem is setup_inconclusive/setup_error, never passing refusal. Preserve evidence; no automatic retry or fake child fallback.",
     "Freeze outcome before any exact-owned fixture recovery. After actual cleanup and restored baseline, independent positive recheck is mandatory. Direct-child proof and outer group proof are separate."
   ],
-  "private_key_probe": "Use agents/agent-execution-platform/deployment/tests/fixtures/slice008/interfaces/private-key-test-design.md with SHA256 f48e4213a4f76da027629b30878e33e74ed7f8fd8ba66f6d0aa978fe62c21822. Generate only in later authorized protected runtime, derive matching public DER-SPKI fingerprint, feed actual private bytes as trusted public material, require ValueError(\"trust_key\") and zero native verification calls; protected cleanup precedes safe report. No fixture materialization in this proposal.",
+  "private_key_probe": "Use agents/agent-execution-platform/deployment/tests/fixtures/slice008/interfaces/private-key-test-design.md with SHA256 6b6a7ec2eef80530bc1cc51604f83f338d9aaef10dd8283f6835203f44aab8f6. Generate only in later authorized protected runtime, derive matching public DER-SPKI fingerprint, feed actual private bytes as trusted public material, require ValueError(\"trust_key\") and zero native verification calls; protected cleanup precedes safe report. No fixture materialization in this proposal.",
   "qualification_plan": {
     "ordered_trials": [
       "native positive control with actual OS no-network",

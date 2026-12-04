@@ -98,6 +98,7 @@ for dist in m.distributions():
  installed[name]=dist.version
 for name,version in expected.items(): assert m.version(name)==version, name
 assert importlib.util.find_spec('virtualenv') is None
+sys.path.insert(0,str(project/'src'))
 import ai_support, ai_support.contracts
 assert pathlib.Path(ai_support.contracts.__file__).resolve()==project/'src/ai_support/contracts.py'
 print(json.dumps({'python':sys.version,'prefix':sys.prefix,'dependencies':installed},sort_keys=True))
@@ -116,6 +117,7 @@ print(json.dumps({'python':sys.version,'prefix':sys.prefix,'dependencies':instal
             cwd=PROJECT,
             evidence=evidence,
             label="python-identity",
+            env=environment(source=False),
         )
         result["backend"] = json.loads(output.read_bytes())
     if lane in {"frontend", "all"}:

@@ -1,6 +1,6 @@
 {
   "environment_inputs": {
-    "pyproject.toml": "215024fb5db9c988adc9a6bc4c60848f5ed358efa6425372acde3e99b567bd44",
+    "pyproject.toml": "d0bff756c208dc963175b49e08c634779340c0322189ab80fe1cc15fe0203cc3",
     "uv.lock": "c5377604525bea02d5bb779e9230dc15097d95404715a0767be96c1914cc7f26"
   },
   "files": {

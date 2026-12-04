@@ -87,6 +87,14 @@ areas preserves current scope, while foreign deep links require explicit project
 selection. Logout clears both areas. Unavailable workflows show truthful pending
 capability states without calling unimplemented APIs.
 
+The scoped Agent Execution area exposes release profile browsing and previews
+through the existing `list_agent_profiles` API. It requires explicit matching
+project selection and `project.agents.read`. The shared session client owns
+requests; schema validation and teardown fencing prevent stale profiles after
+scope changes, denial or logout. Selection retains the profile revision/digest
+in memory only. Custom is blank General authoring, not a tenth release profile.
+Durable agent save/check/activate remains pending.
+
 Frontend routes use `/t/:tenantId/p/:projectId/...`; these are browser routes,
 not API aliases. A deep link always checks the session and stored object scope.
 An unavailable destination shows an access/unavailable page without hidden names

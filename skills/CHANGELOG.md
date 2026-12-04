@@ -4,6 +4,10 @@ All notable changes to the reusable Agent Skills are tracked here.
 
 ## [Unreleased]
 
+- Add optional project-owned release version preparation/checks with frozen
+  contract identity, bounded execution and exact merged-source verification.
+  Preserve existing no-contract, SCM, non-Python and enrolled release workflows.
+
 - Ignore retained SDLC project registrations in passive session reporting, so
   archived watcher snapshots no longer trigger recurring stale-report warnings.
   Preserve historical records and current Implement reporting safeguards.

@@ -37,6 +37,35 @@ assert all(pathlib.Path(p).resolve().is_relative_to(pathlib.Path(sys.prefix).res
 assert importlib.metadata.version(name) == version, 'distribution version mismatch'
 for resource in resources:
     assert importlib.resources.files(package).joinpath(resource).is_file(), resource
+from ai_support.agent_profiles import install_routes
+from ai_support.agents.service import install_routes as install_agent_routes
+from ai_support.agents.migration import migrate_agents
+from ai_support.specialist_contracts import SpecialistContracts
+catalog = SpecialistContracts()
+profiles = catalog.profiles()
+assert callable(install_routes) and len(profiles) == 9
+assert callable(install_agent_routes) and callable(migrate_agents)
+assert len({profile['template_id'] for profile in profiles}) == 5
+profiles[0]['examples'].clear()
+assert catalog.profiles()[0]['examples'], 'catalog listing leaked mutable storage'
+from ai_support.model_connections.service import install_routes as install_model_routes
+from ai_support.model_connections.migration import migrate_models
+from ai_support.configuration import compile_agent_configuration, verify_role_artifact
+from ai_support.release_manifest import verify_release_manifest
+assert callable(install_model_routes) and callable(migrate_models)
+assert callable(compile_agent_configuration) and callable(verify_role_artifact)
+assert callable(verify_release_manifest)
+from ai_support.release_inventory import verify_release_inventory
+from ai_support.federation_drafts.service import install_routes as install_federation_routes
+from ai_support.federation_drafts.migration import migrate_federation
+from ai_support.federation_drafts.policy import approved_profiles
+assert callable(verify_release_inventory)
+assert callable(install_federation_routes) and callable(migrate_federation)
+assert callable(approved_profiles)
+from ai_support.release_artifacts import verify_release_artifacts
+assert callable(verify_release_artifacts)
+from ai_support.release_evidence import verify_release_evidence
+assert callable(verify_release_evidence)
 """
 
 

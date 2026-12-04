@@ -7558,5 +7558,59 @@ Report reviewed coverage, repaired findings and unobserved execution boundaries.
 
 <!-- /REQUIREMENT: REQ-101 -->
 
+<!-- REQUIREMENT: REQ-102 status=active priority=P1 type=feature -->
+### REQ-102: Optional project-owned release version preparation
+
+#### User Story
+
+Maintainers need one selected release version to synchronize project-specific
+metadata
+without changing supported release behavior for other projects.
+
+#### Acceptance Criteria
+
+- AC-001: An optional project-scoped versioned contract declares command
+  arguments and
+  metadata files; absent configuration preserves existing project behavior and
+  checkpoints.
+- AC-002: Prepare/check run after existing admission checks with a bounded
+  timeout,
+  fixed project directory and no shell interpolation. Only preparation may
+change
+  declared metadata.
+- AC-003: Reviewed contract identity is retained; unexpected presence, removal
+  or
+  modification blocks continuation. Exact merged source is checked before
+tagging and
+  resumed publication.
+- AC-004: SCM, static and non-Python projects retain existing version and
+  artifact
+  checks. Enrolled repositories retain Actions version reservation and
+publication
+  authority.
+- AC-005: The public skill flags and protected commit, PR, merge, tag and
+  publication
+  owners remain unchanged.
+
+#### Negative Criteria
+
+- NC-001: No implicit version bump, unrelated file changes or release
+  publication.
+
+#### Validation Method
+
+Review source ownership and run focused version and release checks.
+
+#### Test Method
+
+Absent/static/SCM/non-Python/nested fixtures; dirty/index preservation;
+failure/timeout/path escape and unexpected writes; contract drift/removal; old
+checkpoints; enrollment rejection; existing release and reconciliation suites.
+
+#### Evaluation Method
+
+Separate source, installed runtime and live publication evidence.
+
+<!-- /REQUIREMENT: REQ-102 -->
 <!-- maintain-project-specs:requirements:end -->
 <!-- markdownlint-enable MD001 MD024 -->

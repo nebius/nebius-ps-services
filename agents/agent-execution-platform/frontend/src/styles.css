@@ -45,6 +45,7 @@ label {
   margin-top: 1rem;
 }
 input,
+textarea,
 select,
 button {
   font: inherit;
@@ -53,9 +54,34 @@ button {
   border-radius: 0.4rem;
 }
 input,
+textarea,
 select {
   width: 100%;
   max-width: 32rem;
+}
+textarea {
+  display: block;
+  resize: vertical;
+}
+.agent-drafts,
+.model-connections {
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.agent-drafts fieldset,
+.model-connections fieldset {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 0.4rem;
+}
+.draft-list {
+  list-style: none;
+  padding: 0;
+}
+.draft-list button {
+  text-align: left;
 }
 button {
   background: var(--accent);
@@ -102,6 +128,17 @@ button:disabled {
 .availability {
   color: var(--muted);
   font-weight: 600;
+}
+.profile-catalog {
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+.profile-preview {
+  overflow-wrap: anywhere;
+}
+.profile-instructions {
+  white-space: pre-wrap;
 }
 @media (max-width: 36rem) {
   main {

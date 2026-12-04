@@ -200,7 +200,7 @@ class SpecialistContracts:
                 == _TEMPLATE_OUTPUTS,
                 "catalog",
             )
-            self._profiles = {}
+            self._profiles: dict[str, Mapping[str, Any]] = {}
             for profile in profiles:
                 self._validate("AgentProfile", profile, "catalog")
                 identity = profile["profile_id"]
@@ -219,10 +219,15 @@ class SpecialistContracts:
         except (ValueError, TypeError, RecursionError):
             raise SpecialistContractError(code) from None
 
+    def profiles(self) -> tuple[dict[str, Any], ...]:
+        """Return detached release profiles; listing confers no authority."""
+        return tuple(_plain(self._profiles[key]) for key in sorted(self._profiles))
+
     def profile(self, reference: Any) -> dict[str, Any]:
         self._validate("AgentProfileReference", reference, "catalog")
         profile = self._profiles.get(reference["profile_id"])
-        _require(profile is not None, "catalog")
+        if profile is None:
+            raise SpecialistContractError("catalog")
         _require(
             profile["revision"] == reference["revision"]
             and profile["digest"] == reference["digest"],
@@ -254,8 +259,11 @@ class SpecialistContracts:
         if slot.role in {"reviewer", "verifier"}:
             return "review" if slot.role == "reviewer" else "verification"
         if template == "managed-agent":
-            profile_id = None if reference is None else reference["profile_id"]
-            return {"coding": "code", "research": "investigation"}.get(profile_id, "general")
+            if reference is None:
+                return "general"
+            return {"coding": "code", "research": "investigation"}.get(
+                reference["profile_id"], "general"
+            )
         return {
             "support-agent": "investigation",
             "decision-advisor": "decision",
@@ -395,7 +403,8 @@ class SpecialistContracts:
                 selection = defaults[purposes[identifier]]
                 source = "purpose_default"
             if selection is None:
-                _require(slot.parent_slot_id is not None, "selection")
+                if slot.parent_slot_id is None:
+                    raise SpecialistContractError("selection")
                 selection = choices[slot.parent_slot_id].selection
                 source = "parent"
             self._validate("ModelSelection", selection, "selection")

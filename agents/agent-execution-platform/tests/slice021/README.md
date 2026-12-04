@@ -30,6 +30,12 @@ seven build tools must match their exact declared versions. Any other versionles
 record fails, including an uninstalled dependency; verification never fills in or
 rewrites lock versions.
 
+Installed-distribution inventory runs before adding the source tree to the import
+path. Generated source `egg-info` is therefore not mistaken for an installed
+local package; an actual installed local distribution is still rejected.
+The source binding includes the committed Unix-socket pytest option. That
+amendment changes neither `uv.lock` nor any of the seven build-wheel identities.
+
 Locked and installed distribution names use the same
 [PyPA name normalization](https://packaging.python.org/en/latest/specifications/name-normalization/):
 lowercase names and collapse each run of dots, underscores and hyphens to one
@@ -101,6 +107,8 @@ it is never a skip or an alternative implementation.
   all five resource bytes. An undeclared-resource negative supplies a mutated
   archive at the original smoke owner's build-result boundary; that explicit
   fixture seam is not build or installed-consumer success evidence.
+  Additional consumer checks may be appended after the exact original probe;
+  changing an original statement or any archive-validation logic still fails.
 - Initial build-dependency qualification checks actual static/dynamic named
   requirements and isolated versions, missing-wheel refusal with no index, and
   tamper refusal before the installer. Those controls grant no product credit.

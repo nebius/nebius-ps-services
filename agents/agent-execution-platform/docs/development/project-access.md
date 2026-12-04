@@ -32,6 +32,16 @@ permission on both reads and mutations. Tenant governance alone does not provide
 that permission or project-content access. Administrator and User grants remain
 separate; selecting a tenant or project in a URL or session grants no authority.
 
+Mutations admit bounded request bodies before moving the whole synchronous
+transaction into the existing thread pool. Tenant authorization writers retain
+their required serialization, but a database lock wait no longer blocks unrelated
+HTTP processing. A real HTTPS group-update regression holds an existing row
+without changing it, observes the blocked product writer and requires an
+independent anonymous session refusal before releasing the lock. The update
+then commits through the API and independent SQL observes its new name/revision.
+That regression and the original 16 project-access cases pass locally; broader
+load and deployment qualification remain separate.
+
 ## Supported access routes
 
 The implemented routes are registered in

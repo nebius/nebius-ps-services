@@ -69,12 +69,17 @@ def scope(database):
                 (tenant, tenant, "Identity oracle tenant"),
             )
             for provider in providers:
-                # Minimal relational prerequisites, not activation/login evidence.
+                # Declared canonical snapshots are relational prerequisites only.
+                # No provider is contacted or credential provisioned; the fixture
+                # state and synthetic digests are not activation/login evidence.
+                connection, profile = database.provider_snapshot(
+                    tenant, provider, ISSUER, revision=5, state="active"
+                )
                 db.execute(
                     "INSERT INTO aep.identity_providers "
                     "(tenant_id,identity_provider_id,state,revision,connection,profile,"
                     "credential_location) VALUES (%s,%s,'active',5,%s,%s,NULL)",
-                    (tenant, provider, Jsonb({}), Jsonb({})),
+                    (tenant, provider, Jsonb(connection), Jsonb(profile)),
                 )
     return {"tenants": tenants, "providers": providers, "subject": "subject-" + nonce}
 

@@ -60,17 +60,27 @@ def private_input_outcome(verify_original_bytes, positive_arguments, material):
     signer = "fixture-private-refusal"
     spki = material.public_spki_sha256
     arguments["signer_identity"] = signer
-    arguments["trust_policy"] = MappingProxyType({
-        "trusted_keys": (MappingProxyType({
-            "signer_identity": signer,
-            "public_key_digest": spki,
-        }),),
-    })
-    arguments["trusted_material"] = MappingProxyType({
-        "public_keys_by_spki_sha256": MappingProxyType({
-            spki: material.private_bytes,
-        }),
-    })
+    arguments["trust_policy"] = MappingProxyType(
+        {
+            "trusted_keys": (
+                MappingProxyType(
+                    {
+                        "signer_identity": signer,
+                        "public_key_digest": spki,
+                    }
+                ),
+            ),
+        }
+    )
+    arguments["trusted_material"] = MappingProxyType(
+        {
+            "public_keys_by_spki_sha256": MappingProxyType(
+                {
+                    spki: material.private_bytes,
+                }
+            ),
+        }
+    )
     try:
         verify_original_bytes(**arguments, cancel_event=Event())
     except BaseException as error:

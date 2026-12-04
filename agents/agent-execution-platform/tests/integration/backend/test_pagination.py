@@ -141,8 +141,30 @@ def seed_models(protocol, project, ids):
                 "blocking_codes": ["provider_not_qualified"],
             }
             db.execute(
-                "INSERT INTO aep.model_connections VALUES (%s,%s,%s,%s)",
-                (protocol.tenant, project, model, Jsonb(record)),
+                "INSERT INTO aep.model_connection_revisions "
+                "(tenant_id,application_project_id,connection_id,revision,settings,"
+                "candidate_digest,credential_connection_id) VALUES (%s,%s,%s,1,%s,%s,%s)",
+                (
+                    protocol.tenant,
+                    project,
+                    model,
+                    Jsonb(record["settings"]),
+                    record["candidate_digest"],
+                    record["credential_connection_id"],
+                ),
+            )
+            db.execute(
+                "INSERT INTO aep.model_connections "
+                "(tenant_id,application_project_id,connection_id,revision,active_revision,"
+                "credential_generation,state,blocking_codes,page_key) "
+                "VALUES (%s,%s,%s,1,NULL,NULL,'draft',%s,%s)",
+                (
+                    protocol.tenant,
+                    project,
+                    model,
+                    Jsonb(record["blocking_codes"]),
+                    hashlib.sha256(model.encode()).digest(),
+                ),
             )
 
 

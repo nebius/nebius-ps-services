@@ -119,7 +119,7 @@ export function FoundationPage() {
     setMessage("");
     try {
       const path = `/v1/tenants/${encodeURIComponent(session.tenant_id)}/projects`;
-      const pending = await client.mutate<Receipt>(
+      const { value: pending } = await client.mutate<Receipt>(
         path,
         { display_name: name },
         crypto.randomUUID(),
@@ -238,7 +238,9 @@ export function FoundationPage() {
           )}
         </section>
       )}
-      <Outlet context={{ session, selected, projects }} />
+      <Outlet
+        context={{ session, selected, projects, client, refreshAccess: reload }}
+      />
     </App>
   );
 }

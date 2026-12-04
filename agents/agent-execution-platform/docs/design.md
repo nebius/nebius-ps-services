@@ -533,22 +533,17 @@ quality duties and all W-04 obligations remain incomplete.
 
 #### Verification Evidence
 
-Initial test qualification preserved 202 obligations and 286 vectors and
-observed usable collection of 272 backend and 168 frontend cases. The JSON
-size-limit oracle was corrected and failed its guard-removal counterfactual.
-The integrated backend candidate passed its complete original lane: 272
-framework cases, six native assertions and 126 inherited regressions, including
-generator, sdist/wheel and isolated installed-consumer checks. The partial
-frontend candidate passed 168 framework cases, 221 inherited regressions,
-typechecking, lint, formatting, an isolated build and read-only generation check.
-The final separate generator probe stopped at a missing locked frontend
-dependency. Its corrected source now shares the same two-lock setup with
-the isolated build; scoped static checks passed, but the corrected full
-frontend lane has not run. The original three-attempt limit is exhausted
-and a one-run extension is pending. The frontend remains unaccepted;
-combined/final evidence is not complete.
-Neither partial integration nor these foundation checks establishes whole-feature
-or live runtime delivery.
+Initial test qualification preserved 202 obligations and 286 vectors. After
+repairing the two-lock generator setup, source environment bindings and additive
+installed-consumer fixture checks, the complete local specialist lane passes:
+453 results over 286 unique vectors, including all backend and frontend framework
+cases, inherited regressions, type/lint/format checks, isolated builds,
+generator/tamper controls, installed artifacts and documentation. Original archive
+and consumer assertions remain intact. Earlier failures remain evidence; the
+inherited workflow cap remains retired under the
+[development retry policy](development/current-status.md#development-retry-policy).
+This accepts the local specialist contract foundation only. Provider behavior,
+quality duties, task admission and live runtime delivery remain unqualified.
 
 #### Design closure — 2026-11-25
 
@@ -1315,7 +1310,7 @@ separately in the report.
 <!-- /FEATURE: FEAT-013 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-014 reqs=REQ-014 status=ready delivery=unassessed priority=P0 version=4 -->
+<!-- FEATURE: FEAT-014 reqs=REQ-014 status=ready delivery=unassessed priority=P0 version=7 -->
 ### FEAT-014: Human access and federation
 
 #### Requirements Covered
@@ -1356,6 +1351,37 @@ deterministic owners are retained.
 Planned owners: api, identity service, recovery. First package: W-01. Preserve
 source component/data/protocol ownership; dependent capabilities require their
 exact qualification evidence before activation.
+
+#### Federation reservation implementation boundary — 2026-12-03
+
+Implement the existing federation create/get/list/draft-revision routes under
+current tenant federation authority. Supply `Settings.human_access` from the
+trusted runtime configuration as the existing `HumanAccessDeploymentPolicy`.
+Validate its full shape and installed permission-catalog digest, then retain a
+detached immutable approved-profile index; duplicate identifiers fail startup.
+Missing policy makes new admin writes unavailable; an unknown profile is invalid
+input. Never infer approval from an existing connection's profile snapshot.
+This input implements deployment-owned approval; it is not a public policy editor
+or an authenticated configuration-import claim.
+
+Keep one connection head owner: add a candidate pointer to the existing identity
+provider row and append immutable tenant-qualified federation revisions. Preserve
+active connection/profile/revision/credential-location fields during draft edits.
+Migration and initial insertion capture the supplied initial revision; reads never
+invent missing history. Candidate CAS and retry receipt commit together. Inert
+drafts permit null client IDs, derive the callback from the trusted public origin,
+retain absent credentials at generation zero and produce no provider, identity,
+session, grant or activation effects. Tenant federation audit/outbox records reuse
+the existing audit event schema and commit atomically without changing authority.
+Project authorization journals retain their existing scope and fence semantics.
+
+Prefer this explicit policy input over copying a connection's snapshot: copying
+cannot establish current approval. A separate profile service or policy API adds
+an unnecessary owner. Test missing/unknown/duplicate policy, isolated immutable
+history, stale/concurrent CAS, exact retries, audit/outbox rollback and unchanged
+active/authentication state through actual HTTP and independent SQL. Revisit
+policy distribution only at authenticated configuration import/activation; do not
+turn this local input into a substitute for that lifecycle.
 
 #### Test-First Success Criteria
 
@@ -1398,25 +1424,51 @@ The local OIDC-01 candidate composes connection selection, exact identity,
 protected Secret resolution and freshness predicates through API/auth/domain
 owners. Migration v5 appends private session metadata after unchanged v4;
 sensitive callback success rotates predecessor/session/proof atomically.
+Login preparation/persistence and callback consumption/predecessor/finalization
+now execute complete synchronous transactions through the existing thread pool.
+Provider and credential IO stays asynchronous outside database connections;
+post-lock freshness checks and final rotation remain in their original transaction.
+Federation reservation create/list/get/revise now uses explicit deployment-approved
+profiles, immutable tenant-qualified candidate revisions, atomic CAS/replay and
+federation audit/outbox records. Application migration 8 captures complete initial
+snapshots and preserves the active connection. Missing policy denies new writes;
+nullable-client drafts remain inert. Credential staging, connection testing,
+activation and live policy reload remain pending. See the
+[federation draft guide](development/federation-drafts.md).
 The deployment fixture now consumes credential location metadata only. See the
 [local login guide](development/oidc-login.md). Broader federation, recovery and
 production obligations remain incomplete.
 
 #### Verification Evidence
 
-Scoped lint, formatting and independent static security/concurrency review
-passed. The first full invocation stopped at an obsolete driver binding;
-the second exposed a removed database credential reader, now restored
-exactly. The third passed the connection, identity, credential, freshness,
-profile and cache oracles and their lint, format and type gates. It then
-stopped at four inherited import-order findings in two fixture wrappers,
-before the remaining inherited backend and full runtime gates.
-The wrappers are corrected with preserved import membership, non-import
-AST, formatting constants and historical product bytes. Actual collection
-preserves all 669 case mappings; preflight verifies all 34 inputs.
-Three full attempts are consumed and a one-run extension is pending.
-Full integration/runtime acceptance remains incomplete; the fixture
-correction and component results do not supply that acceptance.
+Scoped lint, formatting and independent security/concurrency review pass. An
+isolated frozen candidate passes its component/profile/cache gates, 2,851 backend,
+22 frontend and 66 deployment checks, plus all 33 inherited real-network cases.
+The repaired new-identity cases pass; its next runtime failure is the missing
+federation reservation HTTP route. Preserve that required behavior and failed
+candidate; later runtime cases remain unverified. Historical producer bytes and
+all 669 case mappings are retained.
+
+Newer authentication source additionally passes 368 focused regressions and four
+real HTTPS contention trials, including independently observed atomic sensitive
+session rotation. These tests hold only fixture locks and observe the product
+perform its transitions after release. Ordinary sessions still resolve current
+grants, sensitive proofs retain exact revision/freshness binding, and logout
+returns the contracted redirect. Thirteen federation HTTP/PostgreSQL cases and a 221-case combined regression pass,
+including immutable history, authority, retries and unchanged active state. The
+next frozen candidate includes these repairs and passes 167 connection-policy
+cases. It stops in identity fixtures: 46 setup failures share one empty initial
+snapshot, and one historical-upgrade case declares incomplete prior provider
+metadata. Those fixture prerequisites are now repaired: all original 57 identity
+cases and two new guards pass. The retained and current federation schemas are
+identical; the sparse producer was invalid under its own contract. A separately
+bound historical wrapper declares complete synthetic records before unchanged
+retained migration/seeding; all original test assertions remain intact. The sparse
+producer remains unchanged and proves atomic rejection without partial migration.
+No product history is invented. A new frozen full lane includes these repairs;
+earlier full runtime results qualify their older source only. Full login,
+federation lifecycle and production acceptance remain pending under the
+[development retry policy](development/current-status.md#development-retry-policy).
 
 #### Design closure — 2026-11-25
 
@@ -1919,7 +1971,7 @@ does not satisfy runtime qualification.
 <!-- /FEATURE: FEAT-019 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-020 reqs=REQ-020 status=ready delivery=not-started priority=P0 version=2 -->
+<!-- FEATURE: FEAT-020 reqs=REQ-020 status=ready delivery=unassessed priority=P0 version=4 -->
 ### FEAT-020: Model provider administration
 
 #### Requirements Covered
@@ -1998,13 +2050,31 @@ the claimed boundary.
 
 #### Implementation Evidence
 
-Application implementation has not started. This phase changes design documents,
-contracts and synthetic fixtures only.
+Partial local delivery: tenant and project model connection metadata now uses
+one immutable revision store and scoped current heads. Application migration 7
+preserves existing settings, credential references and active pointers, refusing
+unreconstructable active history atomically. Routes check current authority
+before replay; revisions require both model and credential management. Writes
+lock the head before reading the exact revision and atomically persist CAS,
+new settings and retry receipts. Forced RLS and bounded server cursors retain
+ownership and pagination boundaries. Saving remains draft/provider_not_qualified;
+no credentials, grants, provider calls or activation are created. See the
+[model draft guide](development/model-connection-drafts.md). The shared WebUI now
+supports explicit tenant/project owners, metadata creation and immutable revision
+editing independently of agent access. Tenant administration needs no project
+membership; revision controls require both current permissions. Forms accept
+provider references as unverified draft intent, never secret values or readiness.
 
 #### Verification Evidence
 
-No application or live qualification executed. Extraction validation is recorded
-separately in the report.
+Twenty-one focused model/tenancy tests pass against disposable PostgreSQL and
+the actual API, retaining authority, scope, rollback and immutable-history checks.
+A controlled database waiter reproduced a joined-read race as [200,404]; locking
+the head separately yields [200,409] for distinct keys and identical [200,200]
+for same-key replay. Fixture timing delays real product commits without supplying
+product transitions. Initial model/foundation and affected API checks also pass.
+Migration, native database concurrency and HTTP behavior are bounded local proof;
+complete provider administration, grants and runtime qualification remain open.
 
 #### Design closure — 2026-11-25
 
@@ -2489,7 +2559,7 @@ Design readiness does not satisfy runtime qualification.
 <!-- /FEATURE: FEAT-025 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-026 reqs=REQ-026 status=ready delivery=unassessed priority=P0 version=3 -->
+<!-- FEATURE: FEAT-026 reqs=REQ-026 status=ready delivery=unassessed priority=P0 version=7 -->
 ### FEAT-026: Packaging configuration and deployment
 
 #### Requirements Covered
@@ -2604,8 +2674,20 @@ Partial local delivery: canonical locked setup and portable CI are wired;
 deployment source/wheel archives include the runtime schema. The pure
 `aep_deployment.plan.normalize_owned_resources` kernel is implemented with
 explicit scopes, separate cluster grants, immutable output and observed-owner
-checks. Full compiler composition, rendering, installation and release
-qualification remain pending. Component topology is retained.
+checks. The exact-byte release verifier authenticates original manifest bytes,
+detached signature metadata and bundle using independent trust policy/public keys
+and a pinned local Cosign executable. Role-artifact consumption invokes that
+same verifier before safe-file and blob digest checks; the obsolete separate RSA
+path is removed. The composed inventory verifier authenticates exact packaging,
+deployment-catalog and configuration-schema bytes and checks declared workload,
+artifact and transitive build closure. The composed local payload verifier also
+hashes supplied blobs and every retained OCI index/manifest/configuration/layer
+reference, checks descriptor sizes, records declared Linux/amd64 image leaves and
+binds chart content-layer digests. It performs no retrieval or extraction. Results
+are immutable byte observations, not leases on mutable paths or runtime platform
+selection. Archive contents, artifact evidence, signed desired import, full compiler
+composition, rendering, installation and release qualification remain pending. Component topology is
+retained. See the [release verification boundary](development/release-manifest-verification.md).
 
 #### Verification Evidence
 
@@ -2613,7 +2695,28 @@ Local application tests: 2,572 passed; deployment tests: 66 passed, including
 the unchanged 17 ownership vectors in 12 original tests and 25 additional
 boundary regressions. Source/wheel installed-consumer smoke checks passed
 for both distributions; the final baseline reruns the planner consumer.
-Hosted CI, Docker-local integration and release qualification are separate.
+The combined foundation, agent compiler and manifest suite additionally passes
+113 tests under OS network denial, including actual native Cosign verification
+and a freshly signed role-artifact composition. Mocked file-consumer seams are
+explicitly unit-only. Darwin native proof does not establish Linux execution or
+artifact-evidence qualification. Thirty-three inventory tests pass, including
+native signature composition, exact current catalog bindings and substituted-byte
+rejection under network denial. The signed fixture declares 55 artifacts and 36
+workloads; those counts are declared inventory. Forty-four local payload tests
+add exact-byte and descriptor-closure proof, including fresh native signing and
+authenticated composition with networking denied. Synthetic layer/archive bytes
+prove hashes only, not archive structure or uncompressed filesystem contents.
+An isolated sdist-to-wheel consumer imports the new model/federation services and
+compiler/manifest/inventory/payload verifiers successfully. See the
+[inventory verification guide](development/release-inventory.md) and
+[payload boundary](development/release-artifacts.md). The combined
+local domain fixture now has a source-owned preparation command with pinned
+public images, Debian packages and Go modules, an explicitly local builder and
+protected exact-image receipts. Twenty-four preparation guards and all nine
+unchanged domain-storage cases pass against the rebuilt image. These results
+qualify the local fixture on the tested architecture; ordinary checks never build
+or pull it implicitly. Hosted CI, full Docker-local integration and release
+qualification remain separate.
 Setup follows [uv locked synchronization](https://docs.astral.sh/uv/concepts/projects/sync/),
 [npm ci](https://docs.npmjs.com/cli/v11/commands/npm-ci) and
 [setuptools source-distribution inclusion](https://setuptools.pypa.io/en/latest/userguide/miscellaneous.html).
@@ -2717,7 +2820,8 @@ the claimed boundary.
 #### Implementation Evidence
 
 Partial local delivery: the shared AEP/ASA WebUI identifies both product
-areas under one session and project selection. Profile-based creation,
+areas under one session and project selection, with authorized release profile
+browsing and read-only previews. Profile-based creation,
 agent/team execution and ASA case/investigation/resolution workflows remain
 planned capabilities; landing pages state their unavailability.
 
@@ -3207,7 +3311,7 @@ separately in the report.
 <!-- /FEATURE: FEAT-032 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-033 reqs=REQ-033 status=ready delivery=unassessed priority=P0 version=2 -->
+<!-- FEATURE: FEAT-033 reqs=REQ-033 status=ready delivery=unassessed priority=P0 version=3 -->
 ### FEAT-033: Task permissions and sandboxing
 
 #### Requirements Covered
@@ -3300,6 +3404,9 @@ Partial local delivery: approval routes read and validate JSON input before
 entering the domain transaction. The common reader limits bodies to 1 MiB
 and ten seconds; timeout/disconnect returns sanitized invalid input and
 external cancellation propagates. Authority is checked after input completes.
+The complete synchronous approval transaction runs in the existing thread pool,
+with its connection acquired and released there. A database wait no longer blocks
+unrelated event-loop requests; required authority serialization is preserved.
 
 #### Verification Evidence
 
@@ -3307,13 +3414,17 @@ Sixteen focused route/stream tests pass across approve/deny, revocation
 during input, timeout, disconnect, cancellation, malformed, oversized and
 schema-invalid bodies. An isolated in-memory restoration of the former lock
 ordering failed all four ordering tests as expected. Database custody was
-isolated in this regression; live PostgreSQL contention is not claimed.
+isolated in that earlier regression. New actual HTTPS/PostgreSQL lock-wait tests
+add approval/denial responsiveness and independent command/handoff observations.
+The 39-case focused API suite also covers project creation, current-authority
+replay and atomic failure rollback. This remains local request behavior, not
+throughput or deployment qualification.
 The deadline uses [Python asyncio.timeout](https://docs.python.org/3.12/library/asyncio-task.html#asyncio.timeout).
 
 <!-- /FEATURE: FEAT-033 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-034 reqs=REQ-034 status=ready delivery=not-started priority=P0 version=2 -->
+<!-- FEATURE: FEAT-034 reqs=REQ-034 status=ready delivery=not-started priority=P0 version=3 -->
 ### FEAT-034: Tenants, projects and execution isolation
 
 #### Requirements Covered
@@ -3398,6 +3509,9 @@ role assignments, eligible member candidates, current authorization before
 idempotent replay, and serialized usable-last-administrator protection. Access
 migration version 3 preserves the preceding task-permission migration and routes.
 Atomic audit/outbox/denial writes and authorization revision fences are included.
+Project creation and access mutations now move their complete synchronous
+transaction into the existing thread pool after bounded body admission. The
+connection and authorization locks remain owned by that transaction.
 This is partial feature implementation; the broader tenant/project lifecycle,
 execution isolation and rollout obligations remain incomplete.
 
@@ -3411,7 +3525,11 @@ tests and builds. Independent observations verified fixture cleanup. Suspended
 state was established by pre-trial fixtures: the proof covers API denial and
 authorized metadata behavior, not a suspension/resumption controller. Durable
 outbox insertion does not establish distributed event delivery, HA recovery,
-production readiness or full W-01/tenant qualification.
+production readiness or full W-01/tenant qualification. The original 16 cases
+and one new actual HTTPS access-lock regression pass together. The new test
+observes a blocked product group update, requires an independent anonymous HTTP
+refusal before releasing the fixture lock, then observes the committed name and
+revision independently. It reproduced the event-loop stall before repair.
 <!-- /FEATURE: FEAT-034 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
@@ -3505,7 +3623,7 @@ separately in the report.
 <!-- /FEATURE: FEAT-035 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-036 reqs=REQ-036 status=ready delivery=unassessed priority=P0 version=4 -->
+<!-- FEATURE: FEAT-036 reqs=REQ-036 status=ready delivery=unassessed priority=P0 version=7 -->
 ### FEAT-036: Web UI and agent workspace
 
 #### Requirements Covered
@@ -3600,19 +3718,40 @@ the claimed boundary.
 
 Partial local delivery: `FoundationPage` remains mounted as session owner
 with nested AEP/ASA routes, persistent navigation and explicit project
-selection. Section changes retain form and pending-receipt state. Foreign
+selection. Profile browsing reuses the same client and current access; previews
+clear on scope changes or session invalidation. Section changes retain foundation
+form and pending-receipt state. Foreign
 deep links do not change scope; logout clears both areas. Unimplemented
-capabilities are visible without unsupported API calls. W-01 and W-06
-whole-feature delivery and qualification remain incomplete.
+capabilities are visible without unsupported API calls. Saved agent drafts can
+be opened and their purpose revised through Purpose → Capabilities → Review,
+preserving exact capability settings and revision CAS. Responses are validated
+for schema, scope, identity, settings and freshness. One shared mutation result
+exposes server retry timing; explicit retries retain the payload/key and require
+both monotonic and wall-clock windows, with page lifecycle invalidation. Model
+metadata creation/revision has a separate explicit tenant/project owner selector.
+Uncertain model creation reserves an opaque marker in the existing session client
+before dispatch, surviving owner navigation and access-refresh remounts. A fully
+validated late success resolves only its own marker without exposing old-scope
+content; later retry denials cannot erase the original uncertainty. Payloads and
+retry keys stay editor-local. Sign-out, disposal and full reload end this memory
+state; matching list rows do not establish receipt admission. There is no new
+browser persistence or service. New-agent creation, configuration checks and
+activation remain pending. W-01 and W-06 whole-feature delivery and qualification
+remain incomplete.
 
 #### Verification Evidence
 
-All 399 frontend tests, lint, formatting, TypeScript and production build
-pass locally. Focused navigation tests cover both sections, pending receipts,
-foreign links, awaiting-assignment access and logout. The controlled browser
-trial described in FEAT-027 supplements these checks. The existing full
-specialist/frontend and login acceptance limits and incomplete results are
-preserved; ordinary component checks do not replace those gates. Nested
+The final frontend suite passes all 495 cases across 11 files. Production build,
+typing, lint, formatting and independent review pass; the existing main-bundle
+warning remains at approximately 621 kB. The shared client/UI scope passes 124
+cases, including 13 new uncertainty regressions. The owner-roundtrip regression
+failed before repair and passes afterward. Declared synthetic API Playwright trials
+observe agent CAS save, tenant model create/revise/reload, project model creation,
+required headers, narrow layout, keyboard order, area navigation and logout.
+Later uncertainty guards have component coverage. These trials do not establish
+browser-to-database or complete accessibility qualification. The navigation trial in FEAT-027 remains separate. The existing full
+specialist foundation gate now passes its complete local lane; login acceptance
+remains pending. Ordinary component checks do not replace those separate gates. Nested
 routing follows [React Router Data routing](https://reactrouter.com/start/data/routing).
 
 #### Design closure — 2026-11-25
@@ -3735,7 +3874,7 @@ separately in the report.
 <!-- /FEATURE: FEAT-037 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-038 reqs=REQ-038 status=ready delivery=not-started priority=P0 version=2 -->
+<!-- FEATURE: FEAT-038 reqs=REQ-038 status=ready delivery=unassessed priority=P0 version=6 -->
 ### FEAT-038: Workspace tools, agent assignments and execution environments
 
 #### Requirements Covered
@@ -3755,6 +3894,17 @@ Use Purpose → Capabilities → Review, nine profiles plus Custom, independent
 Safeguards, explicit tool selection and recoverable principal-scoped setup.
 Configuration check, tool test, agent test and Start work have different
 effects; optional dependency closure cannot widen selected access.
+
+The first authoring increment exposes the existing project-scoped
+`list_agent_profiles` operation through the current session/permission owner.
+Read the immutable release catalog through `SpecialistContracts`; use bounded
+pages whose opaque continuation binds current authority, release and catalog
+content. The AEP area fetches only after explicit matching project selection
+and `project.agents.read`, validates the response and offers profile previews
+and Custom. Scope changes, denial and logout remove stale results; malformed
+responses fail closed. Preview supplies no grant, persistence, activation or
+runtime qualification. Durable save is now implemented; configuration checks
+and activation remain subsequent work.
 
 #### Selected Option
 
@@ -3814,13 +3964,50 @@ the claimed boundary.
 
 #### Implementation Evidence
 
-Application implementation has not started. This phase changes design documents,
-contracts and synthetic fixtures only.
+Partial local delivery: the canonical profile catalog API and scoped AEP
+previews use the release-owned catalog, current project permission checks and
+the shared session client. Nine profiles remain versioned starting content;
+Custom is blank General. The draft API now creates, lists, reads and revises
+immutable project-owned settings with current authority, atomic retry receipts,
+revision CAS and forced tenant/project isolation. Application migration 6 adds
+revision rows and scoped heads; revision writes preserve an active predecessor.
+New settings remain draft with configuration_not_checked. Saving grants no
+capability and starts no work. The saved-draft UI can revise purpose while
+preserving capabilities, exact current revision and the shared session boundary.
+New-draft creation in the UI, configuration checks, activation and other
+workspace/tool services remain pending; see the
+[agent draft guide](development/agent-drafts.md).
+The pure agent configuration compiler additionally resolves exact release and
+deployment resource/budget references from one supplied profile, returning
+detached records and source digests. This does not authenticate a signed current
+revision, establish grants/model readiness or activate an agent; see the
+[compiler boundary](development/agent-configuration.md).
 
 #### Verification Evidence
 
-No application or live qualification executed. Extraction validation is recorded
-separately in the report.
+Sixteen catalog/API component tests, seven catalog UI regressions and the
+existing 29 focused frontend regressions pass. Two real local HTTPS/PostgreSQL
+trials verify complete pages, current grants/suspension, foreign/invalid cursors
+and no authoring effects. Their controlled issuer and SQL denial injections are
+fixture preconditions, not complete login or administration qualification.
+The shared-request 401 regression failed before teardown wiring and passes
+afterward. Fourteen draft/catalog HTTPS/PostgreSQL integration tests additionally
+cover durable replay, concurrent CAS, rollback without partial receipts,
+immutable revisions, current permission revocation, suspension, profile
+provenance and bounded pagination. A 101-large-draft trial observes one-row
+fetches and one-document lookahead; unsupported NUL text is rejected before
+admission. Malformed agent path identifiers fail before draft storage or retry
+admission. Installed-wheel consumers import the draft service and migration.
+Fixture grants, failure injection and synthetic active predecessors are setup,
+not administration or activation proof. Full W-01-C141/WT/CW/SA and production
+gates remain open. Forty-five new compiler tests and 36 existing foundation
+compiler regressions pass, along with scoped lint, formatting and type checks.
+Independent review found no confirmed issue in this pure dependency. The
+saved-draft UI and shared mutation client have 78 focused passing cases and
+participate in the final 495-test frontend pass described in FEAT-036, including
+path-identity and model-create uncertainty guards. Its declared
+synthetic API browser trial verifies draft revision behavior without implying
+backend integration, activation or execution.
 
 #### Design closure — 2026-11-25
 

@@ -64,9 +64,13 @@ def closure(copy, evidence):
     old = expected["previous_runtime_definitions"]
     for name, definition in old.items():
         assert actual["$defs"][name] == definition
-    # The admitted scope is precisely original closure plus the selected new
-    # closure; an unrelated replacement is not credited as preservation.
-    assert set(actual["$defs"]) == names | set(old)
+    # Preserve both original closures and admit exactly the three canonical
+    # model-draft consumer roots. No unrelated definition is allowed.
+    model_roots = {"ModelConnectionPage", "ModelConnectionCreate", "ModelConnectionRevision"}
+    assert model_roots.isdisjoint(names | set(old))
+    for name in model_roots:
+        assert actual["$defs"][name] == domain["$defs"][name]
+    assert set(actual["$defs"]) == names | set(old) | model_roots
     parser = copy / "frontend/tools/openapi/node_modules/typescript/lib/typescript.js"
     script = r"""
 const fs = require('node:fs');

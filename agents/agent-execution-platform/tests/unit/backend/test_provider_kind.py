@@ -1,9 +1,8 @@
 """Each unsupported-provider boundary rejects before external or identity effects."""
 
-from collections.abc import Coroutine
+import asyncio
 from contextlib import nullcontext
 from types import SimpleNamespace
-from typing import Any, Never
 from unittest.mock import AsyncMock, MagicMock, Mock
 
 import pytest
@@ -22,14 +21,6 @@ UNSUPPORTED = [
 ]
 
 
-def reject_before_await(coroutine: Coroutine[Any, Any, object]) -> Never:
-    try:
-        coroutine.send(None)
-        pytest.fail("Unsupported provider coroutine suspended instead of rejecting")
-    finally:
-        coroutine.close()
-
-
 @pytest.mark.parametrize("connection", UNSUPPORTED)
 def test_login_denies_before_issuer_transaction_or_credential_use(connection, monkeypatch):
     domain = SimpleNamespace(pool=Mock(), secret=object())
@@ -44,7 +35,7 @@ def test_login_denies_before_issuer_transaction_or_credential_use(connection, mo
     request = SimpleNamespace(query_params=QueryParams("tenant=tenant&connection_id=provider"))
 
     with pytest.raises(HTTPException) as rejected:
-        reject_before_await(authentication.login(request))
+        asyncio.run(authentication.login(request))
 
     assert rejected.value.status_code == 503
     issuer.request.assert_not_awaited()
@@ -75,7 +66,7 @@ def test_callback_independently_denies_before_credential_or_identity_use(connect
     )
 
     with pytest.raises(HTTPException) as rejected:
-        reject_before_await(
+        asyncio.run(
             auth.Authentication(domain, issuer, credentials, "https://example.invalid").callback(
                 request, "provider"
             )

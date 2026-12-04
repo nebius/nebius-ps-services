@@ -222,24 +222,7 @@ def test_missing_optional_skill_does_not_expand_required_closure():
     assert "not-installed-optional" not in result["roles"][0]["required_skill_ids"]
 
 
-@pytest.mark.parametrize(
-    "case",
-    [
-        "valid",
-        "file_digest",
-        "manifest_tamper",
-        "signature",
-        "path_escape",
-        "untrusted_key",
-        "symlink",
-        "executable_mode",
-    ],
-)
-def test_release_artifact_binding_requires_actual_signature_and_exact_bytes(tmp_path, case):
-    module = importlib.import_module("ai_support.configuration")
-    from cryptography.hazmat.primitives import hashes, serialization
-    from cryptography.hazmat.primitives.asymmetric import padding, rsa
-
+def role_artifact_inputs(tmp_path):
     data = b"# Fixture instructions\n\nRead evidence; no executable authority.\n"
     (tmp_path / "SKILL.md").write_bytes(data)
     fixtures = json.loads((CONTRACTS / "fixtures/domain.json").read_text())["fixtures"]
@@ -262,51 +245,258 @@ def test_release_artifact_binding_requires_actual_signature_and_exact_bytes(tmp_
     for evidence in artifact["evidence"]:
         evidence["subject_digest"] = artifact["digest"]
     release["artifacts"] = [artifact]
-    canonical = json.dumps(release, sort_keys=True, separators=(",", ":")).encode()
-    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    signature = key.sign(
-        canonical, padding.PSS(mgf=padding.MGF1(hashes.SHA256()), salt_length=32), hashes.SHA256()
-    )
-    public_key = key.public_key().public_bytes(
-        serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
-    )
-    relative = "SKILL.md"
-    if case == "file_digest":
-        (tmp_path / relative).write_bytes(data + b"changed")
-    elif case == "manifest_tamper":
-        release["release_id"] += "-changed"
-    elif case == "signature":
-        signature = bytes([signature[0] ^ 1]) + signature[1:]
-    elif case == "path_escape":
-        relative = "../SKILL.md"
-    elif case == "symlink":
-        (tmp_path / "alias.md").symlink_to(tmp_path / relative)
-        relative = "alias.md"
-    elif case == "executable_mode":
-        (tmp_path / relative).chmod(0o700)
-    elif case == "untrusted_key":
-        public_key = (
-            rsa.generate_private_key(public_exponent=65537, key_size=2048)
-            .public_key()
-            .public_bytes(
-                serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
-            )
+    raw = json.dumps(release, indent=2).encode()
+    return {
+        "artifact_root": tmp_path,
+        "relative_path": "SKILL.md",
+        "raw_manifest": raw,
+        "artifact_id": "fixture-skill",
+        "detached_signature": {"unit_only": "supplied metadata"},
+        "trust_policy": {"unit_only": "independent policy"},
+        "public_key_pem": b"unit-only public key input",
+        "bundle_bytes": b"unit-only bundle input",
+        "cosign_executable": tmp_path / "unit-only-verifier",
+    }
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "valid",
+        "file_digest",
+        "path_escape",
+        "symlink",
+        "executable_mode",
+        "wrong_kind",
+        "unknown_artifact",
+        "oversize",
+    ],
+)
+def test_role_file_consumer_controls_after_unit_only_verified_seam(tmp_path, monkeypatch, case):
+    """The seam isolates local-file controls; this test is not signature proof."""
+    from types import SimpleNamespace
+
+    module = importlib.import_module("ai_support.configuration")
+    arguments = role_artifact_inputs(tmp_path)
+    original_raw = arguments["raw_manifest"]
+    seen = []
+
+    def unit_only_verified_manifest(**supplied):
+        seen.append(supplied)
+        return SimpleNamespace(
+            manifest_bytes=supplied["raw_manifest"],
+            manifest_sha256=hashlib.sha256(supplied["raw_manifest"]).hexdigest(),
         )
-    arguments = dict(
-        artifact_root=tmp_path,
-        relative_path=relative,
-        release_manifest=release,
-        artifact_id="fixture-skill",
-        signature=signature,
-        public_key_pem=public_key,
-    )
+
+    monkeypatch.setattr(module, "verify_release_manifest", unit_only_verified_manifest)
+    if case == "file_digest":
+        (tmp_path / "SKILL.md").write_bytes(b"changed")
+    elif case == "path_escape":
+        arguments["relative_path"] = "../SKILL.md"
+    elif case == "symlink":
+        (tmp_path / "alias.md").symlink_to(tmp_path / "SKILL.md")
+        arguments["relative_path"] = "alias.md"
+    elif case == "executable_mode":
+        (tmp_path / "SKILL.md").chmod(0o700)
+    elif case == "wrong_kind":
+        value = json.loads(original_raw)
+        value["artifacts"][0]["kind"] = "image"
+        arguments["raw_manifest"] = json.dumps(value, indent=2).encode()
+    elif case == "unknown_artifact":
+        arguments["artifact_id"] = "missing"
+    elif case == "oversize":
+        (tmp_path / "SKILL.md").write_bytes(b"x" * (4 * 1024 * 1024 + 1))
     if case == "valid":
         result = module.verify_role_artifact(**arguments)
-        assert result["artifact_digest"] == hashlib.sha256(data).hexdigest()
-        assert result["release_id"] == release["release_id"]
+        assert (
+            result["artifact_digest"]
+            == hashlib.sha256((tmp_path / "SKILL.md").read_bytes()).hexdigest()
+        )
+        assert result["release_id"] == json.loads(original_raw)["release_id"]
+        assert result["manifest_sha256"] == hashlib.sha256(original_raw).hexdigest()
+        assert result["qualified_for_runtime"] is False
     else:
         with pytest.raises(ValueError):
             module.verify_role_artifact(**arguments)
+    expected = {
+        key: value
+        for key, value in arguments.items()
+        if key not in {"artifact_root", "relative_path", "artifact_id"}
+    }
+    assert seen == [expected]
+    assert seen[0]["raw_manifest"] is arguments["raw_manifest"]
+
+
+@pytest.mark.parametrize(
+    "case",
+    ["policy_missing", "key_revoked", "bundle_missing", "descriptor_missing", "manifest_changed"],
+)
+def test_role_artifact_requires_canonical_trust_before_file_access(tmp_path, case):
+    module = importlib.import_module("ai_support.configuration")
+    arguments = role_artifact_inputs(tmp_path)
+    corpus = CONTRACTS.parents[1] / "deployment/tests/fixtures/slice008/crypto"
+    raw = (corpus / "original-manifest.json").read_bytes()
+    bundle = (corpus / "manifest.sigstore.json").read_bytes()
+    arguments.update(
+        raw_manifest=raw,
+        bundle_bytes=bundle,
+        public_key_pem=(corpus / "manifest-public.pem").read_bytes(),
+        trust_policy=json.loads((corpus / "manifest.policy.json").read_text()),
+        detached_signature={
+            "manifest_digest": hashlib.sha256(raw).hexdigest(),
+            "bundle_digest": hashlib.sha256(bundle).hexdigest(),
+            "signer_identity": "fixture-release",
+            "bundle_url": "https://evidence.example.invalid/manifest.sigstore.json",
+        },
+        artifact_root=tmp_path / "missing-root",
+    )
+    if case == "policy_missing":
+        del arguments["trust_policy"]
+        with pytest.raises(TypeError):
+            module.verify_role_artifact(**arguments)
+        return
+    if case == "key_revoked":
+        arguments["trust_policy"]["trusted_keys"][0]["public_key_digest"] = "0" * 64
+        error = "release_trust_policy"
+    elif case == "bundle_missing":
+        arguments["bundle_bytes"] = b""
+        error = "release_binding"
+    elif case == "descriptor_missing":
+        arguments["detached_signature"] = {}
+        error = "release_schema"
+    else:
+        arguments["raw_manifest"] += b"\n"
+        error = "release_binding"
+    with pytest.raises(ValueError, match=error):
+        module.verify_role_artifact(**arguments)
+
+
+def test_role_artifact_rejects_obsolete_mapping_and_raw_signature_interface(tmp_path):
+    module = importlib.import_module("ai_support.configuration")
+    arguments = role_artifact_inputs(tmp_path)
+    arguments["release_manifest"] = json.loads(arguments.pop("raw_manifest"))
+    arguments["signature"] = b"obsolete raw signature"
+    with pytest.raises(TypeError):
+        module.verify_role_artifact(**arguments)
+
+
+def test_role_artifact_composes_real_cosign_verification(tmp_path):
+    """Fresh local signing setup and actual consumer verification; no mocked trust."""
+    import os
+    import platform
+    import secrets
+    import subprocess
+    import tempfile
+
+    from cryptography.hazmat.primitives import serialization
+
+    executable = os.environ.get("AEP_COSIGN_EXECUTABLE")
+    if not executable:
+        pytest.skip("Set AEP_COSIGN_EXECUTABLE for actual composed signature proof")
+    expected = {
+        ("Darwin", "arm64"): "0ce6045c42e9f21427b3a8b70d54b130ca35cdd88a38358cc303fc6fec7366ba",
+        ("Linux", "x86_64"): "318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6",
+    }.get((platform.system(), platform.machine()))
+    tool_bytes = Path(executable).read_bytes()
+    assert hashlib.sha256(tool_bytes).hexdigest() == expected
+    arguments = role_artifact_inputs(tmp_path)
+    with tempfile.TemporaryDirectory(prefix="aep-role-signing-") as directory:
+        root = Path(directory)
+        tool = root / "cosign"
+        tool.write_bytes(tool_bytes)
+        tool.chmod(0o500)
+        environment = {
+            "HOME": str(root),
+            "TMPDIR": str(root),
+            "PATH": "/usr/bin:/bin",
+            "COSIGN_PASSWORD": secrets.token_urlsafe(32),
+        }
+
+        def signing_setup(*command):
+            result = subprocess.run(
+                [str(tool), *command],
+                cwd=root,
+                env=environment,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=30,
+                check=False,
+            )
+            if result.returncode:
+                raise RuntimeError("Native role signing fixture setup failed")
+
+        try:
+            signing_setup("generate-key-pair", "--output-key-prefix", str(root / "signer"))
+            assert (root / "signer.key").stat().st_mode & 0o077 == 0
+            source = root / "manifest.json"
+            source.write_bytes(arguments["raw_manifest"])
+            source.chmod(0o600)
+            config = root / "signing-config.json"
+            config.write_text(
+                json.dumps(
+                    {
+                        "mediaType": "application/vnd.dev.sigstore.signingconfig.v0.2+json",
+                        "rekorTlogConfig": {},
+                        "tsaConfig": {},
+                    }
+                )
+            )
+            config.chmod(0o600)
+            signing_setup(
+                "sign-blob",
+                "--key",
+                str(root / "signer.key"),
+                "--signing-config",
+                str(config),
+                "--bundle",
+                str(root / "bundle.json"),
+                "--yes",
+                str(source),
+            )
+            public_pem = (root / "signer.pub").read_bytes()
+            public_der = serialization.load_pem_public_key(public_pem).public_bytes(
+                serialization.Encoding.DER,
+                serialization.PublicFormat.SubjectPublicKeyInfo,
+            )
+            bundle = (root / "bundle.json").read_bytes()
+        finally:
+            environment.clear()
+    assert not root.exists()
+    signer = json.loads(arguments["raw_manifest"])["signer_identity"]
+    arguments.update(
+        public_key_pem=public_pem,
+        bundle_bytes=bundle,
+        cosign_executable=Path(executable),
+        trust_policy={
+            "trusted_keys": [
+                {
+                    "signer_identity": signer,
+                    "public_key_digest": hashlib.sha256(public_der).hexdigest(),
+                }
+            ]
+        },
+        detached_signature={
+            "manifest_digest": hashlib.sha256(arguments["raw_manifest"]).hexdigest(),
+            "bundle_digest": hashlib.sha256(bundle).hexdigest(),
+            "signer_identity": signer,
+            "bundle_url": "https://evidence.example.invalid/role.sigstore.json",
+        },
+    )
+    consumer = importlib.import_module("ai_support.configuration").verify_role_artifact
+    result = consumer(**arguments)
+    assert (
+        result["artifact_digest"]
+        == hashlib.sha256((tmp_path / "SKILL.md").read_bytes()).hexdigest()
+    )
+    assert result["manifest_sha256"] == hashlib.sha256(arguments["raw_manifest"]).hexdigest()
+    assert result["qualified_for_runtime"] is False
+    (tmp_path / "SKILL.md").write_bytes(b"changed after signing")
+    with pytest.raises(ValueError, match="Artifact digest differs"):
+        consumer(**arguments)
+    arguments["trust_policy"]["trusted_keys"][0]["public_key_digest"] = "0" * 64
+    with pytest.raises(ValueError, match="release_trust_policy"):
+        consumer(**arguments)
 
 
 def tool_definition():

@@ -623,8 +623,10 @@ SA-01/SA-05/SA-11 extend WT acceptance; configuration remains separate from test
 
 This is the current authoring contract. Edition 1.41 materializes the common
 profile, authoring, model-binding and minimum private-workspace start contracts
-in the domain schema and OpenAPI. Application services remain **not-started**;
-ACR-01–ACR-12 and the inherited WT/CW/SA gates remain **not-run**. The local
+in the domain schema and OpenAPI. The project-scoped profile catalog API and AEP
+previews have a local implementation; durable authoring, setup and workspace
+services remain **not-started**. ACR-01–ACR-12 and the inherited WT/CW/SA gates
+remain **not-run**. Historical design
 previews demonstrate selected interactions with synthetic in-memory state only.
 [Research](../research/agent-authoring-and-safeguards-2026-11-23.md) and the
 [alignment record](../reviews/agent-authoring-alignment-2026-11-23.md) explain the

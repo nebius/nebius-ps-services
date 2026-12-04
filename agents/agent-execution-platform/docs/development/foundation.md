@@ -15,6 +15,14 @@ or acquiring transaction locks. Timeout/disconnect returns sanitized invalid inp
 external cancellation propagates. Current authority is checked in the subsequent
 mutation transaction, including revocation while the body was arriving.
 
+Project creation, access administration, approval decisions and agent/model
+draft saves run their complete synchronous transaction in Starlette's existing
+bounded thread pool after asynchronous body admission. Each worker acquires and
+releases its own connection; no transaction crosses an asynchronous wait.
+Database contention therefore does not block unrelated HTTP processing on the
+event loop. Required authorization locks still serialize conflicting authority
+operations. This is request responsiveness, not throughput qualification.
+
 The API holds only its application-domain runtime credential and one bounded
 `DomainPool`. Knowledge and memory have separate runtime pools and credentials;
 their credentials are rejected by application settings. Dedicated migration
@@ -80,7 +88,7 @@ authorization. Existing body cancellation and stale-scope fencing remain active.
 
 Project and model-connection lists accept one `limit` from 1 through 100
 (default 50) and one opaque `cursor` of at most 512 characters. Current
-authorization filters the SQL query before its bounded `limit + 1` fetch.
+authorization filters the SQL query before bounded retrieval.
 No totals or names from hidden projects enter the response. Tenant project
 administrators can enumerate project metadata; model categories still require
 their explicit project permission.
@@ -90,9 +98,10 @@ current authorization revisions and resolved grants. Changing those grants
 invalidates an old continuation; clients must begin a fresh traversal. Stable
 keyset ordering uses the SHA-256 digest of each immutable identifier so even
 512-character identifiers fit the cursor contract. Traversal is not a snapshot
-across concurrent insertions or deletions. The API materializes at most 101
-authorized records per page and does not use offsets or process-local cursor
-storage. The database may scan and sort the authorized candidates; this slice
+across concurrent insertions or deletions. Project pages fetch at most 101
+authorized records. Model pages use a server cursor and a 1 MiB response bound,
+retaining at most one document beyond the returned page. Neither uses offsets
+or process-local cursor storage. The database may scan and sort the authorized candidates; this slice
 does not claim indexed large-catalog performance qualification.
 
 ## Development and proof
@@ -137,12 +146,20 @@ Issuer resource regressions cover DNS saturation and cancellation, one deadline
 across DNS and streaming, slow trickles, exact response and key-count boundaries,
 late synchronous results, and injected/production redirect and pinning controls.
 Their fake DNS and HTTP peers do not establish live provider qualification.
+Real HTTPS lock-wait regressions now observe blocked PostgreSQL writers and
+require independent requests to complete before releasing the fixture lock.
+The product then performs the original mutation; independent SQL verifies its
+result. The focused API suite passes 39 cases covering responsiveness, bounded
+bodies, current-authority replay and atomic rollback. Draft and access
+responsiveness checks are described in their guides. Existing authentication
+runtime acceptance remains separate from these route-level regressions.
 All inherited release, provider, CNPG, Kubernetes and full web qualification
 obligations remain open until their own declared checks run. The workflow owner
 records actual outcomes; this document is not a passing receipt.
 
 ## Library contracts checked during implementation
 
+- [Starlette 1.10.0 thread-pool adapter](https://github.com/Kludex/starlette/blob/1.10.0/starlette/concurrency.py)
 - [Psycopg transaction contexts](https://www.psycopg.org/psycopg3/docs/basic/transactions.html)
 - [Psycopg bound query parameters](https://www.psycopg.org/psycopg3/docs/basic/params.html)
 - [PostgreSQL 18 binary digests](https://www.postgresql.org/docs/18/functions-binarystring.html)

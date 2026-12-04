@@ -2,6 +2,71 @@
 
 ## [Unreleased]
 
+- Add inert federation reservation/read/revision routes with an explicit
+  deployment-approved profile catalog, immutable candidate history and atomic
+  CAS/retry/audit/outbox. Preserve active login snapshots and reject missing
+  approval; null-client drafts create no authentication or credential effects.
+- Prepare the local domain test image from pinned public base/tool/package inputs,
+  with bounded builds, explicit local-builder selection and protected exact-image
+  receipts. Preserve all nine domain oracle criteria and avoid implicit builds.
+- Add tenant/project model draft forms with explicit provider references, current
+  permissions, runtime validation, revision CAS and bounded explicit retries.
+  Keep uncertain creates blocked across owner navigation and access refresh
+  using scoped in-memory markers; later retry denials cannot erase uncertainty.
+- Keep synchronous draft, project, access and approval transactions off the
+  event loop after bounded body admission. Preserve connection/transaction
+  ownership and current authorization while unrelated HTTP requests remain
+  responsive during database lock waits.
+  Apply the same connection ownership to login and callback database stages,
+  preserving asynchronous provider IO and atomic sensitive session rotation.
+- Store tenant and project model connection drafts as immutable revisions with
+  scoped current heads, forced isolation, CAS and atomic retries. Require both
+  model and credential management for revisions. Preserve existing active
+  metadata and reject migration when required predecessor history is missing.
+  Lock the head before reading the revision so concurrent writers see committed
+  state and return conflicts or exact retry receipts.
+- Add saved-draft listing and purpose revision in the WebUI, with preserved
+  capability settings, current-scope teardown, CAS and explicit bounded retries.
+  Retain one canonical mutation result/error contract for server retry metadata.
+- Authenticate exact release manifest bytes with independently supplied trust
+  policy/keys and a locally pinned Cosign verifier. Return immutable observations;
+  artifact evidence, desired import and activation remain separate.
+  Route role-artifact consumption through the same exact-byte verifier before
+  safe file and digest checks, removing the obsolete independent RSA path.
+  Authenticate exact catalog/schema bytes and declared workload/artifact/build
+  closure while retaining separate payload, evidence and activation qualification.
+  Verify supplied local payloads and OCI descriptor closure with bounded hashing,
+  declared platform checks and exact chart archive binding. Retain separate
+  archive-content, evidence and runtime qualification.
+  Bind declared evidence subjects, required kinds, license references and exact
+  local report/SBOM bytes; report presence does not establish issuer authenticity
+  or qualification conclusions.
+- Compile exact agent template/runtime/output and deployment resource/budget
+  references with bounded detached results and source digests. Reject unknown,
+  duplicate and contradictory references; compilation grants no runtime authority.
+- Preserve ordinary sessions across authorization revisions while resolving
+  current grants on every request. Keep exact revision binding for sensitive
+  proofs and return the contracted same-origin `303` redirect after logout.
+- Add durable project agent draft APIs with immutable revisions, atomic CAS and
+  retry receipts, forced tenant/project isolation and current permission checks.
+  Bound list retrieval and responses; reject unsupported text before persistence.
+  Configuration checks, activation and new-draft creation in the UI remain pending.
+- Reconcile acceptance fixture environment bindings to the committed test setup,
+  distinguish source-build metadata from installed packages, and permit appended
+  installed-consumer checks while preserving original archive/consumer assertions.
+  Preserve historical producer bytes, exact dependency wheels and case mappings.
+  Format two retained deployment proposals with identical Python syntax trees;
+  keep their unqualified status and refresh the embedded example's digest binding.
+  Give source-tamper generator checks the same 15-second fixture allowance as
+  neighboring checks after measuring dependency-copy and observation costs.
+
+- Retire the inherited three-attempt development cap, including specialist
+  frontend and login validation holds. Preserve failed evidence, required checks,
+  explicit user limits and issue-specific troubleshooting budgets.
+- Expose the versioned agent profile catalog through the current project access
+  boundary and AEP previews. Bind pagination to current authority and release
+  content; clear previews on scope changes, logout or shared session invalidation.
+  Selection is read-only and starts no agent, workspace or Run.
 - Align the local development quickstart with the portable CI check target and
   document the separate Docker fixture requirements for full integration checks.
 - Align AEP and ASA as two persistent sections of one authenticated WebUI, with
@@ -37,8 +102,8 @@
   validation, and align two OIDC fixture wrappers without changing their
   historical product bundle or collected cases. Full integration remains pending.
 - Add the specialist catalog, strict backend binding evaluation and frontend
-  contract consumers. The backend task checks pass; frontend and combined
-  qualification remain incomplete. Isolated frontend builds and generator
+  contract consumers. Complete local specialist acceptance passes 453 results;
+  provider execution and runtime qualification remain pending. Frontend builds and generator
   probes now prepare both locked dependency sets through one setup path.
 - Correct the specialist-contract JSON size-limit oracle to reject a valid
   oversized value and accept an exact-limit value; preserve the frozen case

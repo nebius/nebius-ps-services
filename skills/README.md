@@ -1225,6 +1225,8 @@ through `merge-pr`. GitHub approval waits are visible and bounded to ten minutes
 `--resume` continues after timeout. An isolated clone tags the exact verified
 merge result, and the skill verifies the matching workflow and downloaded assets
 before reporting the release URL. See its [README](publish-release/README.md).
+Projects may opt into content-only version synchronization through a declared
+adapter; existing no-contract, SCM and enrolled release workflows are preserved.
 
 ### `python-project`
 

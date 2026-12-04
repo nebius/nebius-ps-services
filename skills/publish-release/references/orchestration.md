@@ -37,6 +37,8 @@ The ordinary intake/preparation steps below apply only to non-enrolled repositor
    exact workflow filename and one `--asset` basename pattern per required
    artifact family. Missing required families must not be hidden by one broad
    wildcard. A source checkout permits one unfinished preparation at a time.
+   Validate any optional version contract before this step; create a new contract
+   during setup, or use the explicit unbound repair protocol if added later.
 
 ```text
 python3 <skill>/scripts/release_session.py open --project-dir <project> \
@@ -46,10 +48,13 @@ python3 <skill>/scripts/release_session.py open --project-dir <project> \
 
 1. Select/create the frozen branch through create-pr's owner flow. Generate
    missing setup assets and prepare non-empty Unreleased notes from the reviewed
-   changes when necessary. Update explicit package-version metadata if required.
+   changes when necessary. Use the selected contract for metadata synchronization;
+   projects without a contract retain existing metadata preparation.
    Call `release_session.py prepare --project-dir <project> --tag <tag>` for
-   serialized changelog-only preparation. It preserves the index and existing
+   serialized changelog and optional version preparation. It preserves existing
    dirty work. Direct shell prep requires an already-selected non-default branch.
+   The session runs adapters only after shell preflight succeeds and preserves
+   the index. Follow [the version contract](version-contract.md) on failure/resume.
 2. Complete create-pr's review, hygiene/tests, canonical complete-tree commit,
    owner-controlled base synchronization, push and PR creation/reuse. This
    delegated release task covers its necessary validated repairs. Use create-pr's
@@ -209,6 +214,8 @@ credential/signing stores. Copy only required non-secret identity/config values.
 Use the selected project path inside that clone, not the source project's cwd:
 
 ```text
+python3 <skill>/scripts/release_session.py check-version \
+  --project-dir <source-project> --tag <tag> --checkout <clone-root>
 bash <skill>/scripts/publish-release-doer.sh --mode tag \
   --project-dir <clone-project> --tag <tag> --tag-prefix <prefix> \
   --main-branch <default> --release-commit <merged-sha> \
@@ -234,7 +241,7 @@ If interrupted after record-tag, inspect remote object/peeled SHA first. An exac
 remote match continues to workflow observation. If absent and the clone was lost,
 recreate a clean isolated clone at the same merged SHA and call `restore-tag` with
 source project/tag and `--checkout <clone-root>`. It verifies the saved object's
-hash and creates only that exact local ref. Repeat runtime verification before
+hash and creates only that exact local ref. Repeat runtime and `check-version` before
 pushing. Conflicting remote/local tags block; no force, deletion or replacement.
 
 ## Withdrawal boundary

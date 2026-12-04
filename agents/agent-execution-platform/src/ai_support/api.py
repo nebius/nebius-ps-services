@@ -17,17 +17,23 @@ import httpx
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, ConfigDict, StrictBytes, StrictStr
+from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.requests import ClientDisconnect
 from starlette.responses import JSONResponse, Response
 
 from ai_support.access.routes import install_routes
+from ai_support.agent_profiles import install_routes as install_profile_routes
+from ai_support.agents.service import install_routes as install_agent_routes
 from ai_support.auth import Authentication
 from ai_support.contracts import ContractRegistry, strict_json
 from ai_support.db.pool import DomainPool
 from ai_support.domain import COOKIE, Domain, fail
+from ai_support.federation_drafts.policy import approved_profiles
+from ai_support.federation_drafts.service import install_routes as install_federation_routes
 from ai_support.login_credentials import KubernetesCredentialResolver, KubernetesRuntime
 from ai_support.login_freshness import load_recovery_generation
+from ai_support.model_connections.service import install_routes as install_model_routes
 from ai_support.pagination import Page
 from ai_support.security import IssuerHTTP, digest
 from ai_support.task_permissions.service import TaskPermissions
@@ -45,6 +51,7 @@ class Settings(BaseModel):
     session_secret: StrictBytes
     kubernetes_runtime: dict[str, StrictStr]
     recovery_generation_file: StrictStr
+    human_access: dict[str, object] | None = None
 
 
 def problem(status, *, contract_mismatch=False):
@@ -105,6 +112,7 @@ def create_app(settings, *, oidc_http=None, resolve_host=None):
         raise ValueError("The API accepts only its application-domain runtime credential")
     contracts = Path(config.contracts_dir)
     registry = ContractRegistry(contracts)
+    federation_profiles = approved_profiles(config.human_access, registry)
     identity = {
         "release_id": config.deployment_id,
         "api_schema_digest": hashlib.sha256((contracts / "openapi.json").read_bytes()).hexdigest(),
@@ -140,6 +148,7 @@ def create_app(settings, *, oidc_http=None, resolve_host=None):
             pool.close()
 
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    install_profile_routes(app, domain, registry)
 
     @app.middleware("http")
     async def public_boundary(request: Request, call_next):
@@ -256,7 +265,7 @@ def create_app(settings, *, oidc_http=None, resolve_host=None):
                 "WHERE session_hash=%s",
                 (digest(request.cookies.get(COOKIE, "")),),
             )
-        response = Response(status_code=204)
+        response = Response(status_code=303, headers={"Location": "/"})
         response.delete_cookie(COOKIE, path="/", secure=True, httponly=True, samesite="lax")
         return response
 
@@ -290,10 +299,7 @@ def create_app(settings, *, oidc_http=None, resolve_host=None):
             ).fetchall()
             return output("AccessProjectPage", page.response(rows))
 
-    @app.post("/v1/tenants/{tenant_id}/projects", operation_id="create_access_project")
-    async def create_project(request: Request, tenant_id: str):
-        query(request)
-        value = await body(request, "AccessProjectCreate")
+    def create_project_transaction(request, tenant_id, value):
         with domain.session(request, tenant=tenant_id, authorization_write=True) as (
             db,
             session,
@@ -310,6 +316,12 @@ def create_app(settings, *, oidc_http=None, resolve_host=None):
                 lambda request_digest: domain.create_project(db, session, value, request_digest),
             )
         return admitted_response(result)
+
+    @app.post("/v1/tenants/{tenant_id}/projects", operation_id="create_access_project")
+    async def create_project(request: Request, tenant_id: str):
+        query(request)
+        value = await body(request, "AccessProjectCreate")
+        return await run_in_threadpool(create_project_transaction, request, tenant_id, value)
 
     @app.get(
         "/v1/tenants/{tenant_id}/projects/{application_project_id}",
@@ -345,123 +357,21 @@ def create_app(settings, *, oidc_http=None, resolve_host=None):
                 fail(404)
             return output("ProjectProvisioningReceipt", row[0])
 
-    def model_permission(session, permission):
-        if permission not in session["project_permissions"]["permissions"]:
-            fail(403)
-
-    model_base = "/v1/tenants/{tenant_id}/projects/{application_project_id}/model-connections"
-
-    @app.get(model_base, operation_id="list_project_model_connections")
-    def list_models(request: Request, tenant_id: str, application_project_id: str):
-        with domain.session(request, application_project_id, tenant_id, content=True) as (
-            db,
-            session,
-            visible,
-        ):
-            model_permission(session, "project.models.read")
-            page = Page(
-                request,
-                domain.secret,
-                session,
-                visible,
-                "model-connections",
-                application_project_id,
-            )
-            rows = db.execute(
-                "SELECT sha256(convert_to(connection_id,'UTF8')) AS page_key,record "
-                "FROM aep.model_connections WHERE tenant_id=%s AND application_project_id=%s "
-                "AND sha256(convert_to(connection_id,'UTF8'))>%s ORDER BY page_key LIMIT %s",
-                (tenant_id, application_project_id, page.after, page.limit + 1),
-            ).fetchall()
-            return output("ModelConnectionPage", page.response(rows))
-
-    @app.get(model_base + "/{id}", operation_id="get_project_model_connection")
-    def get_model(request: Request, tenant_id: str, application_project_id: str, id: str):
-        query(request)
-        with domain.session(request, application_project_id, tenant_id, content=True) as (
-            db,
-            session,
-            _visible,
-        ):
-            model_permission(session, "project.models.read")
-            row = db.execute(
-                "SELECT record FROM aep.model_connections WHERE connection_id=%s", (id,)
-            ).fetchone()
-            if row is None:
-                fail(404)
-            return output("ModelConnection", row[0])
-
-    @app.post(model_base, operation_id="create_project_model_connection")
-    async def create_model(request: Request, tenant_id: str, application_project_id: str):
-        query(request)
-        value = await body(request, "ModelConnectionCreate")
-        with domain.session(request, application_project_id, tenant_id, content=True) as (
-            db,
-            session,
-            _visible,
-        ):
-            key = domain.mutation(request, session, "project.models.manage", config.public_origin)
-            result = domain.admitted(
-                db,
-                session,
-                key,
-                "create_project_model_connection",
-                request.url.path,
-                value,
-                lambda _digest: domain.model(
-                    db, session, application_project_id, value["settings"]
-                ),
-            )
-        return admitted_response(result)
-
-    @app.post(model_base + "/{id}/revisions", operation_id="revise_project_model_connection")
-    async def revise_model(request: Request, tenant_id: str, application_project_id: str, id: str):
-        query(request)
-        value = await body(request, "ModelConnectionRevision")
-        with domain.session(request, application_project_id, tenant_id, content=True) as (
-            db,
-            session,
-            _visible,
-        ):
-            key = domain.mutation(request, session, "project.models.manage", config.public_origin)
-
-            def produce(_digest):
-                row = db.execute(
-                    "SELECT record FROM aep.model_connections WHERE connection_id=%s FOR UPDATE",
-                    (id,),
-                ).fetchone()
-                if row is None:
-                    fail(404)
-                if (
-                    row[0]["revision"] != value["expected_revision"]
-                    or row[0]["active_revision"] is not None
-                ):
-                    fail(409)
-                return domain.model(db, session, application_project_id, value["settings"], row[0])
-
-            result = domain.admitted(
-                db,
-                session,
-                key,
-                "revise_project_model_connection",
-                request.url.path,
-                value,
-                produce,
-            )
-        return admitted_response(result)
-
     @app.get("/v1/agent-tasks/{id}/permissions", operation_id="get_task_permissions")
     def get_task_permissions(request: Request, id: str):
         query(request)
         with domain.session(request, resource=("task", id)) as (db, session, _visible):
             return output("TaskPermissionReview", task_permissions.view(db, session, id))
 
-    async def decide_permission(request, id, definition):
-        query(request)
-        value = await body(request, definition)
+    def decide_permission_transaction(request, id, value):
         with domain.session(request, resource=("approval", id)) as (db, session, _visible):
             result = task_permissions.admit(db, session, request, id, value, config.public_origin)
         return admitted_response(result)
+
+    async def decide_permission(request, id, definition):
+        query(request)
+        value = await body(request, definition)
+        return await run_in_threadpool(decide_permission_transaction, request, id, value)
 
     @app.post("/v1/approvals/{id}/approve", operation_id="approve_proposal")
     async def approve_proposal(request: Request, id: str):
@@ -478,6 +388,35 @@ def create_app(settings, *, oidc_http=None, resolve_host=None):
             return output("CommandReceipt", task_permissions.receipt(db, session, id))
 
     install_routes(
+        app,
+        domain,
+        body=body,
+        query=query,
+        output=output,
+        admitted_response=admitted_response,
+        origin=config.public_origin,
+    )
+
+    install_federation_routes(
+        app,
+        domain,
+        profiles=federation_profiles,
+        body=body,
+        query=query,
+        output=output,
+        admitted_response=admitted_response,
+        origin=config.public_origin,
+    )
+    install_agent_routes(
+        app,
+        domain,
+        body=body,
+        query=query,
+        output=output,
+        admitted_response=admitted_response,
+        origin=config.public_origin,
+    )
+    install_model_routes(
         app,
         domain,
         body=body,

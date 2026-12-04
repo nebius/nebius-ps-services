@@ -10,6 +10,39 @@ Foreign deep links do not select a project. Logout clears both areas. Agent
 creation/execution and support workflows are explicitly pending, with no fake data
 or unsupported API commands.
 
+The scoped Agent Execution area loads the release-owned profile catalog only with
+current `project.agents.read` permission. Users can preview the nine profiles or
+choose Custom as a blank General starting point. Responses are schema-validated;
+scope changes, logout and shared client invalidation clear previews and reject late
+results. Profile selection grants nothing and does not save or activate an agent.
+See the [profile catalog guide](../docs/development/agent-profile-catalog.md).
+
+Saved drafts can be listed, opened and revised through Purpose → Capabilities →
+Review. The editor preserves existing capability settings and submits the exact
+expected revision. It validates returned scope, settings and revision, rejects
+older projections, and clears protected content when scope or access changes.
+New draft creation in the UI, configuration checks and activation remain pending.
+
+Model connections have their own tenant/project owner selector and permission
+checks. Users can create metadata drafts, inspect them, and save immutable
+revisions using the expected revision. Tenant administration does not require
+project membership; model access does not require agent access. Managed and
+self-hosted provider metadata remain unverified draft intent. These forms do not
+stage credentials, contact providers, or activate connections. See the
+[model draft guide](../docs/development/model-connection-drafts.md).
+
+Uncertain model creation also leaves an opaque operation marker in the existing
+session client, preventing a fresh create after owner navigation or access
+refresh. Validated late success clears only its own marker; a denial on a later
+retry does not prove that the original request had no effect. The guard is
+in-memory and ends at sign-out, client disposal or full page reload.
+
+Uncertain saves retain their payload and retry key in memory. Explicit retry
+requires a valid server-advertised window, checked against both elapsed clocks;
+page lifecycle changes revoke retry permission. Missing or expired timing,
+conflicts and uncertain outcomes require checking the latest revision. Validation
+rejections leave input editable. No mutation is automatically replayed.
+
 Session credentials remain in Secure HttpOnly cookies; CSRF exists only in
 memory. Query keys include principal, tenant, project and authorization
 revisions. Scope changes cancel requests through body consumption, dispose

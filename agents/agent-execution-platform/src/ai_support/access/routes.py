@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 
 from fastapi import Request
+from starlette.concurrency import run_in_threadpool
 
 from ai_support.access.service import ProjectAccess
 from ai_support.domain import fail
@@ -33,11 +34,9 @@ def install_routes(app, domain, *, body, query, output, admitted_response, origi
             )
             return output(definition, value)
 
-    async def command(
-        request, tenant, project, operation, definition, response_schema, method, resource=None
+    def command_transaction(
+        request, tenant, project, operation, response_schema, method, value, resource
     ):
-        query(request)
-        value = await body(request, definition)
         with domain.session(request, project, tenant, authorization_write=True) as (
             db,
             session,
@@ -53,6 +52,23 @@ def install_routes(app, domain, *, body, query, output, admitted_response, origi
 
             result = domain.admitted(db, session, key, operation, request.url.path, value, produce)
         return admitted_response(result)
+
+    async def command(
+        request, tenant, project, operation, definition, response_schema, method, resource=None
+    ):
+        query(request)
+        value = await body(request, definition)
+        return await run_in_threadpool(
+            command_transaction,
+            request,
+            tenant,
+            project,
+            operation,
+            response_schema,
+            method,
+            value,
+            resource,
+        )
 
     @app.get(base + "/groups", operation_id="project_list_access_groups")
     def groups(request: Request, tenant_id: str, application_project_id: str):
