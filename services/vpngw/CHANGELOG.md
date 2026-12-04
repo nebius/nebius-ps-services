@@ -13,6 +13,25 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [nebius-vpngw-v0.8.0] - 2026-12-03
 
+- Stop the VM-HA warm-standby rearm service from holding the rearm lock for
+  cloud reads every second when it has nothing to do (#305). With the standby
+  Running, or with a receipt the peer's ownership has superseded, each pass
+  still made three provider reads and rewrote its checkpoint and status, so the
+  tunnel runtime, transfer effects, restoration completion and promotion receipt
+  commit, which try that lock once, skipped about half their passes. These
+  outcomes are now remembered:
+  - A new receipt, checkpoint, peer binding, restoration or auto-healing record,
+    retry request or accepted Start still acts on the next pass.
+  - The owner re-reads every 30 seconds while the standby's last heartbeat is
+    at most 5 seconds old, or older than the 30-second auto-healing window.
+  - Between 5 and 30 seconds, while auto-healing could still restart a stopped
+    standby, it re-reads on every pass as before, so that restart keeps its
+    timing.
+  - Cached Running passes read fresh accepted heartbeat evidence through one
+    retained store reader, avoiding repeated directory fsyncs under the lock.
+  - A transfer effect deferred because the lock is busy is now logged as a
+    `writer-busy` VM-HA effect event.
+
 - Refine VM-HA DHCP-renewal readiness for BGP-only owners, warm standbys and
   promotion (#253). Overlapping configured, learned or retained workload
   prefixes, including defaults, require proven effective-route equivalence;

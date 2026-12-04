@@ -7357,6 +7357,22 @@ and rearm bound to the current promotion. It does not depend on the standby's
 cloud-progress promotion flag. This advisory projection grants no cloud effect or
 promotion authority; CLI terminal cloud and route checks remain unchanged.
 
+The independent rearm loop remembers settled Running and superseded-receipt
+outcomes for at most 30 seconds, reducing cloud reads and durable status writes
+under the shared writer lock. Receipt, checkpoint, peer binding, restoration,
+policy or recovery changes invalidate reuse; retry requests, accepted Starts and
+inhibition checks retain their immediate paths. A Running outcome reads the
+current accepted heartbeat/replay pair on every pass through one retained store
+reader, without reconstructing or fsyncing the store. Missing, corrupt or
+unreadable peer evidence is expired. Evidence at most five seconds old or older
+than thirty seconds uses the bounded backstop; the intervening quiet band
+reobserves cloud state every pass, and every band change reobserves immediately.
+This cache defers observations only: it cannot authorize Start, forwarding,
+ownership transfer or readiness. Writer-busy transfer deferrals are logged.
+Focused rearm/runtime/restoration tests cover invalidation, the auto-healing
+admission window and no fsyncs on cached Running passes with present or absent
+heartbeat evidence. This does not complete REQ-026's broader live qualification.
+
 Refresh peer after slow observations and at final automatic Stop admission.
 Fresh independently sampled serving-path health plus current candidate-observed
 exact owner suppresses cloud-delay-only suspicion. Serving requires observed active
