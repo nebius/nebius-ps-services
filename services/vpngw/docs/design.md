@@ -15348,12 +15348,16 @@ customer deployment and release publication remain outside this focused scope.
 
 <!-- /FEATURE: FEAT-049 -->
 
-<!-- FEATURE: FEAT-050 reqs=REQ-048 status=ready delivery=not-started priority=P1 version=1 -->
-### FEAT-050: Single Nebius API layer and cross-project workload subnets
+<!-- FEATURE: FEAT-050 reqs=REQ-048,REQ-049 status=ready delivery=verified priority=P1 version=1 -->
+### FEAT-050: Cross-project workload subnets on one Nebius VPC read layer
 
 #### Requirements Covered
 
-- REQ-048: Consolidate Nebius API access and support cross-project workload subnets.
+- REQ-048: Support workload subnets in a different project from the VPC.
+- REQ-049, in part: the VPC topology reads, one gateway-network resolver and
+  caller-owned request options, which every workload-subnet selection path now
+  shares. The remaining reads, every write submission, SDK construction and
+  operation settling (stages 5 and 6 of the plan) are left to a later feature.
 
 #### Context Evidence
 
@@ -15833,11 +15837,29 @@ mode, and aligned requirements, design, README and changelog.
 
 #### Implementation Evidence
 
-Not started.
+Stages 1 to 4 are delivered. `src/nebius_vpngw/nebius/` (`vpc`, `policy`, `errors`,
+`quotas`) holds one gateway-network resolver, `VpcObservation` and `Scope`.
+Ordinary discovery, VM-HA target selection and verification, the HA table
+inventory, `list-routes-local`, provisioning inventory and the support bundle read
+the VPC through it. Every mode keeps one route table per managed subnet (4a), and
+workload subnets of other projects are selected in every mode behind a
+release-capability gate (4b). A source-audit test refuses a VPC read request built
+outside the package, except allowlisted files that each name the REQ-049 stage that
+moves them. VM-HA approvals bind `vm_ha_approval_view`, which leaves out the live
+owner's BGP churn and retained-table rows.
 
 #### Verification Evidence
 
-Not started.
+Locally, make check passed with 10,360 unit tests, ruff and mypy, and 161
+integration tests passed. Live, on a landing-zone lab (VPC, route tables and
+gateway in one project, workload subnets in another), from 2026-12-02 to
+2026-12-04: an ordinary gateway upgraded from main converted its shared tables,
+enabled enforced routing and was destroyed; a VM-HA pair was applied, failed over
+(84.9-second cutover), exported a support bundle, converted to enforced routing
+while traffic flowed and was destroyed. Workload-project traffic crossed the tunnel
+in each mode. Each lab finding was fixed with regression tests and is listed in the
+changelog. The route-scope removal and missing-standby approval fixes have local
+evidence only.
 
 <!-- /FEATURE: FEAT-050 -->
 
