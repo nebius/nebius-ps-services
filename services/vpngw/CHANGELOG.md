@@ -67,6 +67,13 @@ All notable changes to this project are tracked here. This changelog follows
   matches, so preview again; a VM-HA apply interrupted under an earlier
   release may refuse to resume with this one, so finish it with the release
   that started it before upgrading.
+- Apply a VM-HA route-scope removal whose old route table still holds routes.
+  The review read that retained table to check for lingering managed routes
+  and bound its routes into the approval, but the apply's reread skipped it, so
+  any route there, even default egress, stopped the apply with
+  `approval-state-changed`. The approval now leaves retained tables out; the
+  apply rereads the same tables and refuses if a managed route appeared there
+  since the review.
 - Select workload subnets of other projects in every mode (ordinary and VM-HA,
   with or without enforced routing): a subnet of any project attached to the
   gateway's VPC qualifies when `gateway.local_prefixes` covers it (landing zones),

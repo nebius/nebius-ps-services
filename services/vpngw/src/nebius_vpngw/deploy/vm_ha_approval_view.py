@@ -21,6 +21,12 @@ tolerate, keyed on the observed route targets:
 - in an HA route table plan, the same routes' source snapshots and copy
   requests (``plan_without_owner_bgp``).
 
+The view also leaves out the rows of retained route tables: tables the ACTIVE
+lifecycle still binds but the current scope no longer selects. Review reads them
+only to prove that no managed route lingers before a route-scope removal; apply
+rereads them, proves it again and then drops them (``cli._vm_ha_apply_observation``),
+as no other observation reads them.
+
 Every other leaf stays bound exactly. The view is used by the migration and
 recovery approvals, the missing standby replacement approval and automatic
 upgrade admission. Other VM-HA authority (failed-passive replacement,
@@ -39,9 +45,28 @@ from typing import Any
 from ..schema import VMHARouteTarget
 
 
-def approval_view(observation: Mapping[str, Any], *, cluster_id: str) -> dict[str, Any]:
-    """A copy of ``observation`` less the live owner's route churn."""
+def without_retained_rows(observation: Mapping[str, Any]) -> dict[str, Any]:
+    """A copy of ``observation`` without the rows of retained route tables.
+
+    Every route row belongs to an observed target's table or to a retained table
+    (``vm_manager._vm_ha_retained_route_rows``), so this equals the observation
+    taken without retained tables.
+    """
     view = deepcopy(dict(observation))
+    routes, targets = view.get("routes"), view.get("route_targets")
+    if isinstance(routes, list) and isinstance(targets, list):
+        tables = {VMHARouteTarget.model_validate(raw).route_table_id for raw in targets}
+        view["routes"] = [
+            row
+            for row in routes
+            if not isinstance(row, dict) or str(row.get("route_table_id")) in tables
+        ]
+    return view
+
+
+def approval_view(observation: Mapping[str, Any], *, cluster_id: str) -> dict[str, Any]:
+    """A copy of ``observation`` less the live owner's route churn and retained tables."""
+    view = without_retained_rows(observation)
     shared = view.get("shared_allocation")
     allocation = ""
     if isinstance(shared, dict):

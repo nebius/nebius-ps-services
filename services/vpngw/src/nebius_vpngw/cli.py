@@ -5761,6 +5761,41 @@ def _vm_ha_retained_route_tables(lifecycle_state: t.Any) -> tuple[str, ...]:
     return tuple(sorted(tables))
 
 
+def _vm_ha_apply_observation(
+    observer: t.Any,
+    plan: ResolvedDeploymentPlan,
+    *,
+    retained_route_tables: tuple[str, ...],
+    lifecycle_state: t.Any,
+    adoption: t.Mapping[str, t.Any] | None,
+    fallback: t.Mapping[str, object],
+) -> dict[str, object]:
+    """Reread the cloud at apply over the reviewed scope, less retained tables.
+
+    Review read the retained route tables to prove that no managed route lingers
+    in a table an approved route-scope adoption removes. Apply rereads the same
+    tables and proves it again, so a managed route written there since the review
+    refuses. The returned observation leaves those rows out, as every later
+    observation does, so the transaction it starts compares byte-stably.
+    """
+
+    from .deploy.vm_ha_approval_view import without_retained_rows
+
+    if not callable(observer):
+        return without_retained_rows(fallback)
+    observed = observer(
+        plan.gateway_group,
+        plan.gateway.get("local_prefixes"),
+        retained_route_tables=retained_route_tables,
+    )
+    if adoption is not None and lifecycle_state is not None:
+        from .deploy.vm_ha_prehost import route_scope_transition
+
+        if route_scope_transition(lifecycle_state, observed) != adoption:
+            raise PreparationBlocked("approval-state-changed")
+    return without_retained_rows(observed)
+
+
 def _vm_ha_release_record_update(
     artifact: t.Any,
     hostname: str,
@@ -9178,14 +9213,17 @@ def _apply_impl(
     vm_ha_approval_observation: dict[str, object] | None = None
     vm_ha_approval_current_state: dict[str, object] | None = None
     vm_ha_approval_kind: str | None = None
+    # Apply rereads exactly the retained tables this review read.
+    vm_ha_approval_retained_tables: tuple[str, ...] = ()
     if plan.vm_ha is not None:
         assert vm_ha_credential_plan is not None
         observer = getattr(discovery_manager, "observe_vm_ha_migration_state", None)
         if callable(observer):
+            vm_ha_approval_retained_tables = _vm_ha_retained_route_tables(lifecycle_state)
             vm_ha_approval_observation = observer(
                 plan.gateway_group,
                 plan.gateway.get("local_prefixes"),
-                retained_route_tables=_vm_ha_retained_route_tables(lifecycle_state),
+                retained_route_tables=vm_ha_approval_retained_tables,
             )
         else:
             # Bounded compatibility for injected offline managers. The real
@@ -11429,10 +11467,13 @@ def _apply_impl(
         assert vm_ha_approval_kind is not None
         assert migration_plan_digest is not None
         observer = getattr(discovery_manager, "observe_vm_ha_migration_state", None)
-        fresh_observation = (
-            observer(plan.gateway_group, plan.gateway.get("local_prefixes"))
-            if callable(observer)
-            else vm_ha_approval_observation
+        fresh_observation = _vm_ha_apply_observation(
+            observer,
+            plan,
+            retained_route_tables=vm_ha_approval_retained_tables,
+            lifecycle_state=lifecycle_state,
+            adoption=vm_ha_route_scope_adoption,
+            fallback=vm_ha_approval_observation,
         )
         if lifecycle_state is not None:
             validate_retained_route_scope(

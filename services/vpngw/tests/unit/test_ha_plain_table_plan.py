@@ -1208,6 +1208,22 @@ def test_owner_bgp_churn_between_review_and_apply_keeps_the_approval(world, monk
     assert _approval(monkeypatch, current, kind) == approval
 
 
+def test_retained_table_rows_do_not_bind_the_approval(world, monkeypatch):
+    """Review reads retained tables only for the removal check; apply drops them."""
+    from nebius_vpngw.deploy.vm_ha_approval_view import without_retained_rows
+
+    _bgp_scene(world)
+    _, applied = _reviewed(world)
+    reviewed = json.loads(json.dumps(applied))
+    egress = {**reviewed["routes"][0], "allocation_id": "", "authority_labels": {}}
+    reviewed["routes"].append(
+        {**egress, "route_id": "egress", "route_table_id": "retained", "prefix": "0.0.0.0/0"}
+    )
+
+    assert without_retained_rows(reviewed) == applied
+    assert _approval(monkeypatch, reviewed) == _approval(monkeypatch, applied)
+
+
 @pytest.mark.parametrize(
     "change", ["customer-spec", "customer-added", "owner-static", "allocation-owner"]
 )
@@ -1266,20 +1282,20 @@ def test_the_observation_view_drops_only_the_live_owners_bgp_rows(world):
     kept = {
         "other-cluster": {**bgp, "route_id": "other-cluster", "authority_labels": labels("other")},
         "other-hop": {**bgp, "route_id": "other-hop", "allocation_id": "elsewhere"},
-        "other-table": {**bgp, "route_id": "other-table", "route_table_id": "retained"},
         "static-kind": {
             **bgp,
             "route_id": "static-kind",
             "authority_labels": labels(kind=ManagedRouteKind.STATIC),
         },
     }
-    observation["routes"] += list(kept.values())
+    # A retained table's rows are removal evidence, never approved state.
+    retained = {**bgp, "route_id": "retained", "route_table_id": "retained", "allocation_id": ""}
+    observation["routes"] += [*kept.values(), retained]
     view = approval_view(observation, cluster_id=CLUSTER)
 
     assert [row["route_id"] for row in view["routes"] if row["prefix"] == "192.168.1.0/24"] == [
         "other-cluster",
         "other-hop",
-        "other-table",
         "static-kind",
     ]
     assert "resource_revision" not in view["shared_allocation"]

@@ -15547,10 +15547,23 @@ approval drops three things:
   (`ha_enforced_tables.plan_without_owner_bgp`).
 
 The rule matches AC-007: a BGP approval binds the peers and the destination policy,
-not the destinations learned under them. Everything else stays bound exactly,
-including the owner's static and enforced routes, other clusters' and unlabelled
-routes, routes in retained tables and the allocation's identity and owner. Only
-approval digests use the view. The apply still freezes and executes the plan it
+not the destinations learned under them. Everything else in the target tables
+stays bound exactly, including the owner's static and enforced routes, other
+clusters' and unlabelled routes, and the allocation's identity and owner. Only
+approval digests use the view.
+
+The view also leaves out the rows of retained route tables: tables the ACTIVE
+lifecycle still binds but the current scope no longer selects. Review reads them
+only so `route_scope_transition` can prove that no managed route lingers in a
+table a route-scope adoption removes. No later observation reads them, so an
+approval that bound them could never match the apply's reread: a scope removal
+whose old table still held any route, even its default egress, stopped with
+`approval-state-changed`. Apply now rereads exactly the tables the review read
+(`cli._vm_ha_apply_observation`), recomputes the adoption and refuses unless it
+equals the approved one, so a managed route written there since the review
+refuses with `managed-route-scope-changed`. It then drops those rows
+(`vm_ha_approval_view.without_retained_rows`) before the observation is stored,
+so the new transaction compares byte-stably with every later observation. The apply still freezes and executes the plan it
 observes, and the stored observation, bindings, current-state digest and effect
 guards are unchanged. The view changes these digests, so a preview or a pending
 VM-HA command written by an earlier release no longer matches and is refused as
