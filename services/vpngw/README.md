@@ -6077,19 +6077,30 @@ an already-running standby.
 
 Passive maintenance never enables forwarding, rewrites sysctls, creates peer
 or local-prefix routes, reloads services, or changes cloud/VPC state. Passive
-readiness and `status` remain degraded while either prohibited route artifact
-is present or cannot be observed exactly.
+readiness remains degraded while table-220 state is present or unproven, or
+while the broad route is not clean or admitted by the BGP-only proof below.
 
-An already-active BGP-only VM-HA owner can remain healthy during DHCP renewal
-when fresh native evidence proves that the single broad route belongs to DHCP
-on its physical interface and cannot divert any configured BGP peer. Every peer
-must retain its exact `/32` route, assigned local source and expected active XFRM
-interface, and an unforced kernel lookup must select that path. No configured,
-retained or learned VPN workload prefix may overlap APIPA. Missing or ambiguous
-evidence, custom IPv4 policy rules, static or mixed routing, passive state and
-promotion remain strict.
-Table-220, underlay, destination-protection and cloud ownership checks still apply;
-the routing owner continues removing the broad route through normal maintenance.
+A BGP-only VM-HA owner, warm standby or member in promotion can retain
+readiness during DHCP renewal when fresh native evidence proves the broad
+route harmless. Every configured peer must retain its exact XFRM `/32`, local
+source address and interface identity, with an unforced lookup selecting that
+path. The route must belong to networkd DHCP on the physical interface under
+canonical IPv4 policy rules.
+
+If any configured, retained or learned VPN workload prefix overlaps APIPA,
+including a default or split default, the broad route must also duplicate the
+actual kernel default. This requires one preferred plain unicast default with
+the same gateway, device and source, no selector-specific defaults and no
+covering `/1`–`/15` route. The proof refreshes this evidence after peer lookups;
+missing, ambiguous or changed evidence fails closed. A learned BGP default
+alone does not fail the proof when the kernel still uses the equivalent
+physical default.
+
+Static and mixed pairs, cold standby and blocked authority remain strict.
+Table-220, underlay, destination protection, fencing and cloud ownership checks
+still apply. Normal maintenance still removes the broad route. The separate
+observational routing-health table keeps its existing broad-route error
+classification; a DHCP protocol tag alone does not establish harmlessness.
 
 **Why This Three-Layer Approach?**
 

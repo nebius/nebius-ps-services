@@ -1871,7 +1871,7 @@ class SystemDataPlaneRuntime:
                 export_state = BGPExportState.MATCH
         dhcp_apipa_paths_proven = False
         if (
-            mode is DataPlaneMode.ACTIVE
+            mode in (DataPlaneMode.PASSIVE, DataPlaneMode.ORIGINATING, DataPlaneMode.ACTIVE)
             and self.configured_bgp_sessions
             and not self.tunnel_cold_passive
             and not self.static_tunnel_names
