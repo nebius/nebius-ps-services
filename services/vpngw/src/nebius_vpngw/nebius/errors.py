@@ -1,3 +1,13 @@
+def is_nebius_request_error(error: BaseException | None) -> bool:
+    if error is None:
+        return False
+    try:
+        from nebius.aio.service_error import RequestError
+    except ImportError:
+        return False
+    return isinstance(error, RequestError)
+
+
 def nebius_request_error_code(error: BaseException | None) -> str | None:
     """The status code name of a typed Nebius SDK request error, else ``None``.
 
@@ -5,13 +15,7 @@ def nebius_request_error_code(error: BaseException | None) -> str | None:
     whatever its attributes or message say, has no code.
     """
 
-    if error is None:
-        return None
-    try:
-        from nebius.aio.service_error import RequestError
-    except ImportError:
-        return None
-    if not isinstance(error, RequestError):
+    if not is_nebius_request_error(error):
         return None
     name = getattr(getattr(getattr(error, "status", None), "code", None), "name", None)
     return name if isinstance(name, str) and name else None
@@ -54,10 +58,11 @@ class NebiusIdentityError(RuntimeError):
     which table it uses cannot be told yet).
     """
 
-    def __init__(self, kind: str, field: str) -> None:
+    def __init__(self, kind: str, field: str, *, response_missing: bool = False) -> None:
         super().__init__(f"{kind} lookup returned an inexact identity")
         self.kind = kind
         self.field = field
+        self.response_missing = response_missing
 
 
 class NetworkResolutionError(RuntimeError):

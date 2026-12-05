@@ -1,5 +1,6 @@
 """Accepted receipts must reach their originating service without another mutation."""
 
+import json
 from copy import deepcopy
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -205,3 +206,74 @@ def test_ha_route_receipt_uses_origin_and_exact_operation_identity(monkeypatch, 
     service.operation_service.assert_called_once_with()
     service.create.assert_not_called()
     service.delete.assert_not_called()
+
+
+@pytest.mark.parametrize("successful", [True, False])
+def test_rearm_port_reopens_terminal_outcome_before_separate_ack(tmp_path, monkeypatch, successful):
+    from nebius_vpngw.agent.vm_ha_rearm import (
+        REARM_CHECKPOINT_PATH,
+        RearmCheckpoint,
+        SDKRearmCloudPort,
+        _write_checkpoint,
+    )
+    from nebius_vpngw.deploy.vm_ha_cloud import PermanentHACloudError
+
+    path = tmp_path / "rearm-cloud-operation.json"
+    binding = SimpleNamespace(nodes=[SimpleNamespace(node_id="node", compute_id="vm")])
+
+    def reopen():
+        return SDKRearmCloudPort(object(), journal=VMHACloudOperationJournal(path), binding=binding)
+
+    _write_checkpoint(
+        tmp_path / REARM_CHECKPOINT_PATH.name,
+        RearmCheckpoint("promotion", "node", "revision", "action", "starting", 0.0),
+    )
+    operation = SimpleNamespace(
+        id="opaque",
+        resource_id="vm",
+        done=lambda: True,
+        successful=lambda: successful,
+        sync_wait=Mock(side_effect=AssertionError("nonblocking Start waited")),
+    )
+    service = Mock()
+    service.start.return_value.wait.return_value = operation
+    lookup = service.operation_service.return_value.get
+    lookup.return_value.wait.return_value = operation
+    monkeypatch.setattr(compute, "InstanceServiceClient", lambda sdk: service)
+    original = reopen()
+    if successful:
+        original.start_instance("vm", "action")
+        # Even re-entry through submission while already terminal retains acceptance.
+        reopen().start_instance("vm", "action")
+    else:
+        with pytest.raises(PermanentHACloudError):
+            original.start_instance("vm", "action")
+
+    accepted = AcceptedCloudOperation("action", "start-instance", "opaque")
+    assert reopen().accepted_operation() == accepted
+    if successful:
+        reopen().finalize_accepted_start(accepted)
+    else:
+        with pytest.raises(PermanentHACloudError):
+            reopen().finalize_accepted_start(accepted)
+
+    result = json.loads((tmp_path / "rearm-operation-result.json").read_text())
+    assert result["cloud_operation_id"] == accepted.cloud_operation_id
+    assert result["successful"] is successful
+
+    calls_before_restart = lookup.call_count
+    assert calls_before_restart == (2 if successful else 1)
+    assert lookup.call_args.args[0].id == "opaque"
+    after_crash = reopen()
+    assert after_crash.accepted_operation() == accepted
+    if successful:
+        after_crash.finalize_accepted_start(accepted)
+    else:
+        with pytest.raises(PermanentHACloudError):
+            after_crash.finalize_accepted_start(accepted)
+    assert lookup.call_count == calls_before_restart
+    assert after_crash.accepted_operation() == accepted
+    after_crash.acknowledge_accepted_start(accepted)
+    assert reopen().accepted_operation() is None
+    service.start.assert_called_once()
+    operation.sync_wait.assert_not_called()

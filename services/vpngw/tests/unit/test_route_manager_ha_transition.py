@@ -1066,17 +1066,13 @@ def test_sdk_route_replace_restores_original_route_when_new_create_fails(monkeyp
 
     class Client:
         def delete(self, request, **_kwargs) -> Pending:
-            assert request == {"id": "route-old"}
+            assert request.id == "route-old"
             return Pending()
 
     backend = NebiusSDKRouteBackend(object())
     observations = deque(((original,), (original,), ()))
     monkeypatch.setattr(backend, "_raw_routes", lambda _route_table_id: observations.popleft())
-    monkeypatch.setattr(
-        backend,
-        "_client_types",
-        lambda: (lambda _sdk: Client(), object, lambda **kwargs: kwargs, *([object] * 5)),
-    )
+    monkeypatch.setattr("nebius.api.nebius.vpc.v1.RouteServiceClient", lambda _sdk: Client())
 
     class FailedOperation:
         def sync_wait(self, **_kwargs) -> None:
@@ -1302,11 +1298,7 @@ def test_sdk_route_resumes_accepted_create_without_resubmit(
         def create(self, *_args, **_kwargs):
             raise AssertionError("an accepted route operation must not be resubmitted")
 
-    monkeypatch.setattr(
-        backend,
-        "_client_types",
-        lambda: (lambda _sdk: Client(), *([lambda **kwargs: kwargs] * 7)),
-    )
+    monkeypatch.setattr("nebius.api.nebius.vpc.v1.RouteServiceClient", lambda _sdk: Client())
     monkeypatch.setattr(backend, "_resume_operation", lambda operation_id: Operation())
     observations = iter((None, "route-created"))
     monkeypatch.setattr(
@@ -1365,11 +1357,7 @@ def test_sdk_route_replays_same_idempotent_create_when_lookup_is_unsupported(
 
     create = MagicMock(return_value=SimpleNamespace(wait=lambda: Operation()))
     client = SimpleNamespace(create=create)
-    monkeypatch.setattr(
-        backend,
-        "_client_types",
-        lambda: (lambda _sdk: client, *([lambda **kwargs: kwargs] * 7)),
-    )
+    monkeypatch.setattr("nebius.api.nebius.vpc.v1.RouteServiceClient", lambda _sdk: client)
     monkeypatch.setattr(
         backend,
         "_resume_operation",
@@ -1427,11 +1415,7 @@ def test_sdk_route_retains_accepted_create_when_wait_and_observation_are_ambiguo
         def sync_wait(self, **_kwargs) -> None:
             raise TimeoutError("poll interrupted")
 
-    monkeypatch.setattr(
-        backend,
-        "_client_types",
-        lambda: (lambda _sdk: object(), *([lambda **kwargs: kwargs] * 7)),
-    )
+    monkeypatch.setattr("nebius.api.nebius.vpc.v1.RouteServiceClient", lambda _sdk: object())
     monkeypatch.setattr(backend, "_resume_operation", lambda operation_id: Operation())
     monkeypatch.setattr(backend, "_observe_desired_route", lambda _mutation: None)
 
@@ -1468,11 +1452,7 @@ def test_sdk_route_rejects_mismatched_accepted_operation(tmp_path, monkeypatch) 
         ),
     )
     backend.set_mutation_checkpoint(store)
-    monkeypatch.setattr(
-        backend,
-        "_client_types",
-        lambda: (lambda _sdk: object(), *([lambda **kwargs: kwargs] * 7)),
-    )
+    monkeypatch.setattr("nebius.api.nebius.vpc.v1.RouteServiceClient", lambda _sdk: object())
     monkeypatch.setattr(backend, "_observe_desired_route", lambda _mutation: None)
 
     with pytest.raises(RuntimeError, match="different accepted"):
@@ -1630,11 +1610,7 @@ def test_sdk_route_restart_resumes_accepted_restore_without_creating_desired_rou
         def create(self, *_args, **_kwargs):
             raise AssertionError("an accepted rollback must not be resubmitted")
 
-    monkeypatch.setattr(
-        backend,
-        "_client_types",
-        lambda: (lambda _sdk: Client(), *([lambda **kwargs: kwargs] * 7)),
-    )
+    monkeypatch.setattr("nebius.api.nebius.vpc.v1.RouteServiceClient", lambda _sdk: Client())
     monkeypatch.setattr(backend, "_resume_operation", lambda _operation_id: Operation())
     monkeypatch.setattr(backend, "_observe_rollback_route", lambda _rollback: "restored-route")
 
@@ -1700,14 +1676,7 @@ def test_sdk_route_create_uses_canonical_bounded_request_kwargs(monkeypatch) -> 
             observed["kwargs"] = kwargs
             return Request()
 
-    def constructor(**kwargs):
-        return kwargs
-
-    monkeypatch.setattr(
-        backend,
-        "_client_types",
-        lambda: (lambda _sdk: Client(), *([constructor] * 7)),
-    )
+    monkeypatch.setattr("nebius.api.nebius.vpc.v1.RouteServiceClient", lambda _sdk: Client())
 
     operation, accepted = backend._create_operation(mutation)
 

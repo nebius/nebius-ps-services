@@ -18,7 +18,16 @@ from pathlib import Path
 from typing import Any
 
 from ..apply_approval import digest
-from ..nebius.vpc import route_is_redistributed, route_table_isolated
+from ..nebius.mutations import MUTATIONS
+from ..nebius.network_requests import allocation_route, create_table, subnet_update
+from ..nebius.operations import OperationIdentityError, accepted_operation, operation_success
+from ..nebius.vpc import (
+    get_route,
+    get_route_table,
+    get_subnet,
+    route_is_redistributed,
+    route_table_isolated,
+)
 from ..schema import VMHARouteTarget
 from .ordinary_route_conversion import copy_inventory, readback_matches, resolve
 from .ordinary_route_ownership import snapshot
@@ -33,7 +42,7 @@ from .replacement_cloud import (
     resource_id,
     typed_conversion_rejection,
 )
-from .vm_ha_cloud import clone_nebius_sdk_message, vm_ha_request_kwargs
+from .vm_ha_cloud import VM_HA_EXACT_READ, vm_ha_request_kwargs
 from .vm_ha_routes import ManagedRouteKind, ManagedRouteOwnership
 
 SCHEMA = "nebius-vpngw.ha-enforced-tables.v1"
@@ -279,17 +288,6 @@ def freeze(
     and history), gets its own private copy; selected subnets sharing a table
     each get one. ``None`` when no target needs a copy.
     """
-    from nebius.api.nebius.common.v1 import ResourceMetadata
-    from nebius.api.nebius.vpc.v1 import (
-        AllocationNextHop,
-        CreateRouteRequest,
-        CreateRouteTableRequest,
-        DestinationMatch,
-        NextHop,
-        RouteSpec,
-        RouteTableSpec,
-        UpdateSubnetRequest,
-    )
 
     from .enforced_predecessors import validate as validate_predecessors
     from .ordinary_route_ownership import labels as ordinary_labels
@@ -367,21 +365,15 @@ def freeze(
         # the plan is reviewed, so the dry run, the apply and any replay share it.
         revision = str(source.metadata.resource_version)
         plan["requests"]["table-" + subnet] = request_record(
-            CreateRouteTableRequest(
-                metadata=ResourceMetadata(
-                    parent_id=project,
-                    name="vpngw-ha-private-"
-                    + digest([cluster, subnet, table, desired, revision])[:24],
-                ),
-                spec=RouteTableSpec(network_id=target.network_id),
+            create_table(
+                project,
+                "vpngw-ha-private-" + digest([cluster, subnet, table, desired, revision])[:24],
+                target.network_id,
             ),
             subnet=subnet,
         )
         plan["requests"]["attach-" + subnet] = request_record(
-            UpdateSubnetRequest(
-                metadata=clone_nebius_sdk_message(source.metadata),
-                spec=clone_nebius_sdk_message(source.spec),
-            ),
+            subnet_update(source),
             subnet=subnet,
         )
         copied = copy_inventory(current)
@@ -424,14 +416,11 @@ def freeze(
                     else None
                 )
             plan["requests"]["enforce-" + digest([subnet, destination])[:32]] = request_record(
-                CreateRouteRequest(
-                    metadata=ResourceMetadata(parent_id=table, name="enforced-pending"),
-                    spec=RouteSpec(
-                        destination=DestinationMatch(cidr=destination),
-                        next_hop=NextHop(
-                            allocation=AllocationNextHop(id=allocation or "@shared-allocation")
-                        ),
-                    ),
+                allocation_route(
+                    table=table,
+                    name="enforced-pending",
+                    cidr=destination,
+                    allocation_id=allocation or "@shared-allocation",
                 ),
                 subnet=subnet,
                 managed_kind="enforced",
@@ -614,14 +603,6 @@ class Transition:
         return tuple(result)
 
     def verify(self, *, attached: bool, uncertain: bool = False) -> None:
-        from nebius.api.nebius.vpc.v1 import (
-            GetRouteRequest,
-            GetRouteTableRequest,
-            GetSubnetRequest,
-            RouteServiceClient,
-            RouteTableServiceClient,
-            SubnetServiceClient,
-        )
 
         from .route_manager import NebiusSDKRouteBackend
 
@@ -648,11 +629,7 @@ class Transition:
                 source["routes"], bgp, self.allocation
             ):
                 raise RuntimeError("HA source table changed during private-table preparation")
-            actual = (
-                SubnetServiceClient(self.sdk)
-                .get(GetSubnetRequest(id=subnet), **vm_ha_request_kwargs())
-                .wait()
-            )
+            actual = get_subnet(self.sdk, subnet_id=subnet, policy=VM_HA_EXACT_READ)
             original = resolve(self.plan["requests"]["attach-" + subnet], {}, {})
             operation = records.get(effect_key(digest(self.plan), 0, "attach-" + subnet))
             switched = operation is not None and operation["status"] == "settled"
@@ -684,11 +661,7 @@ class Transition:
         for label, row in self.plan["requests"].items():
             if "restoration" in row:
                 before = row["restoration"]
-                actual = (
-                    RouteServiceClient(self.sdk)
-                    .get(GetRouteRequest(id=before["id"]), **vm_ha_request_kwargs())
-                    .wait()
-                )
+                actual = get_route(self.sdk, route_id=before["id"], policy=VM_HA_EXACT_READ)
                 if snapshot(actual) != before:
                     raise RuntimeError("HA displaced predecessor changed before restoration")
             op = records.get(effect_key(digest(self.plan), 0, label))
@@ -704,10 +677,8 @@ class Transition:
                     raise RuntimeError("HA table operation is not settled")
                 continue
             if row["type"] == "CreateRouteTableRequest":
-                actual = (
-                    RouteTableServiceClient(self.sdk)
-                    .get(GetRouteTableRequest(id=op["resource_id"]), **vm_ha_request_kwargs())
-                    .wait()
+                actual = get_route_table(
+                    self.sdk, route_table_id=op["resource_id"], policy=VM_HA_EXACT_READ
                 )
                 if actual.metadata.id != op["resource_id"] or not readback_matches(actual, request):
                     raise RuntimeError("HA private table creation has no exact readback")
@@ -760,7 +731,6 @@ class Transition:
                 raise RuntimeError("HA private table contents differ from settled copy receipts")
 
     def prepare(self, *, admit) -> tuple[VMHARouteTarget, ...]:
-        from nebius.api.nebius.vpc.v1 import RouteServiceClient, RouteTableServiceClient
 
         with self.journal:
             self.journal.begin_plan(self.plan)
@@ -793,14 +763,10 @@ class Transition:
                 request = resolve_request(
                     self.plan, cloud.records, label, allocation=self.allocation
                 )
-                service = (
-                    RouteTableServiceClient(self.sdk)
-                    if row["type"] == "CreateRouteTableRequest"
-                    else RouteServiceClient(self.sdk)
-                )
+                submit = MUTATIONS[row["type"]].bind(self.sdk)
                 receipt = cloud.records.get(effect_key(digest(self.plan), 0, label))
                 settled = receipt is not None and receipt["status"] == "settled"
-                self._typed(cloud, cloud.mutate, label, request, service.create)
+                self._typed(cloud, cloud.mutate, label, request, submit)
                 if not settled:
                     self.verify(attached=False)
             # Replaying settled receipts has no cloud effects. Validate their
@@ -858,7 +824,6 @@ class Transition:
             self._require_copies_populated(tx["operations"])
 
     def cutover(self, *, quiescent) -> tuple[VMHARouteTarget, ...]:
-        from nebius.api.nebius.vpc.v1 import SubnetServiceClient
 
         with self.journal:
             tx = self.journal.state["transaction"]
@@ -888,7 +853,11 @@ class Transition:
                 # A denied attachment is typed and its receipt dropped: the
                 # caller's stopped pair stays stopped until a rerun attaches.
                 self._typed(
-                    cloud, cloud.mutate, label, request, SubnetServiceClient(self.sdk).update
+                    cloud,
+                    cloud.mutate,
+                    label,
+                    request,
+                    MUTATIONS["UpdateSubnetRequest"].bind(self.sdk),
                 )
             self.verify(attached=True)
             tx["phase"] = "attached"
@@ -993,21 +962,21 @@ def _delete_route(sdk: Any, route_id: str) -> None:
     """
     import uuid
 
-    from nebius.api.nebius.vpc.v1 import DeleteRouteRequest, RouteServiceClient
-
     from .vm_ha_cloud import wait_vm_ha_operation
 
     failure: Exception | None = None
     try:
-        request = RouteServiceClient(sdk).delete(
-            DeleteRouteRequest(id=route_id), **vm_ha_request_kwargs(str(uuid.uuid4()))
+        request = MUTATIONS["DeleteRouteRequest"].submit(
+            sdk,
+            MUTATIONS["DeleteRouteRequest"].new_request(id=route_id),
+            **vm_ha_request_kwargs(str(uuid.uuid4())),
         )
-        waiter = getattr(request, "wait", None)
-        operation = waiter() if callable(waiter) else request
+        operation = accepted_operation(request)
         wait_vm_ha_operation(operation)
-        successful = getattr(operation, "successful", None)
-        if callable(successful) and not successful():
+        if operation_success(operation) is False:
             raise RuntimeError("HA source route retirement operation did not succeed")
+    except OperationIdentityError:
+        raise
     except Exception as error:
         failure = error
     if _route_or_none(sdk, route_id) is not None:

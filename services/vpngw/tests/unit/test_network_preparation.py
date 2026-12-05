@@ -8,6 +8,7 @@ import pytest
 from grpc import StatusCode
 from nebius.aio.service_error import RequestError
 from nebius.api.nebius.common.v1 import ResourceMetadata
+from nebius.api.nebius.vpc import v1 as vpc_v1
 from nebius.api.nebius.vpc.v1 import IPv4PrivateSubnetPools
 
 from nebius_vpngw.deploy.vm_manager import VMManager
@@ -54,7 +55,7 @@ def _route_table():
 
 def _route(*, cidr: str = "0.0.0.0/0", default_egress: bool = True, name: str = "route"):
     return SimpleNamespace(
-        metadata=SimpleNamespace(id=f"{name}-id", name=name),
+        metadata=SimpleNamespace(id=f"{name}-id", name=name, parent_id="route-table-1"),
         spec=SimpleNamespace(
             destination=SimpleNamespace(cidr=cidr),
             next_hop=SimpleNamespace(default_egress_gateway=default_egress),
@@ -63,8 +64,6 @@ def _route(*, cidr: str = "0.0.0.0/0", default_egress: bool = True, name: str = 
 
 
 def _install_clients(monkeypatch, *, subnet_client, route_table_client, route_client) -> None:
-    from nebius.api.nebius.vpc import v1 as vpc_v1
-
     monkeypatch.setattr(vpc_v1, "SubnetServiceClient", lambda _client: subnet_client)
     monkeypatch.setattr(vpc_v1, "RouteTableServiceClient", lambda _client: route_table_client)
     monkeypatch.setattr(vpc_v1, "RouteServiceClient", lambda _client: route_client)
@@ -157,7 +156,7 @@ def test_strict_subnet_create_rejects_exact_name_race_with_different_cidr(
         manager._ensure_vpngw_subnet(object(), spec, strict=True)
 
 
-def test_strict_subnet_lookup_distinguishes_absence_from_read_failure() -> None:
+def test_strict_subnet_lookup_distinguishes_absence_from_read_failure(monkeypatch) -> None:
     manager = VMManager(project_id="project-1", region="eu-north1")
     not_found = RequestError(SimpleNamespace(code=StatusCode.NOT_FOUND))  # type: ignore[arg-type]
     absent_client = SimpleNamespace(
@@ -165,9 +164,10 @@ def test_strict_subnet_lookup_distinguishes_absence_from_read_failure() -> None:
         list_by_network=Mock(return_value=_request(SimpleNamespace(items=[], next_page_token=""))),
     )
 
+    monkeypatch.setattr(vpc_v1, "SubnetServiceClient", lambda _sdk: absent_client)
     assert (
         manager._find_gateway_subnet(
-            absent_client,
+            object(),
             "network-1",
             "vpngw-subnet",
             strict=True,
@@ -179,19 +179,19 @@ def test_strict_subnet_lookup_distinguishes_absence_from_read_failure() -> None:
         get_by_name=Mock(side_effect=OSError("read unavailable")),
         list_by_network=Mock(),
     )
-    with pytest.raises(RuntimeError, match="Failed to classify"):
+    monkeypatch.setattr(vpc_v1, "SubnetServiceClient", lambda _sdk: failing_client)
+    with pytest.raises(RuntimeError, match="Failed to classify") as raised:
         manager._find_gateway_subnet(
-            failing_client,
+            object(),
             "network-1",
             "vpngw-subnet",
             strict=True,
         )
+    assert isinstance(raised.value.__cause__, OSError)
     failing_client.list_by_network.assert_not_called()
 
 
 def test_strict_network_auto_discovery_reads_all_pages_before_selecting(monkeypatch) -> None:
-    from nebius.api.nebius.vpc import v1 as vpc_v1
-
     not_found = RequestError(SimpleNamespace(code=StatusCode.NOT_FOUND))  # type: ignore[arg-type]
     networks = [
         SimpleNamespace(
@@ -225,7 +225,7 @@ def test_strict_network_auto_discovery_reads_all_pages_before_selecting(monkeypa
     assert network_client.list.call_count == 2
 
 
-def test_strict_subnet_exact_lookup_rejects_network_mismatch_without_listing() -> None:
+def test_strict_subnet_exact_lookup_rejects_network_mismatch_without_listing(monkeypatch) -> None:
     manager = VMManager(project_id="project-1", region="eu-north1")
     other_network = SimpleNamespace(
         metadata=SimpleNamespace(
@@ -240,9 +240,10 @@ def test_strict_subnet_exact_lookup_rejects_network_mismatch_without_listing() -
         list_by_network=Mock(),
     )
 
+    monkeypatch.setattr(vpc_v1, "SubnetServiceClient", lambda _sdk: subnet_client)
     with pytest.raises(RuntimeError, match="inexact identity"):
         manager._find_gateway_subnet(
-            subnet_client,
+            object(),
             "network-1",
             "vpngw-subnet",
             strict=True,
@@ -251,7 +252,7 @@ def test_strict_subnet_exact_lookup_rejects_network_mismatch_without_listing() -
     subnet_client.list_by_network.assert_not_called()
 
 
-def test_subnet_cidr_inventory_reads_every_page() -> None:
+def test_subnet_cidr_inventory_reads_every_page(monkeypatch) -> None:
     manager = VMManager(project_id="project-1", region="eu-north1")
     target = _subnet()
     target.spec.ipv4_private_pools = SimpleNamespace(
@@ -267,18 +268,16 @@ def test_subnet_cidr_inventory_reads_every_page() -> None:
         )
     )
 
-    assert manager._list_existing_subnet_networks(
-        subnet_client,
-        "network-1",
-    ) == [ipaddress.ip_network("172.16.20.0/28")]
+    monkeypatch.setattr(vpc_v1, "SubnetServiceClient", lambda _sdk: subnet_client)
+    assert manager._list_existing_subnet_networks(object(), "network-1") == [
+        ipaddress.ip_network("172.16.20.0/28")
+    ]
     assert subnet_client.list_by_network.call_count == 2
 
 
 def test_strict_pool_extension_preserves_concurrent_cidrs_and_binds_version(
     monkeypatch,
 ) -> None:
-    from nebius.api.nebius.vpc import v1 as vpc_v1
-
     def pool(version: int, *cidrs: str):
         return SimpleNamespace(
             id="pool-1",

@@ -18,6 +18,7 @@ from ..config_loader import (
     VMHALogicalManifests,
     VMHAReadinessRecord,
 )
+from ..nebius.allocations import allocation_service, get_allocation
 from ..schema import VMHARuntimeBinding
 from ..vm_ha_credentials import installed_vm_ha_credential_path
 from . import replacement_routes, security_groups
@@ -28,13 +29,13 @@ from .replacement_ha_runtime import Runtime
 from .replacement_ordinary import OrdinaryReplacement, configuration_digest, groups
 from .vm_diff import VMSpec
 from .vm_ha_cloud import (
+    VM_HA_EXACT_READ,
     AllocationOwner,
     InstanceCloudState,
     allocation_observation,
     clone_nebius_sdk_message,
     instance_cloud_state,
     network_interface_alias_allocation_ids,
-    vm_ha_request_kwargs,
 )
 from .vm_ha_lifecycle import (
     VMHALifecycleMember,
@@ -127,12 +128,10 @@ class HAReplacement(OrdinaryReplacement):
     def owner(self, members: tuple) -> Any:
         assert self.state is not None
         owner = lifecycle.owner(members, self.state.allocation_id)
-        from nebius.api.nebius.vpc.v1 import AllocationServiceClient, GetAllocationRequest
-
-        allocation = (
-            AllocationServiceClient(self.sdk)
-            .get(GetAllocationRequest(id=self.state.allocation_id), **vm_ha_request_kwargs())
-            .wait()
+        allocation = get_allocation(
+            allocation_service(self.sdk),
+            allocation_id=self.state.allocation_id,
+            policy=VM_HA_EXACT_READ,
         )
         if allocation_observation(self.state.allocation_id, allocation).owner != AllocationOwner(
             owner.compute_id, owner.network_interface_name

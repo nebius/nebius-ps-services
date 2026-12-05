@@ -226,3 +226,32 @@ def test_terminal_operation_failure_is_durable_but_never_success(tmp_path):
         cloud.settle(require_success=False)
         with pytest.raises(CloudOperationRejected):
             cloud.completed("stop")
+
+
+@pytest.mark.parametrize(("done", "code"), [(False, "ABORTED"), (True, "OK"), (True, None)])
+def test_unconfirmed_operation_failure_keeps_accepted_receipt(tmp_path, done, code):
+    desired = plan()
+    operation = SimpleNamespace(
+        id="accepted",
+        sync_wait=lambda **_kwargs: None,
+        successful=lambda: False,
+        done=lambda: done,
+        status=lambda: SimpleNamespace(code=SimpleNamespace(name=code)),
+    )
+    root = tmp_path / "state"
+    with Journal(desired.project_id, desired.gateway_name, root=root) as journal:
+        journal.start(desired, digest(desired.mapping()))
+        cloud = Cloud(object(), journal)
+        with pytest.raises(
+            RuntimeError, match="Replacement cloud operation is not confirmed successful"
+        ):
+            cloud.mutate(
+                "stop",
+                compute.StopInstanceRequest(id="compute-old"),
+                lambda *args, **kwargs: SimpleNamespace(wait=lambda: operation),
+            )
+    with Journal(desired.project_id, desired.gateway_name, root=root) as journal:
+        record = next(iter(journal.state["transaction"]["operations"].values()))
+        assert record["status"] == "accepted"
+        assert record["cloud_operation_id"] == "accepted"
+        assert "failure" not in record

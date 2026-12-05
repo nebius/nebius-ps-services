@@ -2,10 +2,13 @@ from types import SimpleNamespace as NS
 from unittest.mock import Mock
 
 import pytest
+from grpc import StatusCode
+from nebius.aio.service_error import RequestError
 from nebius.api.nebius.vpc import v1
 
 from nebius_vpngw.config_loader import merge_with_peer_configs
 from nebius_vpngw.deploy import security_groups as sg
+from nebius_vpngw.deploy.vm_ha_cloud import vm_ha_request_kwargs
 from nebius_vpngw.schema import GatewayGroup
 
 
@@ -66,6 +69,23 @@ def test_live_membership_preserves_explicit_and_effective_default_groups(
         sg.require_unchanged(None, instance("sg-a" if not explicit else "sg-default"), snapshot)
     with pytest.raises(RuntimeError, match="differ"):
         sg.verify_candidate(None, instance("sg-a" if not explicit else "sg-default"), snapshot)
+
+
+def test_capture_preserves_the_bounded_subnet_error(monkeypatch):
+    unavailable = RequestError(NS(code=StatusCode.PERMISSION_DENIED))
+    get_subnet = Mock(return_value=NS(wait=Mock(side_effect=unavailable)))
+    monkeypatch.setattr(v1, "SubnetServiceClient", lambda _client: NS(get=get_subnet))
+    effective_ids = Mock()
+    monkeypatch.setattr(sg, "effective_ids", effective_ids)
+
+    with pytest.raises(RequestError) as raised:
+        sg.capture(None, instance("sg-a"))
+
+    assert raised.value is unavailable
+    assert get_subnet.call_count == 1
+    assert get_subnet.call_args.args[0].id == "subnet-a"
+    assert get_subnet.call_args.kwargs == vm_ha_request_kwargs()
+    effective_ids.assert_not_called()
 
 
 def test_default_change_cannot_silently_change_replacement(cloud):

@@ -6,12 +6,13 @@ import uuid
 from pathlib import Path
 
 from ..apply_approval import digest
+from ..nebius.allocations import allocation_service, create_allocation_request
+from ..nebius.mutations import MUTATIONS
 from .provisioning_discovery import foundation
 from .provisioning_execute import resource_effects
 from .provisioning_inventory import read, snapshot
 from .provisioning_journal import ProvisioningJournal, requests_from_plan
-from .provisioning_network import create_allocation
-from .provisioning_plan import Reference, Request, request_types
+from .provisioning_plan import Reference, Request
 
 
 class NetworkDrift(RuntimeError):
@@ -19,13 +20,11 @@ class NetworkDrift(RuntimeError):
 
 
 def inspect(manager, sdk, spec, *, configuration: str, artifact: str, profile: str | None) -> dict:
-    from nebius.api.nebius.vpc.v1 import AllocationServiceClient
-
     network = foundation(manager, sdk, spec)
     requests = list(network.requests)
     observed = dict(network.observed)
     instances = manager._preparation_instance_ids(sdk, spec)
-    service = AllocationServiceClient(sdk)
+    service = allocation_service(sdk)
     endpoints = []
     used = set()
     for index in range(spec.instance_count):
@@ -60,8 +59,8 @@ def inspect(manager, sdk, spec, *, configuration: str, artifact: str, profile: s
             requests.append(
                 Request.freeze(
                     key,
-                    create_allocation(
-                        manager.project_id, name, network.subnet, public=True, address=desired
+                    create_allocation_request(
+                        manager.project_id, name, network.subnet, public=True, cidr=desired or "/32"
                     ),
                     references=(
                         Reference("spec.ipv4_public.subnet_id", "gateway-subnet", "subnet"),
@@ -105,14 +104,12 @@ def _identifier(value: str, bindings: dict) -> str:
 
 
 def verify(manager, sdk, review: dict, bindings: dict) -> list[list[str]]:
-    from nebius.api.nebius.vpc.v1 import AllocationServiceClient
-
     subnet = _identifier(review["subnet"], bindings)
     result = []
     for endpoint in review["endpoints"]:
         allocation = read(sdk, "allocation", _identifier(endpoint["allocation"], bindings))
         _, address = manager._validate_prepared_public_allocation(
-            AllocationServiceClient(sdk),
+            allocation_service(sdk),
             allocation,
             subnet_id=subnet,
             desired_ip=endpoint["address"],
@@ -134,8 +131,6 @@ def execute(
         or review["kind"] != "network"
     ):
         raise ValueError("Network approval differs from the reviewed effects")
-    from nebius.api.nebius.vpc.v1 import AllocationServiceClient
-
     plan = review["plan"]
     journal = ProvisioningJournal(plan["project_id"], plan["gateway_name"], root=root)
     with journal:
@@ -172,7 +167,7 @@ def execute(
                     raise RuntimeError("Prepared allocation has unexpected assignment")
             else:
                 manager._validate_requested_public_allocation(
-                    AllocationServiceClient(sdk),
+                    allocation_service(sdk),
                     resource,
                     desired_ip=manager._allocation_ip_from_obj(resource),
                     alloc_name=manager._allocation_name(resource),
@@ -215,8 +210,7 @@ def execute(
             request = resolve(recipe)
             journal.stage(recipe, request)
             checked_admission()
-            _, service, method, _ = request_types()[recipe.type]
-            cloud.mutate(recipe.key, request, getattr(service(sdk), method))
+            cloud.mutate(recipe.key, request, MUTATIONS[recipe.type].bind(sdk))
             checked_admission()
             journal.verified(recipe, request)
         checked_admission()

@@ -8,10 +8,23 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from .. import repair_state as storage
-from ..nebius_pagination import collect_nebius_pages, nebius_resource_id
+from ..nebius.compute import list_instances
+from ..nebius.errors import NebiusIdentityError
+from ..nebius.mutations import MUTATIONS
+from ..nebius.pagination import nebius_resource_id
+from ..nebius.policy import ReadPolicy
+from ..nebius.security_groups import (
+    delete_security_group_request,
+    delete_security_rule_request,
+    get_security_group,
+    get_security_rule,
+    list_security_rules,
+    security_group_service,
+    security_rule_service,
+)
 from .repair_cloud import CloudJournal, retained_binding, settle_resource
 from .repair_cloud_retry import RepairCloud
-from .vm_ha_cloud import nebius_request_error_code_is, vm_ha_request_kwargs
+from .vm_ha_cloud import VM_HA_EXACT_READ, nebius_request_error_code_is, vm_ha_request_kwargs
 
 if TYPE_CHECKING:
     from .destroy import DestroyPlan, NebiusDestroyBackend, _DestroyJournal
@@ -330,16 +343,6 @@ def pending_retirement(plan: DestroyPlan) -> bool:
 def cleanup_quarantine(cloud: RepairCloud, project: str) -> None:
     """Delete only unchanged receipt-owned quarantine, after Compute absence."""
     from google.protobuf.json_format import MessageToDict  # type: ignore[import-untyped]
-    from nebius.api.nebius.compute.v1 import InstanceServiceClient, ListInstancesRequest
-    from nebius.api.nebius.vpc.v1 import (
-        DeleteSecurityGroupRequest,
-        DeleteSecurityRuleRequest,
-        GetSecurityGroupRequest,
-        GetSecurityRuleRequest,
-        ListSecurityRulesRequest,
-        SecurityGroupServiceClient,
-        SecurityRuleServiceClient,
-    )
 
     groups = {
         r["resource_id"]: r
@@ -354,26 +357,31 @@ def cleanup_quarantine(cloud: RepairCloud, project: str) -> None:
     if not groups and not rules:
         return
     group_service, rule_service = (
-        SecurityGroupServiceClient(cloud.sdk),
-        SecurityRuleServiceClient(cloud.sdk),
+        security_group_service(cloud.sdk),
+        security_rule_service(cloud.sdk),
     )
 
     def current(identifier: str, record: dict, group: bool) -> Any:
-        service, request = (
-            (group_service, GetSecurityGroupRequest)
-            if group
-            else (rule_service, GetSecurityRuleRequest)
-        )
         try:
-            value = service.get(request(id=identifier), **vm_ha_request_kwargs()).wait()
+            if group:
+                value = get_security_group(
+                    group_service, group_id=identifier, policy=VM_HA_EXACT_READ
+                )
+            else:
+                value = get_security_rule(
+                    rule_service, rule_id=identifier, policy=VM_HA_EXACT_READ
+                )
+        except NebiusIdentityError:
+            raise RuntimeError(
+                "Repair quarantine identity or policy changed; retain foreign state"
+            ) from None
         except Exception as error:
             if nebius_request_error_code_is(error, "NOT_FOUND"):
                 return None
             raise
         expected = record["request_metadata"]
         if (
-            str(value.metadata.id) != identifier
-            or str(value.metadata.parent_id) != expected["metadata"]["parent_id"]
+            str(value.metadata.parent_id) != expected["metadata"]["parent_id"]
             or str(value.metadata.name) != expected["metadata"]["name"]
             or MessageToDict(value.spec.__pb2_message__, preserving_proto_field_name=True)
             != expected.get("spec", {})
@@ -384,13 +392,12 @@ def cleanup_quarantine(cloud: RepairCloud, project: str) -> None:
         return value
 
     def group_rules(identifier: str) -> tuple[Any, ...]:
-        return collect_nebius_pages(
-            lambda token: rule_service.list(
-                ListSecurityRulesRequest(parent_id=identifier, page_size=500, page_token=token),
-                **vm_ha_request_kwargs(),
-            ),
+        return list_security_rules(
+            rule_service,
+            group_id=identifier,
+            page_size=500,
             context="Destroy repair quarantine rules",
-            item_identity=nebius_resource_id,
+            policy=VM_HA_EXACT_READ,
         )
 
     # Check every foreign dependency before the first deletion, and each object's
@@ -401,14 +408,12 @@ def cleanup_quarantine(cloud: RepairCloud, project: str) -> None:
         found = group_rules(identifier)
         if any(nebius_resource_id(rule) not in rules for rule in found):
             raise RuntimeError("Repair quarantine contains foreign rules; no cleanup admitted")
-    instances = InstanceServiceClient(cloud.sdk)
-    inventory: tuple[Any, ...] = collect_nebius_pages(
-        lambda token: instances.list(
-            ListInstancesRequest(parent_id=project, page_size=500, page_token=token),
-            **vm_ha_request_kwargs(),
-        ),
-        context="Destroy repair quarantine attachments",
-        item_identity=nebius_resource_id,
+    inventory = list_instances(
+        cloud.sdk,
+        project_id=project,
+        page_size=500,
+        list_context="Destroy repair quarantine attachments",
+        policy=ReadPolicy(request_kwargs=vm_ha_request_kwargs),
     )
     for instance in inventory:
         if any(
@@ -417,14 +422,16 @@ def cleanup_quarantine(cloud: RepairCloud, project: str) -> None:
             for group in nic.security_groups
         ):
             raise RuntimeError("Repair quarantine is attached to surviving Compute")
-    for group, records, service, request in (
-        (False, rules, rule_service, DeleteSecurityRuleRequest),
-        (True, groups, group_service, DeleteSecurityGroupRequest),
+    for group, records, request, mutation, service in (
+        (False, rules, delete_security_rule_request, "DeleteSecurityRuleRequest", rule_service),
+        (True, groups, delete_security_group_request, "DeleteSecurityGroupRequest", group_service),
     ):
         for identifier, record in sorted(records.items()):
             if current(identifier, record, group) is not None:
                 cloud.mutate(
-                    "destroy-quarantine-" + identifier, request(id=identifier), service.delete
+                    "destroy-quarantine-" + identifier,
+                    request(identifier),
+                    MUTATIONS[mutation].bind_service(service),
                 )
             if current(identifier, record, group) is not None:
                 raise RuntimeError("Repair quarantine deletion has not converged")

@@ -13,6 +13,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from nebius_vpngw import vm_ha_managed_credentials as managed
+from nebius_vpngw.nebius import iam
 from nebius_vpngw.vm_ha_credentials import (
     VMHACredentialIdentity,
     VMHACredentialIdentityError,
@@ -215,7 +216,7 @@ def test_authorized_key_inventory_reads_every_page() -> None:
             next_page_token="next" if not token else "",
         )
 
-    items = managed._list_service_account_keys(
+    items = iam.list_service_account_keys(
         SimpleNamespace(list_by_account=list_by_account),
         "service-account-a",
     )
@@ -576,10 +577,10 @@ def test_zero_protobuf_expiry_timestamp_is_treated_as_omitted() -> None:
 
     spec = AuthPublicKeySpec()
     spec.__pb2_message__.expires_at.CopyFrom(Timestamp())
-    assert not managed._protobuf_timestamp_is_configured(spec, "expires_at")
+    assert not iam.authorized_key_identity(SimpleNamespace(spec=spec))[-1]
 
     spec.__pb2_message__.expires_at.CopyFrom(Timestamp(seconds=1))
-    assert managed._protobuf_timestamp_is_configured(spec, "expires_at")
+    assert iam.authorized_key_identity(SimpleNamespace(spec=spec))[-1]
 
 
 def test_source_drift_after_plan_is_rejected_before_iam_reconciliation(

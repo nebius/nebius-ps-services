@@ -95,6 +95,8 @@ from nebius_vpngw.deploy.vm_ha_routes import (
 )
 from nebius_vpngw.enforced_routing import bgp_import_map_name, bgp_policy_lines, compile_policies
 from nebius_vpngw.ha_tunnel_policy import connection_policies, covers, tunnel_preferred
+from nebius_vpngw.nebius.auth import VMHACredentialIdentityError
+from nebius_vpngw.nebius.sdk import RenewableNebiusSDK, build_credentials_file_sdk
 from nebius_vpngw.schema import (
     VMHAMigrationRouteBinding,
     VMHARouteTarget,
@@ -103,9 +105,7 @@ from nebius_vpngw.schema import (
 )
 from nebius_vpngw.vm_ha_credentials import (
     VM_HA_CREDENTIAL_MAX_BYTES,
-    VMHACredentialIdentityError,
     credential_ids_from_payload,
-    verify_sdk_service_account_profile,
 )
 
 from ... import ipsec_observation
@@ -120,30 +120,6 @@ _RUNTIME_IDENTITY_PROOF_MODES = {
     "systemd-preflight",
     "systemd-controller",
 }
-
-
-def _default_sdk_factory(*, credentials_file_name: str) -> Any:
-    from nebius.sdk import SDK
-
-    return SDK(credentials_file_name=credentials_file_name)
-
-
-def _credential_file(path: str, name: str) -> Path:
-    candidate = Path(path)
-    try:
-        stat = candidate.lstat()
-        if (
-            not candidate.is_absolute()
-            or candidate.is_symlink()
-            or not candidate.is_file()
-            or stat.st_mode & 0o077
-        ):
-            raise ValueError
-        with candidate.open("rb"):
-            pass
-    except (OSError, ValueError):
-        raise ValueError(f"installed VM-HA {name} is not a private readable regular file") from None
-    return candidate
 
 
 @dataclass(frozen=True)
@@ -449,7 +425,7 @@ def build_identity_bound_sdk(
     credential_bundle: CredentialBundle,
     state_dir: Path,
     boot_id: str | None,
-    factory: Callable[..., Any] = _default_sdk_factory,
+    factory: Callable[..., Any] = build_credentials_file_sdk,
     identity_proof_mode: str = "online",
     systemd_invocation_id: str | None = None,
     clock: Callable[[], float] = time.time,
@@ -545,57 +521,6 @@ def build_identity_bound_sdk(
         sdk.close()
         raise
     return sdk
-
-
-class RenewableNebiusSDK:
-    """Own exactly one renewable SDK and close its background resources."""
-
-    def __init__(
-        self,
-        credentials_file_name: str,
-        *,
-        factory: Callable[..., Any] = _default_sdk_factory,
-        credential_check: Callable[[], object] | None = None,
-        expected_service_account_id: str | None = None,
-        expected_project_id: str | None = None,
-    ) -> None:
-        credentials = _credential_file(credentials_file_name, "Nebius credentials")
-        if credential_check is not None:
-            credential_check()
-        self.client: Any | None = None
-        self._closed = False
-        try:
-            self.client = factory(credentials_file_name=str(credentials))
-            if self.client is None or not callable(getattr(self.client, "sync_close", None)):
-                raise RuntimeError("Nebius SDK does not provide the required synchronous lifecycle")
-            if expected_service_account_id is not None:
-                if expected_project_id is None:
-                    raise VMHACredentialIdentityError("binding-incomplete")
-                verify_sdk_service_account_profile(
-                    self.client,
-                    expected_service_account_id=expected_service_account_id,
-                    expected_project_id=expected_project_id,
-                )
-        except Exception:
-            if self.client is not None and callable(getattr(self.client, "sync_close", None)):
-                try:
-                    self.client.sync_close()
-                except Exception:
-                    pass
-            self._closed = True
-            raise
-
-    def close(self) -> None:
-        if not self._closed:
-            self._closed = True
-            assert self.client is not None
-            self.client.sync_close()
-
-    def __enter__(self) -> RenewableNebiusSDK:
-        return self
-
-    def __exit__(self, *_args: object) -> None:
-        self.close()
 
 
 class BoundCloudRuntime:
@@ -4545,7 +4470,7 @@ def build_runtime_ports(
     state_dir: Path,
     replay_store: ReplayStateStore,
     peer_heartbeat_store: AcceptedPeerHeartbeatStore | None = None,
-    sdk_factory: Callable[..., Any] = _default_sdk_factory,
+    sdk_factory: Callable[..., Any] = build_credentials_file_sdk,
     route_backend_factory: Callable[[Any], RouteBackend] = NebiusSDKRouteBackend,
     data_plane_factory: Callable[..., LocalDataPlanePort] = SystemDataPlaneRuntime,
     credential_bundle_factory: Callable[

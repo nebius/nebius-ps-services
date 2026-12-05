@@ -25,6 +25,7 @@ from typing import Any
 import pytest
 from nebius.api.nebius.common.v1 import ResourceMetadata
 from nebius.api.nebius.vpc import v1 as vpc
+from tests.route_fixtures import simulated_route_is_redistributed, simulated_route_status
 from tests.unit.test_ordinary_route_infrastructure_identity import (
     PROJECT,
     _cloud,
@@ -51,10 +52,10 @@ from nebius_vpngw.deploy.ordinary_route_ownership import RouteJournal
 from nebius_vpngw.deploy.ordinary_route_plan import inspect, intent, request_record
 from nebius_vpngw.deploy.route_manager import RouteManager
 from nebius_vpngw.deploy.vm_ha_cloud import clone_nebius_sdk_message as clone
+from nebius_vpngw.nebius.pagination import NebiusPaginationError
 
 SHARED = "table-wl1"
 PREFIXES = ("10.0.1.0/24", "10.0.3.0/24")
-REDISTRIBUTED = vpc.RouteStatus.Type.REDISTRIBUTED
 READY = vpc.RouteTableStatus.State.READY
 
 # ``apply_approval.digest`` of what the pre-4a planner produced in two of this
@@ -126,7 +127,7 @@ def _redistributed(identifier: str, table: str, cidr: str = "10.200.0.0/16") -> 
             destination=vpc.DestinationMatch(cidr=cidr),
             next_hop=vpc.NextHop(default_egress_gateway=True),
         ),
-        status=vpc.RouteStatus(type=REDISTRIBUTED),
+        status=simulated_route_status("redistributed"),
     )
 
 
@@ -239,7 +240,7 @@ class _Platform:
                 route.spec.destination.cidr: route
                 for table_routes in cloud.routes.values()
                 for route in table_routes
-                if route.status.type == REDISTRIBUTED
+                if simulated_route_is_redistributed(route)
             }
             cloud.routes[identifier] = []
             for index, (_cidr, route) in enumerate(sorted(platform.items())):
@@ -457,6 +458,55 @@ def test_force_copy_keeps_the_source_for_its_rollback_guidance(upgrade):
 
 
 # --- execution ------------------------------------------------------------------
+
+
+def test_route_refresh_failure_after_first_write_stops_later_writes(tmp_path, monkeypatch):
+    scene = _world(tmp_path, monkeypatch.setattr, applied=False)
+    discovery = _discovery(scene.cloud, scene.journal, isolate_tables=False)
+    plan = _plan(discovery)
+    assert [record["type"] for record in plan["requests"].values()] == [
+        "CreateRouteRequest",
+        "CreateRouteRequest",
+    ]
+    client = vpc.RouteServiceClient
+    refresh_tokens = []
+
+    def interrupted_client(sdk):
+        service = client(sdk)
+        original_list = service.list
+
+        def list_routes(request, **kwargs):
+            if request.parent_id != SHARED or len(scene.platform.effects) != 1:
+                return original_list(request, **kwargs)
+
+            refresh_tokens.append(request.page_token)
+            if request.page_token == "page-2":
+                raise OSError("inventory unavailable")
+            page = original_list(request, **kwargs).wait()
+            return _Waitable(NS(items=page.items[:1], next_page_token="page-2"))
+
+        service.list = list_routes
+        return service
+
+    approval = "2" * 64
+    with monkeypatch.context() as patch:
+        patch.setattr(vpc, "RouteServiceClient", interrupted_client)
+        with pytest.raises(NebiusPaginationError, match="Ordinary route resource inventory"):
+            execute(object(), scene.journal, plan, approval=approval, observe=discovery.observe)
+
+    assert refresh_tokens == ["", "page-2"]
+    assert scene.platform.kinds() == ["CreateRouteRequest"]
+    transaction = scene.journal.transaction()
+    assert transaction["phase"] == "pending"
+    assert transaction["verified"] == []
+    (operation,) = transaction["operations"].values()
+    assert operation["status"] == "settled"
+    assert operation["submission_count"] == 1
+
+    execute(object(), scene.journal, plan, approval=approval, observe=discovery.observe)
+
+    assert scene.platform.kinds() == ["CreateRouteRequest", "CreateRouteRequest"]
+    assert scene.journal.transaction()["phase"] == "complete"
 
 
 def test_both_subnets_move_then_the_emptied_source_loses_only_vpngw_routes(upgrade):
@@ -682,7 +732,7 @@ def test_retirement_admission_requires_every_attachment_and_exact_ownership(upgr
         if change == "unbound":
             journal.state["bindings"].pop(upgrade.owned[0])
         else:
-            changed.status = vpc.RouteStatus(type=REDISTRIBUTED)
+            changed.status = simulated_route_status("redistributed")
             journal.state = journal.snapshot()
         with pytest.raises(RuntimeError, match="exact ledger ownership"):
             _admit_emptied_retirement(journal, plan, operations, wanted, changed)

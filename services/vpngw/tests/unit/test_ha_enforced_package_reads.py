@@ -21,11 +21,12 @@ import pytest
 from nebius.aio.service_error import RequestError, RequestStatusExtended
 from nebius.api.nebius.common.v1 import ResourceMetadata
 from nebius.api.nebius.vpc import v1
+from tests.route_fixtures import simulated_subnet_status
 
 from nebius_vpngw.deploy import ha_enforced_inventory as inventory
 from nebius_vpngw.deploy import ordinary_route_ownership, vm_ha_routes
 from nebius_vpngw.deploy.vm_manager import VMManager
-from nebius_vpngw.nebius_pagination import NebiusPaginationError
+from nebius_vpngw.nebius.pagination import NebiusPaginationError
 
 PROJECT = "project-test"
 FOREIGN = "project-other"
@@ -49,7 +50,7 @@ def _subnet(
     parent: str = PROJECT,
     network: str = NETWORK,
 ) -> v1.Subnet:
-    status = v1.SubnetStatus(ipv4_private_pools=[v1.SubnetStatusPool(cidrs=[cidr])])
+    status = simulated_subnet_status(cidr)
     if table:
         status.route_table = v1.SubnetAssociatedRouteTable(id=table)
     return v1.Subnet(

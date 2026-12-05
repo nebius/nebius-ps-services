@@ -2377,37 +2377,36 @@ def test_ordinary_destroy_preflight_rechecks_the_exact_plan_and_route_set() -> N
         backend.preflight(plan)
 
 
-def test_destroy_inventory_reads_every_page_and_rejects_token_cycles() -> None:
-    class Request:
-        def __init__(self, *, parent_id: str, page_size: int, page_token: str) -> None:
-            self.parent_id = parent_id
-            self.page_size = page_size
-            self.page_token = page_token
+def test_destroy_inventory_reads_every_page_and_rejects_token_cycles(monkeypatch) -> None:
+    from nebius.api.nebius.vpc import v1 as vpc
 
-    class Client:
-        def __init__(self) -> None:
-            self.cycle = False
+    cycle = False
 
-        def list(self, request: Request, **_kwargs):
-            assert request.parent_id == "project-a"
-            assert request.page_size == 1000
-            if request.page_token == "":
-                return SimpleNamespace(items=["first"], next_page_token="second")
-            return SimpleNamespace(
-                items=["second"],
-                next_page_token="second" if self.cycle else "",
-            )
+    def tables(request, **options):
+        assert request.parent_id == "project-a"
+        assert request.page_size == 1000
+        page = "first" if not request.page_token else "second"
+        token = "second" if page == "first" or cycle else ""
+        table = SimpleNamespace(metadata=SimpleNamespace(id=page, parent_id="project-a"))
+        return SimpleNamespace(items=[table], next_page_token=token)
 
-    client = Client()
-    assert NebiusDestroyBackend._list_items(
-        client,
-        Request,
-        parent_id="project-a",
-    ) == ("first", "second")
-    client.cycle = True
+    def routes(request, **options):
+        table = request.parent_id
+        route = SimpleNamespace(metadata=SimpleNamespace(id="route-" + table, parent_id=table))
+        return SimpleNamespace(items=[route], next_page_token="")
 
+    monkeypatch.setattr(vpc, "RouteTableServiceClient", lambda sdk: SimpleNamespace(list=tables))
+    monkeypatch.setattr(vpc, "RouteServiceClient", lambda sdk: SimpleNamespace(list=routes))
+    backend = object.__new__(NebiusDestroyBackend)
+    backend.client = object()
+    backend.project_id = "project-a"
+    assert [(table, route.metadata.id) for table, route in backend._route_inventory()] == [
+        ("first", "route-first"),
+        ("second", "route-second"),
+    ]
+    cycle = True
     with pytest.raises(RuntimeError, match="inventory is unavailable"):
-        NebiusDestroyBackend._list_items(client, Request, parent_id="project-a")
+        backend._route_inventory()
 
 
 @pytest.mark.parametrize(
@@ -2500,6 +2499,7 @@ def test_terminal_failed_predecessor_operation_is_resolved_for_destroy(
     resource_id: str,
 ) -> None:
     operation = SimpleNamespace(
+        id="cloud-operation",
         done=lambda: True,
         successful=lambda: False,
         result=None,
@@ -2526,7 +2526,7 @@ def test_terminal_failed_predecessor_operation_is_resolved_for_destroy(
 def test_destroy_owned_terminal_failed_operation_is_typed_for_supersession(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    operation = SimpleNamespace(done=lambda: True, successful=lambda: False)
+    operation = SimpleNamespace(id="cloud-operation", done=lambda: True, successful=lambda: False)
 
     class Service:
         def get(self, _request, **_kwargs):
@@ -2542,6 +2542,57 @@ def test_destroy_owned_terminal_failed_operation_is_typed_for_supersession(
         lookup_supported=True,
         succeeded=False,
     )
+
+
+@pytest.mark.parametrize("predecessor", [False, True], ids=["destroy-owned", "predecessor"])
+@pytest.mark.parametrize(
+    ("done", "result"),
+    [(False, "remains ambiguous"), (True, "status is unavailable"), (True, False)],
+)
+def test_destroy_recovers_only_readable_terminal_status_after_wait_error(predecessor, done, result):
+    wait_error = TimeoutError("wait interrupted")
+    status_error = ValueError("status unreadable")
+
+    def successful():
+        assert done, "a pending operation has no terminal status"
+        if result == "status is unavailable":
+            raise status_error
+        return result
+
+    def wait(**_kwargs):
+        raise wait_error
+
+    operation = SimpleNamespace(
+        id="accepted",
+        sync_wait=wait,
+        done=lambda: done,
+        successful=successful,
+        result=SimpleNamespace(
+            resource=SimpleNamespace(id="direct", metadata=SimpleNamespace(id="nested"))
+        ),
+        resource_id="wrapper",
+    )
+    endpoint = SimpleNamespace(get=lambda *_args, **_kwargs: operation)
+    backend = object.__new__(NebiusDestroyBackend)
+    if predecessor:
+        backend.client = object()
+        backend.vm_manager = SimpleNamespace(_vm_ha_operation_service=lambda *_args: endpoint)
+        resume = backend.resume_prior_vm_ha_operation
+        context = "VM-HA predecessor cloud operation"
+    else:
+        backend._operation_service = lambda _kind: endpoint
+        resume = backend.resume_operation
+        context = "Destroy accepted cloud operation"
+
+    if isinstance(result, str):
+        with pytest.raises(RuntimeError, match=f"^{context} {result}$") as raised:
+            resume("compute", "accepted")
+        assert raised.value.__cause__ is (status_error if done else wait_error)
+        return
+    resolution = resume("compute", "accepted")
+    assert resolution.succeeded is False
+    if predecessor:
+        assert resolution.resource_id == "direct"
 
 
 def test_destroy_owned_unsupported_operation_lookup_requires_idempotent_replay(

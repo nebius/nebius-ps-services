@@ -167,31 +167,37 @@ def selected_artifact() -> None:
         os.close(descriptor)
 
 
+def _route_evidence_page(sdk: Any, table_id: str, policy: Any) -> Any:
+    # REQ-041 keeps the continuation token as evidence of the source limit.
+    from nebius.api.nebius.vpc.v1 import ListRoutesRequest, RouteServiceClient
+
+    service = RouteServiceClient(sdk)
+    request = ListRoutesRequest(parent_id=table_id, page_size=1000)
+    return policy.issue(lambda options: service.list(request, **options).wait())
+
+
 def cloud(
     config: dict[str, Any],
     operations: list[str] | None = None,
     resources: dict[str, Any] | None = None,
 ) -> None:
     from google.protobuf.json_format import MessageToDict  # type: ignore[import-untyped]
-    from nebius.api.nebius.common.v1 import GetByNameRequest, GetOperationRequest
-    from nebius.api.nebius.compute.v1 import InstanceServiceClient
-    from nebius.api.nebius.vpc.v1 import (
-        AllocationServiceClient,
-        GetAllocationRequest,
-        GetSecurityGroupRequest,
-        ListRoutesRequest,
-        ListSecurityRulesRequest,
-        RouteServiceClient,
-        SecurityGroupServiceClient,
-        SecurityRuleServiceClient,
-    )
 
     from ..deploy.security_groups import capture
     from ..deploy.vm_ha_cloud import read_vm_ha_cloud, vm_ha_observation_budget
+    from ..nebius.allocations import allocation_service, get_allocation
+    from ..nebius.compute import get_instance_by_name
     from ..nebius.errors import nebius_request_error_code_is
+    from ..nebius.operations import OperationRef, operation_done, operation_status
     from ..nebius.policy import ReadPolicy
+    from ..nebius.sdk import build_operator_sdk_client, close_sdk
+    from ..nebius.security_groups import (
+        get_security_group,
+        security_group_service,
+        security_rule_evidence,
+        security_rule_service,
+    )
     from ..nebius.vpc import Scope, get_network, get_route_table, get_subnet
-    from ..nebius_auth import build_operator_sdk_client
 
     deadline = time.monotonic() + 27
     sdk = build_operator_sdk_client(explicit_token=os.environ.get("NEBIUS_IAM_TOKEN"))
@@ -207,18 +213,16 @@ def cloud(
         request_deadline = min(deadline, time.monotonic() + seconds)
         return lambda: request_deadline - time.monotonic()
 
-    def read(service: Any, method: str, request: Any, *, seconds: float = 27) -> Any:
-        return read_vm_ha_cloud(
-            lambda kwargs: getattr(service, method)(request, **kwargs).wait(),
-            timeout_provider=request_timeout(seconds),
-        )
-
-    # The VPC single-object reads go through the nebius package with the same
-    # per-read deadline and retry runner as read(); ``.wait()`` runs inside it.
     vpc_policy = ReadPolicy(
         runner=lambda call: read_vm_ha_cloud(call, timeout_provider=request_timeout(27))
     )
     vpc_readers: dict[str, Callable[[str], Any]] = {
+        "allocation": lambda identifier: get_allocation(
+            allocation_service(sdk), allocation_id=identifier, policy=vpc_policy
+        ),
+        "security-group": lambda identifier: get_security_group(
+            security_group_service(sdk), group_id=identifier, policy=vpc_policy
+        ),
         "subnet": lambda identifier: get_subnet(sdk, subnet_id=identifier, policy=vpc_policy),
         "route-table": lambda identifier: get_route_table(
             sdk, route_table_id=identifier, policy=vpc_policy
@@ -286,11 +290,6 @@ def cloud(
         """Export one object by id, once; any failure is the same ``unavailable`` evidence."""
         return emit_related(fetch_related(kind, identifier, fetch))
 
-    def related(kind: str, identifier: str, service: Any, request_type: Any) -> Any:
-        return export_related(
-            kind, identifier, lambda: read(service(sdk), "get", request_type(id=identifier))
-        )
-
     def related_vpc(kind: str, identifier: str) -> Any:
         return export_related(kind, identifier, lambda: vpc_readers[kind](identifier))
 
@@ -300,16 +299,18 @@ def cloud(
         for index in range(group["instance_count"]):
             name = f"{group['name']}-{index}"
             try:
-                instance = read(
-                    InstanceServiceClient(sdk),
-                    "get_by_name",
-                    GetByNameRequest(parent_id=config["project_id"], name=name),
-                    seconds=5,
+                instance = get_instance_by_name(
+                    sdk,
+                    project_id=config["project_id"],
+                    name=name,
+                    allow_absence=False,
+                    policy=ReadPolicy(
+                        runner=lambda call: read_vm_ha_cloud(
+                            call, timeout_provider=request_timeout(5)
+                        )
+                    ),
                 )
-                if (
-                    instance.metadata.parent_id != config["project_id"]
-                    or instance.metadata.name != name
-                ):
+                if instance is None:
                     raise ValueError("invalid-data")
                 export(f"cloud/instance/{index}", instance)
                 addresses = [
@@ -326,12 +327,7 @@ def cloud(
             except Exception:
                 emit(f"cloud/instance/{index}", {}, "unavailable")
         recorded = resources or {}
-        related(
-            "allocation",
-            recorded.get("allocation_id", ""),
-            AllocationServiceClient,
-            GetAllocationRequest,
-        )
+        related_vpc("allocation", recorded.get("allocation_id", ""))
         for index, target in enumerate(recorded.get("route_targets", [])[:32]):
             # REQ-048: the gateway-owned table's subnet list proves the target,
             # as the VM-HA controller's verify_target does. A workload subnet
@@ -378,11 +374,7 @@ def cloud(
                 emit(f"cloud/workload-routes/{index}", changed, "changed")
                 continue
             try:
-                page = read(
-                    RouteServiceClient(sdk),
-                    "list",
-                    ListRoutesRequest(parent_id=target["route_table_id"], page_size=1000),
-                )
+                page = _route_evidence_page(sdk, target["route_table_id"], vpc_policy)
                 export(f"cloud/workload-routes/{index}", page)
                 if page.next_page_token:
                     emit(next_probe("routes-limit"), {}, "source-limit")
@@ -390,19 +382,16 @@ def cloud(
                 emit(f"cloud/workload-routes/{index}", {}, "unavailable")
         for index, identifier in enumerate((operations or [])[:16]):
             observed = False
-            for service in (InstanceServiceClient, AllocationServiceClient):
+            for origin in ("CreateInstanceRequest", "CreateAllocationRequest"):
                 try:
-                    operation = read(
-                        service(sdk).operation_service(), "get", GetOperationRequest(id=identifier)
-                    )
-                    if operation.id != identifier:
-                        raise ValueError("invalid-data")
-                    status = operation.status()
+                    reference = OperationRef.for_request(sdk, origin, identifier)
+                    operation = reference.poll_once(vpc_policy)
+                    status = operation_status(operation, required=True)
                     emit(
                         f"cloud/operation/{index}",
                         {
                             "operation_id": identifier,
-                            "done": operation.done(),
+                            "done": operation_done(operation, required=True),
                             "failure_code": status.code.value[0] if status else None,
                         },
                     )
@@ -422,11 +411,7 @@ def cloud(
                         if table:
                             probe_name = next_probe("routes")
                             try:
-                                page = read(
-                                    RouteServiceClient(sdk),
-                                    "list",
-                                    ListRoutesRequest(parent_id=table, page_size=1000),
-                                )
+                                page = _route_evidence_page(sdk, table, vpc_policy)
                                 export(probe_name, page)
                                 if page.next_page_token:
                                     emit(next_probe("routes-limit"), {}, "source-limit")
@@ -434,28 +419,16 @@ def cloud(
                                 emit(probe_name, {}, "unavailable")
                 for nic in instance.status.network_interfaces:
                     for allocation in (nic.public_ip_address, nic.ip_address):
-                        related(
-                            "allocation",
-                            allocation.allocation_id,
-                            AllocationServiceClient,
-                            GetAllocationRequest,
-                        )
+                        related_vpc("allocation", allocation.allocation_id)
                 try:
                     with vm_ha_observation_budget(seconds=max(0.01, deadline - time.monotonic())):
                         attachments = capture(sdk, instance)
                     emit(f"cloud/attachments/{index}", [asdict(item) for item in attachments])
                     for attachment in attachments:
                         for identifier in attachment.effective_ids:
-                            related(
-                                "security-group",
-                                identifier,
-                                SecurityGroupServiceClient,
-                                GetSecurityGroupRequest,
-                            )
-                            rules = read(
-                                SecurityRuleServiceClient(sdk),
-                                "list",
-                                ListSecurityRulesRequest(parent_id=identifier, page_size=1000),
+                            related_vpc("security-group", identifier)
+                            rules = security_rule_evidence(
+                                security_rule_service(sdk), group_id=identifier, policy=vpc_policy
                             )
                             export(next_probe("security-rules"), rules)
                             if rules.next_page_token:
@@ -465,7 +438,7 @@ def cloud(
             except Exception:
                 emit(next_probe("auxiliary"), {}, "unavailable")
     finally:
-        sdk.sync_close()
+        close_sdk(sdk)
 
 
 def standalone_source() -> str:

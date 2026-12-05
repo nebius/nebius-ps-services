@@ -10,8 +10,26 @@ import hashlib
 from collections.abc import Callable, Mapping
 from typing import Any, Protocol
 
+from ..nebius import compute_requests
+from ..nebius.allocations import allocation_service, create_allocation_request, get_allocation
+from ..nebius.compute import get_instance, read_disk
+from ..nebius.errors import NebiusIdentityError
+from ..nebius.mutations import MUTATIONS
+from ..nebius.mutations import message_digest as message_digest
+from ..nebius.operations import (
+    OperationRef,
+    accepted_operation,
+    operation_done,
+    operation_id,
+    operation_resource_id,
+    operation_success,
+    terminal_failure_code,
+)
+from ..nebius.policy import ReadPolicy
+from ..nebius.vpc import Scope
 from .replacement import digest
 from .vm_ha_cloud import (
+    VM_HA_EXACT_READ,
     InstanceCloudState,
     clone_nebius_sdk_message,
     instance_cloud_state,
@@ -19,6 +37,34 @@ from .vm_ha_cloud import (
     vm_ha_request_kwargs,
     wait_vm_ha_operation,
 )
+
+# Requests the replacement journal may reconstruct and replay.
+REPLAYABLE_REQUESTS = frozenset({
+    "StopInstanceRequest",
+    "StartInstanceRequest",
+    "UpdateInstanceRequest",
+    "DeleteInstanceRequest",
+    "CreateDiskRequest",
+    "DeleteDiskRequest",
+    "CreateAllocationRequest",
+    "DeleteAllocationRequest",
+    "CreateSecurityGroupRequest",
+    "DeleteSecurityGroupRequest",
+    "CreateSecurityRuleRequest",
+    "DeleteSecurityRuleRequest",
+    "UpdateRouteRequest",
+    "CreateRouteRequest",
+    "DeleteRouteRequest",
+    "CreateRouteTableRequest",
+    "UpdateSubnetRequest",
+    "CreateSubnetRequest",
+    "UpdatePoolRequest",
+    "CreateServiceAccountRequest",
+    "CreateGroupRequest",
+    "CreateGroupMembershipRequest",
+    "CreateAccessPermitRequest",
+    "CreateAuthPublicKeyRequest",
+})
 
 TRANSACTION_LABEL = "nebius-vpngw-replacement"
 LOGICAL_LABEL = "nebius-vpngw-member"
@@ -123,13 +169,6 @@ def typed_conversion_rejection(journal: CloudReceiptJournal, key: str) -> None:
     raise RouteConversionBlocked(cause, detail, executing=True) from None
 
 
-def message_digest(message: Any) -> str:
-    protobuf = getattr(message, "__pb2_message__", None)
-    if protobuf is None:
-        raise TypeError("Replacement requires generated Nebius protobuf messages")
-    return hashlib.sha256(protobuf.SerializeToString(deterministic=True)).hexdigest()
-
-
 def restore_compute_update(record: dict, current: Any) -> Any:
     """Reconstruct the exact approved request without journaling private bytes.
 
@@ -139,9 +178,8 @@ def restore_compute_update(record: dict, current: Any) -> Any:
     a changed or unavailable field never permits a different request.
     """
     from google.protobuf.json_format import ParseDict  # type: ignore[import-untyped]
-    from nebius.api.nebius.compute.v1 import UpdateInstanceRequest
 
-    request = UpdateInstanceRequest()
+    request = compute_requests.UPDATE_INSTANCE.new_request()
     ParseDict(record["request_metadata"], request.__pb2_message__)
     identifier = request.metadata.id
     if not identifier or resource_id(current) != identifier:
@@ -224,9 +262,6 @@ class Cloud:
 
     def observe_compute_completion(self, label: str, *, request: Any = None) -> str | None:
         """Read an accepted receipt without settlement, replay or journal writes."""
-        from nebius.api.nebius.common.v1 import GetOperationRequest
-        from nebius.api.nebius.compute.v1 import InstanceServiceClient
-
         tx = self.journal.state["transaction"]
         record = self.records.get(
             effect_key(tx["approval"], self.member_index, label, self.operation_scope)
@@ -246,26 +281,15 @@ class Cloud:
             return None
         if record["status"] != "accepted":
             raise RuntimeError("Replacement cloud receipt remains uncertain")
-        operation = (
-            InstanceServiceClient(self.sdk)
-            .operation_service()
-            .get(
-                GetOperationRequest(id=record["cloud_operation_id"]),
-                **vm_ha_request_kwargs(),
-            )
-            .wait()
+        reference = OperationRef.for_request(
+            self.sdk, "CreateInstanceRequest", record["cloud_operation_id"]
         )
-        if (
-            str(operation.id) != record["cloud_operation_id"]
-            or operation.done()
-            and not operation.successful()
-        ):
-            raise RuntimeError("Replacement cloud receipt is not confirmed successful")
-        if not operation.done():
+        operation = reference.poll_once(ReadPolicy(request_kwargs=vm_ha_request_kwargs))
+        if not operation_done(operation, required=True):
             return None
-        return resource_id(getattr(getattr(operation, "result", None), "resource", None)) or str(
-            getattr(operation, "resource_id", "") or ""
-        )
+        if not operation_success(operation, required=True):
+            raise RuntimeError("Replacement cloud receipt is not confirmed successful")
+        return operation_resource_id(operation, identify_resource=resource_id)
 
     def pending_compute(self, label: str, request: Any) -> bool:
         tx = self.journal.state["transaction"]
@@ -298,26 +322,19 @@ class Cloud:
         return record["resource_id"]
 
     def _finish(self, record: dict, operation: Any) -> str:
-        if str(getattr(operation, "id", "") or "") != record["cloud_operation_id"]:
+        if operation_id(operation) != record["cloud_operation_id"]:
             raise RuntimeError("Replacement operation identity changed")
         wait_vm_ha_operation(operation)
-        successful = getattr(operation, "successful", None)
-        if not callable(successful) or not successful():
-            done = getattr(operation, "done", None)
-            status = getattr(operation, "status", None)
-            code = getattr(
-                getattr(status() if callable(status) else None, "code", None), "name", None
-            )
-            if callable(done) and done() and isinstance(code, str) and code != "OK":
+        if not operation_success(operation):
+            code = terminal_failure_code(operation)
+            if code is not None:
                 record.update(status="failed", failure={"kind": "operation", "code": code})
                 self.journal.save()
                 raise CloudOperationRejected(
                     "Cloud operation failed; independently verify effects and review a successor"
                 )
             raise RuntimeError("Replacement cloud operation is not confirmed successful")
-        identifier = resource_id(
-            getattr(getattr(operation, "result", None), "resource", None)
-        ) or str(getattr(operation, "resource_id", "") or "")
+        identifier = operation_resource_id(operation, identify_resource=resource_id)
         record["status"] = "settled"
         record["resource_id"] = identifier
         self.journal.save()
@@ -334,7 +351,7 @@ class Cloud:
         request_options = vm_ha_request_kwargs(key)
         request_options["retries"] = 0
         try:
-            operation = submit(request, **request_options).wait()
+            operation = accepted_operation(submit(request, **request_options))
         except Exception as error:
             # An owner's extra terminal codes apply only to the first submission:
             # a replay after an uncertain attempt cannot prove the original
@@ -355,7 +372,7 @@ class Cloud:
                     "Cloud request was rejected; independently verify effects and review a successor"
                 ) from None
             raise
-        identifier = str(getattr(operation, "id", "") or "")
+        identifier = operation_id(operation)
         if not identifier:
             raise RuntimeError("Replacement mutation returned no operation receipt")
         record.update(status="accepted", cloud_operation_id=identifier)
@@ -363,116 +380,24 @@ class Cloud:
         return operation
 
     def settle(self, *, require_success: bool = True) -> None:
-        import nebius.api.nebius.compute.v1 as compute
-        import nebius.api.nebius.iam.v1 as iam
-        import nebius.api.nebius.vpc.v1 as vpc
         from google.protobuf.json_format import ParseDict  # type: ignore[import-untyped]
-        from nebius.api.nebius.common.v1 import GetOperationRequest
 
-        replayable = {
-            "StopInstanceRequest": (
-                compute.StopInstanceRequest,
-                compute.InstanceServiceClient,
-                "stop",
-            ),
-            "StartInstanceRequest": (
-                compute.StartInstanceRequest,
-                compute.InstanceServiceClient,
-                "start",
-            ),
-            "UpdateInstanceRequest": (
-                compute.UpdateInstanceRequest,
-                compute.InstanceServiceClient,
-                "update",
-            ),
-            "DeleteInstanceRequest": (
-                compute.DeleteInstanceRequest,
-                compute.InstanceServiceClient,
-                "delete",
-            ),
-            "CreateDiskRequest": (compute.CreateDiskRequest, compute.DiskServiceClient, "create"),
-            "DeleteDiskRequest": (compute.DeleteDiskRequest, compute.DiskServiceClient, "delete"),
-            "CreateAllocationRequest": (
-                vpc.CreateAllocationRequest,
-                vpc.AllocationServiceClient,
-                "create",
-            ),
-            "DeleteAllocationRequest": (
-                vpc.DeleteAllocationRequest,
-                vpc.AllocationServiceClient,
-                "delete",
-            ),
-            "CreateSecurityGroupRequest": (
-                vpc.CreateSecurityGroupRequest,
-                vpc.SecurityGroupServiceClient,
-                "create",
-            ),
-            "DeleteSecurityGroupRequest": (
-                vpc.DeleteSecurityGroupRequest,
-                vpc.SecurityGroupServiceClient,
-                "delete",
-            ),
-            "CreateSecurityRuleRequest": (
-                vpc.CreateSecurityRuleRequest,
-                vpc.SecurityRuleServiceClient,
-                "create",
-            ),
-            "DeleteSecurityRuleRequest": (
-                vpc.DeleteSecurityRuleRequest,
-                vpc.SecurityRuleServiceClient,
-                "delete",
-            ),
-            "UpdateRouteRequest": (vpc.UpdateRouteRequest, vpc.RouteServiceClient, "update"),
-            "CreateRouteRequest": (vpc.CreateRouteRequest, vpc.RouteServiceClient, "create"),
-            "DeleteRouteRequest": (vpc.DeleteRouteRequest, vpc.RouteServiceClient, "delete"),
-            "CreateRouteTableRequest": (
-                vpc.CreateRouteTableRequest,
-                vpc.RouteTableServiceClient,
-                "create",
-            ),
-            "UpdateSubnetRequest": (vpc.UpdateSubnetRequest, vpc.SubnetServiceClient, "update"),
-            "CreateSubnetRequest": (vpc.CreateSubnetRequest, vpc.SubnetServiceClient, "create"),
-            "UpdatePoolRequest": (vpc.UpdatePoolRequest, vpc.PoolServiceClient, "update"),
-            "CreateServiceAccountRequest": (
-                iam.CreateServiceAccountRequest,
-                iam.ServiceAccountServiceClient,
-                "create",
-            ),
-            "CreateGroupRequest": (iam.CreateGroupRequest, iam.GroupServiceClient, "create"),
-            "CreateGroupMembershipRequest": (
-                iam.CreateGroupMembershipRequest,
-                iam.GroupMembershipServiceClient,
-                "create",
-            ),
-            "CreateAccessPermitRequest": (
-                iam.CreateAccessPermitRequest,
-                iam.AccessPermitServiceClient,
-                "create",
-            ),
-            "CreateAuthPublicKeyRequest": (
-                iam.CreateAuthPublicKeyRequest,
-                iam.AuthPublicKeyServiceClient,
-                "create",
-            ),
-        }
+        replayable = REPLAYABLE_REQUESTS
         if self.restore_request is not None:
-            # Only an owner that reconstructs and revalidates the approved
-            # bootstrap can replay Compute creation. Never persist user-data.
-            replayable["CreateInstanceRequest"] = (
-                compute.CreateInstanceRequest,
-                compute.InstanceServiceClient,
-                "create",
-            )
+            replayable = replayable | {"CreateInstanceRequest"}
         for key, record in self.records.items():
             if record["status"] == "intent" and (
                 self.restore_request is not None or record.get("request_type") in replayable
             ):
                 if self.restore_request is not None:
                     request = self.restore_request(record)
-                    _, service_type, method = replayable[type(request).__name__]
+                    request_name = type(request).__name__
+                    if request_name not in replayable:
+                        raise KeyError(request_name)
+                    action = MUTATIONS[request_name]
                 else:
-                    request_type, service_type, method = replayable[record["request_type"]]
-                    request = request_type()
+                    action = MUTATIONS[record["request_type"]]
+                    request = action.new_request()
                     ParseDict(record["request_metadata"], request.__pb2_message__)
                     if record["request_type"] == "UpdateInstanceRequest":
                         request = restore_compute_update(
@@ -483,9 +408,7 @@ class Cloud:
                         "Replacement request reconstruction changed; retain the checkpoint"
                     )
                 try:
-                    operation = self._submit(
-                        record, key, request, getattr(service_type(self.sdk), method)
-                    )
+                    operation = self._submit(record, key, request, action.bind(self.sdk))
                     self._finish(record, operation)
                 except CloudOperationRejected:
                     if require_success:
@@ -518,21 +441,12 @@ class Cloud:
                     # excludes bootstrap data. Its exact journal key binds the
                     # originating service; operation ID prefixes never do.
                     request_name = "CreateInstanceRequest"
-                if request_name == "CreateInstanceRequest":
-                    service_type = compute.InstanceServiceClient
-                elif request_name in replayable:
-                    _, service_type, _ = replayable[request_name]
-                else:
+                if request_name != "CreateInstanceRequest" and request_name not in replayable:
                     raise RuntimeError("Accepted cloud effect has no operation service binding")
-                operation = (
-                    service_type(self.sdk)
-                    .operation_service()
-                    .get(
-                        GetOperationRequest(id=record["cloud_operation_id"]),
-                        **vm_ha_request_kwargs(),
-                    )
-                    .wait()
+                reference = OperationRef.for_request(
+                    self.sdk, request_name, record["cloud_operation_id"]
                 )
+                operation = reference.poll_once(ReadPolicy(request_kwargs=vm_ha_request_kwargs))
                 try:
                     self._finish(record, operation)
                 except CloudOperationRejected:
@@ -611,22 +525,15 @@ class Cloud:
         return record["resource_id"] if record and record["status"] == "settled" else None
 
     def get_instance(self, identifier: str, *, absent_ok: bool = False) -> Any:
-        from nebius.api.nebius.compute.v1 import GetInstanceRequest, InstanceServiceClient
-
         try:
-            instance = (
-                InstanceServiceClient(self.sdk)
-                .get(GetInstanceRequest(id=identifier), **vm_ha_request_kwargs())
-                .wait()
-            )
+            instance = get_instance(self.sdk, instance_id=identifier, policy=VM_HA_EXACT_READ)
+        except NebiusIdentityError:
+            raise RuntimeError("Replacement Compute identity is foreign") from None
         except Exception as error:
             if absent_ok and nebius_request_error_code_is(error, "NOT_FOUND"):
                 return None
             raise
-        if (
-            resource_id(instance) != identifier
-            or instance.metadata.parent_id != self.journal.project
-        ):
+        if not Scope(self.journal.project).owns(instance):
             raise RuntimeError("Replacement Compute identity is foreign")
         return instance
 
@@ -637,13 +544,15 @@ class Cloud:
         return instance
 
     def stop(self, identifier: str, label: str) -> None:
-        from nebius.api.nebius.compute.v1 import InstanceServiceClient, StopInstanceRequest
 
-        self.mutate(label, StopInstanceRequest(id=identifier), InstanceServiceClient(self.sdk).stop)
+        self.mutate(
+            label,
+            compute_requests.STOP_INSTANCE.new_request(id=identifier),
+            compute_requests.STOP_INSTANCE.bind(self.sdk),
+        )
         self.require_stopped(identifier)
 
     def update(self, instance: Any, label: str, edit: Callable[[Any, Any], None]) -> None:
-        from nebius.api.nebius.compute.v1 import InstanceServiceClient, UpdateInstanceRequest
 
         metadata = clone_nebius_sdk_message(instance.metadata)
         spec = clone_nebius_sdk_message(instance.spec)
@@ -652,8 +561,8 @@ class Cloud:
         edit(metadata, spec)
         self.mutate(
             label,
-            UpdateInstanceRequest(metadata=metadata, spec=spec),
-            InstanceServiceClient(self.sdk).update,
+            compute_requests.UPDATE_INSTANCE.new_request(metadata=metadata, spec=spec),
+            compute_requests.UPDATE_INSTANCE.bind(self.sdk),
         )
 
     def detach_public(self, identifier: str, allocation_ids: tuple[str, ...], label: str) -> None:
@@ -684,8 +593,6 @@ class Cloud:
             raise RuntimeError("Former public allocation attachment did not detach")
 
     def pin_public(self, identifier: str, allocation_ids: tuple[str, ...]) -> None:
-        from nebius.api.nebius.compute.v1 import PublicIPAddress
-        from nebius.api.nebius.vpc.v1 import AllocationServiceClient, GetAllocationRequest
 
         self.settle()
         instance = self.get_instance(identifier)
@@ -696,21 +603,20 @@ class Cloud:
 
             def edit(metadata: Any, spec: Any) -> None:
                 interfaces = list(spec.network_interfaces)
-                interfaces[0].public_ip_address = PublicIPAddress(
-                    allocation_id=allocation_ids[0], static=True
+                interfaces[0].public_ip_address = compute_requests.static_public_ip(
+                    allocation_ids[0]
                 )
                 spec.network_interfaces = interfaces
 
             self.update(instance, "pin-source-public", edit)
-        allocation = (
-            AllocationServiceClient(self.sdk)
-            .get(GetAllocationRequest(id=allocation_ids[0]), **vm_ha_request_kwargs())
-            .wait()
+        allocation = get_allocation(
+            allocation_service(self.sdk),
+            allocation_id=allocation_ids[0],
+            policy=VM_HA_EXACT_READ,
         )
         assignment = allocation.status.assignment.network_interface
         if (
-            resource_id(allocation) != allocation_ids[0]
-            or not allocation.status.static
+            not allocation.status.static
             or getattr(allocation.status.state, "name", "") != "ASSIGNED"
             or assignment.instance_id != identifier
             or assignment.name != observed.name
@@ -725,13 +631,6 @@ class Cloud:
         owned_disk: bool,
         candidate_verified: Callable[[], Any],
     ) -> None:
-        from nebius.api.nebius.compute.v1 import (
-            DeleteDiskRequest,
-            DeleteInstanceRequest,
-            DiskServiceClient,
-            GetDiskRequest,
-            InstanceServiceClient,
-        )
 
         self.settle()
         candidate_verified()
@@ -742,22 +641,24 @@ class Cloud:
                 raise RuntimeError("Retired Compute boot disk attachment changed")
             self.mutate(
                 "retire-compute",
-                DeleteInstanceRequest(id=old_compute),
-                InstanceServiceClient(self.sdk).delete,
+                compute_requests.DELETE_INSTANCE.new_request(id=old_compute),
+                compute_requests.DELETE_INSTANCE.bind(self.sdk),
             )
         if self.get_instance(old_compute, absent_ok=True) is not None:
             raise RuntimeError("Retired Compute deletion is unconfirmed")
         if not owned_disk:
             return
         candidate_verified()
-        service = DiskServiceClient(self.sdk)
+        service = compute_requests.CREATE_DISK.service(self.sdk)
         try:
-            disk = service.get(GetDiskRequest(id=old_disk), **vm_ha_request_kwargs()).wait()
+            disk = read_disk(service, disk_id=old_disk, policy=VM_HA_EXACT_READ)
+        except NebiusIdentityError:
+            raise RuntimeError("Retired boot disk ownership is foreign") from None
         except Exception as error:
             if nebius_request_error_code_is(error, "NOT_FOUND"):
                 return
             raise
-        if resource_id(disk) != old_disk or disk.metadata.parent_id != self.journal.project:
+        if not Scope(self.journal.project).owns(disk):
             raise RuntimeError("Retired boot disk ownership is foreign")
         member = self.journal.state["transaction"]["plan"]["members"][self.member_index]
         if disk.metadata.labels.get(LOGICAL_LABEL) != member[
@@ -766,9 +667,15 @@ class Cloud:
             raise RuntimeError(
                 "Retired boot disk ownership evidence changed; the disk was retained"
             )
-        self.mutate("retire-boot-disk", DeleteDiskRequest(id=old_disk), service.delete)
+        self.mutate(
+            "retire-boot-disk",
+            compute_requests.DELETE_DISK.new_request(id=old_disk),
+            compute_requests.DELETE_DISK.bind_service(service),
+        )
         try:
-            service.get(GetDiskRequest(id=old_disk), **vm_ha_request_kwargs()).wait()
+            read_disk(service, disk_id=old_disk, policy=VM_HA_EXACT_READ)
+        except NebiusIdentityError:
+            raise RuntimeError("Retired boot disk deletion is unconfirmed") from None
         except Exception as error:
             if nebius_request_error_code_is(error, "NOT_FOUND"):
                 return
@@ -778,24 +685,17 @@ class Cloud:
     def create_disk(
         self, *, name: str, image_id: str, desired: dict[str, Any], logical: str
     ) -> str:
-        from nebius.api.nebius.common.v1 import ResourceMetadata
-        from nebius.api.nebius.compute.v1 import CreateDiskRequest, DiskServiceClient, DiskSpec
-
-        request = CreateDiskRequest(
-            metadata=ResourceMetadata(
-                name=name,
-                parent_id=self.journal.project,
-                labels=self.labels(logical, "candidate-boot"),
-            ),
-            spec=DiskSpec(
-                source_image_id=image_id,
-                size_gibibytes=desired["disk_gb"],
-                type=desired["disk_type"],
-                block_size_bytes=desired["disk_block_bytes"],
-            ),
+        request = compute_requests.boot_disk(
+            project=self.journal.project,
+            name=name,
+            image_id=image_id,
+            labels=self.labels(logical, "candidate-boot"),
+            size_gib=desired["disk_gb"],
+            disk_type=desired["disk_type"],
+            block_bytes=desired["disk_block_bytes"],
         )
         identifier = self.mutate(
-            "create-candidate-boot", request, DiskServiceClient(self.sdk).create
+            "create-candidate-boot", request, compute_requests.CREATE_DISK.bind(self.sdk)
         )
         if not identifier:
             raise RuntimeError("Candidate disk creation returned no authoritative identity")
@@ -809,24 +709,17 @@ class Cloud:
         }
 
     def create_management_allocation(self, *, name: str, subnet: str, logical: str) -> str:
-        from nebius.api.nebius.common.v1 import ResourceMetadata
-        from nebius.api.nebius.vpc.v1 import (
-            AllocationServiceClient,
-            AllocationSpec,
-            CreateAllocationRequest,
-            IPv4PublicAllocationSpec,
-        )
-
-        request = CreateAllocationRequest(
-            metadata=ResourceMetadata(
-                name=name,
-                parent_id=self.journal.project,
-                labels=self.labels(logical, "temporary-management"),
-            ),
-            spec=AllocationSpec(ipv4_public=IPv4PublicAllocationSpec(subnet_id=subnet)),
+        request = create_allocation_request(
+            self.journal.project,
+            name,
+            subnet,
+            public=True,
+            labels=self.labels(logical, "temporary-management"),
         )
         identifier = self.mutate(
-            "create-management-allocation", request, AllocationServiceClient(self.sdk).create
+            "create-management-allocation",
+            request,
+            MUTATIONS["CreateAllocationRequest"].bind(self.sdk),
         )
         if not identifier:
             raise RuntimeError("Temporary management allocation returned no identity")
@@ -843,19 +736,6 @@ class Cloud:
         security_groups: list[dict[str, Any]],
         cloud_init: str,
     ) -> str:
-        from nebius.api.nebius.common.v1 import ResourceMetadata
-        from nebius.api.nebius.compute.v1 import (
-            AttachedDiskSpec,
-            CreateInstanceRequest,
-            ExistingDisk,
-            InstanceServiceClient,
-            InstanceSpec,
-            IPAddress,
-            NetworkInterfaceSpec,
-            PublicIPAddress,
-            ResourcesSpec,
-            SecurityGroup,
-        )
 
         from .vm_ha_identity import require_cloud_init_size
 
@@ -863,35 +743,25 @@ class Cloud:
         if len(security_groups) != 1:
             raise RuntimeError("Candidate creation requires the supported single NIC topology")
         source = security_groups[0]
-        request = CreateInstanceRequest(
-            metadata=ResourceMetadata(
-                name=name, parent_id=self.journal.project, labels=self.labels(logical, "candidate")
-            ),
-            spec=InstanceSpec(
-                resources=ResourcesSpec(platform=desired["platform"], preset=desired["preset"]),
-                boot_disk=AttachedDiskSpec(
-                    attach_mode="READ_WRITE",
-                    device_id="boot",
-                    existing_disk=ExistingDisk(id=disk_id),
-                ),
-                network_interfaces=[
-                    NetworkInterfaceSpec(
-                        name=source["name"],
-                        subnet_id=source["subnet_id"],
-                        ip_address=IPAddress(),
-                        public_ip_address=PublicIPAddress(
-                            allocation_id=public_allocation, static=True
-                        ),
-                        security_groups=[
-                            SecurityGroup(id=identifier) for identifier in source["explicit_ids"]
-                        ],
-                    )
-                ],
-                cloud_init_user_data=cloud_init,
-            ),
+        interface = compute_requests.network_interface(
+            name=source["name"],
+            subnet=source["subnet_id"],
+            private_allocation=None,
+            public_allocation=public_allocation,
+            group_ids=source["explicit_ids"],
+        )
+        request = compute_requests.instance(
+            name=name,
+            project=self.journal.project,
+            labels=self.labels(logical, "candidate"),
+            platform=desired["platform"],
+            preset=desired["preset"],
+            disk_id=disk_id,
+            interfaces=[interface],
+            cloud_init=cloud_init,
         )
         identifier = self.mutate(
-            "create-candidate", request, InstanceServiceClient(self.sdk).create
+            "create-candidate", request, compute_requests.CREATE_INSTANCE.bind(self.sdk)
         )
         if not identifier:
             raise RuntimeError("Candidate creation returned no Compute identity")
@@ -924,7 +794,6 @@ class Cloud:
     def attach_public(
         self, identifier: str, allocation_ids: tuple[str, ...], *, label: str
     ) -> None:
-        from nebius.api.nebius.compute.v1 import PublicIPAddress
 
         instance = self.get_instance(identifier)
         if self.completed(label) is None:
@@ -934,7 +803,7 @@ class Cloud:
                 if len(interfaces) != len(allocation_ids):
                     raise RuntimeError("Candidate NIC set changed before allocation transfer")
                 for nic, allocation in zip(interfaces, allocation_ids, strict=True):
-                    nic.public_ip_address = PublicIPAddress(allocation_id=allocation, static=True)
+                    nic.public_ip_address = compute_requests.static_public_ip(allocation)
                 spec.network_interfaces = interfaces
 
             self.update(instance, label, edit)

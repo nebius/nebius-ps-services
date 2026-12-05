@@ -34,8 +34,8 @@ from nebius_vpngw.agent.vm_ha_controller import (
 from nebius_vpngw.config_loader import GatewayGroupSpec
 from nebius_vpngw.deploy.vm_manager import VMManager
 from nebius_vpngw.nebius.errors import NetworkResolutionError
+from nebius_vpngw.nebius.pagination import NebiusPaginationError
 from nebius_vpngw.nebius.vpc import NetworkSelection
-from nebius_vpngw.nebius_pagination import NebiusPaginationError
 from nebius_vpngw.schema import validate_config
 
 

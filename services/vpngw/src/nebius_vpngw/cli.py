@@ -164,8 +164,11 @@ from .deploy.vm_ha_prehost import (
 )
 from .deploy.vm_manager import PublicAllocationCandidate, VMManager
 from .ingress_policy import IngressCapabilityError, IngressPolicyError
-from .nebius_auth import error_chain_has_cli_authentication_failure
-from .nebius_pagination import collect_nebius_pages, nebius_resource_id
+from .nebius.auth import VMHACredentialIdentityError, error_chain_has_cli_authentication_failure
+from .nebius.compute import get_instance_by_name
+from .nebius.errors import NebiusIdentityError
+from .nebius.policy import WORKSTATION_EXACT_READ
+from .nebius.vpc import Scope, get_route_table, get_subnet_by_name, list_routes_in
 from .operational_diagnostics import PeerChannelObservation, health_text, observe_peer_channel
 from .pair_cli import EXAMPLES as PAIR_EXAMPLES
 from .pair_cli import app as pair_app
@@ -189,7 +192,6 @@ from .vm_ha_config_wizard import (
     validate_vm_ha_conversion_source,
 )
 from .vm_ha_credentials import (
-    VMHACredentialIdentityError,
     VMHACredentialSet,
     credential_bindings_from_runtime,
     credential_resource_binding_subset,
@@ -1277,7 +1279,7 @@ def _ensure_authentication(
         return os.environ["NEBIUS_IAM_TOKEN"]
 
     try:
-        from .vpngw_sa import ensure_cli_access_token
+        from .nebius.auth import ensure_cli_access_token
 
         if show_progress:
             print("[bold]Authenticating with Nebius...[/bold]")
@@ -5266,25 +5268,10 @@ class _GatewayVMDiscoveryError(RuntimeError):
     """A configured gateway VM could not be classified safely."""
 
 
-def _list_status_routes(
-    route_client: t.Any,
-    request_type: t.Any,
-    *,
-    route_table_id: str,
-) -> tuple[object, ...]:
+def _list_status_routes(client: t.Any, *, route_table_id: str) -> tuple[object, ...]:
     """Buffer every status route page before the caller renders a result."""
 
-    return collect_nebius_pages(
-        lambda page_token: route_client.list(
-            request_type(
-                parent_id=route_table_id,
-                page_size=1000,
-                page_token=page_token,
-            )
-        ),
-        context="Status route",
-        item_identity=nebius_resource_id,
-    )
+    return list_routes_in(client, route_table_id=route_table_id, list_context="Status route")
 
 
 def _configured_gateway_vms_exist(
@@ -5296,38 +5283,18 @@ def _configured_gateway_vms_exist(
     """Return whether any exact configured gateway VM exists in the project."""
     from .deploy.replacement_binding import admit, admit_absence
 
-    try:
-        from nebius.api.nebius.common.v1 import GetByNameRequest  # type: ignore
-        from nebius.api.nebius.compute.v1 import InstanceServiceClient  # type: ignore
-
-        instances = InstanceServiceClient(client)
-    except Exception as error:
-        raise _GatewayVMDiscoveryError("Unable to query configured gateway VMs.") from error
-
     for instance_name in instance_names:
         try:
-            value = instances.get_by_name(
-                GetByNameRequest(parent_id=project_id, name=instance_name)
+            response = get_instance_by_name(
+                client, project_id=project_id, name=instance_name, policy=WORKSTATION_EXACT_READ
             )
-            waiter = getattr(value, "wait", None)
-            response = waiter() if callable(waiter) else value
+        except NebiusIdentityError:
+            raise _GatewayVMDiscoveryError("Unable to query configured gateway VMs.") from None
         except Exception as error:
-            if nebius_request_error_code_is(error, "NOT_FOUND"):
-                admit_absence(client, project_id, instance_name)
-                continue
             raise _GatewayVMDiscoveryError("Unable to query configured gateway VMs.") from error
-
-        metadata = getattr(response, "metadata", None)
-        returned_name = getattr(metadata, "name", None)
-        returned_id = getattr(metadata, "id", None)
-        returned_parent_id = getattr(metadata, "parent_id", None)
-        if (
-            returned_name != instance_name
-            or not isinstance(returned_id, str)
-            or not returned_id
-            or returned_parent_id != project_id
-        ):
-            raise _GatewayVMDiscoveryError("Unable to query configured gateway VMs.")
+        if response is None:
+            admit_absence(client, project_id, instance_name)
+            continue
         admit(response, instance_name)
         return True
 
@@ -19092,36 +19059,21 @@ print(json.dumps(health))
     # Show gateway subnet route table
     console.print("\n[bold]VPN Gateway Subnet Route Table:[/bold]")
     try:
-        from nebius.api.nebius.vpc.v1 import (
-            GetRouteTableRequest,
-            GetSubnetByNameRequest,
-            ListRoutesRequest,
-            RouteServiceClient,
-            RouteTableServiceClient,
-            SubnetServiceClient,
-        )
         from rich.table import Table
 
         client = vm_mgr._get_client()
         if client and proj_id:
-            subnet_client = SubnetServiceClient(client)
-
             try:
-                # Get configured gateway subnet
-                subnet_obj = subnet_client.get_by_name(
-                    GetSubnetByNameRequest(parent_id=proj_id, name=gateway_subnet_name)
-                ).wait()
-                subnet_metadata = getattr(subnet_obj, "metadata", None)
+                subnet_obj = get_subnet_by_name(
+                    client, project_id=proj_id, name=gateway_subnet_name
+                )
+                if subnet_obj is None:
+                    raise RuntimeError("Configured gateway subnet is absent")
                 subnet_spec = getattr(subnet_obj, "spec", None)
                 expected_network_id = str(gateway_group_cfg.get("network_id") or "")
-                if (
-                    not nebius_resource_id(subnet_obj)
-                    or str(getattr(subnet_metadata, "parent_id", "") or "") != proj_id
-                    or str(getattr(subnet_metadata, "name", "") or "") != gateway_subnet_name
-                    or (
-                        expected_network_id
-                        and str(getattr(subnet_spec, "network_id", "") or "") != expected_network_id
-                    )
+                scope = Scope(proj_id)
+                if expected_network_id and not scope.includes_subnet(
+                    subnet_obj, network_id=expected_network_id
                 ):
                     raise RuntimeError("Configured gateway subnet returned an inexact identity")
 
@@ -19147,17 +19099,10 @@ print(json.dumps(health))
                     console.print(f"[yellow]Subnet: {gateway_subnet_name} ({subnet_cidr})[/yellow]")
                     console.print("[yellow]  No route table attached[/yellow]")
                 else:
-                    # Get route table details
-                    rt_client = RouteTableServiceClient(client)
-                    route_client = RouteServiceClient(client)
-
-                    rt_obj = rt_client.get(GetRouteTableRequest(id=rt_id)).wait()
-                    rt_meta = getattr(rt_obj, "metadata", None)
-                    if (
-                        nebius_resource_id(rt_obj) != rt_id
-                        or str(getattr(rt_meta, "parent_id", "") or "") != proj_id
-                    ):
+                    rt_obj = get_route_table(client, route_table_id=rt_id)
+                    if not scope.owns(rt_obj):
                         raise RuntimeError("Attached route table returned an inexact identity")
+                    rt_meta = getattr(rt_obj, "metadata", None)
                     rt_name = getattr(rt_meta, "name", None) or "unknown"
 
                     # Check if it's default route table
@@ -19175,11 +19120,7 @@ print(json.dumps(health))
                     console.print(f"  Route Table: {rt_name} (ID: {rt_id}, default={is_default})")
 
                     # Get routes in the table
-                    route_items = _list_status_routes(
-                        route_client,
-                        ListRoutesRequest,
-                        route_table_id=rt_id,
-                    )
+                    route_items = _list_status_routes(client, route_table_id=rt_id)
 
                     if route_items:
                         # Create routes table

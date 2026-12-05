@@ -514,8 +514,8 @@ def test_cloud_reads_real_sdk_shapes_cidr_targets_routes_groups_and_operations(m
     import nebius.api.nebius.vpc.v1 as v
     from google.protobuf.json_format import ParseDict
 
-    from nebius_vpngw import nebius_auth
     from nebius_vpngw.deploy import security_groups
+    from nebius_vpngw.nebius import sdk
 
     def wire(cls, data):
         value = cls()
@@ -524,7 +524,7 @@ def test_cloud_reads_real_sdk_shapes_cidr_targets_routes_groups_and_operations(m
 
     closed = []
     monkeypatch.setattr(
-        nebius_auth,
+        sdk,
         "build_operator_sdk_client",
         lambda **kwargs: SimpleNamespace(sync_close=lambda: closed.append(True)),
     )
@@ -630,6 +630,7 @@ def test_cloud_reads_real_sdk_shapes_cidr_targets_routes_groups_and_operations(m
     rules = wire(
         v.ListSecurityRulesResponse,
         {
+            "next_page_token": "more-rules",
             "items": [
                 {
                     "metadata": {"id": "rule-one"},
@@ -647,10 +648,15 @@ def test_cloud_reads_real_sdk_shapes_cidr_targets_routes_groups_and_operations(m
         "RouteServiceClient",
         lambda sdk: SimpleNamespace(list=lambda request, **kwargs: reply(routes)),
     )
+    rule_requests = []
+
+    def list_rules(request, **kwargs):
+        rule_requests.append(request)
+        assert kwargs["retries"] == 1
+        return reply(rules)
+
     monkeypatch.setattr(
-        v,
-        "SecurityRuleServiceClient",
-        lambda sdk: SimpleNamespace(list=lambda request, **kwargs: reply(rules)),
+        v, "SecurityRuleServiceClient", lambda sdk: SimpleNamespace(list=list_rules)
     )
     monkeypatch.setattr(
         security_groups,
@@ -672,6 +678,7 @@ def test_cloud_reads_real_sdk_shapes_cidr_targets_routes_groups_and_operations(m
     records = {item["probe"]: item for item in map(json.loads, output.splitlines())}
     assert records["target/0"]["data"]["address"] == "192.0.2.10"
     assert records["cloud/operation/0"]["data"]["done"] is True
+    assert records["cloud/operation/0"]["data"]["failure_code"] == 0
     assert records["cloud/routes/0"]["data"]["items"][0]["metadata"]["id"] == "route-one"
     assert (
         records["cloud/routes/0"]["data"]["items"][0]["spec"]["next_hop"]["allocation"]["id"]
@@ -679,6 +686,12 @@ def test_cloud_reads_real_sdk_shapes_cidr_targets_routes_groups_and_operations(m
     )
     assert records["cloud/security-rules/0"]["data"]["items"][0]["spec"]["access"] == "ALLOW"
     assert records["cloud/security-rules/1"]["data"]["items"][0]["spec"]["access"] == "ALLOW"
+    assert records["cloud/security-rules-limit/0"]["outcome"] == "source-limit"
+    assert records["cloud/security-rules-limit/1"]["outcome"] == "source-limit"
+    assert [(req.parent_id, req.page_size, req.page_token) for req in rule_requests] == [
+        ("group-one", 1000, ""),
+        ("group-two", 1000, ""),
+    ]
     assert len(records) == len(output.splitlines())
     allocation = next(
         item["data"] for key, item in records.items() if key.startswith("cloud/allocation/")
@@ -696,7 +709,10 @@ def test_cloud_reads_real_sdk_shapes_cidr_targets_routes_groups_and_operations(m
         == "192.0.2.10/32"
     )
     assert "SUPER_PRIVATE_USER_DATA" not in output
-    assert not any(item["outcome"] != "ok" for item in records.values())
+    assert {key for key, item in records.items() if item["outcome"] != "ok"} == {
+        "cloud/security-rules-limit/0",
+        "cloud/security-rules-limit/1",
+    }
     assert closed == [True]
 
     # A slow auxiliary read must not hide the peer's management address.
@@ -760,8 +776,8 @@ def _vpc_cloud_run(
     import nebius.api.nebius.vpc.v1 as v
     from google.protobuf.json_format import ParseDict
 
-    from nebius_vpngw import nebius_auth
     from nebius_vpngw.deploy import security_groups
+    from nebius_vpngw.nebius import sdk
 
     instance = c.Instance()
     ParseDict(
@@ -780,7 +796,7 @@ def _vpc_cloud_run(
         on_connect()  # runs after the cloud deadline is set, before any read
         return SimpleNamespace(sync_close=lambda: None)
 
-    monkeypatch.setattr(nebius_auth, "build_operator_sdk_client", connect)
+    monkeypatch.setattr(sdk, "build_operator_sdk_client", connect)
     monkeypatch.setattr(
         c,
         "InstanceServiceClient",

@@ -26,6 +26,8 @@ def test_subpackage_name_does_not_shadow_the_nebius_sdk() -> None:
         "nebius_vpngw.nebius",
         "nebius_vpngw.nebius.policy",
         "nebius_vpngw.nebius.errors",
+        "nebius_vpngw.nebius.pagination",
+        "nebius_vpngw.nebius.compute",
         "nebius_vpngw.nebius.vpc",
     ):
         importlib.import_module(name)
@@ -73,6 +75,8 @@ def test_nebius_subpackage_modules_exist() -> None:
         "__init__.py",
         "policy.py",
         "errors.py",
+        "pagination.py",
+        "compute.py",
         "vpc.py",
         "quotas.py",
     }
@@ -91,8 +95,7 @@ def test_nebius_subpackage_never_imports_upper_layers() -> None:
     assert offenders == []
 
 
-def test_nebius_subpackage_imports_only_pagination_and_siblings_from_vpngw() -> None:
-    allowed = {"nebius_vpngw.nebius_pagination"}
+def test_nebius_subpackage_imports_only_siblings_from_vpngw() -> None:
     offenders: list[str] = []
     for path in sorted(NEBIUS_DIR.glob("*.py")):
         for module, _names in _absolute_imports(path, "nebius_vpngw.nebius"):
@@ -100,8 +103,7 @@ def test_nebius_subpackage_imports_only_pagination_and_siblings_from_vpngw() -> 
                 continue
             if module == "nebius_vpngw.nebius" or module.startswith("nebius_vpngw.nebius."):
                 continue
-            if module not in allowed:
-                offenders.append(f"{path.name}: {module}")
+            offenders.append(f"{path.name}: {module}")
     assert offenders == []
 
 

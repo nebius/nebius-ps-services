@@ -4,17 +4,21 @@ import asyncio
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import ANY, patch
 
 import pytest
 from nebius.aio.cli_config import Config
 from nebius.aio.token.token import Token
 from nebius.sdk import SDK
 
-from nebius_vpngw.nebius_auth import (
+from nebius_vpngw.nebius.auth import (
     NebiusCLIAccessTokenCredentials,
     NebiusCLIAuthenticationError,
+)
+from nebius_vpngw.nebius.sdk import (
     build_operator_sdk_client,
+    build_route_read_sdk,
+    read_service_account_credentials,
 )
 
 
@@ -34,7 +38,7 @@ def test_cli_bearer_caches_then_forces_one_request_refresh() -> None:
         assert shared is second
 
     with patch(
-        "nebius_vpngw.nebius_auth._cli_access_token",
+        "nebius_vpngw.nebius.auth._cli_access_token",
         side_effect=("token-a", "token-b"),
     ) as token_source:
         asyncio.run(scenario())
@@ -60,7 +64,7 @@ def test_cli_bearer_failure_is_redacted_and_bounded() -> None:
         assert not receiver.can_retry(second.value)
 
     with patch(
-        "nebius_vpngw.nebius_auth._cli_access_token",
+        "nebius_vpngw.nebius.auth._cli_access_token",
         return_value=None,
     ) as token_source:
         asyncio.run(scenario())
@@ -78,7 +82,7 @@ def test_cli_bearer_is_shared_safely_across_event_loops() -> None:
 
     with (
         patch(
-            "nebius_vpngw.nebius_auth._cli_access_token",
+            "nebius_vpngw.nebius.auth._cli_access_token",
             return_value="shared-token",
         ) as token_source,
         ThreadPoolExecutor(max_workers=2) as executor,
@@ -125,6 +129,7 @@ def test_operator_sdk_explicit_endpoint_does_not_require_cli_config(
         credentials="explicit-token",
         domain="api.eu.nebius.cloud:443",
         user_agent_prefix="nebius-vpngw",
+        interceptors=ANY,
     )
 
 
@@ -151,6 +156,7 @@ def test_operator_sdk_selected_profile_supplies_endpoint_context(
         credentials="explicit-token",
         config_reader=config.return_value,
         user_agent_prefix="nebius-vpngw",
+        interceptors=ANY,
     )
 
 
@@ -165,7 +171,7 @@ def test_operator_sdk_tokenless_path_uses_renewable_cli_credentials(
         patch("nebius.sdk.SDK") as sdk,
         patch("nebius.aio.cli_config.Config") as config,
         patch(
-            "nebius_vpngw.nebius_auth.renewable_cli_access_token_credentials",
+            "nebius_vpngw.nebius.sdk.renewable_cli_access_token_credentials",
             return_value=credentials,
         ) as renewable_credentials,
     ):
@@ -183,6 +189,7 @@ def test_operator_sdk_tokenless_path_uses_renewable_cli_credentials(
         credentials=credentials,
         config_reader=config.return_value,
         user_agent_prefix="nebius-vpngw",
+        interceptors=ANY,
     )
 
 
@@ -207,3 +214,30 @@ def test_explicit_bearer_bypasses_incomplete_federation_credential_resolution(
         assert sdk.get_authorization_provider() is not None
     finally:
         sdk.sync_close()
+
+
+@pytest.mark.parametrize(
+    ("explicit_token", "selected"), [("explicit", "explicit"), (None, "ambient")]
+)
+def test_route_read_sdk_uses_selected_bearer_without_profile_context(
+    monkeypatch, explicit_token, selected
+) -> None:
+    monkeypatch.setenv("NEBIUS_IAM_TOKEN", "ambient")
+    monkeypatch.setenv("NEBIUS_PROFILE", "unrelated-profile")
+    monkeypatch.setenv("NEBIUS_ENDPOINT", "unrelated.example.invalid")
+    with patch("nebius.sdk.SDK") as sdk, patch("nebius.aio.cli_config.Config") as config:
+        assert build_route_read_sdk(explicit_token=explicit_token) is sdk.return_value
+
+    config.assert_not_called()
+    assert sdk.call_args.kwargs["credentials"] == selected
+    assert "domain" not in sdk.call_args.kwargs
+    assert "config_reader" not in sdk.call_args.kwargs
+
+
+def test_service_account_reader_returns_parsed_sdk_credentials(tmp_path: Path) -> None:
+    path = tmp_path / "credential.json"
+    with patch("nebius.base.service_account.credentials_file.Reader") as reader:
+        assert read_service_account_credentials(path) is reader.return_value.read.return_value
+
+    reader.assert_called_once_with(path)
+    reader.return_value.read.assert_called_once_with()

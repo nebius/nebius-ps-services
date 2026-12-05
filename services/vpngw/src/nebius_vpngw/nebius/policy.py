@@ -74,3 +74,7 @@ class ReadPolicy:
 
 
 WORKSTATION_READ = ReadPolicy()
+
+
+# Workstation reads that already classify SDK failures keep the original exception.
+WORKSTATION_EXACT_READ = ReadPolicy(runner=lambda call: call({}))

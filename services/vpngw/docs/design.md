@@ -4661,7 +4661,7 @@ false status, and the focused and repository quality gates pass.
 
 #### Implementation Evidence
 
-- `nebius_pagination.py` owns one bounded synchronous collector for SDK
+- `nebius/pagination.py` owns one bounded synchronous collector for SDK
   waitables and immediate responses. It validates item and token shape,
   buffers complete tuples, rejects token cycles, page-bound exhaustion, and
   duplicate stable identities, and exposes only a fixed safe-context error.
@@ -15373,9 +15373,8 @@ others, each gateway mode therefore fails differently.
 The package `nebius_vpngw.nebius` owns every Nebius API call. `policy.py` holds the
 per-request timeout constants and `ReadPolicy`. `vpc.py` holds exact single-object
 reads, exact-name lookups and the gateway-network resolver. `errors.py` holds typed
-read errors and the NOT_FOUND classifier. The package imports only the SDK and
-`nebius_pagination`; it never imports deploy, agent or CLI modules, so all three
-can use it. SDK imports are absolute and made at call time. Because the package
+read errors and the NOT_FOUND classifier. `pagination.py` collects complete
+inventories. The package has no dependency on deploy, agent or CLI modules. SDK imports are absolute and made at call time. Because the package
 name matches the SDK's top-level name, no entry point may put
 `src/nebius_vpngw/` on `sys.path`.
 

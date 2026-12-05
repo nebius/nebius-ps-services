@@ -24,7 +24,6 @@ from tests.unit.test_vm_ha_runtime_ports import (
 import nebius_vpngw.agent.frr_renderer as frr_module
 import nebius_vpngw.agent.main as agent_main
 import nebius_vpngw.agent.strongswan_renderer as strongswan_module
-import nebius_vpngw.agent.vm_ha.runtime as runtime_module
 from nebius_vpngw.agent.vm_ha.models import DigestSet
 from nebius_vpngw.agent.vm_ha_controller import (
     ActionKind,
@@ -38,6 +37,7 @@ from nebius_vpngw.agent.vm_ha_controller import (
     RouteReconciliationContext,
     VMHAController,
 )
+from nebius_vpngw.nebius import sdk as sdk_module
 from nebius_vpngw.vm_ha_credentials import installed_vm_ha_credential_path
 
 pytestmark = pytest.mark.integration
@@ -71,7 +71,7 @@ def test_production_identity_gate_precedes_runtime_port_construction(
     local_credentials.write_text("{}", encoding="utf-8")
     local_credentials.chmod(0o600)
     monkeypatch.setattr(
-        runtime_module,
+        sdk_module,
         "_credential_file",
         lambda _path, _name: local_credentials,
     )

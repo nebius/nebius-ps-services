@@ -10,7 +10,8 @@ from grpc import StatusCode
 from nebius.aio.service_error import RequestError
 
 from nebius_vpngw import vpngw_sa
-from nebius_vpngw.vpngw_sa import ensure_cli_access_token, get_cli_token
+from nebius_vpngw.nebius import auth, iam
+from nebius_vpngw.nebius.auth import ensure_cli_access_token, get_cli_token
 
 
 class _Wait:
@@ -67,7 +68,7 @@ def test_service_account_token_identity_repr_omits_token() -> None:
 def test_vm_ha_iam_sdk_prefers_explicit_operator_token(monkeypatch) -> None:
     monkeypatch.setenv("NEBIUS_IAM_TOKEN", "selected-token")
 
-    with patch("nebius_vpngw.nebius_auth.build_operator_sdk_client") as build_client:
+    with patch("nebius_vpngw.nebius.sdk.build_operator_sdk_client") as build_client:
         client, owned = vpngw_sa._init_client(None, "project-test", "eu-north1")
 
     assert client is build_client.return_value
@@ -78,7 +79,7 @@ def test_vm_ha_iam_sdk_prefers_explicit_operator_token(monkeypatch) -> None:
 def test_vm_ha_iam_sdk_uses_renewable_cli_credentials(monkeypatch) -> None:
     monkeypatch.delenv("NEBIUS_IAM_TOKEN", raising=False)
 
-    with patch("nebius_vpngw.nebius_auth.build_operator_sdk_client") as build_client:
+    with patch("nebius_vpngw.nebius.sdk.build_operator_sdk_client") as build_client:
         client, owned = vpngw_sa._init_client(None, "project-test", "eu-north1")
 
     assert client is build_client.return_value
@@ -212,11 +213,11 @@ def test_iam_membership_and_permit_inventory_read_every_page() -> None:
 
     service = Service()
 
-    assert vpngw_sa._list_group_member_ids(service, "group-a") == (
+    assert iam.list_group_member_ids(service, "group-a") == (
         "member-one",
         "member-two",
     )
-    assert vpngw_sa._list_access_permits(service, "group-a") == (
+    assert iam.list_access_permits(service, "group-a") == (
         ("project-one", "editor"),
         ("project-two", "editor"),
     )
@@ -287,9 +288,9 @@ def test_get_cli_token_reads_token_attribute(monkeypatch) -> None:
 
 def test_ensure_cli_access_token_falls_back_to_supported_cli_json() -> None:
     with (
-        patch("nebius_vpngw.vpngw_sa.get_cli_token", return_value=None),
+        patch("nebius_vpngw.nebius.auth.get_cli_token", return_value=None),
         patch(
-            "nebius_vpngw.vpngw_sa.subprocess.run",
+            "nebius_vpngw.nebius.auth.subprocess.run",
             return_value=Mock(returncode=0, stdout='{"access_token":"token-123"}', stderr=""),
         ) as run_mock,
     ):
@@ -306,10 +307,10 @@ def test_cli_access_token_can_ignore_ambient_token(monkeypatch) -> None:
     monkeypatch.setenv("NEBIUS_IAM_TOKEN", "ambient-token")
 
     with patch(
-        "nebius_vpngw.vpngw_sa.subprocess.run",
+        "nebius_vpngw.nebius.auth.subprocess.run",
         return_value=Mock(returncode=0, stdout='{"access_token":"token-123"}', stderr=""),
     ) as run_mock:
-        token = vpngw_sa._cli_access_token(
+        token = auth._cli_access_token(
             timeout_seconds=1,
             ignore_ambient_token=True,
             no_browser=True,
@@ -328,9 +329,9 @@ def test_service_account_existing_identity_is_exact_and_token_is_impersonated(
     client = SimpleNamespace(sync_close=Mock())
     services = _identity_services()
     monkeypatch.setattr(vpngw_sa, "_init_client", lambda *args: (client, True))
-    monkeypatch.setattr(vpngw_sa, "_iam_services", lambda _: services)
+    monkeypatch.setattr(iam, "iam_services", lambda _: services)
     token_call = Mock(return_value="short-lived-token")
-    monkeypatch.setattr(vpngw_sa, "_cli_access_token", token_call)
+    monkeypatch.setattr(auth, "_cli_access_token", token_call)
 
     token = vpngw_sa.ensure_service_account_and_token(
         "gateway-runtime",
@@ -354,8 +355,8 @@ def test_managed_identity_reconciliation_never_requires_cli_token(monkeypatch, c
     client = SimpleNamespace(sync_close=Mock())
     services = _identity_services(create=create)
     monkeypatch.setattr(vpngw_sa, "_init_client", lambda *args: (client, True))
-    monkeypatch.setattr(vpngw_sa, "_iam_services", lambda _: services)
-    monkeypatch.setattr(vpngw_sa, "_cli_access_token", lambda **_: pytest.fail("unnecessary CLI token"))
+    monkeypatch.setattr(iam, "iam_services", lambda _: services)
+    monkeypatch.setattr(auth, "_cli_access_token", lambda **_: pytest.fail("unnecessary CLI token"))
     identity = vpngw_sa.ensure_vm_ha_service_account_identity(
         "gateway-runtime", None, "project-test", None, verified_role_ids=("editor",),
     )
@@ -369,8 +370,8 @@ def test_service_account_creation_rereads_every_identity_and_permission(monkeypa
     client = SimpleNamespace(sync_close=Mock())
     services = _identity_services(create=True)
     monkeypatch.setattr(vpngw_sa, "_init_client", lambda *args: (client, True))
-    monkeypatch.setattr(vpngw_sa, "_iam_services", lambda _: services)
-    monkeypatch.setattr(vpngw_sa, "_cli_access_token", lambda **kwargs: "token")
+    monkeypatch.setattr(iam, "iam_services", lambda _: services)
+    monkeypatch.setattr(auth, "_cli_access_token", lambda **kwargs: "token")
 
     assert (
         vpngw_sa.ensure_service_account_and_token(
@@ -411,7 +412,7 @@ def test_managed_iam_reuse_plan_is_read_only_and_rejects_late_permission_drift(
         _PermitService((("project-test", "editor"),)),
     )
     client = SimpleNamespace(sync_close=Mock())
-    monkeypatch.setattr(vpngw_sa, "_iam_services", lambda _: services)
+    monkeypatch.setattr(iam, "iam_services", lambda _: services)
 
     plan = vpngw_sa.inspect_vm_ha_service_account_identity(
         "gateway-runtime",
@@ -439,7 +440,7 @@ def test_managed_iam_reuse_plan_is_read_only_and_rejects_late_permission_drift(
     services[3].permits.clear()
     monkeypatch.setattr(vpngw_sa, "_init_client", lambda *_args: (client, True))
     token_call = Mock(return_value="must-not-run")
-    monkeypatch.setattr(vpngw_sa, "_cli_access_token", token_call)
+    monkeypatch.setattr(auth, "_cli_access_token", token_call)
     with pytest.raises(RuntimeError, match="permit changed after approval"):
         vpngw_sa.ensure_service_account_identity_and_token(
             "gateway-runtime",
@@ -474,9 +475,9 @@ def test_service_account_enrollment_fails_closed_on_group_drift(
     client = SimpleNamespace(sync_close=Mock())
     services = _identity_services(member_ids=member_ids, permits=permits)
     monkeypatch.setattr(vpngw_sa, "_init_client", lambda *args: (client, True))
-    monkeypatch.setattr(vpngw_sa, "_iam_services", lambda _: services)
+    monkeypatch.setattr(iam, "iam_services", lambda _: services)
     token_call = Mock(return_value="must-not-be-used")
-    monkeypatch.setattr(vpngw_sa, "_cli_access_token", token_call)
+    monkeypatch.setattr(auth, "_cli_access_token", token_call)
 
     with pytest.raises(RuntimeError, match=message):
         vpngw_sa.ensure_service_account_and_token(
@@ -510,10 +511,10 @@ def test_impersonated_token_command_is_bounded_and_never_logs_token(monkeypatch)
             stderr="",
         )
     )
-    monkeypatch.setattr(vpngw_sa.subprocess, "run", run)
+    monkeypatch.setattr(auth.subprocess, "run", run)
 
     assert (
-        vpngw_sa._cli_access_token(
+        auth._cli_access_token(
             timeout_seconds=7,
             service_account_id="service-account",
         )
@@ -532,12 +533,12 @@ def test_impersonated_token_command_is_bounded_and_never_logs_token(monkeypatch)
 
 def test_impersonated_token_failure_returns_no_ambient_token(monkeypatch) -> None:
     monkeypatch.setattr(
-        vpngw_sa.subprocess,
+        auth.subprocess,
         "run",
         Mock(return_value=SimpleNamespace(returncode=1, stdout="", stderr="denied")),
     )
     assert (
-        vpngw_sa._cli_access_token(
+        auth._cli_access_token(
             timeout_seconds=1,
             service_account_id="service-account",
         )
@@ -546,7 +547,7 @@ def test_impersonated_token_failure_returns_no_ambient_token(monkeypatch) -> Non
 
 
 def test_access_token_parser_rejects_json_without_a_token() -> None:
-    assert vpngw_sa._parse_access_token('{"unexpected":"value"}') is None
+    assert auth._parse_access_token('{"unexpected":"value"}') is None
 
 
 @pytest.mark.parametrize("complete", [False, True])
@@ -554,11 +555,11 @@ def test_read_only_service_account_selection_never_repairs(monkeypatch, complete
     client = SimpleNamespace(sync_close=Mock())
     services = _identity_services()
     monkeypatch.setattr(vpngw_sa, "_init_client", lambda *args: (client, True))
-    monkeypatch.setattr(vpngw_sa, "_iam_services", lambda _: services)
+    monkeypatch.setattr(iam, "iam_services", lambda _: services)
     token_call = Mock(return_value="ephemeral-token")
-    monkeypatch.setattr(vpngw_sa, "_cli_access_token", token_call)
+    monkeypatch.setattr(auth, "_cli_access_token", token_call)
     if not complete:
-        monkeypatch.setattr(vpngw_sa, "_list_group_member_ids", lambda *args: ())
+        monkeypatch.setattr(iam, "list_group_member_ids", lambda *args: ())
         with pytest.raises(RuntimeError, match="incomplete"):
             vpngw_sa.inspect_service_account_and_token(
                 "gateway-runtime", None, "project-test", None

@@ -166,9 +166,9 @@ from nebius_vpngw.deploy.vm_ha_lifecycle import (
 )
 from nebius_vpngw.deploy.vm_ha_package import VMHAAgentPackageError
 from nebius_vpngw.deploy.vm_manager import PublicAllocationCandidate
-from nebius_vpngw.nebius_auth import NebiusCLIAuthenticationError
+from nebius_vpngw.nebius import auth as nebius_auth
+from nebius_vpngw.nebius.auth import NebiusCLIAuthenticationError, VMHACredentialIdentityError
 from nebius_vpngw.schema import HARole, RoutingMode, VMHARouteTarget, VMHARuntimeBinding
-from nebius_vpngw.vm_ha_credentials import VMHACredentialIdentityError
 
 
 class _ContextManagedFake:
@@ -1082,28 +1082,24 @@ def _configured_gateway_response(name: str) -> SimpleNamespace:
     )
 
 
-def test_status_route_inventory_reads_every_page_before_rendering() -> None:
-    class Request:
-        def __init__(self, *, parent_id: str, page_size: int, page_token: str) -> None:
-            self.parent_id = parent_id
-            self.page_size = page_size
-            self.page_token = page_token
+def test_status_route_inventory_reads_every_page_before_rendering(monkeypatch) -> None:
+    from nebius.api.nebius.vpc import v1 as vpc
 
-    requests: list[Request] = []
+    requests = []
 
-    def list_page(request: Request) -> SimpleNamespace:
+    def list_page(request: vpc.ListRoutesRequest) -> SimpleNamespace:
         requests.append(request)
-        route = SimpleNamespace(metadata=SimpleNamespace(id=f"route-{len(requests)}"))
+        route = SimpleNamespace(
+            metadata=SimpleNamespace(id=f"route-{len(requests)}", parent_id=request.parent_id)
+        )
         return SimpleNamespace(
             items=[route],
             next_page_token="next" if not request.page_token else "",
         )
 
-    routes = _list_status_routes(
-        SimpleNamespace(list=list_page),
-        Request,
-        route_table_id="route-table-1",
-    )
+    monkeypatch.setattr(vpc, "RouteServiceClient", lambda _sdk: SimpleNamespace(list=list_page))
+
+    routes = _list_status_routes(object(), route_table_id="route-table-1")
 
     assert [route.metadata.id for route in routes] == ["route-1", "route-2"]
     assert [request.page_token for request in requests] == ["", "next"]
@@ -1111,22 +1107,18 @@ def test_status_route_inventory_reads_every_page_before_rendering() -> None:
     assert all(request.page_size == 1000 for request in requests)
 
 
-def test_status_route_inventory_fails_as_unavailable_after_an_earlier_page() -> None:
-    class Request:
-        def __init__(self, *, parent_id: str, page_size: int, page_token: str) -> None:
-            self.page_token = page_token
+def test_status_route_inventory_fails_as_unavailable_after_an_earlier_page(monkeypatch) -> None:
+    from nebius.api.nebius.vpc import v1 as vpc
 
-    def list_page(request: Request) -> SimpleNamespace:
+    def list_page(request: vpc.ListRoutesRequest) -> SimpleNamespace:
         if not request.page_token:
             return SimpleNamespace(items=[object()], next_page_token="next")
         raise RuntimeError("provider detail")
 
+    monkeypatch.setattr(vpc, "RouteServiceClient", lambda _sdk: SimpleNamespace(list=list_page))
+
     with pytest.raises(RuntimeError, match="^Status route inventory is unavailable$"):
-        _list_status_routes(
-            SimpleNamespace(list=list_page),
-            Request,
-            route_table_id="route-table-1",
-        )
+        _list_status_routes(object(), route_table_id="route-table-1")
 
 
 def test_configured_gateway_vms_exist_uses_exact_names_until_one_exists() -> None:
@@ -8138,7 +8130,7 @@ def test_vm_ha_apply_passes_one_resolved_management_key_to_both_managers(
     manager_keys: list[Path | None] = []
     manager_tokens: list[str | None] = []
     monkeypatch.setattr(
-        vpngw_sa,
+        nebius_auth,
         "_cli_access_token",
         lambda **_: pytest.fail("unexpected managed HA impersonation"),
     )

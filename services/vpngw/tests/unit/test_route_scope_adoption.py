@@ -442,7 +442,7 @@ class TestRetainedRouteObservation:
         from grpc import StatusCode
 
         from nebius_vpngw.deploy.vm_manager import _vm_ha_retained_route_rows
-        from nebius_vpngw.nebius_pagination import NebiusPaginationError
+        from nebius_vpngw.nebius.pagination import NebiusPaginationError
 
         class UntypedRpcError(Exception):
             """Looks like NOT_FOUND but is not the SDK's typed RequestError."""
