@@ -51,7 +51,7 @@ def test_resolved_provisioning_plan_matches_submitted_compute_request(
     monkeypatch.setattr(manager, "get_vm_public_ip", lambda _: "203.0.113.10")
     addresses = {}
     assert manager._create_instance_with_fallback(
-        object(), None, "gateway-0", provisioning, "disk-a", allocations[0], addresses
+        object(), "gateway-0", provisioning, "disk-a", allocations[0], addresses
     )
     service.create.assert_called_once()
     submitted = service.create.call_args.args[0]
@@ -75,7 +75,7 @@ def test_network_update_changes_only_reviewed_field_and_preserves_unknowns(kind)
     from nebius.api.nebius.common.v1 import ResourceMetadata
     from nebius.api.nebius.vpc.v1 import Pool, PoolCidr, PoolSpec, Subnet, SubnetSpec
 
-    from nebius_vpngw.deploy.provisioning_network import attach_table, extend_pool
+    from nebius_vpngw.nebius.network_requests import attach_table, extend_pool
 
     metadata = ResourceMetadata(
         id=f"{kind}-a", parent_id="project-a", resource_version=7, labels={"operator": "keep"}
@@ -112,7 +112,7 @@ def test_network_update_rejects_foreign_or_unversioned_resource(project, revisio
     from nebius.api.nebius.common.v1 import ResourceMetadata
     from nebius.api.nebius.vpc.v1 import Pool, PoolSpec, Subnet, SubnetSpec
 
-    from nebius_vpngw.deploy.provisioning_network import attach_table, extend_pool
+    from nebius_vpngw.nebius.network_requests import attach_table, extend_pool
 
     resource = (
         Pool(spec=PoolSpec()) if kind == "pool" else Subnet(spec=SubnetSpec(network_id="network-a"))
@@ -125,3 +125,29 @@ def test_network_update_rejects_foreign_or_unversioned_resource(project, revisio
             extend_pool(resource, "project-a", "198.51.100.0/24")
         else:
             attach_table(resource, "project-a", "new-table")
+
+
+@pytest.mark.parametrize("cidr", [None, "/32", "203.0.113.17/32"])
+def test_public_allocation_builder_preserves_recorded_request_bytes(cidr):
+    from nebius.api.nebius.common.v1 import ResourceMetadata
+    from nebius.api.nebius.vpc.v1 import (
+        AllocationSpec,
+        CreateAllocationRequest,
+        IPv4PublicAllocationSpec,
+    )
+
+    from nebius_vpngw.nebius.allocations import create_allocation_request
+
+    labels = {"role": "temporary-management"} if cidr is None else {}
+    public_fields = {"subnet_id": "subnet-a"}
+    if cidr is not None:
+        public_fields["cidr"] = cidr
+    recorded = CreateAllocationRequest(
+        metadata=ResourceMetadata(name="gateway-ip", parent_id="project-a", labels=labels),
+        spec=AllocationSpec(ipv4_public=IPv4PublicAllocationSpec(**public_fields)),
+    )
+    request = create_allocation_request(
+        "project-a", "gateway-ip", "subnet-a", public=True, cidr=cidr, labels=labels
+    )
+
+    assert message_digest(request) == message_digest(recorded)

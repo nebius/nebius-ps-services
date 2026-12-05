@@ -16,53 +16,19 @@ from typing import Any
 
 from google.protobuf.message import DecodeError  # type: ignore[import-untyped]
 
-from .replacement_cloud import message_digest
+from ..nebius.mutations import MUTATIONS, message_bytes, message_digest
 
-
-def request_types() -> dict[str, tuple[Any, Any, str, str]]:
-    import nebius.api.nebius.compute.v1 as compute
-    import nebius.api.nebius.vpc.v1 as vpc
-
-    return {
-        "CreateSubnetRequest": (
-            vpc.CreateSubnetRequest,
-            vpc.SubnetServiceClient,
-            "create",
-            "subnet",
-        ),
-        "UpdateSubnetRequest": (
-            vpc.UpdateSubnetRequest,
-            vpc.SubnetServiceClient,
-            "update",
-            "subnet",
-        ),
-        "UpdatePoolRequest": (vpc.UpdatePoolRequest, vpc.PoolServiceClient, "update", "pool"),
-        "CreateRouteTableRequest": (
-            vpc.CreateRouteTableRequest,
-            vpc.RouteTableServiceClient,
-            "create",
-            "table",
-        ),
-        "CreateRouteRequest": (vpc.CreateRouteRequest, vpc.RouteServiceClient, "create", "route"),
-        "CreateDiskRequest": (
-            compute.CreateDiskRequest,
-            compute.DiskServiceClient,
-            "create",
-            "disk",
-        ),
-        "CreateAllocationRequest": (
-            vpc.CreateAllocationRequest,
-            vpc.AllocationServiceClient,
-            "create",
-            "allocation",
-        ),
-        "CreateInstanceRequest": (
-            compute.CreateInstanceRequest,
-            compute.InstanceServiceClient,
-            "create",
-            "compute",
-        ),
-    }
+# Which mutations a provisioning plan can authorize and the binding each creates.
+PROVISIONING_ACTIONS = {
+    "CreateSubnetRequest": "subnet",
+    "UpdateSubnetRequest": "subnet",
+    "UpdatePoolRequest": "pool",
+    "CreateRouteTableRequest": "table",
+    "CreateRouteRequest": "route",
+    "CreateDiskRequest": "disk",
+    "CreateAllocationRequest": "allocation",
+    "CreateInstanceRequest": "compute",
+}
 
 
 # Only these identity fields may be derived from successful creation receipts.
@@ -118,9 +84,7 @@ class Request:
         value = cls(
             key,
             type(request).__name__,
-            base64.b64encode(
-                request.__pb2_message__.SerializeToString(deterministic=True)
-            ).decode(),
+            base64.b64encode(message_bytes(request)).decode(),
             references,
             guest,
         )
@@ -157,12 +121,11 @@ class Request:
                 not isinstance(self.key, str)
                 or not self.key
                 or not isinstance(self.type, str)
-                or self.type not in request_types()
+                or self.type not in PROVISIONING_ACTIONS
                 or not isinstance(self.protobuf, str)
             ):
                 raise ValueError("Unknown provisioning request")
-            request = request_types()[self.type][0]()
-            request.__pb2_message__.ParseFromString(base64.b64decode(self.protobuf, validate=True))
+            request = MUTATIONS[self.type].restore(self.protobuf)
             if self.type == "CreateInstanceRequest":
                 if (
                     request.spec.cloud_init_user_data
@@ -233,14 +196,16 @@ def validate_requests(requests: tuple[Request, ...]) -> None:
         for reference in request.references:
             if slots.get(reference.slot) != reference.kind:
                 raise ValueError("Provisioning references require an earlier typed creation slot")
-        _, _, method, kind = request_types()[request.type]
+        method = MUTATIONS[request.type].method
+        kind = PROVISIONING_ACTIONS[request.type]
         if method == "create":
             slots[request.key] = kind
 
 
 def creation_receipt(request: Request, operation: dict, resolved: Any) -> dict:
     """Admit only the successful operation for this exact resolved create request."""
-    _, _, method, kind = request_types()[request.type]
+    method = MUTATIONS[request.type].method
+    kind = PROVISIONING_ACTIONS[request.type]
     if (
         method != "create"
         or operation.get("label") != request.key

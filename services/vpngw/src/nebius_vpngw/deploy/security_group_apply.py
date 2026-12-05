@@ -16,6 +16,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
+from ..nebius import compute_requests
 from . import security_groups
 from .operator_guest import read_file
 from .replacement import Journal, digest, metadata_only
@@ -27,7 +28,7 @@ from .replacement_cloud import (
     restore_compute_update,
 )
 from .replacement_ordinary import groups
-from .vm_ha_cloud import clone_nebius_sdk_message, vm_ha_observation_budget
+from .vm_ha_cloud import vm_ha_observation_budget
 
 
 class AttachmentJournal(Journal):
@@ -472,7 +473,6 @@ def require_plan(manager: Any, plan: dict, *, allow_desired: bool = False) -> No
 
 def update_member(manager: Any, journal: AttachmentJournal, name: str) -> dict | None:
     """Settle any prior operation before accepting readback or submitting a CAS."""
-    from nebius.api.nebius.compute.v1 import InstanceServiceClient
 
     from . import attachment_retry
 
@@ -496,7 +496,9 @@ def update_member(manager: Any, journal: AttachmentJournal, name: str) -> dict |
             raise RuntimeError("Security Group membership changed before update")
         request = member_request(instance, member, client)
         attachment_retry.require_request(transaction, name, request)
-        cloud.mutate("security-groups-" + name, request, InstanceServiceClient(client).update)
+        cloud.mutate(
+            "security-groups-" + name, request, compute_requests.UPDATE_INSTANCE.bind(client)
+        )
     security_groups.verify_candidate(client, cloud.get_instance(member["compute_id"]), wanted)
     return verified_update(manager, journal, name)
 
@@ -573,31 +575,13 @@ def refresh_guest_trust(
 
 def member_request(instance: Any, member: dict, client: Any) -> Any:
     """One full-spec CAS construction for initial requests and reviewed successors."""
-    from nebius.api.nebius.compute.v1 import SecurityGroup, UpdateInstanceRequest
 
     if resource_id(instance) != member["compute_id"] or security_groups.capture(
         client, instance
     ) != groups(member["before"]):
         raise RuntimeError("Security Group membership or Compute identity changed before update")
-    metadata = clone_nebius_sdk_message(instance.metadata)
-    revision = str(metadata.resource_version)
-    if not revision.isdecimal() or int(revision) <= 0:
-        raise RuntimeError("Security Group update requires a positive resource version")
-    spec = clone_nebius_sdk_message(instance.spec)
-    interfaces = list(spec.network_interfaces)
-    by_name = {item.name: item for item in groups(member["desired"])}
-    for nic in interfaces:
-        nic.security_groups = [SecurityGroup(id=value) for value in by_name[nic.name].explicit_ids]
-    spec.network_interfaces = interfaces
-    unchanged = clone_nebius_sdk_message(spec)
-    original_nics = {nic.name: nic for nic in instance.spec.network_interfaces}
-    nics = list(unchanged.network_interfaces)
-    for nic in nics:
-        nic.security_groups = list(original_nics[nic.name].security_groups)
-    unchanged.network_interfaces = nics
-    if message_digest(unchanged) != message_digest(instance.spec):
-        raise RuntimeError("Security Group update changed unrelated Compute fields")
-    return UpdateInstanceRequest(metadata=metadata, spec=spec)
+    desired = {group.name: group.explicit_ids for group in groups(member["desired"])}
+    return compute_requests.update_interface_groups(instance, desired)
 
 
 def observations(plan: dict) -> dict[str, dict]:

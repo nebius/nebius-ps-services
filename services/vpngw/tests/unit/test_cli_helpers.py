@@ -166,9 +166,9 @@ from nebius_vpngw.deploy.vm_ha_lifecycle import (
 )
 from nebius_vpngw.deploy.vm_ha_package import VMHAAgentPackageError
 from nebius_vpngw.deploy.vm_manager import PublicAllocationCandidate
-from nebius_vpngw.nebius_auth import NebiusCLIAuthenticationError
+from nebius_vpngw.nebius import auth as nebius_auth
+from nebius_vpngw.nebius.auth import NebiusCLIAuthenticationError, VMHACredentialIdentityError
 from nebius_vpngw.schema import HARole, RoutingMode, VMHARouteTarget, VMHARuntimeBinding
-from nebius_vpngw.vm_ha_credentials import VMHACredentialIdentityError
 
 
 class _ContextManagedFake:
@@ -1082,28 +1082,24 @@ def _configured_gateway_response(name: str) -> SimpleNamespace:
     )
 
 
-def test_status_route_inventory_reads_every_page_before_rendering() -> None:
-    class Request:
-        def __init__(self, *, parent_id: str, page_size: int, page_token: str) -> None:
-            self.parent_id = parent_id
-            self.page_size = page_size
-            self.page_token = page_token
+def test_status_route_inventory_reads_every_page_before_rendering(monkeypatch) -> None:
+    from nebius.api.nebius.vpc import v1 as vpc
 
-    requests: list[Request] = []
+    requests = []
 
-    def list_page(request: Request) -> SimpleNamespace:
+    def list_page(request: vpc.ListRoutesRequest) -> SimpleNamespace:
         requests.append(request)
-        route = SimpleNamespace(metadata=SimpleNamespace(id=f"route-{len(requests)}"))
+        route = SimpleNamespace(
+            metadata=SimpleNamespace(id=f"route-{len(requests)}", parent_id=request.parent_id)
+        )
         return SimpleNamespace(
             items=[route],
             next_page_token="next" if not request.page_token else "",
         )
 
-    routes = _list_status_routes(
-        SimpleNamespace(list=list_page),
-        Request,
-        route_table_id="route-table-1",
-    )
+    monkeypatch.setattr(vpc, "RouteServiceClient", lambda _sdk: SimpleNamespace(list=list_page))
+
+    routes = _list_status_routes(object(), route_table_id="route-table-1")
 
     assert [route.metadata.id for route in routes] == ["route-1", "route-2"]
     assert [request.page_token for request in requests] == ["", "next"]
@@ -1111,22 +1107,18 @@ def test_status_route_inventory_reads_every_page_before_rendering() -> None:
     assert all(request.page_size == 1000 for request in requests)
 
 
-def test_status_route_inventory_fails_as_unavailable_after_an_earlier_page() -> None:
-    class Request:
-        def __init__(self, *, parent_id: str, page_size: int, page_token: str) -> None:
-            self.page_token = page_token
+def test_status_route_inventory_fails_as_unavailable_after_an_earlier_page(monkeypatch) -> None:
+    from nebius.api.nebius.vpc import v1 as vpc
 
-    def list_page(request: Request) -> SimpleNamespace:
+    def list_page(request: vpc.ListRoutesRequest) -> SimpleNamespace:
         if not request.page_token:
             return SimpleNamespace(items=[object()], next_page_token="next")
         raise RuntimeError("provider detail")
 
+    monkeypatch.setattr(vpc, "RouteServiceClient", lambda _sdk: SimpleNamespace(list=list_page))
+
     with pytest.raises(RuntimeError, match="^Status route inventory is unavailable$"):
-        _list_status_routes(
-            SimpleNamespace(list=list_page),
-            Request,
-            route_table_id="route-table-1",
-        )
+        _list_status_routes(object(), route_table_id="route-table-1")
 
 
 def test_configured_gateway_vms_exist_uses_exact_names_until_one_exists() -> None:
@@ -3971,6 +3963,146 @@ def test_missing_standby_approval_binds_managed_ssh_rotation(
     assert (
         store.read(expected_project_id="project-test", expected_gateway_name="gateway") == successor
     )
+
+
+def test_missing_standby_approval_ignores_only_the_live_owners_bgp_churn() -> None:
+    from nebius_vpngw.deploy.vm_ha_routes import ManagedRouteKind
+
+    members = (
+        VMHALifecycleMember(
+            instance_index=0,
+            instance_name="gateway-0",
+            node_id="node-active",
+            role="active",
+            compute_id="compute-0",
+            network_interface_name="eth0",
+            public_ip="203.0.113.10",
+            compute_revision="10",
+            disk_id="disk-0",
+            network_interface_subnet_id="subnet-1",
+            primary_allocation_id="primary-0",
+            public_allocation_id="public-0",
+            alias_allocation_ids=("shared-1",),
+        ),
+        VMHALifecycleMember(
+            instance_index=1,
+            instance_name="gateway-1",
+            node_id="node-passive",
+            role="passive",
+            compute_id="compute-1",
+            network_interface_name="eth0",
+            public_ip="203.0.113.11",
+            compute_revision="11",
+            disk_id="disk-1",
+            network_interface_subnet_id="subnet-1",
+            primary_allocation_id="primary-1",
+            public_allocation_id="public-1",
+        ),
+    )
+    desired = {"desired": "unchanged"}
+    state = VMHALifecycleState.start_provisioning(
+        project_id="project-test",
+        gateway_name="gateway",
+        cluster_id="cluster",
+        allocation_name="gateway-cluster-shared-private-ip",
+        members=members,
+        operation_id="initial-operation",
+        approval_kind="migration",
+        approval_digest="a" * 64,
+        desired_state_digest=_canonical_digest(desired),
+        current_state_digest="c" * 64,
+        initial_resource_bindings={
+            "compute:gateway-0": "compute-0",
+            "compute:gateway-1": "compute-1",
+            "disk:gateway-0": "disk-0",
+            "disk:gateway-1": "disk-1",
+            "primary-allocation:gateway-0:eth0": "primary-0",
+            "primary-allocation:gateway-1:eth0": "primary-1",
+            "public-allocation:gateway-0:eth0": "public-0",
+            "public-allocation:gateway-1:eth0": "public-1",
+            "shared-allocation-id": "shared-1",
+            "shared-allocation-owner-compute": "compute-0",
+            "shared-allocation-owner-nic": "eth0",
+        },
+    )
+    state = replace(
+        state,
+        status=VMHALifecycleStatus.ACTIVE,
+        allocation_id="shared-1",
+        route_runtime_id="route-runtime-1",
+        route_targets=("route-table-1:10.0.0.0/8",),
+    )
+    target = VMHARouteTarget(
+        project_id="project-test",
+        network_id="network-1",
+        workload_subnet_id="subnet-workload",
+        route_table_id="route-table-1",
+    )
+
+    def route(route_id: str, prefix: str, kind: ManagedRouteKind = ManagedRouteKind.BGP) -> dict:
+        return {
+            "allocation_id": "shared-1",
+            "authority_labels": NebiusSDKRouteBackend._authority_labels(
+                cluster_id="cluster",
+                allocation_id="shared-1",
+                route_target=target,
+                route_kind=kind,
+            ),
+            "name": route_id,
+            "prefix": prefix,
+            "route_id": route_id,
+            "route_table_id": "route-table-1",
+        }
+
+    reviewed = {
+        "members": [
+            {
+                "aliases": ["shared-1"],
+                "boot_disk_id": "disk-0",
+                "compute_id": "compute-0",
+                "compute_revision": "10",
+                "instance_name": "gateway-0",
+                "network_interface_name": "eth0",
+                "present": True,
+                "primary_allocation_id": "primary-0",
+                "public_allocation_id": "public-0",
+                "state": "running",
+            },
+            {"instance_name": "gateway-1", "present": False},
+        ],
+        "route_targets": [target.model_dump()],
+        "routes": [
+            route("bgp", "192.168.1.0/24"),
+            route("static", "192.168.9.0/24", ManagedRouteKind.STATIC),
+        ],
+        "shared_allocation": {
+            "allocation_id": "shared-1",
+            "owner": {"compute_id": "compute-0", "network_interface_name": "eth0"},
+            "present": True,
+            "resource_revision": "5",
+        },
+    }
+    # A flap relearns the prefix under a new id, learns another and advances
+    # the shared allocation's revision.
+    flapped = json.loads(json.dumps(reviewed))
+    flapped["routes"] = [
+        route("bgp-relearned", "192.168.1.0/24"),
+        route("bgp-new", "192.168.2.0/24"),
+        route("static", "192.168.9.0/24", ManagedRouteKind.STATIC),
+    ]
+    flapped["shared_allocation"]["resource_revision"] = "8"
+    static_changed = json.loads(json.dumps(reviewed))
+    static_changed["routes"][1]["prefix"] = "192.168.10.0/24"
+    plan = SimpleNamespace(vm_ha=object())
+
+    with patch("nebius_vpngw.cli._vm_ha_desired_approval_state", return_value=desired):
+        approval = _vm_ha_missing_standby_replacement_plan(plan, state, reviewed)
+        after_flap = _vm_ha_missing_standby_replacement_plan(plan, state, flapped)
+        after_static = _vm_ha_missing_standby_replacement_plan(plan, state, static_changed)
+
+    assert after_flap.approval_digest == approval.approval_digest
+    assert after_flap.operation_id == approval.operation_id
+    assert after_static.approval_digest != approval.approval_digest
 
 
 def test_vm_ha_apply_stops_before_external_mutation_when_runtime_is_blocked(
@@ -7998,7 +8130,7 @@ def test_vm_ha_apply_passes_one_resolved_management_key_to_both_managers(
     manager_keys: list[Path | None] = []
     manager_tokens: list[str | None] = []
     monkeypatch.setattr(
-        vpngw_sa,
+        nebius_auth,
         "_cli_access_token",
         lambda **_: pytest.fail("unexpected managed HA impersonation"),
     )

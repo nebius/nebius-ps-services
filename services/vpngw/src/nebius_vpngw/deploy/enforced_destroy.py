@@ -6,6 +6,8 @@ from copy import deepcopy
 from pathlib import Path
 
 from ..apply_approval import digest
+from ..nebius.mutations import MUTATIONS
+from ..nebius.vpc import get_route_table, get_subnet, read_route
 from .enforced_predecessors import validate as validate_predecessors
 from .ha_enforced_tables import TableJournal
 from .ordinary_route_conversion import readback_matches, resolve
@@ -13,7 +15,7 @@ from .ordinary_route_ownership import RouteJournal, allocation_id, snapshot
 from .ordinary_route_plan import request_record
 from .replacement import Journal, metadata_only
 from .replacement_cloud import Cloud, effect_key, message_digest
-from .vm_ha_cloud import vm_ha_request_kwargs
+from .vm_ha_cloud import VM_HA_EXACT_READ
 
 
 def owner(project, gateway, ha):
@@ -130,30 +132,20 @@ class RestoreJournal(Journal):
 
 
 def source_evidence(backend, records):
-    from nebius.api.nebius.vpc.v1 import (
-        GetRouteTableRequest,
-        GetSubnetRequest,
-        RouteTableServiceClient,
-        SubnetServiceClient,
-    )
 
     result = {}
     for record in records.values():
-        subnet = (
-            SubnetServiceClient(backend.client)
-            .get(GetSubnetRequest(id=record["subnet_id"]), **vm_ha_request_kwargs())
-            .wait()
-        )
+        subnet = get_subnet(backend.client, subnet_id=record["subnet_id"], policy=VM_HA_EXACT_READ)
+        # A source subnet may belong to another project (REQ-048); its table
+        # must belong to the gateway project and share its network.
         if (
-            subnet.metadata.parent_id != backend.project_id
+            subnet.metadata.id != record["subnet_id"]
             or subnet.spec.route_table_id != record["table_id"]
             or subnet.status.route_table.id != record["table_id"]
         ):
             raise RuntimeError("Destroy enforced source attachment drifted")
-        table = (
-            RouteTableServiceClient(backend.client)
-            .get(GetRouteTableRequest(id=record["table_id"]), **vm_ha_request_kwargs())
-            .wait()
+        table = get_route_table(
+            backend.client, route_table_id=record["table_id"], policy=VM_HA_EXACT_READ
         )
         consumers = {
             r["subnet_id"] for r in records.values() if r["table_id"] == record["table_id"]
@@ -175,7 +167,6 @@ def source_evidence(backend, records):
 
 
 def verify_sources(backend, declaration):
-    from nebius.api.nebius.vpc.v1 import GetRouteRequest
 
     validate(declaration)
     if source_evidence(backend, declaration["records"]) != declaration["sources"]:
@@ -183,9 +174,9 @@ def verify_sources(backend, declaration):
     for record in declaration["records"].values():
         before = record["predecessor"]
         if before is not None:
-            route = backend.routes.get(
-                GetRouteRequest(id=before["snapshot"]["id"]), **vm_ha_request_kwargs()
-            ).wait()
+            route = read_route(
+                backend.routes, route_id=before["snapshot"]["id"], policy=VM_HA_EXACT_READ
+            )
             if snapshot(route) != before["snapshot"]:
                 raise RuntimeError("Destroy displaced predecessor drifted")
 
@@ -237,14 +228,13 @@ def execute(backend, plan):
         cloud.settle()
         for key, row in declaration["requests"].items():
             request = resolve(row, {}, {})
-            cloud.mutate(key, request, backend.routes.create)
+            cloud.mutate(key, request, MUTATIONS["CreateRouteRequest"].bind_service(backend.routes))
         verify(backend, plan, saved=journal.state)
         tx["phase"] = "complete"
         journal.save()
 
 
 def verify(backend, plan, *, saved=None):
-    from nebius.api.nebius.vpc.v1 import GetRouteRequest
 
     declaration = plan.enforced_restore
     if declaration is None:
@@ -258,9 +248,7 @@ def verify(backend, plan, *, saved=None):
         op = tx["operations"].get(effect_key(plan.digest, 0, key))
         if op is None or op["status"] != "settled" or not op["resource_id"]:
             raise RuntimeError("Destroy restoration is not settled")
-        actual = backend.routes.get(
-            GetRouteRequest(id=op["resource_id"]), **vm_ha_request_kwargs()
-        ).wait()
+        actual = read_route(backend.routes, route_id=op["resource_id"], policy=VM_HA_EXACT_READ)
         if not readback_matches(actual, resolve(row, {}, {})):
             raise RuntimeError("Destroy restored predecessor differs")
 

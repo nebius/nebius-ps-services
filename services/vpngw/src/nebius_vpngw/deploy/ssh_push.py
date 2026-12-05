@@ -37,6 +37,7 @@ from ..agent.vm_ha.mtls_actions import ACTION_NAMES, ACTION_SCHEMA, encode_actio
 from ..agent.vm_ha.restoration import STANDBY_RESTORATION_CAPABILITY
 from ..config_loader import InstanceResolvedConfig
 from ..deployment_assets import HA as _VM_HA_SERVICE_ASSET_DESTINATIONS
+from ..nebius.auth import VMHACredentialIdentityError
 from ..replay_window import (
     REPLAY_WINDOW_CAPABILITY,
     REPLAY_WINDOW_SOURCES,
@@ -45,7 +46,6 @@ from ..replay_window import (
 )
 from ..schema import VMHARuntimeBinding
 from ..vm_ha_credentials import (
-    VMHACredentialIdentityError,
     credential_ids_from_payload,
     installed_vm_ha_credential_path,
     read_vm_ha_credential_source,

@@ -17,6 +17,7 @@ from nebius_vpngw.deploy.apply_command import CommandJournal
 from nebius_vpngw.deploy.apply_plan import CommandPlan, Effect
 from nebius_vpngw.deploy.credential_enrollment import REQUESTS, EnrollmentJournal
 from nebius_vpngw.deploy.replacement_cloud import message_digest
+from nebius_vpngw.nebius import auth as nebius_auth
 
 
 def missing():
@@ -102,7 +103,7 @@ def graph(tmp_path, monkeypatch, cached_managed_key_validation):
             iam, kind + "ServiceClient", lambda _sdk, label=label: graph.services[label]
         )
     monkeypatch.setattr(vpngw_sa, "_init_client", lambda *_: (graph, True))
-    monkeypatch.setattr(vpngw_sa, "_cli_access_token", lambda **_: "ephemeral-fixture-token")
+    monkeypatch.setattr(nebius_auth, "_cli_access_token", lambda **_: "ephemeral-fixture-token")
     journal = EnrollmentJournal("project-a", "gateway-a", root=tmp_path / "journal")
 
     def preflight(nodes, *, source_path, **_):

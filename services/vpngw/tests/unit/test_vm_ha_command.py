@@ -83,7 +83,7 @@ from nebius_vpngw.deploy.ssh_push import (
     VMHAAgentArtifactProblem,
 )
 from nebius_vpngw.deploy.vm_ha_lifecycle import VMHALifecycleStatus
-from nebius_vpngw.nebius_auth import NebiusCLIAuthenticationError
+from nebius_vpngw.nebius.auth import NebiusCLIAuthenticationError, VMHACredentialIdentityError
 from nebius_vpngw.vm_ha_command import (
     VMHACommandClassification,
     VMHACommandHealth,
@@ -91,7 +91,6 @@ from nebius_vpngw.vm_ha_command import (
     VMHACommandOutcome,
     VMHACommandResult,
 )
-from nebius_vpngw.vm_ha_credentials import VMHACredentialIdentityError
 
 
 @pytest.fixture(autouse=True)
@@ -667,6 +666,70 @@ def test_vm_ha_enforced_table_creation_is_visible_in_apply_impact() -> None:
     assert impact.vpn_traffic_interruption is True
     assert "2 private workload route tables" in impact.summary
     assert "switches the corresponding subnet attachments" in impact.summary
+
+
+def test_vm_ha_table_conversion_review_is_shown_but_not_approved_by_digest() -> None:
+    review = (
+        "subnet a: route table t is not isolated (the VPC default); "
+        "create a private copy with 1 route copied",
+        "routes: +1 (tenant quota vpc.route.count in r: 4 of 9 used)",
+    )
+    impact = _vm_ha_apply_plan_impact(
+        "apply-convergence",
+        has_destructive_changes=False,
+        private_route_tables=1,
+        table_review=review,
+    )
+    plain = _vm_ha_apply_plan_impact(
+        "apply-convergence", has_destructive_changes=False, private_route_tables=1
+    )
+
+    assert impact.review == review and impact.approval_required is True
+    # A quota reading may change between review and execution: neither the
+    # approval digest input nor the plan comparison includes the review.
+    assert impact.to_dict() == plain.to_dict() and impact == plain
+    # No conversion pending: no review, whatever was passed.
+    assert (
+        _vm_ha_apply_plan_impact(
+            "apply-convergence", has_destructive_changes=False, table_review=review
+        ).review
+        == ()
+    )
+    text = VMHACommandResult(
+        outcome=VMHACommandOutcome.PLANNED,
+        classification=VMHACommandClassification.VM_HA_REQUIRED,
+        health=VMHACommandHealth.HEALTHY,
+        effective_config_file=Path("gateway.yaml"),
+        impact=impact,
+    ).to_text()
+    impact_line = next(i for i, line in enumerate(text.splitlines()) if line.startswith("Impact:"))
+    assert text.splitlines()[impact_line + 1 : impact_line + 3] == [f"  - {r}" for r in review]
+
+
+def test_vm_ha_destructive_apply_that_converts_still_shows_its_review() -> None:
+    review = (
+        "subnet a: route table t is not isolated (the VPC default); "
+        "create a private copy with 1 route copied",
+        "routes: +1 (tenant quota vpc.route.count in r: 4 of 9 used)",
+    )
+    impact = _vm_ha_apply_plan_impact(
+        "apply-convergence",
+        has_destructive_changes=True,
+        private_route_tables=1,
+        table_review=review,
+    )
+
+    assert impact.destructive is True and impact.review == review
+    # Still outside the approval digest input and the plan comparison.
+    plain = _vm_ha_apply_plan_impact("apply-convergence", has_destructive_changes=True)
+    assert impact.to_dict() == plain.to_dict() and impact == plain
+    # No conversion pending: no review, whatever was passed.
+    assert (
+        _vm_ha_apply_plan_impact(
+            "apply-convergence", has_destructive_changes=True, table_review=review
+        ).review
+        == ()
+    )
 
 
 def test_vm_ha_destructive_apply_impact_overrides_plan_kind() -> None:
@@ -5473,6 +5536,13 @@ def test_vm_ha_dry_run_emits_domain_bound_apply_plan_without_prompting(
         effects=("reconcile-managed-routes-through-apply-owner",),
         has_destructive_changes=False,
         managed_ssh_action=None,
+        impact=VMHACommandImpact(
+            "Prepares 1 private workload route table",
+            False,
+            True,
+            True,
+            review=("Route table conversion: subnet-a", "Quota: route tables 1 needed"),
+        ),
     )
     monkeypatch.setattr(
         "nebius_vpngw.deploy.ha_convergence.resolve_conversion",
@@ -5513,8 +5583,16 @@ def test_vm_ha_dry_run_emits_domain_bound_apply_plan_without_prompting(
             "digest": "d" * 64,
             "effects": ["reconcile-managed-routes-through-apply-owner"],
         }
+        # Review detail is text only: the structured impact keeps its shape.
+        assert "review" not in payload["ha"]["impact"]
+        assert "Route table conversion" not in result.stdout
     else:
         assert "Apply plan." in result.stdout
+        assert (
+            "Impact: Prepares 1 private workload route table\n"
+            "  - Route table conversion: subnet-a\n"
+            "  - Quota: route tables 1 needed\n"
+        ) in result.stdout
     effect.assert_not_called()
 
 

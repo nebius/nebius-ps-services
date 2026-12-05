@@ -6,7 +6,8 @@ from grpc import StatusCode
 from nebius.aio.service_error import RequestError
 
 from nebius_vpngw.deploy import vm_ha_cloud as cloud
-from nebius_vpngw.nebius_pagination import NebiusPaginationError
+from nebius_vpngw.nebius.errors import NebiusIdentityError
+from nebius_vpngw.nebius.pagination import NebiusPaginationError
 
 
 def sdk_error(code, message=None):
@@ -201,7 +202,7 @@ def test_read_exhaustion_is_paced_and_does_not_reset_budget():
     [("get_instance", "InstanceServiceClient"), ("get_allocation", "AllocationServiceClient")],
 )
 def test_sdk_exact_read_uses_paced_helper(method, client_name):
-    result = object()
+    result = SimpleNamespace(metadata=SimpleNamespace(id="exact-id"))
     request = MagicMock()
     request.wait.return_value = result
     client = MagicMock()
@@ -213,6 +214,18 @@ def test_sdk_exact_read_uses_paced_helper(method, client_name):
         assert getattr(cloud.NebiusSDKCloudClient(object()), method)("exact-id") is result
     assert client.get.call_args.kwargs["retries"] == 1
     assert client.get.call_args.args[0].id == "exact-id"
+
+
+def test_sdk_fencing_never_uses_an_allocation_with_another_identity():
+    foreign = SimpleNamespace(metadata=SimpleNamespace(id="another-allocation"))
+    client = SimpleNamespace(get=MagicMock(return_value=SimpleNamespace(wait=lambda: foreign)))
+
+    with (
+        patch("nebius.api.nebius.vpc.v1.AllocationServiceClient", return_value=client),
+        pytest.raises(NebiusIdentityError, match="Allocation lookup"),
+    ):
+        cloud.NebiusSDKCloudClient(object()).get_allocation("exact-id")
+    client.get.assert_called_once()
 
 
 @pytest.mark.parametrize(
@@ -283,7 +296,12 @@ def test_route_page_retries_reuse_token_inside_one_inventory_deadline(monkeypatc
                 return SimpleNamespace(
                     items=[
                         SimpleNamespace(
-                            metadata=SimpleNamespace(id="second" if request.page_token else "first")
+                            metadata=SimpleNamespace(
+                                id="second" if request.page_token else "first",
+                                # The route's table, as the API returns it;
+                                # nebius.vpc.list_routes_in checks it.
+                                parent_id=request.parent_id,
+                            )
                         )
                     ],
                     next_page_token="" if request.page_token else "next",
@@ -291,11 +309,12 @@ def test_route_page_retries_reuse_token_inside_one_inventory_deadline(monkeypatc
 
             return SimpleNamespace(wait=wait)
 
-    monkeypatch.setattr(
-        route_manager.NebiusSDKRouteBackend,
-        "_client_types",
-        staticmethod(lambda: (Client, Request)),
-    )
+    from nebius.api.nebius.vpc import v1
+
+    # _raw_routes lists through nebius.vpc.list_routes_in, which builds the
+    # SDK client and request itself.
+    monkeypatch.setattr(v1, "RouteServiceClient", Client)
+    monkeypatch.setattr(v1, "ListRoutesRequest", Request)
     monkeypatch.setattr(
         route_manager,
         "vm_ha_observation_budget",

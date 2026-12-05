@@ -390,9 +390,18 @@ def test_repair_release_gate_precedes_guest_admission(monkeypatch, observed):
         coordinator.wait_access("a")
 
 
-@pytest.mark.parametrize("state", ["accepted", "intent", "settled"])
+@pytest.mark.parametrize(
+    ("state", "outcome"),
+    [
+        ("accepted", None),
+        ("accepted", False),
+        ("accepted", True),
+        ("intent", None),
+        ("settled", True),
+    ],
+)
 @pytest.mark.parametrize("label", ["create-candidate", "retire-compute"])
-def test_release_cloud_observation_never_replays_or_settles(monkeypatch, state, label):
+def test_release_cloud_observation_never_replays_or_settles(monkeypatch, state, outcome, label):
     from nebius.api.nebius.compute import v1 as compute
 
     from nebius_vpngw.deploy.replacement_cloud import Cloud, effect_key, message_digest
@@ -402,10 +411,25 @@ def test_release_cloud_observation_never_replays_or_settles(monkeypatch, state, 
         if label == "retire-compute"
         else compute.CreateInstanceRequest()
     )
+    gets = []
+
+    def successful():
+        assert outcome is not None, "a pending operation has no terminal status"
+        return outcome
+
     operation = NS(
-        id="operation", resource_id="candidate", done=lambda: True, successful=lambda: True
+        id="operation",
+        resource_id="wrapper-id",
+        result=NS(resource=NS(id="direct-id", metadata=NS(id="candidate"))),
+        done=lambda: outcome is not None,
+        successful=successful,
     )
-    client = NS(operation_service=lambda: NS(get=lambda *_a, **_k: NS(wait=lambda: operation)))
+
+    def get(request, **_kwargs):
+        gets.append(request.id)
+        return NS(wait=lambda: operation)
+
+    client = NS(operation_service=lambda: NS(get=get))
     monkeypatch.setattr(compute, "InstanceServiceClient", lambda _: client)
     key = effect_key("a" * 64, 0, label, None)
     record = {
@@ -422,10 +446,16 @@ def test_release_cloud_observation_never_replays_or_settles(monkeypatch, state, 
     )
     cloud = Cloud(None, journal)
     before = copy.deepcopy(journal.state)
-    if state == "intent":
+    if state == "accepted" and outcome is False:
+        with pytest.raises(
+            RuntimeError, match="Replacement cloud receipt is not confirmed successful"
+        ):
+            cloud.observe_compute_completion(label, request=request)
+    elif outcome is None:
         assert cloud.observe_compute_completion(label, request=request) is None
     else:
         assert cloud.observe_compute_completion(label, request=request) == "candidate"
+    assert gets == (["operation"] if state == "accepted" else [])
     assert journal.state == before
 
 

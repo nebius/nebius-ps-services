@@ -9,42 +9,50 @@ from __future__ import annotations
 import hashlib
 from typing import Any
 
-from ..nebius_pagination import collect_nebius_pages, nebius_resource_id
+from ..nebius.allocations import allocation_service, get_allocation
+from ..nebius.compute import get_disk, get_image, get_instance
+from ..nebius.errors import NebiusIdentityError
+from ..nebius.policy import ReadPolicy
+from ..nebius.security_groups import get_security_group, security_group_service
+from ..nebius.vpc import VPC_OBJECT_KINDS, get_vpc_object, list_routes_in, list_subnets_on
 from .replacement_cloud import message_digest
-from .vm_ha_cloud import vm_ha_request_kwargs
+from .vm_ha_cloud import VM_HA_EXACT_READ, vm_ha_request_kwargs
+
+RESOURCE_KINDS = VPC_OBJECT_KINDS | {"allocation", "security-group", "disk", "compute", "image"}
 
 
-def resource_types() -> dict[str, tuple[Any, Any]]:
-    import nebius.api.nebius.compute.v1 as compute
-    import nebius.api.nebius.vpc.v1 as vpc
-
-    return {
-        "network": (vpc.GetNetworkRequest, vpc.NetworkServiceClient),
-        "pool": (vpc.GetPoolRequest, vpc.PoolServiceClient),
-        "subnet": (vpc.GetSubnetRequest, vpc.SubnetServiceClient),
-        "table": (vpc.GetRouteTableRequest, vpc.RouteTableServiceClient),
-        "route": (vpc.GetRouteRequest, vpc.RouteServiceClient),
-        "allocation": (vpc.GetAllocationRequest, vpc.AllocationServiceClient),
-        "security-group": (vpc.GetSecurityGroupRequest, vpc.SecurityGroupServiceClient),
-        "disk": (compute.GetDiskRequest, compute.DiskServiceClient),
-        "compute": (compute.GetInstanceRequest, compute.InstanceServiceClient),
-        "image": (compute.GetImageRequest, compute.ImageServiceClient),
-    }
+def _policy() -> ReadPolicy:
+    return ReadPolicy(request_kwargs=vm_ha_request_kwargs)
 
 
 def read(sdk: Any, kind: str, identifier: str) -> Any:
-    request, service = resource_types()[kind]
-    resource = service(sdk).get(request(id=identifier), **vm_ha_request_kwargs()).wait()
-    if not identifier or resource.metadata.id != identifier:
-        raise RuntimeError("Provisioning observation returned a different resource")
-    return resource
+    try:
+        if kind == "allocation":
+            return get_allocation(
+                allocation_service(sdk), allocation_id=identifier, policy=VM_HA_EXACT_READ
+            )
+        if kind in VPC_OBJECT_KINDS:
+            return get_vpc_object(sdk, kind, identifier, policy=_policy())
+        if kind == "disk":
+            return get_disk(sdk, disk_id=identifier, policy=VM_HA_EXACT_READ)
+        if kind == "compute":
+            return get_instance(sdk, instance_id=identifier, policy=VM_HA_EXACT_READ)
+        if kind == "image":
+            return get_image(sdk, image_id=identifier, policy=VM_HA_EXACT_READ)
+        if kind == "security-group":
+            return get_security_group(
+                security_group_service(sdk), group_id=identifier, policy=VM_HA_EXACT_READ
+            )
+    except NebiusIdentityError as error:
+        raise RuntimeError("Provisioning observation returned a different resource") from error
+    raise KeyError(kind)
 
 
 def snapshot(kind: str, resource: Any) -> dict:
     from .vm_ha_cloud import clone_nebius_sdk_message
 
     if (
-        kind not in resource_types()
+        kind not in RESOURCE_KINDS
         or not resource.metadata.id
         or not resource.metadata.parent_id
         or resource.metadata.resource_version <= 0
@@ -68,41 +76,24 @@ def snapshot(kind: str, resource: Any) -> dict:
 
 
 def inventory(sdk: Any, kind: str, parent: str) -> tuple[Any, ...]:
-    import nebius.api.nebius.vpc.v1 as vpc
-
-    resources: tuple[Any, ...]
-    if kind == "subnet":
-        resources = tuple(
-            collect_nebius_pages(
-                lambda token: vpc.SubnetServiceClient(sdk).list_by_network(
-                    vpc.ListSubnetsByNetworkRequest(
-                        network_id=parent, page_size=1000, page_token=token
-                    ),
-                    **vm_ha_request_kwargs(),
-                ),
-                context="Provisioning inventory",
-                item_identity=nebius_resource_id,
+    try:
+        if kind == "subnet":
+            return list_subnets_on(
+                sdk,
+                network_id=parent,
+                policy=_policy(),
+                list_context="Provisioning inventory",
             )
-        )
-    elif kind == "route":
-        resources = tuple(
-            collect_nebius_pages(
-                lambda token: vpc.RouteServiceClient(sdk).list(
-                    vpc.ListRoutesRequest(parent_id=parent, page_size=1000, page_token=token),
-                    **vm_ha_request_kwargs(),
-                ),
-                context="Provisioning inventory",
-                item_identity=nebius_resource_id,
+        if kind == "route":
+            return list_routes_in(
+                sdk,
+                route_table_id=parent,
+                policy=_policy(),
+                list_context="Provisioning inventory",
             )
-        )
-    else:
-        raise ValueError("Unknown provisioning inventory")
-    if any(
-        (resource.spec.network_id if kind == "subnet" else resource.metadata.parent_id) != parent
-        for resource in resources
-    ):
-        raise RuntimeError("Provisioning inventory contains a foreign resource")
-    return tuple(resources)
+    except NebiusIdentityError as error:
+        raise RuntimeError("Provisioning inventory contains a foreign resource") from error
+    raise ValueError("Unknown provisioning inventory")
 
 
 def _semantic_digest(message: Any) -> str:

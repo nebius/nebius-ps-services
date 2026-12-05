@@ -18,7 +18,6 @@ from typing import Any, Protocol
 import yaml
 
 from nebius_vpngw.agent.vm_ha.runtime import (
-    RenewableNebiusSDK,
     _live_peer_binding_from_mtls,
     begin_runtime_identity_preflight,
     build_identity_bound_sdk,
@@ -41,6 +40,7 @@ from nebius_vpngw.deploy.vm_ha_cloud import (
     allocation_observation,
     compute_observation,
 )
+from nebius_vpngw.nebius.sdk import RenewableNebiusSDK
 from nebius_vpngw.schema import VMHARuntimeBinding, VMHARuntimeNodeBinding
 
 from .vm_ha.auto_healing import (

@@ -51,6 +51,75 @@ class WorkloadCoverageUnavailable(DiagnosticFailure):
     first = Failure("planning", "no-covered-workload-subnets")
 
 
+class ForeignRouteTable(DiagnosticFailure):
+    """A selected workload subnet uses a route table another project owns (REQ-048).
+
+    Workload subnets may belong to any project attached to the gateway's VPC,
+    but every route table vpngw reads routes from or writes to must belong to
+    the gateway project. Raised while observing, before any effect.
+    """
+
+    first = Failure("planning", "foreign-route-table")
+
+
+class CrossProjectAgentRequired(DiagnosticFailure):
+    """A gateway's installed release cannot observe other projects' workload subnets.
+
+    Raised before any route or runtime binding effect when the VPC has
+    subnets of other projects and a gateway does not advertise
+    ``CROSS_PROJECT_WORKLOAD_SUBNETS_CAPABILITY`` (REQ-048 version skew).
+    """
+
+    first = Failure("ordinary-route-execute", "cross-project-agent-required")
+
+
+class RuntimeRoutesPending(DiagnosticFailure):
+    """The single gateway's route agent has a cloud route change it has not finished.
+
+    Raised while planning, before any read or effect, when the route journal
+    observed on the gateway holds the agent's pending transaction. Only the
+    agent resumes it, over its next ticks, and the gateway refuses the
+    workstation's route reservation until it settles.
+    """
+
+    first = Failure("planning", "runtime-routes-pending")
+
+
+class RouteConversionBlocked(DiagnosticFailure):
+    """A private route table plan cannot proceed until a quota or permission is corrected.
+
+    Raised before any effect when the planned tables or routes would exceed a
+    quota (phase ``planning``), or while executing when the cloud rejected a
+    table or route creation for quota, a table creation because another table
+    holds its name, or a subnet attachment for permission, or
+    vpngw held an attachment back because the private copy did not yet hold the
+    platform's redistributed routes (phase ``ordinary-route-execute``). In the
+    second case the private tables already created stay journaled and unused,
+    forwarding is unchanged, and the next apply resumes from the journal (a
+    VM-HA attachment is denied inside the stopped-pair window, so the pair stays
+    stopped until that rerun). A VM-HA conversion that committed and reached ACTIVE but could not finish
+    retiring vpngw's routes from a source table left with no consumer reports
+    ``source-retirement-incomplete`` (same phase); the conversion stays as it is.
+    """
+
+    CODES = frozenset(
+        {
+            "route-table-quota",
+            "route-quota",
+            "route-table-name-taken",
+            "subnet-update-permission",
+            "private-copy-incomplete",
+            "source-retirement-incomplete",
+        }
+    )
+
+    def __init__(self, code: str, detail: str | None = None, *, executing: bool = False):
+        if code not in self.CODES:
+            raise ValueError("Unknown route conversion predicate")
+        self.first = Failure("ordinary-route-execute" if executing else "planning", code)
+        super().__init__(CAUSES[code][0] + (" " + detail if detail else ""))
+
+
 class WriterBusy(DiagnosticFailure):
     first = Failure("command-lock", "deployment-writer-active")
 
@@ -904,6 +973,94 @@ CAUSES = {
         "transition instead resumes with its original pinned artifact.",
         "The deployed agent artifact must be byte-identical to this CLI's package owner.",
     ),
+    "route-table-quota": (
+        "The quota for route tables (vpc.routetable.count) does not allow the private "
+        "route tables this plan creates, or the cloud refused a route table creation for "
+        "a quota or rate limit (RESOURCE_EXHAUSTED).",
+        "Raise the tenant's route table quota, pre-create one isolated route table per "
+        "managed subnet (for example in Terraform), or narrow gateway.local_prefixes to "
+        "fewer subnets, then rerun apply; if the quota already allows them, a rate limit "
+        "refused the creation: wait and rerun apply. Route tables already created stay "
+        "unused and forwarding is unchanged; the rerun resumes from them.",
+        "Route table quota must cover the planned private tables first.",
+    ),
+    "route-quota": (
+        "The quota for routes (vpc.route.count) does not allow the routes this plan "
+        "creates, or the cloud refused a route creation for a quota or rate limit "
+        "(RESOURCE_EXHAUSTED).",
+        "Raise the tenant's route quota, pre-create isolated route tables that already hold "
+        "the needed routes, or narrow gateway.local_prefixes to fewer subnets, then rerun "
+        "apply; if the quota already allows them, a rate limit refused the creation: wait "
+        "and rerun apply. Routes already created stay unused and forwarding is unchanged; "
+        "the rerun resumes from them.",
+        "Route quota must cover the planned routes first.",
+    ),
+    "route-table-name-taken": (
+        "The cloud refused to create a private route table because the gateway project "
+        "already has a route table with the same name (names are unique per project).",
+        "Nothing was attached and forwarding is unchanged. Find that route table in the "
+        "gateway project. If no subnet uses it, it is a copy left by an earlier interrupted "
+        "apply (for example one run from another workstation, or after the local state "
+        "was removed): delete its routes and the table, or rename it, then rerun apply, "
+        "which resumes from the tables already created. If a subnet uses it, keep it and "
+        "collect a support bundle.",
+        "A private route table's name must be free in the gateway project.",
+    ),
+    "subnet-update-permission": (
+        "The operator identity is not permitted to update a workload subnet, so its private "
+        "route table could not be attached.",
+        "Grant the identity running apply permission to update the workload subnets, each "
+        "in its own project (or run apply as an identity that has it), then rerun apply. The "
+        "private route tables already created stay unused and forwarding is unchanged; the "
+        "rerun resumes from them. With VM-HA the attachment runs inside the stopped-pair "
+        "window: both gateway members stay stopped, so VPN traffic through the gateway "
+        "stays interrupted, until the permission is granted and apply is rerun.",
+        "Subnet update permission must be granted before the private tables can be attached.",
+    ),
+    "private-copy-incomplete": (
+        "The private copy does not yet hold the source's redistributed routes, which "
+        "the platform adds to a new route table on its own, so its subnet was not "
+        "attached.",
+        "Rerun apply; it resumes and attaches once the copy holds them. Nothing was "
+        "attached and forwarding is unchanged.",
+        "The private copy must hold the source's redistributed routes before attachment.",
+    ),
+    "source-retirement-incomplete": (
+        "The route table conversion committed and the gateway is ACTIVE, but vpngw could "
+        "not finish retiring its own routes from a source route table that no subnet uses "
+        "any more.",
+        "Forwarding is unchanged: no subnet uses that table, and its other routes and the "
+        "table itself are kept. Correct the cause (for example permission to delete routes "
+        "in the gateway project). An apply with nothing to change does not retry it: the "
+        "next apply that activates the gateway (one with a configuration or release change) "
+        "retries the retirement from the committed conversion, and destroy removes the "
+        "routes the conversion recorded. Once a newer conversion completes, this "
+        "conversion's source tables are no longer retried.",
+        "Route delete access in the gateway project is required to retire the routes.",
+    ),
+    "foreign-route-table": (
+        "A workload subnet selected by gateway.local_prefixes uses a route table that "
+        "belongs to a project other than the gateway project.",
+        "Attach that subnet to the VPC default route table or to a route table in the "
+        "gateway project, or narrow gateway.local_prefixes to exclude it, then rerun the "
+        "same command. Nothing was changed.",
+        "Every route table vpngw manages must belong to the gateway project.",
+    ),
+    "cross-project-agent-required": (
+        "The VPC has subnets of other projects, and a gateway's installed release does "
+        "not support workload subnets of other projects.",
+        "Run apply with this CLI version to upgrade the gateways, then rerun the command. "
+        "Routes and the runtime route binding were not changed.",
+        "Every gateway must run a release that supports workload subnets of other "
+        "projects before routes on such a VPC change.",
+    ),
+    "runtime-routes-pending": (
+        "The gateway's route agent has a cloud route change it has not finished.",
+        "Rerun the command once the agent has finished it; the agent resumes it on its own "
+        "every few seconds. Nothing was changed.",
+        "A workstation command takes over cloud routes only after the gateway's route agent "
+        "has settled its own change.",
+    ),
     "no-covered-workload-subnets": (
         "No existing workload subnets are covered by gateway.local_prefixes.",
         "Create or include at least one workload subnet whose CIDR falls inside "
@@ -1308,9 +1465,11 @@ def advice(
     from ..config_loader import MissingEnvironmentVariablesError
     from ..dependency_scope import DependencyFailure
     from ..ingress_policy import IngressCapabilityError, IngressPolicyError
-    from ..nebius_auth import error_chain_has_cli_authentication_failure
+    from ..nebius.auth import (
+        VMHACredentialIdentityError,
+        error_chain_has_cli_authentication_failure,
+    )
     from ..replay_window import ReplayWindowCapabilityError
-    from ..vm_ha_credentials import VMHACredentialIdentityError
     from .ssh_push import VMHAAgentArtifactError
     from .vm_ha_cloud import nebius_request_error_code_is
 

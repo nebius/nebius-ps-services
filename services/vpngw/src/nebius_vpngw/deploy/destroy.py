@@ -15,12 +15,36 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from nebius_vpngw.config_loader import GatewayGroupSpec
-from nebius_vpngw.nebius_pagination import (
-    collect_nebius_pages,
-    nebius_resource_id,
+from nebius_vpngw.nebius.compute import (
+    read_disk,
+    read_disk_by_name,
+    read_instance,
+    read_instance_by_name,
 )
 
+from ..nebius import compute_requests
+from ..nebius.allocations import (
+    allocation_service,
+    delete_allocation_request,
+    find_allocation,
+    get_allocation,
+)
+from ..nebius.errors import NebiusIdentityError
+from ..nebius.mutations import MUTATIONS
+from ..nebius.operations import (
+    OperationIdentityError,
+    OperationRef,
+    accepted_operation,
+    operation_endpoint,
+    operation_resource_id,
+    operation_success,
+    wait_for_terminal_outcome,
+)
+from ..nebius.operations import operation_id as accepted_id
+from ..nebius.policy import ReadPolicy
+from ..nebius.vpc import list_route_tables, list_routes_in, read_route
 from .vm_ha_cloud import (
+    VM_HA_EXACT_READ,
     allocation_observation,
     nebius_request_error_code_is,
     operation_status_lookup_unsupported,
@@ -1232,6 +1256,8 @@ class DestroyCoordinator:
     ) -> None:
         """Accept an error only when the exact effect postcondition is already true."""
 
+        if isinstance(error, OperationIdentityError):
+            raise DestroyFailure(reason_code, "Destroy cloud operation identity changed") from error
         completed = self._read_postcondition(reason_code, postcondition)
         if not completed:
             raise DestroyFailure(
@@ -1409,183 +1435,89 @@ class NebiusDestroyBackend:
         if (resolved_predecessor_effect is None) != (resolved_predecessor_resource_id is None):
             raise ValueError("Resolved predecessor destroy authority is incomplete")
 
-        from nebius.api.nebius.compute.v1 import (  # type: ignore
-            DiskServiceClient,
-            InstanceServiceClient,
-        )
-        from nebius.api.nebius.vpc.v1 import (  # type: ignore
-            AllocationServiceClient,
-            RouteServiceClient,
-            RouteTableServiceClient,
-        )
-
-        self.instances = InstanceServiceClient(self.client)
-        self.disks = DiskServiceClient(self.client)
-        self.allocations = AllocationServiceClient(self.client)
-        self.routes = RouteServiceClient(self.client)
-        self.route_tables = RouteTableServiceClient(self.client)
-
-    @staticmethod
-    def _wait(value: object) -> object:
-        waiter = getattr(value, "wait", None)
-        return waiter() if callable(waiter) else value
+        self.instances = compute_requests.CREATE_INSTANCE.service(self.client)
+        self.disks = compute_requests.CREATE_DISK.service(self.client)
+        self.allocations = allocation_service(self.client)
+        self.routes = MUTATIONS["DeleteRouteRequest"].service(self.client)
 
     @staticmethod
     def _not_found(error: BaseException) -> bool:
         return nebius_request_error_code_is(error, "NOT_FOUND")
 
     def _get_instance_by_name(self, name: str) -> object | None:
-        from nebius.api.nebius.common.v1 import GetByNameRequest  # type: ignore
-
         try:
-            value = self._wait(
-                self.instances.get_by_name(
-                    GetByNameRequest(parent_id=self.project_id, name=name),
-                    **vm_ha_request_kwargs(),
-                )
+            return read_instance_by_name(
+                self.instances, project_id=self.project_id, name=name, policy=VM_HA_EXACT_READ
             )
+        except NebiusIdentityError:
+            raise RuntimeError(f"Compute {name} returned an inexact identity") from None
         except Exception as error:
-            if self._not_found(error):
-                return None
             raise RuntimeError(f"Compute {name} could not be classified") from error
-        if (
-            not _resource_id(value)
-            or _resource_name(value) != name
-            or _resource_parent_id(value) != self.project_id
-        ):
-            raise RuntimeError(f"Compute {name} returned an inexact identity")
-        return value
 
     def _get_instance_by_id(self, resource_id: str) -> object | None:
-        from nebius.api.nebius.compute.v1 import GetInstanceRequest  # type: ignore
-
         try:
-            return self._wait(
-                self.instances.get(
-                    GetInstanceRequest(id=resource_id),
-                    **vm_ha_request_kwargs(),
-                )
-            )
+            return read_instance(self.instances, instance_id=resource_id, policy=VM_HA_EXACT_READ)
         except Exception as error:
             if self._not_found(error):
                 return None
             raise RuntimeError("Compute identity could not be classified") from error
 
     def _get_disk_by_name(self, name: str) -> object | None:
-        from nebius.api.nebius.common.v1 import GetByNameRequest  # type: ignore
-
         try:
-            value = self._wait(
-                self.disks.get_by_name(
-                    GetByNameRequest(parent_id=self.project_id, name=name),
-                    **vm_ha_request_kwargs(),
-                )
+            return read_disk_by_name(
+                self.disks, project_id=self.project_id, name=name, policy=VM_HA_EXACT_READ
             )
+        except NebiusIdentityError:
+            raise RuntimeError(f"Disk {name} returned an inexact identity") from None
         except Exception as error:
-            if self._not_found(error):
-                return None
             raise RuntimeError(f"Disk {name} could not be classified") from error
-        if (
-            not _resource_id(value)
-            or _resource_name(value) != name
-            or _resource_parent_id(value) != self.project_id
-        ):
-            raise RuntimeError(f"Disk {name} returned an inexact identity")
-        return value
 
     def _get_disk_by_id(self, resource_id: str) -> object | None:
-        from nebius.api.nebius.compute.v1 import GetDiskRequest  # type: ignore
-
         try:
-            return self._wait(
-                self.disks.get(
-                    GetDiskRequest(id=resource_id),
-                    **vm_ha_request_kwargs(),
-                )
-            )
+            return read_disk(self.disks, disk_id=resource_id, policy=VM_HA_EXACT_READ)
         except Exception as error:
             if self._not_found(error):
                 return None
             raise RuntimeError("Disk identity could not be classified") from error
 
     def _get_allocation_by_name(self, name: str) -> object | None:
-        from nebius.api.nebius.vpc.v1 import GetAllocationByNameRequest  # type: ignore
-
         try:
-            value = self._wait(
-                self.allocations.get_by_name(
-                    GetAllocationByNameRequest(parent_id=self.project_id, name=name),
-                    **vm_ha_request_kwargs(),
-                )
+            return find_allocation(
+                self.allocations, project_id=self.project_id, name=name, policy=VM_HA_EXACT_READ
             )
+        except NebiusIdentityError:
+            raise RuntimeError(f"Allocation {name} returned an inexact identity") from None
         except Exception as error:
-            if self._not_found(error):
-                return None
             raise RuntimeError(f"Allocation {name} could not be classified") from error
-        if (
-            not _resource_id(value)
-            or _resource_name(value) != name
-            or _resource_parent_id(value) != self.project_id
-        ):
-            raise RuntimeError(f"Allocation {name} returned an inexact identity")
-        return value
 
     def _get_allocation_by_id(self, resource_id: str) -> object | None:
-        from nebius.api.nebius.vpc.v1 import GetAllocationRequest  # type: ignore
-
         try:
-            return self._wait(
-                self.allocations.get(
-                    GetAllocationRequest(id=resource_id),
-                    **vm_ha_request_kwargs(),
-                )
+            return get_allocation(
+                self.allocations, allocation_id=resource_id, policy=VM_HA_EXACT_READ
             )
         except Exception as error:
             if self._not_found(error):
                 return None
             raise RuntimeError("Allocation identity could not be classified") from error
 
-    @classmethod
-    def _list_items(
-        cls,
-        client: object,
-        request_type: t.Callable[..., object],
-        *,
-        parent_id: str,
-    ) -> tuple[object, ...]:
-        return collect_nebius_pages(
-            lambda page_token: t.cast(t.Any, client).list(
-                request_type(
-                    parent_id=parent_id,
-                    page_size=1000,
-                    page_token=page_token,
-                ),
-                **vm_ha_request_kwargs(),
-            ),
-            context="Destroy resource",
-            item_identity=nebius_resource_id,
-        )
-
     def _route_inventory(self) -> tuple[tuple[str, object], ...]:
-        from nebius.api.nebius.vpc.v1 import (  # type: ignore
-            ListRoutesRequest,
-            ListRouteTablesRequest,
-        )
-
-        tables = self._list_items(
-            self.route_tables,
-            ListRouteTablesRequest,
-            parent_id=self.project_id,
+        tables = list_route_tables(
+            self.client,
+            project_id=self.project_id,
+            page_size=1000,
+            context="Destroy resource",
+            policy=VM_HA_EXACT_READ,
         )
         rows: list[tuple[str, object]] = []
         for table in tables:
             table_id = _resource_id(table)
             if not table_id:
                 raise RuntimeError("Route table inventory contains an identity-less table")
-            routes = self._list_items(
-                self.routes,
-                ListRoutesRequest,
-                parent_id=table_id,
+            routes = list_routes_in(
+                self.client,
+                route_table_id=table_id,
+                list_context="Destroy resource",
+                policy=VM_HA_EXACT_READ,
             )
             rows.extend((table_id, route) for route in routes)
         return tuple(rows)
@@ -2156,15 +2088,9 @@ class NebiusDestroyBackend:
             raise RuntimeError("Route ownership changed during destroy")
 
     def _route_by_id(self, route: DestroyRoute) -> object | None:
-        from nebius.api.nebius.vpc.v1 import GetRouteRequest  # type: ignore
 
         try:
-            observed = self._wait(
-                self.routes.get(
-                    GetRouteRequest(id=route.route_id),
-                    **vm_ha_request_kwargs(),
-                )
-            )
+            observed = read_route(self.routes, route_id=route.route_id, policy=VM_HA_EXACT_READ)
         except Exception as error:
             if self._not_found(error):
                 return None
@@ -2261,12 +2187,12 @@ class NebiusDestroyBackend:
     def submit_stop(self, resource: DestroyResource, operation_id: str) -> object | None:
         if self.instance_fenced(resource):
             return None
-        from nebius.api.nebius.compute.v1 import DeleteInstanceRequest  # type: ignore
 
         try:
-            return self._wait(
-                self.instances.delete(
-                    DeleteInstanceRequest(id=resource.resource_id),
+            return accepted_operation(
+                compute_requests.DELETE_INSTANCE.submit_on(
+                    self.instances,
+                    compute_requests.DELETE_INSTANCE.new_request(id=resource.resource_id),
                     **vm_ha_request_kwargs(operation_id),
                 )
             )
@@ -2278,12 +2204,12 @@ class NebiusDestroyBackend:
     def submit_delete_route(self, route: DestroyRoute, operation_id: str) -> object | None:
         if self.route_absent(route):
             return None
-        from nebius.api.nebius.vpc.v1 import DeleteRouteRequest  # type: ignore
 
         try:
-            return self._wait(
-                self.routes.delete(
-                    DeleteRouteRequest(id=route.route_id),
+            return accepted_operation(
+                MUTATIONS["DeleteRouteRequest"].submit_on(
+                    self.routes,
+                    MUTATIONS["DeleteRouteRequest"].new_request(id=route.route_id),
                     **vm_ha_request_kwargs(operation_id),
                 )
             )
@@ -2300,25 +2226,19 @@ class NebiusDestroyBackend:
         call: t.Callable[..., object]
         request: object
         if resource.kind == "compute":
-            from nebius.api.nebius.compute.v1 import DeleteInstanceRequest  # type: ignore
-
-            call = self.instances.delete
-            request = DeleteInstanceRequest(id=resource.resource_id)
+            call = compute_requests.DELETE_INSTANCE.bind_service(self.instances)
+            request = compute_requests.DELETE_INSTANCE.new_request(id=resource.resource_id)
         elif resource.kind == "disk":
-            from nebius.api.nebius.compute.v1 import DeleteDiskRequest  # type: ignore
-
-            call = self.disks.delete
-            request = DeleteDiskRequest(id=resource.resource_id)
+            call = compute_requests.DELETE_DISK.bind_service(self.disks)
+            request = compute_requests.DELETE_DISK.new_request(id=resource.resource_id)
         elif resource.kind == "allocation":
-            from nebius.api.nebius.vpc.v1 import DeleteAllocationRequest  # type: ignore
-
-            call = self.allocations.delete
-            request = DeleteAllocationRequest(id=resource.resource_id)
+            call = MUTATIONS["DeleteAllocationRequest"].bind_service(self.allocations)
+            request = delete_allocation_request(resource.resource_id)
         else:
             raise ValueError("Destroy cannot delete a retained public allocation")
         delete_call = t.cast(t.Callable[..., object], call)
         try:
-            return self._wait(delete_call(request, **vm_ha_request_kwargs(operation_id)))
+            return accepted_operation(delete_call(request, **vm_ha_request_kwargs(operation_id)))
         except Exception as error:
             if self._not_found(error):
                 return None
@@ -2326,16 +2246,17 @@ class NebiusDestroyBackend:
 
     @staticmethod
     def operation_id(operation: object) -> str:
-        return str(getattr(operation, "id", "") or "")
+        return accepted_id(operation)
 
     @staticmethod
     def wait_operation(operation: object) -> None:
         try:
             wait_vm_ha_operation(operation)
+        except OperationIdentityError:
+            raise
         except Exception as error:
             raise RuntimeError("Destroy cloud operation wait failed") from error
-        successful = getattr(operation, "successful", None)
-        if callable(successful) and not successful():
+        if operation_success(operation) is False:
             raise RuntimeError("Destroy cloud operation did not succeed")
 
     def _operation_service(self, kind: str) -> object:
@@ -2346,26 +2267,22 @@ class NebiusDestroyBackend:
             "route": self.routes,
         }
         try:
-            factory = t.cast(t.Any, services[kind]).operation_service
+            return operation_endpoint(services[kind])
         except (KeyError, AttributeError) as error:
             raise RuntimeError("Destroy operation service binding is unavailable") from error
-        return factory()
 
     def resume_operation(
         self,
         kind: str,
         cloud_operation_id: str,
     ) -> DestroyOperationResume:
-        from nebius.api.nebius.common.v1 import GetOperationRequest  # type: ignore
-
         service = self._operation_service(kind)
         try:
-            operation = self._wait(
-                t.cast(t.Any, service).get(
-                    GetOperationRequest(id=cloud_operation_id),
-                    **vm_ha_request_kwargs(),
-                )
+            operation = OperationRef(service, cloud_operation_id).poll_once(
+                ReadPolicy(request_kwargs=vm_ha_request_kwargs)
             )
+        except OperationIdentityError:
+            raise
         except Exception as error:
             if operation_status_lookup_unsupported(error):
                 return DestroyOperationResume(
@@ -2373,20 +2290,9 @@ class NebiusDestroyBackend:
                     succeeded=None,
                 )
             raise RuntimeError("Destroy accepted cloud operation could not be resumed") from error
-        try:
-            wait_vm_ha_operation(operation)
-        except Exception as error:
-            done = getattr(operation, "done", None)
-            if not callable(done) or not done():
-                raise RuntimeError("Destroy accepted cloud operation remains ambiguous") from error
-        done = getattr(operation, "done", None)
-        successful = getattr(operation, "successful", None)
-        if not callable(done) or not done() or not callable(successful):
-            raise RuntimeError("Destroy accepted cloud operation is not terminal")
-        try:
-            succeeded = bool(successful())
-        except Exception as error:
-            raise RuntimeError("Destroy accepted cloud operation status is unavailable") from error
+        succeeded = wait_for_terminal_outcome(
+            operation, wait=wait_vm_ha_operation, context="Destroy accepted cloud operation"
+        )
         return DestroyOperationResume(
             lookup_supported=True,
             succeeded=succeeded,
@@ -2400,39 +2306,20 @@ class NebiusDestroyBackend:
         service_factory = getattr(self.vm_manager, "_vm_ha_operation_service", None)
         if not callable(service_factory):
             raise RuntimeError("VM-HA accepted operation resolver is unavailable")
-        from nebius.api.nebius.common.v1 import GetOperationRequest  # type: ignore
-
         try:
             service = service_factory(self.client, effect)
-            operation = self._wait(
-                service.get(
-                    GetOperationRequest(id=cloud_operation_id),
-                    **vm_ha_request_kwargs(),
-                )
+            operation = OperationRef(service, cloud_operation_id).poll_once(
+                ReadPolicy(request_kwargs=vm_ha_request_kwargs)
             )
         except Exception as error:
             raise RuntimeError("VM-HA predecessor cloud operation could not be resolved") from error
-        try:
-            wait_vm_ha_operation(operation)
-        except Exception as error:
-            done = getattr(operation, "done", None)
-            if not callable(done) or not done():
-                raise RuntimeError("VM-HA predecessor cloud operation remains ambiguous") from error
-        done = getattr(operation, "done", None)
-        successful = getattr(operation, "successful", None)
-        if not callable(done) or not done() or not callable(successful):
-            raise RuntimeError("VM-HA predecessor cloud operation is not terminal")
-        try:
-            succeeded = bool(successful())
-        except Exception as error:
-            raise RuntimeError("VM-HA predecessor cloud operation status is unavailable") from error
-        resource = getattr(getattr(operation, "result", None), "resource", None)
+        succeeded = wait_for_terminal_outcome(
+            operation, wait=wait_vm_ha_operation, context="VM-HA predecessor cloud operation"
+        )
         return PredecessorOperationResolution(
             cloud_operation_id=cloud_operation_id,
             succeeded=succeeded,
-            resource_id=(
-                _resource_id(resource) or str(getattr(operation, "resource_id", "") or "")
-            ),
+            resource_id=operation_resource_id(operation, identify_resource=_resource_id),
         )
 
     def _verification_observation(self, plan: DestroyPlan) -> str:

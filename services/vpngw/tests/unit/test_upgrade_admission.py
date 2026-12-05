@@ -39,6 +39,7 @@ def update(tmp_path):
     state = NS(
         project_id="project",
         gateway_name="gateway",
+        cluster_id="cluster",
         status=VMHALifecycleStatus.ACTIVATING,
         members=tuple(
             NS(instance_name=f"gateway-{n}", compute_id=f"vm-{n}", disk_id=f"disk-{n}")
@@ -172,6 +173,59 @@ def test_admission_changes_when_authoritative_state_changes_before_execution(upd
     corrupted = {**initial, "policy": "0" * 64}
     with pytest.raises(ValueError, match="policy changed"):
         upgrade_admission.validate(corrupted)
+
+
+def test_admission_binds_no_live_owner_bgp_churn_but_every_other_route(update):
+    from nebius_vpngw.deploy.route_manager import NebiusSDKRouteBackend
+    from nebius_vpngw.deploy.vm_ha_routes import ManagedRouteKind
+    from nebius_vpngw.schema import VMHARouteTarget
+
+    target = VMHARouteTarget(
+        project_id="project", network_id="network", workload_subnet_id="subnet", route_table_id="t"
+    )
+    labels = NebiusSDKRouteBackend._authority_labels(
+        cluster_id="cluster",
+        allocation_id="allocation",
+        route_target=target,
+        route_kind=ManagedRouteKind.BGP,
+    )
+
+    def row(identifier, prefix, *, hop="allocation", authority=labels):
+        return {
+            "allocation_id": hop,
+            "authority_labels": authority,
+            "name": identifier,
+            "prefix": prefix,
+            "revision": "1",
+            "route_id": identifier,
+            "route_table_id": "t",
+            "snapshot_sha256": digest([identifier, prefix, hop]),
+        }
+
+    customer = row("customer", "172.16.0.0/16", hop="customer-hop", authority={})
+    update["observation"].update(
+        route_targets=[target.model_dump(mode="json")],
+        routes=[row("bgp", "192.168.1.0/24"), customer],
+        shared_allocation={
+            "present": True,
+            "allocation_id": "allocation",
+            "resource_revision": "5",
+        },
+    )
+    initial = upgrade_admission.admit(**update)
+    assert initial is not None
+
+    # The owner relearns one prefix under a new id and learns another.
+    update["observation"]["routes"] = [
+        row("bgp-relearned", "192.168.1.0/24"),
+        row("bgp-new", "192.168.2.0/24"),
+        customer,
+    ]
+    update["observation"]["shared_allocation"]["resource_revision"] = "8"
+    assert upgrade_admission.admit(**update) == initial
+
+    update["observation"]["routes"][-1] = {**customer, "allocation_id": "elsewhere"}
+    assert upgrade_admission.admit(**update) != initial
 
 
 def test_non_ha_route_projection_requires_review(update):

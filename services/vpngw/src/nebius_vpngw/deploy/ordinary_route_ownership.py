@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from ..apply_approval import digest
+from ..nebius.mutations import MUTATIONS
 from .replacement import Journal, metadata_only
 from .replacement_cloud import Cloud, message_digest, resource_id
 
@@ -227,12 +228,12 @@ class RouteJournal(Journal):
         state = self.snapshot()
         return state.get("enforced_predecessors", {}) if state else {}
 
-    def retire_settled(self, expected: dict, parent: dict) -> None:
+    def retire_settled(self, expected: dict, parent: dict, *, refused: bool = False) -> None:
         from .ordinary_replan import require_child_settled
 
         if self._lock is None or self.state != expected:
             raise RuntimeError("Route owner changed before retirement")
-        require_child_settled("routes", self.state, parent)
+        require_child_settled("routes", self.state, parent, refused=refused)
         self.archive()
         self.state["transaction"] = None
         self.save()
@@ -337,7 +338,6 @@ def creation_binding(
     cloud: Cloud, label: str, route: Any, *, project: str, gateway: str, index: int
 ) -> dict:
     from google.protobuf.json_format import ParseDict  # type: ignore[import-untyped]
-    from nebius.api.nebius.vpc.v1 import CreateRouteRequest
 
     operation = cloud.records.get(
         digest([cloud.journal.state["transaction"]["approval"], cloud.member_index, label])
@@ -351,7 +351,7 @@ def creation_binding(
         or operation["resource_id"] != resource_id(route)
     ):
         raise RuntimeError("Route ownership requires its successful exact creation receipt")
-    request = CreateRouteRequest()
+    request = MUTATIONS["CreateRouteRequest"].new_request()
     ParseDict(operation["request_metadata"], request.__pb2_message__)
     if (
         message_digest(request) != operation["request_sha256"]

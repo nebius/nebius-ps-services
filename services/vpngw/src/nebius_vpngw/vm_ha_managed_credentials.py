@@ -32,12 +32,16 @@ from .deploy.vm_ha_cloud import (
     vm_ha_observation_remaining,
     vm_ha_request_kwargs,
 )
-from .nebius_pagination import NebiusPaginationError, collect_nebius_pages, nebius_resource_id
+from .nebius import iam
+from .nebius.auth import VMHACredentialIdentityError
+from .nebius.mutations import MUTATIONS
+from .nebius.pagination import NebiusPaginationError
+from .nebius.policy import ReadPolicy
+from .nebius.sdk import close_sdk_quietly
 from .vm_ha_credentials import (
     VM_HA_CREDENTIAL_MAX_BYTES,
     CredentialPurpose,
     VMHACredentialIdentity,
-    VMHACredentialIdentityError,
     VMHACredentialSet,
     credential_ids_from_payload,
     credential_nodes,
@@ -49,7 +53,6 @@ from .vm_ha_credentials import (
 from .vpngw_sa import (
     ServiceAccountIdentity,
     VMHAIAMReconciliationPlan,
-    _close_client,
     _init_client,
     _wait_operation,
     ensure_vm_ha_service_account_identity,
@@ -63,7 +66,7 @@ _MANAGED_BY = "nebius-vpngw"
 _PENDING_KEY_NAME = ".private-key.pending.pem"
 _JOURNAL_NAME = ".enrollment.json"
 _JOURNAL_VERSION = 1
-_IAM_PAGE_SIZE = 1000
+_KEY_INVENTORY_READ = ReadPolicy(request_kwargs=vm_ha_request_kwargs)
 _AT_FDCWD = -100
 _LINUX_RENAME_NOREPLACE = 1
 _DARWIN_RENAME_EXCL = 0x00000004
@@ -644,65 +647,6 @@ def _write_journal(path: Path, value: Mapping[str, object]) -> None:
     _atomic_private_write(path, payload, replace=True)
 
 
-def _protobuf_timestamp_is_configured(value: Any, field: str) -> bool:
-    """Treat the provider's present zero Timestamp as an omitted optional value."""
-
-    raw = getattr(value, "__pb2_message__", value)
-    has_field = getattr(raw, "HasField", None)
-    if callable(has_field):
-        try:
-            if not has_field(field):
-                return False
-            timestamp = getattr(raw, field, None)
-            seconds = getattr(timestamp, "seconds", None)
-            nanos = getattr(timestamp, "nanos", None)
-            if isinstance(seconds, int) and isinstance(nanos, int):
-                return bool(seconds or nanos)
-            return True
-        except (TypeError, ValueError):
-            pass
-    return getattr(value, field, None) is not None
-
-
-def _key_identity(item: Any) -> tuple[str, str, str, dict[str, str], str, str, str, bool]:
-    metadata = getattr(item, "metadata", None)
-    spec = getattr(item, "spec", None)
-    account = getattr(getattr(spec, "account", None), "service_account", None)
-    return (
-        str(getattr(metadata, "id", "") or ""),
-        str(getattr(metadata, "parent_id", "") or ""),
-        str(getattr(metadata, "name", "") or ""),
-        dict(getattr(metadata, "labels", {}) or {}),
-        str(getattr(account, "id", "") or ""),
-        str(getattr(spec, "data", "") or "").strip(),
-        str(getattr(spec, "description", "") or ""),
-        _protobuf_timestamp_is_configured(spec, "expires_at"),
-    )
-
-
-def _list_service_account_keys(
-    service: Any,
-    service_account_id: str,
-    *,
-    request_kwargs: Callable[[], dict[str, Any]] = vm_ha_request_kwargs,
-) -> tuple[Any, ...]:
-    from nebius.api.nebius.iam.v1 import Account, ListAuthPublicKeyByAccountRequest
-
-    account = Account(service_account=Account.ServiceAccount(id=service_account_id))
-    return collect_nebius_pages(
-        lambda page_token: service.list_by_account(
-            ListAuthPublicKeyByAccountRequest(
-                account=account,
-                page_size=_IAM_PAGE_SIZE,
-                page_token=page_token,
-            ),
-            **request_kwargs(),
-        ),
-        context="Authorized key",
-        item_identity=nebius_resource_id,
-    )
-
-
 def _reread_authorized_key(service: Any, service_account_id: str) -> tuple[Any, ...]:
     """Observe an expected key within the existing budget; never replay creation."""
 
@@ -723,8 +667,8 @@ def _reread_authorized_key(service: Any, service_account_id: str) -> tuple[Any, 
         with vm_ha_observation_budget(clock=time.monotonic):
             delay = 0.2
             while True:
-                items = _list_service_account_keys(
-                    service, service_account_id, request_kwargs=request_kwargs
+                items = iam.list_service_account_keys(
+                    service, service_account_id, policy=ReadPolicy(request_kwargs=request_kwargs)
                 )
                 vm_ha_observation_remaining()  # Late evidence grants no authority.
                 if items:
@@ -754,7 +698,7 @@ def _require_exact_key(
     expected_key_id: str | None = None,
 ) -> str:
     key_id, parent_id, name, actual_labels, account_id, data, description, has_expiry = (
-        _key_identity(item)
+        iam.authorized_key_identity(item)
     )
     if (
         not key_id
@@ -783,18 +727,11 @@ def _reconcile_authorized_key(
     expected_key_id: str | None,
     cloud: Cloud | None = None,
 ) -> str:
-    from nebius.api.nebius.common.v1 import ResourceMetadata
-    from nebius.api.nebius.iam.v1 import (
-        Account,
-        AuthPublicKeySpec,
-        CreateAuthPublicKeyRequest,
-    )
-
     completed = cloud.completed("authorized-key") if cloud is not None else None
     items = (
         _reread_authorized_key(service, service_account_id)
         if completed is not None or action == "reuse"
-        else _list_service_account_keys(service, service_account_id)
+        else iam.list_service_account_keys(service, service_account_id, policy=_KEY_INVENTORY_READ)
     )
     if len(items) > 1:
         raise VMHAManagedCredentialError("managed service account has unexpected authorized keys")
@@ -812,24 +749,20 @@ def _reconcile_authorized_key(
         )
     if items:
         raise VMHAManagedCredentialError("managed authorized key appeared after approval")
-    account = Account(service_account=Account.ServiceAccount(id=service_account_id))
     try:
-        request = CreateAuthPublicKeyRequest(
-            metadata=ResourceMetadata(
-                parent_id=project_id,
-                name=key_name,
-                labels=dict(labels),
-            ),
-            spec=AuthPublicKeySpec(
-                account=account,
-                description=_key_description(labels),
-                data=public_key,
-            ),
+        request = iam.create_authorized_key_request(
+            project_id,
+            key_name,
+            service_account_id=service_account_id,
+            labels=labels,
+            description=_key_description(labels),
+            public_key=public_key,
         )
+        mutation = MUTATIONS["CreateAuthPublicKeyRequest"]
         if cloud is None:
-            _wait_operation(service.create(request))
+            _wait_operation(mutation.submit_on(service, request))
         else:
-            completed = cloud.mutate("authorized-key", request, service.create)
+            completed = cloud.mutate("authorized-key", request, mutation.bind_service(service))
     except Exception as error:
         raise VMHAManagedCredentialError("managed authorized-key creation failed") from error
     reread = _reread_authorized_key(service, service_account_id)
@@ -1055,13 +988,11 @@ def _inspect_authorized_key(
     client: Any | None = None
     try:
         client, _ = client_factory(tenant_id, project_id, region_id)
-        from nebius.api.nebius.iam.v1 import AuthPublicKeyServiceClient
-
-        service = AuthPublicKeyServiceClient(client)
+        service = iam.authorized_key_service(client)
         items = (
             _reread_authorized_key(service, service_account_id)
             if expected_key_id is not None or mode == "reuse"
-            else _list_service_account_keys(service, service_account_id)
+            else iam.list_service_account_keys(service, service_account_id, policy=_KEY_INVENTORY_READ)
         )
     except VMHAManagedCredentialError:
         raise
@@ -1069,7 +1000,7 @@ def _inspect_authorized_key(
         raise VMHAManagedCredentialError("managed authorized-key inventory failed") from error
     finally:
         if client is not None:
-            _close_client(client)
+            close_sdk_quietly(client)
     if len(items) > 1:
         raise VMHAManagedCredentialError("managed service account has unexpected authorized keys")
     if not items:
@@ -1189,7 +1120,7 @@ def settle_managed_vm_ha_enrollment(
     try:
         enrollment.cloud(client, public_key).settle()
     finally:
-        _close_client(client)
+        close_sdk_quietly(client)
 
 
 def _cleanup_enrollment_state(*, pending_path: Path, journal_path: Path) -> None:
@@ -1354,10 +1285,8 @@ def ensure_managed_vm_ha_credentials(
     client: Any | None = None
     try:
         client, _ = client_factory(tenant_id, plan.project_id, region_id)
-        from nebius.api.nebius.iam.v1 import AuthPublicKeyServiceClient
-
         key_id = _reconcile_authorized_key(
-            AuthPublicKeyServiceClient(client),
+            iam.authorized_key_service(client),
             action=plan.authorized_key_action,
             project_id=plan.project_id,
             service_account_id=identity.service_account_id,
@@ -1373,7 +1302,7 @@ def ensure_managed_vm_ha_credentials(
         raise VMHAManagedCredentialError("managed authorized-key reconciliation failed") from error
     finally:
         if client is not None:
-            _close_client(client)
+            close_sdk_quietly(client)
 
     if plan.credentials is not None and key_id != plan.credentials.authorized_key_id:
         raise VMHAManagedCredentialError("managed authorized-key identity changed after approval")

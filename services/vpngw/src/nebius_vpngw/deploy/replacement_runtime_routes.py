@@ -17,7 +17,7 @@ from ..vm_ha_managed_credentials import (
 )
 from . import credential_enrollment
 from .apply_plan import Progress
-from .ordinary_route_discovery import Discovery
+from .ordinary_route_discovery import Discovery, bound_subnets
 from .ordinary_route_ownership import RouteJournal, owned
 from .ordinary_runtime_handoff import (
     Handoff,
@@ -141,7 +141,11 @@ def inspect(owner: Any, members: list) -> tuple[dict | None, RouteJournal | None
             auth_token=owner.manager.auth_token,
             ssh_policy=owner.ssh._ssh_policy,
         )
-        observed = Discovery(owner.manager, owner.deployment, owner.local, ledger, routes).observe()
+        # A new runtime binding: the workstation's rule, every workload subnet
+        # of another project it would select (REQ-048).
+        observed = Discovery(
+            owner.manager, owner.deployment, owner.local, ledger, routes, admitted_foreign=None
+        ).observe()
         intended = binding.intent(
             project=owner.manager.project_id,
             gateway=owner.deployment.gateway_group.name,
@@ -373,6 +377,7 @@ def discovery(owner: Any, journal: Any, target: Any, ledger: RouteJournal) -> Di
             journal.project, auth_token=owner.manager.auth_token, ssh_policy=owner.ssh._ssh_policy
         ),
         summarize=original["policy"]["summarize"],
+        admitted_foreign=bound_subnets(original["infrastructure"]),
     )
 
 

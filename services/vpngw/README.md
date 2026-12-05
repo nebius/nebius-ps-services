@@ -92,6 +92,19 @@ dependencies remain installed; each operation freezes its required wheel hashes.
 Unknown installed identity requires investigation, except when the existing owner
 proves an exact interrupted package operation that can resume.
 
+**Resuming cloud mutations across an upgrade.** An accepted journal entry records the
+cloud operation ID. Keep the original journal and resume the operation through its
+originating service. If that service cannot look up a legacy operation, check its
+outcome before allowing a replay.
+
+Older clients could record an intended idempotency key that the Nebius SDK replaced
+before transmission. This was verified with SDK 0.3.40 and 0.3.101. If an older
+client stopped after submission and before saving the operation ID, retain the
+journal and establish the original outcome from provider operation history or the
+feature's exact resource evidence before retrying. The recorded key alone cannot
+deduplicate that earlier submission. The shared SDK adapter sends the recorded
+key on new keyed submissions and their retries.
+
 Changing release during a completed-package initial activation or upgrade uses
 a new operation after the original owners settle. Original pins and receipts are
 retained. Expanded effects still require review; `apply` does not silently invoke
@@ -1057,6 +1070,16 @@ prefixes still gate readiness. Foreign routes, local-network exclusions and pref
 limits remain protected. Apply and manual route commands reserve this guest writer durably before
 cloud effects, then hand back independently verified creation receipts. A lost
 connection or elapsed time cannot release an unsettled writer reservation.
+A route creation whose reply was lost, for example when the agent's bounded tick
+timed out after the platform accepted the request, settles from the route's own
+operation history before anything is resent. vpngw accepts the route only when it
+is the only route that reads back as the exact request and its single creation
+operation succeeded with the exact recorded request. Without that record the
+request is resent as before. A resent request that the platform rejected with
+`ALREADY_EXISTS` (as an earlier release recorded it) recovers the same way. While
+the agent has an unfinished route change, `apply` and the other workstation route
+commands refuse before any change with `runtime-routes-pending`; rerun them once
+the agent has finished, which it does on its own over its next few ticks.
 Changing to multiple ordinary VMs retires the installed runtime writer through
 the same apply command and retains its credential and route receipts. Returning
 to Single-VM requires a reviewed handoff and a verified runtime binding.
@@ -1066,11 +1089,143 @@ installation and route publication do not establish workload reachability.
 When route changes require isolation from a default or shared table, the plan
 creates a private copy for each selected workload subnet. It preserves unrelated
 routes, verifies every copy and required addition, then changes only the approved
-subnet attachment with its exact cloud revision. The source table stays intact.
+subnet attachment with its exact cloud revision. When the move leaves the source
+table with no consumers, vpngw retires the routes it owns there (reason
+`conversion-source-emptied`) and keeps the table; routes vpngw does not own stay
+untouched, and a source that other subnets still use is only released.
+Redistributed routes, which the platform adds to every table, are never copied or
+retired; a subnet is attached to its copy only once the copy holds them.
 `add-routes-local --swap-route-table` uses this same transaction and writes private
 rollback files bound to the verified subnet revision. A later subnet change
 invalidates those rollback requests. `--summarize` uses exact prefix unions through
 the same gateway and verifies summary coverage before retiring working specifics.
+
+#### Workload subnets in other projects (landing zones)
+
+In a landing zone the VPC, its route tables and the gateway live in one project
+(`project_id`) while workload subnets belong to other projects. In every mode
+(ordinary or VM-HA, with or without enforced routing), a subnet of any project that
+is attached to the gateway's VPC is a workload subnet: when `gateway.local_prefixes`
+covers it, `apply` selects it like a subnet of `project_id`, and enforced routing
+may use it as a source. Everything else vpngw manages stays in `project_id`; set
+`gateway_group.network_id` explicitly.
+
+- Every route table of a selected subnet must belong to `project_id`. A subnet on
+  the VPC default table, or on a table another subnet uses, gets a private copy in
+  `project_id` (see the next section). A selected subnet attached to a route table
+  of another project stops `apply` before any change with `foreign-route-table`:
+  attach it to the VPC default table or to a table in `project_id`, or narrow
+  `gateway.local_prefixes` to exclude it.
+- The identity running `apply` needs permission to update each selected subnet in
+  its own project (attaching it to its private copy is the only change vpngw makes
+  there) and to use route tables in `project_id`. The gateway's own service
+  account needs nothing new: it keeps `editor` on `project_id` only. The VM-HA
+  controller proves each workload subnet from its route table's subnet list and
+  never reads the subnet itself.
+- On a VPC that has subnets of other projects, ordinary route changes wait until
+  every gateway runs a release that supports them. `apply` upgrades the gateways
+  before it changes routes; `add-routes-local` against an older gateway stops with
+  `cross-project-agent-required` before any change, so run `apply` first. A VM-HA
+  `apply` that adds such a subnet changes the route targets, so it installs this
+  release on both members in the same coordinated window.
+- A gateway installed before this change keeps reconciling the subnets it already
+  routes until the reviewed `apply` adds subnets of other projects.
+- `list-routes-local` lists those subnets too; the support bundle still exports
+  only subnets of `project_id`.
+
+#### One route table per managed subnet
+
+In ordinary, VM-HA and enforced routing modes, `apply` requires every selected
+workload subnet to use a route table that is not the VPC default and that no other
+subnet uses. A table that already meets this rule,
+including one pre-created in Terraform, is used in place whatever its name.
+Otherwise `apply` creates a private copy per subnet, even for a custom table shared
+only by selected subnets or a static deployment with no route changes; the plan is
+then required and needs your approval, and `--dry-run` shows each conversion. A
+gateway installed before this change keeps reconciling until you run that reviewed
+`apply`. `add-routes-local --swap-route-table` never retires the old table, so it
+stays available for rollback.
+
+If workload subnets are managed by Terraform, set
+`lifecycle { ignore_changes = [route_table_id] }` on them. A reverted attachment
+cannot be detected beforehand and fails closed as a changed attachment.
+
+With VM-HA (plain or with enforced routing), the conversion runs inside a reviewed
+`apply` that activates the pair, including fresh provisioning. The private copies
+are created and populated while traffic still flows. The subnet switch and the
+gateway's new route binding land together inside the coordinated stopped-pair
+window: the same brief interruption any VM-HA apply that changes route targets
+already has. Until a conversion completes, `apply` does not take the rolling
+upgrade path. Redistributed routes are never copied: a subnet is switched only
+once its copy holds the source's redistributed routes, checked before either
+member is stopped. The owner's own BGP routes may change in the source table while
+traffic flows, advancing the shared allocation's revision; `apply` accepts that
+and a rerun compares against what it last accepted. Any other change to a source,
+the allocation or a member refuses the conversion. `--dry-run` and the approval
+prompt show one line per converted subnet (its table, why that table is not
+isolated, and how many routes are copied), one line per source table, and one
+line naming the subnets the conversion needs permission to update. After the
+gateway reaches ACTIVE, `apply` retires vpngw's routes from each source table
+that no subnet uses any more and keeps the table; a source that other
+subnets still use is left as it is, and `destroy` still removes the routes the
+conversion recorded. A retirement that cannot finish reports
+`source-retirement-incomplete`; forwarding is unchanged.
+
+Grant the identity running `apply` permission to update the workload subnets, each
+in its own project, before the first VM-HA `apply` that converts. vpngw cannot
+read that permission beforehand, and the subnet switch runs inside the
+stopped-pair window: if the cloud denies it, `apply` stops with
+`subnet-update-permission` while both members are stopped, so VPN traffic stays
+interrupted until the permission is granted and `apply` is rerun. The denied
+subnet still uses its original table, and the rerun resumes the same conversion.
+
+Known limitations with VM-HA:
+
+- If the shared allocation owner changes while the private copies exist but are
+  not yet attached, `apply` refuses, as it already does for enforced routing.
+- Only a later `apply` that activates the gateway (one with a configuration or
+  release change) retries a failed retirement; an `apply` with nothing to change
+  does not. Once a newer conversion completes, an older conversion's source
+  tables are no longer retried; `destroy` still removes the routes every
+  conversion recorded.
+
+Before approval, `apply` reads the tenant's `vpc.routetable.count` and
+`vpc.route.count` allowances for the region (and the project's, when one is set)
+and shows what the plan needs; if usage plus need exceeds a limit it stops before
+any effect. An unreadable quota never blocks; the review says "quota not readable".
+Fresh provisioning runs the same check before approval and before any VM is created,
+and VM-HA counts only the tables and routes its conversion has not created yet.
+Typed causes and the action for each:
+
+- `route-table-quota`: raise the tenant's route table quota, pre-create one
+  isolated route table per managed subnet, or narrow `gateway.local_prefixes`, then
+  rerun `apply`.
+- `route-quota`: raise the tenant's route quota, pre-create isolated tables that
+  already hold the needed routes, or narrow `gateway.local_prefixes`, then rerun
+  `apply`.
+- A creation the cloud refuses with `RESOURCE_EXHAUSTED` during `apply` reports
+  either cause above; it can also be a rate limit: if the quota allows the plan,
+  wait and rerun `apply`.
+- `subnet-update-permission`: grant the identity running `apply` permission to
+  update the workload subnets (each in its own project), then rerun `apply`. With
+  VM-HA the pair stays stopped until that rerun (see above).
+- `private-copy-incomplete`: the platform has not yet added the source's
+  redistributed routes to the copy; rerun `apply`.
+- `route-table-name-taken`: the gateway project already has a route table with the
+  private copy's name (names are unique per project), usually a copy left by an
+  earlier interrupted `apply` from another workstation or after local state was
+  removed. The error names the table. If no subnet uses it, delete or rename it,
+  then rerun `apply`; if a subnet uses it, keep it and collect a support bundle.
+
+Tables already created stay unused, forwarding is unchanged, and the rerun resumes
+from them.
+
+- `source-retirement-incomplete` (VM-HA): the conversion completed and the gateway
+  is ACTIVE, but vpngw could not finish retiring its routes from a source table no
+  subnet uses. Correct the cause (for example, route delete access in the gateway
+  project). An `apply` with nothing to change does not retry it: the next `apply`
+  that activates the gateway (one with a configuration or release change) does,
+  and `destroy` removes the routes the conversion recorded.
 
 VM replacement also requires the route ledger. It recreates exact owned routes
 through the candidate allocation because VPC route next hops are immutable.
@@ -1712,6 +1867,16 @@ artifact or observed state requires a fresh preview. If streamed handoff admissi
 category. Missing guest responses preserve an unknown operation outcome and any
 available process exit status; reconcile the original operation before retrying.
 Guest exception text and stderr are never printed.
+
+One kind of change does not make the approval stale: the live owner's BGP routes.
+The owner adds and removes them as advertisements change, and each change advances
+the shared allocation revision. The migration, recovery and missing standby
+replacement approvals, and automatic upgrade admission, leave out those routes and
+that revision, so a BGP flap between the preview and the apply does not require a
+new preview. The apply plans, copies and verifies against the routes it observes
+then. Any other route or resource change still requires a fresh preview. A preview
+taken with an earlier release does not match this one; preview again after
+upgrading the CLI.
 
 If an ordinary BGP route returns before its planned withdrawal submits any cloud
 operation, the runtime archives that unused plan and preserves the route. Existing
@@ -5916,7 +6081,10 @@ The archive includes:
 - `analysis-guide.md`: investigation steps, units and evidence limitations.
 - `operator/status.txt`: bounded, redacted output of the public status command.
 - Per-source `.stdout.txt` and `.stderr.txt` views, with timing, exit status,
-  redaction and truncation metadata in the manifest.
+  redaction and truncation metadata in the manifest. Text is redacted line by
+  line and a line over 64 KiB is dropped; a command that prints one JSON document
+  on a single line (such as `nft -j list ruleset` on a gateway with a large
+  ruleset) gets the parsed document, indented, as its `.stdout.txt` instead.
 
 Reports are regenerated after trimming; references resolve to retained records.
 The terminal confirms “Support bundle created.” Routine journal and log-tail
@@ -6092,6 +6260,9 @@ This is the **primary defense** against DHCP-added broad APIPA routes.
   only table 220 and broad `169.254.0.0/16` cleanup
 - Waits up to five seconds for HA writer-lock handoff, then rechecks current
   inhibition, role and fencing; persistent contention still skips the cycle
+- Skips the cycle while a standby restoration (after a failover) or a standby
+  auto-healing transaction is active, as for a held writer lock; the next cycle
+  rechecks. An unreadable or invalid record still fails the run
 - Skips blocked, stale, transitioning, or unfenced VM-HA members without
   routing mutation
 - Independent of agent lifecycle

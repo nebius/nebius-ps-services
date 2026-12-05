@@ -10,7 +10,9 @@ import ipaddress
 from dataclasses import dataclass
 from typing import Any
 
-from . import provisioning_network as requests
+from ..nebius import network_requests as requests
+from ..nebius.allocations import allocation_service, create_allocation_request
+from ..nebius.compute import get_disk_by_name
 from .provisioning_inventory import inventory, read, snapshot
 from .provisioning_plan import Reference, Request, validate_requests
 
@@ -25,11 +27,7 @@ class Foundation:
 
 
 def foundation(manager: Any, sdk: Any, spec: Any) -> Foundation:
-    from nebius.api.nebius.vpc.v1 import RouteTableServiceClient
-
-    network, network_id, _, subnet_service = manager._resolve_gateway_network(
-        sdk, spec, strict=True
-    )
+    network, network_id, _, _ = manager._resolve_gateway_network(sdk, spec, strict=True)
     observed = {network_id: snapshot("network", network)}
     subnets = inventory(sdk, "subnet", network_id)
     observed.update({item.metadata.id: snapshot("subnet", item) for item in subnets})
@@ -42,7 +40,7 @@ def foundation(manager: Any, sdk: Any, spec: Any) -> Foundation:
     ]
     settings = manager._gateway_subnet_settings(spec)
     desired = ipaddress.IPv4Network(settings["cidr"], strict=True) if settings["cidr"] else None
-    subnet = manager._find_gateway_subnet(subnet_service, network_id, settings["name"], strict=True)
+    subnet = manager._find_gateway_subnet(sdk, network_id, settings["name"], strict=True)
     if subnet is not None and observed.get(subnet.metadata.id) != snapshot("subnet", subnet):
         raise RuntimeError("Gateway subnet changed during provisioning discovery")
     planned: list[Request] = []
@@ -86,13 +84,12 @@ def foundation(manager: Any, sdk: Any, spec: Any) -> Foundation:
                 raise RuntimeError("The selected network has no available gateway subnet")
         subnet_id = "@gateway-subnet"
 
-    table_service = RouteTableServiceClient(sdk)
     attached_table = subnet.spec.route_table_id if subnet is not None else ""
     table = (
-        manager._strict_route_table_by_id(table_service, attached_table)
+        manager._strict_route_table_by_id(sdk, attached_table)
         if attached_table
         else manager._strict_route_table_by_name(
-            table_service, manager._gateway_route_table_name(settings["name"])
+            sdk, manager._gateway_route_table_name(settings["name"])
         )
     )
     routes: tuple[Any, ...]
@@ -170,14 +167,10 @@ def resources(
     retained_disks: dict | None = None,
 ) -> dict:
     """Freeze all new ordinary members, without resolving any creation by name."""
-    from nebius.api.nebius.common.v1 import GetByNameRequest
-    from nebius.api.nebius.compute.v1 import DiskServiceClient
-    from nebius.api.nebius.vpc.v1 import AllocationServiceClient
-
     from .provisioning_inventory import matches
     from .provisioning_journal import requests_from_plan
     from .security_groups import effective_ids
-    from .vm_ha_cloud import nebius_request_error_code_is, vm_ha_request_kwargs
+    from .vm_ha_cloud import VM_HA_EXACT_READ
 
     if (
         not indices
@@ -212,7 +205,7 @@ def resources(
             raise RuntimeError("Security Group policy changed during provisioning planning")
         observed[identifier] = snapshot("security-group", group)
 
-    disk_service, allocation_service = DiskServiceClient(sdk), AllocationServiceClient(sdk)
+    allocations = allocation_service(sdk)
     reused_allocations = set()
     retained_disks = retained_disks or {}
     used_disks = set()
@@ -221,15 +214,12 @@ def resources(
         disk_name = guest + "-boot"
         disk_request = manager._build_boot_disk_create_request(disk_name, provisioning, image_id)
         retained = retained_disks.get(disk_name)
-        disk = None
         try:
-            disk = disk_service.get_by_name(
-                GetByNameRequest(parent_id=manager.project_id, name=disk_name),
-                **vm_ha_request_kwargs(),
-            ).wait()
+            disk = get_disk_by_name(
+                sdk, project_id=manager.project_id, name=disk_name, policy=VM_HA_EXACT_READ
+            )
         except Exception as error:
-            if not nebius_request_error_code_is(error, "NOT_FOUND"):
-                raise RuntimeError("Boot disk absence could not be proven") from error
+            raise RuntimeError("Boot disk absence could not be proven") from error
         disk_key = "disk:" + guest
         if retained is not None:
             if (
@@ -260,10 +250,10 @@ def resources(
             desired_ip = requested_ips[0] if public and requested_ips else None
             if desired_ip:
                 allocation, _ = manager._find_requested_public_allocation(
-                    allocation_service, None, name, desired_ip, strict=True
+                    allocations, name, desired_ip, strict=True
                 )
             else:
-                allocation = manager._get_allocation_by_name(allocation_service, name, strict=True)
+                allocation = manager._get_allocation_by_name(allocations, name, strict=True)
             if allocation is not None:
                 wanted = allocation.spec.ipv4_public if public else allocation.spec.ipv4_private
                 if (
@@ -290,12 +280,12 @@ def resources(
                 planned.append(
                     Request.freeze(
                         allocation_key,
-                        requests.create_allocation(
+                        create_allocation_request(
                             manager.project_id,
                             name,
                             network.subnet,
                             public=public,
-                            address=desired_ip,
+                            cidr=(desired_ip or "/32") if public else None,
                         ),
                         references=allocation_reference,
                     )
