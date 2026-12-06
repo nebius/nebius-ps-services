@@ -468,7 +468,7 @@ it("encodes every tenant/group component with the canonical strict URI conventio
   expect(() =>
     validateReceipt(
       { ...selected, name: "Changed", revision: 3 },
-      expected.replace("%21", "!"),
+      expected.replace(/%21/g, "!"),
       unusual,
       command,
     ),

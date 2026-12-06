@@ -6,6 +6,35 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
+- `terraform init` no longer downloads the whole source repository for every
+  Git-hosted module. cxcli fetches only the folders that hold the modules, once
+  per repository and ref, and serves them to Terraform from a temporary local
+  mirror; the rendered module sources are unchanged. For the test bundle this
+  cut the module download from about 750 MB to 1.8 MB and the init to a few
+  seconds. Commit-ID refs and any mirror failure fall back to Terraform's own
+  download.
+- A catalog app can opt into Flux Helm drift detection with
+  `release.drift_detection: enabled` (or `warn`). Without it Flux reconciles
+  only the release itself: an object the chart created, such as a Deployment,
+  could be deleted or edited in the cluster and stay that way while the release
+  still reported healthy. `cert-manager` is the first chart enabled; each chart
+  is switched on only after a live check that it settles without correction
+  loops.
+- The generated `nebius-deployments.yml` workflow no longer starts a deployment
+  run for the two commits `flux bootstrap` pushes into
+  `generated/flux/targets/<target>/flux-system/`.
+- The generated workflow installs nebius-cxcli from a sparse clone of its own
+  folder instead of a pip Git install, which downloaded every file in the
+  source repository on each job.
+- `create --no-interactive --infra mk8s` and `component add --no-interactive
+  infra:mk8s` now write a default `system` node group (two `cpu-d3`
+  `4vcpu-16gb` nodes). Previously the cluster had no node group and `validate`
+  failed until one was added by hand.
+- The managed "Observability delivery" check now runs for a pipeline using the
+  project service account. With no human profile in `NEBIUS_PROFILE`, cxcli
+  reads the storage backend with the identity it is already running as and
+  records the Grafana portal query path as skipped; previously the deployment
+  stopped with "requires NEBIUS_PROFILE naming a human Nebius CLI profile".
 - `render` keeps the `flux-system/` manifests that `flux bootstrap` committed
   inside a target's generated Flux folder. Previously every render after a
   bootstrap dropped them, so committing the bundle deleted Flux's own files

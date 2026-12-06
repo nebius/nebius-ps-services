@@ -189,8 +189,14 @@ def case_file(case, name):
 def case_id_from_host(host):
     host = host.rstrip(".").lower()
     suffix = ".issuer.example.invalid"
-    if host.endswith(suffix) and host[: -len(suffix)] in {*CASE_IDS, "preflight"}:
-        return host[: -len(suffix)]
+    if not host.endswith(suffix):
+        return None
+    requested = host[: -len(suffix)]
+    # Return the declared constant, never the request-derived text, so file
+    # paths below are built only from fixture-owned names.
+    for declared in (*CASE_IDS, "preflight"):
+        if requested == declared:
+            return declared
     return None
 
 
@@ -1091,7 +1097,18 @@ class AuthorityHandler(BaseHTTPRequestHandler):
         if re.fullmatch(r"[0-9a-f]{32}", code) is None:
             self.send_body(400, b"{}")
             return
-        path = case_file(case, code + ".json")
+        # Select the issuance among files the fixture itself wrote; the
+        # request value is only compared, never used to build a path.
+        path = next(
+            (
+                entry
+                for entry in case_file(case, "fixture.json").parent.iterdir()
+                if entry.name == code + ".json"
+            ),
+            None,
+        )
+        if path is None:
+            raise FileNotFoundError("issuance")
         issuance = read_json(path)
         authorization = (
             "Basic "

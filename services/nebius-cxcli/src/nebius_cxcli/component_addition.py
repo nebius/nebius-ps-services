@@ -561,6 +561,14 @@ class ComponentAdditionWorkflow:
                 operator_groups=wireguard_operator_groups_opt,
             )
             wizard_completed = True
+            if not interactive_mode:
+                from .project_creation import seed_headless_mk8s_system_node_groups
+
+                seed_headless_mk8s_system_node_groups(
+                    next_payload,
+                    infra_entries=infra_entries,
+                    instance_ids=set(added_infra_instances),
+                )
             services.materialize_singleton_provider_defaults(
                 payload=next_payload,
                 selected_infra=set(added_infra_instances),

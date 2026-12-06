@@ -47,6 +47,7 @@ def owned_https(tmp_path):
         protected(token_path, token.encode())
         protected(expected_path, canonical_json(value))
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.minimum_version = ssl.TLSVersion.TLSv1_2
         context.load_cert_chain(ca_path, key_path)
         key_path.unlink()
         del key

@@ -709,6 +709,7 @@ components:
       release:
         namespace: cert-manager
         name: cert-manager
+        drift_detection: enabled
       defaults:
         values.crds.enabled: true
         values.replicaCount: 2

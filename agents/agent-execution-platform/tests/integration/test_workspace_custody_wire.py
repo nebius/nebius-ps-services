@@ -395,6 +395,7 @@ def test_tls_requires_approved_ca_and_checks_endpoint_identity(tmp_path):
     spec.loader.exec_module(fixture)
     fixture.make_certificates(tmp_path)
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
     context.load_cert_chain(tmp_path / "api.pem", tmp_path / "api-key.pem")
     with serving_peer(context) as state:
         denied = put(tmp_path, state, S3Custody(state.binding))

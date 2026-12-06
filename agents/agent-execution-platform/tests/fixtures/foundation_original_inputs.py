@@ -8,13 +8,13 @@ but this fixture never represents them as qualified releases or passing reports.
 import copy
 import gzip
 import io
+import sys
 import tarfile
 from dataclasses import dataclass, fields
 from pathlib import Path
 
 import yaml
 from aep_deployment.foundation_chart import CHART, compile_foundation_values
-from aep_design_validation.predicates.deployment_fixture_support import synthetic_context
 from tests.unit.test_configuration_assembly import configuration, signed
 from tests.unit.test_configuration_model_artifacts import install_contents
 from tests.unit.test_configuration_references import documents, reseal
@@ -28,7 +28,19 @@ from ai_support.release_artifacts import _CHART_CONFIG, _CHART_LAYER
 
 PROJECT = Path(__file__).resolve().parents[2]
 MANIFEST = "application/vnd.oci.image.manifest.v1+json"
+
 IMAGE_CONFIG = "application/vnd.oci.image.config.v1+json"
+
+
+def _synthetic_context_producer():
+    # The synthetic producer lives in the design-validation tool, which is not
+    # installed in this environment; resolve it from its source tree.
+    tool_source = str(PROJECT / "tools/design-validation/src")
+    if tool_source not in sys.path:
+        sys.path.insert(0, tool_source)
+    from aep_design_validation.predicates.deployment_fixture_support import synthetic_context
+
+    return synthetic_context
 
 
 def digest(raw):
@@ -115,7 +127,7 @@ def produce(root: Path, application_wheel: Path) -> SignedFoundationFixture:
     schema = configuration_artifacts._schemas()[2]
     seed = copy.deepcopy(manifest)
     seed["artifacts"].sort(key=lambda row: row["kind"] != "chart")
-    context = synthetic_context(
+    context = _synthetic_context_producer()(
         strict_json(packaging),
         strict_json(catalog),
         seed,

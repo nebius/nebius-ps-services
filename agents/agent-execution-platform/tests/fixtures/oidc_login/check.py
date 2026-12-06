@@ -64,28 +64,49 @@ CURRENT_POSTIMAGES = {
             "mode": 420,
             "sha256": "02757b5b874f4b3c95fe64799b9b90a372bfe26f52907634695a73324a3b1cf7",
         },
-        "sha256": "973e4dd6eb9932519cb9a49e64c288f0df46c38803b731fe43f4d67cec03604b",
+        "sha256": "7bd79a429f12ba06593d56f6bd5e3359ae766d06c7e797553fb9d20a87e80cfe",
     },
     "tools/foundation-validation/check.py": {
         "original": {
             "mode": 420,
             "sha256": "1115b463a7ef385f360a8d11cf5f2e5139d6387e9e0617624ca879949dc11452",
         },
-        "sha256": "1384306846de3a29473495da815721fe016a7e8ed5dbed3c479c3275218b7cc1",
+        "sha256": "969a9f4bee237cc5004bc37c139acd835976ba3bf0d979030f0bdfd54e97f696",
     },
     "tests/fixtures/foundation.py": {
         "original": {
             "mode": 420,
             "sha256": "dd48e74ba211bb4b935b62dbe13bf6ea0b8e7751e540205fbb8bf9694731f7a5",
         },
-        "sha256": "06de0ede1fe2846c7a97acf2de7b9460a1b52b3d7d66c4b3a2b3c76c237e9ded",
+        "sha256": "f7416579e47afbfac0713ed2a5bf93039b2dbe334286dc8b1cead7cbe65cd15d",
     },
     "tests/integration/test_domain_storage_oracle.py": {
         "original": {
             "mode": 420,
             "sha256": "e7f244a861c6304a122526294ef51293c5cd44eae4d6c42202d0f05712391205",
         },
-        "sha256": "9849a370e3a074e11a691d37049e4e8c0c38ef47df58b5698cec82279760f57a",
+        "sha256": "c1521bf219568f8a5de27a3477319ddaf181c0f2b9b64d64ba0b5b35fc079e0b",
+    },
+    "tests/fixtures/oidc_login/full_runtime.py": {
+        "original": {
+            "mode": 420,
+            "sha256": "7423cfab6f54c5c7cf406dcdf8ca51586eec7bde28ba77986aa6a849e0b99130",
+        },
+        "sha256": "3fcfded031b7c5ff3caec4704e9de0e0c17ac10c1b283ed83a3c73d3a386fc4e",
+    },
+    "tests/fixtures/oidc_profile.py": {
+        "original": {
+            "mode": 420,
+            "sha256": "3ab9342098908e68b99ed2e02fc7ba5be4d3ffb0c6331d4686506c907ff16771",
+        },
+        "sha256": "c86ae3781f7ac92c57be0b488273496d255a5e66e1fd6558169361a3c6866d89",
+    },
+    "tests/integration/backend/test_issuer_limits.py": {
+        "original": {
+            "mode": 420,
+            "sha256": "4a581671b023151e0987001405595aaa648ab0d3643c64e25478dc2cd87a727a",
+        },
+        "sha256": "6b70e2332d50119f71b2116cbeaf9d1ec0f23370279a5b40d96ec854b16e35e5",
     },
     "tests/integration/test_foundation_oracle.py": {
         "original": {

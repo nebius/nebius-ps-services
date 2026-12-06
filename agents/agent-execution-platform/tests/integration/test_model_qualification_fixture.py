@@ -268,6 +268,7 @@ def test_native_executor_rejects_invalid_tls_shutdown(native_selection, fault):
     def server():
         try:
             context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            context.minimum_version = ssl.TLSVersion.TLSv1_2
             context.load_cert_chain(
                 native_selection.paths["certificate_file"],
                 native_selection.paths["private_key_file"],
@@ -395,6 +396,7 @@ def test_native_target_retains_invalid_requests(native_selection, fault):
             context = ssl.create_default_context(
                 cadata=fixture.protected_read(native_selection.paths["ca_file"], 65536).decode()
             )
+            context.minimum_version = ssl.TLSVersion.TLSv1_2
             with (
                 socket.create_connection(listener.getsockname(), timeout=2) as raw,
                 context.wrap_socket(

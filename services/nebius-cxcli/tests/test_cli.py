@@ -4556,7 +4556,12 @@ def test_create_does_not_seed_legacy_mk8s_cpu_shortcut_inputs(tmp_path: Path) ->
         if isinstance(item, dict) and item.get("id") == "mk8s"
     )
     assert "cpu_nodes_count" not in mk8s["inputs"]
-    assert "node_groups" not in mk8s["inputs"]
+    # A headless cluster gets the default system node group, so it validates as written.
+    assert list(mk8s["inputs"]["node_groups"]) == ["system"]
+    system = mk8s["inputs"]["node_groups"]["system"]
+    assert (system["node_count"], system["gpu"]) == (2, False)
+    assert (system["platform"], system["preset"]) == ("cpu-d3", "4vcpu-16gb")
+    assert system["boot_disk"] == {"size_gibibytes": 64, "type": "NETWORK_SSD"}
 
 
 def test_create_materializes_catalog_owned_compute_boot_disk_defaults_into_config(
@@ -8093,6 +8098,17 @@ def test_bootstrap_ci_writes_workflow_in_repo_root(
     assert "name: ${{ matrix.github_environment }}" in content
     assert "**/customer/deployments-root/*/*/generated/**" in content
     assert "**/customer/deployments-root/**/config.yaml" not in content
+    # Flux's own bootstrap commits must not start a deployment run.
+    assert (
+        content.count(
+            '- "!**/customer/deployments-root/*/*/generated/flux/targets/*/flux-system/**"'
+        )
+        == 2
+    )
+    # cxcli is installed from a sparse clone, not a whole-repository pip Git install.
+    assert 'pip install "git+' not in content
+    assert content.count('git -C "$src" sparse-checkout set services/nebius-cxcli') == 3
+    assert content.count('git -C "$src" checkout --quiet "$NEBIUS_CXCLI_REF"') == 3
     assert "Validate source contract changes" not in content
     assert 'nebius-cxcli validate-generated --portable "${{ matrix.generated }}"' in content
     assert "Restore generated Terraform inputs" not in content

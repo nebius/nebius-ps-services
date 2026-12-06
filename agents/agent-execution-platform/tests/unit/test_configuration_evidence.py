@@ -540,7 +540,10 @@ def actual_inputs(tmp_path, monkeypatch, ca, *, endpoint=None):
     for row in data[review_tests.P + "/git/trees/" + review_tests.FINAL]["tree"]:
         if row["path"] == "release.yaml":
             row["sha"] = sha
-    assembly["cosign_executable"] = Path(os.environ["AEP_COSIGN_EXECUTABLE"])
+    executable = os.environ.get("AEP_COSIGN_EXECUTABLE")
+    if not executable:
+        pytest.skip("Set AEP_COSIGN_EXECUTABLE for actual signature proof")
+    assembly["cosign_executable"] = Path(executable)
     return dict(
         operation_id="actual-operation",
         review_evidence_id="retained-review",

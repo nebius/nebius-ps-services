@@ -54,6 +54,7 @@ class ComponentEntry:
     default_release_name: str | None = None
     default_release_timeout: str | None = None
     default_release_install_after: tuple[str, ...] = ()
+    default_release_drift_detection: str | None = None
     defaults: tuple[ComponentDefault, ...] = ()
     outputs: tuple[ComponentOutput, ...] = ()
     input_bindings: tuple[ComponentInputBinding, ...] = ()
@@ -175,6 +176,7 @@ def _entry_from_helm_chart(
     namespace: str | None,
     release_timeout: str | None,
     release_install_after: tuple[str, ...],
+    release_drift_detection: str | None = None,
     default_enabled: bool = False,
     selectable: bool = True,
     wizard_fields: dict[str, dict[str, Any]] | None = None,
@@ -210,6 +212,7 @@ def _entry_from_helm_chart(
         default_release_name=release_name,
         default_release_timeout=release_timeout,
         default_release_install_after=release_install_after,
+        default_release_drift_detection=release_drift_detection,
         wizard_fields=dict(wizard_fields or {}),
         defaults=defaults,
         outputs=outputs,
@@ -275,6 +278,7 @@ def _app_component_entries(
                 namespace=chart.namespace,
                 release_timeout=chart.release_timeout,
                 release_install_after=chart.release_install_after,
+                release_drift_detection=chart.release_drift_detection,
                 default_enabled=bool(chart.enable),
                 selectable=bool(chart.selectable),
                 wizard_fields=chart.wizard_fields,

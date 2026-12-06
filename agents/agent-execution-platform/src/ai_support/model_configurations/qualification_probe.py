@@ -124,6 +124,7 @@ def execute_fixed_probe(
 
     try:
         context = ssl.create_default_context(cadata=tls_ca_pem.decode("ascii"))
+        context.minimum_version = ssl.TLSVersion.TLSv1_2
         raw_socket = socket.create_connection(("127.0.0.1", target.port), timeout=budget())
         try:
             raw_socket.settimeout(budget())

@@ -183,6 +183,12 @@ so continuous reconciliation can reproduce it. Controllers alone do not mean
 GitOps is bootstrapped; the required Git objects must also exist. Flux
 bootstrap/destroy rejects Soperator targets.
 
+After bootstrap, Flux applies Git changes and recreates a deleted HelmRelease.
+It repairs objects inside a release (for example a deleted Deployment) only for
+charts whose catalog entry sets `release.drift_detection`; `cert-manager` is
+enabled, other charts are switched on after a live check. The commits Flux
+pushes into `flux-system/` do not start the deployment workflow.
+
 Bootstrap needs `GITHUB_TOKEN` in the operator's shell; set
 `NEBIUS_CXCLI_FLUX_GITHUB_PERSONAL=true` for a personal-account repository. Flux
 keeps this token in the cluster to pull the repository, so use a dedicated

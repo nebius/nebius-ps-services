@@ -39,9 +39,10 @@ def inputs(tmp_path):
         "public_key_pem": (CORPUS / "manifest-public.pem").read_bytes(),
         "bundle_bytes": bundle,
         "cosign_executable": tmp_path / "no-tool",
-        "packaging_catalog_bytes": (ROOT / "docs/contracts/packaging.json").read_bytes(),
+        # The immutable signed release binds its original packaging catalog and
+        # schema, not today's source.
+        "packaging_catalog_bytes": (CORPUS / "packaging-catalog.json").read_bytes(),
         "deployment_catalog_bytes": (ROOT / "docs/contracts/deployment.json").read_bytes(),
-        # The immutable signed release binds its original schema, not today's source.
         "configuration_schema_bytes": (CORPUS / "configuration-schema.json").read_bytes(),
     }
 

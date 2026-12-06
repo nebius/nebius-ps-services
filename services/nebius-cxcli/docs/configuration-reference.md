@@ -189,6 +189,7 @@ Flux HTTP fetches still trust the upstream repository. See
 | `release.namespace`, `release.name` | App release defaults |
 | `release.timeout` | Flux timeout; otherwise inherits `cli.flux.release_timeout` |
 | `release.install_after` | App prerequisites, auto-selection, and Flux dependency edges |
+| `release.drift_detection` | Optional Flux Helm drift detection mode (`enabled` or `warn`); off when omitted |
 | `usage.lifecycle: transient` | Chart for a command-owned runtime flow |
 | `usage.config.ref` | Optional config activation field for a transient flow |
 

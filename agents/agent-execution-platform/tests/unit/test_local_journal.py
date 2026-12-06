@@ -80,6 +80,7 @@ def inert_journal_peer(monkeypatch, tmp_path):
         "ssl",
         SimpleNamespace(
             PROTOCOL_TLS_SERVER=0,
+            TLSVersion=fixture.ssl.TLSVersion,
             SSLContext=lambda _protocol: SimpleNamespace(
                 load_cert_chain=lambda *_args: None,
                 wrap_socket=lambda sock, **_kwargs: sock,

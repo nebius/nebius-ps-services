@@ -303,7 +303,7 @@ def test_helm_actual_fourteen_objects_and_existing_ownership_boundary(helm, tmp_
     for row in objects:
         assert row["metadata"]["annotations"]["helm.sh/resource-policy"] == "keep"
         assert not any(
-            k.startswith("pod-security.kubernetes.io/") for k in row["metadata"]["labels"]
+            k.partition("/")[0] == "pod-security.kubernetes.io" for k in row["metadata"]["labels"]
         )
         if row["kind"] == "ResourceQuota":
             expected = next(

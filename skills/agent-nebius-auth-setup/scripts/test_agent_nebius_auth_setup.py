@@ -2656,9 +2656,18 @@ class AgentNebiusAuthSetupTest(unittest.TestCase):
         env["FAKE_NEBIUS_CREATE_SLEEP_SECONDS"] = "5"
 
         process = self.start_setup(env=env)
+        # Interrupt only once the profile create is running; a fixed delay
+        # can fire before that step on a loaded runner.
+        assert process.stderr is not None
+        early_stderr = ""
+        for line in process.stderr:
+            early_stderr += line
+            if "Creating profile" in line:
+                break
         time.sleep(0.5)
         process.send_signal(signal.SIGINT)
         stdout, stderr = process.communicate(timeout=10)
+        stderr = early_stderr + stderr
 
         self.assertEqual(
             process.returncode,

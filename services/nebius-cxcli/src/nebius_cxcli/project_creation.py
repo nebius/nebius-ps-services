@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import AbstractContextManager, suppress
 from dataclasses import dataclass
 from pathlib import Path
@@ -50,6 +50,53 @@ def soperator_row_target(row: Mapping[str, Any]) -> str:
     carry ``target_ref``. Creation works on source rows.
     """
     return app_chart_target_ref(row) or component_instance_id(row)
+
+
+# A plain cluster needs at least one node group to validate and deploy. Two
+# small CPU nodes match the guided wizard's default "system" group.
+HEADLESS_MK8S_SYSTEM_NODE_GROUP: dict[str, Any] = {
+    "node_count": 2,
+    "gpu": False,
+    "platform": "cpu-d3",
+    "preset": "4vcpu-16gb",
+}
+
+
+def seed_headless_mk8s_system_node_groups(
+    payload: dict[str, Any],
+    *,
+    infra_entries: Sequence[Any] | None = None,
+    instance_ids: set[str] | None = None,
+) -> None:
+    """Give each MK8s row without node groups the default system group.
+
+    The guided wizard asks for node groups. Headless creation has no answers,
+    and a cluster with no node group fails validation, so write the same
+    starting point the wizard offers. Authored node groups are kept,
+    ``instance_ids`` limits the change to newly added rows, and a catalog whose
+    MK8s module has no ``node_groups`` input is left alone.
+    """
+    if infra_entries is not None:
+        from .mk8s_node_group_defaults import _entry_declares_module_input
+
+        entry = next((item for item in infra_entries if item.id == "mk8s"), None)
+        if entry is None or not _entry_declares_module_input(entry, "node_groups"):
+            return
+    from .mk8s_node_group_defaults import _soperator_production_target_refs
+
+    # A Soperator cluster's node groups come from its own profile.
+    soperator_targets = _soperator_production_target_refs(payload)
+    components = payload.get("infra", {}).get("components", [])
+    for row in components if isinstance(components, list) else []:
+        if not isinstance(row, dict) or row.get("id") != "mk8s" or not row.get("enabled"):
+            continue
+        if instance_ids is not None and component_instance_id(row) not in instance_ids:
+            continue
+        if component_instance_id(row) in soperator_targets:
+            continue
+        inputs = row.setdefault("inputs", {})
+        if isinstance(inputs, dict) and not inputs.get("node_groups"):
+            inputs["node_groups"] = {"system": dict(HEADLESS_MK8S_SYSTEM_NODE_GROUP)}
 
 
 def seed_headless_cluster_names(payload: dict[str, Any]) -> None:
@@ -603,6 +650,8 @@ class ProjectCreationWorkflow:
             operator_groups=wireguard_operator_groups_opt,
         )
         final_payload = starter_payload
+        if soperator_release is None and not interactive_mode:
+            seed_headless_mk8s_system_node_groups(final_payload, infra_entries=infra_entries)
         services.materialize_singleton_provider_defaults(
             payload=final_payload,
             selected_infra=selected_infra,
