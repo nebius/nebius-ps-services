@@ -10183,7 +10183,7 @@ The deadline uses [Python asyncio.timeout](https://docs.python.org/3.12/library/
 <!-- /FEATURE: FEAT-033 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-034 reqs=REQ-034 status=ready delivery=not-started priority=P0 version=4 -->
+<!-- FEATURE: FEAT-034 reqs=REQ-034 status=ready delivery=unassessed priority=P0 version=5 -->
 ### FEAT-034: Tenants, projects and execution isolation
 
 #### Requirements Covered
@@ -10209,6 +10209,39 @@ model connection exceptions stay explicit.
 Retain the current selected architecture and deterministic authority owner for
 tenancy-and-projects; use one canonical interface path and the current
 precedence corrections.
+
+The first lifecycle mutation is suspension through the declared lifecycle POST.
+Its complete synchronous transaction takes the tenant authorization write lock,
+then resolves current session and project ownership. Either
+`project.lifecycle.manage` or `tenant.projects.manage` is sufficient; ordinary
+Origin/CSRF, contract identity and scoped idempotency rules remain mandatory.
+Both expected revisions must be exact integers before admission or replay.
+Matching retries return the original receipt after current authorization and
+never repeat the suspension. New commands compare both stored revisions.
+
+A fresh suspend from `provisioning`, `active` or `provisioning_failed` changes
+status to `suspended`, advances project and authorization revisions and commits
+the tenant fence, denial journal, audit/outbox, terminal suspension receipt and
+retry record atomically. The receipt binds resulting revisions and no bootstrap
+assignments. Existing execution-binding identity, blocking codes, grants,
+project slots and reservations remain held. No readiness work is scheduled.
+Stale commands commit a `fenced` receipt with `revision_conflict`; a fresh key
+against an already suspended current revision commits a `failed` receipt with
+`project_already_suspended`. These receipts bind the supplied revisions and
+change no project/fence/journal state. Failed SQL commits roll back all effects.
+Enable/retry remain unavailable without the genuine readiness owner and create
+no receipt or activation work in this bounded implementation.
+
+Receipt polling uses current `project.view` or `tenant.projects.manage` for
+the stored tenant/project, including receipts initiated by another principal.
+This is the declared sanitized lifecycle metadata policy; it confers no project
+content permission. Suspended project metadata and membership administration
+remain available within current authority; content/configuration/models/tools
+and effects remain denied. Tenant/user suspension and grant removal override
+both command retries and receipt polling. PostgreSQL's
+[row and transaction advisory locks](https://www.postgresql.org/docs/18/explicit-locking.html)
+remain owned until transaction completion; the common session context rejects
+expiry before publication.
 
 #### Alternatives Considered
 
@@ -10298,6 +10331,24 @@ and one frontend pre-fix failures are retained; 11 Python and 147 affected front
 checks pass, with types, Ruff, native frontend lint and independent four-file
 review. This focused repair does not add database/browser proof or rewrite
 historical receipt records.
+
+The scoped suspension transaction is now implemented in the lifecycle API and
+`project_lifecycle.py`, with the canonical receipt polling permission. The
+initial native negative control returned unavailable instead of the required
+receipt. After implementation, all 38 combined lifecycle/access cases passed;
+the final lifecycle suite passes 26 cases, including both source-state fixtures,
+both permission branches, independent fence/journal/receipt observations,
+same-key and distinct-key concurrency, changed-body conflict, both stale
+revisions, integer-only admission/replay, unavailable readiness operations,
+mutation prerequisites, rollback and revoked authority. Actual lock-wait trials
+keep independent HTTP responsive and roll back all suspension effects when
+the session expires before commit. Existing access-lock regression also passes.
+The real sdist-built wheel imports the new owner in isolation and preserves the
+runtime lock. This installed smoke does not execute the HTTP/database workflow.
+Scoped lint, formatting and independent code/security review pass. The local
+transaction evidence does not qualify readiness, running-task termination,
+distributed enforcement, aggregate quotas or full W-02-C7/TEN acceptance.
+
 <!-- /FEATURE: FEAT-034 -->
 
 <!-- markdownlint-disable-next-line MD013 -->

@@ -18,6 +18,11 @@ The application design is in
 
 ## Development status
 
+The [project suspension API](docs/development/project-lifecycle.md) commits its
+access fence, denial/audit/outbox and durable receipt atomically. Current project
+or tenant managers can suspend; authorized metadata polling remains available.
+Namespace readiness, enablement and distributed enforcement remain open.
+
 The private [cgroup measurement reader](docs/development/resource-measurements.md)
 captures bounded CPU, charged-memory and PID files with identity checks and
 counter-reset detection. Its partial measurements do not establish trusted

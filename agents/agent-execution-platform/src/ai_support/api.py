@@ -74,6 +74,7 @@ from ai_support.model_connections.credential_routes import (
 from ai_support.model_connections.service import install_routes as install_model_routes
 from ai_support.native_profiles.service import install_routes as install_native_profile_routes
 from ai_support.pagination import Page
+from ai_support.project_lifecycle import suspend_project
 from ai_support.security import IssuerHTTP, digest
 from ai_support.task_permissions.service import TaskPermissions
 
@@ -452,6 +453,49 @@ def create_app(settings, *, cancel_event: threading.Event, oidc_http=None, resol
                 fail(404)
             return output("AccessProject", row[0])
 
+    def lifecycle_transaction(request, tenant, project, value):
+        with domain.session(request, project, tenant, authorization_write=True) as (
+            db,
+            session,
+            _visible,
+        ):
+            permission = (
+                "tenant.projects.manage"
+                if "tenant.projects.manage" in session["governance_permissions"]
+                else "project.lifecycle.manage"
+            )
+            key = domain.mutation(request, session, permission, config.public_origin)
+            if any(
+                type(value[name]) is not int
+                for name in ("expected_revision", "expected_authorization_revision")
+            ):
+                fail(422)
+            if value["operation"] != "suspend":
+                fail(503)
+            result = domain.admitted(
+                db,
+                session,
+                key,
+                "change_project_lifecycle",
+                request.url.path,
+                value,
+                lambda request_digest: suspend_project(
+                    db, domain, session, project, value, request_digest
+                ),
+            )
+        return admitted_response(result)
+
+    @app.post(
+        "/v1/tenants/{tenant_id}/projects/{application_project_id}/lifecycle",
+        operation_id="change_project_lifecycle",
+    )
+    async def lifecycle(request: Request, tenant_id: str, application_project_id: str):
+        query(request)
+        value = await body(request, "AccessProjectLifecycleCommand")
+        return await run_in_threadpool(
+            lifecycle_transaction, request, tenant_id, application_project_id, value
+        )
+
     @app.get(
         "/v1/tenants/{tenant_id}/projects/{application_project_id}/provisioning/{id}",
         operation_id="get_project_provisioning_receipt",
@@ -463,11 +507,12 @@ def create_app(settings, *, cancel_event: threading.Event, oidc_http=None, resol
                 "SELECT record FROM aep.project_provisioning_receipts WHERE application_project_id=%s AND receipt_id=%s",
                 (application_project_id, id),
             ).fetchone()
-            if (
-                row is None
-                or row[0]["requester_id"] != session["principal_id"]
-                or "tenant.projects.create" not in session["governance_permissions"]
-            ):
+            project_permissions = session["project_permissions"]
+            can_view = "tenant.projects.manage" in session["governance_permissions"] or (
+                project_permissions is not None
+                and "project.view" in project_permissions["permissions"]
+            )
+            if row is None or not can_view:
                 fail(404)
             return output("ProjectProvisioningReceipt", row[0])
 

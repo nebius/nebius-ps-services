@@ -43,6 +43,8 @@ assert importlib.metadata.version(name) == version, 'distribution version mismat
 for resource in resources:
     assert importlib.resources.files(package).joinpath(resource).is_file(), resource
 from ai_support.agent_profiles import install_routes
+from ai_support.project_lifecycle import suspend_project
+assert callable(suspend_project)
 from ai_support.agents.service import install_routes as install_agent_routes
 from ai_support.agents.migration import migrate_agents
 from ai_support.specialist_contracts import SpecialistContracts

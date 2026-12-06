@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Add project suspension with dual revision fences, current lifecycle authority,
+  atomic denial/audit/outbox and durable idempotent receipts. Align receipt
+  polling with project-view or tenant-management permission; preserve held
+  resources and keep enablement unavailable until readiness is implemented.
+
 - Inspect selected extension-bundle candidates against independent declarations,
   preserving mandatory tenant order and exact scope/component bindings. Reject
   shadowing, missing or cyclic dependencies and unsupported optional tenant
