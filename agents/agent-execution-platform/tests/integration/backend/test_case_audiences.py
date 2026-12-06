@@ -223,6 +223,7 @@ def test_prior27_populated_upgrade_rollback_repeat_and_group_delete():
         patch.setattr(module, "migrate_connection_disconnection", lambda *_: None)
         patch.setattr(module, "migrate_model_connection_disablement", lambda *_: None)
         patch.setattr(module, "migrate_workspace_lifecycle", lambda *_: None)
+        patch.setattr(module, "migrate_case_cancellation", lambda *_: None)
         database = fixture.foundation.DatabaseFixture().__enter__()
     try:
         with fixture.World(database) as world:
@@ -275,6 +276,7 @@ def test_prior27_populated_upgrade_rollback_repeat_and_group_delete():
                 (42,),
                 (43,),
                 (44,),
+                (45,),
             ]
             assert (28,) in new["ledger"]
             removed = [row for row in old["constraints"] if row not in new["constraints"]]

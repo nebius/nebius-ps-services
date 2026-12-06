@@ -17,6 +17,7 @@ protocol = lifecycle.protocol
 def database(monkeypatch):
     owner = importlib.import_module("ai_support.db.migrate")
     monkeypatch.setattr(owner, "migrate_workspace_lifecycle", lambda *_: None)
+    monkeypatch.setattr(owner, "migrate_case_cancellation", lambda *_: None)
     with lifecycle.workspace_tests.fixture.DatabaseFixture() as result:
         yield result
 

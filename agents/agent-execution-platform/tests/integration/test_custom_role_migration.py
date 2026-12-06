@@ -30,6 +30,7 @@ def test_upgrade_preserves_group_assignment_and_null_group_session_events(monkey
         patch.setattr(owner, "migrate_connection_disconnection", lambda *_: None)
         patch.setattr(owner, "migrate_model_connection_disablement", lambda *_: None)
         patch.setattr(owner, "migrate_workspace_lifecycle", lambda *_: None)
+        patch.setattr(owner, "migrate_case_cancellation", lambda *_: None)
         with membership.fixture.foundation.DatabaseFixture() as database:
             sessions.populate(database)
             with membership.fixture.World(database) as world:

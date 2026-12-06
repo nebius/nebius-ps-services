@@ -714,6 +714,7 @@ def test_migration14_requires13_and_replays_without_rewriting(monkeypatch):
     migrate42 = migrations.migrate_connection_disconnection
     migrate43 = migrations.migrate_model_connection_disablement
     migrate44 = migrations.migrate_workspace_lifecycle
+    migrate45 = migrations.migrate_case_cancellation
     monkeypatch.setattr(migrations, "migrate_model_credentials", lambda *_: None)
     monkeypatch.setattr(migrations, "migrate_deployment_identity", lambda *_: None)
     monkeypatch.setattr(migrations, "migrate_configuration_evidence", lambda *_: None)
@@ -730,6 +731,7 @@ def test_migration14_requires13_and_replays_without_rewriting(monkeypatch):
     monkeypatch.setattr(migrations, "migrate_connection_disconnection", lambda *_: None)
     monkeypatch.setattr(migrations, "migrate_model_connection_disablement", lambda *_: None)
     monkeypatch.setattr(migrations, "migrate_workspace_lifecycle", lambda *_: None)
+    monkeypatch.setattr(migrations, "migrate_case_cancellation", lambda *_: None)
     with fixture.DatabaseFixture() as database:
         monkeypatch.setattr(migrations, "migrate_model_credentials", migrate14)
         monkeypatch.setattr(migrations, "migrate_deployment_identity", migrate15)
@@ -747,6 +749,7 @@ def test_migration14_requires13_and_replays_without_rewriting(monkeypatch):
         monkeypatch.setattr(migrations, "migrate_connection_disconnection", migrate42)
         monkeypatch.setattr(migrations, "migrate_model_connection_disablement", migrate43)
         monkeypatch.setattr(migrations, "migrate_workspace_lifecycle", migrate44)
+        monkeypatch.setattr(migrations, "migrate_case_cancellation", migrate45)
         binding = database.bindings["application"]
         ledger = sql.Identifier("aep", binding["migration_ledger"].split(".")[-1])
         runtime = binding["runtime_role"]

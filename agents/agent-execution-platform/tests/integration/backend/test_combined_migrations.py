@@ -179,7 +179,7 @@ def test_combined_migrations_preserve_identity_and_proposal_across_role_epochs(
     assert [
         v
         for v, _ in ledger_before["application"]
-        if v in (34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44)
+        if v in (34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45)
     ] == [
         34,
         35,
@@ -192,9 +192,10 @@ def test_combined_migrations_preserve_identity_and_proposal_across_role_epochs(
         42,
         43,
         44,
+        45,
     ]
     assert all(
-        not {34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44}.intersection(
+        not {34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45}.intersection(
             v for v, _ in ledger_before[domain]
         )
         for domain in ("knowledge", "memory")

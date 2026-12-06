@@ -11811,7 +11811,7 @@ retains the local boundary; full S147/W-07 and deployment remain open.
 <!-- /FEATURE: FEAT-036 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-037 reqs=REQ-037 status=ready delivery=unassessed priority=P0 version=24 -->
+<!-- FEATURE: FEAT-037 reqs=REQ-037 status=ready delivery=unassessed priority=P0 version=26 -->
 ### FEAT-037: Workflows and effects
 
 #### Requirements Covered
@@ -12236,6 +12236,72 @@ source/runtime/assets remain exact. The prior C10/source prerequisites are fixtu
 setup. Original-key uncertainty/409/retry, Signal dispatch, authenticated message
 application, full generator qualification and complete workflow acceptance remain
 separate. A later metadata-only scope correction preserves the original trial.
+
+#### Case cancellation admission and durable denial — 2026-12-06
+
+The existing public `cancel_case` accepts the closed `CaseControl` and returns
+`CancellationReceipt`. Current `task.cancel`, Case object access and source/audience
+rights are required before admission, after waits and before replay or status
+results. No administrative bypass is introduced. Cancellation targets the current
+first-generation Case-owned binding without a Run; applied workflow cancellation,
+steering, later generations and investigation drain remain separate work.
+
+The API locks Case fence before workflow binding, then atomically appends one
+immutable `cancel` command, input, received receipt and pending cancellation
+handoff. It records immutable cancellation evidence and closes both new-work
+admission flags. Case-owned fences start with `cancel_requested=false`,
+`cancellation_generation=0` and `effect_admission_generation=0`; this first
+cancellation advances both generations to one and sets `cancel_requested=true`.
+Migration 45 extends only genuine Case-intake-owned predecessor fences; unknown
+predecessors fail without partial migration. Unrelated approval fences retain
+their existing owner. SQL checks retain the cancellation fence, prevent new
+message inputs after it and bind evidence to the command/receipt/handoff/retry.
+
+Exact same-key retries retain the original receipt and generations. A different
+request against that canceled generation returns conflict without effects.
+Control admission may use the registration's reserved command capacity and does
+not require a still-active C10 publication or generation deadline; it still
+requires a current human lease and current source/audience rights. The immutable
+input records original registration identity and the canceling actor's current
+source evidence. Status returns the nested CommandReceipt. Historical create or
+message retries remain historical reads and never reopen admission.
+
+Pending start/message owners observe the existing closed admission flags and
+cannot claim fresh work; already claimed or ambiguous handoffs retain all prior
+evidence and reconciliation obligations. The new cancellation handoff is a
+distinct pending kind with no relay/application success claim. Case phase,
+objective revision, projections, Events and Run linkage remain unchanged;
+`cleanup_pending=true` and `admitted_effects_may_complete=true` remain explicit.
+Qualification requires actual HTTP/PostgreSQL admission, replay, denied authority,
+concurrency/rollback and independent no-fresh-handoff checks.
+
+The API, M45 storage guards and authority consumers are implemented and locally
+verified. The frozen 1,526-file native trial passes all 45 cancellation,
+migration and combined checks, including both admission winner orders, exact
+replay, minimal task.cancel-only and shared-member authority, foreign-tenant
+denial, reserved capacity, lock-wait expiry, rollback, SQL fence/receipt forgery
+rejection and preserved handoff reconciliation. Independent API/database reads
+confirm received-only receipts and unchanged business state. All 929 Case unit
+tests pass. The 37 existing message/handoff/authority/application-storage and
+39 intake/storage cases pass; these groups overlap in their ten storage cases.
+Fifty historical migration checks pass with one existing framework warning.
+Design validation passes 19,026 assertions. Scoped Python/Markdown checks and
+read-only source/security reviews have no remaining confirmed findings.
+
+The missing-route baseline and failed test trials are retained separately.
+Review corrected relational command ownership, duplicate cancellation journal
+admission and retry-response erasure. Test-owned repairs corrected migration
+fixture selection, masked PostgreSQL lock observations, shared audience role
+inheritance and the declared storage-writer identity. These setup corrections
+do not grant runtime authority or convert failed evidence into acceptance.
+
+Independent cleanup confirms 90 recorded API process IDs, 46 directories, one
+recorded database container and its volume absent, with 45 API owner closure
+pairs. Migration/combined fixture owners additionally enforce their own cleanup;
+the independent record is not an exhaustive resource-allocation ledger. Actual
+Temporal delivery, authenticated workflow drain, terminal cancellation,
+investigation cleanup, later generations, steering, full SLICE-165/W-07 and
+deployed acceptance remain open. Fixture C10/source prerequisites are explicit.
 
 #### Verification Evidence
 

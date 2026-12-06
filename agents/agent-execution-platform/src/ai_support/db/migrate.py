@@ -14,6 +14,7 @@ from ai_support.access.tenant_migration import migrate_tenant_access
 from ai_support.access.user_session_migration import migrate_user_sessions
 from ai_support.agents.migration import migrate_agents
 from ai_support.cases.application_migration import migrate_case_application
+from ai_support.cases.cancellation_migration import migrate_case_cancellation
 from ai_support.cases.message_application_migration import migrate_case_message_application
 from ai_support.cases.message_migration import migrate_case_messages
 from ai_support.cases.migration import migrate_cases
@@ -239,3 +240,4 @@ def migrate(database_urls, bindings):
                 migrate_connection_disconnection(connection, ledger, runtime)
                 migrate_model_connection_disablement(connection, ledger, runtime)
                 migrate_workspace_lifecycle(connection, ledger, runtime)
+                migrate_case_cancellation(connection, ledger, runtime)

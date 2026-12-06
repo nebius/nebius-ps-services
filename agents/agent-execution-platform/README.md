@@ -103,6 +103,13 @@ Case-bound conversation contracts now permit a null Run with positive
 generation; case-free messages still require a Run. All 122 focused Python,
 frontend and historical-contract checks pass; no conversation reader is added.
 
+[Case cancellation admission](docs/development/case-cancellation.md) commits a
+received command and immediate PostgreSQL admission fence under current
+`task.cancel` and Case/source/audience rights. Exact retries retain the original
+cancellation generation; reserved control capacity remains available. Existing
+handoffs preserve reconciliation evidence. The response keeps cleanup pending;
+workflow drain, terminal cancellation and investigation controls remain open.
+
 The selected local-operator continuation keeps public opening closed until
 original installation lineage and independent recovery are established. Platform
 federation will retain the real local actor and require an exact audited reason;

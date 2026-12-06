@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- Add Case cancellation admission with current cancel/object/source authority,
+  exact retry receipts and a transactional PostgreSQL cancellation fence.
+  Migration 45 retains the closed admission state and complete command journal;
+  start/message reconciliation preserves prior claims and unknown outcomes.
+  Receipts remain received and cleanup pending; workflow drain and terminal
+  cancellation remain separate.
+
 - Add explicit suspension for empty, never-dispatched private workspaces with
   current owner management authority, saved head/lifecycle checks, an immutable
   operation and atomic audit/outbox/receipt. Migration 44 fences child writers

@@ -576,7 +576,7 @@ def create_app(settings, *, cancel_event: threading.Event, oidc_http=None, resol
             ).fetchone()
             if row is None:
                 fail(404)
-            if row[0] in {"create", "message"}:
+            if row[0] in {"create", "message", "cancel"}:
                 return output("CommandReceipt", case_service.receipt(db, session, id))
             if row[0] == "approval":
                 return output("CommandReceipt", task_permissions.receipt(db, session, id))

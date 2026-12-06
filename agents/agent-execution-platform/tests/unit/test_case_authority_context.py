@@ -84,11 +84,15 @@ class Database:
         self.records = fixture.predecessor_records(now=NOW)
         self.inputs = {}
         self.commands = {}
+        self.fences = {}
         self.retry = None
         self.inserted = []
         self.transaction = nullcontext
 
     def execute(self, query, params=()):
+        if isinstance(query, str) and query.startswith("SELECT record FROM aep.case_fences"):
+            value = self.fences.get(params[-1])
+            return Rows([] if value is None else [(value,)])
         query = query if isinstance(query, str) else query.as_string()
         self.queries.append((query, params))
         query = query.replace(chr(34), "")
@@ -177,6 +181,8 @@ class Database:
             self.inserted.append((query, params))
             if query.startswith("INSERT INTO aep.commands("):
                 self.commands[params[2]] = copy.deepcopy(params[-1].obj)
+            if query.startswith("INSERT INTO aep.case_fences("):
+                self.fences[params[2]] = copy.deepcopy(params[-1].obj)
             if query.startswith("INSERT INTO aep.command_inputs("):
                 assert canonical_json(params[-2].obj) == params[-1]
                 self.inputs[params[2]] = copy.deepcopy(params[-2].obj)
