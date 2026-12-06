@@ -846,6 +846,10 @@ A separately frozen candidate passes the actual local browser/API/PostgreSQL
 membership add/remove/re-add workflow. That candidate predates group editing and
 later contract changes; its evidence remains separate from the newer combined trial.
 
+Project access and shared member paging keep keyboard focus at the newly loaded
+page heading, preserve focus after failed reads or movement elsewhere, and wrap
+long access identifiers and permission names on narrow screens.
+
 The [Groups and Roles panel](docs/development/project-access-ui.md) lets project
 administrators discover named project-owned groups, built-in and tenant custom roles, create or
 rename groups, grant or revoke roles, and add or remove named members. Bounded

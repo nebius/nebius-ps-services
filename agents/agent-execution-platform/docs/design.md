@@ -11524,7 +11524,7 @@ separately in the report.
 <!-- /FEATURE: FEAT-035 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-036 reqs=REQ-036 status=ready delivery=unassessed priority=P0 version=46 -->
+<!-- FEATURE: FEAT-036 reqs=REQ-036 status=ready delivery=unassessed priority=P0 version=47 -->
 ### FEAT-036: Web UI and agent workspace
 
 The empty private workspace suspension consumer implements the selected command,
@@ -12171,6 +12171,39 @@ outbox metadata was corrected against the existing journal owner without product
 intervention. The setup group's lack of members makes this display/identity proof,
 not effective-access qualification. The [project access guide](development/project-access-ui.md)
 retains the local boundary; full S147/W-07 and deployment remain open.
+
+#### Access-page keyboard continuation — 2026-12-06
+
+Project group, role and assignment catalogs and the shared project/tenant
+member view now focus the new page heading after successful explicit forward
+paging. Associate the bounded page summary with that heading. Preserve focus
+on initial/background reads, failure, scope changes and when the reader moves
+to another control during loading. The existing request, cursor, authority and
+mutation owners remain unchanged. Long project access identifiers, permissions
+and shared member text wrap at narrow widths.
+
+Both original component regressions left focus behind the new results. The
+143 focused component cases now pass, including tenant-member regressions and
+failure/scope/reader-movement controls. The production frontend typecheck and
+build pass after installing its locked generator dependency workspace.
+
+A frozen production Chromium/HTTPS/PostgreSQL trial passes keyboard-only group
+and member paging at 320, 390, 1024 and 1440 pixels. It checks heading focus,
+visible focus, page descriptions, bounded DOM rows and no horizontal overflow.
+Independent SQL compares all 52 groups and 51 members against browser responses
+and confirms unchanged access grants and journals, no browser mutation requests,
+frozen source/build inputs and exact owned-resource cleanup. Dataset population
+is explicit fixture setup, not proof of directory or group/member producers.
+
+The first driver observed the loading state too early; its corrected trial
+found existing permission/identifier overflow at 320 pixels. Both earlier
+results are retained. A scoped source CSS repair and fresh fixture replay
+establish the final native result. The shared tenant-member consumer has local
+component coverage; native browser coverage here is project access only.
+
+This contributes to UI-08 and Q-WEB-UI, without completing S172, screen-reader
+qualification, zoom/forced-colors/themes, Run/task paging, hosted-tool setup,
+performance or deployment. FEAT-036 remains ready with unassessed full delivery.
 
 <!-- /FEATURE: FEAT-036 -->
 

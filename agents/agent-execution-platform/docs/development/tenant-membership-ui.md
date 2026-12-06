@@ -12,6 +12,12 @@ at most 20 results. Names are primary, with read-only identifiers to distinguish
 duplicates. A page or candidate search does not establish absence or effective
 rights. Tenant groups must have a tenant owner and a null project identifier.
 
+The shared member view moves focus to its heading after successful **Next
+members**, with the current page summary available as its description. Failed
+reads, changed groups and readers who moved elsewhere retain their focus.
+Member names and identity details wrap on narrow screens. This behavior does
+not change tenant catalog navigation or membership authorization.
+
 Create and rename require an explicit review. Names contain 1–512 Unicode
 characters without NUL; spaces are preserved without trimming or normalization.
 The browser input allows up to 1,024 UTF-16 units so every valid 512-scalar name

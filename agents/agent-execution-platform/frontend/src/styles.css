@@ -192,6 +192,10 @@ button:disabled {
 .tenant-roles details {
   overflow-wrap: anywhere;
 }
+.project-access,
+.access-members {
+  overflow-wrap: anywhere;
+}
 .permission-choice {
   display: flex;
   align-items: center;

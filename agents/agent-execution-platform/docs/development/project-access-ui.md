@@ -27,6 +27,13 @@ also bounded. An assignment whose group or role name is unavailable cannot be
 revoked from that row until its names are discovered. Partial discovery is
 labelled explicitly and does not imply a complete access inventory.
 
+After an explicit successful next-page request, focus moves to that catalog's
+heading before the new results. The heading describes the current page count
+and whether more results remain. The same behavior applies to member paging.
+Initial loading, refreshes, failed reads and scope changes do not move focus;
+if the reader moves to another control while loading, that control keeps focus.
+Long identifiers and permission names wrap within the panel on narrow screens.
+
 Every response is validated against the generated canonical schema and checked
 for exact tenant/project ownership, current-tenant project role scope, opaque identity,
 safe integer revision, distinct page identities and cursor progress. The adapter

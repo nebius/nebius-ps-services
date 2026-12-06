@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Keep keyboard readers with the newly loaded project access catalog or group
+  member page. Successful paging focuses its heading and page summary; failed
+  reads, scope changes and readers moving elsewhere do not move focus. Wrap
+  long access identifiers and permission names on narrow screens.
+
 - Enforce the 30-minute tenant browser idle limit without extending the original
   identity lease. Record activity once per request before command transactions,
   preserve concurrent session reads and logout ordering, and reject expiry after

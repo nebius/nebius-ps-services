@@ -498,9 +498,14 @@ it("keeps forward pagination beyond the name cache and never acts on unresolved 
     screen.queryByRole("button", { name: "Review revocation" }),
   ).not.toBeInTheDocument();
   for (let page = 1; page <= 11; page += 1) {
-    fireEvent.click(screen.getByRole("button", { name: "Next groups" }));
+    const next = screen.getByRole("button", { name: "Next groups" });
+    next.focus();
+    fireEvent.click(next);
     await screen.findByRole("button", { name: "Team " + page * 50 });
     await ready();
+    expect(
+      screen.getByRole("heading", { name: "Project-owned groups" }),
+    ).toHaveFocus();
   }
   expect(screen.getByRole("button", { name: "Team 599" })).toBeVisible();
   expect(screen.getByRole("button", { name: "Next groups" })).toBeDisabled();
@@ -831,9 +836,14 @@ it("shows duplicate and long names on bounded member pages and uses literal expl
       long,
     ),
   ).toBeVisible();
-  fireEvent.click(screen.getByRole("button", { name: "Next members" }));
+  const nextMembers = screen.getByRole("button", { name: "Next members" });
+  nextMembers.focus();
+  fireEvent.click(nextMembers);
   await ready();
   expect(state.reads.some((path) => path.includes("cursor=next"))).toBe(true);
+  expect(
+    screen.getByRole("heading", { name: "Members of Review team" }),
+  ).toHaveFocus();
   expect(screen.getByRole("button", { name: "Next members" })).toBeDisabled();
   fireEvent.change(screen.getByLabelText("Member name search"), {
     target: { value: " %_ " },
