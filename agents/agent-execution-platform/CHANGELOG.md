@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Add empty migration 51 and private task graph accounting. Serialize immutable
+  command replay and graph appends; retain lifetime tasks, groups and edges;
+  enforce original/current policy, DAG depth and revision bounds in PostgreSQL.
+  Keep protected context issuance, Run admission and execution unavailable.
+
 - Add explicit development-cluster coordination tests for real Namespace,
   Lease and attempt-receipt behavior, independent object verification and exact
   UID-guarded cleanup. Qualify renewal, contention, prepared release/reacquisition

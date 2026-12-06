@@ -18,6 +18,13 @@ The application design is in
 
 ## Development status
 
+The private [task graph accounting participant](docs/development/task-graphs.md)
+retains immutable lifetime task identities and graph revisions in PostgreSQL.
+It enforces finite DAG limits under original and current policy, with serialized
+replay and revision checks. Protected context issuance, current Run admission,
+queues, dispatch and execution remain unfinished; graph receipts grant no runtime
+authority. Migration 51 starts with empty storage.
+
 The private [physical reservation kernel](docs/development/resource-reservations.md)
 conserves global, tenant and project capacity in PostgreSQL, reserves whole
 vectors atomically and partitions parent capacity among children. Unknown

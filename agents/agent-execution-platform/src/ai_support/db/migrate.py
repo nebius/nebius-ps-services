@@ -63,6 +63,7 @@ from ai_support.model_gateway.migration import migrate_model_gateway
 from ai_support.native_profiles.disablement_migration import migrate_native_profile_disablement
 from ai_support.native_profiles.migration import migrate_native_profiles
 from ai_support.resource_reservations.migration import migrate_resource_reservations
+from ai_support.task_graphs.migration import migrate_task_graphs
 from ai_support.task_permissions.migration import migrate_permissions
 
 DOMAINS = {"application_db", "knowledge_db", "memory_db"}
@@ -253,3 +254,4 @@ def migrate(database_urls, bindings):
                 migrate_retained_workspace_lifecycle(connection, ledger, runtime)
                 migrate_session_activity(connection, ledger, runtime)
                 migrate_agent_tool_setup(connection, ledger, runtime)
+                migrate_task_graphs(connection, ledger, runtime)

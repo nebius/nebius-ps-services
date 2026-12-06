@@ -2595,7 +2595,7 @@ execution, deployment and real-provider qualification remain separate.
 <!-- /FEATURE: FEAT-009 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-010 reqs=REQ-010 status=ready delivery=not-started priority=P0 version=4 -->
+<!-- FEATURE: FEAT-010 reqs=REQ-010 status=ready delivery=unassessed priority=P0 version=6 -->
 ### FEAT-010: Distributed agent Runs
 
 #### Requirements Covered
@@ -2636,6 +2636,32 @@ deterministic owners are retained.
 Planned owners: controller, scheduler, repository integrator. First package:
 W-04. Preserve source component/data/protocol ownership; dependent capabilities
 require their exact qualification evidence before activation.
+
+#### Private graph accounting prerequisite — 2026-12-06
+
+The W-02 scoped prerequisite is a private participant in an already owned
+PostgreSQL transaction. Migration 51 creates empty protected graph contexts and
+immutable cumulative graph revisions. The runtime cannot issue contexts, alter
+original policy, update history, or write counters. A future genuine Run owner
+must supply its current authorization, configuration and resource checks in the
+same outer transaction; this participant never admits a Run or grants execution.
+
+A fixed database transition locks the exact scoped context, resolves identical
+command replay, checks revision and original/current policy digests, and appends
+only immutable task identities, assignment digests, groups and dependencies.
+It retains every earlier task and edge across revisions. Iterative DAG validation
+rejects cycles, unknown dependencies and lifetime/group/depth/revision bounds
+under both original and current policy. Returned receipts are historical and
+explicitly unqualified for runtime. No reservation, spend or uncertain counter
+is reset or changed. No scheduler, queue, lease, result fence, Run route or
+policy/context issuer is introduced by this prerequisite.
+
+Native tests use explicitly synthetic protected predecessor contexts, concurrent
+PostgreSQL transactions and independent database observations. They must verify
+replay, CAS, rollback, stricter policy, immutable history, isolation, denied direct
+writes and unchanged resource accounting. Migration tests cover empty upgrade,
+late-fault rollback and retry. These trials do not qualify full DW-01, S027,
+Run admission, dispatch or execution.
 
 #### Test-First Success Criteria
 
@@ -2695,13 +2721,27 @@ the claimed boundary.
 
 #### Implementation Evidence
 
-Application implementation has not started. This phase changes design documents,
-contracts and synthetic fixtures only.
+The private [graph accounting participant](development/task-graphs.md) and empty
+migration 51 are implemented. PostgreSQL owns immutable command replay, scoped
+context locking, revision/policy checks, cumulative lifetime bounds and iterative
+DAG validation. Runtime credentials cannot issue contexts or rewrite history;
+receipts explicitly carry no execution authority. Original Run/configuration
+issuance, current admission, queues, dispatch and full FEAT-010 remain unfinished.
 
 #### Verification Evidence
 
-No application or live qualification executed. Extraction validation is recorded
-separately in the report.
+Native PostgreSQL 18.6 tests use explicitly synthetic protected predecessors and
+independent database observations. They verify concurrent replay/CAS and lifetime
+admission retry, actual policy-lock contention, immutable task identities,
+original/current ceilings, exact 10,000-task/100-group/40,000-edge bounds, depth
+32, 100 revisions, rollback and isolated direct-SQL refusals. Existing consumed
+and uncertain resource quantities remain unchanged across graph appends.
+
+Migration checks preserve original saved authoring data across empty upgrade,
+late-fault rollback and retry; existing historical migration fixtures preserve
+their exact declared predecessor. These are local scoped proofs, not cloud
+qualification, execution, full DW-01 or full SLICE-027 acceptance. Earlier failing
+fixture trials remain retained separately from their corrected successful trials.
 
 <!-- /FEATURE: FEAT-010 -->
 
