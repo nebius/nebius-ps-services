@@ -6096,7 +6096,7 @@ does not satisfy runtime qualification.
 <!-- /FEATURE: FEAT-019 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-020 reqs=REQ-020 status=ready delivery=unassessed priority=P0 version=13 -->
+<!-- FEATURE: FEAT-020 reqs=REQ-020 status=ready delivery=unassessed priority=P0 version=16 -->
 ### FEAT-020: Model provider administration
 
 #### Requirements Covered
@@ -6463,6 +6463,84 @@ API process, container and temporary directories are independently closed.
 This is local never-active draft proof only; the wider SLICE-152 prerequisites,
 active dispatch fence, provider qualification and deployment acceptance remain
 open. Feature delivery remains unassessed.
+
+#### Never-active project model connection disable — implemented local contribution
+
+Implement the existing disable_project_model_connection operation with the closed
+ModelConnectionCommand(expected_revision, candidate_digest) and HTTP 202
+ModelConnectionOperation(kind disable, state succeeded). Only project-owned draft
+heads with null active_revision and null promoted credential_generation are
+eligible; retain provider_not_qualified predecessor identity. Tenant disablement,
+active/promoted/unknown histories and reenablement remain unavailable. This is a
+scoped contribution to SLICE-102/W-06-C-AEP, not complete W-06, W-05 or slice proof.
+
+Migration 43 must inspect every project predecessor under exclusive locks and a
+checked forced-RLS owner, restore forced RLS, and reject unsupported rows atomically.
+Tenant connection behavior remains with its existing owner. The command takes
+current project.models.manage authority, locks the connection head, reads its exact
+immutable revision, compares revision and digest, and rechecks authority after waits.
+It does not require credential-management permission for this narrowing action.
+Commit a sticky disabled head with connection_disabled, an immutable project fence,
+exact succeeded operation, originating actor, audit/outbox and retry receipt in one
+transaction. Preserve revision, settings, candidate digest, active pointer, promoted
+generation, immutable revision rows and all credential attempts. Prevent partial
+journals, forged operations, fence deletion and head restoration through SQL guards.
+
+Extend the single existing project operation-status route with closed persisted
+kind dispatch: disable status requires the originating actor and current models
+management; credential status retains originating credential authority. Never place
+a disable operation into the credential-attempt journal or invent a generation.
+ModelConnectionOperation carries revision but no candidate digest or environment;
+retain the submitted digest in the immutable fence and bind UI confirmation to
+resource, owner, revision and exact canonical Location.
+
+A disable fence prevents new connection revisions and credential admission through
+both service and SQL paths. Keep shared credential head and operation readers
+usable for historical status and reconciliation. Accepted work that has not
+received a send permit becomes failed/no-send. If a custody send permit committed
+first, external work may still finish: settlement must fail the obsolete runtime
+context and retain uncertain or observed custody, never stage fresh authority or
+reenable the head. Existing staged terminal receipts remain immutable. A failed
+retained attempt is not cleaned up or released. Credential SQL guards reject new
+admission and post-disable uncertain/staged transitions while allowing the existing
+failed/no-send/no-create reconciliation transitions. Preserve authority -> head ->
+credential lock order in services; test direct SQL contention and do not claim
+that reversed direct-update lock order is deadlock-free.
+
+Model-configuration creation/revision and new validate/probe admission must reject
+a disabled connection through their current locked connection reader. Existing
+configuration and operation histories remain readable. Publication and dispatch
+continue checking the current source head; immutable source pins cannot override
+its disabled state. Local disablement does not cancel an already issued provider
+call, revoke enrolled material, terminate active consumers or qualify deployment.
+
+Verify actual HTTP/PostgreSQL exact retry/current actor and permission separation,
+CAS and both revise/disable winner orders, expiry after waits, journal rollback and
+SQL invariants. Cover staging-before-disable retention, disable-before-dispatch,
+and an already-dispatched custody observation arriving after disable. Inspect
+unchanged immutable/credential history at the appropriate trial boundaries and
+retain all earlier failures. Use a frozen browser review/confirm/status journey.
+
+The local owner is implemented in model_connections/disablement.py and application
+migration 43, with the existing project operation route dispatching persisted
+operation kinds. Native HTTP/PostgreSQL tests establish both revise/disable winner
+orders, exact receipt replay, current actor/authority, lock-wait expiry, rollback,
+immutable SQL journals and all four credential custody orderings. Dependent
+configuration save/validate/probe refusals and current/historical migrations pass.
+A negative-first runtime INSERT test exposed and repaired disabled-head
+initialization without a fence. No positive provider or deployment claim follows.
+
+A frozen 1517-input production-build browser trial issued one reviewed disable
+POST and observed HTTP 202, exact saved revision/digest, a disabled revision-1
+head with null active/promoted pointers, and immutable operation status. Independent
+SQL observation found one fence/audit/outbox/receipt and unchanged revision,
+credential, configuration and access setup history. Fresh duplicate and revision
+commands returned 409 without effects. Unsent secret input cleared; 390-pixel
+layout had no overflow, Web Storage entries or page errors. Fixture and browser
+owners were independently confirmed closed. Earlier landing/selector mismatches
+occurred before any product command and remain retained as harness observations.
+The [local disablement guide](development/model-connection-disablement.md) records
+the supported boundary. Broad SLICE-102/W-06 and provider execution remain open.
 
 <!-- /FEATURE: FEAT-020 -->
 
@@ -11014,7 +11092,7 @@ separately in the report.
 <!-- /FEATURE: FEAT-035 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-036 reqs=REQ-036 status=ready delivery=unassessed priority=P0 version=39 -->
+<!-- FEATURE: FEAT-036 reqs=REQ-036 status=ready delivery=unassessed priority=P0 version=42 -->
 ### FEAT-036: Web UI and agent workspace
 
 #### Requirements Covered
@@ -11570,7 +11648,6 @@ specified in FEAT-001, including bound operation status, shared uncertainty and
 stale-read fencing. Provider revocation and credential-enrollment UI remain outside
 this local reservation contribution.
 
-
 The connection reservation disconnect consumer now passes reviewed confirmation,
 current-detail fencing, immutable operation GET and shared create/disconnect
 uncertainty checks. Negative-first regressions repair late acknowledgements and
@@ -11579,6 +11656,40 @@ browser trial confirms saved generations while excluding unsaved create fields;
 independent storage and exact cleanup evidence are recorded under FEAT-001.
 Provider revocation, active-work cleanup and full UI/deployment acceptance remain
 unqualified.
+
+#### Project model connection disable consumer — implemented local contribution
+
+Review the saved project connection revision and digest, excluding unsaved form
+values. Allow only never-active draft heads and current project.models.manage.
+Use one project-model uncertainty marker for every fresh create, revision and
+disable, with exact body/key custody only in the mounted editor. Reads or a newer
+revision never confirm an unknown save. Denied retries retain uncertainty and no
+retry extends the original server deadline. A valid late response resolves only
+its original marker without populating a departed view.
+
+Keep credential custody uncertainty separate and visible. An authority-narrowing
+disable may coexist with an existing credential attempt; it must not erase or
+release that attempt. Metadata uncertainty blocks fresh credential submission and
+reconciliation writes, including a reconciliation whose read began earlier.
+Read-only credential status remains available with current credential permission.
+A disabled connection forbids new secret staging but preserves status and allowed
+reconciliation of earlier attempts. Fence old list/detail reads with a new epoch
+before installing a bound disabled projection, reject same-revision state
+regression, and key the disable control by stable scoped connection identity.
+Operation refresh is a GET and does not resend. Test navigation, late responses,
+permission loss, malformed binding, lifecycle invalidation and stale reads before
+recording bounded local browser evidence under FEAT-020.
+
+The consumer is implemented and locally verified. Negative-first regressions
+repaired retained unsent input when staging becomes unavailable and historical
+revision acknowledgements after newer detail or disabled list observations.
+An exact historical receipt settles its marker and installs the validated current
+head, preserving disabled controls. The final 90 focused model UI tests and
+production build pass; the broader 2611-test frontend run passed 2610 before a
+status test was corrected to await its enabled control, then all affected tests
+passed. Backend and final UI/security reviews have no confirmed findings.
+The frozen browser journey and independent SQL effects are recorded in FEAT-020;
+these checks do not establish broader execution or deployed provider acceptance.
 
 <!-- /FEATURE: FEAT-036 -->
 

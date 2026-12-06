@@ -4,7 +4,7 @@ import {
   checkedModelCredentialLocation,
   checkedModelCredentialOperation,
   currentModelCredentialConnection,
-  modelCredentialBase,
+  modelConnectionPath,
   modelCredentialLookupPath,
   modelCredentialOperationPath,
   modelCredentialPath,
@@ -21,6 +21,7 @@ type Props = {
   session: SessionView;
   connection: Connection;
   disabled: boolean;
+  mutationsDisabled?: boolean;
   refreshAccess: () => Promise<void>;
 };
 
@@ -66,6 +67,7 @@ function CredentialPanel({
   session,
   connection,
   disabled,
+  mutationsDisabled = false,
   refreshAccess,
 }: Props) {
   const target: ModelCredentialTarget =
@@ -86,6 +88,14 @@ function CredentialPanel({
   const [busy, setBusy] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
   const [message, setMessage] = useState("");
+  const metadataUnknown = useSyncExternalStore(client.subscribeCreates, () =>
+    client.hasUnconfirmedCreate(`${connection.owner_scope}-model`),
+  );
+  const metadataBlocked = () =>
+    mutationsDisabled ||
+    client.hasUnconfirmedCreate(`${connection.owner_scope}-model`);
+  const stagingBlocked =
+    connection.state === "disabled" || connection.state === "revoked";
 
   useEffect(() => {
     ++epoch.current;
@@ -112,8 +122,12 @@ function CredentialPanel({
   }, [client, session]);
 
   useEffect(() => {
-    if (disabled && secret.current) secret.current.value = "";
-  }, [disabled]);
+    if (
+      (disabled || mutationsDisabled || metadataUnknown || stagingBlocked) &&
+      secret.current
+    )
+      secret.current.value = "";
+  }, [disabled, mutationsDisabled, metadataUnknown, stagingBlocked]);
 
   function failure(error: unknown) {
     setMessage(
@@ -135,7 +149,15 @@ function CredentialPanel({
   async function submit() {
     let entered = secret.current?.value ?? "";
     if (secret.current) secret.current.value = "";
-    if (working.current || disabled || unavailable || attempt) return;
+    if (
+      working.current ||
+      disabled ||
+      unavailable ||
+      attempt ||
+      metadataBlocked() ||
+      stagingBlocked
+    )
+      return;
     let body;
     try {
       body = modelCredentialSubmission(connection, entered);
@@ -234,7 +256,13 @@ function CredentialPanel({
   }
 
   async function reconcile() {
-    if (!attempt?.operationId || working.current || disabled || unavailable)
+    if (
+      !attempt?.operationId ||
+      working.current ||
+      disabled ||
+      unavailable ||
+      metadataBlocked()
+    )
       return;
     const marker = attempt;
     const operationId = attempt.operationId;
@@ -250,7 +278,7 @@ function CredentialPanel({
           connection.connection_id,
           crypto.randomUUID(),
         ],
-        `${modelCredentialBase(connection)}/${encodeURIComponent(connection.connection_id)}`,
+        modelConnectionPath(connection),
       );
       if (admitted !== epoch.current) return;
       const current = currentModelCredentialConnection(
@@ -261,6 +289,7 @@ function CredentialPanel({
         expected_revision: current.revision,
         candidate_digest: current.candidate_digest,
       });
+      if (metadataBlocked() || disabled || unavailable) return;
       const result = await client.mutate(
         `${modelCredentialOperationPath(connection, operationId)}/reconcile`,
         command,
@@ -313,7 +342,15 @@ function CredentialPanel({
                 void submit();
               }}
             >
-              <fieldset disabled={disabled || busy}>
+              <fieldset
+                disabled={
+                  disabled ||
+                  busy ||
+                  mutationsDisabled ||
+                  metadataUnknown ||
+                  stagingBlocked
+                }
+              >
                 <legend>Stage model API key</legend>
                 <label htmlFor="model-credential-value">Model API key</label>
                 <input
@@ -371,7 +408,9 @@ function CredentialPanel({
               {attempt.operationId && (
                 <button
                   type="button"
-                  disabled={disabled || busy}
+                  disabled={
+                    disabled || busy || mutationsDisabled || metadataUnknown
+                  }
                   onClick={() => void reconcile()}
                 >
                   Refresh and reconcile credential

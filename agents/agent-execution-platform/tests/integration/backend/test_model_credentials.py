@@ -199,7 +199,10 @@ def test_authentication_and_headers_precede_secret_body_and_io(trial, case):
     response = trial.client.post(
         trial.path + "/credentials", content=unread_body(), headers=headers
     )
-    assert response.status_code in (403, 409, 422)
+    assert (
+        response.status_code
+        == {"permission": 403, "csrf": 403, "origin": 403, "identity": 409, "retry": 400}[case]
+    )
     assert rows(trial) == [] and trial.transport.calls == []
 
 
@@ -709,6 +712,7 @@ def test_migration14_requires13_and_replays_without_rewriting(monkeypatch):
     migrate40 = migrations.migrate_model_disablement
     migrate41 = migrations.migrate_native_profile_disablement
     migrate42 = migrations.migrate_connection_disconnection
+    migrate43 = migrations.migrate_model_connection_disablement
     monkeypatch.setattr(migrations, "migrate_model_credentials", lambda *_: None)
     monkeypatch.setattr(migrations, "migrate_deployment_identity", lambda *_: None)
     monkeypatch.setattr(migrations, "migrate_configuration_evidence", lambda *_: None)
@@ -723,6 +727,7 @@ def test_migration14_requires13_and_replays_without_rewriting(monkeypatch):
     monkeypatch.setattr(migrations, "migrate_model_disablement", lambda *_: None)
     monkeypatch.setattr(migrations, "migrate_native_profile_disablement", lambda *_: None)
     monkeypatch.setattr(migrations, "migrate_connection_disconnection", lambda *_: None)
+    monkeypatch.setattr(migrations, "migrate_model_connection_disablement", lambda *_: None)
     with fixture.DatabaseFixture() as database:
         monkeypatch.setattr(migrations, "migrate_model_credentials", migrate14)
         monkeypatch.setattr(migrations, "migrate_deployment_identity", migrate15)
@@ -738,6 +743,7 @@ def test_migration14_requires13_and_replays_without_rewriting(monkeypatch):
         monkeypatch.setattr(migrations, "migrate_model_disablement", migrate40)
         monkeypatch.setattr(migrations, "migrate_native_profile_disablement", migrate41)
         monkeypatch.setattr(migrations, "migrate_connection_disconnection", migrate42)
+        monkeypatch.setattr(migrations, "migrate_model_connection_disablement", migrate43)
         binding = database.bindings["application"]
         ledger = sql.Identifier("aep", binding["migration_ledger"].split(".")[-1])
         runtime = binding["runtime_role"]

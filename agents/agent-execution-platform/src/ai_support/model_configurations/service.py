@@ -103,12 +103,14 @@ class ModelConfigurations:
         # Protect the mutable head, then read the precise immutable revision in
         # a fresh READ COMMITTED statement after any concurrent writer finishes.
         head = self.db.execute(
-            "SELECT revision FROM aep.model_connections "
+            "SELECT revision,state FROM aep.model_connections "
             "WHERE tenant_id=%s AND owner_key=%s AND connection_id=%s FOR SHARE",
             (self.tenant, self.project, settings["connection_id"]),
         ).fetchone()
         if head is None:
             fail(404)
+        if head[1] in ("disabled", "revoked"):
+            fail(409)
         previous = self.db.execute(
             "SELECT settings,credential_connection_id FROM aep.model_connection_revisions "
             "WHERE tenant_id=%s AND owner_key=%s AND connection_id=%s AND revision=%s",

@@ -202,3 +202,27 @@ def test_migration_replay_keeps_one_original_ledger_entry(database):
             == before
         )
         assert before.count((35,)) == 1
+
+
+@pytest.mark.parametrize("kind", ["validate", "probe"])
+def test_disabled_source_refuses_qualification_without_operations(protocol, kind):
+    link, path = drafts.connection(protocol)
+    created = drafts.create(protocol, link["connection_id"])
+    assert created.status_code == 200
+    record = created.json()
+    assert drafts.post(protocol, path + "/disable", command(link)).status_code == 202
+    tables = (
+        "project_model_operations",
+        "project_model_qualifications",
+        "configuration_verification_grants",
+    )
+
+    def counts():
+        return {
+            table: protocol.database.observe("SELECT count(*) FROM aep." + table)[0][0]
+            for table in tables
+        }
+
+    before = stored(protocol, record), drafts.effects(protocol), counts()
+    assert post(protocol, record, kind).status_code == 409
+    assert (stored(protocol, record), drafts.effects(protocol), counts()) == before

@@ -548,7 +548,8 @@ def test_migration_preserves_existing_rows_and_fails_atomically_without_history(
     monkeypatch.setattr(migration, "migrate_model_configurations", lambda *_: None)
     monkeypatch.setattr(migration, "migrate_model_credentials", lambda *_: None)
     # Migrations 15 and 31 through 36 require the deliberately absent predecessor chain.
-    # Omit them only during fixture setup; the actual upgrade runs all owners.
+    # Omit them during fixture setup. M43 stays excluded: this historical M7
+    # conversion deliberately imports active project rows that M43 must reject.
     monkeypatch.setattr(migration, "migrate_deployment_identity", lambda *_: None)
     monkeypatch.setattr(migration, "migrate_configuration_evidence", lambda *_: None)
     monkeypatch.setattr(migration, "migrate_case_messages", lambda *_: None)
@@ -562,6 +563,7 @@ def test_migration_preserves_existing_rows_and_fails_atomically_without_history(
     monkeypatch.setattr(migration, "migrate_model_disablement", lambda *_: None)
     monkeypatch.setattr(migration, "migrate_native_profile_disablement", lambda *_: None)
     monkeypatch.setattr(migration, "migrate_connection_disconnection", lambda *_: None)
+    monkeypatch.setattr(migration, "migrate_model_connection_disablement", lambda *_: None)
     with fixture.DatabaseFixture() as database, fixture.ProtocolFixture(database) as protocol:
         monkeypatch.setattr(migration, "migrate_models", original)
         monkeypatch.setattr(migration, "migrate_model_configurations", original_configurations)

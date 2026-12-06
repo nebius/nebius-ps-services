@@ -684,3 +684,28 @@ def test_large_page_is_byte_bounded(protocol):
         if cursor is None:
             break
     assert seen == expected and cursor is None
+
+
+def test_disabled_source_refuses_configuration_create_and_revision_without_effects(protocol):
+    link, path = connection(protocol)
+    created = create(protocol, link["connection_id"])
+    assert created.status_code == 200
+    record = created.json()
+    result = post(
+        protocol,
+        path + "/disable",
+        {"expected_revision": link["revision"], "candidate_digest": link["candidate_digest"]},
+    )
+    assert result.status_code == 202
+    before = effects(protocol)
+    assert create(protocol, link["connection_id"]).status_code == 409
+    assert (
+        post(
+            protocol,
+            created.headers["location"] + "/revisions",
+            {"expected_revision": record["revision"], "settings": record["settings"]},
+        ).status_code
+        == 409
+    )
+    assert effects(protocol) == before
+    assert protocol.client.get(created.headers["location"]).json() == record

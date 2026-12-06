@@ -45,6 +45,7 @@ def database():
             patch.setattr(migrator, "migrate_model_disablement", lambda *_: None)
             patch.setattr(migrator, "migrate_native_profile_disablement", lambda *_: None)
             patch.setattr(migrator, "migrate_connection_disconnection", lambda *_: None)
+            patch.setattr(migrator, "migrate_model_connection_disablement", lambda *_: None)
             result = resources.enter_context(intake.connections.ObservedDatabase())
         yield result
 

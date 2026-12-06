@@ -61,6 +61,12 @@ function safeIdentity(value: string): boolean {
   );
 }
 
+export const modelComponent = (value: string): string =>
+  encodeURIComponent(value).replace(
+    /[!'()*]/g,
+    (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+
 export function modelCredentialBase(connection: Connection): string {
   validateModelConnection("ModelConnection", connection);
   const ids = [connection.tenant_id, connection.connection_id];
@@ -73,15 +79,15 @@ export function modelCredentialBase(connection: Connection): string {
       !Number.isSafeInteger(connection.credential_generation))
   )
     throw new Error("Invalid model credential scope");
-  return `/v1/tenants/${encodeURIComponent(connection.tenant_id)}${
+  return `/v1/tenants/${modelComponent(connection.tenant_id)}${
     connection.owner_scope === "project"
-      ? `/projects/${encodeURIComponent(connection.application_project_id!)}`
+      ? `/projects/${modelComponent(connection.application_project_id!)}`
       : ""
   }/model-connections`;
 }
 
 export function modelCredentialPath(connection: Connection): string {
-  return `${modelCredentialBase(connection)}/${encodeURIComponent(connection.connection_id)}/credentials`;
+  return `${modelCredentialBase(connection)}/${modelComponent(connection.connection_id)}/credentials`;
 }
 
 export function modelCredentialLookupPath(
@@ -99,7 +105,7 @@ export function modelCredentialOperationPath(
 ): string {
   if (!safeIdentity(id))
     throw new Error("Invalid model credential operation identity");
-  return `${modelCredentialBase(connection)}/operations/${encodeURIComponent(id)}`;
+  return `${modelCredentialBase(connection)}/operations/${modelComponent(id)}`;
 }
 
 export function checkedModelCredentialOperation(
@@ -141,6 +147,8 @@ export function modelCredentialSubmission(
   secret: string,
 ) {
   modelCredentialBase(connection);
+  if (connection.state === "disabled" || connection.state === "revoked")
+    throw new Error("Disabled connection cannot stage credentials");
   if (!secret || secret.length > 131072)
     throw new Error("Invalid model credential length");
   // JSON Schema counts Unicode code points; HTML maxLength counts UTF-16 units.
@@ -178,4 +186,65 @@ export function currentModelCredentialConnection(
   )
     throw new Error("Stale or foreign model connection");
   return current;
+}
+
+export function modelConnectionPath(connection: Connection): string {
+  return `${modelCredentialBase(connection)}/${modelComponent(connection.connection_id)}`;
+}
+export function modelConnectionDisableCommand(candidate: Connection) {
+  modelCredentialBase(candidate);
+  if (
+    candidate.owner_scope !== "project" ||
+    candidate.state !== "draft" ||
+    candidate.active_revision !== null ||
+    candidate.credential_generation !== null ||
+    JSON.stringify(candidate.blocking_codes) !==
+      JSON.stringify(["provider_not_qualified"])
+  )
+    throw new Error(
+      "Only never-active project connection drafts can be disabled",
+    );
+  const command = Object.freeze({
+    expected_revision: candidate.revision,
+    candidate_digest: candidate.candidate_digest,
+  });
+  validateModelConnection("ModelConnectionCommand", command);
+  return command;
+}
+export function disabledModelConnection(candidate: Connection): Connection {
+  return {
+    ...structuredClone(candidate),
+    state: "disabled",
+    blocking_codes: ["connection_disabled"],
+  };
+}
+export function validateModelConnectionDisableOperation(
+  value: unknown,
+  status: number,
+  location: string | null,
+  candidate: Connection,
+  previous?: ModelConnectionContracts["ModelConnectionOperation"],
+) {
+  const operation = validateModelConnection("ModelConnectionOperation", value);
+  if (
+    status !== (previous ? 200 : 202) ||
+    location !==
+      modelCredentialOperationPath(candidate, operation.operation_id) ||
+    operation.kind !== "disable" ||
+    operation.state !== "succeeded" ||
+    operation.blocking_codes.length !== 0 ||
+    operation.owner_scope !== "project" ||
+    operation.tenant_id !== candidate.tenant_id ||
+    operation.application_project_id !== candidate.application_project_id ||
+    operation.connection_id !== candidate.connection_id ||
+    operation.revision !== candidate.revision ||
+    (previous &&
+      Object.keys(previous).some(
+        (key) =>
+          JSON.stringify(previous[key as keyof typeof previous]) !==
+          JSON.stringify(operation[key as keyof typeof operation]),
+      ))
+  )
+    throw new Error("Model connection disable operation binding differs");
+  return operation;
 }

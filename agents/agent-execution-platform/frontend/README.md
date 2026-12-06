@@ -42,6 +42,11 @@ project membership; model access does not require agent access. Managed and
 self-hosted provider metadata remain unverified draft intent. These forms do not
 stage credentials, contact providers, or activate connections. See the
 [model draft guide](../docs/development/model-connection-drafts.md).
+Project authors can review and disable a saved never-active connection with current
+model authority. Create, revision and disable uncertainty share one metadata
+barrier, while credential custody and status retain their separate ownership.
+Confirmed disablement rejects stale reads and clears unsent secret input; it does
+not claim credential cleanup. See [disablement](../docs/development/model-connection-disablement.md).
 
 Uncertain agent, model and workspace creation leave opaque operation markers in one
 closed creation registry in the existing session client, preventing a fresh create after owner navigation or access

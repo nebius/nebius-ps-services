@@ -61,6 +61,7 @@ def test_populated_upgrade_preserves_history_and_is_atomic_repeatable(monkeypatc
         patch.setattr(owner, "migrate_model_disablement", lambda *_: None)
         patch.setattr(owner, "migrate_native_profile_disablement", lambda *_: None)
         patch.setattr(owner, "migrate_connection_disconnection", lambda *_: None)
+        patch.setattr(owner, "migrate_model_connection_disablement", lambda *_: None)
         with membership.fixture.foundation.DatabaseFixture() as database:
             populate(database)
             before, shape = catalog.histories(database), schema(database)
@@ -117,6 +118,7 @@ def test_hidden_cross_tenant_corruption_refuses_upgrade_without_rewriting(monkey
         patch.setattr(owner, "migrate_model_disablement", lambda *_: None)
         patch.setattr(owner, "migrate_native_profile_disablement", lambda *_: None)
         patch.setattr(owner, "migrate_connection_disconnection", lambda *_: None)
+        patch.setattr(owner, "migrate_model_connection_disablement", lambda *_: None)
         with membership.fixture.foundation.DatabaseFixture() as database:
             tenants = populate(database)
             with database.connect() as db:

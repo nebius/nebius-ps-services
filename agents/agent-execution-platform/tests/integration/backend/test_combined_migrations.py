@@ -61,6 +61,7 @@ IDLE_APPLICATION_TABLES = (
     "case_projections",
     "case_events",
     "configuration_evidence",
+    "project_model_connection_disablements",
 )
 
 
@@ -175,7 +176,7 @@ def test_combined_migrations_preserve_identity_and_proposal_across_role_epochs(
         33 not in {v for v, _ in ledger_before[domain]} for domain in ("knowledge", "memory")
     )
     assert [
-        v for v, _ in ledger_before["application"] if v in (34, 35, 36, 37, 38, 39, 40, 41, 42)
+        v for v, _ in ledger_before["application"] if v in (34, 35, 36, 37, 38, 39, 40, 41, 42, 43)
     ] == [
         34,
         35,
@@ -186,9 +187,12 @@ def test_combined_migrations_preserve_identity_and_proposal_across_role_epochs(
         40,
         41,
         42,
+        43,
     ]
     assert all(
-        not {34, 35, 36, 37, 38, 39, 40, 41, 42}.intersection(v for v, _ in ledger_before[domain])
+        not {34, 35, 36, 37, 38, 39, 40, 41, 42, 43}.intersection(
+            v for v, _ in ledger_before[domain]
+        )
         for domain in ("knowledge", "memory")
     )
     application_idle = idle_application_counts(protocol.database)

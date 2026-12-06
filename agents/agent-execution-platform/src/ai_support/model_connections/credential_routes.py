@@ -124,6 +124,37 @@ def install_routes(
         project_base + "/operations/{id}", operation_id="get_project_model_connection_operation"
     )
     def project_get(request: Request, tenant_id: str, application_project_id: str, id: str):
+        from ai_support.domain import fail
+        from ai_support.model_connections.disablement import authorize_operation
+        from ai_support.model_connections.service import ModelConnections, validate_identity
+
+        query(request)
+        validate_identity(id)
+        with domain.session(request, application_project_id, tenant_id, content=True) as (
+            db,
+            session,
+            _,
+        ):
+            disabled = db.execute(
+                "SELECT record FROM aep.project_model_connection_disablements WHERE tenant_id=%s "
+                "AND application_project_id=%s AND operation_id=%s AND principal_id=%s",
+                (tenant_id, application_project_id, id, session["principal_id"]),
+            ).fetchone()
+            credential = db.execute(
+                "SELECT 1 FROM aep.model_credentials WHERE tenant_id=%s AND owner_key=%s "
+                "AND operation_id=%s AND principal_id=%s",
+                (tenant_id, application_project_id, id, session["principal_id"]),
+            ).fetchone()
+            if disabled and credential:
+                fail(503)
+            if disabled:
+                service = ModelConnections(db, domain, session, application_project_id)
+                authorize_operation(service, request, disabled[0])
+                response = output("ModelConnectionOperation", disabled[0])
+                response.headers["Location"] = location(tenant_id, application_project_id, id)
+                return response
+            if not credential:
+                fail(404)
         return get(request, tenant_id, application_project_id, id)
 
     @app.get(

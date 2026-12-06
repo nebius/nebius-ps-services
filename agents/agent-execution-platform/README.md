@@ -556,6 +556,9 @@ current permissions and atomic CAS/retries. Revision requires both model and
 credential management authority. Expected revisions reject floating-point values
 before writes or receipt replay in either scope.
 Saving creates no credentials, grants, provider requests or active configuration.
+Project authors can now [disable a never-active model connection](docs/development/model-connection-disablement.md)
+with an exact saved revision/digest. This fences new revisions, credentials and
+configuration admission while retaining earlier credential custody and status.
 
 The [model credential staging API](docs/development/model-credential-staging.md)
 stores one immutable key under protected startup approval and exposes owner-scoped

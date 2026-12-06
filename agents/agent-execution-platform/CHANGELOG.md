@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+- Add reviewed local disablement for never-active project model connections.
+  Current model authority and exact revision/digest bind an immutable operation,
+  audit/outbox pair, retry receipt and sticky disabled head. Migration 43 checks
+  all project predecessors and fences later revision and credential admission.
+  Configuration saves, validation and probes reject disabled sources. Earlier
+  credential custody and status remain retained without provider revocation or
+  cleanup claims. The UI shares metadata uncertainty across create/revise/disable,
+  preserves independent credential status, clears unsent material when staging
+  becomes unavailable and retains newer heads after historical retry receipts.
+
 - Add reviewed local disconnection for never-enrolled connection reservations.
   Migration 42 preserves immutable metadata, serializes native-profile attachment,
   and atomically records a sticky authorization fence, operation, audit/outbox and

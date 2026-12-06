@@ -16,6 +16,7 @@ adds `/projects/{application_project_id}` before `/model-connections`.
 | List/get | `tenant.models.manage` | `project.models.read` |
 | Create | `tenant.models.manage` | `project.models.manage` |
 | Revise | Model and credential management | Model and credential management |
+| Disable never-active draft | Unavailable | `project.models.manage` |
 
 Revisions require both permissions in the selected scope. A tenant role supplies
 no project content permission. Tenant metadata administration needs no project
@@ -89,7 +90,7 @@ The editor validates response identity, scope, settings and revision. Switching
 scope clears protected content and suppresses stale responses. Exact `.` and `..`
 path identities are rejected before constructing a request.
 
-An uncertain create blocks fresh creation for its principal, tenant and owner
+An uncertain create or revision blocks fresh metadata commands for its principal, tenant and owner
 scope in the existing session client. The client retains only an opaque operation
 marker across navigation and access refresh. The exact payload and retry key stay
 in the editor's memory; explicit retry requires a valid server-advertised window.
@@ -98,6 +99,13 @@ old-scope content. A later retry denial cannot establish that the original reque
 had no effect, so it does not remove the guard. Matching list rows are not admission
 proof. Sign-out, client disposal or a full page reload ends this in-memory guard;
 there is no durable browser state or receipt-status lookup.
+
+Project authors can [disable a saved never-active connection](model-connection-disablement.md).
+Disablement shares the metadata uncertainty barrier with creation and revision.
+A newer detail read does not resolve an unknown save; a validated historical
+receipt settles it while retaining the newer head. Disabled heads stay readable
+and preserve earlier credential status, but new metadata and credential admission
+are unavailable. The tenant workflow has no disable action.
 
 ## Local verification
 

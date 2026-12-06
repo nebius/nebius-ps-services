@@ -49,6 +49,7 @@ from ai_support.model_configurations.disablement_migration import migrate_model_
 from ai_support.model_configurations.migration import migrate_model_configurations
 from ai_support.model_configurations.qualification_migration import migrate_model_qualifications
 from ai_support.model_connections.credential_migration import migrate_model_credentials
+from ai_support.model_connections.disablement_migration import migrate_model_connection_disablement
 from ai_support.model_connections.migration import migrate_models
 from ai_support.model_gateway.migration import migrate_model_gateway
 from ai_support.native_profiles.disablement_migration import migrate_native_profile_disablement
@@ -235,3 +236,4 @@ def migrate(database_urls, bindings):
                 migrate_model_disablement(connection, ledger, runtime)
                 migrate_native_profile_disablement(connection, ledger, runtime)
                 migrate_connection_disconnection(connection, ledger, runtime)
+                migrate_model_connection_disablement(connection, ledger, runtime)

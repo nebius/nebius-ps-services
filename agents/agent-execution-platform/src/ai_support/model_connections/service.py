@@ -139,13 +139,13 @@ class ModelConnections:
             # its new revision while a joined revision remains outside the
             # statement snapshot. Read that exact revision in a fresh statement.
             row = self.db.execute(
-                "SELECT revision,active_revision,credential_generation FROM aep.model_connections "
+                "SELECT revision,active_revision,credential_generation,state FROM aep.model_connections "
                 "WHERE tenant_id=%s AND owner_key=%s AND connection_id=%s FOR UPDATE",
                 (self.tenant, self.owner_key, identity),
             ).fetchone()
             if row is None:
                 fail(404)
-            if row[0] != value["expected_revision"]:
+            if row[0] != value["expected_revision"] or row[3] in ("disabled", "revoked"):
                 fail(409)
             previous = self.db.execute(
                 "SELECT credential_connection_id FROM aep.model_connection_revisions "
@@ -288,3 +288,43 @@ def install_routes(app, domain, *, body, query, output, admitted_response, origi
         request: Request, tenant_id: str, application_project_id: str, id: str
     ):
         return await save(request, tenant_id, application_project_id, id)
+
+    @app.post(project_base + "/{id}/disable", operation_id="disable_project_model_connection")
+    async def project_disable(
+        request: Request, tenant_id: str, application_project_id: str, id: str
+    ):
+        from ai_support.model_connections.disablement import (
+            OPERATION,
+            authorize_operation,
+            current_authority,
+            disable_connection,
+        )
+
+        query(request)
+        validate_identity(id)
+        value = await body(request, "ModelConnectionCommand")
+        if type(value["expected_revision"]) is not int:
+            fail(422)
+
+        def command():
+            with domain.session(request, application_project_id, tenant_id, content=True) as (
+                db,
+                session,
+                _,
+            ):
+                key = domain.mutation(request, session, "project.models.manage", origin)
+                service = ModelConnections(db, domain, session, application_project_id)
+                result = domain.admitted(
+                    db,
+                    session,
+                    key,
+                    OPERATION,
+                    request.url.path,
+                    value,
+                    lambda _: disable_connection(service, request, id, value),
+                    validate_after_lock=lambda: current_authority(service, request),
+                )
+                authorize_operation(service, request, result[1])
+            return admitted_response(result)
+
+        return await run_in_threadpool(command)
