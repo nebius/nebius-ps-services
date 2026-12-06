@@ -18,6 +18,12 @@ The application design is in
 
 ## Development status
 
+The private [installation-intent consumer](docs/development/installation-intent.md)
+reserves an exact customer-Git head using protected original bootstrap state.
+It durably records dispatch before one push and reconciles ambiguous outcomes
+without resending. Genuine state issuance and independent recovery custody
+remain required; combined installation and origin admission stay unavailable.
+
 The [local composition repair](docs/development/local-composition.md) synchronizes
 packaged schemas with the canonical disconnected-reservation contract and keeps
 current validation inputs separate from retained historical evidence. Native
@@ -151,9 +157,10 @@ pending.
 The pending-only [worker process](docs/development/case-worker-target.md) and
 ordinary backend image recipe remain integrated. The combined chart preserves
 its exact process, local probes and credential mounts. Readiness remains false,
-including after certificate installation. Prior local process and emulated
-Linux/amd64 inventory results do not qualify the new chart, native AMD64/Pod
-custody, issuer enrollment, queue/build admission or Case application.
+including after certificate installation. A fixture-assisted native AMD64
+Kubernetes trial additionally verifies the installed pending worker, restricted
+Pod execution, exact package inventory and normal termination. It does not qualify
+combined chart delivery, issuer enrollment, queue/build admission or Case application.
 
 The local worker credential command is integrated with 62 focused passing tests.
 The initial agent-validation backend is integrated with 196 component passes,

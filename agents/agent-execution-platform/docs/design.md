@@ -5924,7 +5924,7 @@ Design readiness does not satisfy runtime qualification.
 <!-- /FEATURE: FEAT-016 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=not-started priority=P0 version=3 -->
+<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=6 -->
 ### FEAT-017: Whole-system installation and upgrade contract
 
 #### Requirements Covered
@@ -6003,13 +6003,26 @@ the claimed boundary.
 
 #### Implementation Evidence
 
-Application implementation has not started. This phase changes design documents,
-contracts and synthetic fixtures only.
+The private protected installation reservation consumer is implemented, alongside
+previously integrated structural installation/preview prerequisites. It consumes
+preexisting original state and does not issue installation origin. See the
+[consumer boundary](development/installation-intent.md). Whole-system execution,
+genuine issuance and independent recovery remain unfinished.
 
 #### Verification Evidence
 
-No application or live qualification executed. Extraction validation is recorded
-separately in the report.
+Controlled native TLS Git tests verify actual exact-head reservation, concurrent
+updates, lost replies, cancellation, protected-state refusals and bounded history.
+Process tests verify limits and joined cleanup. A final cleanup result-admission
+race was reproduced in four regressions and repaired at the process/reservation
+owners; the same four regressions now pass. A later combined trial exposed a
+transient inconclusive process-group probe during termination. Cleanup now
+reconciles it within its original budget and retains custody if uncertainty
+persists; focused native and controlled-fault checks pass. Failed and diagnostic
+trials remain separate from subsequent product verification. Fixtures synthesize predecessor
+state, never original installation authority. A separate fixture-assisted native
+Kubernetes pending-worker trial verifies installed inventory and termination,
+not combined installation or enrollment. Full acceptance remains open.
 
 #### Combined product delivery amendment — 2026-12-05
 
@@ -6032,6 +6045,42 @@ installation producer remain required work. Existing standalone chart/Helmfile
 proof is predecessor evidence. W-01 completes original verification and delivery
 composition; W-02 supplies runtime assembly and W-08 qualifies both modes,
 interruption and upgrade without cxcli. No whole-slice delivery status advances.
+
+#### Protected installation reservation prerequisite — 2026-12-06
+
+Select a private lifecycle-owned smart-HTTPS Git reservation consumer with an
+explicit `--force-with-lease=ref:expected` and atomic single-ref update. Preserve
+one deterministic SHA-1 commit, exact parent and canonical nonsecret intent.
+Its physical key is SHA256 of canonical `[cluster_uid, release_namespace,
+release_name]`; `cluster_uid` is the independently established immutable cluster
+identity. The original protected bootstrap record immutably binds repository,
+ref, inventory prefix, source/release/configuration, owner and recovery references.
+It is separate from task publication grants and runtime repository credentials.
+
+Require the preexisting canonical protected operation record, exclusive local
+serialization and durable monotonic bound/prepared/dispatched/observed phases.
+There is no creation/reset API. Missing or rebound state always refuses. Persist
+the exact candidate before dispatch and the irreversible dispatch marker before
+one push. After ambiguous delivery, resume only by bounded independent readback
+of the original candidate ancestry and unchanged inventory; never allocate or
+resend an attempt. Closed Git environment, fixed trusted toolchain, authenticated
+pinned TLS, bounded process/output/deadline and cleanup custody apply. Aggregate
+workspace containment is a lifecycle-host prerequisite, not a polling claim.
+
+This is an implementation prerequisite under S024/W02-C3/P43, not the once-only
+producer. Filesystem ownership cannot detect restoration of a previously valid
+record or independent duplicate stores. Genuine bootstrap issuance, externally
+retained anti-rollback custody and target uniqueness across hosts remain required.
+Keep combined installation and configuration-origin admission unavailable.
+Synthetic preexisting fixture state proves only the consumer; it never proves
+installation birth, journal genesis, recovery or opening authority.
+
+Validate against an authenticated native TLS Git fixture: deterministic first
+reservation, exact replay, stale-head/concurrent CAS, actual remote update with
+lost response, missing/tampered state, redirects/auth failures, cancellation and
+independent exact commit/tree/ref observations. Retain failed trials and separate
+fixture setup from product effects. Generic REST non-fast-forward updates and
+bare leases are rejected because they do not establish exact-old-head CAS.
 
 <!-- /FEATURE: FEAT-017 -->
 

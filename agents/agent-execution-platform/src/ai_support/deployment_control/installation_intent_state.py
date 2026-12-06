@@ -1,0 +1,242 @@
+"""Protected original bootstrap-state consumer; deliberately no issuer/reset API."""
+
+from __future__ import annotations
+
+import fcntl
+import hashlib
+import os
+import re
+import stat
+import uuid
+from contextlib import contextmanager, suppress
+from datetime import datetime
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from ai_support.contracts import canonical_json, strict_json
+from ai_support.local_operators.inputs import LocalOperatorError, parent_descriptor, protected_read
+
+LIMIT = 32_768
+
+
+class IntentError(ValueError):
+    def __init__(self):
+        super().__init__("installation_intent_unavailable")
+
+
+def require(condition):
+    if not condition:
+        raise IntentError()
+
+
+def protected(path, limit=LIMIT):
+    try:
+        return protected_read(path, limit)
+    except (LocalOperatorError, OSError):
+        raise IntentError() from None
+
+
+def text(value):
+    require(type(value) is str and 1 <= len(value) <= 512)
+    require(all(ord(char) >= 32 and ord(char) != 127 for char in value))
+    try:
+        value.encode("utf-8", "strict")
+    except UnicodeError:
+        raise IntentError() from None
+    return value
+
+
+def digest(value, length=64):
+    require(type(value) is str and re.fullmatch("[0-9a-f]{" + str(length) + "}", value))
+    return value
+
+
+def target_key(intent):
+    return hashlib.sha256(
+        canonical_json(
+            [text(intent[k]) for k in ("cluster_uid", "release_namespace", "release_name")]
+        )
+    ).hexdigest()
+
+
+def _parts(value):
+    text(value)
+    parts = value.split("/")
+    require(len(parts) <= 8)
+    for part in parts:
+        require(re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,62}", part))
+        require(".." not in part and not part.endswith((".lock", ".")))
+    return value
+
+
+def validate(raw, root, key):
+    try:
+        value = strict_json(raw, max_bytes=LIMIT)
+        require(
+            type(value) is dict
+            and set(value)
+            == {
+                "format",
+                "custody_directory",
+                "intent",
+                "repository",
+                "transport",
+                "expected_head",
+                "candidate_commit",
+                "phase",
+            }
+        )
+        require(raw == canonical_json(value))
+        require(value["format"] == "aep.installation-reservation.v1")
+        require(value["custody_directory"] == str(root))
+        intent = value["intent"]
+        require(
+            type(intent) is dict
+            and set(intent)
+            == {
+                "installation_id",
+                "operation_id",
+                "created_at",
+                "cluster_uid",
+                "deployment_id",
+                "environment_id",
+                "release_namespace",
+                "release_name",
+                "control_namespace",
+                "source_revision",
+                "release_sha256",
+                "configuration_sha256",
+                "owner",
+                "recovery_references",
+            }
+        )
+        for name, item in intent.items():
+            if name != "recovery_references":
+                text(item)
+        for name in ("installation_id", "operation_id"):
+            require(str(uuid.UUID(intent[name])) == intent[name])
+        for name in ("release_namespace", "release_name", "control_namespace"):
+            require(re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", intent[name]))
+        require(re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", intent["source_revision"]))
+        for name in ("release_sha256", "configuration_sha256"):
+            digest(intent[name])
+        require(re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", intent["created_at"]))
+        created = datetime.fromisoformat(intent["created_at"])
+        require(1970 <= created.year <= 2100)
+        require(intent["owner"] in ("helm", "flux"))
+        refs = intent["recovery_references"]
+        require(type(refs) is list and 1 <= len(refs) <= 8)
+        for item in refs:
+            text(item)
+        require(len(set(refs)) == len(refs))
+        require(target_key(intent) == digest(key))
+        repo = value["repository"]
+        require(type(repo) is dict and set(repo) == {"url", "ref", "prefix"})
+        url = urlsplit(text(repo["url"]))
+        require(url.scheme == "https" and url.hostname and url.port != 0)
+        require(not url.username and not url.password and not url.query and not url.fragment)
+        require(url.path.startswith("/") and not any(c in repo["url"] for c in ("\\", "%", " ")))
+        _parts(url.path[1:])
+        require(repo["ref"].startswith("refs/heads/"))
+        _parts(repo["ref"][11:])
+        _parts(repo["prefix"])
+        transport = value["transport"]
+        require(
+            type(transport) is dict
+            and set(transport)
+            == {
+                "git_executable",
+                "git_exec_path",
+                "ca_file",
+                "credential_file",
+            }
+        )
+        for path in transport.values():
+            text(path)
+            require(Path(path).is_absolute() and ".." not in Path(path).parts)
+        digest(value["expected_head"], 40)
+        require(value["expected_head"] != "0" * 40)
+        require(value["phase"] in ("bound", "prepared", "dispatched", "observed"))
+        if value["phase"] == "bound":
+            require(value["candidate_commit"] is None)
+        else:
+            digest(value["candidate_commit"], 40)
+        return value
+    except (ValueError, TypeError, KeyError, OverflowError, UnicodeError, RecursionError):
+        raise IntentError() from None
+
+
+def _private(info, *, directory=False):
+    require((stat.S_ISDIR if directory else stat.S_ISREG)(info.st_mode))
+    require(info.st_uid == os.geteuid() and not info.st_mode & 0o077)
+    if not directory:
+        require(info.st_nlink == 1)
+
+
+class _State:
+    def __init__(self, root, key, parent, lock):
+        self.root, self.key, self.parent, self.lock = root, key, parent, lock
+        self.path = root / (key + ".json")
+        self.raw = protected(self.path)
+        self.value = validate(self.raw, root, key)
+
+    def update(self, phase, candidate):
+        old = self.value
+        require(
+            (old["phase"], phase)
+            in {
+                ("bound", "prepared"),
+                ("prepared", "dispatched"),
+                ("dispatched", "observed"),
+            }
+        )
+        require(old["candidate_commit"] in (None, candidate))
+        require(protected(self.path) == self.raw)
+        bound = os.stat(self.key + ".lock", dir_fd=self.parent, follow_symlinks=False)
+        held = os.fstat(self.lock)
+        require((bound.st_dev, bound.st_ino) == (held.st_dev, held.st_ino))
+        value = dict(old, phase=phase, candidate_commit=candidate)
+        raw = canonical_json(value)
+        validate(raw, self.root, self.key)
+        temporary = ".intent-" + uuid.uuid4().hex
+        fd = os.open(
+            temporary,
+            os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+            0o600,
+            dir_fd=self.parent,
+        )
+        try:
+            with os.fdopen(fd, "wb", closefd=False) as stream:
+                require(stream.write(raw) == len(raw))
+                stream.flush()
+                os.fsync(fd)
+            os.replace(temporary, self.path.name, src_dir_fd=self.parent, dst_dir_fd=self.parent)
+            os.fsync(self.parent)
+            self.raw, self.value = raw, value
+        finally:
+            os.close(fd)
+            with suppress(FileNotFoundError):
+                os.unlink(temporary, dir_fd=self.parent)
+
+
+@contextmanager
+def original_state(root, key):
+    """No mkdir, create, reset or recovery inference from an empty directory.
+
+    Owner-only filesystem custody is assumed, including stable parent names.
+    It does not defend against the owner restoring valid old snapshots.
+    """
+    require(isinstance(root, Path) and root.is_absolute() and root == root.resolve())
+    digest(key)
+    try:
+        with parent_descriptor(root / (key + ".json")) as (parent, _):
+            _private(os.fstat(parent), directory=True)
+            lock = os.open(key + ".lock", os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
+            try:
+                _private(os.fstat(lock))
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                yield _State(root, key, parent, lock)
+            finally:
+                os.close(lock)
+    except (OSError, LocalOperatorError):
+        raise IntentError() from None

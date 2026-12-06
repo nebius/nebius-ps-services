@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+- Add a private protected installation-intent consumer using deterministic Git
+  commits and exact-head atomic HTTPS reservation. Persist original attempt and
+  dispatch state, reconcile lost responses without resending, and bound trusted
+  Git child execution and cleanup. Missing original state refuses; genuine
+  bootstrap issuance, rollback-resistant custody and installation admission remain
+  unfinished. Verify native smart-HTTPS concurrency and recovery with declared
+  fixtures. Separately verify the installed pending worker in a constrained native
+  AMD64 Kubernetes Pod, with independent termination and exact cleanup evidence.
+
 - Add inert extension ZIP quarantine at the project and tenant foundation
   upload endpoints. Migration 46 persists a shared bounded capacity pool,
   immutable upload identities and transfer ownership. Exact S3 version custody,

@@ -85,6 +85,32 @@ responses and probe statuses, refused paths/methods/arguments, ten seconds of
 stable pending readiness and SIGTERM exit zero within ten seconds pass.
 Exact container and output-image cleanup is independently verified. Earlier
 build and harness failures remain retained; shared builder/base caches are preserved.
-This later proof covers the pending process only. Native AMD64, Kubernetes
-custody, credential enrollment, queue admission, release/signing and Case
-application remain unqualified.
+This later proof covers the emulated pending process only. Credential enrollment,
+queue admission, release/signing and Case application remain unqualified.
+
+## Native Kubernetes component trial
+
+A subsequent controlled Dev-cluster trial runs the actual installed pending
+worker on native Linux/AMD64. A fresh ordinary Dockerfile build supplies the full
+installed environment. Authenticated fixture staging copies its 4,938-entry
+file/mode/link inventory into an empty runtime volume, with intentionally fixed
+UID/GID 65532. Staging completes and the init container exits before the worker
+starts with read-only runtime and root mounts. Independent before/after inventory,
+40 exact distributions, seven package resources and isolated import origins agree.
+
+The worker is PID 1, has no service-account token or capabilities, and has
+NoNewPrivs, seccomp, CPU/memory and active-deadline restrictions. Actual HTTP
+liveness, pending readiness, refused paths/methods and CLI probes pass. More than
+ten seconds of stable pending operation has no restart. Normal UID-preconditioned
+Kubernetes deletion delivers termination; exit zero is observed in under two
+seconds. A fixture finalizer preserves terminal status for independent checking,
+then exact removal completes. The owned Pod, namespace and policy are absent;
+the output image/export container are also removed. Shared caches remain.
+
+An initial fixture launcher failed before any remote call because it expected a
+hook-consumed selector in the child environment. Its failed evidence is retained;
+the fixture owner corrected it and verified the empty-volume/no-handoff checkpoint
+before replay. This was not a product repair. The passing trial proves installed
+package and pending-worker execution with declared staging assistance. It does
+not prove product registry delivery, combined-chart installation, gVisor, CNI
+enforcement, enrollment, Temporal, workload performance or Case execution.
