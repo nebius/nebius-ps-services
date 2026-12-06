@@ -69,6 +69,8 @@ def test_current_generated_members_preserve_reviewed_predecessors(probe, tmp_pat
         "missing_workspace",
         "missing_authoring",
         "missing_repository_checkout",
+        "missing_case_control",
+        "missing_cancellation_receipt",
         "old_definition",
     ],
 )
@@ -89,6 +91,8 @@ def test_runtime_additions_do_not_weaken_original_or_new_closure_checks(
                 "missing_workspace": "CloudWorkspace",
                 "missing_authoring": "AgentAuthoringOptions",
                 "missing_repository_checkout": "RepositoryCheckout",
+                "missing_case_control": "CaseControl",
+                "missing_cancellation_receipt": "CancellationReceipt",
             }[mutation]
             del definitions[name]
 

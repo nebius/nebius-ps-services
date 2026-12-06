@@ -28,6 +28,18 @@ and helper assignments remain unconfigured. Save validates the exact returned
 settings, candidate digest, draft state, revision and Location before success.
 Configuration checks and activation remain pending.
 
+Support ticket metadata includes **Cancel ticket work** for current
+`case.read` and `task.cancel` holders. It reviews the literal reason, generation
+and objective revision before submitting the existing cancellation API. Chat and
+contribution permissions are independent. Received or uncertain cancellation
+blocks new messages for that ticket generation across SPA navigation and access
+refresh. The session outcome registry retains only scoped operation metadata;
+the mounted form alone retains the original reason and retry body.
+Explicit retry needs the original server window and key. Page lifecycle or
+access changes invalidate retry. A correlated command receipt GET never clears
+the fence or proves cleanup. Full reload ends this local marker; PostgreSQL
+remains authoritative. See [Case cancellation](../docs/development/case-cancellation.md).
+
 The AEP project landing includes **Private workspaces**. Authorized users can
 create an empty private workspace, refresh bounded pages and inspect its metadata.
 Read and create permissions are checked independently; administrator status does

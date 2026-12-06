@@ -50,6 +50,13 @@ export type WorkspaceLifecycleAttempt = Readonly<{
   operationKey: string;
   state: "unconfirmed" | "suspended";
 }>;
+export type CaseCancellationAttempt = Readonly<{
+  operation: symbol;
+  operationKey: string;
+  generation: number;
+  objectiveRevision: number;
+  state: "unconfirmed" | "received";
+}>;
 export type ProjectLifecycleAttempt = Readonly<{
   operation: symbol;
   operationKey: string;
@@ -73,6 +80,7 @@ type OutcomeValues = {
   "workspace-upload": WorkspaceUploadAttempt;
   "workspace-publication": WorkspacePublication;
   "workspace-lifecycle": WorkspaceLifecycleAttempt;
+  "case-cancellation": CaseCancellationAttempt;
   "project-lifecycle": ProjectLifecycleAttempt;
 };
 type Outcome = {
@@ -168,6 +176,33 @@ export function createOutcomeRegistry(session: () => SessionView | null) {
       "project",
       target.projectId,
       target.connectionId,
+    ]);
+  }
+  function caseScope(
+    caseId: string,
+    generation: number,
+    write = false,
+  ): string | null {
+    const active = base();
+    const project = active?.[0].project_permissions;
+    if (
+      !active ||
+      !project ||
+      active[0].principal_type !== "tenant_user" ||
+      !opaqueIdentity(caseId) ||
+      !Number.isSafeInteger(generation) ||
+      generation < 1 ||
+      !project.permissions.includes("case.read") ||
+      (write && !project.permissions.includes("task.cancel"))
+    )
+      return null;
+    return JSON.stringify([
+      "case-cancellation",
+      active[1],
+      active[2],
+      project.application_project_id,
+      caseId,
+      generation,
     ]);
   }
   function workspaceScope(
@@ -463,6 +498,54 @@ export function createOutcomeRegistry(session: () => SessionView | null) {
         }),
       });
       notify();
+    },
+    subscribeCaseCancellation: subscribe,
+    caseCancellation(caseId: string, generation: number) {
+      return get(caseScope(caseId, generation), "case-cancellation");
+    },
+    beginCaseCancellation(
+      caseId: string,
+      generation: number,
+      objectiveRevision: number,
+      operationKey: string,
+    ): CaseCancellationAttempt {
+      const scope = caseScope(caseId, generation, true);
+      if (
+        scope === null ||
+        records.has(scope) ||
+        generation !== 1 ||
+        !Number.isSafeInteger(objectiveRevision) ||
+        objectiveRevision < 1 ||
+        !opaqueKey(operationKey)
+      )
+        throw new Error("Resolve the existing Case cancellation first");
+      const value = Object.freeze({
+        operation: Symbol(),
+        operationKey,
+        generation,
+        objectiveRevision,
+        state: "unconfirmed" as const,
+      });
+      records.set(scope, { kind: "case-cancellation", value });
+      notify();
+      return value;
+    },
+    settleCaseCancellation(operation: symbol, received: boolean) {
+      for (const [scope, record] of records) {
+        if (
+          record.kind !== "case-cancellation" ||
+          record.value.operation !== operation
+        )
+          continue;
+        if (received)
+          records.set(scope, {
+            kind: "case-cancellation",
+            value: Object.freeze({ ...record.value, state: "received" }),
+          });
+        else if (record.value.state === "unconfirmed") records.delete(scope);
+        notify();
+        return;
+      }
     },
     subscribeWorkspaceFiles: subscribe,
     subscribeWorkspaceLifecycle: subscribe,

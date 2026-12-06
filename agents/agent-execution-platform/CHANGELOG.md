@@ -62,6 +62,14 @@
   Receipts remain received and cleanup pending; workflow drain and terminal
   cancellation remain separate.
 
+- Add reviewed Support ticket cancellation with current read/cancel permission,
+  exact reason/revision binding and a scoped in-memory message barrier.
+  Unknown outcomes survive navigation and access refresh; explicit retry retains
+  its original body, key and server deadline. Correlated receipt reads preserve
+  pending cleanup and do not infer terminal cancellation.
+  Wait for the access-panel test's post-mutation list refresh before checking
+  its exact read count and query parameters.
+
 - Add explicit suspension for empty, never-dispatched private workspaces with
   current owner management authority, saved head/lifecycle checks, an immutable
   operation and atomic audit/outbox/receipt. Migration 44 fences child writers

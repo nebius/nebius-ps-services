@@ -128,6 +128,10 @@ received command and immediate PostgreSQL admission fence under current
 cancellation generation; reserved control capacity remains available. Existing
 handoffs preserve reconciliation evidence. The response keeps cleanup pending;
 workflow drain, terminal cancellation and investigation controls remain open.
+The Support UI now reviews the reason and current ticket revision before
+cancellation. Confirmed or uncertain cancellation blocks new messages across
+navigation and access refresh. Explicit retry retains the original request and
+deadline; receipt reads never imply cleanup has finished.
 
 The selected local-operator continuation keeps public opening closed until
 original installation lineage and independent recovery are established. Platform

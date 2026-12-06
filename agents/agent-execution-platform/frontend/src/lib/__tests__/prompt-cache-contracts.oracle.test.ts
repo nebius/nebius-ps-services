@@ -1031,10 +1031,21 @@ describe("PC20 deterministic client generation", () => {
       ),
     ).toEqual(["WorkOperation", "WorkspaceLifecycleCommand"]);
     expect(workspaceLifecycleClosure).toHaveLength(184);
+    const cancellationClosure = referenceClosure(definitions, [
+      ...workspaceLifecycleClosure,
+      "CaseControl",
+      "CancellationReceipt",
+    ]);
+    expect(
+      cancellationClosure.filter(
+        (name) => !workspaceLifecycleClosure.includes(name),
+      ),
+    ).toEqual(["CancellationReceipt", "CaseControl"]);
+    expect(cancellationClosure).toHaveLength(186);
     const generated = object(runtimeSchema.$defs);
-    expect(Object.keys(generated).sort()).toEqual(workspaceLifecycleClosure);
+    expect(Object.keys(generated).sort()).toEqual(cancellationClosure);
     expect(runtimeSchema.$schema).toBe(canonical.$schema);
-    for (const name of workspaceLifecycleClosure)
+    for (const name of cancellationClosure)
       expect(generated[name]).toStrictEqual(definitions[name]);
   });
 

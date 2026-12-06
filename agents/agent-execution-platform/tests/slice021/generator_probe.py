@@ -265,6 +265,7 @@ def closure(copy, evidence):
         {"NativeResourceCommand", "AdminOperation", "SmtpConnectionTestReceipt"},
         {"ConnectionCommand"},
         {"WorkspaceLifecycleCommand", "WorkOperation"},
+        {"CaseControl", "CancellationReceipt"},
     )
     for extension in extensions:
         assert extension.isdisjoint(accepted)

@@ -160,6 +160,8 @@ const names = new Set([
   "CredentialConnectionPage",
   "CaseCreate",
   "CaseMessage",
+  "CaseControl",
+  "CancellationReceipt",
   "Case",
   "CommandReceipt",
   ...cacheNames,

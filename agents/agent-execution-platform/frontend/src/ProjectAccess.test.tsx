@@ -379,6 +379,15 @@ it.each([
     );
     expect(write.key).toMatch(/^[a-z0-9-]{36}$/);
     expect(state.client.hasUnconfirmedCreate("project-access")).toBe(false);
+    await waitFor(() =>
+      expect(state.reads).toHaveLength(
+        kind === "add-member"
+          ? 8
+          : ["rename", "grant", "remove-member"].includes(kind)
+            ? 7
+            : 6,
+      ),
+    );
     expect(
       state.reads.every(
         (path) =>
@@ -386,13 +395,6 @@ it.each([
           (path.includes("member-candidates") ? "20" : "50"),
       ),
     ).toBe(true);
-    expect(state.reads).toHaveLength(
-      kind === "add-member"
-        ? 8
-        : ["rename", "grant", "remove-member"].includes(kind)
-          ? 7
-          : 6,
-    );
     if (kind === "rename")
       expect(write.body).toEqual({
         name: "Renamed team",

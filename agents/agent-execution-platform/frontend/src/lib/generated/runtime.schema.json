@@ -2198,6 +2198,24 @@
       "required": ["billing_class", "tokens"],
       "additionalProperties": false
     },
+    "CancellationReceipt": {
+      "type": "object",
+      "properties": {
+        "command": { "$ref": "#/$defs/CommandReceipt" },
+        "cancellation_generation": { "type": "integer", "minimum": 1 },
+        "fence_committed": { "const": true },
+        "cleanup_pending": { "type": "boolean" },
+        "admitted_effects_may_complete": { "const": true }
+      },
+      "required": [
+        "command",
+        "cancellation_generation",
+        "fence_committed",
+        "cleanup_pending",
+        "admitted_effects_may_complete"
+      ],
+      "additionalProperties": false
+    },
     "Case": {
       "type": "object",
       "properties": {
@@ -2338,6 +2356,17 @@
           }
         }
       ]
+    },
+    "CaseControl": {
+      "type": "object",
+      "properties": {
+        "generation": { "type": "integer", "minimum": 1 },
+        "expected_objective_revision": { "type": "integer", "minimum": 1 },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 16000 }
+      },
+      "required": ["generation", "expected_objective_revision", "reason"],
+      "additionalProperties": false,
+      "description": "Reopen identifies the sealed predecessor; its receipt identifies the new ticket generation without a Run or renewed execution allowance. Cancel targets the current ticket and any exact admitted investigation, retaining unknown/draining work."
     },
     "CaseCreate": {
       "type": "object",

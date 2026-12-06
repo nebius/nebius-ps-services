@@ -8,11 +8,18 @@ import { opaqueIdentity } from "./session-outcomes";
 
 type Contracts = Pick<
   components["schemas"],
-  "CaseCreate" | "CaseMessage" | "Case" | "CommandReceipt"
+  | "CaseCreate"
+  | "CaseMessage"
+  | "CaseControl"
+  | "CancellationReceipt"
+  | "Case"
+  | "CommandReceipt"
 >;
 export type Ticket = Contracts["Case"];
 export type TicketBody = Contracts["CaseCreate"];
 export type TicketMessageBody = Contracts["CaseMessage"];
+export type TicketCancellationBody = Contracts["CaseControl"];
+export type TicketCancellationReceipt = Contracts["CancellationReceipt"];
 export type TicketReceipt = Contracts["CommandReceipt"];
 export type TicketMessageReceipt = TicketReceipt & {
   case_id: string;
@@ -29,9 +36,16 @@ const ajv = new Ajv2020({
 });
 addFormats(ajv);
 const validators = new Map(
-  (["CaseCreate", "CaseMessage", "Case", "CommandReceipt"] as const).map(
-    (name) => [name, ajv.compile({ ...schema, $ref: `#/$defs/${name}` })],
-  ),
+  (
+    [
+      "CaseCreate",
+      "CaseMessage",
+      "CaseControl",
+      "CancellationReceipt",
+      "Case",
+      "CommandReceipt",
+    ] as const
+  ).map((name) => [name, ajv.compile({ ...schema, $ref: `#/$defs/${name}` })]),
 );
 function safe(value: unknown): void {
   if (typeof value === "number" && !Number.isSafeInteger(value))
@@ -183,6 +197,46 @@ export function validateTicketMessageAdmission(
   if (location !== path && location !== origin + path)
     throw new Error("Invalid ticket message receipt Location");
   return record;
+}
+export function ticketCancellationBody(
+  reason: string,
+  ticket: Pick<Ticket, "generation" | "objective_revision" | "run_id">,
+): TicketCancellationBody {
+  if (ticket.generation !== 1 || ticket.run_id !== null)
+    throw new Error("Unsupported cancellation target");
+  return validate("CaseControl", {
+    reason,
+    generation: ticket.generation,
+    expected_objective_revision: ticket.objective_revision,
+  });
+}
+export function validateTicketCancellation(
+  status: number,
+  value: unknown,
+  location: string | null,
+  origin: string,
+  target: Pick<Ticket, "case_id" | "generation" | "run_id">,
+): TicketCancellationReceipt {
+  const result = validate("CancellationReceipt", value);
+  const command = validateTicketMessageAdmission(
+    status,
+    result.command,
+    location,
+    origin,
+    target,
+  );
+  if (
+    target.generation !== 1 ||
+    target.run_id !== null ||
+    result.cancellation_generation !== 1 ||
+    result.cleanup_pending !== true ||
+    command.run_id !== null ||
+    command.status !== "received" ||
+    command.sequence < 2 ||
+    command.projection_version !== 0
+  )
+    throw new Error("Unsupported cancellation receipt");
+  return result;
 }
 export function validateTicketAdmission(
   status: number,

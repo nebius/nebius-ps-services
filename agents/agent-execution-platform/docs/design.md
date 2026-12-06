@@ -12139,7 +12139,7 @@ retains the local boundary; full S147/W-07 and deployment remain open.
 <!-- /FEATURE: FEAT-036 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-037 reqs=REQ-037 status=ready delivery=unassessed priority=P0 version=26 -->
+<!-- FEATURE: FEAT-037 reqs=REQ-037 status=ready delivery=unassessed priority=P0 version=28 -->
 ### FEAT-037: Workflows and effects
 
 #### Requirements Covered
@@ -12630,6 +12630,74 @@ the independent record is not an exhaustive resource-allocation ledger. Actual
 Temporal delivery, authenticated workflow drain, terminal cancellation,
 investigation cleanup, later generations, steering, full SLICE-165/W-07 and
 deployed acceptance remain open. Fixture C10/source prerequisites are explicit.
+
+#### Support cancellation review and received-only UI — 2026-12-06
+
+The Support ticket detail selects an explicit cancellation control over the
+existing Case cancellation API. Current `case.read` and `task.cancel` permit
+review independently of chat or contribution permission. The supported target
+is the existing first-generation Case with no Run. The review binds the saved
+Case generation and objective revision, displays the bounded user reason, and
+explains that admitted work may complete while cleanup remains pending.
+Confirmation sends one exact `CaseControl` and idempotency key. No command is
+sent by opening the page, reviewing, changing a reason or refreshing status.
+
+A closed in-memory outcome record is scoped to principal, tenant, project,
+Case and generation. It retains only command identity and uncertainty metadata,
+never the reason or retry body. Pending and confirmed cancellation prevent new
+message submissions for that Case across navigation and access refresh. Other
+Cases remain independent. Original in-flight messages may still return their
+own receipts; neither cancellation nor a late message response grants fresh
+admission. Server authorization and durable fences remain authoritative.
+
+Only the exact supported `CancellationReceipt` with a correlated command,
+committed fence, positive cancellation generation and pending cleanup confirms
+admission. The UI never reports completed workflow cancellation or canceled
+effects from that receipt. Unknown transport outcomes and malformed or foreign
+responses retain uncertainty. A metadata read and a denied retry cannot clear
+it. A definite first-request rejection may release its own pending marker;
+exact late confirmation may settle only its matching operation. Same-request
+retry requires the original mounted body/key and still-valid original server
+window, and is invalidated by lifecycle or access changes. A refresh after
+confirmation reads only the correlated CommandReceipt and cannot prove cleanup.
+Browser storage is unused. Full reload recovery remains a server-authorized
+metadata/command responsibility rather than fabricated local continuity.
+
+The selected verification boundary is rendered component/contract testing plus
+an actual production-UI to HTTPS/PostgreSQL cancellation journey with fixture
+identity and registration prerequisites declared separately. It must verify
+one command/fence/handoff, no replacement execution, current permissions,
+unknown-outcome barriers and independent cleanup. This is a contribution to
+SLICE-081's Web/API control scope. Temporal drain, terminal cancellation,
+Task effects, steering and complete W-06 acceptance remain open.
+
+#### Support cancellation implementation and native evidence — 2026-12-06
+
+The selected control is implemented in the Support detail, generated runtime
+validators and shared session outcome registry. Explicit reason/revision review
+precedes transport. Current read/cancel permission is independent of chat and
+contribution. Original body/key and server deadline are retained only by the
+mounted form; lifecycle invalidation prevents retry. Unknown and received
+markers block fresh messages while keeping other Case scopes independent.
+Exact late navigation responses settle only their original operation; access
+refresh aborts transport and preserves an unresolved marker.
+
+Focused component and contract checks cover malformed/foreign receipts,
+definite first refusal, denied retry, original deadline retention, maximum
+Unicode reason, page lifecycle, access loss, navigation, concurrent message
+settlement and correlated status reads. Production-build Playwright verification
+exercised real HTTPS creation/cancellation, review, receipt GET, SPA navigation
+and access refresh against PostgreSQL. Independent SQL observed one Case and
+one create plus one cancel command, the exact received receipt/input/pending
+handoff, a closed Case admission fence and unchanged no-Run projection.
+Inputs remained frozen during the trial and all fixture owners completed cleanup.
+
+Identity, registration/source prerequisites, loopback TLS and same-origin static
+serving were declared fixture setup. This proves the selected local Web/API
+contribution, not deployment qualification, workflow drain, terminal cleanup,
+Task effects, steering or all of SLICE-081/W-06. The broader feature remains
+unassessed. A full reload ends the local marker; durable admission enforcement
+continues to belong to the server.
 
 #### Verification Evidence
 
