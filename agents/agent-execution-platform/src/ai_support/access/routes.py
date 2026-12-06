@@ -7,6 +7,7 @@ import re
 from fastapi import Request
 from starlette.concurrency import run_in_threadpool
 
+from ai_support.access.role_commands import CustomRoles
 from ai_support.access.service import ProjectAccess
 from ai_support.access.tenant import (
     TenantAccess,
@@ -141,6 +142,54 @@ def install_routes(app, domain, *, body, query, output, admitted_response, origi
     @app.get("/v1/tenants/{tenant_id}/access/roles", operation_id="list_access_roles")
     def tenant_roles(request: Request, tenant_id: str):
         return tenant_assignment_listing(request, tenant_id, "roles", "AccessRolePage")
+
+    def role_transaction(request, tenant, value, role, operation):
+        with domain.session(request, tenant=tenant, authorization_write=True) as (db, session, _):
+            key = domain.mutation(request, session, "tenant.access.manage", origin)
+            if (
+                len(request.headers.getlist("idempotency-key")) != 1
+                or re.fullmatch(r"[A-Za-z0-9_-]{16,128}", key) is None
+            ):
+                fail(400)
+            commands = CustomRoles(db, domain, session)
+            commands.validate(value, role, operation)
+            result = domain.admitted(
+                db,
+                session,
+                key,
+                operation,
+                request.url.path,
+                value,
+                lambda _digest: commands.change(value, role, operation),
+            )
+        return admitted_response(result)
+
+    @app.post("/v1/tenants/{tenant_id}/access/roles", operation_id="create_accessrole")
+    async def role_create(request: Request, tenant_id: str):
+        validate_identity(tenant_id)
+        query(request)
+        value = await body(request, "AccessRoleCreate")
+        return await run_in_threadpool(
+            role_transaction, request, tenant_id, value, None, "create_accessrole"
+        )
+
+    @app.post("/v1/tenants/{tenant_id}/access/roles/{id}", operation_id="update_accessrole")
+    async def role_update(request: Request, tenant_id: str, id: str):
+        validate_identity(tenant_id)
+        query(request)
+        value = await body(request, "AccessRoleUpdate")
+        return await run_in_threadpool(
+            role_transaction, request, tenant_id, value, id, "update_accessrole"
+        )
+
+    @app.post("/v1/tenants/{tenant_id}/access/roles/{id}/delete", operation_id="delete_accessrole")
+    async def role_delete(request: Request, tenant_id: str, id: str):
+        validate_identity(tenant_id)
+        query(request)
+        value = await body(request, "AccessRevisionCommand")
+        return await run_in_threadpool(
+            role_transaction, request, tenant_id, value, id, "delete_accessrole"
+        )
 
     @app.get(tenant_assignments, operation_id="list_tenant_role_assignments")
     def tenant_assignment_list(request: Request, tenant_id: str):

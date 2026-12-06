@@ -9,6 +9,7 @@ from ai_support.access.assignment_migration import migrate_tenant_assignments
 from ai_support.access.audience_migration import migrate_case_audiences
 from ai_support.access.catalog_migration import migrate_tenant_catalog
 from ai_support.access.migration import migrate_access
+from ai_support.access.role_migration import migrate_custom_roles
 from ai_support.access.tenant_migration import migrate_tenant_access
 from ai_support.access.user_session_migration import migrate_user_sessions
 from ai_support.agents.migration import migrate_agents
@@ -225,3 +226,4 @@ def migrate(database_urls, bindings):
                 migrate_model_gateway(connection, ledger, runtime)
                 migrate_user_sessions(connection, ledger, runtime)
                 migrate_federation_disablement(connection, ledger, runtime)
+                migrate_custom_roles(connection, ledger, runtime)

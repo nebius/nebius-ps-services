@@ -3379,7 +3379,7 @@ IAM/runtime/production qualification remain open.
 <!-- /FEATURE: FEAT-014 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-015 reqs=REQ-015 status=ready delivery=unassessed priority=P0 version=50 -->
+<!-- FEATURE: FEAT-015 reqs=REQ-015 status=ready delivery=unassessed priority=P0 version=52 -->
 ### FEAT-015: Identity and access management
 
 #### Requirements Covered
@@ -5301,6 +5301,75 @@ disabling and failed factors. Include restricted-runtime malformed-fact SQL,
 actual PostgreSQL size-bound rollback, predecessor capture, single consumption
 emission and fact mutation changing the event digest. Retain original migration-25
 proof separately from the new guarded runtime and event behavior.
+
+#### Tenant custom role definitions and current authority
+
+Implement the existing tenant custom-role create/update/delete contracts with
+current tenant.access.manage, ordinary session/Origin/CSRF/contract identity,
+strict revision CAS and scoped idempotency. Create and update return AccessRole;
+delete returns AccessMutationReceipt. Definitions belong to one tenant and have
+tenant or project scope. Release-owned built-ins cannot be edited or shadowed.
+Enforce the packaged custom_assignable permission ceiling and matching scope;
+retain the current schema limit of 44 permissions. Role administration alone
+never grants the administrator content access.
+
+Keep a durable tombstone after deletion and never reuse a role identity. Reject
+deletion or a scope change with HTTP409 while assignments exist; administrators
+must explicitly remove those assignments first. An unassigned definition may
+change scope through the existing update contract. Name/permission revisions of
+assigned roles remain supported under the tenant authorization write guard.
+Empty permission sets are valid definitions but convey no effective grant and
+cannot make a pending principal active. Suspension always wins over membership
+and role reconciliation.
+
+Use one transaction-scoped current-role resolver for session authority, tenant
+and project assignment validation, affected-principal reconciliation, role
+catalogs and current Case audience eligibility. Resolve requested or actually
+assigned identities; do not load an unbounded custom-role inventory into every
+session. Catalog discovery remains bounded and tenant-scoped. Custom project
+roles may be assigned through the existing project-owned and tenant-owned group
+paths; project administrators cannot edit role definitions.
+
+A forward migration stores tenant-qualified definitions and enforces forced RLS,
+immutable identity, scoped shape/permission ceilings and tombstones. Extend the
+existing tenant journals with a disjoint role-definition branch using null group
+and user fields; never fabricate a group identity. Preserve every predecessor
+group, assignment and user-event predicate and append-only/exact-parent guards.
+Every role command commits its audit, tenant epoch and outbox with the definition.
+Updates fence all affected principals/projects; permission removal also records
+a denial. Assigned-role mutations, assignment creation/removal and current reads
+serialize on the same tenant guard. Replay preserves the original result and
+never repeats grants, updates, fences or journals. Current authority and expiry
+are rechecked before commit; SQL failure rolls back the complete transition.
+
+Prove native HTTPS/PostgreSQL CRUD, exact replay and conflicts, both assignment
+owners, cross-tenant and reserved/builtin denial, current permission removal,
+empty-role reconciliation, concurrent update/assignment/delete, lost replies,
+rollback and expiry while waiting. Verify migration upgrade retention, RLS,
+append-only journal custody and packaged source execution. Align existing role
+selection consumers without adding a definition editor in this unit. Full
+SLICE-146, its phase predecessors, full IAM/browser and distributed revocation
+qualification remain open.
+
+Local source now implements this boundary through migration 39, existing HTTP
+routes and transaction-scoped role resolution. Twenty-six native HTTP/PostgreSQL
+cases cover role commands, both assignment owners, current permission removal,
+empty grants, competing assignments/edits/deletion, actual lost HTTPS reply,
+current-authority replay, expiry and SQL rollback, foreign-tenant refusal and
+both guarded Case-audience phases. A separate 24-case combined run covers the
+new populated migration, retained group/assignment/session-event history,
+restricted SQL custody and predecessor migrations. Existing assignment selectors
+pass 259 focused UI checks; updated audience unit models pass 82 checks. The
+installed-wheel smoke, frontend build/type check and 30 design suites pass.
+These results are local source and controlled-fixture evidence only.
+
+Custom role records now enforce the command permission/scope ceiling, non-builtin
+identity and positive bounded revision in the shared schema and its packaged
+copies. Audit events accept the full current permission catalog. Explicit
+project.view or tenant.projects.manage is required for project metadata listing
+and detail even when a custom role grants other project permissions; an empty
+role never creates project visibility. Full slice and deployment qualification
+remain open as described above.
 
 <!-- /FEATURE: FEAT-015 -->
 

@@ -17,6 +17,7 @@ def database(monkeypatch):
     owner = importlib.import_module("ai_support.db.migrate")
     with monkeypatch.context() as patch:
         patch.setattr(owner, "migrate_federation_disablement", lambda *_: None)
+        patch.setattr(owner, "migrate_custom_roles", lambda *_: None)
         with fixture.DatabaseFixture() as result:
             yield result
 

@@ -18,6 +18,7 @@ from psycopg.types.json import Jsonb
 
 from ai_support.access.journal import access_change
 from ai_support.access.principals import resolve_permissions
+from ai_support.access.roles import current_roles
 from ai_support.contracts import DATA, canonical_json
 from ai_support.db.transaction import tenant_transaction
 from ai_support.login_freshness import CurrentSession
@@ -68,6 +69,20 @@ class SessionContext:
 
 
 class Domain:
+    def assigned_permissions(self, connection, tenant, person, *, active):
+        grants = connection.execute(
+            "SELECT a.role_id, a.application_project_id FROM aep.role_assignments a JOIN aep.group_memberships m USING (tenant_id, group_id) JOIN aep.groups g USING (tenant_id, group_id) WHERE m.user_id=%s AND (g.application_project_id IS NULL OR g.application_project_id=a.application_project_id)",
+            (person,),
+        ).fetchall()
+        return resolve_permissions(
+            self.current_roles(connection, tenant, [role for role, _ in grants]),
+            grants,
+            active=active,
+        )
+
+    def current_roles(self, db, tenant, identities):
+        return current_roles(db, self.registry, self.roles, tenant, identities)
+
     def __init__(self, pool, registry, secret, identity, recovery):
         self.pool = pool
         self.registry = registry
@@ -228,12 +243,8 @@ class Domain:
             raise CurrentAuthorityError("unavailable")
         person, _, _, validated, name, access, tenant_name, revision, tenant_slug = row
         connection.execute("SELECT set_config('aep.principal_id', %s, true)", (person,))
-        grants = connection.execute(
-            "SELECT a.role_id, a.application_project_id FROM aep.role_assignments a JOIN aep.group_memberships m USING (tenant_id, group_id) JOIN aep.groups g USING (tenant_id, group_id) WHERE m.user_id=%s AND (g.application_project_id IS NULL OR g.application_project_id=a.application_project_id)",
-            (person,),
-        ).fetchall()
-        governance, project_permissions = resolve_permissions(
-            self.roles, grants, active=access == "active"
+        governance, project_permissions = self.assigned_permissions(
+            connection, tenant, person, active=access == "active"
         )
         visible = frozenset(project_permissions)
         if resource is not None:

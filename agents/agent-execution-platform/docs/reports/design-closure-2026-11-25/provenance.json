@@ -608,7 +608,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/schemas/domain.schema.json",
       "active": "contracts/schemas/domain.schema.json",
       "source_sha256": "6f191d54137dbf830847f32504e93b8f5f7899993c35f270c4508cb1d1e15c81",
-      "active_sha256": "2fd4e511680b37ff388ca882c87b5896ea02335a169e1ae367242592244ee907"
+      "active_sha256": "11b2ddfaaa667479ef0dee08d4292d8cda0aef73ae28ab2ae1ac3c0c62950ad7"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/schemas/observability.schema.json",
@@ -1630,6 +1630,6 @@
   },
   "canonical_pair": {
     "docs/requirements.md": "005fb8be49aa518bc9dacb0ffab324392630d7dc9a81beb2d5a6e4369701c9b2",
-    "docs/design.md": "5a9ccc5aedf50cf215dee70cd41764518bd490385df5edfddd65bc9c95350171"
+    "docs/design.md": "7e7c4dda48c54d46c3ebf08e4fd4cc311a3269fa0407a940414ada2d9f830398"
   }
 }

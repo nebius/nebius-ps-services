@@ -604,6 +604,13 @@ it never resumes the old command after login. Focused UI and actual response
 composition tests and two controlled frozen browser scenarios pass. Real-provider,
 deployment and complete OIDC qualification remain pending.
 
+The [custom role API](docs/development/custom-access-roles.md) creates and edits
+bounded tenant-owned roles, enforces revision checks and applies current
+permissions to both group-assignment paths. Empty roles grant no access;
+permission removal fences affected principals and projects atomically. Assigned
+roles must be unassigned before deletion or a scope change. Existing Settings
+selectors accept custom roles; a role-definition editor remains pending.
+
 The [tenant membership API](docs/development/tenant-group-membership.md) discovers
 tenant-owned groups and eligible named people, then lists and changes membership
 with current tenant authority and atomic retries. Bounded literal search needs no

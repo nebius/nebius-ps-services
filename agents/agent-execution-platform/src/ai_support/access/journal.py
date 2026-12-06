@@ -297,3 +297,56 @@ def tenant_access_change(db, registry, session, group, user, revision, permissio
             (tenant, event_id, group, user, delivery),
         )
     return authorization
+
+
+def tenant_role_change(db, registry, session, operation, record, previous, changed, removed):
+    """One role-definition event; assignment propagation shares this transaction."""
+    tenant = session["tenant_id"]
+    authorization = db.execute(
+        "UPDATE aep.tenants SET authorization_revision=authorization_revision+1 "
+        "WHERE tenant_id=%s RETURNING authorization_revision",
+        (tenant,),
+    ).fetchone()[0]
+    event = {
+        "event_id": token_hex(16),
+        "tenant_id": tenant,
+        "actor_id": session["principal_id"],
+        "operation": operation,
+        "outcome": "succeeded",
+        "resource_id": record["role_id"],
+        "revision": record["revision"],
+        "occurred_at": datetime.now(UTC).isoformat(),
+        "changed_permissions": changed,
+    }
+    registry.validate("AccessAuditEvent", event)
+    metadata = {
+        "scope": {"kind": "tenant"},
+        "group_id": None,
+        "affected_user_id": None,
+        "authority_scope": "tenant_role_definition",
+        "role_id": record["role_id"],
+        "role_scope": record["scope"],
+        "previous_role_scope": previous["scope"] if previous else None,
+        "previous_role_revision": previous["revision"] if previous else 0,
+        "removed_permissions": removed,
+        "previous_tenant_authorization_revision": authorization - 1,
+        "tenant_authorization_revision": authorization,
+    }
+    db.execute(
+        "INSERT INTO aep.tenant_access_audit(tenant_id,event_id,group_id,user_id,record,metadata) "
+        "VALUES(%s,%s,NULL,NULL,%s,%s)",
+        (tenant, event["event_id"], Jsonb(event), Jsonb(metadata)),
+    )
+    delivery = Jsonb({**event, **metadata})
+    db.execute(
+        "INSERT INTO aep.tenant_access_outbox(tenant_id,event_id,group_id,user_id,record) "
+        "VALUES(%s,%s,NULL,NULL,%s)",
+        (tenant, event["event_id"], delivery),
+    )
+    if removed:
+        db.execute(
+            "INSERT INTO aep.tenant_access_denials(tenant_id,event_id,group_id,user_id,record) "
+            "VALUES(%s,%s,NULL,NULL,%s)",
+            (tenant, event["event_id"], delivery),
+        )
+    return authorization

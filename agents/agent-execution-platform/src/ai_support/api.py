@@ -400,7 +400,13 @@ def create_app(settings, *, cancel_event: threading.Event, oidc_http=None, resol
 
     @app.get("/v1/tenants/{tenant_id}/projects", operation_id="list_access_projects")
     def list_projects(request: Request, tenant_id: str):
-        with domain.session(request, tenant=tenant_id) as (db, session, visible):
+        with domain.session(request, tenant=tenant_id) as (db, session, _visible):
+            _, permissions = domain.assigned_permissions(
+                db, tenant_id, session["principal_id"], active=session["access_state"] == "active"
+            )
+            visible = {
+                project for project, grants in permissions.items() if "project.view" in grants
+            }
             page = Page(request, domain.secret, session, visible, "projects")
             rows = db.execute(
                 "SELECT sha256(convert_to(application_project_id,'UTF8')) AS page_key,record "
@@ -448,7 +454,12 @@ def create_app(settings, *, cancel_event: threading.Event, oidc_http=None, resol
     )
     def get_project(request: Request, tenant_id: str, application_project_id: str):
         query(request)
-        with domain.session(request, application_project_id, tenant_id) as (db, _session, _visible):
+        with domain.session(request, application_project_id, tenant_id) as (db, session, _visible):
+            if (
+                "tenant.projects.manage" not in session["governance_permissions"]
+                and "project.view" not in session["project_permissions"]["permissions"]
+            ):
+                fail(403)
             row = db.execute(
                 "SELECT record FROM aep.access_projects WHERE application_project_id=%s",
                 (application_project_id,),

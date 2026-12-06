@@ -3,13 +3,13 @@
 Select a project, then open **Settings · Groups and roles**. The route requires
 the selected tenant/project and current project.access.manage. A deep link
 never selects another project implicitly. The panel discovers project-owned
-groups, built-in project roles and their assignments through the existing access
+groups, builtin and tenant-owned custom project roles and their assignments through the existing access
 APIs. It can create or rename groups, grant or revoke a discovered role, and
 add or remove a discovered person from a selected project-owned group.
 Permissions are shown before an explicit grant or revoke.
 
 These lists do not describe inherited or effective access. Group deletion,
-tenant administration and custom roles are outside this panel. Group
+tenant administration and role-definition editing are outside this panel. Group
 names can repeat; read-only identifiers appear in details beside discovered
 names for disambiguation. There is no raw-ID input or ID-only selection.
 
@@ -23,7 +23,7 @@ revoked from that row until its names are discovered. Partial discovery is
 labelled explicitly and does not imply a complete access inventory.
 
 Every response is validated against the generated canonical schema and checked
-for exact tenant/project ownership, built-in project role scope, opaque identity,
+for exact tenant/project ownership, current-tenant project role scope, opaque identity,
 safe integer revision, distinct page identities and cursor progress. The adapter
 checks the exact requested name, group/role identities, initial revision or CAS
 successor and receipt Location. Location is acknowledgement metadata, not an

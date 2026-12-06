@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Add tenant-owned custom-role CRUD with current permission resolution, strict
+  revision checks, retained deletion tombstones and atomic grant reconciliation.
+  Preserve suspension and empty-role denial; support both assignment owners and
+  existing Settings selectors. Require explicit project visibility permission
+  for project metadata and preserve prior journals through migration 39.
+
 - Add project lifecycle Settings with impact review, dual-revision suspension,
   exact receipt validation and scoped unknown-outcome retention. Confirmed
   suspension aborts old reads and clears cached content even during another

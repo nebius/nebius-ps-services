@@ -22219,9 +22219,136 @@
                     "project.runs.pause",
                     "project.runs.resume"
                   ]
+                },
+                "maxItems": 44
+              },
+              "role_id": {
+                "not": {
+                  "enum": [
+                    "platform-administrator",
+                    "tenant-administrator",
+                    "agent-administrator",
+                    "user",
+                    "approver",
+                    "auditor",
+                    "project-creator",
+                    "project-administrator",
+                    "project-viewer",
+                    "run-operator",
+                    "project-agent-administrator",
+                    "model-administrator",
+                    "integration-administrator",
+                    "credential-administrator",
+                    "tool-administrator",
+                    "project-auditor",
+                    "tenant-model-administrator",
+                    "tenant-credential-administrator"
+                  ]
+                }
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "scope": {
+                      "const": "tenant"
+                    }
+                  },
+                  "required": [
+                    "scope"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "permissions": {
+                      "items": {
+                        "enum": [
+                          "tenant.agent.manage",
+                          "tenant.audit.read",
+                          "tenant.tools.manage",
+                          "tenant.models.manage",
+                          "tenant.credentials.manage"
+                        ]
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "scope": {
+                      "const": "project"
+                    }
+                  },
+                  "required": [
+                    "scope"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "permissions": {
+                      "items": {
+                        "enum": [
+                          "chat.use",
+                          "task.start",
+                          "case.read",
+                          "case.contribute",
+                          "task.cancel",
+                          "approval.decide",
+                          "project.agents.read",
+                          "project.agents.manage",
+                          "project.models.read",
+                          "project.models.manage",
+                          "project.integrations.read",
+                          "project.integrations.manage",
+                          "project.credentials.manage",
+                          "project.audit.read",
+                          "project.view",
+                          "project.tools.install",
+                          "project.tools.manage",
+                          "project.runs.read",
+                          "project.runs.create",
+                          "project.runs.steer",
+                          "project.runs.cancel",
+                          "project.tools.read",
+                          "project.models.use",
+                          "project.repositories.read",
+                          "project.repositories.write",
+                          "project.repositories.merge",
+                          "project.builds.execute",
+                          "project.artifacts.read",
+                          "project.artifacts.publish",
+                          "project.releases.publish",
+                          "project.workspaces.read",
+                          "project.workspaces.create",
+                          "project.workspaces.write",
+                          "project.workspaces.tools.configure",
+                          "project.workspaces.agents.configure",
+                          "project.workspaces.authorize",
+                          "project.specifications.read",
+                          "project.specifications.write",
+                          "project.specifications.accept",
+                          "project.workspaces.share",
+                          "project.workspaces.manage",
+                          "project.workspaces.export",
+                          "project.automations.read",
+                          "project.automations.manage",
+                          "project.runs.pause",
+                          "project.runs.resume"
+                        ]
+                      }
+                    }
+                  }
                 }
               }
-            }
+            ]
           }
         },
         {
@@ -23236,6 +23363,13 @@
               "project.models.use",
               "tenant.models.manage",
               "tenant.credentials.manage",
+              "project.repositories.read",
+              "project.repositories.write",
+              "project.repositories.merge",
+              "project.builds.execute",
+              "project.artifacts.read",
+              "project.artifacts.publish",
+              "project.releases.publish",
               "project.workspaces.read",
               "project.workspaces.create",
               "project.workspaces.write",
@@ -23254,7 +23388,7 @@
               "project.runs.resume"
             ]
           },
-          "maxItems": 46,
+          "maxItems": 60,
           "uniqueItems": true
         }
       },
@@ -26954,7 +27088,7 @@
         "patch"
       ],
       "additionalProperties": false,
-      "description": "JSON function façade only; decoded string UTF-8 bytes reach the pinned SDK patch callback unchanged. No newline normalization, dedent, interpolation or alternate parser. Aggregate argument byte limit also applies."
+      "description": "JSON function fa\u00e7ade only; decoded string UTF-8 bytes reach the pinned SDK patch callback unchanged. No newline normalization, dedent, interpolation or alternate parser. Aggregate argument byte limit also applies."
     },
     "SandboxReadOperation": {
       "type": "object",
@@ -32380,7 +32514,7 @@
         "secret_value"
       ],
       "additionalProperties": false,
-      "description": "Write-only model API-key ingress for approved staging only. Preserve 1–65,536 characters exactly, without trimming or normalization; enforce at most 262,144 UTF-8 bytes and 1 MiB JSON ingress. Before consuming material, recheck owner credential authority, contract identity, Origin/CSRF, operation key, retained custody and approval. Never replay secret bodies; recover metadata by the original key or operation ID."
+      "description": "Write-only model API-key ingress for approved staging only. Preserve 1\u201365,536 characters exactly, without trimming or normalization; enforce at most 262,144 UTF-8 bytes and 1 MiB JSON ingress. Before consuming material, recheck owner credential authority, contract identity, Origin/CSRF, operation key, retained custody and approval. Never replay secret bodies; recover metadata by the original key or operation ID."
     },
     "ProjectModelConfiguration": {
       "type": "object",

@@ -351,9 +351,124 @@
                     "project.runs.pause",
                     "project.runs.resume"
                   ]
+                },
+                "maxItems": 44
+              },
+              "role_id": {
+                "not": {
+                  "enum": [
+                    "platform-administrator",
+                    "tenant-administrator",
+                    "agent-administrator",
+                    "user",
+                    "approver",
+                    "auditor",
+                    "project-creator",
+                    "project-administrator",
+                    "project-viewer",
+                    "run-operator",
+                    "project-agent-administrator",
+                    "model-administrator",
+                    "integration-administrator",
+                    "credential-administrator",
+                    "tool-administrator",
+                    "project-auditor",
+                    "tenant-model-administrator",
+                    "tenant-credential-administrator"
+                  ]
+                }
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": { "scope": { "const": "tenant" } },
+                  "required": ["scope"]
+                },
+                "then": {
+                  "properties": {
+                    "permissions": {
+                      "items": {
+                        "enum": [
+                          "tenant.agent.manage",
+                          "tenant.audit.read",
+                          "tenant.tools.manage",
+                          "tenant.models.manage",
+                          "tenant.credentials.manage"
+                        ]
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": { "scope": { "const": "project" } },
+                  "required": ["scope"]
+                },
+                "then": {
+                  "properties": {
+                    "permissions": {
+                      "items": {
+                        "enum": [
+                          "chat.use",
+                          "task.start",
+                          "case.read",
+                          "case.contribute",
+                          "task.cancel",
+                          "approval.decide",
+                          "project.agents.read",
+                          "project.agents.manage",
+                          "project.models.read",
+                          "project.models.manage",
+                          "project.integrations.read",
+                          "project.integrations.manage",
+                          "project.credentials.manage",
+                          "project.audit.read",
+                          "project.view",
+                          "project.tools.install",
+                          "project.tools.manage",
+                          "project.runs.read",
+                          "project.runs.create",
+                          "project.runs.steer",
+                          "project.runs.cancel",
+                          "project.tools.read",
+                          "project.models.use",
+                          "project.repositories.read",
+                          "project.repositories.write",
+                          "project.repositories.merge",
+                          "project.builds.execute",
+                          "project.artifacts.read",
+                          "project.artifacts.publish",
+                          "project.releases.publish",
+                          "project.workspaces.read",
+                          "project.workspaces.create",
+                          "project.workspaces.write",
+                          "project.workspaces.tools.configure",
+                          "project.workspaces.agents.configure",
+                          "project.workspaces.authorize",
+                          "project.specifications.read",
+                          "project.specifications.write",
+                          "project.specifications.accept",
+                          "project.workspaces.share",
+                          "project.workspaces.manage",
+                          "project.workspaces.export",
+                          "project.automations.read",
+                          "project.automations.manage",
+                          "project.runs.pause",
+                          "project.runs.resume"
+                        ]
+                      }
+                    }
+                  }
                 }
               }
-            }
+            ]
           }
         },
         {

@@ -88,7 +88,7 @@ def test_shared_permission_policy_preserves_scope_unknown_roles_and_visibility(a
     assert resolve_permissions(roles, grants, active=active) == (
         (
             {"tenant.access.manage"},
-            {"one": {"case.read", "case.create"}, "two": {"case.read"}, "visible": set()},
+            {"one": {"case.read", "case.create"}, "two": {"case.read"}},
         )
         if active
         else (set(), {})
@@ -195,13 +195,13 @@ def test_domain_session_keeps_permission_and_resource_projection_semantics(
         project=selected,
         resource=("case", "case-id") if resource else None,
     )
-    if state != "active" and (selected or resource):
+    if (state != "active" and (selected or resource)) or selected == "empty":
         with pytest.raises(HTTPException) as rejected, call:
             pytest.fail("Unassigned principal acquired a selected project")
         assert rejected.value.status_code == 404
     else:
         with call as (_, view, visible):
-            assert visible == ({"one", "empty"} if state == "active" else set())
+            assert visible == ({"one"} if state == "active" else set())
             assert view["governance_permissions"] == (
                 ["tenant.access.manage"] if state == "active" else []
             )
@@ -315,6 +315,9 @@ class Store:
             return Rows([] if self.project is None else [(copy.deepcopy(self.project),)])
         if query.startswith("SELECT revision FROM aep.groups"):
             return Rows([] if self.group is None else [(self.group,)])
+        if query.startswith("SELECT DISTINCT role_id FROM aep.role_assignments"):
+            assert params == ("tenant", "project")
+            return Rows([("user",), ("project-administrator",)])
         if query.startswith("SELECT m.user_id"):
             assert "LEFT JOIN aep.access_membership_revisions" in query
             assert (

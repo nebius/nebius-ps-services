@@ -142,13 +142,16 @@ it.each([
   { ...projectRole, permissions: ["tenant.access.manage"] },
 ])("rejects ineligible role records", (role) => {
   expect(() =>
-    validateRoles({ items: [role], next_cursor: null }, null),
+    validateRoles({ items: [role], next_cursor: null }, scope, null),
   ).toThrow();
 });
 it("bounds role, assignment and project pages and rejects duplicate/foreign/invalid scopes", () => {
   expect(
-    validateRoles({ items: [tenantRole, projectRole], next_cursor: null }, null)
-      .items,
+    validateRoles(
+      { items: [tenantRole, projectRole], next_cursor: null },
+      scope,
+      null,
+    ).items,
   ).toHaveLength(2);
   expect(
     validateProjects({ items: [project], next_cursor: null }, scope, null)
@@ -156,7 +159,8 @@ it("bounds role, assignment and project pages and rejects duplicate/foreign/inva
   ).toBe("suspended");
   for (const [check, item] of [
     [
-      (value: unknown, after: string | null) => validateRoles(value, after),
+      (value: unknown, after: string | null) =>
+        validateRoles(value, scope, after),
       projectRole,
     ],
     [
@@ -506,4 +510,26 @@ it("requires the producer's canonical quoted Location for membership confirmatio
   expect(() =>
     validateReceipt(receipt, expected.replaceAll("%21", "!"), scoped, command),
   ).toThrow();
+});
+
+it("accepts tenant-owned custom roles and rejects foreign role catalogs and grants", () => {
+  const custom = {
+    ...projectRole,
+    kind: "custom" as const,
+    tenant_id: scope.tenant,
+    role_id: "role-custom",
+    permissions: ["case.read"] as AccessRole["permissions"],
+    revision: 1,
+  };
+  expect(
+    validateRoles({ items: [custom], next_cursor: null }, scope, null).items,
+  ).toEqual([custom]);
+  expect(grantRoleCommand(scope, group, custom, project).body.role_id).toBe(
+    custom.role_id,
+  );
+  const foreign = { ...custom, tenant_id: "different" };
+  expect(() =>
+    validateRoles({ items: [foreign], next_cursor: null }, scope, null),
+  ).toThrow();
+  expect(() => grantRoleCommand(scope, group, foreign, project)).toThrow();
 });
