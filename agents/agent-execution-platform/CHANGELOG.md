@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Add atomic federation disablement with exact candidate revision checks, a
+  current alternate administrator session, target-session and callback fencing,
+  and migration 38's immutable denial records. Preserve activation history,
+  require fresh testing for reactivation, and replay receipts without repeating
+  disablement effects.
+
 - Add tenant-administrator session revocation with current authority, principal
   revision checks and replay that preserves later sessions. Extend existing
   tenant journals through migration 37 with closed user events, exact delivery

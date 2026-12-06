@@ -52,6 +52,10 @@ from ai_support.federation_drafts.activation import (
 )
 from ai_support.federation_drafts.credential_custody import FederationCredentialCustody
 from ai_support.federation_drafts.credentials import install_routes as install_credential_routes
+from ai_support.federation_drafts.disablement import FederationDisablement
+from ai_support.federation_drafts.disablement import (
+    install_routes as install_federation_disablement_routes,
+)
 from ai_support.federation_drafts.policy import approved_profiles
 from ai_support.federation_drafts.service import install_routes as install_federation_routes
 from ai_support.federation_drafts.testing import FederationTesting
@@ -637,6 +641,13 @@ def create_app(settings, *, cancel_event: threading.Event, oidc_http=None, resol
     )
     install_federation_activation_routes(
         app, federation_activation, body=body, query=query, admitted_response=admitted_response
+    )
+    install_federation_disablement_routes(
+        app,
+        FederationDisablement(federation_activation),
+        body=body,
+        query=query,
+        admitted_response=admitted_response,
     )
     install_credential_routes(
         app,

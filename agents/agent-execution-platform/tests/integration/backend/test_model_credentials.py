@@ -704,6 +704,7 @@ def test_migration14_requires13_and_replays_without_rewriting(monkeypatch):
     migrate35 = migrations.migrate_model_qualifications
     migrate36 = migrations.migrate_model_gateway
     migrate37 = migrations.migrate_user_sessions
+    migrate38 = migrations.migrate_federation_disablement
     monkeypatch.setattr(migrations, "migrate_model_credentials", lambda *_: None)
     monkeypatch.setattr(migrations, "migrate_deployment_identity", lambda *_: None)
     monkeypatch.setattr(migrations, "migrate_configuration_evidence", lambda *_: None)
@@ -713,6 +714,7 @@ def test_migration14_requires13_and_replays_without_rewriting(monkeypatch):
     monkeypatch.setattr(migrations, "migrate_model_qualifications", lambda *_: None)
     monkeypatch.setattr(migrations, "migrate_model_gateway", lambda *_: None)
     monkeypatch.setattr(migrations, "migrate_user_sessions", lambda *_: None)
+    monkeypatch.setattr(migrations, "migrate_federation_disablement", lambda *_: None)
     with fixture.DatabaseFixture() as database:
         monkeypatch.setattr(migrations, "migrate_model_credentials", migrate14)
         monkeypatch.setattr(migrations, "migrate_deployment_identity", migrate15)
@@ -723,6 +725,7 @@ def test_migration14_requires13_and_replays_without_rewriting(monkeypatch):
         monkeypatch.setattr(migrations, "migrate_model_qualifications", migrate35)
         monkeypatch.setattr(migrations, "migrate_model_gateway", migrate36)
         monkeypatch.setattr(migrations, "migrate_user_sessions", migrate37)
+        monkeypatch.setattr(migrations, "migrate_federation_disablement", migrate38)
         binding = database.bindings["application"]
         ledger = sql.Identifier("aep", binding["migration_ledger"].split(".")[-1])
         runtime = binding["runtime_role"]

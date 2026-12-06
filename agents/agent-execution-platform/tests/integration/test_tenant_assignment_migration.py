@@ -205,6 +205,7 @@ def test_populated_schema16_upgrade_is_atomic_repeatable_and_preserves_old_data(
     with monkeypatch.context() as patch:
         patch.setattr(owner, "migrate_tenant_assignments", lambda *_: None)
         patch.setattr(owner, "migrate_user_sessions", lambda *_: None)
+        patch.setattr(owner, "migrate_federation_disablement", lambda *_: None)
         with membership.fixture.foundation.DatabaseFixture() as database:
             populate(database)
             before = catalog.histories(database)
@@ -281,6 +282,7 @@ def test_hidden_historical_denial_divergence_blocks_migration_without_rewriting(
     with monkeypatch.context() as patch:
         patch.setattr(owner, "migrate_tenant_assignments", lambda *_: None)
         patch.setattr(owner, "migrate_user_sessions", lambda *_: None)
+        patch.setattr(owner, "migrate_federation_disablement", lambda *_: None)
         with membership.fixture.foundation.DatabaseFixture() as database:
             tenants = populate(database)
             with database.connect() as db:

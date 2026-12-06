@@ -10,6 +10,7 @@ from starlette.concurrency import run_in_threadpool
 
 from ai_support.domain import fail, identifier
 from ai_support.federation_drafts.credentials import runtime_digest
+from ai_support.federation_drafts.disablement import previous_publication
 from ai_support.federation_drafts.testing import candidate_pins, fingerprint, target_binding, utc
 from ai_support.login_connections import require_login_ready
 from ai_support.login_credentials import CredentialBinding, SecretLocation
@@ -57,6 +58,10 @@ class FederationActivation:
 
     def publication(self, db, tenant, identity, runtime):
         """Validate managed publication identity without refreshing its old eligibility."""
+        if runtime[0] == "disabled":
+            previous = previous_publication(db, tenant, identity, runtime)
+            self.publication(db, tenant, identity, previous)
+            return None
         row = db.execute(
             "SELECT test_id,test_receipt_id,target_digest,activated_revision "
             "FROM aep.federation_activations WHERE tenant_id=%s AND identity_provider_id=%s "
@@ -94,6 +99,8 @@ class FederationActivation:
         runtime = self.runtime(db, tenant, identity)
         published_target = self.publication(db, tenant, identity, runtime)
         result = copy.deepcopy(record)
+        if runtime[0] == "disabled":
+            return result
         if result["state"] in ("active", "tested"):
             result.update(state="draft", test_receipt_id=None)
         if published_target is not None:

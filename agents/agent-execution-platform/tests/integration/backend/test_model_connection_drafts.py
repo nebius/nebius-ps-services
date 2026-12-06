@@ -539,6 +539,7 @@ def test_migration_preserves_existing_rows_and_fails_atomically_without_history(
     original_qualifications = migration.migrate_model_qualifications
     original_gateway = migration.migrate_model_gateway
     original_user_sessions = migration.migrate_user_sessions
+    original_disablement = migration.migrate_federation_disablement
     monkeypatch.setattr(migration, "migrate_models", lambda *_: None)
     monkeypatch.setattr(migration, "migrate_model_configurations", lambda *_: None)
     monkeypatch.setattr(migration, "migrate_model_credentials", lambda *_: None)
@@ -552,6 +553,7 @@ def test_migration_preserves_existing_rows_and_fails_atomically_without_history(
     monkeypatch.setattr(migration, "migrate_model_qualifications", lambda *_: None)
     monkeypatch.setattr(migration, "migrate_model_gateway", lambda *_: None)
     monkeypatch.setattr(migration, "migrate_user_sessions", lambda *_: None)
+    monkeypatch.setattr(migration, "migrate_federation_disablement", lambda *_: None)
     with fixture.DatabaseFixture() as database, fixture.ProtocolFixture(database) as protocol:
         monkeypatch.setattr(migration, "migrate_models", original)
         monkeypatch.setattr(migration, "migrate_model_configurations", original_configurations)
@@ -566,6 +568,7 @@ def test_migration_preserves_existing_rows_and_fails_atomically_without_history(
         monkeypatch.setattr(migration, "migrate_model_qualifications", original_qualifications)
         monkeypatch.setattr(migration, "migrate_model_gateway", original_gateway)
         monkeypatch.setattr(migration, "migrate_user_sessions", original_user_sessions)
+        monkeypatch.setattr(migration, "migrate_federation_disablement", original_disablement)
         assert protocol.login()[0].status_code == 303
         protocol.session = protocol.client.get("/v1/session").json()
         created = post(

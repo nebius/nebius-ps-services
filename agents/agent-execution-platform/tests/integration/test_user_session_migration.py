@@ -56,6 +56,7 @@ def test_populated_upgrade_preserves_history_and_is_atomic_repeatable(monkeypatc
     original = owner.migrate_user_sessions
     with monkeypatch.context() as patch:
         patch.setattr(owner, "migrate_user_sessions", lambda *_: None)
+        patch.setattr(owner, "migrate_federation_disablement", lambda *_: None)
         with membership.fixture.foundation.DatabaseFixture() as database:
             populate(database)
             before, shape = catalog.histories(database), schema(database)
@@ -107,6 +108,7 @@ def test_hidden_cross_tenant_corruption_refuses_upgrade_without_rewriting(monkey
     original = owner.migrate_user_sessions
     with monkeypatch.context() as patch:
         patch.setattr(owner, "migrate_user_sessions", lambda *_: None)
+        patch.setattr(owner, "migrate_federation_disablement", lambda *_: None)
         with membership.fixture.foundation.DatabaseFixture() as database:
             tenants = populate(database)
             with database.connect() as db:

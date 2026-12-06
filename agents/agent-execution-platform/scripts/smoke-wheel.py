@@ -48,6 +48,9 @@ assert callable(suspend_project)
 from ai_support.access.user_sessions import revoke_sessions
 from ai_support.access.user_session_migration import migrate_user_sessions
 assert callable(revoke_sessions) and callable(migrate_user_sessions)
+from ai_support.federation_drafts.disablement import FederationDisablement
+from ai_support.federation_drafts.disablement_migration import migrate_federation_disablement
+assert callable(FederationDisablement) and callable(migrate_federation_disablement)
 from ai_support.agents.service import install_routes as install_agent_routes
 from ai_support.agents.migration import migrate_agents
 from ai_support.specialist_contracts import SpecialistContracts

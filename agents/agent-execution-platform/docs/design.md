@@ -3379,7 +3379,7 @@ IAM/runtime/production qualification remain open.
 <!-- /FEATURE: FEAT-014 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-015 reqs=REQ-015 status=ready delivery=unassessed priority=P0 version=49 -->
+<!-- FEATURE: FEAT-015 reqs=REQ-015 status=ready delivery=unassessed priority=P0 version=50 -->
 ### FEAT-015: Identity and access management
 
 #### Requirements Covered
@@ -4386,6 +4386,58 @@ across network waits. Historical acknowledgement never renews navigation.
 Earlier failures and source identities remain distinct. This is local component
 and native API proof; browser, activation, external provider, installed recovery,
 deployment and full IAM qualification remain separate.
+
+#### Tenant federation disablement
+
+The existing disable_federation command uses the exposed candidate revision as
+its exact integer CAS, including when a newer candidate exists than the active
+login publication. It requires current tenant.federation.manage and all ordinary
+mutation guards. Its bounded independently usable administration path is the
+requester's actual unexpired, unrevoked session through a different active
+provider, with an active principal and a current tenant-administrator assignment.
+Resolve and recheck that authority under the tenant write guard after waits and
+before commit. A configured provider or role alone is insufficient; disabling
+the requester's own provider is refused. This predicate proves present
+administrative usability, not future sign-in health or disaster recovery.
+Disablement adds no recent-sensitive-authentication requirement.
+
+A complete connection may be disabled before or after activation. Incomplete
+null-client reservations and a fresh-key request for an already disabled runtime
+are refused. A successful transition creates the next immutable candidate
+revision, preserves issuer/client identity and first_activated_at, retains the
+last active_revision, and publishes a disabled login head. It clears current
+candidate credential and test eligibility, revokes target sessions and their
+sensitive proofs, removes pending target login/test transactions, and advances
+the tenant authorization fence. Reactivation requires credential staging and a
+fresh successful test for the new candidate; historical tests cannot qualify it.
+Exact retry returns the stored response after current authorization without
+repeating effects or disabling a later reactivation.
+
+Application migration 38 adds a forced-tenant-RLS, append-only disablement denial
+journal. Each entry binds the prior runtime tuple/digest, new disabled-head digest,
+candidate revision, actor/session/alternative provider, tenant fence and existing
+federation audit/outbox event. Activation history remains immutable. Current
+publication verification recognizes only an exactly journaled disabled head and
+validates its previous publication; arbitrary mutation of a managed head remains
+an error. A later draft is projected separately from the still-disabled runtime.
+The command, denial event, audit/outbox and idempotency receipt commit together.
+No external provider or credential-store request occurs in disablement.
+
+Proof uses the existing controlled HTTPS issuer/API and PostgreSQL owners:
+product test/activation, real sessions, pending callback rejection, current
+alternate-path checks, stale revisions, replay after reactivation, concurrent
+retirement, rollback, immutable history and native RLS/append-only enforcement.
+Real-provider/browser/deployment qualification, independently protected recovery
+tail replication, distributed dispatch termination and full OIDC-03/S089 and
+its predecessor acceptance remain separate open obligations.
+
+The local native suite records 38 passing disablement, populated-upgrade and
+existing activation cases. It exercises actual HTTPS transitions and independent
+PostgreSQL observations, including replay after reactivation, pending callback
+fences, concurrent mutual retirement, denied authority, immutable client identity,
+transactional rollback and runtime RLS/append-only privileges. The installed
+sdist-built wheel imports the new owners and retains the exact runtime lock.
+These are local controlled-issuer results, not hosted provider or recovery proof.
 
 #### Tenant federation activation consumer
 

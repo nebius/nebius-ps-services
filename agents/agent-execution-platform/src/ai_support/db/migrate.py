@@ -34,6 +34,7 @@ from ai_support.deployment_control.configuration_publication_migration import (
 from ai_support.deployment_control.migration import migrate_deployment_identity
 from ai_support.federation_drafts.activation_migration import migrate_federation_activation
 from ai_support.federation_drafts.credential_migration import migrate_federation_credentials
+from ai_support.federation_drafts.disablement_migration import migrate_federation_disablement
 from ai_support.federation_drafts.migration import migrate_federation
 from ai_support.federation_drafts.test_migration import migrate_federation_tests
 from ai_support.integration_identities.migration import migrate_integration_identities
@@ -223,3 +224,4 @@ def migrate(database_urls, bindings):
                 migrate_model_qualifications(connection, ledger, runtime)
                 migrate_model_gateway(connection, ledger, runtime)
                 migrate_user_sessions(connection, ledger, runtime)
+                migrate_federation_disablement(connection, ledger, runtime)

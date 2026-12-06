@@ -18,6 +18,12 @@ The application design is in
 
 ## Development status
 
+The [federation disablement API](docs/development/federation-disablement.md)
+fences one connection while requiring the requester to retain current
+administrator access through another provider. It preserves activation history
+and requires fresh testing for reactivation. Provider and recovery qualification
+remain open.
+
 The [tenant session-revocation command](docs/development/user-session-revocation.md)
 atomically invalidates stored sessions and records a tenant denial while
 preserving memberships and grants. Replay after a new login retains that new

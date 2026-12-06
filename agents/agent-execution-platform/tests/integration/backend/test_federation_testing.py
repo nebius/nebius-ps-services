@@ -235,6 +235,7 @@ def serve_tls(config_path):
     from starlette.responses import JSONResponse
 
     from ai_support.api import create_app
+    from ai_support.federation_drafts.disablement import FederationDisablement
     from ai_support.federation_drafts.testing import FederationTesting
 
     config = json.loads(Path(config_path).read_text())
@@ -271,6 +272,32 @@ def serve_tls(config_path):
             raise
 
     FederationTesting.start = observed_start
+    original_disable = FederationDisablement.disable
+
+    def observed_disable(owner, *args, **kwargs):
+        try:
+            return original_disable(owner, *args, **kwargs)
+        except Exception as exc:
+            diagnostic = {
+                "type": type(exc).__name__,
+                "status": getattr(exc, "status_code", None),
+                "sqlstate": getattr(exc, "sqlstate", None),
+                "frames": [
+                    {
+                        "file": Path(frame.filename).name,
+                        "line": frame.lineno,
+                        "function": frame.name,
+                    }
+                    for frame in traceback.extract_tb(exc.__traceback__)
+                ],
+            }
+            # Coordinates only; neither SQL arguments nor exception text is retained.
+            target = directory / "disable-diagnostic.json"
+            if not target.exists():
+                fixture.protected_file(target, json.dumps(diagnostic).encode())
+            raise
+
+    FederationDisablement.disable = observed_disable
 
     class TLSBridge(httpx.AsyncBaseTransport):
         def __init__(self):

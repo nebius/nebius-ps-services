@@ -1,0 +1,75 @@
+"""Populated forward upgrade and rollback, preserving real activation history."""
+
+import importlib
+
+import pytest
+from psycopg import sql
+from tests.integration.backend.test_federation_activation import activate, passed, snapshot
+from tests.integration.backend.test_federation_disablement import disable
+from tests.integration.backend.test_federation_drafts import fixture
+from tests.integration.backend.test_federation_testing import trial as trial
+
+pytestmark = pytest.mark.local_network
+
+
+@pytest.fixture
+def database(monkeypatch):
+    owner = importlib.import_module("ai_support.db.migrate")
+    with monkeypatch.context() as patch:
+        patch.setattr(owner, "migrate_federation_disablement", lambda *_: None)
+        with fixture.DatabaseFixture() as result:
+            yield result
+
+
+@pytest.mark.parametrize("fault", [False, True])
+def test_populated_upgrade_atomic_repeatable_and_preserves_activation(trial, monkeypatch, fault):
+    from ai_support.federation_drafts.disablement_migration import migrate_federation_disablement
+
+    t = trial
+    assert activate(t, passed(t)).status_code == 200
+    before = snapshot(t)
+    owner = importlib.import_module("ai_support.db.migrate")
+
+    class Fault:
+        def __init__(self, db):
+            self.db = db
+
+        def execute(self, statement, *args):
+            text = (
+                statement.as_string(self.db) if isinstance(statement, sql.Composable) else statement
+            )
+            result = self.db.execute(statement, *args)
+            if text.startswith("CREATE POLICY scoped ON aep.federation_disablements"):
+                raise RuntimeError("Declared migration38 rollback fault")
+            return result
+
+    if fault:
+        monkeypatch.setattr(
+            owner,
+            "migrate_federation_disablement",
+            lambda db, ledger, runtime: migrate_federation_disablement(Fault(db), ledger, runtime),
+        )
+        with pytest.raises(RuntimeError, match="Declared migration38 rollback fault"):
+            owner.migrate(t.p.database.migration_urls, t.p.database.bindings)
+        assert snapshot(t) == before
+        assert t.p.database.observe("SELECT to_regclass('aep.federation_disablements')") == [
+            (None,)
+        ]
+        assert (
+            t.p.database.observe("SELECT version FROM aep.application_migrations WHERE version=38")
+            == []
+        )
+        assert t.p.database.observe(
+            "SELECT count(*) FROM pg_proc WHERE pronamespace='aep'::regnamespace AND proname='check_federation_disablement'"
+        ) == [(0,)]
+    monkeypatch.setattr(owner, "migrate_federation_disablement", migrate_federation_disablement)
+    owner.migrate(t.p.database.migration_urls, t.p.database.bindings)
+    owner.migrate(t.p.database.migration_urls, t.p.database.bindings)
+    assert snapshot(t) == before
+    assert t.p.database.observe(
+        "SELECT version FROM aep.application_migrations WHERE version=38"
+    ) == [(38,)]
+    assert t.p.database.observe(
+        "SELECT relrowsecurity,relforcerowsecurity FROM pg_class WHERE oid='aep.federation_disablements'::regclass"
+    ) == [(True, True)]
+    assert disable(t).status_code == 200
