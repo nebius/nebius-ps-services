@@ -536,7 +536,9 @@ def run_validation(
                     if connection.get("auth") != "nebius":
                         continue
                     name = "Nebius Grafana " + connection["name"]
-                    report.setdefault("skipped", []).append(
+                    # Not "skipped": the deployment summary reads that key as
+                    # the whole validation having been skipped.
+                    report.setdefault("portal_paths_not_verified", []).append(
                         {"name": name, "reason": PORTAL_SKIP_REASON}
                     )
                     if emit:

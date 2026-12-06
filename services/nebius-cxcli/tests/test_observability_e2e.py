@@ -454,3 +454,33 @@ def test_api_client_identifies_itself_to_read_endpoints():
 
     assert client.request("GET", "api/v1/query") == {}
     assert seen["User-agent"] == "nebius-cxcli"
+
+
+def test_service_account_report_passes_without_marking_the_validation_skipped(
+    monkeypatch, tmp_path
+):
+    spec = observability_validation_specs(configure(payload(), "cluster"))[0]
+    spec["e2e"]["connections"] = [{"name": "metrics-remote", "auth": "nebius"}]
+    monkeypatch.delenv("NEBIUS_PROFILE", raising=False)
+
+    class Reader:
+        def request(self, *args, **kwargs):
+            return {}
+
+    monkeypatch.setattr(
+        e2e, "readers", lambda *args: [("Backend x", {"type": "prometheus"}, Reader(), "")]
+    )
+    monkeypatch.setattr(e2e, "matches", lambda *args: True)
+    monkeypatch.setattr(
+        e2e, "kubectl", lambda *args, **kwargs: {"metadata": {"name": "probe", "uid": "uid-1"}}
+    )
+    lines = []
+
+    report = json.loads(
+        e2e.run_validation(spec, reports_dir=tmp_path, extra_env={}, emit=lines.append).read_text()
+    )
+
+    # The deployment summary fails a required validation whose report has "skipped".
+    assert report["passed"] and report["checks"] and "skipped" not in report
+    assert report["portal_paths_not_verified"]
+    assert any(line.startswith("SKIP: Nebius Grafana ") for line in lines)
